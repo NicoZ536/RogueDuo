@@ -390,6 +390,11 @@ export interface PlayerHud {
   shield: number;
   resource: number;
   resourceMax: number;
+  /** Current effective movement speed in m/s (0 while stunned / rooted) and collision radius — used for client prediction. */
+  moveSpeed: number;
+  radius: number;
+  /** Movement modifiers the predictor must mirror. */
+  moveFlags: { inverted: boolean; flying: boolean };
   slots: SlotHud[]; // length SLOT_COUNT
   /** 0..1 */
   ultCharge: number;

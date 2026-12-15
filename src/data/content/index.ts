@@ -1,5 +1,14 @@
 /**
- * Content manifest: one import per content module. Keep imports sorted by area.
- * (Agents: add your module's import line here; do not reorder other lines.)
+ * Content manifest (lead-owned). Each area has its own index file that imports the area's modules.
+ * Order matters only for readability; registries resolve references lazily.
  */
-export {};
+import './core';
+import './classes';
+import './coop';
+import './enemies';
+import './world';
+import './items';
+import './hub';
+import './story';
+import './progression';
+import './audio';
