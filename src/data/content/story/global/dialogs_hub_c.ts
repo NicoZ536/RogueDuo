@@ -33,15 +33,16 @@ add(
   dialog('dlg_ilm_intro', [
     ['ilm', 'Atmet. – Ja, so. Gemeinsam. Daran gewöhnt ihr euch.'],
     ['p1', 'Wo …?'],
-    ['ilm', 'Hohenwacht. Die Letzte Zuflucht. Ihr wart draußen am Saum, als er nachgab. Reva hat euch hereingetragen.'],
+    ['ilm', 'Hohenwacht. Die Letzte Zuflucht. Reva hat euch vom Saum hereingetragen, als er nachgab.'],
     ['ilm', 'Ihr wart schwer verwundet. Zu schwer für einen allein. Also habe ich euch aneinander gebunden.'],
-    ['ilm', 'Spürt ihr es? Ein Atem für zwei. Das ist das Seelenband. Es hält euch, solange ihr einander haltet.'],
+    ['ilm', 'Spürt ihr es? Ein Atem für zwei.'],
+    ['ilm', 'Das ist das Seelenband. Es hält euch, solange ihr einander haltet.'],
     ['p2', 'Für wie lange?'],
     ['ilm', 'So lange, wie es nötig ist.'],
     ['ilm', 'Die Sieben Siegel geben nach, eines nach dem anderen. Jemand muss zu ihnen hinaus. Gebundene können, was Einzelne nicht können.'],
     ['ilm', 'Ihr seid die Ersten, die es wagen.'],
-    ['ilm', 'Noch seid ihr schwach, meine Gebundenen. Noch. Geht, seht euch um. Die Zuflucht soll euch kennenlernen.'],
-    ['ilm', 'Ich bin hier. Ich bin immer hier.'],
+    ['ilm', 'Noch seid ihr schwach, meine Gebundenen. Noch.'],
+    ['ilm', 'Seht euch um. Ich bin hier. Ich bin immer hier.'],
   ]),
 );
 
@@ -50,7 +51,8 @@ add(
     'dlg_ilm_default_1',
     [
       ['ilm', 'Meine Gebundenen. Noch hält es.'],
-      ['ilm', 'Geht, wenn ihr bereit seid – nicht früher. Und atmet. Gemeinsam. Ja. So.'],
+      ['ilm', 'Geht, wenn ihr bereit seid – nicht früher.'],
+      ['ilm', 'Und atmet. Gemeinsam. – Ja. So.'],
     ],
     { choices: ilmTopics() },
   ),
@@ -74,7 +76,8 @@ add(
     'dlg_ilm_default_3',
     [
       ['ilm', 'Ihr seht mich anders an. Ich weiß. Ich habe es erwartet.'],
-      ['ilm', 'Nicht hier. Nicht so. Es gibt eine, die alles gehört hat. Danach antworte ich euch. Auf alles.'],
+      ['ilm', 'Nicht hier. Nicht so. Es gibt eine, die alles gehört hat.'],
+      ['ilm', 'Danach antworte ich euch. Auf alles.'],
       ['ilm', 'Das Tor ist offen, meine Gebundenen. Noch.'],
     ],
     { choices: [leave('„Danach. Auf alles.“'), leave('Schweigen.')] },
@@ -195,11 +198,13 @@ const fennTopics = (late = false): ReturnType<typeof topic>[] => [
 
 add(
   dialog('dlg_fenn_intro', [
-    ['fenn', 'Oh! Ihr seid – also – nein. Anders. Guten Tag. Ich bin Fenn. Ich schreibe.'],
+    ['fenn', 'Oh! Ihr seid – also – nein. Anders.'],
+    ['fenn', 'Guten Tag. Ich bin Fenn. Ich schreibe.'],
     ['fenn', 'Chronist. Der jüngste, den die Zuflucht je hatte, sagt Selma. Sie sagt es nicht als Lob.'],
     ['fenn', 'Darf ich? Nur ein paar Fragen, für die Chronik. Wie heißt ihr?'],
     ['p1', 'Schreib: zwei Saumgänger.'],
-    ['fenn', '„Zwei Saumgänger.“ Schlicht. Gut. – Nein, schon gut. Manche bekommen ihre Namen erst später. In den Liedern ist das sogar üblich.'],
+    ['fenn', '„Zwei Saumgänger.“ Schlicht. Gut.'],
+    ['fenn', 'Nein, schon gut. Manche bekommen ihre Namen erst später. In den Liedern ist das sogar üblich.'],
     ['fenn', 'Das hier wird die Trophäenhalle. Noch ist sie leer.'],
     ['fenn', 'Bis auf das Gerümpel hinter dem Vorhang. Das ist nichts. Das ist – alt.'],
     ['fenn', 'Was ihr da draußen besiegt, bringt es her. Ich stelle es aus und schreibe dazu, wie es war.'],
@@ -298,7 +303,8 @@ add(
   dialog('dlg_fenn_thema_vorhang', [
     ['fenn', 'Gerümpel. Wirklich. Alte Sachen ohne Namen.'],
     ['fenn', 'Also – sie haben bestimmt Namen. Nur steht keiner dran.'],
-    ['fenn', 'Ich wollte Ilm fragen. Ich hab’s mich nicht getraut. Ihr fragt doch nicht für mich, oder? Nein. Vergesst es.'],
+    ['fenn', 'Ich wollte Ilm fragen. Ich hab’s mich nicht getraut.'],
+    ['fenn', 'Ihr fragt doch nicht für mich, oder? – Nein. Vergesst es.'],
   ]),
 );
 add(

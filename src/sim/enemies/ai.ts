@@ -88,7 +88,7 @@ export function aiMoveTo(c: AiCtx, x: number, y: number, speedMul = 1): void {
     return;
   }
   c.ai.moveMul = speedMul;
-  if (!e.flying && c.target && c.target.player && !walkable(c.w.layout, e.x, e.y, x, y, false)) {
+  if (!e.flying && c.target && c.target.player && !walkable(c.w.layout, e.x, e.y, x, y, false, e.radius + 0.05)) {
     const field = c.w.nav.toPlayer[c.target.player.index];
     if (field.direction(e.x, e.y, navDir)) {
       c.ai.moveX = navDir.x;

@@ -112,7 +112,7 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
     {
       // Threshold-triggered arena spell (80 / 50 / 20 % hp), never chosen by the normal rotation.
       id: 'schlussvers', name: 'Schlussvers', pattern: 'ab_schlussvers', cooldown: 999, range: [0, 99], windup: 7.0, recover: 1.0,
-      dmg: 3.0, dtype: 'soul', params: { t1: 0.8, t2: 0.5, t3: 0.2, maxHpCap: 0.6, failSegments: 1 },
+      dmg: 3.0, dtype: 'soul', params: { t1: 0.8, t2: 0.5, t3: 0.2, maxHpCap: 0.6, failSegments: 1, pulseInterval: 2.2, pulseDmg: 0.6, pulseGaps: 3 },
       anim: 'channel', weight: 0, telegraph: 'none', vfx: 'ab_verse_charge', audio: 'sfx_boss_stimme_schlussvers',
     },
     {

@@ -274,7 +274,7 @@ class DefaultEnvironment implements EnvironmentInstance {
       }
       const wx = lx * 0.5;
       const wy = ly * 0.5;
-      let k = (0.8 + 0.4 * vnoise(wx * 0.23, wy * 0.23)) * (0.9 + 0.2 * vnoise(wx * 1.3 + 9, wy * 1.3 + 4));
+      let k = (0.84 + 0.32 * vnoise(wx * 0.17, wy * 0.17)) * (0.93 + 0.14 * vnoise(wx * 0.9 + 9, wy * 0.9 + 4));
       if (nearMass > 0) k *= 0.5;
       else {
         // one tile away from a wall: soft contact shadow

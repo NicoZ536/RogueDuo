@@ -66,7 +66,8 @@ add(
   dialog(
     'dlg_quendel_nach_e2',
     [
-      ['quendel', 'Werte Kundschaft. Ihr tragt die Ringe noch. Gute Arbeit, nicht wahr? Eisen, schlicht, gleiches Maß.'],
+      ['quendel', 'Werte Kundschaft. Ihr tragt die Ringe noch.'],
+      ['quendel', 'Gute Arbeit, nicht wahr? Eisen, schlicht, gleiches Maß.'],
       ['quendel', 'Vierzehn Paar habe ich davon verkauft. An einen Herrn I., über sechzig Jahre verteilt. Er zahlte immer bar.'],
       ['quendel', 'Ich hielt ihn für einen Sammler. Ein Krämer glaubt, was ihm am wenigsten wiegt.'],
       ['p2', 'Und jetzt?'],

@@ -176,6 +176,8 @@ const ATTACKS: EnemyAttackDef[] = [
       ngOrdered: 1, // Ewige Finsternis: braziers must be lit in verse order (signs on two braziers)
       wrongOrderCold: 20, // cold meter penalty for the wrong order
       soloEcho: 1, // solo: a Seelenecho lights the opposite brazier after igniteHold
+      songAttackCooldownMul: 2, // while singing she only uses eislanze / zapfenregen, at half rate
+      coldRelief: 30, // cold meter removed from both players when the song is broken
     },
     status: { id: 'freeze', chance: 1, duration: 2 },
     anim: 'channel',

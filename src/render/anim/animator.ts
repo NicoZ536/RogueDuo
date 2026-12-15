@@ -38,7 +38,7 @@ const LOCO_DEFAULTS: Record<string, { walk: number; run: number; lean: number }>
   heavy: { walk: 1.4, run: 3.4, lean: 6 },
   construct: { walk: 1.3, run: 3.0, lean: 3 },
   quadruped: { walk: 1.8, run: 5.2, lean: 7 },
-  floater: { walk: 1.5, run: 4.0, lean: 14 },
+  floater: { walk: 1.5, run: 4.0, lean: 8 },
   serpent: { walk: 1.5, run: 4.0, lean: 4 },
   insectoid: { walk: 1.6, run: 4.5, lean: 3 },
   plant: { walk: 0.8, run: 2.0, lean: 2 },
@@ -277,7 +277,7 @@ export class Animator {
       sampleClip(this.idle, this.idleT, pose, 1);
       if (this.walkW > 0.002) sampleClip(this.walk, this.phase * this.walk.dur, pose, this.walkW);
       if (this.runW > 0.002) sampleClip(this.run, this.phase * this.run.dur, pose, this.runW);
-      if (this.grip) sampleClip(this.grip, 0, pose, 0.85);
+      if (this.grip) sampleClip(this.grip, 0, pose, 0.92);
 
       // stunned loop (status driven) when the sim does not send its own animation for it
       const wantStun = input.stunned && this.action === null ? 1 : 0;

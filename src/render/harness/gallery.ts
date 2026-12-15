@@ -17,7 +17,7 @@ import { FALLBACK_SHOWCASE } from './fixtures';
 import { createFrame, createViewEntity } from './fakeSim';
 
 export interface GalleryOptions {
-  /** Show only this model id (close-up). */
+  /** Show only this model id (close-up), or a comma separated list of ids. */
   model: string | null;
   anim: AnimId;
   /** 0..1 freeze position inside the action clip, or null to loop. */
@@ -50,7 +50,7 @@ export class Gallery {
   private time = 0;
 
   constructor(private readonly opts: GalleryOptions) {
-    const ids = opts.model ? [opts.model] : galleryModelIds();
+    const ids = opts.model ? opts.model.split(',').filter(Boolean) : galleryModelIds();
     const n = Math.max(1, ids.length);
     this.cols = Math.min(n, Math.max(1, Math.ceil(Math.sqrt(n * 2.4))));
     this.rows = Math.ceil(n / this.cols);

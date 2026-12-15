@@ -229,7 +229,8 @@ add(
     'dlg_ysolde_default_2',
     [
       ['ysolde', 'Setzt euch. – Nein. Nichts. Das geht vorbei.'],
-      ['ysolde', 'Wunden? Zeigt her. Keine Blasen, keine Ränder. Wieder nicht. Interessant.'],
+      ['ysolde', 'Wunden? Zeigt her.'],
+      ['ysolde', 'Keine Blasen, keine Ränder. Wieder nicht. Interessant.'],
       ['ysolde', 'Trinkt das. Beide, aus derselben Flasche. Fragt nicht, warum.'],
     ],
     { choices: ysoldeTopics() },
@@ -355,7 +356,8 @@ add(
     ['orrin', 'Langsam, langsam! Nicht einfach reinstolpern, die Kleinen erschrecken sich.'],
     ['orrin', 'Das hier ist Grete. Die beißt. Der da hinten ist der Herr Doktor. Der beißt nicht, der schaut nur.'],
     ['p1', 'Das sind … Steine.'],
-    ['orrin', 'Steine! Hörst du das, Grete? – Artefakte. Jedes hat einen Willen. Manche haben zwei.'],
+    ['orrin', 'Steine! Hörst du das, Grete?'],
+    ['orrin', 'Artefakte. Jedes hat einen Willen. Manche haben zwei.'],
     ['orrin', 'Orrin. Artefaktmeister. Ich kaufe nicht, ich verkaufe nicht. Ich hüte.'],
     ['orrin', 'Ihr bringt mir, was draußen glimmt. Ich sag euch, was es ist, und mach es wach. Gegen eine Kleinigkeit.'],
     ['orrin', 'Wie viel? Sagen wir … drei gute Winter. Unter uns: Bei euch mach ich’s günstiger.'],
@@ -446,7 +448,8 @@ add(
 
 add(
   dialog('dlg_orrin_thema_grete', [
-    ['orrin', 'Grete war meine Erste. Ich hab sie … gefunden. Gefunden, ja. Am Rand, unter einem Wagen.'],
+    ['orrin', 'Grete war meine Erste. Ich hab sie … gefunden.'],
+    ['orrin', 'Gefunden, ja. Am Rand, unter einem Wagen.'],
     ['orrin', 'Der Wagen gehörte jemandem. Grete nicht. Grete gehört sich selbst.'],
     ['orrin', 'Sie beißt, weil sie damals schon gebissen hat. Manche Dinge ändern sich nicht. Ich zum Beispiel.'],
   ]),

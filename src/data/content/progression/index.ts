@@ -3,3 +3,4 @@ import './trees';
 
 export {};
 import './coop_tree';
+import './story';

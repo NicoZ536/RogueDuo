@@ -139,8 +139,7 @@ export class Nav {
   }
 }
 
-/** True if a circle of radius r can walk the straight line a→b (tiles only). */
-export function walkable(layout: RoomLayout, ax: number, ay: number, bx: number, by: number, flying: boolean): boolean {
+function lineFree(layout: RoomLayout, ax: number, ay: number, bx: number, by: number, flying: boolean): boolean {
   const dx = bx - ax;
   const dy = by - ay;
   const dist = Math.sqrt(dx * dx + dy * dy);
@@ -155,4 +154,20 @@ export function walkable(layout: RoomLayout, ax: number, ay: number, bx: number,
     if (tileBlocksMove(layout.tiles[cy * w + cx], flying)) return false;
   }
   return true;
+}
+
+/**
+ * True if a circle of the given radius can walk the straight line a→b (tiles only): the centre line and both
+ * edges of the swept corridor must be free, so actors do not get caught on wall corners.
+ */
+export function walkable(layout: RoomLayout, ax: number, ay: number, bx: number, by: number, flying: boolean, radius = 0): boolean {
+  if (!lineFree(layout, ax, ay, bx, by, flying)) return false;
+  if (radius <= 0) return true;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1e-4) return true;
+  const ox = (-dy / d) * radius;
+  const oy = (dx / d) * radius;
+  return lineFree(layout, ax + ox, ay + oy, bx + ox, by + oy, flying) && lineFree(layout, ax - ox, ay - oy, bx - ox, by - oy, flying);
 }

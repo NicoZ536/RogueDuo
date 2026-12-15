@@ -91,7 +91,11 @@ export function hitArc(c: CastCtx, x: number, y: number, dir: number, r: number,
   let k = 0;
   for (let i = 0; i < n; i++) {
     const a = list[i];
-    if (!inCone(x, y, dir, half, r, a.x, a.y, a.radius)) continue;
+    // enemies overlapping the origin are always hit (point-blank), others must be inside the cone
+    const ox = a.x - x;
+    const oy = a.y - y;
+    const close = a.radius + 0.3;
+    if (ox * ox + oy * oy > close * close && !inCone(x, y, dir, half, r, a.x, a.y, a.radius)) continue;
     hit(c, a, coeff, extraHf);
     k++;
   }

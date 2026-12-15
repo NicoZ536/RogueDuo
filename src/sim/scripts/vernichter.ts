@@ -4,16 +4,14 @@
  */
 import type { StatMod } from '../../data/types';
 import { STATUS_IDS } from '../../shared/ids';
-import { meleeArc, selfBuff, slamBlast, startDash, whirl } from '../abilities/lib';
+import { lunge, meleeArc, selfBuff, slamBlast, startDash, whirl } from '../abilities/lib';
 import { applySelfStatuses, hit, hitArc, hitCircle, hitLine, scheduleBlast } from '../abilities/prims';
 import { registerAbilityScript } from '../abilities/registry';
 import { pickEnemy } from '../abilities/targeting';
-import type { CastCtx } from '../abilities/types';
 import { addBuff } from '../combat/buffs';
 import { addShield, healActor } from '../combat/damage';
 import { applyHitStatuses } from '../combat/hits';
 import { applyStatus } from '../combat/status';
-import { moveActor } from '../core/collision';
 import type { Actor } from '../core/entities';
 import { World } from '../core/world';
 
@@ -22,11 +20,6 @@ const FEAR = STATUS_IDS.indexOf('fear');
 const DEG = Math.PI / 180;
 const scratch: Actor[] = [];
 const arc = meleeArc();
-
-function lunge(c: CastCtx): void {
-  const d = c.p('lunge');
-  if (d > 0) moveActor(c.w, c.actor, Math.cos(c.dir) * d, Math.sin(c.dir) * d);
-}
 
 // Kriegshammer: two heavy swings, then a ground slam that stuns.
 registerAbilityScript('vn_basic_kriegshammer', {

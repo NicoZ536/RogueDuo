@@ -124,7 +124,7 @@ async function start(): Promise<void> {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const fitW = (15.5 * 0.315 * aspect * 2) / ext.w;
     const fitH = ((15.5 * 0.315 * 2) / 0.82 / ext.h) * 0.92;
-    const zoom = params.has('zoom') ? Number(params.get('zoom')) : params.get('model') ? 3.6 : Math.min(2.6, Math.max(0.45, Math.min(fitW, fitH)));
+    const zoom = params.has('zoom') ? Number(params.get('zoom')) : Math.min(3.6, Math.max(0.45, Math.min(fitW, fitH)));
     void renderer.camera.moveTo(gallery.centerX, gallery.centerY + 0.2, zoom, 0);
     if (sceneParam === 'portraits') buildPortraits(renderer);
   } else {

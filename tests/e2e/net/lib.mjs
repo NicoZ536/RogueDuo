@@ -27,7 +27,20 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Start `vite` on a free port; resolves with { url, stop }. Only the process started here is stopped (by pid). */
 export async function startVite() {
   const port = await freePort();
-  const child = spawn(process.execPath, [path.join(ROOT, 'node_modules/vite/bin/vite.js'), '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+  // Own config + --bypass-lock: other Vite dev servers of this project may be running at the same time (Vite's
+  // command lock would otherwise refuse to start a second one).
+  const args = [
+    path.join(ROOT, 'node_modules/vite/bin/vite.js'),
+    '--config',
+    path.join(ROOT, 'tests/e2e/net/vite.config.mjs'),
+    '--port',
+    String(port),
+    '--strictPort',
+    '--host',
+    '127.0.0.1',
+    '--bypass-lock',
+  ];
+  const child = spawn(process.execPath, args, {
     cwd: ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, BROWSER: 'none' },

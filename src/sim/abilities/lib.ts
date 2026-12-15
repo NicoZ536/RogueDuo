@@ -75,9 +75,17 @@ export function stepCoeff(c: CastCtx): number {
   return base;
 }
 
-function lunge(c: CastCtx): void {
-  const d = c.p('lunge');
-  if (d > 0) moveActor(c.w, c.actor, Math.cos(c.dir) * d, Math.sin(c.dir) * d);
+/** Step `lunge` metres towards the aim direction before a melee hit; stops at contact with the target. */
+export function lunge(c: CastCtx): void {
+  let d = c.p('lunge');
+  if (d <= 0) return;
+  const a = c.actor;
+  const t = c.target;
+  if (t && t.alive) {
+    const gap = Math.sqrt((t.x - a.x) * (t.x - a.x) + (t.y - a.y) * (t.y - a.y)) - a.radius - t.radius;
+    if (gap < d) d = gap > 0 ? gap : 0;
+  }
+  if (d > 0) moveActor(c.w, a, Math.cos(c.dir) * d, Math.sin(c.dir) * d);
 }
 
 function castVfx(c: CastCtx, dflt: string, x: number, y: number, scale?: number): void {

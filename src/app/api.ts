@@ -35,6 +35,19 @@ export interface GameClientEvents {
   link: { connected: boolean; reconnecting: boolean; stats: LinkStats | null };
   /** The session ended (left, host gone, fatal error). */
   closed: { reason: string };
+  /** An expedition was proposed at the portal / the proposal was withdrawn (null). */
+  proposal: ExpeditionProposal | null;
+  /** Quest / achievement / level-up notices produced while applying progress to the local profile. */
+  notice: { kind: 'quest' | 'achievement' | 'levelup' | 'info'; text: string; id?: string };
+}
+
+/** Expedition proposed at the hub portal, waiting for every connected player to ready up ({ c: 'ready' }). */
+export interface ExpeditionProposal {
+  setup: ExpeditionSetup;
+  /** Player index who proposed it. */
+  by: number;
+  /** Ready state per player index (the expedition starts when every connected player is ready). */
+  ready: [boolean, boolean];
 }
 
 export interface GameClient {
@@ -56,8 +69,14 @@ export interface GameClient {
   setInput(input: PlayerInput): void;
   command(cmd: PlayerCommand): void;
 
-  /** Hub actions that need the host. */
+  /** Hub actions that need the host. Proposes the expedition; it starts once all connected players are ready. */
   requestExpedition(setup: ExpeditionSetup): void;
+  /** The pending proposal (null = none). Solo: starts immediately, so this stays null. */
+  readonly proposal: ExpeditionProposal | null;
+  /** Withdraw / decline the pending proposal. */
+  cancelProposal(): void;
+  /** Enter the training hall / return to the hub (host decides; a client request is forwarded). */
+  requestScene(scene: 'hub' | 'training'): void;
   /** Tell the session about a changed local loadout (talents, gear, skills). */
   updateLoadout(loadout: PlayerLoadout): void;
   /** Report hub-side progress (crafting, talking, hub upgrades) so both campaigns stay in sync. */

@@ -38,11 +38,14 @@ defs.push(
   dialog('dlg_ilm_auftrag_fi_b', [
     [N, 'Ilm öffnet das Tor. Er sieht euch nicht an. Er sagt nichts.'],
     [REVA, 'Ich rede. Er darf nicht, hat er gesagt. Hat er recht.'],
-    [REVA, 'Auren. Die Leute stehen an. Wer drängelt, hat sie alle auf einmal am Hals. Also: Einzelziele. Keine Flächen.'],
-    [REVA, 'Im Richthof liegt ein Buch. Ihr steht drin. Ich weiß, warum. Ich erzähl es euch, wenn ihr es gelesen habt.'],
+    [REVA, 'Auren. Die Leute stehen an. Wer drängelt, hat sie alle auf einmal am Hals.'],
+    [REVA, 'Also: Einzelziele. Keine Flächen.'],
+    [REVA, 'Im Richthof liegt ein Buch. Ihr steht drin.'],
+    [REVA, 'Ich weiß, warum. Ich erzähl es euch, wenn ihr es gelesen habt.'],
     [REVA, 'Zwei Funken. Er hat sie hingelegt. Ich geb sie euch.'],
     [P2, 'Und er?'],
-    [REVA, 'Bleibt am Tor. Habt ihr so gesagt. – Einzelziele. Los.'],
+    [REVA, 'Bleibt am Tor. Habt ihr so gesagt.'],
+    [REVA, 'Einzelziele. Los.'],
   ]),
 );
 
@@ -136,7 +139,8 @@ defs.push(
   ),
   dialog('dlg_ending_siegel_a', [
     [ILM, 'Dann lasse ich jetzt los. Diesmal, weil ich darf.'],
-    [ILM, 'Ich gehe zurück an das Tor und sage ihnen alles. Mit Namen. Dreizehn Paare. Und euch.'],
+    [ILM, 'Ich gehe zurück an das Tor und sage ihnen alles. Mit Namen.'],
+    [ILM, 'Dreizehn Paare. Und euch.'],
     [ILM, 'Sieben. – Ich habe kein „noch“ mehr.', 'solemn'],
   ]),
   dialog('dlg_ending_siegel_b', [
@@ -158,7 +162,8 @@ defs.push(
       [N, 'Der Schlussring legt sich um den leeren Anker und schließt den Kreis. Andersherum.'],
       [NHAROS, 'Nha-Ros. Der heimholt.', 'solemn'],
       [N, 'Ihr tretet in die Tür, links und rechts. Zwei Pfosten einer Schwelle.'],
-      [N, 'Dann gehen sie zwischen euch hindurch: die Zehntausend der Glutmark, der Hof von Tiefenhall, die Bürger von Auren, die Träger, dreizehn Paare.'],
+      [N, 'Dann gehen sie zwischen euch hindurch. Die Zehntausend der Glutmark, der Hof von Tiefenhall, die Bürger von Auren.'],
+      [N, 'Die Träger. Dreizehn Paare.'],
       [NHAROS, 'Einer nach dem anderen. Niemand drängt. Wir haben lange genug angestanden, um es zu können.'],
       [LIORA, 'Ich gehe zuletzt. Das habe ich mir ausgesucht.'],
     ],
@@ -199,7 +204,8 @@ defs.push(
       [N, 'Alles, was an der Schwelle hängt, geht mit der Flut. Die Hohlen fallen, wo sie stehen.'],
       [N, 'Das Band zwischen euch spannt sich bis zum Zerreißen. Eine Hand hält die andere über der Kante.'],
       [P2, 'Ich hab dich.'],
-      [LIORA, 'Nicht loslassen. Nicht jetzt. Das wäre kein Gehen. Das wäre Fallen.', 'afraid'],
+      [LIORA, 'Nicht loslassen. Nicht jetzt.', 'afraid'],
+      [LIORA, 'Das wäre kein Gehen. Das wäre Fallen.', 'afraid'],
       [NHAROS, 'Die an uns hingen, gehen mit. Wir können sie nicht abschütteln. Wir konnten es nie.'],
       [LIORA, 'Ich gehe mit ihnen. Es ist laut. Es ist trotzdem gut.'],
     ],
@@ -266,13 +272,15 @@ defs.push(
 defs.push(
   dialog('dlg_reva_richterbuch', [
     [REVA, 'Ihr habt es gelesen. Gut. Dann rede ich.'],
-    [REVA, 'Der Saumbruch. Da lagen nicht zwei. Da lagen sieben. Alle noch warm.'],
+    [REVA, 'Der Saumbruch. Da lagen nicht zwei.'],
+    [REVA, 'Da lagen sieben. Alle noch warm.'],
     [REVA, 'Er hatte gesagt: Bring mir zwei, die schon verloren sind. Verloren waren alle sieben.'],
     [REVA, 'Ich hab die zwei genommen, die sich festhielten. Die anderen fünf hab ich liegen lassen.'],
     [P1, 'Warum wir?'],
     [REVA, 'Weil ihr nicht loslassen wolltet. Ich hab gedacht: Die halten was aus.'],
     [REVA, 'Die fünf stehen auf derselben Seite, sagt ihr? Ohne Vermerk. – Dann hat sie wenigstens einer aufgeschrieben.'],
-    [REVA, 'Das war das Letzte. Mehr hab ich nicht. – Stellung. Nochmal.'],
+    [REVA, 'Das war das Letzte. Mehr hab ich nicht.'],
+    [REVA, 'Stellung. Nochmal.'],
   ]),
 );
 

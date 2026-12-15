@@ -5,16 +5,16 @@
 import type { DifficultyDef, EnemyDef } from '../../data/types';
 
 export const TWO_PLAYER_HP_MUL = 1.6;
-export const ELITE_HP_MUL = 7;
+export const ELITE_HP_MUL = 9;
 export const ELITE_DMG_MUL = 1.25;
 export const ELITE_XP_MUL = 4;
 
-/** hp multiplier at an enemy level: (1 + 0.16·(L−1)) · 1.025^(L−1)  → ×1 at L1, ×3.1 at L10, ×45 at L60 */
+/** hp multiplier at an enemy level: (1 + 0.16·(L−1)) · 1.022^(L−1)  → ×1 at L1, ×3.0 at L10, ×10.6 at L30, ×37.7 at L60 */
 export function enemyHpLevelMul(level: number): number {
   const l = Math.max(1, level) - 1;
-  return (1 + 0.16 * l) * Math.pow(1.025, l);
+  return (1 + 0.16 * l) * Math.pow(1.022, l);
 }
-/** damage multiplier at an enemy level: (1 + 0.10·(L−1)) · 1.02^(L−1)  → ×1 at L1, ×2.3 at L10, ×22 at L60 */
+/** damage multiplier at an enemy level: (1 + 0.10·(L−1)) · 1.02^(L−1)  → ×1 at L1, ×2.3 at L10, ×6.9 at L30, ×22.2 at L60 */
 export function enemyDmgLevelMul(level: number): number {
   const l = Math.max(1, level) - 1;
   return (1 + 0.1 * l) * Math.pow(1.02, l);

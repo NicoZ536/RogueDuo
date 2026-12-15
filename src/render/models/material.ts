@@ -105,7 +105,8 @@ const FRAG_SURFACE = /* glsl */ `
 `;
 
 const FRAG_EMISSIVE = /* glsl */ `
-	totalEmissiveRadiance += uFxA.rgb * ( uFxA.a * vFx.x );
+	// emissive parts keep a hint of facet shading so crystals do not turn into flat white shapes
+	totalEmissiveRadiance += uFxA.rgb * ( uFxA.a * vFx.x * ( 0.55 + 0.45 * saturate( dot( normal, normalize( vViewPosition ) ) ) ) );
 	totalEmissiveRadiance += uFxC.rgb * ( uFxC.a * 0.22 );
 `;
 

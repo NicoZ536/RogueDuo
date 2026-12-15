@@ -393,9 +393,9 @@ const fGlide: ClipSrc = {
   loop: true,
   stride: 3,
   tracks: {
-    hips: osc(1.6, [16, 0, 0], [2, 0, 3]),
-    chest: osc(1.6, [12, 0, 0], [2, 3, 0], 0.2),
-    head: [[0, -18, 0, 0]],
+    hips: osc(1.6, [10, 0, 0], [2, 0, 3]),
+    chest: osc(1.6, [8, 0, 0], [2, 3, 0], 0.2),
+    head: [[0, -12, 0, 0]],
     upperarm_L: osc(1.6, [26, 0, 30], [5, 0, 4], 0),
     upperarm_R: osc(1.6, [26, 0, -30], [5, 0, -4], 0.5),
     forearm_L: [[0, -30, 0, 0]],

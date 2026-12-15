@@ -174,7 +174,7 @@ export type NetMessage =
   | { m: 'scene'; scene: string; setup?: ExpeditionSetup }
   | { m: 'layout'; layout: WireRoomLayout }
   | { m: 'run'; run: RunState }
-  | { m: 'hud'; hud: PlayerHud }
+  | { m: 'hud'; hud: PlayerHud; partner?: PartnerHud | null }
   | { m: 'events'; tick: number; events: SimEvent[] }
   | { m: 'grantAck'; gid: number } // client -> host
   // client -> host
@@ -183,11 +183,17 @@ export type NetMessage =
   | { m: 'metaEvent'; ev: import('../sim/api').ProgressEvent } // hub-side progress (craft, talk) mirrored to the partner
   | { m: 'hubUpgrade'; building: string; level: number }
   | { m: 'startExpedition'; setup: ExpeditionSetup } // request from either side while in the hub
+  | { m: 'proposal'; setup: ExpeditionSetup | null; by: number; ready?: [boolean, boolean] } // host -> client: pending expedition proposal (null = withdrawn)
+  | { m: 'proposalCancel' } // client -> host
+  | { m: 'sceneRequest'; scene: 'hub' | 'training' } // client -> host
   // both
   | { m: 'pause'; on: boolean; reason: string }
   | { m: 'bye'; reason: string }
   | { m: 'ping'; t: number }
   | { m: 'pong'; t: number };
+
+/** The slice of the partner's HUD that each device shows in its partner frame. */
+export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge'>;
 
 /** RoomLayout with the tile array run-length encoded as base64 for JSON transport. */
 export type WireRoomLayout = Omit<RoomLayout, 'tiles'> & { tilesRle: string };

@@ -65,18 +65,20 @@ export function buildArenaLayout(scene = 'fluesterwald', seed = 7): RoomLayout {
   const prop = (def: string, x: number, y: number, scale = 1, rot = rng.range(0, 6.28)): void => {
     props.push({ def, x, y, rot, scale, variant: rng.int(0, 255), ent: 0 });
   };
-  // trees ring the clearing (kept off the fighting area)
-  for (const [x, y, big] of [[4.5, 5.5, 1], [6.5, 3.2, 0], [13, 2.8, 0], [20.5, 2.6, 1], [30.5, 9, 0], [31, 13.5, 1], [29, 18.5, 0], [21, 19.2, 0], [13.5, 19.4, 1], [3.6, 12.5, 0], [4, 19, 0]] as const) {
-    prop(big ? 'fw_tree_giant' : 'fw_tree', x, y, 0.9 + rng.next() * 0.3);
+  // trees ring the clearing on the far side and the flanks — nothing tall between the camera and the fight
+  for (const [x, y, big] of [[4.5, 5.5, 1], [6.5, 3.2, 0], [10, 2.6, 0], [13, 2.8, 1], [20.5, 2.6, 1], [23.5, 2.8, 0], [30.5, 8.5, 0], [31, 12, 1], [3.4, 9.5, 0], [3.6, 13, 0]] as const) {
+    prop(big ? 'fw_tree_giant' : 'fw_tree', x, y, 0.8 + rng.next() * 0.25);
   }
   prop('fw_tree_dead', 27.5, 9.2, 1.1);
+  prop('fw_stump', 28.5, 17.6, 1);
+  prop('fw_stump', 5.2, 18.4, 1.2);
   prop('fw_ruin_pillar', 12, 8.5);
   prop('fw_ruin_pillar_broken', 21.5, 8);
-  prop('fw_ruin_pillar', 21.5, 15.5);
+  prop('fw_ruin_pillar_broken', 21.5, 15.5);
   prop('fw_ruin_pillar_broken', 12.2, 15.2);
-  prop('fw_ruin_arch', 17, 17.6, 1, Math.PI / 2);
+  prop('fw_ruin_arch', 17, 4.4, 1, Math.PI / 2);
   prop('fw_ruin_wall', 6.5, 9.5, 1, 0.3);
-  prop('fw_statue', 17, 6.2, 1, Math.PI / 2);
+  prop('fw_statue', 11.5, 5.2, 1, Math.PI / 2);
   prop('fw_lantern', 14.2, 12.6, 1, 0.6);
   prop('fw_lantern', 22.8, 10.4, 1, 3.6);
   prop('campfire', 8.5, 12.8, 1);
@@ -108,7 +110,7 @@ export function buildArenaLayout(scene = 'fluesterwald', seed = 7): RoomLayout {
     hazards: [],
     lights: [
       { x: 26.5, y: 5, z: 1.2, color: 0x35e8cc, intensity: 0.7, radius: 8 },
-      { x: 17, y: 17.4, z: 2.4, color: 0xd9b36a, intensity: 0.8, radius: 7, flicker: 0.1 },
+      { x: 17, y: 4.6, z: 2.4, color: 0xd9b36a, intensity: 0.8, radius: 7, flicker: 0.1 },
     ],
     spawns: [{ x: 15, y: 11.5 }, { x: 16.5, y: 12.5 }],
     weather: 'none',

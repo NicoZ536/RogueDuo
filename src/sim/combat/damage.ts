@@ -27,6 +27,7 @@ import { synergyOnHit } from '../coop/synergy';
 import { playerDowned } from '../coop/revive';
 import { soulEnergyOnKill } from '../coop/soul';
 import { aiOnDamaged } from '../enemies/ai';
+import { enemyDmgLevelMul } from '../enemies/scaling';
 
 const PHYS = DAMAGE_TYPES.indexOf('physical');
 const BARRIER_IDX = STATUS_IDS.indexOf('barrier');
@@ -34,6 +35,8 @@ const BARRIER_BIT = 1 << BARRIER_IDX;
 const STEALTH_IDX = STATUS_IDS.indexOf('stealth');
 const ANIM_DEATH = ANIM_IDS.indexOf('death');
 const ANIM_HIT = ANIM_IDS.indexOf('hit');
+/** Attack damage assumed for `coeff` in PropDef.destructible.onDestroy effects (× enemy level scaling). */
+export const PROP_HIT = 10;
 
 /** Optional extras for the next dealDamage call (consumed and reset at entry — re-entrancy safe). */
 export const hitOpt = { critBonus: 0, critDmgBonus: 0, armorPen: 0 };
@@ -494,7 +497,8 @@ export function damageProp(w: World, prop: PropEnt, amount: number, src: Actor |
   w.deadProps.add(prop.id);
   w.emit({ t: 'death', ent: prop.id, kind: EntKind.Prop, def: prop.defIndex, x: prop.x, y: prop.y, elite: false, boss: false });
   const d = prop.def.destructible;
-  if (d && d.onDestroy) runEffects(w, d.onDestroy, src, null, prop.x, prop.y, 1, HF.Proc, null);
+  // neutral: exploding props hurt everyone nearby. `coeff` = multiples of a standard enemy hit at the room's level.
+  if (d && d.onDestroy) runEffects(w, d.onDestroy, null, null, prop.x, prop.y, 1, HF.Proc, null, -1, PROP_HIT * enemyDmgLevelMul(w.enemyLevel), -1);
   w.scene.onPropDestroyed?.(prop, src);
   return true;
 }

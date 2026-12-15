@@ -17,7 +17,7 @@ const dornling: ModelRecipe = {
   proportions: { hipY: 0.6, hipW: 0.1, spineY: 0.7, chestY: 0.84, neckY: 1.02, headY: 1.08, shoulderW: 0.21, shoulderY: 0.98, upperArm: 0.27, foreArm: 0.27, thigh: 0.27, shin: 0.25, headZ: 0.05 },
   palette: FW_PALETTE,
   scale: 0.8,
-  glow: 2.0,
+  glow: 1.4,
   shadowRadius: 0.42,
   anim: { walkSpeed: 1.5, runSpeed: 4.0, lean: 12, idleScale: 1.6 },
   parts: [
@@ -63,18 +63,19 @@ const moderwolf: ModelRecipe = {
   proportions: { bodyY: 0.76, bodyLen: 0.9, legW: 0.17, upperLeg: 0.34, lowerLeg: 0.3, neckLen: 0.3, headRise: 0.16, tailSeg: 0.24 },
   palette: { ...FW_PALETTE, base: 0x3d3229, skin: 0x5b4a38 },
   scale: 1.1,
-  glow: 2.0,
+  glow: 1.4,
   shadowRadius: 0.62,
   anim: { walkSpeed: 1.9, runSpeed: 5.4, lean: 8 },
   parts: [
     // barrel chest, tucked waist, hind quarters
-    { shape: 'box', bone: 'chest', size: [0.4, 0.44, 0.52], pos: [0, 0, -0.02], color: 'base', taper: [0.85, 0.95], bevel: 0.16 },
+    { shape: 'box', bone: 'chest', size: [0.4, 0.44, 0.52], pos: [0, 0, -0.02], color: 'base', taper: [0.78, 0.9], bevel: 0.26 },
     { shape: 'box', bone: 'body', size: [0.28, 0.3, 0.44], pos: [0, 0.0, -0.1], color: 'dark', bevel: 0.2 },
-    { shape: 'box', bone: 'hips', size: [0.32, 0.34, 0.36], pos: [0, 0.02, 0.02], color: 'base', taper: [0.85, 0.9], bevel: 0.16 },
+    { shape: 'box', bone: 'hips', size: [0.32, 0.34, 0.36], pos: [0, 0.02, 0.02], color: 'base', taper: [0.78, 0.9], bevel: 0.26 },
+    { shape: 'sphere', bone: 'hips', r: 0.15, squash: [1, 0.5, 1.2], pos: [0, 0.18, 0.04], color: 'secondary', shade: 0.85 },
     // glowing ribs on both flanks
     ...[-0.14, -0.04, 0.06].map((z, i): PartDef => ({ ...wolfRib, pos: [0.195 - i * 0.004, -0.02, z], rot: [14, 0, 6], mirror: true })),
     // moss mane and spine thorns
-    { shape: 'box', bone: 'chest', size: [0.3, 0.14, 0.44], pos: [0, 0.25, 0.0], color: 'secondary', taper: 0.6, bevel: 0.2 },
+    { shape: 'sphere', bone: 'chest', r: 0.24, detail: 1, squash: [0.8, 0.5, 1.1], pos: [0, 0.22, 0.0], color: 'secondary' },
     { shape: 'horn', bone: 'chest', r: 0.05, len: 0.3, curve: 40, pos: [0, 0.28, 0.12], rot: [-40, 0, 0], color: 'dark', sides: 4 },
     { shape: 'horn', bone: 'chest', r: 0.045, len: 0.26, curve: 40, pos: [0, 0.28, -0.08], rot: [-50, 0, 0], color: 'dark', sides: 4 },
     { shape: 'horn', bone: 'body', r: 0.04, len: 0.22, curve: 40, pos: [0, 0.16, -0.16], rot: [-55, 0, 0], color: 'dark', sides: 4 },
@@ -82,14 +83,15 @@ const moderwolf: ModelRecipe = {
     // neck + ruff
     { shape: 'box', bone: 'neck', size: [0.24, 0.26, 0.34], pos: [0, 0.02, 0.06], rot: [-28, 0, 0], color: 'base', taper: 0.8 },
     { shape: 'box', bone: 'neck', size: [0.3, 0.2, 0.16], pos: [0, 0.04, -0.04], rot: [-28, 0, 0], color: 'secondary', bevel: 0.25 },
-    // skull-like head: cranium, long snout, bone mask, lantern eyes, ears
-    { shape: 'box', bone: 'head', size: [0.23, 0.2, 0.24], pos: [0, 0.03, 0], color: 'base', bevel: 0.2 },
-    { shape: 'box', bone: 'head', size: [0.15, 0.12, 0.28], pos: [0, 0.0, 0.22], color: 'bone', taper: [0.75, 1], scale: [1, 1, 1] },
-    { shape: 'box', bone: 'head', size: [0.2, 0.05, 0.22], pos: [0, 0.11, 0.06], rot: [8, 0, 0], color: 'bone' },
-    { shape: 'sphere', bone: 'head', r: 0.036, pos: [0.095, 0.05, 0.11], color: 'accent', emissive: 1, mirror: true },
-    { shape: 'cone', bone: 'head', r: 0.05, h: 0.2, pos: [0.085, 0.1, -0.08], rot: [-28, 0, -16], color: 'dark', sides: 4, mirror: true },
-    { shape: 'box', bone: 'head', size: [0.06, 0.04, 0.05], pos: [0, 0.03, 0.37], color: 'dark' },
-    { shape: 'cone', bone: 'head', r: 0.018, h: 0.07, pos: [0.05, -0.05, 0.3], rot: [180, 0, 0], color: 'bone', sides: 4, mirror: true },
+    // wolf skull: cranium, long tapering snout, bone plate from brow to nose, lantern eyes, tall ears
+    { shape: 'box', bone: 'head', size: [0.22, 0.19, 0.22], pos: [0, 0.03, -0.01], color: 'base', bevel: 0.22 },
+    { shape: 'box', bone: 'head', size: [0.15, 0.3, 0.12], pos: [0, 0.0, 0.23], rot: [90, 0, 0], color: 'skin', taper: [0.55, 0.7] },
+    { shape: 'box', bone: 'head', size: [0.08, 0.025, 0.28], pos: [0, 0.07, 0.2], rot: [10, 0, 0], color: 'bone' },
+    { shape: 'box', bone: 'head', size: [0.2, 0.05, 0.1], pos: [0, 0.12, 0.05], rot: [14, 0, 0], color: 'bone', bevel: 0.2 },
+    { shape: 'sphere', bone: 'head', r: 0.04, pos: [0.1, 0.05, 0.1], color: 'accent', emissive: 1, mirror: true },
+    { shape: 'cone', bone: 'head', r: 0.055, h: 0.26, pos: [0.08, 0.09, -0.08], rot: [-24, 0, -18], color: 'dark', sides: 4, mirror: true },
+    { shape: 'box', bone: 'head', size: [0.06, 0.045, 0.05], pos: [0, 0.03, 0.39], color: 'dark' },
+    { shape: 'cone', bone: 'head', r: 0.018, h: 0.07, pos: [0.04, -0.05, 0.32], rot: [180, 0, 0], color: 'bone', sides: 4, mirror: true },
     // jaw with fangs
     { shape: 'box', bone: 'jaw', size: [0.13, 0.05, 0.26], pos: [0, -0.02, 0.1], color: 'dark', taper: [0.9, 1] },
     { shape: 'cone', bone: 'jaw', r: 0.018, h: 0.07, pos: [0.045, 0.0, 0.2], color: 'bone', sides: 4, mirror: true },
@@ -124,10 +126,10 @@ const nebelhexe: ModelRecipe = {
   archetype: 'floater',
   proportions: { hipY: 0.95, chestY: 1.22, neckY: 1.43, headY: 1.48, shoulderW: 0.2, shoulderY: 1.36, upperArm: 0.3, foreArm: 0.3, tailSeg: 0.28 },
   palette: { base: 0x2c3a3a, secondary: 0x45604a, metal: 0x6f6a58, skin: 0x9aa58c, accent: 0x35e8cc, dark: 0x121a1b, bone: 0xcfc4a2 },
-  glow: 2.3,
+  glow: 1.5,
   height: 2.05,
   shadowRadius: 0.5,
-  anim: { hover: 0.22, bob: 0.07, walkSpeed: 1.2, runSpeed: 3.4, lean: 16 },
+  anim: { hover: 0.22, bob: 0.07, walkSpeed: 1.2, runSpeed: 3.4, lean: 8 },
   chains: [
     { name: 'veil', bone: 'head', pos: [0, 0.1, -0.14], dir: [0, -1, -0.4], segments: 3, segLen: 0.22, stiffness: 26, damping: 5, drag: 1.6, sway: 5 },
     { name: 'sleeve_L', bone: 'forearm_L', pos: [0, -0.2, -0.03], dir: [0, -1, -0.15], segments: 2, segLen: 0.2, stiffness: 30, damping: 5, drag: 1.4, sway: 5 },
@@ -143,11 +145,12 @@ const nebelhexe: ModelRecipe = {
     // hunched torso, leaf mantle
     { shape: 'box', bone: 'chest', size: [0.3, 0.3, 0.22], pos: [0, 0.03, 0], color: 'base', taper: 1.15, bevel: 0.2 },
     ...radial({ shape: 'extrude', bone: 'chest', outline: leafOutline(0.1, 0.34), depth: 0.02, color: 'secondary', rot: [0, 0, 0] }, 7, 0.13, { y: 0.17, tiltDeg: 118 }),
-    // head lost in a wide bent hat; only the eyes glow
-    { shape: 'sphere', bone: 'head', r: 0.12, pos: [0, 0.08, 0.02], color: 'dark' },
-    { shape: 'sphere', bone: 'head', r: 0.028, pos: [0.05, 0.09, 0.12], color: 'accent', emissive: 1, mirror: true },
-    { shape: 'lathe', bone: 'head', profile: [[0.4, 0.13], [0.34, 0.17], [0.15, 0.2]], sides: 8, color: 'secondary', shade: 0.7 },
-    { shape: 'horn', bone: 'head', r: 0.15, len: 0.6, curve: -70, pos: [0, 0.2, 0], color: 'secondary', shade: 0.7, sides: 6, segs: 5 },
+    // a pale mask with lantern eyes under a bent hat that sits far back
+    { shape: 'sphere', bone: 'head', r: 0.12, pos: [0, 0.08, 0.0], color: 'dark' },
+    { shape: 'box', bone: 'head', size: [0.14, 0.17, 0.05], pos: [0, 0.06, 0.1], rot: [-8, 0, 0], color: 'bone', shade: 0.85, taper: [1.25, 1], bevel: 0.2 },
+    { shape: 'sphere', bone: 'head', r: 0.03, squash: [1.2, 0.7, 0.6], pos: [0.04, 0.09, 0.132], color: 'accent', emissive: 1, mirror: true },
+    { shape: 'lathe', bone: 'head', profile: [[0.31, 0.02], [0.27, 0.07], [0.13, 0.11]], sides: 8, pos: [0, 0.13, -0.07], rot: [-24, 0, 0], color: 'secondary', shade: 0.7 },
+    { shape: 'horn', bone: 'head', r: 0.13, len: 0.62, curve: -100, pos: [0, 0.22, -0.11], rot: [-24, 0, 0], color: 'secondary', shade: 0.7, sides: 6, segs: 6 },
     { shape: 'ribbon', bone: '', chain: 'veil', width: 0.3, width2: 0.16, color: 'base', shade: 0.7, jag: 0.5 },
     // twig antlers through the hat
     { shape: 'horn', bone: 'head', r: 0.022, len: 0.3, curve: 40, pos: [0.14, 0.2, 0.02], rot: [0, 90, -40], color: 'bone', sides: 4, mirror: true },

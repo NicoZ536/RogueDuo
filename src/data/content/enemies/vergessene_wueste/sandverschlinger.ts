@@ -287,7 +287,7 @@ export const BOSS_SANDVERSCHLINGER: BossDef = {
       recover: 1,
       dmg: 0.3,
       dtype: 'physical',
-      params: { announce: 3, waves: 3, waveDuration: 4, gap: 2.5, tickInterval: 0.5, pushForce: 2, sightRadius: 7, shadowLength: 5, turnDeg: 90 },
+      params: { announce: 3, waves: 3, waveDuration: 4, gap: 2.5, tickInterval: 0.5, pushForce: 2, sightRadius: 7, shadowLength: 5, shadowWidth: 1.4, turnDeg: 90 },
       status: { id: 'sanded', chance: 0.5, stacks: 1 },
       anim: 'roar',
       weight: 2,

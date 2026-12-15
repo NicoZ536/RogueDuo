@@ -4,7 +4,8 @@
  *
  * Wiring notes (see the package report):
  *  - cs_boss_nharos_intro / _death: BossDef.introCutscene / deathCutscene (bible §16.3).
- *  - cs_boss_nharos_phase5: BossDef phase V onEnter.cutscene (REGION_BRIEFS §7.5, "8 s: der Boden fällt").
+ *  - cs_boss_nharos_schwelle: phase V onEnter.cutscene (REGION_BRIEFS §7.5, "8 s: der Boden fällt"; the id is the
+ *    one enemies/finsternis/boss_nharos.ts references).
  *    cs_boss_nharos_phase2..4 are optional onEnter.cutscene for phases II–IV (they do not repeat the
  *    onEnter.announce texts of the brief).
  *  - cs_boss_nharos_death plays dlg_sb_fi_6 (bible §17.3 fallback for the after-boss beat) and then
@@ -55,7 +56,7 @@ const phase3 = cutscene('cs_boss_nharos_phase3', 'Sieben Ketten', [
   { t: 'vfx', fx: 'fx_chain_span', at: { tag: 'seal' }, scale: 3 },
   { t: 'camera', to: { tag: 'seal' }, zoom: 0.7, dur: 1.5, ease: 'inout' },
   { t: 'shake', amount: 0.3, dur: 1 },
-  say(NHAROS, 'Sechs halten uns. Jeder an seinem Ende.'),
+  say(NHAROS, 'Jede Kette hat einen Namen. Ihr kennt sie alle.'),
   say(LIORA, 'Wo ihr einen habt gehen lassen, hängt die Kette lose. Seht hin.'),
   { t: 'camera', to: { tag: 'center' }, zoom: 1, dur: 1, ease: 'out' },
   { t: 'letterbox', on: false },
@@ -75,13 +76,13 @@ const phase4 = cutscene('cs_boss_nharos_phase4', 'Das zerrissene Band', [
 ], false);
 
 /** IV → V, 8 s: the floor falls away; the fight continues on the corona ring. */
-const phase5 = cutscene('cs_boss_nharos_phase5', 'Die Schwelle', [
+const phase5 = cutscene('cs_boss_nharos_schwelle', 'Die Schwelle', [
   { t: 'letterbox', on: true },
-  { t: 'shake', amount: 0.8, dur: 2 },
+  { t: 'shake', amount: 0.8, dur: 1.5 },
   { t: 'sfx', id: 'sfx_fi_floor_collapse' },
   { t: 'vfx', fx: 'fx_floor_fall', at: { tag: 'center' }, scale: 4 },
   { t: 'env', change: 'corona_ring' },
-  { t: 'camera', to: { tag: 'center' }, zoom: 0.5, dur: 2.5, ease: 'out' },
+  { t: 'camera', to: { tag: 'center' }, zoom: 0.5, dur: 1.5, ease: 'out' },
   { t: 'music', id: 'music_boss_nharos_p5' },
   { t: 'vfx', fx: 'fx_threshold_stone', at: { x: -9, y: 0 } },
   { t: 'vfx', fx: 'fx_threshold_stone', at: { x: 9, y: 0 } },

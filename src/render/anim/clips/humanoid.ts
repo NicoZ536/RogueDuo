@@ -711,12 +711,13 @@ registerGripPose('twohand', {
     forearm_L: [[0, -84, 0, 0]],
   },
 });
+// staffs stay vertical: an upright staff never lines up with the pitched camera, whatever the facing
 registerGripPose('staff', {
   dur: 1,
   tracks: {
-    upperarm_R: [[0, -22, 0, -14]],
-    forearm_R: [[0, -56, 0, 0]],
-    hand_R: [[0, 0, 0, 8]],
+    upperarm_R: [[0, -26, 0, -12]],
+    forearm_R: [[0, -70, 0, 0]],
+    hand_R: [[0, 0, 0, 6]],
   },
 });
 registerGripPose('polearm', {
