@@ -93,6 +93,11 @@ export class ClientSession extends SessionBase {
         return;
       case 'reject':
         if (this.phase === 'lobby' || this.phase === 'handshake') this.fail(msg.reason);
+        else if (this.phase === 'down') {
+          // the host no longer has our session (its reconnect window elapsed first)
+          this.log('Der Host hat die Sitzung bereits beendet.');
+          this.endSession(msg.reason, 'Die Sitzung existiert beim Host nicht mehr.', 'timeout');
+        }
         return;
       case 'bye':
         if (this.phase === 'up' || this.phase === 'down') {

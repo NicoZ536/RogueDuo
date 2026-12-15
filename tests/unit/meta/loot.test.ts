@@ -220,8 +220,8 @@ describe('uniques', () => {
   it('falls back to epic when no unique qualifies, and can force a unique', () => {
     const loot = createLootService();
     const rng = new Rng(1);
-    // rings: no legendary ring exists for the kind filter 'weapon' of a class without … use an impossible filter instead
-    const none = generateItem(rng, { classId: 'vernichter', ilvl: 20, rarity: 'legendary', kind: 'boots', region: undefined, base: 'base_boots_heavy_t1' });
+    // a forced base can never become a unique: legendary is downgraded to epic
+    const none = generateItem(rng, { classId: 'vernichter', ilvl: 20, rarity: 'legendary', base: 'base_boots_heavy_t1' });
     expect(none.rarity).toBe('epic');
     expect(none.unique).toBeUndefined();
     const forced = loot.rollItem(rng, opts('vernichter', { unique: 'uq_seelenschneider' }));

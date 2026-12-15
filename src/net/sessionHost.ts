@@ -136,6 +136,12 @@ export class HostSession extends SessionBase {
       if (Date.now() - this.lastOfferAt >= MIN_OFFER_SPACING_MS) void this.reconnectStep();
       return;
     }
+    if (msg.resume) {
+      // somebody wants to resume a session this host no longer has (its reconnect window elapsed, or the host
+      // was restarted): tell them it is over instead of silently treating it as a fresh join
+      this.signaling?.send({ s: 'reject', peer: msg.peer, reason: 'timeout' });
+      return;
+    }
     if (this.phase === 'up') return this.reject(msg.peer, 'lobby_full', msg.name);
     if (this.phase === 'handshake') {
       if (base === this.partnerPeer) return; // repeated join while the offer is on its way
@@ -331,7 +337,7 @@ export class HostSession extends SessionBase {
 
   protected endSession(_code: LobbyError, _detail: string, reason: string): void {
     if (this.phase === 'closed') return;
-    if (reason === 'queue_overflow' || reason === 'timeout') {
+    if (reason === 'queue_overflow') {
       // tell the partner (if it still listens) that this session is over
       if (this.partnerPeer) this.signaling?.send({ s: 'bye', peer: this.signalPeer() });
     }
