@@ -1,0 +1,336 @@
+/**
+ * Per-region light profiles: everything that defines the mood of a scene (key/ambient/rim light, fog, colour
+ * grading, bloom, vignette). The environment agent fills / overrides these through registerLightProfile();
+ * variants ('<scene>:<name>', e.g. 'fluesterwald:eclipse', 'fluesterwald:boss') are blended in on 'env' events.
+ *
+ * Angles: `azimuth` is the compass direction TOWARDS the light in the sim plane in degrees (0 = +x / screen right,
+ * 90 = +y / screen down, towards the camera), `elevation` is degrees above the horizon.
+ */
+import { Color, Vector3 } from 'three';
+import type { GradeState } from '../core/post';
+import { createGradeState } from '../core/post';
+
+export interface LightProfile {
+  key: { color: number; intensity: number; azimuth: number; elevation: number };
+  ambient: { sky: number; ground: number; intensity: number };
+  /** Coloured back light (second directional light without shadows). */
+  rim: { color: number; intensity: number; azimuth: number; elevation: number };
+  /** View-dependent fresnel rim term on characters. */
+  charRim: { color: number; strength: number };
+  fog: { color: number; density: number };
+  background: number;
+  /** 0..1 darkness of the key light's shadows. */
+  shadowStrength: number;
+  /** Multiplier on all pooled point lights. */
+  pointLightScale: number;
+  grading: {
+    exposure: number;
+    lift: [number, number, number];
+    gamma: [number, number, number];
+    gain: [number, number, number];
+    tint: number;
+    saturation: number;
+    contrast: number;
+  };
+  bloom: { threshold: number; knee: number; intensity: number };
+  vignette: { intensity: number; color: number };
+}
+
+/** Deep-partial override used for variants. */
+export type LightProfilePatch = { [K in keyof LightProfile]?: LightProfile[K] extends object ? Partial<LightProfile[K]> : LightProfile[K] };
+
+const BASE: LightProfile = {
+  key: { color: 0xcfd6ff, intensity: 2.6, azimuth: 152, elevation: 50 },
+  ambient: { sky: 0x4a4f86, ground: 0x1a1420, intensity: 1.15 },
+  rim: { color: 0x7a4fd0, intensity: 1.1, azimuth: -52, elevation: 24 },
+  charRim: { color: 0x8f86ff, strength: 0.55 },
+  fog: { color: 0x0d0b16, density: 0.022 },
+  background: 0x07060b,
+  shadowStrength: 0.82,
+  pointLightScale: 1,
+  grading: {
+    exposure: 1.05,
+    lift: [0.012, 0.008, 0.022],
+    gamma: [1, 1, 1],
+    gain: [1, 0.985, 0.97],
+    tint: 0xffffff,
+    saturation: 1.06,
+    contrast: 1.06,
+  },
+  bloom: { threshold: 1.0, knee: 0.6, intensity: 0.85 },
+  vignette: { intensity: 0.55, color: 0x030208 },
+};
+
+function patch(base: LightProfile, p: LightProfilePatch): LightProfile {
+  const out = JSON.parse(JSON.stringify(base)) as LightProfile;
+  for (const k of Object.keys(p) as (keyof LightProfile)[]) {
+    const v = p[k];
+    if (v === undefined) continue;
+    if (typeof v === 'object') Object.assign(out[k] as object, v);
+    else (out as unknown as Record<string, unknown>)[k] = v;
+  }
+  return out;
+}
+
+const profiles = new Map<string, LightProfile>();
+
+/** Register (or replace) the profile for a scene id, theme or variant key. */
+export function registerLightProfile(key: string, profile: LightProfile): void {
+  profiles.set(key, profile);
+}
+/** Derive a profile from another registered one (or the neutral base) and register it. */
+export function deriveLightProfile(key: string, from: string | null, p: LightProfilePatch): LightProfile {
+  const base = (from && profiles.get(from)) || BASE;
+  const out = patch(base, p);
+  profiles.set(key, out);
+  return out;
+}
+export function hasLightProfile(key: string): boolean {
+  return profiles.has(key);
+}
+/**
+ * Resolve the profile for a scene (+ optional theme / variant). Lookup order:
+ * '<scene>/<theme>:<variant>' → '<scene>:<variant>' → '<scene>/<theme>' → '<scene>' → base. Never throws.
+ */
+export function getLightProfile(scene: string, theme?: string, variant?: string): LightProfile {
+  if (variant) {
+    const a = theme ? profiles.get(scene + '/' + theme + ':' + variant) : undefined;
+    if (a) return a;
+    const b = profiles.get(scene + ':' + variant);
+    if (b) return b;
+  }
+  if (theme) {
+    const c = profiles.get(scene + '/' + theme);
+    if (c) return c;
+  }
+  return profiles.get(scene) ?? BASE;
+}
+export function baseLightProfile(): LightProfile {
+  return BASE;
+}
+
+// ── Default moods (the environment agent refines these per kit) ──────────────────────────────────────────────
+
+deriveLightProfile('fluesterwald', null, {
+  key: { color: 0xbfe3e6, intensity: 2.5, azimuth: 150, elevation: 52 },
+  ambient: { sky: 0x3b5a7a, ground: 0x121a1c, intensity: 1.1 },
+  rim: { color: 0x2fd6c0, intensity: 1.25, azimuth: -55, elevation: 22 },
+  charRim: { color: 0x58e6d2, strength: 0.6 },
+  fog: { color: 0x071416, density: 0.026 },
+  background: 0x040a0b,
+  grading: { exposure: 1.08, lift: [0.006, 0.014, 0.02], gamma: [1, 1, 1], gain: [0.97, 1, 0.985], tint: 0xffffff, saturation: 1.08, contrast: 1.07 },
+});
+deriveLightProfile('aschelande', null, {
+  key: { color: 0xffc9a0, intensity: 2.4, azimuth: 160, elevation: 46 },
+  ambient: { sky: 0x5a3a3a, ground: 0x1c0d08, intensity: 1.0 },
+  rim: { color: 0xff5a1c, intensity: 1.4, azimuth: -60, elevation: 18 },
+  charRim: { color: 0xff7a3c, strength: 0.6 },
+  fog: { color: 0x160806, density: 0.028 },
+  background: 0x0a0403,
+  grading: { exposure: 1.05, lift: [0.02, 0.008, 0.004], gamma: [1, 1, 1], gain: [1, 0.97, 0.93], tint: 0xffffff, saturation: 1.1, contrast: 1.1 },
+});
+deriveLightProfile('versunkenes_reich', null, {
+  key: { color: 0xb8d8ff, intensity: 2.2, azimuth: 148, elevation: 56 },
+  ambient: { sky: 0x2f5a78, ground: 0x0c1a1a, intensity: 1.15 },
+  rim: { color: 0x58b8c8, intensity: 1.1, azimuth: -50, elevation: 26 },
+  charRim: { color: 0x7fd4ff, strength: 0.55 },
+  fog: { color: 0x06121a, density: 0.03 },
+  background: 0x03090d,
+  grading: { exposure: 1.06, lift: [0.004, 0.012, 0.024], gamma: [1, 1, 1], gain: [0.95, 0.99, 1], tint: 0xffffff, saturation: 1.0, contrast: 1.05 },
+});
+deriveLightProfile('frostkrone', null, {
+  key: { color: 0xe4f0ff, intensity: 2.9, azimuth: 150, elevation: 44 },
+  ambient: { sky: 0x6d8cc4, ground: 0x1c2233, intensity: 1.25 },
+  rim: { color: 0x7fd4ff, intensity: 1.2, azimuth: -45, elevation: 20 },
+  charRim: { color: 0xbfe8ff, strength: 0.6 },
+  fog: { color: 0x121a2a, density: 0.02 },
+  background: 0x080c16,
+  grading: { exposure: 1.0, lift: [0.01, 0.014, 0.03], gamma: [1, 1, 1], gain: [0.96, 0.99, 1], tint: 0xffffff, saturation: 0.95, contrast: 1.06 },
+});
+deriveLightProfile('vergessene_wueste', null, {
+  key: { color: 0xffe2b0, intensity: 2.9, azimuth: 158, elevation: 48 },
+  ambient: { sky: 0x6a5a6e, ground: 0x2a1c10, intensity: 1.15 },
+  rim: { color: 0x3fd0c0, intensity: 0.9, azimuth: -58, elevation: 20 },
+  charRim: { color: 0xffd28a, strength: 0.5 },
+  fog: { color: 0x1a1208, density: 0.018 },
+  background: 0x0c0804,
+  grading: { exposure: 1.04, lift: [0.018, 0.012, 0.006], gamma: [1, 1, 1], gain: [1, 0.98, 0.92], tint: 0xffffff, saturation: 1.05, contrast: 1.08 },
+});
+deriveLightProfile('abgrund', null, {
+  key: { color: 0xc8b8ff, intensity: 2.1, azimuth: 150, elevation: 58 },
+  ambient: { sky: 0x3a2a6a, ground: 0x0c0614, intensity: 1.05 },
+  rim: { color: 0xe040c8, intensity: 1.5, azimuth: -52, elevation: 20 },
+  charRim: { color: 0xd06bff, strength: 0.7 },
+  fog: { color: 0x0a0414, density: 0.03 },
+  background: 0x04020a,
+  grading: { exposure: 1.08, lift: [0.014, 0.004, 0.026], gamma: [1, 1, 1], gain: [0.98, 0.95, 1], tint: 0xffffff, saturation: 1.12, contrast: 1.1 },
+});
+deriveLightProfile('finsternis', null, {
+  key: { color: 0xe8dfc8, intensity: 2.0, azimuth: 155, elevation: 60 },
+  ambient: { sky: 0x2a2030, ground: 0x0a0608, intensity: 0.95 },
+  rim: { color: 0xc8384a, intensity: 1.5, azimuth: -50, elevation: 18 },
+  charRim: { color: 0xd9435a, strength: 0.7 },
+  fog: { color: 0x0a0408, density: 0.032 },
+  background: 0x030103,
+  grading: { exposure: 1.06, lift: [0.016, 0.004, 0.008], gamma: [1, 1, 1], gain: [1, 0.95, 0.94], tint: 0xffffff, saturation: 0.98, contrast: 1.14 },
+  vignette: { intensity: 0.7, color: 0x040003 },
+});
+deriveLightProfile('hub', null, {
+  key: { color: 0xffe6c0, intensity: 2.6, azimuth: 155, elevation: 50 },
+  ambient: { sky: 0x4a4a78, ground: 0x1e1612, intensity: 1.25 },
+  rim: { color: 0xd9b36a, intensity: 1.0, azimuth: -50, elevation: 24 },
+  charRim: { color: 0xd9b36a, strength: 0.5 },
+  fog: { color: 0x100c14, density: 0.016 },
+  background: 0x08060c,
+  grading: { exposure: 1.1, lift: [0.014, 0.01, 0.014], gamma: [1, 1, 1], gain: [1, 0.985, 0.95], tint: 0xffffff, saturation: 1.05, contrast: 1.04 },
+  vignette: { intensity: 0.45, color: 0x030208 },
+});
+deriveLightProfile('training', 'hub', {
+  key: { color: 0xe6ecff, intensity: 2.6, azimuth: 150, elevation: 54 },
+  rim: { color: 0x6fe3e1, intensity: 0.9, azimuth: -50, elevation: 24 },
+  charRim: { color: 0x6fe3e1, strength: 0.5 },
+});
+deriveLightProfile('benchmark', 'fluesterwald', {});
+/** Studio lighting for menu portraits (three-point: warm key, cool fill via ambient, violet rim). */
+deriveLightProfile('portrait', null, {
+  key: { color: 0xfff0dc, intensity: 3.0, azimuth: 125, elevation: 42 },
+  ambient: { sky: 0x5a5f96, ground: 0x241c2c, intensity: 1.5 },
+  rim: { color: 0x9a7cff, intensity: 2.4, azimuth: -70, elevation: 30 },
+  charRim: { color: 0xb8a8ff, strength: 0.8 },
+  fog: { color: 0x000000, density: 0 },
+  grading: { exposure: 1.1, lift: [0.008, 0.006, 0.014], gamma: [1, 1, 1], gain: [1, 0.99, 0.97], tint: 0xffffff, saturation: 1.06, contrast: 1.05 },
+  vignette: { intensity: 0, color: 0x000000 },
+});
+// A darker, redder mood while the eclipse is total (default for 'env' change 'eclipse').
+for (const scene of ['fluesterwald', 'aschelande', 'versunkenes_reich', 'frostkrone', 'vergessene_wueste', 'abgrund', 'finsternis']) {
+  const b = getLightProfile(scene);
+  deriveLightProfile(scene + ':eclipse', scene, {
+    key: { ...b.key, intensity: b.key.intensity * 0.55, color: 0xffd9a0 },
+    ambient: { ...b.ambient, intensity: b.ambient.intensity * 0.7 },
+    rim: { ...b.rim, color: 0xc8384a, intensity: b.rim.intensity * 1.3 },
+    vignette: { intensity: 0.75, color: 0x080002 },
+  });
+}
+
+// ── Runtime (blended) state ────────────────────────────────────────────────────────────────────────────────
+
+/** Mutable, allocation-free representation used while rendering. */
+export interface LightState {
+  keyColor: Color;
+  keyIntensity: number;
+  keyDir: Vector3; // unit vector towards the light (three space)
+  skyColor: Color;
+  groundColor: Color;
+  ambientIntensity: number;
+  rimColor: Color;
+  rimIntensity: number;
+  rimDir: Vector3;
+  charRimColor: Color;
+  charRimStrength: number;
+  fogColor: Color;
+  fogDensity: number;
+  background: Color;
+  shadowStrength: number;
+  pointLightScale: number;
+  grade: GradeState;
+}
+
+export function createLightState(): LightState {
+  return {
+    keyColor: new Color(),
+    keyIntensity: 1,
+    keyDir: new Vector3(0, 1, 0),
+    skyColor: new Color(),
+    groundColor: new Color(),
+    ambientIntensity: 1,
+    rimColor: new Color(),
+    rimIntensity: 1,
+    rimDir: new Vector3(0, 1, 0),
+    charRimColor: new Color(),
+    charRimStrength: 0.5,
+    fogColor: new Color(),
+    fogDensity: 0.02,
+    background: new Color(),
+    shadowStrength: 0.8,
+    pointLightScale: 1,
+    grade: createGradeState(),
+  };
+}
+
+const DEG = Math.PI / 180;
+function dirFrom(azimuth: number, elevation: number, out: Vector3): void {
+  const ce = Math.cos(elevation * DEG);
+  // sim (x, y) → three (x, z); elevation → three y
+  out.set(Math.cos(azimuth * DEG) * ce, Math.sin(elevation * DEG), Math.sin(azimuth * DEG) * ce).normalize();
+}
+
+/** Convert authoring data into runtime state (allocation-free; colours become linear). */
+export function profileToState(p: LightProfile, out: LightState): void {
+  out.keyColor.setHex(p.key.color);
+  out.keyIntensity = p.key.intensity;
+  dirFrom(p.key.azimuth, p.key.elevation, out.keyDir);
+  out.skyColor.setHex(p.ambient.sky);
+  out.groundColor.setHex(p.ambient.ground);
+  out.ambientIntensity = p.ambient.intensity;
+  out.rimColor.setHex(p.rim.color);
+  out.rimIntensity = p.rim.intensity;
+  dirFrom(p.rim.azimuth, p.rim.elevation, out.rimDir);
+  out.charRimColor.setHex(p.charRim.color);
+  out.charRimStrength = p.charRim.strength;
+  out.fogColor.setHex(p.fog.color);
+  out.fogDensity = p.fog.density;
+  out.background.setHex(p.background);
+  out.shadowStrength = p.shadowStrength;
+  out.pointLightScale = p.pointLightScale;
+  const g = out.grade;
+  g.exposure = p.grading.exposure;
+  g.lift.set(p.grading.lift[0], p.grading.lift[1], p.grading.lift[2]);
+  g.gamma.set(p.grading.gamma[0], p.grading.gamma[1], p.grading.gamma[2]);
+  g.gain.set(p.grading.gain[0], p.grading.gain[1], p.grading.gain[2]);
+  g.tint.setHex(p.grading.tint);
+  g.saturation = p.grading.saturation;
+  g.contrast = p.grading.contrast;
+  g.bloomThreshold = p.bloom.threshold;
+  g.bloomKnee = p.bloom.knee;
+  g.bloomIntensity = p.bloom.intensity;
+  g.vignetteIntensity = p.vignette.intensity;
+  g.vignetteColor.setHex(p.vignette.color);
+}
+
+function mix(x: number, y: number, t: number): number {
+  return x + (y - x) * t;
+}
+
+export function lerpLightState(a: LightState, b: LightState, t: number, out: LightState): void {
+  out.keyColor.lerpColors(a.keyColor, b.keyColor, t);
+  out.keyIntensity = mix(a.keyIntensity, b.keyIntensity, t);
+  out.keyDir.lerpVectors(a.keyDir, b.keyDir, t).normalize();
+  out.skyColor.lerpColors(a.skyColor, b.skyColor, t);
+  out.groundColor.lerpColors(a.groundColor, b.groundColor, t);
+  out.ambientIntensity = mix(a.ambientIntensity, b.ambientIntensity, t);
+  out.rimColor.lerpColors(a.rimColor, b.rimColor, t);
+  out.rimIntensity = mix(a.rimIntensity, b.rimIntensity, t);
+  out.rimDir.lerpVectors(a.rimDir, b.rimDir, t).normalize();
+  out.charRimColor.lerpColors(a.charRimColor, b.charRimColor, t);
+  out.charRimStrength = mix(a.charRimStrength, b.charRimStrength, t);
+  out.fogColor.lerpColors(a.fogColor, b.fogColor, t);
+  out.fogDensity = mix(a.fogDensity, b.fogDensity, t);
+  out.background.lerpColors(a.background, b.background, t);
+  out.shadowStrength = mix(a.shadowStrength, b.shadowStrength, t);
+  out.pointLightScale = mix(a.pointLightScale, b.pointLightScale, t);
+  const ga = a.grade;
+  const gb = b.grade;
+  const g = out.grade;
+  g.exposure = mix(ga.exposure, gb.exposure, t);
+  g.lift.lerpVectors(ga.lift, gb.lift, t);
+  g.gamma.lerpVectors(ga.gamma, gb.gamma, t);
+  g.gain.lerpVectors(ga.gain, gb.gain, t);
+  g.tint.lerpColors(ga.tint, gb.tint, t);
+  g.saturation = mix(ga.saturation, gb.saturation, t);
+  g.contrast = mix(ga.contrast, gb.contrast, t);
+  g.bloomThreshold = mix(ga.bloomThreshold, gb.bloomThreshold, t);
+  g.bloomKnee = mix(ga.bloomKnee, gb.bloomKnee, t);
+  g.bloomIntensity = mix(ga.bloomIntensity, gb.bloomIntensity, t);
+  g.vignetteIntensity = mix(ga.vignetteIntensity, gb.vignetteIntensity, t);
+  g.vignetteColor.lerpColors(ga.vignetteColor, gb.vignetteColor, t);
+}

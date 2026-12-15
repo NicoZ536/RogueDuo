@@ -1,0 +1,143 @@
+/**
+ * Ability resolution: AbilityDef + all AbilityMods of a build → ResolvedAbility (final numbers, flags, tags).
+ *
+ * Param rules
+ *  - Core params `cooldown`, `cost`, `windup`, `recover`, `range`, `charges` live on the AbilityDef itself;
+ *    everything else is read from `AbilityDef.params` (missing entries start at 0, so mods can introduce params).
+ *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more)
+ *  - `st_<statusId>` (chance 0..1), `st_<statusId>_dur` (seconds, 0 = default) and `st_<statusId>_stacks`
+ *    describe statuses applied by every hit of the ability — talents can add them to any ability.
+ * Flag rules
+ *  - plain flags are queried by ability scripts (`c.flag('meteor')`)
+ *  - `tag:<tag>` adds a tag to the resolved ability (synergies, tag-based damage bonuses)
+ *  - `dtype:<damageType>` converts the ability's damage type
+ */
+import type { AbilityDef, AbilityMod } from '../../data/types';
+import { DAMAGE_TYPES, STATUS_IDS, type DamageType, type StatusId } from '../../shared/ids';
+import type { StatusOnHit } from '../core/entities';
+import { hitFlagsOf } from '../combat/flags';
+
+export interface AbilityModEntry {
+  mod: AbilityMod;
+  /** Rank / stack multiplier for the numeric value. */
+  mult: number;
+}
+
+export interface ResolvedAbility {
+  readonly def: AbilityDef;
+  readonly id: string;
+  cooldown: number;
+  cost: number;
+  windup: number;
+  recover: number;
+  range: number;
+  charges: number;
+  moveFactor: number;
+  ultCost: number;
+  dtype: DamageType;
+  params: Record<string, number>;
+  flags: Set<string>;
+  tags: string[];
+  /** Hit flags derived from tags and slot (see combat/flags). */
+  hf: number;
+  statuses: StatusOnHit[];
+  script: string;
+}
+
+const CORE = ['cooldown', 'cost', 'windup', 'recover', 'range', 'charges'] as const;
+
+export function abilityModMatches(mod: AbilityMod, def: AbilityDef): boolean {
+  const sel = mod.ability;
+  if (sel === def.id) return true;
+  if (sel.startsWith('tag:')) return def.tags.includes(sel.slice(4));
+  if (sel.startsWith('slot:')) return def.slot === sel.slice(5);
+  return false;
+}
+
+interface Acc {
+  add: number;
+  inc: number;
+  more: number;
+}
+
+export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]): ResolvedAbility {
+  const acc = new Map<string, Acc>();
+  const flags = new Set<string>();
+  for (let i = 0; i < mods.length; i++) {
+    const e = mods[i];
+    const m = e.mod;
+    if (!abilityModMatches(m, def)) continue;
+    if (m.flag && e.mult > 0) flags.add(m.flag);
+    if (m.param) {
+      let a = acc.get(m.param);
+      if (!a) {
+        a = { add: 0, inc: 0, more: 1 };
+        acc.set(m.param, a);
+      }
+      const v = (m.value ?? 0) * e.mult;
+      const op = m.op ?? 'add';
+      if (op === 'add') a.add += v;
+      else if (op === 'inc') a.inc += v;
+      else a.more *= Math.max(0.05, 1 + v);
+    }
+  }
+  const val = (name: string, base: number): number => {
+    const a = acc.get(name);
+    return a ? (base + a.add) * (1 + a.inc) * a.more : base;
+  };
+  const params: Record<string, number> = {};
+  for (const k of Object.keys(def.params)) params[k] = val(k, def.params[k]);
+  for (const k of acc.keys()) {
+    if (k in params || (CORE as readonly string[]).includes(k)) continue;
+    params[k] = val(k, 0);
+  }
+
+  const tags = def.tags.slice();
+  let dtype: DamageType = def.dtype ?? 'physical';
+  for (const f of flags) {
+    if (f.startsWith('tag:')) {
+      const t = f.slice(4);
+      if (!tags.includes(t)) tags.push(t);
+    } else if (f.startsWith('dtype:')) {
+      const t = f.slice(6) as DamageType;
+      if (DAMAGE_TYPES.includes(t)) dtype = t;
+    }
+  }
+
+  const statuses: StatusOnHit[] = [];
+  for (const k of Object.keys(params)) {
+    if (!k.startsWith('st_')) continue;
+    const id = k.slice(3) as StatusId;
+    const idx = STATUS_IDS.indexOf(id);
+    if (idx < 0) continue; // st_<id>_dur / st_<id>_stacks or unknown
+    const chance = params[k];
+    if (chance <= 0) continue;
+    statuses.push({
+      status: id,
+      idx,
+      chance,
+      duration: params[`${k}_dur`] ?? 0,
+      stacks: Math.max(1, Math.round(params[`${k}_stacks`] ?? 1)),
+    });
+  }
+
+  return {
+    def,
+    id: def.id,
+    cooldown: Math.max(0, val('cooldown', def.cooldown)),
+    cost: val('cost', def.cost),
+    windup: Math.max(0, val('windup', def.windup)),
+    recover: Math.max(0, val('recover', def.recover)),
+    range: Math.max(0, val('range', def.range)),
+    charges: Math.max(1, Math.round(val('charges', def.charges ?? 1))),
+    moveFactor: def.moveFactor,
+    ultCost: def.ultCost ?? 100,
+    dtype,
+    params,
+    flags,
+    tags,
+    hf: hitFlagsOf(tags, def.slot),
+    statuses,
+    script: def.script ?? def.id,
+  };
+}

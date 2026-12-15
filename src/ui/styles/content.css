@@ -1,0 +1,384 @@
+/* List rows, cards, progress bars, badges, pips, scroll areas, spinner, emblem. */
+
+/* ── scroll area with momentum + fade edges ─────────────────────────────── */
+.rd-scroll {
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  min-height: 0;
+  scrollbar-width: none;
+  --rd-fade-top: 0px;
+  --rd-fade-bottom: 0px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--rd-fade-top), #000 calc(100% - var(--rd-fade-bottom)), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 var(--rd-fade-top), #000 calc(100% - var(--rd-fade-bottom)), transparent 100%);
+}
+.rd-scroll::-webkit-scrollbar {
+  display: none;
+}
+.rd-scroll.can-up {
+  --rd-fade-top: 22px;
+}
+.rd-scroll.can-down {
+  --rd-fade-bottom: 22px;
+}
+.rd-scroll.is-dragging {
+  cursor: grabbing;
+}
+.rd-scroll--x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* ── list rows ──────────────────────────────────────────────────────────── */
+.rd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd-listrow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  width: 100%;
+  min-height: 52px;
+  padding: 6px var(--rd-s3);
+  text-align: left;
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(90deg, rgba(40, 35, 55, 0.75), rgba(24, 20, 33, 0.55));
+  transition:
+    transform var(--rd-t-fast) var(--rd-ease),
+    border-color var(--rd-t) var(--rd-ease),
+    background var(--rd-t) var(--rd-ease);
+}
+.rd-root .rd-listrow {
+  padding: 6px var(--rd-s3);
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(90deg, rgba(40, 35, 55, 0.75), rgba(24, 20, 33, 0.55));
+}
+button.rd-listrow:active {
+  transform: scale(0.985);
+  border-color: var(--rd-gold);
+}
+.rd-root .rd-listrow.is-active {
+  border-color: var(--rd-gold);
+  background: linear-gradient(90deg, rgba(217, 179, 106, 0.22), rgba(217, 179, 106, 0.04) 80%);
+  box-shadow: 0 0 16px rgba(217, 179, 106, 0.12);
+}
+.rd-listrow__text {
+  flex: 1;
+  min-width: 0;
+}
+.rd-listrow__title {
+  font-size: var(--rd-fs-md);
+  font-weight: 500;
+  color: var(--rd-bone);
+  line-height: 1.2;
+}
+.rd-listrow__sub {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+  line-height: 1.25;
+}
+.rd-listrow__right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  color: var(--rd-bone-dim);
+  font-size: var(--rd-fs-sm);
+}
+
+/* ── card ───────────────────────────────────────────────────────────────── */
+.rd-card {
+  position: relative;
+  padding: var(--rd-s3);
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(180deg, rgba(40, 35, 55, 0.7), rgba(20, 17, 28, 0.7));
+  min-width: 0;
+}
+.rd-root button.rd-card {
+  padding: var(--rd-s3);
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(180deg, rgba(40, 35, 55, 0.7), rgba(20, 17, 28, 0.7));
+  text-align: left;
+  transition:
+    transform var(--rd-t-fast) var(--rd-ease),
+    border-color var(--rd-t) var(--rd-ease);
+}
+.rd-root button.rd-card:active {
+  transform: scale(0.98);
+  border-color: var(--rd-gold);
+}
+.rd-card--accent {
+  border-left: 3px solid var(--rd-accent, var(--rd-gold));
+}
+
+/* ── progress bar ───────────────────────────────────────────────────────── */
+.rd-progress {
+  position: relative;
+  height: 8px;
+  border: 1px solid var(--rd-line);
+  background: rgba(11, 10, 16, 0.8);
+  overflow: hidden;
+  flex: none;
+}
+.rd-progress__fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, var(--rd-bronze), var(--rd-gold) 70%, var(--rd-gold-hi));
+  transition: transform var(--rd-t-slow) var(--rd-ease);
+}
+.rd-progress--soul .rd-progress__fill {
+  background: linear-gradient(90deg, #2c8f95, var(--rd-soul));
+}
+.rd-progress--blood .rd-progress__fill {
+  background: linear-gradient(90deg, #6b1d26, var(--rd-blood-hi));
+}
+.rd-progress--thick {
+  height: 14px;
+}
+.rd-progress--busy .rd-progress__fill {
+  transform: none;
+  width: 40%;
+  animation: rd-busy 1.2s linear infinite;
+}
+@keyframes rd-busy {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+/* ── badges ─────────────────────────────────────────────────────────────── */
+.rd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 var(--rd-s2);
+  font-size: var(--rd-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  --rd-badge: var(--rd-bone-dim);
+  color: var(--rd-badge);
+  border: 1px solid var(--rd-badge);
+  background: color-mix(in srgb, var(--rd-badge) 14%, transparent);
+}
+.rd-badge--gold {
+  --rd-badge: var(--rd-gold);
+}
+.rd-badge--soul {
+  --rd-badge: var(--rd-soul);
+}
+.rd-badge--good {
+  --rd-badge: var(--rd-good);
+}
+.rd-badge--bad {
+  --rd-badge: var(--rd-blood-hi);
+}
+.rd-badge--common {
+  --rd-badge: var(--rd-rarity-common);
+}
+.rd-badge--uncommon {
+  --rd-badge: var(--rd-rarity-uncommon);
+}
+.rd-badge--rare {
+  --rd-badge: var(--rd-rarity-rare);
+}
+.rd-badge--epic {
+  --rd-badge: var(--rd-rarity-epic);
+}
+.rd-badge--legendary {
+  --rd-badge: var(--rd-rarity-legendary);
+}
+.rd-badge--mythic {
+  --rd-badge: var(--rd-rarity-mythic);
+}
+.rd-rarity-common {
+  color: var(--rd-rarity-common);
+}
+.rd-rarity-uncommon {
+  color: var(--rd-rarity-uncommon);
+}
+.rd-rarity-rare {
+  color: var(--rd-rarity-rare);
+}
+.rd-rarity-epic {
+  color: var(--rd-rarity-epic);
+}
+.rd-rarity-legendary {
+  color: var(--rd-rarity-legendary);
+}
+.rd-rarity-mythic {
+  color: var(--rd-rarity-mythic);
+}
+
+/* ── pips (complexity, charges) ─────────────────────────────────────────── */
+.rd-pips {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.rd-pip {
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  border: 1px solid var(--rd-bronze-hi);
+  background: transparent;
+}
+.rd-pip.is-on {
+  background: var(--rd-gold);
+  border-color: var(--rd-gold-hi);
+  box-shadow: 0 0 6px var(--rd-gold-glow);
+}
+
+/* ── key/value line ─────────────────────────────────────────────────────── */
+.rd-kv {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rd-s3);
+  font-size: var(--rd-fs-sm);
+}
+.rd-kv > :first-child {
+  color: var(--rd-bone-dim);
+}
+.rd-kv > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ── spinner: a small eclipse ring ──────────────────────────────────────── */
+.rd-spinner {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(217, 179, 106, 0.2);
+  border-top-color: var(--rd-gold);
+  animation: rd-spin 0.9s linear infinite;
+}
+.rd-spinner--lg {
+  width: 40px;
+  height: 40px;
+  border-width: 3px;
+}
+@keyframes rd-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ── signal bars (connection quality 0..4) ──────────────────────────────── */
+.rd-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 20px;
+}
+.rd-bars > i {
+  width: 5px;
+  background: rgba(232, 223, 200, 0.16);
+}
+.rd-bars > i:nth-child(1) {
+  height: 6px;
+}
+.rd-bars > i:nth-child(2) {
+  height: 10px;
+}
+.rd-bars > i:nth-child(3) {
+  height: 15px;
+}
+.rd-bars > i:nth-child(4) {
+  height: 20px;
+}
+.rd-bars[data-q='1'] > i:nth-child(-n + 1) {
+  background: var(--rd-blood-hi);
+}
+.rd-bars[data-q='2'] > i:nth-child(-n + 2) {
+  background: var(--rd-ember);
+}
+.rd-bars[data-q='3'] > i:nth-child(-n + 3) {
+  background: var(--rd-gold);
+}
+.rd-bars[data-q='4'] > i:nth-child(-n + 4) {
+  background: var(--rd-soul);
+  box-shadow: 0 0 6px rgba(111, 227, 225, 0.5);
+}
+
+/* ── eclipse emblem ─────────────────────────────────────────────────────── */
+.rd-emblem {
+  flex: none;
+  overflow: visible;
+}
+.rd-emblem__rays-a,
+.rd-emblem__rays-b,
+.rd-emblem__orbit {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+.rd-emblem--animated .rd-emblem__rays-a {
+  animation: rd-spin 140s linear infinite;
+}
+.rd-emblem--animated .rd-emblem__rays-b {
+  animation:
+    rd-spin 200s linear infinite reverse,
+    rd-corona 7s ease-in-out infinite;
+}
+.rd-emblem--animated .rd-emblem__orbit {
+  animation: rd-spin 46s linear infinite;
+}
+.rd-emblem--animated .rd-emblem__halo {
+  animation: rd-corona 5s ease-in-out infinite;
+}
+.rd-emblem--animated .rd-emblem__bead {
+  animation: rd-bead 4.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+@keyframes rd-corona {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes rd-bead {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+/* icon chip: icon + label, used for weapons / tags */
+.rd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 2px var(--rd-s2) 2px 4px;
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.5);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+  white-space: nowrap;
+}

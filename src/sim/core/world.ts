@@ -20,6 +20,7 @@ import {
 import { tileAt, tileBlocksShot, type PropRadiusFn } from '../movement';
 import { Actor, AiState, Delayed, Interactable, Pickup, Projectile, PropEnt, TEAM_ENEMY, TEAM_PLAYER, Zone, type DelayedFn } from './entities';
 import { SpatialHash } from './spatial';
+import { Nav } from './nav';
 import type { PlayerState } from '../players/player';
 import type { Scene } from '../scenes/scene';
 import type { HazardRuntime } from '../world/hazards';
@@ -137,6 +138,7 @@ export class World {
   readonly delayed: Delayed[] = [];
   hazards: HazardRuntime[] = [];
   readonly hash = new SpatialHash();
+  readonly nav = new Nav();
   readonly players: (PlayerState | null)[] = [null, null];
   readonly events: SimEvent[] = [];
   readonly run: RunState = createRunState();
