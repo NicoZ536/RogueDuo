@@ -1,0 +1,110 @@
+/*
+ * ROGUE DUO – ECLIPSE · design tokens (see docs/ART_DIRECTION.md and docs/UI_GUIDE.md).
+ * Everything visual in the UI derives from these custom properties. Never hard-code colours in components.
+ */
+:root {
+  /* palette */
+  --rd-ink: #0b0a10;
+  --rd-night: #16131f;
+  --rd-panel: #1d1928;
+  --rd-panel-hi: #282337;
+  --rd-panel-lo: #120f1a;
+  --rd-bronze: #8a6a3a;
+  --rd-bronze-hi: #b08a4f;
+  --rd-gold: #d9b36a;
+  --rd-gold-hi: #f3dba6;
+  --rd-bone: #e8dfc8;
+  --rd-bone-dim: #a79f8c;
+  --rd-bone-faint: #6f6a5f;
+  --rd-blood: #b3373f;
+  --rd-blood-hi: #e0525b;
+  --rd-ember: #ff6a3c;
+  --rd-soul: #6fe3e1;
+  --rd-void: #7a4fd0;
+  --rd-good: #8fd17a;
+
+  /* translucent helpers */
+  --rd-line: rgba(138, 106, 58, 0.55);
+  --rd-line-soft: rgba(138, 106, 58, 0.28);
+  --rd-line-faint: rgba(232, 223, 200, 0.08);
+  --rd-gold-glow: rgba(217, 179, 106, 0.45);
+  --rd-gold-wash: rgba(217, 179, 106, 0.1);
+  --rd-scrim: rgba(6, 5, 10, 0.72);
+
+  /* rarity (mirrors RARITY_COLORS in src/shared/ids.ts) */
+  --rd-rarity-common: #b8b4a8;
+  --rd-rarity-uncommon: #5fbf6a;
+  --rd-rarity-rare: #4f8fe8;
+  --rd-rarity-epic: #a45ee6;
+  --rd-rarity-legendary: #f0a030;
+  --rd-rarity-mythic: #ff4d6d;
+
+  /* typography */
+  --rd-font-display: 'Cinzel', 'Trajan Pro', 'Times New Roman', serif;
+  --rd-font-body: 'Alegreya Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --rd-fs-xs: 12px; /* secondary text minimum */
+  --rd-fs-sm: 14px; /* body minimum */
+  --rd-fs-md: 16px; /* buttons, default body */
+  --rd-fs-lg: 18px;
+  --rd-fs-xl: 22px;
+  --rd-fs-2xl: 28px;
+  --rd-fs-3xl: 38px;
+  --rd-track: 0.08em; /* letter spacing for display caps */
+  --rd-track-wide: 0.22em;
+
+  /* spacing (8 px rhythm) */
+  --rd-s1: 4px;
+  --rd-s2: 8px;
+  --rd-s3: 12px;
+  --rd-s4: 16px;
+  --rd-s5: 24px;
+  --rd-s6: 32px;
+  --rd-tap: 44px; /* minimum touch target */
+
+  /* radii */
+  --rd-r1: 2px;
+  --rd-r2: 4px;
+  --rd-r3: 8px;
+  --rd-round: 999px;
+
+  /* layers */
+  --rd-z-bg: 0;
+  --rd-z-screen: 10;
+  --rd-z-panel: 20;
+  --rd-z-sheet: 30;
+  --rd-z-modal: 40;
+  --rd-z-toast: 50;
+  --rd-z-overlay: 60;
+
+  /* motion */
+  --rd-t-fast: 120ms;
+  --rd-t: 180ms;
+  --rd-t-slow: 250ms;
+  --rd-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --rd-ease-in: cubic-bezier(0.5, 0, 0.9, 0.4);
+
+  /* safe areas (overridable by the harness to simulate a notch) */
+  --rd-safe-t: env(safe-area-inset-top, 0px);
+  --rd-safe-r: env(safe-area-inset-right, 0px);
+  --rd-safe-b: env(safe-area-inset-bottom, 0px);
+  --rd-safe-l: env(safe-area-inset-left, 0px);
+  /* page gutters: at least 16 px, more when the notch / home indicator needs it */
+  --rd-pad-l: max(var(--rd-s4), var(--rd-safe-l));
+  --rd-pad-r: max(var(--rd-s4), var(--rd-safe-r));
+  --rd-pad-t: max(var(--rd-s2), var(--rd-safe-t));
+  --rd-pad-b: max(var(--rd-s3), var(--rd-safe-b));
+
+  /* textures & frames (pure CSS/SVG, no image files) */
+  --rd-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .91 0 0 0 0 .87 0 0 0 0 .78 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --rd-corner-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' fill='none' stroke='%23d9b36a'%3E%3Cpath d='M1 22V1h21' stroke-width='2'/%3E%3Cpath d='M6 16V6h10' stroke-opacity='.55'/%3E%3Cpath d='M3.5 3.5l5 5' stroke-opacity='.8'/%3E%3Crect x='8.2' y='8.2' width='4' height='4' transform='rotate(45 10.2 10.2)' fill='%23d9b36a' stroke='none'/%3E%3C/svg%3E");
+  --rd-corner-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' fill='none' stroke='%23d9b36a'%3E%3Cg transform='rotate(90 13 13)'%3E%3Cpath d='M1 22V1h21' stroke-width='2'/%3E%3Cpath d='M6 16V6h10' stroke-opacity='.55'/%3E%3Cpath d='M3.5 3.5l5 5' stroke-opacity='.8'/%3E%3Crect x='8.2' y='8.2' width='4' height='4' transform='rotate(45 10.2 10.2)' fill='%23d9b36a' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --rd-corner-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' fill='none' stroke='%23d9b36a'%3E%3Cg transform='rotate(180 13 13)'%3E%3Cpath d='M1 22V1h21' stroke-width='2'/%3E%3Cpath d='M6 16V6h10' stroke-opacity='.55'/%3E%3Cpath d='M3.5 3.5l5 5' stroke-opacity='.8'/%3E%3Crect x='8.2' y='8.2' width='4' height='4' transform='rotate(45 10.2 10.2)' fill='%23d9b36a' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  --rd-corner-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' fill='none' stroke='%23d9b36a'%3E%3Cg transform='rotate(270 13 13)'%3E%3Cpath d='M1 22V1h21' stroke-width='2'/%3E%3Cpath d='M6 16V6h10' stroke-opacity='.55'/%3E%3Cpath d='M3.5 3.5l5 5' stroke-opacity='.8'/%3E%3Crect x='8.2' y='8.2' width='4' height='4' transform='rotate(45 10.2 10.2)' fill='%23d9b36a' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+
+  /* chamfered nine-slice button frames (48 px tile, 16 px slices) */
+  --rd-frame-gold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f4dca2'/%3E%3Cstop offset='.45' stop-color='%23d9b36a'/%3E%3Cstop offset='1' stop-color='%23946f37'/%3E%3C/linearGradient%3E%3Cpath d='M8 .5h32L47.5 8v32L40 47.5H8L.5 40V8z' fill='url(%23g)' stroke='%23fbeecb'/%3E%3Cpath d='M9.6 3.5h28.8l6.1 6.1v28.8l-6.1 6.1H9.6l-6.1-6.1V9.6z' fill='none' stroke='%235c4218' stroke-opacity='.5'/%3E%3C/svg%3E");
+  --rd-frame-dark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23302a42'/%3E%3Cstop offset='1' stop-color='%231a1625'/%3E%3C/linearGradient%3E%3Cpath d='M8 .5h32L47.5 8v32L40 47.5H8L.5 40V8z' fill='url(%23g)' stroke='%238a6a3a'/%3E%3Cpath d='M9.6 3.5h28.8l6.1 6.1v28.8l-6.1 6.1H9.6l-6.1-6.1V9.6z' fill='none' stroke='%23d9b36a' stroke-opacity='.16'/%3E%3C/svg%3E");
+  --rd-frame-dark-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%234a3c2c'/%3E%3Cstop offset='1' stop-color='%23271f1c'/%3E%3C/linearGradient%3E%3Cpath d='M8 .5h32L47.5 8v32L40 47.5H8L.5 40V8z' fill='url(%23g)' stroke='%23d9b36a'/%3E%3Cpath d='M9.6 3.5h28.8l6.1 6.1v28.8l-6.1 6.1H9.6l-6.1-6.1V9.6z' fill='none' stroke='%23d9b36a' stroke-opacity='.3'/%3E%3C/svg%3E");
+  --rd-frame-danger: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%236b2029'/%3E%3Cstop offset='1' stop-color='%2335111a'/%3E%3C/linearGradient%3E%3Cpath d='M8 .5h32L47.5 8v32L40 47.5H8L.5 40V8z' fill='url(%23g)' stroke='%23c9444d'/%3E%3Cpath d='M9.6 3.5h28.8l6.1 6.1v28.8l-6.1 6.1H9.6l-6.1-6.1V9.6z' fill='none' stroke='%23ff9aa0' stroke-opacity='.16'/%3E%3C/svg%3E");
+  --rd-frame-ghost: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M8 .5h32L47.5 8v32L40 47.5H8L.5 40V8z' fill='%23e8dfc8' fill-opacity='.035' stroke='%238a6a3a' stroke-opacity='.6'/%3E%3C/svg%3E");
+}

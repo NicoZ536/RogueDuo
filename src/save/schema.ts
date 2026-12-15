@@ -60,7 +60,14 @@ export interface CampaignState {
   /** 0 = first playthrough, 1+ = Ewige Finsternis cycles. */
   ngPlusLevel: number;
   /** Co-op pact: level, xp and talent ranks of the shared co-op tree. */
-  pact: { level: number; xp: number; talents: Record<string, number>; bonusPoints: number };
+  pact: {
+    level: number;
+    xp: number;
+    talents: Record<string, number>;
+    bonusPoints: number;
+    /** Revision of `talents`, bumped on every allocate / refund / respec; the campaign merge keeps the newest allocation. */
+    rev?: number;
+  };
   /** Story decisions: decision id -> chosen option id. */
   decisions: Record<string, string>;
   trophies: string[];
@@ -169,6 +176,14 @@ export interface Profile {
   appliedGrants: Record<string, number>;
   /** Total play time in seconds. */
   playSeconds: number;
+  /** Items that did not fit into the inventory (never dropped silently); claimed from the inventory screen. */
+  mailbox?: ItemInstance[];
+  /** Talent tree id -> number of respecs done so far (the first reset per tree is free). */
+  respecs?: Record<string, number>;
+  /** Quest id -> how often this profile claimed the quest's reward (a merged campaign may be 'done' without a local claim). */
+  questClaims?: Record<string, number>;
+  /** Class talent points granted account-wide by rewards so far (characters created later start with them). */
+  classPointsGranted?: number;
 }
 
 /** Envelope stored in IndexedDB and used for export / import backups. */

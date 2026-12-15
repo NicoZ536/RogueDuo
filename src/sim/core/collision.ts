@@ -1,0 +1,171 @@
+/**
+ * Collision / movement helpers on top of src/sim/movement.ts (shared with client prediction).
+ * Everything here is allocation-free.
+ */
+import { clamp } from '../../shared/math';
+import { circleBlocked, moveCircle, pushOutOfTiles, resolveProps } from '../movement';
+import { CC, type Actor } from './entities';
+import type { World } from './world';
+
+const scratch: Actor[] = [];
+const KB_DECAY = 9; // 1/s
+
+/** Move an actor by a displacement with wall sliding and prop collision. */
+export function moveActor(w: World, a: Actor, dx: number, dy: number): void {
+  if (dx === 0 && dy === 0) return;
+  moveCircle(a, dx, dy, a.radius, w.layout, a.flying);
+  if (w.layout.props.length > 0) {
+    resolveProps(w.layout, a, a.radius, w.propRadius, w.deadProps);
+    if (circleBlocked(w.layout, a.x, a.y, a.radius, a.flying)) pushOutOfTiles(a, a.radius, w.layout, a.flying);
+  }
+}
+
+/** Push an actor away from a point. `force` is the initial speed in m/s (≈ force / 9 metres travelled). */
+export function knockback(a: Actor, fromX: number, fromY: number, force: number): void {
+  if (!a.alive || a.kbFactor <= 0 || (a.cc & CC.Unstoppable) !== 0) return;
+  let dx = a.x - fromX;
+  let dy = a.y - fromY;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 1e-4) {
+    dx = Math.cos(a.facing + Math.PI);
+    dy = Math.sin(a.facing + Math.PI);
+  } else {
+    dx /= d;
+    dy /= d;
+  }
+  const f = force * a.kbFactor;
+  a.kx = dx * f;
+  a.ky = dy * f;
+}
+
+/** Pull an actor towards a point (never past it). */
+export function pullTowards(w: World, a: Actor, x: number, y: number, dist: number): void {
+  if (!a.alive || a.kbFactor <= 0 || (a.cc & CC.Unstoppable) !== 0) return;
+  const dx = x - a.x;
+  const dy = y - a.y;
+  const d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.3) return;
+  const step = Math.min(dist * a.kbFactor, d - 0.25);
+  moveActor(w, a, (dx / d) * step, (dy / d) * step);
+}
+
+/** Integrate and decay the knockback velocity. */
+export function stepKnockback(w: World, a: Actor, dt: number): void {
+  if (a.kx === 0 && a.ky === 0) return;
+  moveActor(w, a, a.kx * dt, a.ky * dt);
+  const k = Math.max(0, 1 - KB_DECAY * dt);
+  a.kx *= k;
+  a.ky *= k;
+  if (a.kx * a.kx + a.ky * a.ky < 0.04) {
+    a.kx = 0;
+    a.ky = 0;
+  }
+}
+
+/** Soft separation between non-player actors of the same team so that crowds do not stack on one spot. */
+export function separate(w: World, a: Actor, dt: number): void {
+  const n = w.hash.query(a.x, a.y, a.radius, a.team, scratch);
+  if (n <= 1) return;
+  let px = 0;
+  let py = 0;
+  for (let i = 0; i < n; i++) {
+    const o = scratch[i];
+    if (o === a || o.kbFactor <= 0) continue;
+    const dx = a.x - o.x;
+    const dy = a.y - o.y;
+    const min = a.radius + o.radius;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= min * min) continue;
+    if (d2 < 1e-6) {
+      // deterministic nudge based on ids
+      const ang = ((a.id * 2654435761) >>> 0) / 4294967296 * Math.PI * 2;
+      px += Math.cos(ang) * 0.5;
+      py += Math.sin(ang) * 0.5;
+      continue;
+    }
+    const d = Math.sqrt(d2);
+    const push = (min - d) / d;
+    px += dx * push;
+    py += dy * push;
+  }
+  if (px !== 0 || py !== 0) {
+    const s = clamp(dt * 6, 0, 0.5);
+    moveActor(w, a, px * s, py * s);
+  }
+}
+
+/** Is a circle position free of blocking tiles (and inside the room)? */
+export function isFree(w: World, x: number, y: number, r: number, flying = false): boolean {
+  return !circleBlocked(w.layout, x, y, r, flying);
+}
+
+const spot = { x: 0, y: 0 };
+/**
+ * Find a free spot near (x, y): tries the point itself, then rings of increasing radius.
+ * Returns a shared scratch object (copy the values immediately).
+ */
+export function findFreeSpot(w: World, x: number, y: number, r: number, maxDist = 6, flying = false): { x: number; y: number } {
+  spot.x = x;
+  spot.y = y;
+  if (isFree(w, x, y, r, flying)) return spot;
+  for (let d = 0.5; d <= maxDist; d += 0.5) {
+    for (let k = 0; k < 12; k++) {
+      const ang = (k / 12) * Math.PI * 2 + d;
+      const nx = x + Math.cos(ang) * d;
+      const ny = y + Math.sin(ang) * d;
+      if (isFree(w, nx, ny, r, flying)) {
+        spot.x = nx;
+        spot.y = ny;
+        return spot;
+      }
+    }
+  }
+  spot.x = clamp(x, 1.5, w.layout.w - 1.5);
+  spot.y = clamp(y, 1.5, w.layout.h - 1.5);
+  return spot;
+}
+
+/** Teleport an actor to (or next to) a point. */
+export function teleportActor(w: World, a: Actor, x: number, y: number): void {
+  const s = findFreeSpot(w, x, y, a.radius, 6, a.flying);
+  a.x = s.x;
+  a.y = s.y;
+  a.vx = a.vy = a.kx = a.ky = 0;
+}
+
+/** True if the straight segment is free of shot blockers (walls, tall props). */
+export function hasLos(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const steps = Math.max(1, Math.ceil(dist / 0.4));
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    if (w.shotBlocked(ax + dx * t, ay + dy * t)) return false;
+  }
+  return true;
+}
+
+/**
+ * Farthest free point when moving a circle from (x, y) along `dir` for up to `dist` metres (blink / leap targets).
+ * Returns a shared scratch object.
+ */
+export function sweepFree(w: World, x: number, y: number, dir: number, dist: number, r: number, flying: boolean): { x: number; y: number } {
+  const cx = Math.cos(dir);
+  const cy = Math.sin(dir);
+  spot.x = x;
+  spot.y = y;
+  const steps = Math.max(1, Math.ceil(dist / 0.25));
+  // walk to the far end, remember the last free position; walls block, pits only block the landing
+  for (let i = 1; i <= steps; i++) {
+    const d = (dist * i) / steps;
+    const nx = x + cx * d;
+    const ny = y + cy * d;
+    if (circleBlocked(w.layout, nx, ny, r, true)) break;
+    if (!circleBlocked(w.layout, nx, ny, r, flying)) {
+      spot.x = nx;
+      spot.y = ny;
+    }
+  }
+  return spot;
+}

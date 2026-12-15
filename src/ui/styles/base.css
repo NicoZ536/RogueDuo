@@ -1,0 +1,377 @@
+/* Base reset for a full-screen, touch-first game app. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--rd-ink);
+  color: var(--rd-bone);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* position: fixed on the body is the only reliable way to stop iOS rubber-banding of the page itself */
+body {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  font-family: var(--rd-font-body);
+  font-size: var(--rd-fs-md);
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.rd-root {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  contain: strict;
+  touch-action: none;
+  font-family: var(--rd-font-body);
+  font-size: var(--rd-fs-md);
+  color: var(--rd-bone);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+.rd-root button,
+.rd-root input,
+.rd-root select,
+.rd-root textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
+.rd-root button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rd-root input[type='text'],
+.rd-root input[type='password'],
+.rd-root input[type='url'],
+.rd-root textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  touch-action: manipulation;
+}
+.rd-root h1,
+.rd-root h2,
+.rd-root h3,
+.rd-root p {
+  margin: 0;
+}
+.rd-root img,
+.rd-root svg,
+.rd-root canvas,
+.rd-root video {
+  display: block;
+  -webkit-user-drag: none;
+}
+.rd-root a {
+  color: var(--rd-gold);
+}
+.rd-root :focus {
+  outline: none;
+}
+.rd-root :focus-visible {
+  outline: 2px solid var(--rd-gold);
+  outline-offset: 2px;
+}
+.rd-root [hidden] {
+  display: none !important;
+}
+
+/* ── layers ─────────────────────────────────────────────────────────────── */
+.rd-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rd-layer > * {
+  pointer-events: auto;
+}
+
+/* Atmospheric backdrop: cold violet night, one warm corona glow, grain and vignette. */
+.rd-bg {
+  z-index: var(--rd-z-bg);
+  background:
+    radial-gradient(120% 90% at 50% 115%, rgba(122, 79, 208, 0.16), transparent 60%),
+    radial-gradient(70% 70% at 22% 8%, rgba(217, 179, 106, 0.1), transparent 62%),
+    radial-gradient(60% 80% at 92% 30%, rgba(111, 227, 225, 0.045), transparent 60%),
+    linear-gradient(180deg, #0d0b14 0%, var(--rd-ink) 55%, #08070c 100%);
+  transition: opacity var(--rd-t-slow) var(--rd-ease);
+}
+.rd-bg::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--rd-noise);
+  opacity: 0.55;
+  mix-blend-mode: overlay;
+}
+.rd-bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(110% 110% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.62) 100%);
+}
+/* the game screen shows the WebGL canvas underneath */
+.rd-root--clear .rd-bg {
+  opacity: 0;
+}
+
+.rd-screens {
+  z-index: var(--rd-z-screen);
+}
+.rd-panels {
+  z-index: var(--rd-z-panel);
+}
+.rd-sheets {
+  z-index: var(--rd-z-sheet);
+}
+.rd-modals {
+  z-index: var(--rd-z-modal);
+}
+.rd-toasts {
+  z-index: var(--rd-z-toast);
+}
+
+/* ── screens & transitions ──────────────────────────────────────────────── */
+.rd-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--rd-pad-t) var(--rd-pad-r) var(--rd-pad-b) var(--rd-pad-l);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--rd-t-slow) var(--rd-ease),
+    transform var(--rd-t-slow) var(--rd-ease);
+}
+.rd-screen--clear {
+  pointer-events: none;
+}
+.rd-screen--clear > * {
+  pointer-events: auto;
+}
+.rd-screen.is-entering {
+  opacity: 0;
+  transform: translateY(10px) scale(0.992);
+}
+.rd-screen.is-entering.is-back {
+  transform: translateY(-8px) scale(1.006);
+}
+.rd-screen.is-leaving {
+  opacity: 0;
+  transform: scale(1.012);
+  pointer-events: none;
+  transition-duration: var(--rd-t);
+}
+
+/* ── typography helpers ─────────────────────────────────────────────────── */
+.rd-display {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  letter-spacing: var(--rd-track);
+  text-transform: uppercase;
+  color: var(--rd-gold);
+}
+.rd-h1 {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-xl);
+  letter-spacing: var(--rd-track);
+  text-transform: uppercase;
+  color: var(--rd-gold);
+  line-height: 1.15;
+}
+.rd-h2 {
+  font-family: var(--rd-font-display);
+  font-weight: 600;
+  font-size: var(--rd-fs-md);
+  letter-spacing: var(--rd-track);
+  text-transform: uppercase;
+  color: var(--rd-gold);
+  line-height: 1.2;
+}
+.rd-eyebrow {
+  font-family: var(--rd-font-display);
+  font-weight: 600;
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-bronze-hi);
+}
+.rd-text {
+  font-size: var(--rd-fs-md);
+  color: var(--rd-bone);
+}
+.rd-text-sm {
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rd-dim {
+  color: var(--rd-bone-dim);
+}
+.rd-note {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+}
+.rd-gold {
+  color: var(--rd-gold);
+}
+.rd-soul {
+  color: var(--rd-soul);
+}
+.rd-bad {
+  color: var(--rd-blood-hi);
+}
+.rd-good {
+  color: var(--rd-good);
+}
+.rd-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.rd-italic {
+  font-style: italic;
+}
+
+/* ── layout helpers ─────────────────────────────────────────────────────── */
+.rd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+}
+.rd-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+}
+.rd-grow {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+.rd-wrap {
+  flex-wrap: wrap;
+}
+.rd-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rd-gap-3 {
+  gap: var(--rd-s3);
+}
+.rd-gap-4 {
+  gap: var(--rd-s4);
+}
+.rd-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ornamental divider: hairline with a centred diamond */
+.rd-divider {
+  position: relative;
+  height: 9px;
+  flex: none;
+  background: linear-gradient(90deg, transparent, var(--rd-line) 18%, var(--rd-line) 82%, transparent) center / 100% 1px no-repeat;
+}
+.rd-divider::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--rd-ink);
+  border: 1px solid var(--rd-gold);
+}
+
+/* ── portrait guard ─────────────────────────────────────────────────────── */
+.rd-rotate {
+  position: absolute;
+  inset: 0;
+  z-index: var(--rd-z-overlay);
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rd-s4);
+  padding: var(--rd-s5);
+  text-align: center;
+  background:
+    radial-gradient(80% 50% at 50% 40%, rgba(217, 179, 106, 0.12), transparent 70%),
+    var(--rd-ink);
+}
+.rd-rotate__phone {
+  width: 54px;
+  height: 92px;
+  border: 2px solid var(--rd-gold);
+  border-radius: 10px;
+  position: relative;
+  animation: rd-rotate-hint 2.6s var(--rd-ease) infinite;
+}
+.rd-rotate__phone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 16px;
+  height: 2px;
+  margin-left: -8px;
+  background: var(--rd-gold);
+  border-radius: 2px;
+}
+@keyframes rd-rotate-hint {
+  0%,
+  20% {
+    transform: rotate(0deg);
+  }
+  55%,
+  85% {
+    transform: rotate(-90deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@media (orientation: portrait) {
+  .rd-root:not(.rd-root--allow-portrait) .rd-rotate {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rd-root *,
+  .rd-root *::before,
+  .rd-root *::after {
+    animation-duration: 0.001s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001s !important;
+  }
+}

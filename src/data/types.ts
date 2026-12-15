@@ -796,6 +796,10 @@ export interface ItemBaseDef {
   /** Armour weight class for visuals / flavour. */
   weight?: 'light' | 'medium' | 'heavy';
   desc?: string;
+  /** Lowest item level at which the loot generator picks this base (base tiers; default 1). */
+  minIlvl?: number;
+  /** Grammatical gender of `name` (m / f / n / plural) so prefix affixes can be declined: "Lodernd" -> "Loderndes Großschwert". */
+  gender?: 'm' | 'f' | 'n' | 'pl';
 }
 
 export interface AffixDef {
