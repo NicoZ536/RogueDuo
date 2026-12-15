@@ -162,18 +162,19 @@ class DefaultZone implements EntityVisual {
     const shape = def?.shape ?? (this.archetype === 'wall' ? 'rect' : 'circle');
     const rune = this.archetype === 'rune' || this.archetype === 'trap';
     const soft = this.archetype === 'cloud' || this.archetype === 'storm' || this.archetype === 'aura';
-    const intensity = (soft ? 0.9 : 1.4) * pulse;
+    // zones stay calm: a thin coloured edge, barely any fill (the ground must remain readable)
+    const intensity = (soft ? 0.7 : 1.0) * pulse;
     if (shape === 'rect') {
       const halfW = def?.width ?? 0.6;
-      ctx.decals.push(DecalShape.Rect, e.x, e.y, halfW, r, e.facing, this.color, intensity, alpha, 1, 0, 0.08);
+      ctx.decals.push(DecalShape.Rect, e.x, e.y, halfW, r, e.facing, this.color, intensity, alpha, 0, 0, 0.08);
     } else if (shape === 'cone') {
-      ctx.decals.push(DecalShape.Cone, e.x, e.y, r, r, e.facing, this.color, intensity, alpha, 1, def?.width ?? 0.6, 0.05);
+      ctx.decals.push(DecalShape.Cone, e.x, e.y, r, r, e.facing, this.color, intensity, alpha, 0, def?.width ?? 0.6, 0.05);
     } else if (shape === 'ring') {
-      ctx.decals.push(DecalShape.Ring, e.x, e.y, r, r, 0, this.color, intensity, alpha, 1, 0.6, 0.05);
+      ctx.decals.push(DecalShape.Ring, e.x, e.y, r, r, 0, this.color, intensity, alpha, 0, 0.6, 0.05);
     } else if (rune) {
       ctx.decals.push(DecalShape.Rune, e.x, e.y, r, r, 0, this.color, intensity * 1.4, alpha, 1, 0, 0.035);
     } else {
-      ctx.decals.push(DecalShape.Circle, e.x, e.y, r, r, 0, this.color, intensity, alpha * (soft ? 0.7 : 1), 1, 0, soft ? 0.12 : 0.05);
+      ctx.decals.push(DecalShape.Circle, e.x, e.y, r, r, 0, this.color, intensity, alpha * (soft ? 0.8 : 1), 0, 0, soft ? 0.1 : 0.04);
     }
     // enemy zones get the danger rim so they read as "do not stand here"
     if (hostile && shape !== 'rect' && shape !== 'cone') ctx.decals.push(DecalShape.Ring, e.x, e.y, r * 1.03, r * 1.03, 0, ART.ember, 1.5, alpha, 0, 0.93, 0.5);

@@ -21,6 +21,11 @@ export interface SignalingEx extends SignalingTransport {
   readonly remoteExpiry: number;
   /** Short German description for the diagnostics log, e.g. "MQTT – 2 von 3 Brokern verbunden". */
   describe(): string;
+  /**
+   * Signaling is needed right now (reconnect) or the page just came back from being frozen: verify the
+   * connections to the rendezvous service immediately instead of waiting for keep-alive timeouts / back-off.
+   */
+  nudge?(): void;
 }
 
 /** Peer field helpers: `<clientId>.<generation>` — the generation distinguishes renegotiation from a fresh link. */

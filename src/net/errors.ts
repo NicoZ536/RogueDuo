@@ -28,3 +28,11 @@ export function toLobbyFailure(err: unknown, fallback: LobbyError = 'unknown'): 
   const detail = err instanceof Error ? err.message : typeof err === 'string' ? err : undefined;
   return new LobbyFailure(fallback, detail);
 }
+
+/**
+ * Map an untrusted error code from the wire (signaling 'reject', NetMessage 'reject') to a known LobbyError.
+ * Anything else becomes 'unknown' so the UI can always look up LOBBY_ERROR_TEXT[code].
+ */
+export function toLobbyError(value: unknown): LobbyError {
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(LOBBY_ERROR_TEXT, value) ? (value as LobbyError) : 'unknown';
+}

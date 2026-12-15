@@ -230,7 +230,7 @@ const GENERIC: [RegExp, StaticVisualDef][] = [
   [/bush|bramble|busch|roots|wurzel/, { parts: bush, variants: 3, castShadow: true, height: 0.8 }],
   [/log|stamm/, { parts: log, castShadow: true, height: 0.5 }],
   [/lantern|laterne|torch|fackel|brazier/, { parts: lantern, castShadow: true, height: 2, light: { color: 0x35e8cc, intensity: 1.2, radius: 7, z: 1.6, flicker: 0.15 } }],
-  [/campfire|fire|feuer/, { parts: campfire, castShadow: false, height: 0.6, light: { color: 0xff8a3c, intensity: 1.5, radius: 8, z: 0.8, flicker: 0.35 } }],
+  [/campfire|fire|feuer/, { parts: campfire, castShadow: false, height: 0.6, light: { color: 0xff8a3c, intensity: 1.1, radius: 8, z: 0.8, flicker: 0.35 } }],
   [/banner/, { parts: banner, castShadow: true, height: 2.8 }],
   [/bones|skull|knochen/, { parts: bones, castShadow: false, height: 0.2 }],
   [/tent|zelt/, { parts: tent, castShadow: true, height: 1.9 }],

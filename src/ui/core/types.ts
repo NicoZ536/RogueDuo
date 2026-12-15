@@ -40,6 +40,11 @@ export interface ModalOptions {
   actions: ModalAction[];
   /** Called when the modal is dismissed by back / Escape (default: closes). Return false to block. */
   onDismiss?(): void | boolean;
+  /**
+   * Full-screen custom overlay: `body` fills the whole modal host, no framed box / title / action row is drawn
+   * (`title` is only the accessible name). Used by the control layout editor; back / Escape still go to onDismiss.
+   */
+  bare?: boolean;
 }
 
 export interface ModalHandle {

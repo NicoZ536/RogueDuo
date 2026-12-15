@@ -12,7 +12,8 @@ import { S } from '../../../src/sim/core/stats';
 import type { Actor } from '../../../src/sim/core/entities';
 import type { GameSimImpl } from '../../../src/sim';
 
-const proj = (over: Partial<ProjectileDef>): ProjectileDef => ({ id: `tp_${Math.random().toString(36).slice(2)}`, speed: 12, radius: 0.3, lifetime: 1, pierce: 0, visual: 'bolt_arcane', ...over });
+let autoId = 0;
+const proj = (over: Partial<ProjectileDef>): ProjectileDef => ({ id: `tp_auto${++autoId}`, speed: 12, radius: 0.3, lifetime: 1, pierce: 0, visual: 'bolt_arcane', ...over });
 function reg(def: ProjectileDef): ProjectileDef {
   DB.projectiles.add(def);
   return def;
@@ -145,7 +146,7 @@ describe('projectiles', () => {
 
 describe('zones', () => {
   const zone = (over: Partial<ZoneDef>): ZoneDef => {
-    const def: ZoneDef = { id: `tz_${Math.random().toString(36).slice(2)}`, shape: 'circle', radius: 3, duration: 3, tickInterval: 0.5, tags: [], visual: 'field_fire', ...over };
+    const def: ZoneDef = { id: `tz_auto${++autoId}`, shape: 'circle', radius: 3, duration: 3, tickInterval: 0.5, tags: [], visual: 'field_fire', ...over };
     DB.zones.add(def);
     return def;
   };

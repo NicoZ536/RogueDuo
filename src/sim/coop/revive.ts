@@ -169,11 +169,19 @@ export function stepReviveChannel(w: World, p: PlayerState, dt: number): boolean
     w.reviveTokens--;
     p.reviveTarget = -1;
     p.reviveProgress = 0;
-    p.revives++;
-    p.hudRev++;
-    revivePlayer(w, partner, REVIVE_HP, p.index);
-    w.emit({ t: 'progress', ev: { p: 'revive' } });
-    fireTriggers(w, p, TE.onRevive, partner.actor);
+    reviveBy(w, p, partner, REVIVE_HP);
   }
   return true;
+}
+
+/**
+ * `helper` brings the downed `target` back (revive channel, Seelenübertragung …): stands the target up,
+ * counts the revive, emits the progress event and fires onRevive for both players. Does not touch tokens.
+ */
+export function reviveBy(w: World, helper: PlayerState, target: PlayerState, hpPct: number): void {
+  helper.revives++;
+  helper.hudRev++;
+  revivePlayer(w, target, hpPct, helper.index);
+  w.emit({ t: 'progress', ev: { p: 'revive' } });
+  fireTriggers(w, helper, TE.onRevive, target.actor);
 }

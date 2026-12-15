@@ -13,7 +13,7 @@ import { knockback } from '../core/collision';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import type { World } from '../core/world';
-import { revivePlayer } from '../coop/revive';
+import { reviveBy } from '../coop/revive';
 import { registerSoulActScript, type SoulActCtx } from '../coop/soul';
 
 const SOUL = DTYPE_INDEX.soul;
@@ -107,9 +107,7 @@ registerSoulActScript('seelenuebertragung', (c) => {
     const dy = partner.actor.y - a.y;
     if (dx * dx + dy * dy <= range * range) {
       if (!c.resonance) a.hp = Math.max(1, a.hp - a.maxHp * c.p('sacrificePct', 0.3));
-      revivePlayer(w, partner, c.p('reviveHp', 0.4), c.player.index);
-      c.player.revives++;
-      w.emit({ t: 'progress', ev: { p: 'revive' } });
+      reviveBy(w, c.player, partner, c.p('reviveHp', 0.4));
       if (!w.eventsSaturated) w.emit({ t: 'vfx', fx: 'beam_soul', x: a.x, y: a.y, x2: partner.actor.x, y2: partner.actor.y });
       return;
     }

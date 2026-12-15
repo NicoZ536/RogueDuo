@@ -35,7 +35,7 @@ export const BOSS_NHAROS: BossDef = {
   statusImmune: ['stun', 'freeze', 'root', 'fear', 'confuse', 'blind', 'silence'],
   xp: 720,
   threat: 60,
-  ai: { archetype: 'boss', params: { aggroRange: 60, preferredRange: 7, turnRate: 1.4, globalCooldown: 1.2 } },
+  ai: { archetype: 'boss', params: { aggroRange: 60, preferredRange: 7, turnRate: 1.4, globalCooldown: 1.2, devourMinHpSolo: 0.3 } },
   attacks: NHAROS_ATTACKS,
   phases: [
     {

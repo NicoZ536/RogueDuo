@@ -721,6 +721,8 @@ export interface EnemyDef {
   tags?: string[];
   onDeath?: EffectOp[];
   audio?: { aggro?: string; hit?: string; death?: string };
+  /** Short staging cutscene played when the enemy's room starts (seal wardens). Bosses use BossDef.introCutscene. */
+  introCutscene?: string;
 }
 
 export interface BossPhaseDef {
@@ -1082,6 +1084,8 @@ export interface StoryExpeditionDef {
   completeFlag: string;
   introCutscene?: string;
   outroCutscene?: string;
+  /** Played after the outro: the first entry whose flag is set (decision dependent endings). */
+  outroVariants?: { flag: string; cutscene: string }[];
   /** Story room beats (StoryBeatDef ids) guaranteed on first completion. */
   storyBeats: string[];
   mainQuest: string;
@@ -1223,6 +1227,8 @@ export interface DialogLine {
 export interface DialogChoice {
   text: string;
   requiresFlag?: string;
+  /** Hidden when this flag is set. */
+  notFlag?: string;
   setFlags?: string[];
   /** Continue with another dialog. */
   next?: string;
@@ -1297,6 +1303,7 @@ export interface StoryBeatDef {
   id: string;
   region: RegionId;
   name: string;
+  /** Order when both are set: the cutscene plays first, then the dialog. */
   cutscene?: string;
   dialog?: string;
   npc?: string;

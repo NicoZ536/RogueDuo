@@ -113,7 +113,7 @@ unterbrechen den Sog (Sichtlinienprüfung). Buchkäfer im Kegel werden eingesoge
 Kreis `mawRadius` am Maul, löst das **einmal** je Schlund den Folgeangriff `verschlingen` aus. Der Boss steht während
 des Sogs still und dreht sich nicht.
 
-**`vw_devour`** – Verschlingen (Sandverschlinger `verschlingen`, nur als Folge von `schlund`). Kreis `radius` am
+**`vw_devour`** – Verschlingen (Sandverschlinger `verschlingen`, nur als Folge von `schlund`: `followUp: 1`). Kreis `radius` am
 Maul, Windup 0,6 s (Zuschnappen). Wer am Ende noch im Kreis steht und nicht dasht, erleidet `dmg`; der nächste Spieler
 (`maxTargets`) wird verschluckt und die Mechanik `vw_devour` beginnt (siehe c). Ein zweiter Spieler im Kreis wird
 6 m weggeschleudert – es wird nie mehr als einer verschluckt.
@@ -187,7 +187,7 @@ der ersten Platte ein Seelenecho, das sie `soloEcho` s belastet; der Spieler lä
   `platesRideMinDifficulty` mit; darunter bleiben sie ortsfest.
 
 **`add_waves`** (wiederverwendet) – Skarabäenmutter, Eisäcke. `anchors` Eisäcke (Prop `vw_egg_sac`, Tags `egg1…6`)
-stehen von Beginn an. Alle `interval` s beginnt ein zufälliger stehender Sack zu schlüpfen: `hatchTime` s
+stehen von Beginn an. Alle `interval` s (erstmals nach `firstDelay`) beginnt ein zufälliger stehender Sack zu schlüpfen: `hatchTime` s
 Kreis-Ankündigung (r 1,5 m, Stil „hazard“) und Pulsieren; wird er in dieser Zeit zerstört, schlüpft nichts, sonst
 platzt er und entlässt `count` × `refs.enemy` (solange weniger als `cap` leben). Phase 2: langsamerer Takt, und
 zerstörte/geplatzte Säcke wachsen nach `respawnDelay` s nach (`respawn: 1`). Der Sturmlauf der Mutter zerstört Säcke
@@ -211,8 +211,8 @@ Spieler landet 6 m vor dem Maul, Boss taumelt `spitStagger` s und erleidet +`spi
 ohne Befreiung: `failDmgPctMaxHp` Schaden, Ausspeien ohne Taumeln. Danach ist dieser Spieler `immunityAfter` s nicht
 erneut verschlingbar. Im Leib erlittener Schaden kann den Spieler kampfunfähig machen; er wird dann ausgespien.
 
-**`vw_name_syllables`** – Sandverschlinger Phase II und III, „Der Name“ (**Koop-Pflichtmechanik**). Sechs
-Silbenplatten (`plate`, Tags `syl1…6`) tragen die Silben `ME, REK, THO, LEN, SAH, REM` (Zuordnung je Kampf zufällig;
+**`vw_name_syllables`** – Sandverschlinger Phase II und III, „Der Name“ (**Koop-Pflichtmechanik**). `plates`
+Silbenplatten (`plate`, Tags `syl1…6`; `pairs` richtige Paare) tragen die Silben `ME, REK, THO, LEN, SAH, REM` (Zuordnung je Kampf zufällig;
 zusammengehörige Silben liegen mindestens 120° auseinander). Sie leuchten nach jedem `sturm` und sonst alle
 `interval` s (erstmals nach `firstDelay`) für `glow` s. Stehen beide Spieler `hold` s gleichzeitig auf **ME + REK**,
 erlischt dieses Paar und **THO + LEN** ist gefordert (innerhalb desselben Leuchtens oder beim nächsten). Jedes richtige
@@ -220,7 +220,7 @@ Paar: Boss „zögert“ `stun` s (benommen, Angriffe brechen ab) und erleidet +
 beginnt die Folge von vorn. Betritt ein Spieler eine falsche Platte (SAH, REM oder die zweite Hälfte vor der ersten),
 trifft ihn sofort `vergessen` (`wrongLock` s, ohne Ankündigung, kein Schaden) und das Leuchten endet. Leuchtende
 Platten sind in Phase III sicherer Boden (kein Sog). **Solo:** Interaktion auf der ersten Platte setzt ein Seelenecho
-(`soloEcho` s), der Spieler stellt sich auf die zweite. **Schwierigkeit:** ab Veteran fahren die Platten mit dem
+(`soloEcho` s), der Spieler stellt sich auf die zweite. **Schwierigkeit:** ab Veteran (`wanderMinDifficulty`) fahren die Platten mit dem
 Bodenring; ab Albtraum ersetzt `vergessen_beide` das einfache `vergessen`; ab Verdammnis stehen nur vier Regale.
 **NG+** (`ngBlurred`): Die Silben sind verwischt und nur lesbar, solange ein `vw_zone_hourglass`-Feld die Platte
 überdeckt oder der Betrachter in einem steht. **Musik:** Bei jedem richtigen Paar spielt `refs.music` eine weitere
@@ -256,12 +256,17 @@ Scherbenzonen entstehen weiterhin, auch auf Inseln. Kein Solo-Unterschied.
 |---|---|---|
 | `quicksand` (generisch) | `hz_quicksand`, Zonen mit Tag `quicksand` | Im Feld: Bewegung −`slow`. Ein Sinkwert je Einheit füllt sich in `sinkTime` s (außerhalb baut er sich mit `sinkDecay`/s ab). Voll: `root` bis zur Befreiung, einmalig `dmgPctMaxHp`, langsamer Zug zum Zentrum (`pullToCentre` m/s). Befreiung: eigener Dash, **Zug des Partners** (Interaktion „Herausziehen“, `pullHold` s halten, Reichweite `pullRange`) oder nach `rootMax` s von selbst. Gegner mit Bedrohung ≤ `lightThreatMax`, Tag `light` oder `ai.params.ignoresQuicksand` ignorieren das Feld; andere Gegner sinken ebenso ein (Sandläufer: `quicksandStuck`). |
 | `vw_sandstorm` | `hz_sandstorm` | Nur bei Wetter `sandstorm`. Wellen alle `interval` s (erste nach `firstDelay`), je `announce` s Ankündigung (Windpfeile, Ton, HUD-Hinweis), dann `waveDuration` s Sturm aus einer Richtung (je Welle neu, in der Ankündigung sichtbar). Im Sturm: Sichtradius `sightRadius`; außerhalb des Windschattens alle `tickInterval` s `dmgPctMaxHp` und alle `sandedEvery` s ein Stapel `sanded`. Windschatten: auf der windabgewandten Seite jedes hohen Props ein Rechteck der Länge `shadowLength` und der Breite Prop-Durchmesser × `shadowWidth`. Gegner sind nicht betroffen; Truggestalt: nur die echte wirft einen Schatten. |
-| `vw_hidden_trap` | `hz_hidden_trap` (`kind` 0), `hz_hidden_trap_blade` (1), `hz_hidden_trap_floor` (2) | Unsichtbare Druckplatte (`plateRadius`) an der HazardInst-Position, Darstellung nur als Schimmer mit Deckkraft `shimmer`. Betritt eine nicht fliegende Einheit die Platte, läuft `delay` s eine normale rot-orange Ankündigung, dann: **0 Pfeilsalve** – Rechteck `length` × `width` in `dir`, `volleys` Salven im Abstand `volleyInterval`, je `dmgPctMaxHp` + `bleed`; **1 Pendelklinge** – Kegel `radius`/`angle` in `dir`, `swings` Schwünge im Abstand `swingInterval`; **2 Fallboden** – Rechteck der Instanz (`r` × `h`) wird für `openTime` s zu Pit; wer darauf steht, stürzt (`dmgPctMaxHp`) und erscheint am nächsten Rand. Danach `rearm` s inaktiv. **Entschärfhebel:** Solange ein Spieler den `lever` mit Tag `disarm` hält (oder ein Seelenecho ihn 20 s hält), sind alle Fallen des Raums inaktiv und sichtbar. Gegner lösen Fallen aus und werden getroffen. |
+| `vw_hidden_trap` | `hz_hidden_trap` (`kind` 0), `hz_hidden_trap_blade` (1), `hz_hidden_trap_floor` (2) | Unsichtbare Druckplatte (`plateRadius`) an der HazardInst-Position, Darstellung nur als Schimmer mit Deckkraft `shimmer`. Betritt eine nicht fliegende Einheit die Platte, läuft `delay` s eine normale rot-orange Ankündigung, dann: **0 Pfeilsalve** – Rechteck `length` × `width` in `dir`, `volleys` Salven im Abstand `volleyInterval`, je `dmgPctMaxHp` + `bleed` (Chance `bleedChance`); **1 Pendelklinge** – Kegel `radius`/`angle` in `dir`, `swings` Schwünge im Abstand `swingInterval`; **2 Fallboden** – Rechteck der Instanz (`r` × `h`) wird für `openTime` s zu Pit; wer darauf steht, stürzt (`dmgPctMaxHp`) und erscheint am nächsten Rand. Danach `rearm` s inaktiv. **Entschärfhebel:** Solange ein Spieler den `lever` mit Tag `disarm` hält (oder ein Seelenecho ihn 20 s hält), sind alle Fallen des Raums inaktiv und sichtbar. Gegner lösen Fallen aus und werden getroffen. |
 | `vw_shifting_room` | `hz_shifting_room` | Die Instanz (Rechteck) beschreibt eine Schiene; alle Props `vw_bookshelf_rail` (bzw. Arena-Segmente) darin gehören zur Gruppe. Alle `interval` s (+ `phase` der Instanz): `announce` s Vorwarnung (Sandrieseln-Partikel, Ticken, Bodenlinie der Zielstellung), dann fährt die Gruppe in `moveTime` s zur nächsten von `positions` Stellungen entlang `dir`. Einheiten im Weg werden mit `pushSpeed` m/s **geschoben**, nie gequetscht (steht eine Wand dahinter, hält die Gruppe an und versucht es 1 s später erneut). Kollision und Sichtlinien folgen der neuen Stellung. |
 | `vw_glass_shards` | `hz_glass_shards`, Zonen mit Tag `glass_shards` | Gehen ist folgenlos. Durchquert eine Einheit das Feld per Dash/Ansturm/Sprung (`dashOnly`), erleidet sie `dmgPctMaxHp` und `bleedStacks` Stapel `bleed` für `bleedDuration` s (höchstens alle `icd` s). Einheiten mit Rüstung ≥ `armorIgnore` ignorieren das Feld. |
 | `vw_dust_devil` | `hz_dust_devil` | Nur bei Wetter `dust_devils` (2–3 je Raum). Kreis `radius`, wandert mit `speed` m/s, ändert die Richtung zufällig um bis zu `turnDeg`/s, prallt an Wänden ab. Berührt er eine Einheit: Stoß `pushForce` m in seine Laufrichtung und `sandedStacks` Stapel `sanded` (höchstens alle `icd` s je Einheit). Kein Schaden. |
 
 ### (e) KI-Sonderwünsche je Gegner
+
+Allgemeine Archetyp-Parameter, die die Daten setzen: `aggroRange` (m, ab hier wird das Ziel verfolgt),
+`preferredRange`/`fleeRange` (Wunschabstand bzw. Abstand, unter dem geflohen wird), `strafe: 1` (seitliches Ausweichen
+beim Abstandhalten), `leapMin`/`leapMax` (Distanzfenster für Sprünge), `guardRadius` (m um bewachte Verbündete),
+`turnRate` (Grad/s), `idleGap` (s Pause zwischen Boss-Angriffen), `ignoresQuicksand: 1` (kein Einsinken, keine Bremse).
 
 | Gegner | Archetyp | Über den Archetyp hinaus |
 |---|---|---|
@@ -273,7 +278,7 @@ Scherbenzonen entstehen weiterhin, auch auf Inseln. Kein Solo-Unterschied.
 | `vw_urnenhueterin` | `summoner` | Flieht mit `fleeSpeedMul` × Tempo; stellt Urnen hinter Deckung ab; `maxSummons` Gesamtdeckel; `onDeath` entlässt zwei Käfer (Effekt-Skript `vw_spawn_enemies`). |
 | `vw_truggestalt` | `assassin` | `preferWeaker`: Ziel mit weniger LP-Anteil; nach dem Stich `retreatAfterStrike` s Rückzug auf `orbitRange`. Darstellung: Trugbilder tragen ein Illusions-Kennzeichen (Snapshot); im Sandsturm zeichnet der Renderer nur für die echte einen Schatten; bei Wetter `heat_shimmer` alle Körper mit 55 % Deckkraft (`shimmerInHeat`). |
 | `vw_duenenbrecher` | `burrower` | Zyklus: `surfaceTime` s oben, dann `burrowTime` s unten (Tempo `burrowSpeed`), Auftauchen per `auftauchen`. Danach `exposedTime` s offener Bauch: +`exposedDamageTaken` erlittener Schaden, keine Aktion. Frostschaden oder `chill`/`freeze`: `frostLock` s kein Abtauchen. Ignoriert Treibsand. |
-| `vw_namenloser` | `support` | Hält `preferredRange`, flieht unter `fleeRange`; `vergessen` nie auf markierte Ziele (`markBlocksForget`); greift nur mit `leere_seite` an, wenn kein Verbündeter Hilfe braucht. |
+| `vw_namenloser` | `support` | Hält `preferredRange`, flieht unter `fleeRange`, bleibt im Umkreis `allyRange` seiner Verbündeten; `vergessen` nie auf markierte Ziele (`markBlocksForget`); greift nur mit `leere_seite` an, wenn kein Verbündeter Hilfe braucht. |
 | `vw_mb_grabwaechter` | `boss` | `meleeBias`: Anteil Nahkampfangriffe, wenn ein Spieler in Reichweite ist; `idleGap` s Pause zwischen Angriffen; bleibt nach `fallenbahn` stehen, bis die erste Bahn gefeuert hat. Wortwechsel `dlg_mb_grabwaechter` vor dem Kampf (Raumstaging). |
 | `vw_mb_skarabaeenmutter` | `boss` | Sturmlauf bevorzugt Bahnen, in denen ein Spieler vor einer Wand steht; meidet eigene Eisäcke **nicht** (Spieler können sie ködern). |
 | `boss_sandverschlinger` | `boss` | `burrowedInPhase: 1`: in Phase I außerhalb seiner Angriffe unter dem Sand (nicht anvisierbar, sichtbare Sandwelle), nach jedem Angriff `recover` lang oben und verwundbar. Phase II: aufgerichtet, bewegt sich langsam. `stationaryFromPhase: 3`: ab Phase III ortsfest im Zentrum (dreht sich nur). |

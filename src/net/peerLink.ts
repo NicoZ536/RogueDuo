@@ -65,6 +65,16 @@ export type LinkFactory = (iceServers: RTCIceServer[], handlers: LinkHandlers) =
 
 /** Stop sending unreliable data when more than this is still queued in the channel. */
 const UNRELIABLE_HIGH_WATER = 64 * 1024;
+/** Upper bound for candidates held back until their remote description arrives (hostile / runaway peers). */
+const MAX_HELD_CANDIDATES = 32;
+const END_OF_CANDIDATES_DELAY_MS = 1500;
+
+/** ICE username fragment of an SDP ('' when absent). */
+export function ufragOf(sdp: string | null | undefined): string {
+  if (!sdp) return '';
+  const m = /^a=ice-ufrag:(\S+)/m.exec(sdp);
+  return m ? m[1]! : '';
+}
 
 export function isWebRtcSupported(): boolean {
   return typeof RTCPeerConnection === 'function';
@@ -86,7 +96,14 @@ export class PeerLink implements LinkLike {
   private opened = false;
   private closed = false;
   private remoteSet = false;
+  /** ICE username fragment of the applied remote description (changes with every ICE restart). */
+  private remoteUfrag = '';
+  /** Candidates that arrived before any remote description. */
   private pendingIce: (RTCIceCandidateInit | null)[] = [];
+  /** Candidates of another ICE generation than the applied remote description (see addIce). */
+  private deferredIce: RTCIceCandidateInit[] = [];
+  private eocTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly iceErrors = new Set<string>();
   private readonly seenTypes = new Set<string>();
   private gatherWaiters: (() => void)[] = [];
   private lastCandidateAt = 0;
@@ -130,7 +147,10 @@ export class PeerLink implements LinkLike {
       if (this.closed) return;
       const c = ev.candidate;
       if (!c || c.candidate === '') {
-        h.onIce(null);
+        // End of candidates for THIS ICE generation: tag it with our ufrag so the receiver can tell a stale
+        // marker (sent before an ICE restart) from a current one.
+        const ufrag = ufragOf(pc.localDescription?.sdp);
+        h.onIce(ufrag ? { candidate: '', sdpMid: '0', sdpMLineIndex: 0, usernameFragment: ufrag } : null);
         return;
       }
       this.lastCandidateAt = Date.now();
@@ -143,6 +163,20 @@ export class PeerLink implements LinkLike {
         else if (info.type === 'relay') h.onLog('ICE: Relay-Kandidat über TURN gefunden.');
       }
       h.onIce(c.toJSON());
+    };
+    pc.onicecandidateerror = (ev: Event) => {
+      if (this.closed) return;
+      // STUN/TURN server problems are the usual reason for "works at home, not on the road": say so once per server
+      const e = ev as RTCPeerConnectionIceErrorEvent;
+      const url = typeof e.url === 'string' ? e.url : '';
+      const code = typeof e.errorCode === 'number' ? e.errorCode : 0;
+      const key = `${url}|${code}`;
+      if (!url || this.iceErrors.has(key) || this.iceErrors.size >= 8) return;
+      this.iceErrors.add(key);
+      const server = url.replace(/\?.*$/, '');
+      if (code === 401 || code === 403 || code === 438) h.onLog(`ICE: ${server} lehnt die Zugangsdaten ab (Fehler ${code}) – TURN-Benutzername/Passwort prüfen.`);
+      else if (/^turns?:/i.test(url)) h.onLog(`ICE: TURN-Server ${server} antwortet nicht (Fehler ${code}).`);
+      else h.onLog(`ICE: STUN-Server ${server} antwortet nicht (Fehler ${code}) – ohne Internet ist nur das lokale Netz nutzbar.`);
     };
     pc.onicegatheringstatechange = () => {
       if (pc.iceGatheringState === 'complete') {
@@ -202,8 +236,16 @@ export class PeerLink implements LinkLike {
   }
 
   async acceptOffer(sdp: string): Promise<string> {
+    if (this.pc.signalingState === 'have-local-offer') {
+      // Glare (both sides offered). By protocol only the host offers, so this side yields: roll back our offer.
+      try {
+        await this.pc.setLocalDescription({ type: 'rollback' });
+      } catch {
+        // browsers without explicit rollback apply it implicitly in setRemoteDescription
+      }
+    }
     await this.pc.setRemoteDescription({ type: 'offer', sdp });
-    this.remoteReady();
+    this.remoteReady(sdp);
     const answer = await this.pc.createAnswer();
     await this.pc.setLocalDescription(answer);
     return this.pc.localDescription?.sdp ?? answer.sdp ?? '';
@@ -212,28 +254,70 @@ export class PeerLink implements LinkLike {
   async acceptAnswer(sdp: string): Promise<void> {
     if (this.pc.signalingState !== 'have-local-offer') return; // duplicate / stale answer
     await this.pc.setRemoteDescription({ type: 'answer', sdp });
-    this.remoteReady();
+    this.remoteReady(sdp);
   }
 
-  private remoteReady(): void {
+  /** A remote description was applied: flush the candidates that were waiting for it. */
+  private remoteReady(sdp: string): void {
+    if (this.closed) return;
     this.remoteSet = true;
+    this.remoteUfrag = ufragOf(sdp);
+    if (this.eocTimer) clearTimeout(this.eocTimer);
+    this.eocTimer = null;
     const pending = this.pendingIce;
+    const deferred = this.deferredIce;
     this.pendingIce = [];
+    this.deferredIce = [];
     for (const c of pending) this.addIce(c);
+    for (const c of deferred) this.addIce(c);
   }
 
+  /**
+   * Add a remote ICE candidate (null / empty candidate string = end of candidates).
+   *
+   * Signaling gives no ordering guarantee between a description and its candidates (several brokers in
+   * parallel, retries), so candidates are held back
+   *   • until the first remote description exists, and
+   *   • when they carry the username fragment of ANOTHER ICE generation: after an ICE restart the candidates of
+   *     the new generation may overtake the restart offer/answer. Adding them to the old generation fails and
+   *     they would be lost; they are retried when the next remote description is applied.
+   */
   addIce(cand: RTCIceCandidateInit | null): void {
     if (this.closed) return;
+    if (cand !== null && typeof cand !== 'object') return;
     if (!this.remoteSet) {
-      this.pendingIce.push(cand);
+      if (this.pendingIce.length < MAX_HELD_CANDIDATES) this.pendingIce.push(cand);
       return;
     }
-    // null / empty candidate = end of candidates; not all browsers accept addIceCandidate(null)
+    const ufrag = cand && typeof cand.usernameFragment === 'string' ? cand.usernameFragment : '';
+    if (cand && ufrag && this.remoteUfrag && ufrag !== this.remoteUfrag) {
+      this.deferredIce.push(cand);
+      if (this.deferredIce.length > MAX_HELD_CANDIDATES) this.deferredIce.shift(); // stale ones age out
+      return;
+    }
     if (!cand || !cand.candidate) {
-      this.pc.addIceCandidate({ candidate: '', sdpMid: '0', sdpMLineIndex: 0 }).catch(() => undefined);
+      // End of candidates. Applied with a delay: a straggling candidate of the same generation may still be on
+      // its way, and browsers are allowed to ignore candidates after the marker.
+      if (this.eocTimer) return;
+      const generation = this.remoteUfrag;
+      this.eocTimer = setTimeout(() => {
+        this.eocTimer = null;
+        if (this.closed || this.remoteUfrag !== generation) return;
+        // not all browsers accept addIceCandidate(null) → empty candidate string
+        this.safeAddIce({ candidate: '', sdpMid: '0', sdpMLineIndex: 0 });
+      }, END_OF_CANDIDATES_DELAY_MS);
       return;
     }
-    this.pc.addIceCandidate(cand).catch(() => undefined); // stale candidates after an ICE restart are harmless
+    this.safeAddIce(cand);
+  }
+
+  private safeAddIce(cand: RTCIceCandidateInit): void {
+    try {
+      // rejected promise: malformed or stale candidate — harmless, the remaining ones still work
+      this.pc.addIceCandidate(cand).catch(() => undefined);
+    } catch {
+      // some engines throw synchronously on malformed input
+    }
   }
 
   /**
@@ -338,6 +422,10 @@ export class PeerLink implements LinkLike {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.eocTimer) clearTimeout(this.eocTimer);
+    this.eocTimer = null;
+    this.pendingIce = [];
+    this.deferredIce = [];
     const waiters = this.gatherWaiters;
     this.gatherWaiters = [];
     for (const w of waiters) w();
@@ -350,7 +438,7 @@ export class PeerLink implements LinkLike {
       }
     }
     const pc = this.pc;
-    pc.onicecandidate = pc.onicegatheringstatechange = pc.oniceconnectionstatechange = pc.onconnectionstatechange = null;
+    pc.onicecandidate = pc.onicecandidateerror = pc.onicegatheringstatechange = pc.oniceconnectionstatechange = pc.onconnectionstatechange = null;
     try {
       pc.close();
     } catch {

@@ -109,7 +109,7 @@ export const FI_MECHANICS: FiMechanicSpec[] = [
     boss: 'boss_nharos',
     mechanic: 'fi_geliehener_funke',
     reused: false,
-    params: { sparkCost: 0, healBossPct: 0.03 },
+    params: { sparkCost: 0, healBossPct: 0.03, healCapPct: 0.35, soloLastSpark: 1 },
   },
   {
     boss: 'boss_nharos',

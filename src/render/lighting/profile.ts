@@ -57,7 +57,7 @@ const BASE: LightProfile = {
     saturation: 1.06,
     contrast: 1.06,
   },
-  bloom: { threshold: 1.0, knee: 0.6, intensity: 0.85 },
+  bloom: { threshold: 1.0, knee: 0.6, intensity: 0.6 },
   vignette: { intensity: 0.55, color: 0x030208 },
 };
 
@@ -112,9 +112,9 @@ export function baseLightProfile(): LightProfile {
 // ── Default moods (the environment agent refines these per kit) ──────────────────────────────────────────────
 
 deriveLightProfile('fluesterwald', null, {
-  key: { color: 0xbfe3e6, intensity: 3.25, azimuth: 150, elevation: 52 },
-  ambient: { sky: 0x3b5a7a, ground: 0x121a1c, intensity: 1.43 },
-  rim: { color: 0x2fd6c0, intensity: 1, azimuth: -55, elevation: 22 },
+  key: { color: 0xd4dfee, intensity: 3.3, azimuth: 150, elevation: 52 },
+  ambient: { sky: 0x46557c, ground: 0x15181c, intensity: 1.45 },
+  rim: { color: 0x45b8b4, intensity: 0.5, azimuth: -55, elevation: 22 },
   charRim: { color: 0x58e6d2, strength: 0.36 },
   fog: { color: 0x071416, density: 0.026 },
   background: 0x040a0b,

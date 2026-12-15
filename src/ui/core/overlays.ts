@@ -110,13 +110,18 @@ export class ModalLayer {
   }
 
   open(opts: ModalOptions): ModalHandle {
-    const box = h('div.rd-panel.rd-panel--ornate.rd-modal', { class: opts.danger ? 'rd-panel--danger' : undefined, role: 'dialog', aria: { modal: true, label: opts.title } });
-    if (opts.icon) box.appendChild(h('div.rd-center', icon(opts.icon, 40, { frame: 'round' })));
-    box.appendChild(h('h2.rd-modal__title', opts.title));
-    if (opts.text) box.appendChild(h('p.rd-modal__text', opts.text));
+    const bare = opts.bare === true;
+    const box = bare
+      ? h('div.rd-modal--bare', { role: 'dialog', aria: { modal: true, label: opts.title } })
+      : h('div.rd-panel.rd-panel--ornate.rd-modal', { class: opts.danger ? 'rd-panel--danger' : undefined, role: 'dialog', aria: { modal: true, label: opts.title } });
+    if (!bare) {
+      if (opts.icon) box.appendChild(h('div.rd-center', icon(opts.icon, 40, { frame: 'round' })));
+      box.appendChild(h('h2.rd-modal__title', opts.title));
+      if (opts.text) box.appendChild(h('p.rd-modal__text', opts.text));
+    }
     if (opts.body) box.appendChild(opts.body);
     const actions = h('div.rd-modal__actions');
-    const host = h('div.rd-modalhost', box);
+    const host = h('div.rd-modalhost', { class: bare ? 'rd-modalhost--bare' : undefined }, box);
     const entry: OpenModal = {
       host,
       opts,
@@ -141,7 +146,7 @@ export class ModalLayer {
         }),
       );
     }
-    box.appendChild(actions);
+    if (!bare) box.appendChild(actions);
     this.stack.push(entry);
     this.layer.appendChild(host);
     enter(host, this.animate());

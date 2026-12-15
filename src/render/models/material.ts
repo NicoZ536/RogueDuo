@@ -92,7 +92,7 @@ const FRAG_ALBEDO = /* glsl */ `
 		float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
 		diffuseColor.rgb = mix( diffuseColor.rgb, uFxC.rgb * ( 0.18 + lum * 1.9 ), uFxC.a );
 		// frost: pale, desaturated
-		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.78, 0.95 ) * ( 0.3 + lum * 1.6 ), uFxD.a * 0.8 );
+		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.66, 0.9 ) * ( 0.16 + lum * 1.3 ), uFxD.a * 0.75 );
 	}
 `;
 
@@ -123,7 +123,7 @@ const FRAG_FINAL = /* glsl */ `
 		float edge = ( 1.0 - smoothstep( uFxB.y, uFxB.y + 0.12, rdeNoise ) ) * step( 0.001, uFxB.y );
 		outgoingLight += uFxA.rgb * ( edge * 5.0 );
 		// hit flash
-		outgoingLight = mix( outgoingLight, vec3( 2.4 ), uFxB.x );
+		outgoingLight = mix( outgoingLight, vec3( 1.7 ), uFxB.x * 0.9 );
 	}
 `;
 
@@ -221,7 +221,7 @@ export function getPropMaterial(): MeshStandardMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + PROP_FRAG_PARS)
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 0.36, vFx.y );\n\tmetalnessFactor = mix( metalnessFactor, 0.3, vFx.y );')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vPropColor * ( vFx.x * 3.2 );')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vPropColor * ( vFx.x * 2.4 );')
       .replace(
         '#include <opaque_fragment>',
         '\t{\n\t\tfloat fres = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );\n\t\tvec3 wn = inverseTransformDirection( normal, viewMatrix );\n\t\toutgoingLight += uRimColor * ( uRimStrength * 0.35 * fres * saturate( wn.y * 0.6 + 0.5 ) );\n\t}\n#include <opaque_fragment>',

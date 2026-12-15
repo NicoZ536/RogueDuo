@@ -37,7 +37,8 @@ for (const spec of shots) {
   }
   await page.waitForTimeout(Number(waitMs));
   const info = await page.evaluate(() => ({ errors: window.__harness?.errors ?? ['no harness'], stats: window.__harness?.stats?.() ?? null, frames: window.__harness?.frames ?? 0, gl: window.__harness?.glError?.() ?? -1 }));
-  await page.screenshot({ path: path.join(outDir, name + '.png') });
+  const clip = process.env.SHOT_CLIP ? process.env.SHOT_CLIP.split(',').map(Number) : null;
+  await page.screenshot({ path: path.join(outDir, name + '.png'), ...(clip ? { clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } } : {}) });
   await page.close();
   const s = info.stats;
   console.log(JSON.stringify({ name, frames: info.frames, gl: info.gl, errors: info.errors.map((e) => e.slice(0, 600)), logs: logs.slice(0, 6).map((l) => l.slice(0, 900)), stats: s && { draws: s.drawCalls, tris: s.triangles, programs: s.programs, w: s.width, h: s.height, fps: Math.round(s.fps), lights: s.lights, ents: s.totalEnts } }));

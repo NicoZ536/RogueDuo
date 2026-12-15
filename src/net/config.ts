@@ -33,6 +33,16 @@ export interface NetTuning {
   helloTimeoutMs: number;
   /** Manual handshake: maximum wait for ICE gathering before the blob is produced. */
   manualGatherMs: number;
+  /**
+   * Manual handshake, joining side: how long the answer code may stay un-scanned before the attempt is given up.
+   * This is a human-paced step (the host has to scan a QR code), so it is far longer than `iceTimeoutMs`.
+   */
+  manualAnswerWaitMs: number;
+  /**
+   * After the page was frozen (background / locked phone) or when the partner reports a loss: time the link gets
+   * to prove it is still alive (any inbound packet) before it is declared lost.
+   */
+  probeMs: number;
   /** Tolerated wall clock difference when the client judges the lobby expiry itself. */
   clockSkewMs: number;
   /** Interval between getStats() polls. */
@@ -50,6 +60,8 @@ export const DEFAULT_TUNING: Readonly<NetTuning> = Object.freeze({
   iceTimeoutMs: 20000,
   helloTimeoutMs: 8000,
   manualGatherMs: 2500,
+  manualAnswerWaitMs: 180000,
+  probeMs: 2000,
   clockSkewMs: 120000,
   statsMs: 2000,
   pbkdf2Iterations: 100000,

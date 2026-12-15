@@ -295,7 +295,7 @@ export const FI_MB_KNOCHENKOLOSS: BossDef = {
   statusImmune: ['stun', 'freeze', 'root', 'fear', 'confuse', 'bleed', 'poison', 'blind'],
   xp: 264,
   threat: 22,
-  ai: { archetype: 'boss', params: { aggroRange: 40, preferredRange: 5, turnRate: 1.2, globalCooldown: 1.3 } },
+  ai: { archetype: 'boss', params: { aggroRange: 40, preferredRange: 5, turnRate: 1.2, globalCooldown: 1.3, armfegerEvery: 4 } },
   attacks: [
     {
       // Sweeps one half of the arena (rect on the left or right of the facing axis, alternating). Afterwards the

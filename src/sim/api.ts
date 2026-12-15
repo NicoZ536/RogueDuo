@@ -548,6 +548,25 @@ export interface RunState {
   votes: [number, number];
   /** Ready flags (portal, boss door, results). */
   ready: [boolean, boolean];
+  /**
+   * Outcome of the most recently resolved vote (optional, additive; read by the HUD): the winning choice index and
+   * whether the votes differed, i.e. the host's soul die decided. Stays set until the next vote starts (votes are
+   * reset to -1), then null. Absent = the HUD only shows the two votes.
+   */
+  voteResult?: { choice: number; tie: boolean } | null;
+  /**
+   * Which players have sent `{ c: 'abandon' }` for the running expedition (optional, additive; the pause panel shows
+   * "Partner möchte aufgeben" / "Warte auf Partner"). Absent = unknown.
+   */
+  abandon?: [boolean, boolean];
+  /**
+   * Co-op, hub only: the expedition proposed at the portal and waiting for both players (optional, additive).
+   * Set by the host when a player requests an expedition while a partner is connected; `ready[by]` is true from
+   * the start, the partner confirms with `{ c: 'ready', ready: true }`. Any `{ c: 'ready', ready: false }` while a
+   * proposal is pending withdraws / declines it (host clears `proposal` and both ready flags). The host starts the
+   * expedition once every connected player is ready. Absent / null = no proposal.
+   */
+  proposal?: { setup: ExpeditionSetup; /** Player index of the proposer. */ by: number } | null;
   dialog: { id: string; line: number; choosing: boolean } | null;
   cutscene: string | null;
   event: { id: string; resultText: string | null } | null;
@@ -558,7 +577,7 @@ export interface RunState {
   challenge: { text: string; timeLeft: number; progress: number; goal: number } | null;
   summary: RunSummary | null;
   /** Connected players' display info (index = player index). */
-  players: ({ name: string; classId: ClassId; level: number; connected: boolean; title?: string } | null)[];
+  players: ({ name: string; classId: ClassId; level: number; connected: boolean; title?: string; /** Equipped SoulActDef id (optional, additive; shown in the co-op overview). */ soulAct?: string } | null)[];
   /** Training hall: live DPS dummy stats etc. */
   training: { dps: number; total: number; time: number; ai: boolean; god: boolean } | null;
 }

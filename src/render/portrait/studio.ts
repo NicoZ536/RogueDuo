@@ -157,9 +157,10 @@ export class PortraitStudio {
 
     // frame the model: slightly from above, like the game sees it but closer
     const h = Math.max(0.4, tpl.height);
-    const wide = Math.max(h, tpl.radius * 2.1);
+    // held weapons inflate the bind-pose radius: frame by the height, widened only for long / broad creatures
+    const wide = Math.max(h, Math.min(tpl.radius, h * 0.75) * 1.7);
     const centre = h * (tpl.recipe.portrait?.center ?? 0.55);
-    const dist = ((wide * 0.62) / Math.tan((this.camera.fov * DEG) / 2)) * (tpl.recipe.portrait?.zoom ?? 1);
+    const dist = ((wide * 0.58) / Math.tan((this.camera.fov * DEG) / 2)) * (tpl.recipe.portrait?.zoom ?? 1);
     const pitch = 14 * DEG;
     this.camera.position.set(0, centre + Math.sin(pitch) * dist, Math.cos(pitch) * dist);
     this.camera.lookAt(0, centre, 0);

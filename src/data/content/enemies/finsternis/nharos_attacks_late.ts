@@ -90,7 +90,7 @@ export const NHAROS_PHASE_4: EnemyAttackDef[] = [
     recover: 1,
     dmg: 0.6,
     dtype: 'shadow',
-    params: { duration: 15, shadowHpPct: 0.2, shadowDmgMul: 0.6, wallWarn: 2, bossDamageTaken: 0, survivorPenaltyPct: 0.15 },
+    params: { duration: 15, shadowHpPct: 0.2, shadowDmgMul: 0.6, bossDamageTaken: 0, survivorPenaltyPct: 0.15 },
     anim: 'special3',
     weight: 0,
     zone: 'fi_finsterniswand',

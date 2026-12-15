@@ -6,7 +6,7 @@
  *   - pits, liquids (gloss / emissive through the prop material)
  *   - layout props as InstancedMesh per visual + variant, layout lights + prop lights fed into the light pool
  *
- * 2 draw calls for terrain (+1 in the shadow pass) plus one per distinct prop visual.
+ * 2 draw calls for terrain and 2 for all merged props (+2 in the shadow pass).
  */
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import type { Material } from 'three';
@@ -49,7 +49,7 @@ const BASE_TILES: TilePalette = {
 };
 
 const tilePalettes = new Map<string, TilePalette>([
-  ['fluesterwald', { ...BASE_TILES, floor: 0x2c3a2e, alt: 0x3f4234, wall: 0x232a26, wallTop: 0x2f4a33, water: 0x123a3a, far: 0x050c0b }],
+  ['fluesterwald', { ...BASE_TILES, floor: 0x37443b, alt: 0x4b4b3d, wall: 0x2b322f, wallTop: 0x36523c, pit: 0x080b0d, water: 0x164646, far: 0x050c0b }],
   ['aschelande', { ...BASE_TILES, floor: 0x35292a, alt: 0x47352f, wall: 0x1e1719, wallTop: 0x2e2425, far: 0x0a0504 }],
   ['versunkenes_reich', { ...BASE_TILES, floor: 0x29403f, alt: 0x3a4f48, wall: 0x1b2a2c, wallTop: 0x2c4a44, water: 0x12414c, far: 0x040a0d }],
   ['frostkrone', { ...BASE_TILES, floor: 0x76879c, alt: 0x8c9cb0, wall: 0x3a4658, wallTop: 0xa8bccc, far: 0x0a0e18 }],
@@ -92,7 +92,7 @@ function isMass(t: number): boolean {
 }
 
 const MARGIN = 5;
-const PIT_DEPTH = 2.2;
+const PIT_DEPTH = 1.8;
 
 interface Buf {
   pos: number[];
@@ -143,6 +143,7 @@ class DefaultEnvironment implements EnvironmentInstance {
   private walls: Mesh | null = null;
   private dirty = false;
   private readonly propMeshes: InstancedMesh[] = [];
+  private readonly mergedProps: Mesh[] = [];
   private readonly lightSources: LightSource[] = [];
   private readonly material: Material = getPropMaterial();
 
@@ -356,7 +357,7 @@ class DefaultEnvironment implements EnvironmentInstance {
         pushTri(wl, p, c, 0, 0);
         p[3] = x1; p[4] = -PIT_DEPTH; p[5] = z1; p[6] = x1; p[7] = -PIT_DEPTH; p[8] = z0;
         pushTri(wl, p, c, 0, 0);
-        const rim: [number, number, number] = [cWall[0] * 0.8, cWall[1] * 0.8, cWall[2] * 0.8];
+        const rim: [number, number, number] = [cFloor[0] * 0.8, cFloor[1] * 0.8, cFloor[2] * 0.8];
         // faces look into the pit
         if (this.tileAt(tx, ty - 1) !== Tile.Pit) side(x1, z0, x0, z0, 0, 0, -PIT_DEPTH, rim, cPit);
         if (this.tileAt(tx, ty + 1) !== Tile.Pit) side(x0, z1, x1, z1, 0, 0, -PIT_DEPTH, rim, cPit);
@@ -487,10 +488,25 @@ class DefaultEnvironment implements EnvironmentInstance {
     }
   }
 
+  /**
+   * Layout props: everything that uses the shared prop material is baked into TWO merged meshes (shadow casters /
+   * non-casters) — a whole room of decoration costs 2 draw calls (+1 in the shadow pass). Props with a custom
+   * material stay InstancedMesh per visual + variant.
+   */
   private buildProps(): void {
     const groups = new Map<string, { id: string; variant: number; items: number[] }>();
     const props = this.layout.props;
     const detail = this.ctx.quality.envDetail;
+    const merged: Buf[] = [
+      { pos: [], nrm: [], col: [], fx: [] },
+      { pos: [], nrm: [], col: [], fx: [] },
+    ];
+    const m = new Matrix4();
+    const q = new Quaternion();
+    const pos = new Vector3();
+    const scl = new Vector3();
+    const up = new Vector3(0, 1, 0);
+    const v = new Vector3();
     for (let i = 0; i < props.length; i++) {
       const pr = props[i]!;
       if (pr.ent !== 0) continue; // destructible props are entities
@@ -500,37 +516,64 @@ class DefaultEnvironment implements EnvironmentInstance {
       if (sv.hidden) continue;
       // decoration density: non-colliding props thin out on lower presets
       if (def && def.radius === 0 && detail < 1 && hash2(i * 31, pr.variant) > detail) continue;
-      const v = propVisuals.variantOf(sv, pr.variant);
-      const key = visual + '#' + v;
-      let grp = groups.get(key);
-      if (!grp) {
-        grp = { id: visual, variant: v, items: [] };
-        groups.set(key, grp);
+      const variant = propVisuals.variantOf(sv, pr.variant);
+      const s = pr.scale > 0 ? pr.scale : 1;
+      if (sv.light) this.addLight(pr.x, pr.y, sv.light.z * s, sv.light.color, sv.light.intensity, sv.light.radius, sv.light.flicker ?? 0, 0.8);
+      if (sv.material) {
+        const key = visual + '#' + variant;
+        let grp = groups.get(key);
+        if (!grp) {
+          grp = { id: visual, variant, items: [] };
+          groups.set(key, grp);
+        }
+        grp.items.push(i);
+        continue;
       }
-      grp.items.push(i);
+      const geo = propVisuals.geometry(visual, variant);
+      const gp = geo?.getAttribute('position');
+      const gn = geo?.getAttribute('normal');
+      const gc = geo?.getAttribute('color');
+      const gf = geo?.getAttribute('aFx');
+      if (!gp || !gn || !gc) continue;
+      // sim rotation (0 = +x) → three yaw
+      q.setFromAxisAngle(up, Math.PI / 2 - pr.rot);
+      pos.set(pr.x, 0, pr.y);
+      scl.set(s, s, s);
+      m.compose(pos, q, scl);
+      const out = merged[(sv.castShadow ?? true) ? 0 : 1] as Buf;
+      for (let k = 0; k < gp.count; k++) {
+        v.fromBufferAttribute(gp, k).applyMatrix4(m);
+        out.pos.push(v.x, v.y, v.z);
+        v.fromBufferAttribute(gn, k).applyQuaternion(q);
+        out.nrm.push(v.x, v.y, v.z);
+        out.col.push(gc.getX(k), gc.getY(k), gc.getZ(k));
+        out.fx.push(gf ? gf.getX(k) : 0, gf ? gf.getY(k) : 0);
+      }
     }
-    const m = new Matrix4();
-    const q = new Quaternion();
-    const pos = new Vector3();
-    const scl = new Vector3();
-    const up = new Vector3(0, 1, 0);
+    for (let k = 0; k < 2; k++) {
+      const buf = merged[k] as Buf;
+      if (buf.pos.length === 0) continue;
+      const mesh = new Mesh(toGeometry(buf), this.material);
+      mesh.castShadow = k === 0;
+      mesh.receiveShadow = true;
+      mesh.matrixAutoUpdate = false;
+      mesh.name = k === 0 ? 'env.props' : 'env.props.flat';
+      this.group.add(mesh);
+      this.mergedProps.push(mesh);
+    }
     for (const grp of groups.values()) {
       const geo = propVisuals.geometry(grp.id, grp.variant);
       if (!geo) continue;
       const sv = propVisuals.resolve(grp.id);
       const mesh = new InstancedMesh(geo, sv.material ?? this.material, grp.items.length);
-      let maxScale = 1;
       for (let k = 0; k < grp.items.length; k++) {
         const pr = props[grp.items[k] as number]!;
         const s = pr.scale > 0 ? pr.scale : 1;
-        maxScale = Math.max(maxScale, s);
-        // sim rotation (0 = +x) → three yaw
         q.setFromAxisAngle(up, Math.PI / 2 - pr.rot);
         pos.set(pr.x, 0, pr.y);
         scl.set(s, s, s);
         m.compose(pos, q, scl);
         mesh.setMatrixAt(k, m);
-        if (sv.light) this.addLight(pr.x, pr.y, sv.light.z * s, sv.light.color, sv.light.intensity, sv.light.radius, sv.light.flicker ?? 0, 0.8);
       }
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = sv.castShadow ?? true;
@@ -585,6 +628,8 @@ class DefaultEnvironment implements EnvironmentInstance {
     this.walls?.geometry.dispose();
     for (const m of this.propMeshes) m.dispose();
     this.propMeshes.length = 0;
+    for (const m of this.mergedProps) m.geometry.dispose();
+    this.mergedProps.length = 0;
     this.group.clear();
   }
 }

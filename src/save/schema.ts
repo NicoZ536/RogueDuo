@@ -169,7 +169,7 @@ export interface Profile {
   /** Elixirs queued for the next expedition. */
   activeElixirs: string[];
   campaign: CampaignState;
-  cosmetics: { owned: string[]; equipped: { aura?: string; trail?: string; tint?: string; title?: string; weaponGlow?: string } };
+  cosmetics: { owned: string[]; equipped: { aura?: string; trail?: string; tint?: string; title?: string; weaponGlow?: string; banner?: string } };
   achievements: Record<string, { progress: number; done: boolean; claimed: boolean }>;
   settings: Settings;
   /** Last grant id applied per session id (de-duplication of loot grants after reconnects). */

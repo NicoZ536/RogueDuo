@@ -141,11 +141,11 @@ export const FI_BOONS: BoonDef[] = [
   {
     id: 'boon_fi_richterspruch',
     name: 'Richterspruch',
-    desc: 'Treffer gegen Gegner unter 15 % Lebenspunkten vollstrecken das Urteil: zusätzlicher Seelenschaden in Höhe von 20 % ihrer maximalen Lebenspunkte (nicht gegen Bosse). Eure ultimative Fähigkeit lädt 10 % schneller ab und versieht Gegner im Umkreis von 8 m mit einem Todesmal.',
+    desc: 'Treffer gegen Gegner unter 15 % Lebenspunkten vollstrecken das Urteil: zusätzlicher Seelenschaden in Höhe von 20 % ihrer maximalen Lebenspunkte (nicht gegen Bosse). Eure ultimative Fähigkeit lädt 10 % schneller auf und versieht Gegner im Umkreis von 8 m mit einem Todesmal.',
     icon: 'scroll:soul',
     rarity: 'epic',
     bundle: {
-      abilityMods: [{ ability: 'slot:ultimate', param: 'cooldown', op: 'inc', value: -0.1 }],
+      stats: [{ stat: 'ultCharge', op: 'inc', value: 0.1 }],
       triggers: [
         {
           id: 'boon_fi_richterspruch_vollstreckung',

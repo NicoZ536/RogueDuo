@@ -78,7 +78,7 @@ void main() {
     float fillR = inner + (1.0 - inner) * vShape.z;
     float fill = step(r, fillR);
     float front = smoothstep(fillR - 0.1, fillR, r) * fill;
-    a = inside * (0.12 + 0.08 * (1.0 - r) + fill * 0.2 + front * 0.3 + edge * 0.9);
+    a = inside * (0.05 + 0.05 * (1.0 - r) + fill * 0.22 + front * 0.3 + edge * 0.9);
   } else if (shape < 3.5) {
     // cone: apex at the centre pointing along +v, half angle = param1
     float ang = abs(atan(vUv.x, vUv.y));
@@ -88,7 +88,7 @@ void main() {
     float edgeA = smoothstep(halfAng - ew * 1.6 / max(r, 0.15), halfAng - ew * 0.3 / max(r, 0.15), ang);
     float fill = step(r, vShape.z);
     float front = smoothstep(vShape.z - 0.1, vShape.z, r) * fill;
-    a = inside * (0.12 + fill * 0.2 + front * 0.3 + max(edgeR, edgeA) * 0.9);
+    a = inside * (0.06 + fill * 0.22 + front * 0.3 + max(edgeR, edgeA) * 0.9);
   } else if (shape < 4.5) {
     // rect: starts at v = -1 and fills towards v = +1
     vec2 q = abs(vUv);
@@ -98,7 +98,7 @@ void main() {
     float prog = vUv.y * 0.5 + 0.5;
     float fill = step(prog, vShape.z);
     float front = smoothstep(vShape.z - 0.08, vShape.z, prog) * fill;
-    a = 0.12 + fill * 0.2 + front * 0.3 + max(ex, ey) * 0.9;
+    a = 0.06 + fill * 0.22 + front * 0.3 + max(ex, ey) * 0.9;
   } else {
     // rune circle: double ring with rotating dashes
     float ang = atan(vUv.x, vUv.y) + uTime * 0.6 + vEdge.y;

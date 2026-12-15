@@ -121,6 +121,15 @@
 .rd-modalhost.is-entering .rd-modal {
   transform: scale(0.95);
 }
+/* bare modal: a full-screen custom overlay (control layout editor) that still takes part in back handling */
+.rd-modalhost--bare {
+  padding: 0;
+  background: none;
+}
+.rd-modal--bare {
+  position: absolute;
+  inset: 0;
+}
 .rd-modal__title {
   font-family: var(--rd-font-display);
   font-weight: 700;

@@ -12,9 +12,9 @@ Vorgaben: `docs/REGION_BRIEFS.md` §3, `docs/STORY_BIBLE.md` §3.3, §3.8, §5 (
 Registrierung: Der Lead trägt `import './versunkenes_reich';` in `src/data/content/enemies/index.ts` und
 `src/data/content/world/index.ts` ein. Ein Import registriert alles über `DB`.
 
-Umfang: 9 reguläre Gegner, 2 Siegelwächter, 1 Hauptboss, 68 Angriffe (22 + 20 + 26… siehe Tabellen unten; exakte
-Zahl prüft der Selbsttest), 6 eigene Angriffsmuster, 8 Boss-Mechaniken, 5 Phasenskripte, 5 Gefahren, 21 Props,
-8 Segen, 2 Modifikatoren, 10 Projektile, 5 Zonen.
+Umfang: 9 reguläre Gegner, 2 Siegelwächter, 1 Hauptboss, 58 Angriffe (21 reguläre, 10 + 10 der Wächter, 17 des
+Königs) aus 20 Bibliotheksmustern und 6 eigenen Mustern, 8 Boss-Mechaniken (6 eigene, 2 wiederverwendete),
+5 Phasenskripte, 5 Gefahren, 21 Props, 8 Segen, 2 Modifikatoren, 10 Projektile, 5 Zonen.
 
 Jede Anforderung trägt eine Kennung (`E-…` Engine, `A-…` Art), damit die Verdrahtung sie einzeln abhaken kann.
 
@@ -112,9 +112,9 @@ Params: `radius`, `pullSpeed` (m/s), `pullTime`, `slamRadius`, `slamDelay`, `kno
 2. Windup 1,0 s: Kreis-Telegraph mit `radius`.
 3. `pullTime` s Sog: Zone `vr_whirlpool` am Punkt; Spieler im Radius werden mit `pullSpeed` zur Mitte gezogen
    (addiert sich zur eigenen Bewegung – mit 6 m/s Grundtempo entkommt man, ein Dash ebenfalls) und sind `wet`.
-4. `slamDelay` s vor Ende des Sogs: zweiter Kreis-Telegraph (`slamRadius`) in der Mitte; der König setzt mit
-   `special3`/`attack_heavy` in die Mitte um und schlägt bei Sogende zu: `dmg` × Schaden (physisch),
-   Rückstoß `knockback` nach außen.
+4. `slamDelay` s vor Ende des Sogs: zweiter Kreis-Telegraph (`slamRadius`) in der Mitte; der König (bis dahin
+   `cast_ground`: Zepter im Boden) setzt in die Mitte um und schlägt bei Sogende mit `attack_heavy` zu:
+   `dmg` × Schaden (physisch), Rückstoß `knockback` nach außen.
 
 #### E-A5 `vr_arena_lightning` – Der letzte König `blitzleitung`
 
@@ -450,7 +450,7 @@ Sonnenglas trägt (Koloss, Qualle, Wächter, König).
 
 | Kennung | Modell | Archetyp | Proportionen und Teile | Palette | Emissiv-Akzent | Silhouetten-Merkmal | Besondere Animationen |
 |---|---|---|---|---|---|---|---|
-| A-M1 | `vr_schlickkriecher` | insectoid | flacher, breiter Klumpen 0,9 m breit, 0,35 m hoch; sechs kurze Beine, zwei kleine Scheren; vier bis fünf Bronzescherben als unregelmäßiger Rückenpanzer | Schlick `#2b3a36`, Scherben `#4f7f73`/`#5a4a32` | zwei Augenpunkte und die Naht unter den Scherben `#9fd6e6` | schiefer, gezackter Scherbenkamm | `walk` (seitliches Krabbeln), `attack1` (Scherenschnapp), `leap`, `spawn` (steigt aus dem Wasser), `death` (zerfließt zur Lache) |
+| A-M1 | `vr_schlickkriecher` | insectoid | flacher, breiter Klumpen 0,9 m breit, 0,35 m hoch; acht kurze Beine, das vordere Paar als kleine Scheren; vier bis fünf Bronzescherben als unregelmäßiger Rückenpanzer | Schlick `#2b3a36`, Scherben `#4f7f73`/`#5a4a32` | zwei Augenpunkte und die Naht unter den Scherben `#9fd6e6` | schiefer, gezackter Scherbenkamm | `walk` (seitliches Krabbeln), `attack1` (Scherenschnapp), `leap`, `spawn` (steigt aus dem Wasser), `death` (zerfließt zur Lache) |
 | A-M2 | `vr_ertrunkener_gardist` | humanoid | 1,9 m, steif-aufrecht; Morion-Helm mit herabhängendem Algenbusch, Kürass, zerschlissener Wappenrock mit dem Wappen Elars, Hellebarde 2,6 m | Harnisch `#4f7f73`, Stoff `#9a927f`, Algen `#2f5a45`, Schaft `#5a4a32` | Sehschlitz `#9fd6e6` | Hellebarde und Algenbusch | `attack1` (weiter Schwung), `attack_heavy` (Ausfallstoß), `walk` (Waten), `spawn` (tritt aus der Reihe / aus dem Wasser), `death` (kniet, verneigt sich) |
 | A-M3 | `vr_muschelritter` | heavy | 2,2 m, breit, vorgebeugt; linker Arm trägt eine halbe Riesenmuschel als Turmschild (1,6 m hoch, gerippt); rechter Arm einen Anker an kurzer Kette; Rüstung voller Seepocken | Muschel `#cfc8b4`/`#9a927f`, Rüstung `#4f7f73`, Anker `#5a4a32` | Innenrand der Muschel und Visier `#9fd6e6` | der gerippte Muschelschild | `block` (Schild-Haltung als Schleife und Schildstoß), `attack_heavy` (Anker über Kopf), `walk` (schwer), `stunned` |
 | A-M4 | `vr_harpunier` | humanoid | 1,8 m, hager; Harpunenarmbrust zweihändig, große runde Seiltrommel auf dem Rücken, Südwester mit breiter Krempe | Ölzeug `#2b3a36`, Trommel/Armbrust `#5a4a32`, Beschläge `#7fb8a4` | Harpunenspitze `#9fd6e6` (das Seil selbst ist VFX `chain_physical_rope`) | Seiltrommel als Rucksackscheibe | `shoot`, `attack2` (Netzwurf über Kopf), `run` (rückwärts ausweichend), `stunned` (Seil gekappt: taumelt) |
@@ -533,6 +533,9 @@ sind eigene Varianten für:
 - **Projektile:** `spear_physical_harpoon`, `lob_physical_net`, `lob_physical_coral`, `blade_physical_cog`,
   `lob_fire_steam`, `blade_frost_fan`, `blade_frost`, `shard_holy_crown`, `lob_holy_sunglass`, `shard_holy`.
 - **Gefahren/Decals:** `vr_current`, `vr_flood`, `vr_raft`, `vr_electrified_water`, `vr_deep_water`, `vr_eel_shadow`.
+- **Ohne eigene Variante verwendet (Grammatik-Standard genügt):** `slash_physical`, `burst_physical`,
+  `cast_physical`, `cast_water`, `cast_frost`, `cast_holy`, `nova_lightning`, `chain_lightning`, `explosion_holy`,
+  `explosion_lightning`, `aura_frost`, `aura_holy`, `shield_holy`.
 
 ---
 

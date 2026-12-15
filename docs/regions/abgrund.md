@@ -355,3 +355,245 @@ Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der 
     Orgelpfeifen pulsieren in der Farbe des aktuellen Zitats.
   - `ab_kanzel_schweigen`: zwei Ketten gerissen, Fugen hell, `leerensturz` und `schwerkraftwechsel` freigegeben,
     Ambiente-Ton weg (nur Musik p3), das Licht von unten wird mit jedem gefallenen Segment stärker.
+
+### d) Gefahren-Skripte, Props, Welt-Skripte
+
+Alle sechs Gefahren wirken auch auf Gegner (`affectsEnemies: true`). Felder aus `HazardInst`: `r` Radius bzw. halbe
+Breite, `h` halbe Höhe, `dir` Richtung, `phase` siehe jeweils.
+
+**E-d1 `ab_distortion`** → `hz_distortion` (Raumverzerrung). Kreis mit `HazardInst.r` zwischen `radiusMin` und
+`radiusMax`. **`HazardInst.phase` wählt den Modus: 0 = langsam, 1 = schnell** (der Generator setzt ihn, der Renderer
+liest ihn für die Kantenfarbe). Für alles, dessen Mittelpunkt in der Blase liegt, gilt ein Zeitfaktor `slowFactor`
+(0,5) bzw. `fastFactor` (1,3): Bewegungstempo und Animationsgeschwindigkeit von Einheiten, Fluggeschwindigkeit von
+Geschossen (`affectsProjectiles`), Ablauf von Abklingzeiten, Windup und Recover (`affectsCooldowns`) – von Spielern,
+Beschwörungen **und** Gegnern. Status-Laufzeiten bleiben unberührt (`affectsStatusTimers = 0`). Beim Betreten und
+Verlassen wird der Faktor über `blendTime` s linear überblendet. Zonen und Telegraphs, deren Zentrum in der Blase
+liegt, ticken bzw. füllen sich mit demselben Faktor – die Zeitangabe im Telegraph bleibt damit ehrlich.
+
+**E-d2 `ab_gravity_shift`** → `hz_gravity_shift` (Schwerewechsel). Eine Instanz gilt für den ganzen Raum. Erster
+Wechsel nach `firstDelay` s Kampfzeit, danach alle `intervalMin`–`intervalMax` s (Zufall über die Raum-Rng).
+Ablauf: Pfeil am Boden für `warn` s → `duration` s lang werden alle Einheiten mit `pullSpeed` m/s in Pfeilrichtung
+verschoben (additiv; Wände halten auf; an `hz_void_edge` trägt der Zug hinaus). Richtung: eine von `directions`
+(8), mit Wahrscheinlichkeit `towardEdgeBias` die Richtung zur nächstgelegenen Leerenkante vom Raumschwerpunkt der
+Spieler aus, sonst zufällig; nie zweimal dieselbe. Faktoren: fliegende Gegner × `flyingFactor`, Bosse ×
+`bossFactor` (0), Spieler mit Flag `gravity_resist` × 0,5. Geschosse nicht (`affectsProjectiles = 0`). Außerhalb des
+Kampfes ruht die Gefahr. Wetter `gravity_storm` halbiert das Intervall. Wird ein `ab_gravity_pylon` zerstört: laufender
+Zug endet sofort, `pylonSuppress` s kein neuer Wechsel (Skript `ab_pylon_suppress`).
+
+**E-d3 `teleporter`** (generisch) → `hz_teleport_field`. Zwei Instanzen mit **gleichem ganzzahligem
+`HazardInst.phase`** (Glyphenindex 0 bis `glyphs` − 1) bilden ein Paar. Betritt der Mittelpunkt einer Einheit den Kreis
+(`radius`), steht sie am Partnerfeld, `exitOffset` m in ihrer Laufrichtung versetzt, Blick und Tempo bleiben
+(`keepFacing`). Danach ist das Paar für diese Einheit `lockout` s gesperrt. Gegner benutzen Felder (`enemiesUse`):
+Liegt der Weg über ein Paar um ≥ 30 % kürzer, nimmt ein Gegner ihn mit Wahrscheinlichkeit `enemyUseChance`. Geschosse
+nicht (`projectiles = 0`). Kanalisierende/verwurzelte Einheiten werden nicht versetzt. Bosse nur über
+`ab_riftfield_jump`.
+
+**E-d4 `tile_toggle`** (generisch) → `hz_shifting_arena` (Wechselnder Boden). Jede Instanz ist ein Segment (rect).
+Zyklus je Segment, versetzt über `HazardInst.phase`: an für `onMin`–`onMax` s → Kontur `warn` s → aus für
+`offMin`–`offMax` s (Zellen werden `offTile` = `Pit`) → `returnWarn` s Schimmer → wieder an. Nie mehr als `maxOffPct`
+der Segmentfläche eines Raums gleichzeitig aus; Segmente unter Interaktionsobjekten, Ausgängen und Spawns schalten
+nie (`neverUnderInteractables`). Wer beim Ausschalten darauf steht, stürzt (Regel E-d5). Im Bossraum des
+Spiegelzwillings steuert `arena_hazard_cycle` die Instanzen, ihr Eigenzyklus ist dort aus.
+
+**E-d5 `ab_void_edge`** → `hz_void_edge` (Leerenkante). Der Generator legt Instanzen entlang aller `Pit`-Grenzen ohne
+Wand. Normale Bewegung endet an der Kante (`forcedOnly = 1` – `Pit` blockiert Laufen wie üblich). **Erzwungene**
+Bewegung trägt hinüber: Rückstoß, Sog/Zug, Schwerewechsel, `wave`-Mitnahme, eigener Dash **nicht**. Sturz: Spieler
+verlieren `fallDamagePct` × MaxLP (Schatten, nicht tödlich unter 1 LP), erscheinen nach `respawnDelay` s am letzten
+sicheren Standpunkt (≥ 2 m von der Kante) und sind `respawnInvuln` s unverwundbar. Gegner sterben
+(`enemyFallKills`; XP und Loot normal, Loot erscheint am Kantenpunkt). Elite: `eliteFallDamagePct` × MaxLP und
+Rücksetzen statt Tod. Bosse und Siegelwächter sind immun (`bossImmune`), fliegende Gegner ebenfalls
+(`flyingImmune`). Der Kettenschlepper ist erst unter `ai.params.edgePushHpBelow` hinausstoßbar. Darstellung: dünne
+helle Kantenlinie (`edgeGlowWidth` m).
+
+**E-d6 `ab_echo_zone`** → `hz_echo_zone` (Echozone). Kreis, Mittelpunkt an einer `ab_echo_bell`. Jeder Angriff,
+dessen **Ursprungseinheit beim Auslösen** in der Zone steht – Spielerfähigkeit (Grundangriff, Skill, Ultimate;
+`affectsPlayers`) wie Gegnerangriff –, wird `echoDelay` s später als Echo wiederholt: gleiche Position, Richtung und
+Geometrie wie beim Original, Schaden × `echoDmgPct`, keine Kosten, kein Cooldown, keine Ressourcen-/Seelenenergie-
+Erzeugung. Echos wenden keine Status an (`echoesStatus = 0`) und erzeugen kein weiteres Echo (`echoOfEcho = 0`).
+Deckel: `maxEchoesPerUnitPerSec`. Gegner-Echos zeigen ihren Telegraph während der `echoDelay` s (Magenta-Kante).
+Bewegungsfähigkeiten und Beschwörungen werden nicht wiederholt.
+
+**E-d7 Prop-Eigenschaften.** `PropDef` kann Verhalten nicht ausdrücken; bis der Vertrag ein Feld bekommt (Vorschlag:
+`PropDef.tags?: string[]`), steht es in `AB_PROP_TRAITS` (`world/abgrund/props.ts`):
+- `ab_mirror_slab` → `reflect_projectiles`: Geschosse **beider** Seiten prallen ab (Einfallswinkel = Ausfallswinkel),
+  wechseln dabei nicht die Fraktion, behalten Schaden und Restlebensdauer. `resonance_cover`: zählt als Deckung für
+  `ab_mirror_resonance`.
+- `ab_chain_bridge` → `walkable_deco`: Radius 0, liegt auf `Bridge`-Zellen.
+- `ab_echo_bell` → `marks_echo_zone`: steht im Zentrum jeder `hz_echo_zone`.
+- `ab_gravity_pylon` → `gravity_anchor`: nur in Räumen mit `hz_gravity_shift`.
+- `ab_void_lantern`, `ab_rift_tear`, `ab_crystal_spire` → Lichtquelle (A-Teil).
+
+**E-d8 Zerstörbare Props.** `onDestroy` von Props mit `explodes: true` trifft **alle Fraktionen** im Radius (Spieler,
+Gegner, Beschwörungen); `target: 'aoeSelf'` meint „um das Prop“. `ab_crystal_cluster`: 10 % MaxLP physisch + Blutung,
+r 2 m. `ab_song_pipes`: `silence` 2 s, r 3 m. Prop-LP skalieren wie bei generischen Props mit der Raumstufe.
+
+**E-d9 Welt-Skripte.**
+- `ab_pylon_suppress` (EffectOp-Skript, Args `duration`): siehe E-d2.
+- `ab_mod_gravity_storm` (`mod_ab_schwerkraftsturm`; Params `intervalMul`, `pullSpeedMul`, `everyCombatRoom`): Jeder
+  Kampf-/Elite-/Herausforderungsraum erhält eine `hz_gravity_shift`-Instanz (falls nicht vorhanden); Intervall ×
+  `intervalMul`, Zug × `pullSpeedMul`. In Gebieten ohne Leerenkanten zieht es nur.
+- `ab_mod_echo` (`mod_ab_hallende_leere`; Params `echoDelay`, `enemyEchoPct`, `playerEchoPct`, `bossAttacks`): wie
+  eine raumweite Echozone, aber mit getrennten Prozentsätzen für Gegner und Spieler; `bossAttacks = 1` schließt
+  Bossangriffe ein (außer Arena-Zaubern und Enrage).
+
+**E-d10 Segen.** Zwei Dinge brauchen Engine-Unterstützung: (1) `EffectOp knockback` mit **negativer** `force` zieht zum
+Bezugspunkt (`boon_ab_implosion`); (2) Flag `gravity_resist` halbiert erzwungene Bewegung aus `hz_gravity_shift`,
+`ab_gravity_flip` und Sog-Mustern (`boon_ab_schwerelos`). `duoWith`: `boon_ab_zweistimmig` ↔ `boon_ab_kanon`.
+Segen des Gebiets erscheinen an Schreinen im Abgrund mit doppeltem Gewicht (Tag `abgrund`).
+
+**E-d11 Zonen-Tag `no_soul_act`.** Wer in einer Zone mit diesem Tag steht (`ab_stillezone`), kann keinen Seelenakt
+auslösen; der Knopf ist ausgegraut. Ein Seelenakt des Partners außerhalb der Zone bleibt möglich, eine Resonanz nicht.
+
+**E-d12 Zweite Ambiente-id.** `RegionDef.ambience` kennt nur eine id. Ist `seal_6_restored` gesetzt, spielt der
+Abgrund `ambient_ab_stille` (Export `AB_AMBIENCE_AFTER_SEAL`) statt `ambient_ab`.
+
+### e) KI-Bedarf je Gegner über den Archetyp hinaus
+
+Gemeinsame Params: `aggroRange` (m), `preferredRange` / `fleeRange` (Fernkämpfer halten den ersten Abstand und
+weichen unter dem zweiten zurück), `strafe` (1 = seitliches Pendeln zwischen Schüssen).
+
+| # | Gegner | Zusätzlicher Bedarf |
+|---|---|---|
+| E-e1 | `ab_splitterling` (chaser) | `surround = 1`: verteilt sich im Kreis um das Ziel statt hintereinander anzustehen. `hopRange`: nutzt `splittersprung` nur, wenn das Ziel 2,5–5 m entfernt ist. Generation 1 (nach `ab_split`) hat kleineres Modell und teilt sich nicht. Meidet Leerenkanten nicht – er lässt sich hinausstoßen. |
+| E-e2 | `ab_leerenklinge` (chaser) | Eröffnet mit `blinzelhieb`, wenn 2,5–6,5 m entfernt, danach Nahkampf. `blinkSlowFactor` siehe E-a1. |
+| E-e3 | `ab_kristallhueter` (guardian) | **Frontspiegel:** Spielergeschosse, die im Frontbogen `reflectArc`° auftreffen, werden zurückgeworfen (Richtung zum Schützen, Tempo × `reflectSpeedMul`, Schaden × `reflectDmgPct`, jetzt gegnerisch, rot markiert). Strahlen, Flächen und Nahkampf nicht. Dreht sich nur mit `turnRate`°/s zum Ziel (Flanken möglich). Hält sich im Umkreis `guardRadius` m um den verletzlichsten Verbündeten (Beschwörer > Magier > Schütze) und stellt sich zwischen ihn und die Spieler. |
+| E-e4 | `ab_echoschuetze` (kiter) | Bleibt nach einem Schuss bis zum Echo (`echoDelay`) nicht in der eigenen Bahn stehen und zieht seitlich weg. `bogenhieb` nur als Notwehr unter 1,8 m. |
+| E-e5 | `ab_implosionskeim` (bomber) | Schwebt (ignoriert Pits). Tempo × `nearSpeedMul` innerhalb `nearRange`. Stoppt bei `armRange` und beginnt `implosion`; der Puls des Modells wird mit der Nähe schneller (Animationstempo = f(Abstand)). Sucht die Nähe anderer Keime nicht aktiv. |
+| E-e6 | `ab_schwerkraftweber` (caster) | Schwebt. **Unterbrechung:** erleidet sie während eines Windups Schaden ≥ `interruptPct` × MaxLP oder harte Kontrolle, bricht der Zauber ab und sie taumelt `interruptStagger` s. Wählt `umkehr`, wenn ein Spieler < 5 m steht **und** eine Leerenkante hinter ihm liegt (sonst halbes Gewicht). Legt `schwerefeld` bevorzugt so, dass der Sog von der Kante weg zieht – der Druckschaden ist die Gefahr, nicht der Sturz. |
+| E-e7 | `ab_spaltrufer` (summoner) | Hält sich hinter Verbündeten (`hideBehindAllies`) und in `stayNearRift` m zu seinen Rissen. Höchstens zwei Risse (`cap`). `versetzen` hat Vorrang, sobald ein Spieler < 4,5 m ist. |
+| E-e8 | `ab_spaltriss` (turret, Hilfsgegner) | Unbeweglich, nicht verschiebbar, keine Kollision mit Einheiten. Erster Spawn nach `firstSpawnDelay` s. Stirbt sein Rufer, schließt er sich nach `orphanLifetime` s. Zählt nicht für „Raum geräumt“. |
+| E-e9 | `ab_nachbild` (assassin) | **Modell = Klassen-Rig des jeweils anderen Spielers** in Magenta-Silhouette (`mimicPartner`; Rückfall: generische Doppelgestalt). Zielwahl wie Assassine. Nach jedem Schlag `fadeAfterStrike` s halb durchsichtig und nicht anvisierbar. **Zerreißen:** Treffen es beide Spieler innerhalb `tearWindow` s, erleidet es `tearDamagePct` × MaxLP (stirbt). Solo: zwei **verschiedene** Fähigkeiten desselben Spielers innerhalb des Fensters. Nutzt den Positionsverlauf aus E-a4. |
+| E-e10 | `ab_kettenschlepper` (charger) | Rückstoß gegen ihn × (1 − `knockbackResist`). Über `hz_void_edge` nur unter `edgePushHpBelow` LP stoßbar; endet sein `kettenansturm` dann an einer Kante, taumelt er dort `edgeStagger` s (das Fenster zum Hinausstoßen). Nach `kettenschwung` 2 s offen (`recover`). Kombiniert `kettenwurf` → `aufschlag`, aber mit vollem Windup. |
+| E-e11 | `ab_mb_risswandler` (boss) | Modell mit drei Varianten (ganz / Klingenhälfte / Weberhälfte). Mechaniken c1, c2. Nutzt Teleportfelder nur über `risssprung`. |
+| E-e12 | `ab_mb_spiegelzwilling` (boss) | Zwei Instanzen, gemeinsamer LP-Vorrat, Modell = Klassen-Rig des gebundenen Spielers. Liest die Grundangriffs-Art (`mirror`) und den Dash des Spielers (E-a9). |
+| E-e13 | `boss_stimme_der_leere` (boss) | Schwebt und bleibt innerhalb `hoverRadius` m um das Tag `boss`; läuft nie Spielern nach. Wechselt alle `retargetInterval` s das Hauptziel. Steht für `zitat_frost` zum Ziel gedreht. Nicht verschiebbar, immun gegen Sturz. |
+
+### f) Raumgenerator `gen_abgrund`
+
+**E-f1 Grundregeln.** Zellen 1 m. Der Abgrund hat – außer in der Spiegelhalle – **keine Außenwände**: Der Rand jedes
+Raums ist `Pit`, die Grenze trägt `hz_void_edge`. Verwendete Kacheln: `Floor` (schwarzer Kristallboden), `FloorAlt`
+(Palastpflaster, Kettenstahl, Spiegelplatten), `Pit` (das Nichts), `Bridge` (Kettenbrücken), `Cracked` (bröckelnde
+Kanten), `Wall` (nur Spiegelhalle und einzelne Ruinenmauern), `Ice` (nur Spiegelhalle: polierte Spiegelbahnen).
+`Water`, `Sand`, `Lava` kommen nicht vor. Jeder Raum: Spawns auf festem Boden ≥ 4 m von jeder Kante; Start und
+Ausgang zu Fuß **oder** über höchstens zwei Übergänge (Brücke/Teleportpaar) verbunden; ≥ 55 % der Raumfläche
+begehbar; kein begehbarer Bereich schmaler als 3 m (Brücken ≥ 2 m). Gegner erscheinen nie näher als 3 m an einer Kante.
+
+**E-f2 Themenwahl je Etappe.** Etappe 1: `ab_rand` 60 %, `ab_schwebende_ruinen` 40 %. Etappe 2: `ab_kettengrube` 45 %,
+`ab_schwebende_ruinen` 25 %, `ab_spiegelhalle` 30 % (erst ab Ebene 4). Etappe 3: `ab_kanzel` 50 %, `ab_spiegelhalle`
+25 %, `ab_kettengrube` 25 %. Freie Expedition: alle außer `ab_kanzel` gleich gewichtet, `ab_kanzel` 10 %.
+
+**E-f3 `ab_rand` – Der Rand.** 36–48 × 24–32. Eine zusammenhängende Bodenmasse (60–70 % der Fläche) an der Süd- und
+Westseite, nach Nordosten bricht sie mit gezackter Kante ins `Pit` ab. Zwei bis drei Terrassenbänder aus `FloorAlt`
+(Palastpflaster) parallel zur Kante. Entlang der Abbruchkante 5–8 % `Cracked`-Zellen. Ein bis zwei vorgelagerte
+Schollen (6–9 m), per `Bridge` (2 × 4–6 m) verbunden – dort liegen Truhen und Schreine. Gefahren: `hz_void_edge`
+ringsum; 0–1 `hz_distortion` (immer langsam) ab Ebene 3; **kein** Schwerewechsel in Etappe 1 außer bei Wetter
+`gravity_storm`. Props: `ab_crystal_spire`, `ab_crystal_cluster` (2–4), `ab_ruin_wall_tilted`, `ab_stair_fragment`,
+`ab_statue_inverted`, `ab_void_lantern` (3–5), `ab_floating_rock` und `ab_debris_drift` jenseits der Kante,
+`ab_chain_link_giant` als Hintergrund im Pit.
+
+**E-f4 `ab_schwebende_ruinen` – Schwebende Ruinen.** 40–52 × 28–40. Drei bis fünf Inseln (unregelmäßige Vielecke,
+8–14 m Durchmesser, `Floor` mit `FloorAlt`-Mosaikresten) im `Pit`. Verbindungen: `Bridge` (2–3 m breit, 4–8 m lang,
+mit `ab_chain_bridge` belegt) und ein bis drei `hz_teleport_field`-Paare (Felder auf verschiedenen Inseln, ≥ 3 m von
+der Kante, gleiche Glyphe). Jede Insel hat mindestens eine Brücke; Teleportpaare sind Abkürzungen, nie der einzige Weg
+zum Ausgang. Gefahren zusätzlich: 1–2 `hz_distortion` (60 % langsam, 40 % schnell), ab Etappe 2 ein
+`hz_gravity_shift` mit 50 %. Props: `ab_ruin_arch_floating` (auf Inselmitte, hoch), `ab_ruin_wall_tilted`,
+`ab_stair_fragment`, `ab_crystal_cluster`, `ab_void_lantern` an Brückenköpfen, `ab_rift_tear` neben Teleportfeldern,
+`ab_bundring_pile` (höchstens einer je Raum), `ab_debris_drift`.
+
+**E-f5 `ab_kettengrube` – Kettengrube.** 28–36 × 36–40 (hochkant). Begehbar sind **Kettenglieder**: ovale Ringe aus
+`FloorAlt` (außen 12 × 7 m, Loch 6 × 2,5 m `Pit` in der Mitte), abwechselnd um 90° gedreht und an den
+Überlappungen mit `Bridge` verbunden; an beiden Enden ein **Ankerring** (runde `Floor`-Plattform r 5 m). Zwei
+parallele Ketten mit ein bis zwei Querbrücken. Gefahren: `hz_void_edge` überall; **immer** ein `hz_gravity_shift`;
+auf Ankerringen 20 % der Fläche als `hz_shifting_arena`-Segmente (Keile); 0–1 `hz_distortion`. Props:
+`ab_anchor_ring` (Mitte der Ankerringe), `ab_gravity_pylon` (1–2, auf Ankerringen, gut erreichbar),
+`ab_chain_link_giant` (hoch, an den Kettenrändern als Sichtschutz), `ab_void_lantern`, `ab_floating_rock`. Dunkelheit
+0,25.
+
+**E-f6 `ab_spiegelhalle` – Spiegelhalle.** 32–40 × 24–28. Der einzige geschlossene Raumtyp: `Wall` ringsum
+(Kristallspiegel). Boden als Raster aus 4 × 4-m-Platten (`FloorAlt`), darunter `Pit`; 30–40 % der Platten sind
+`hz_shifting_arena`-Segmente. Ein bis zwei 2 m breite `Ice`-Bahnen (≤ 8 % der Fläche). 4–8 `ab_mirror_slab` frei im
+Raum (werfen Geschosse zurück), `ab_mirror_broken` als niedrige Deckung. 1–2 `hz_echo_zone` (r 3,5–5 m) mit
+`ab_echo_bell` im Zentrum, nie über Schaltsegmenten. Kein Schwerewechsel, keine Leerenkante außer an ausgeschalteten
+Platten. Helligkeit: hellster Raumtyp des Gebiets.
+
+**E-f7 `ab_kanzel` – Die Kanzel.** 30–40 × 30–40, nur Etappe 3. Drei bis vier hängende Rundplattformen (r 6–10 m,
+`Floor`, Außenring `FloorAlt`), verbunden durch `Bridge`. `ab_pulpit_rail` deckt 30–40 % der Plattformränder ab
+(blockiert Rückstoß über die Kante an dieser Stelle – das Geländer ist die Sicherheit, die der Bossarena fehlt).
+`ab_song_pipes` in Gruppen (2–3, zerstörbar), `ab_statue_inverted`, `ab_void_lantern`. Gefahren: `hz_void_edge`,
+`hz_gravity_shift` (immer), 1 `hz_echo_zone` oder 1 `hz_distortion` (schnell), auf der größten Plattform
+`hz_shifting_arena`-Keile.
+
+**E-f8 Licht, Dunkelheit, Wetter.** `RoomLayout.darkness` 0, Kettengrube 0,25. Lichter (`LightInst`): je
+`ab_void_lantern` Magenta `0xc04fd0`, Intensität 1,4, Radius 6, `flicker` 0,15; je `ab_rift_tear` Violett `0x7a4fd0`,
+0,8, Radius 4; je Teleportfeld `0xc04fd0`, 0,6, Radius 3; Resonanzkristalle Seelencyan `0x6fe3e1` nur geladen.
+Wetter: `void_drift` 55 %, `echo_rain` 20 %, `gravity_storm` 15 % (nicht in Etappe 1, Ebenen 1–3; halbiert das
+Intervall von `hz_gravity_shift`, fügt in Räumen ohne die Gefahr eine Instanz hinzu), `stillness` 10 % (immer in
+Story-, Rast- und Schreinräumen; 40 % nach `seal_6_restored`).
+
+**E-f9 Staging je Raumtyp.**
+- `start`: Terrasse am Rand (Thema `ab_rand` bzw. Ankerring/Plattform), `campfire` + `banner`, kein Gegner, keine Gefahr.
+- `combat`: Themenlayout wie oben; Gegnerbudget in zwei bis drei Wellen, Welle 2 über Teleportfelder/Risse (VFX
+  `ab_rift_open`), nie aus dem Pit.
+- `elite`: runde Hauptinsel r 9–11 m, genau eine Gefahr zusätzlich zur Kante (Etappe 1 Verzerrung, Etappe 2
+  Schwerewechsel + `ab_gravity_pylon`, Etappe 3 Echozone).
+- `treasure`: kleine Scholle hinter einer Brücke, `chest`/`chest_rich` zwischen zwei `ab_crystal_spire`; 30 %: Brücke
+  aus `Cracked`.
+- `merchant`: geschützte Ruinennische (drei `ab_ruin_wall_tilted`), `ab_void_lantern`, keine Gefahren.
+- `event`: Insel mit `altar` bzw. Objekt des Ereignisses im Zentrum, `ab_statue_inverted` als Rahmen.
+- `shrine`: `shrine` auf einem Ankerring, sechs `ab_void_lantern` im Kreis, Wetter `stillness`.
+- `secret`: Insel ohne sichtbare Brücke; Zugang über ein Teleportfeld mit eigener Glyphe, das hinter einer
+  `secret_wall` (Spiegel) liegt.
+- `challenge`: Spiegelhalle-Layout mit dauerhaft laufendem Plattenzyklus (`maxOffPct` 0,4) oder Kettenglied mit
+  Schwerewechsel im 12-s-Takt.
+- `rest`: `campfire_rest` + `fountain` auf fester Terrasse, Geländer ringsum, keine Kante erreichbar.
+- `puzzle` (Seelenrätsel): zwei Inseln, je eine `plate`; die Platten halten gemeinsam eine `Bridge` aus Licht zur
+  Truheninsel (Solo: Seelenecho hält eine Platte 20 s). Variante Spiegelhalle: zwei `soul_crystal`, die über
+  `ab_mirror_slab`-Reflexion gleichzeitig getroffen werden müssen.
+- `story`: siehe E-f10.
+- `miniboss` / `boss`: Arenen E-f11 bis E-f13.
+
+**E-f10 Story-Stagings** (`StoryBeatDef.staging` des Story-Pakets).
+- `echo_bridge` (`sb_ab_1`): eine einzige lange `Bridge` (3 × 24 m) über dem Pit zwischen zwei Terrassen, darüber eine
+  raumlange Echozone (nur Darstellung, kein Kampf), fünf `ab_echo_bell` am Geländer. Tags `beat`, `chor`.
+- `floating_ruin` (`sb_ab_2`): eine Insel mit `ab_ruin_arch_floating`, darunter `memory_echo`; `ab_bundring_pile`
+  daneben. Tags `beat`, `memory`.
+- `chain_pit` (`sb_ab_3`): Ankerring mit Blick in die Grube: sechs straffe `ab_chain_link_giant` im Hintergrund,
+  die siebte schlaff, ihr Ende ragt als begehbares Kettenglied in den Raum; `lore_tablet` am Bruch. Tags `beat`,
+  `chain7`.
+- `mirror_hall` (`sb_ab_4`): Spiegelhalle ohne Gefahren, ein raumhoher Spiegel an der Nordwand (Tag `mirror`),
+  `npc_spot` davor (Liora). Tags `beat`, `mirror`.
+- `pulpit_void` (`sb_ab_5`): Vorplattform der Kanzel mit Geländer, Kettenbrücke nach Norden zur Arena (gesperrt bis
+  zum Ende des Beats), Blick auf die Kanzel. Tags `beat`, `boss_view`.
+- `pulpit_void_after` (`sb_ab_6`): die Bossarena im Endzustand (gefallene Segmente bleiben gefallen), Wetter
+  `stillness`, kein Ambiente. Tags `beat`, `boss`, `seal`.
+
+**E-f11 Arena `arena_risswandler`.** 34 × 30. Schwebende Ruinenplatte: unregelmäßiges Achteck 28 × 24 m aus `Floor`,
+ein Mosaikring `FloorAlt` (r 6–7 m um die Mitte), ringsum `Pit` mit `hz_void_edge`. Drei `hz_teleport_field`-Paare
+(r 1,2 m): Glyphe 0 West ↔ Ost (je 10 m von der Mitte), Glyphe 1 Nord ↔ Süd (je 8 m), Glyphe 2 Nordwest ↔ Südost
+(je 4 m; erlischt in Phase 2). Props: zwei `ab_ruin_arch_floating` am Nordrand (außerhalb der Lauffläche), vier
+`ab_void_lantern` an den Diagonalen (10 m), ein `ab_bundring_pile` in der Mitte. Keine Deckung. Tags: `center`,
+`boss` (Mitte), `half_a` (5 m westlich), `half_b` (5 m östlich), `tp_0a` … `tp_2b`. Spawns am Südrand.
+Zustände: `ab_riss_ganz`, `ab_riss_geteilt` (c1, c2).
+
+**E-f12 Arena `arena_spiegelzwilling`.** 36 × 26, Spiegelhalle mit `Wall` ringsum. Boden: Raster aus 6 × 4 Platten zu
+5 × 5 m (`FloorAlt`), zwischen Wand und Raster 1 m `Floor`-Umlauf (schaltet nie). Jede Platte ist eine
+`hz_shifting_arena`-Instanz (rect, `r` = `h` = 2,5) ohne Eigenzyklus. Vier `ab_mirror_slab` bei (±8, ±5) m um die
+Mitte, quer zur Verbindung zur Mitte gestellt. Tags: `center`, `boss`, `twin_a` (Nordmitte, 9 m), `twin_b`
+(Südmitte, 9 m), `echo` (`soul_crystal`, nur solo, 3 m östlich der Mitte). Spawns an der Westwand.
+Zustände: `ab_spiegel_heil` (Platten fest, Wandspiegel intakt), `ab_spiegel_bruch` (Wandspiegel gesprungen –
+Darstellung –, `arena_hazard_cycle` aktiv, Licht flackert).
+
+**E-f13 Arena `arena_stimme_der_leere`.** 40 × 40, Mittelpunkt (20, 20). Die Kanzel: achteckige Kristallplattform,
+Umkreisradius 17 m, `Floor`; ringsum `Pit` mit `hz_void_edge`, **kein Geländer, keine Deckung**.
+- **Segmentmodell (17 Segmente):** Mittelsegment = Achteck r < 5 m (fällt nie). Innerer Ring 5–11 m: acht Keile
+  `seg_i0` … `seg_i7` zu je 45°, `seg_i0` beginnt bei 0° (Osten), Zählung gegen den Uhrzeigersinn. Äußerer Ring
+  11–17 m: acht Keile `seg_o0` … `seg_o7`, um 22,5° versetzt. Zugehörigkeit einer Zelle über Polarwinkel und Radius
+  ihres Mittelpunkts. Fugen als 0,15 m helle Linie.
+- **Tags:** `center`; `boss` (6 m nördlich der Mitte); `pipes` (Nordrand, außerhalb der Lauffläche – dort stehen fünf
+  `ab_song_pipes` als unerreichbare Kulisse); `crystal_l` (12 m westlich), `crystal_r` (12 m östlich) mit je einem
+  `soul_crystal`; `chain1` … `chain6` an sechs der acht Ecken (nicht Nord, nicht Süd); alle 17 Segmentmittelpunkte.
+  Spawns 12 m südlich der Mitte, 3 m auseinander.
+- **Gefahren-Anker:** keine vorplatzierten Instanzen außer `hz_void_edge`. Schwerewechsel und Segmentsturz kommen
+  aus den Angriffen (a14, a15); Stillezonen und Zitat-Flächen sind Zonen.
+- **Zustände je Phase:** `ab_kanzel_vers` → `ab_kanzel_stimmen` → `ab_kanzel_schweigen` (c7). Gefallene Segmente
+  bleiben für `sb_ab_6` und `cs_boss_stimme_der_leere_death` gefallen.
