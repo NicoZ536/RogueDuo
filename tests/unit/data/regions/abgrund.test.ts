@@ -2,6 +2,8 @@
  * Self-check of the region content "Der Abgrund" (data contract only — no simulation involved).
  * Imports the two region modules (which self-register), the registry and the shared id vocabularies.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   AB_ALL_ENEMY_DEFS,
@@ -604,5 +606,37 @@ describe('abgrund: German texts', () => {
       expect(e.desc.length, e.id).toBeGreaterThan(60);
       expect(e.weakness.length, e.id).toBeGreaterThan(40);
     }
+  });
+});
+
+describe('abgrund: documentation stays in sync with the data', () => {
+  const doc = readFileSync(fileURLToPath(new URL('../../../../docs/regions/abgrund.md', import.meta.url)), 'utf8');
+  const mentioned = (id: string): boolean => doc.includes(`\`${id}\``);
+
+  it('has the three required sections', () => {
+    for (const h of ['## Engine-Anforderungen', '## Art-Anforderungen', '## Begegnungsdesign']) expect(doc, h).toContain(`\n${h}\n`);
+    expect(doc.match(/^## /gm)?.length).toBe(3);
+  });
+
+  it('specifies every script-like id the data references', () => {
+    const ids = [
+      ...AB_CUSTOM_PATTERNS, ...AB_LIBRARY_PATTERNS, ...AB_CUSTOM_MECHANICS, ...AB_REUSED_MECHANICS, ...AB_PHASE_SCRIPTS,
+      ...AB_ENEMY_EFFECT_SCRIPTS, ...AB_WORLD_SCRIPTS, ...AB_HAZARD_SCRIPTS.reused, ...AB_HAZARD_SCRIPTS.custom, ...AB_BUNDLE_FLAGS,
+      ...Object.keys(AB_ARENAS), ...Object.values(AB_ARENAS).flat(), ...AB_CUSTOM_VFX, 'gen_abgrund',
+      ...AB_REGION.themes, ...AB_REGION.weather, ...AB_REGION.hazards,
+      ...AB_ALL_ENEMY_DEFS.map((e) => e.id), ...AB_PROPS.map((p) => p.id), ...AB_MODIFIERS.map((m) => m.id),
+    ];
+    for (const id of ids) expect(mentioned(id), `doc misses ${id}`).toBe(true);
+    // every boss attack is named in the doc (specs or encounter design)
+    for (const b of AB_BOSSES) for (const a of b.attacks) expect(mentioned(a.id), `doc misses ${b.id}.${a.id}`).toBe(true);
+  });
+
+  it('explains every param key used by attacks, AI and hazards', () => {
+    const keys = new Set<string>();
+    for (const { atk } of allAttacks()) Object.keys(atk.params).forEach((k) => keys.add(k));
+    for (const e of AB_ALL_ENEMY_DEFS) Object.keys(e.ai.params ?? {}).forEach((k) => keys.add(k));
+    for (const h of AB_HAZARDS) Object.keys(h.params).forEach((k) => keys.add(k));
+    for (const m of AB_MODIFIERS) Object.keys(m.params ?? {}).forEach((k) => keys.add(k));
+    for (const k of keys) expect(mentioned(k), `doc misses param ${k}`).toBe(true);
   });
 });
