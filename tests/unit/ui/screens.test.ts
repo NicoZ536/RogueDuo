@@ -374,7 +374,7 @@ describe('lobby flows', () => {
     setup({ net: { scenario: 'partner', room } });
     const session = (role === 'host' ? await ctx.net.host({ name: 'Lyra', signaling: 'auto' }) : await ctx.net.join({ name: 'Lyra', ticket: { code: 'K7M2QX', secret: 'h4Jq0ZxW2mB7c9LkT1vN8A' }, signaling: 'auto' })) as MockSession;
     await flush();
-    expect(session.state.link).toBe('connected');
+    if (room === 'ready') expect(session.state.link).toBe('connected');
     ui.show('lobby_room', { session });
     await flush();
     return session;

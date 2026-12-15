@@ -26,6 +26,7 @@ import { TE, fireTriggers } from './triggers';
 import { synergyOnHit } from '../coop/synergy';
 import { playerDowned } from '../coop/revive';
 import { soulEnergyOnKill } from '../coop/soul';
+import { aiOnDamaged } from '../enemies/ai';
 
 const PHYS = DAMAGE_TYPES.indexOf('physical');
 const BARRIER_IDX = STATUS_IDS.indexOf('barrier');
@@ -319,6 +320,7 @@ export function dealDamage(
     if (!kill) fireTriggers(w, tp, TE.onLowHp, src, null, null, -1, -1, null, prevFrac);
   }
   if (tgt.affixes.length > 0) for (let i = 0; i < tgt.affixes.length; i++) tgt.affixes[i].onDamaged?.(w, tgt, src, amount, hf);
+  if (tgt.ai && tgt.ai.arch && tgt.ai.arch.onDamaged) aiOnDamaged(w, tgt, src, amount);
   if (src && direct && (hf & (HF.Melee | HF.Thorns)) === HF.Melee && src.alive) {
     const th = tgt.stats[S.thorns];
     if (th > 0) dealDamage(w, tgt, src, th * tgt.stats[S.weaponDamage], PHYS, HF.Thorns | HF.Proc | HF.NoCrit | HF.NoLifesteal | HF.NoReact | HF.Unavoidable, null, null);
@@ -327,8 +329,12 @@ export function dealDamage(
   if (kill) killActor(w, tgt, src);
 
   // ── reactions ──────────────────────────────────────────────────────────────
+  // co-op synergies first: they may consume the status an interaction is about to remove
+  if (sp && direct && (hf & HF.NoReact) === 0 && tgt.team === TEAM_ENEMY) synergyOnHit(w, sp.index, src, tgt, dt, tags);
   if (ixStack.length > ixBase) {
-    for (let i = ixBase; i < ixStack.length; i++) {
+    // copy the fired interactions out of the shared stack: their effects may deal damage re-entrantly
+    const end = ixStack.length;
+    for (let i = ixBase; i < end; i++) {
       const ix = ixStack[i];
       if (ix.def.consume) removeStatus(w, tgt, ix.hasIdx, false);
       if (ix.def.vfx) w.vfx(ix.def.vfx, tgt.x, tgt.y);
@@ -336,7 +342,6 @@ export function dealDamage(
     }
     ixStack.length = ixBase;
   }
-  if (sp && direct && (hf & HF.NoReact) === 0 && tgt.team === TEAM_ENEMY) synergyOnHit(w, sp.index, src, tgt, dt, tags);
   return amount;
 }
 
@@ -461,11 +466,11 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
       if (a.elite || a.boss || a.miniboss) fireTriggers(w, credit, TE.onEliteKill, a);
     }
     for (let i = 0; i < a.affixes.length; i++) a.affixes[i].onDeath?.(w, a, killer);
-    if (def && def.onDeath) runEffects(w, def.onDeath, a, killer, a.x, a.y, 1, HF.Proc, null);
+    if (def && def.onDeath) runEffects(w, def.onDeath, a, null, a.x, a.y, 1, HF.Proc, null);
   } else if (a.kind === EntKind.Summon) {
     const def = a.summonDef;
     const owner = w.getAlive(a.ownerId);
-    if (def && def.onDeath) runEffects(w, def.onDeath, owner ?? a, killer, a.x, a.y, 1, HF.Proc, null);
+    if (def && def.onDeath) runEffects(w, def.onDeath, owner ?? a, null, a.x, a.y, 1, HF.Proc, null);
     if (a.ownerPlayer >= 0) {
       const p = w.players[a.ownerPlayer];
       if (p) fireTriggers(w, p, TE.onMinionDeath, a);

@@ -105,6 +105,7 @@ body {
   background: rgba(217, 179, 106, 0.16);
 }
 .gh-scroll {
+  position: relative; /* offsetParent for the section jump chips */
   flex: 1;
   min-height: 0;
   overflow-y: auto;

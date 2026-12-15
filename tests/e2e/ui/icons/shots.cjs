@@ -17,7 +17,7 @@ fs.mkdirSync(outDir, { recursive: true });
 
 const GROUPS = ['weapons', 'items', 'elements', 'nature', 'combat', 'status', 'places', 'ui'];
 
-async function sheet(browser, query, file, cols = 8) {
+async function sheet(browser, query, file, cols = 7) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 });
   const page = await ctx.newPage();
   const errors = [];

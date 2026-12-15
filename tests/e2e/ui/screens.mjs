@@ -185,6 +185,28 @@ async function main() {
         await context.close();
       }
     }
+    // portrait guard: the "Gerät drehen" overlay must cover the app when the phone is held upright
+    if (!only && !sceneFilter) {
+      const context = await browsers.none.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE' });
+      const page = await context.newPage();
+      const errors = [];
+      page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+      page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+      await page.goto(`${base}/ui-harness.html?screen=main`);
+      await page.waitForSelector('.rd-screen');
+      await page.waitForTimeout(700);
+      mkdirSync(resolve(outDir, 'portrait'), { recursive: true });
+      await page.screenshot({ path: resolve(outDir, 'portrait', 'rotate-device.png') });
+      shots++;
+      const covered = await page.evaluate(() => {
+        const el = document.querySelector('.rd-rotate');
+        const top = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+        return !!el && getComputedStyle(el).display !== 'none' && !!top && el.contains(top);
+      });
+      if (!covered) failures.push('portrait: the "Gerät drehen" overlay does not cover the screen');
+      for (const e of errors) failures.push(`portrait: console error: ${e.split('\n')[0]}`);
+      await context.close();
+    }
   } finally {
     for (const b of Object.values(browsers)) await b.close();
     if (server) server.kill();

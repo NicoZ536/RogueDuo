@@ -67,8 +67,8 @@ Punkt-Schwellen, Exklusivgruppen, Summe 70).
 - **Verbotene Riten (6):** Gehärtetes Gebein 3 + **Knochenschützen**, Tiefer Zug 1 + **Seelenkette**.
 - **Gaben (13):** Zähigkeit 5, Knochenhaut 3, Seelenwächter, Totenruhe, Dunkle Macht 3.
 
-Spielweise: Bis zu 9 Skelettschützen (4 + 2 Horde + 1 Meisterschaft + 3 aus Herr der Legion / Meister des Grabes)
-plus bis zu 5 Skelettmagier stehen hinter dir und schießen; du gehst mit der Sense vor, markierst per Grundangriff
+Spielweise: Bis zu 8 Skelettschützen (4 + 2 Horde + 1 Meister des Grabes + 1 Herr der Legion) plus bis zu
+4 Skelettmagier (2 + 1 Magierzirkel + 1 Herr der Legion) stehen hinter dir und schießen; du gehst mit der Sense vor, markierst per Grundangriff
 das Fokusziel (`nesk_angriffsbefehl`) und sprengst mit Leichenexplosion gezielt zwei Skelette — jede Sprengung gibt
 über Knochenernte und das Passiv 24 Seelenkraft zurück, löst Knochensplitter aus und lässt die Diener mit 35 %
 Chance zusätzlich doppelt zurückkehren. Dein eigener Schaden ist um 25 % gesenkt, dafür tragen die Diener ein
@@ -79,18 +79,18 @@ Bosse (konstanter Schaden aus vielen Quellen), schwächer, wenn Flächenschaden 
 
 - **Seelen (30):** alles außer `nese_seelenbrand` und `nese_rachegeister` — also **Seelenhort**, **Seelenchor**,
   **Überfließende Seele**, Meisterschaft 5/5.
-- **Klassenbaum (24):** Seelenhunger 3, Nachhall des Todes, Seelenfluss 3, **Seelenbund**, Splitterseele,
+- **Klassenbaum (23):** Seelenhunger 3, Nachhall des Todes, Seelenfluss 3, **Seelenbund**, Splitterseele,
   Gemeinsame Ernte, Grabeskälte 3, Fluchzunge, Lebensentzug 3, Opferritual, Blutzoll 2, **Seelenriss**,
-  Seelenresonanz, Seelenüberladung, Seelengefäß.
+  Seelenresonanz, Seelenüberladung.
 - **Verbotene Riten (6):** Tiefer Zug 3 + **Seelenfessel**, Gehärtetes Gebein 1 + **Seelengebundene**.
-- **Gaben (10):** Dunkle Macht 5, Todesnähe, Ernteglück, Seelenfokus 3.
+- **Gaben (11):** Dunkle Macht 5, Todesnähe, Ernteglück, Seelenfokus 4.
 
 Spielweise: Maximale Seelenkraft 224 (100 + 24 + 30 + 20 + 50). Grundangriffe erzeugen keine Seelenkraft mehr —
 sie kommt aus Seelenfessel (Kanal), Opferritual (+60), Seelenernte, Seelenriss-Dash und den seelengebundenen
 Schemen. Über 60/70 % Füllstand laufen Seelenhort und Seelenbund (+15 % Seelenschaden, +12 % Schaden, −10 %
 erlittener Schaden); dann entlädt Seelenexplosion alles auf einmal: bis zu +227 % Schaden aus dem Überschuss plus
 Fragmentbonus. Danach bist du leer, verlierst die Hort-Boni und musst neu aufbauen — ein klarer Rhythmus aus
-Aufladen und Entladen. Glaskanone: außer Ätherhaut und Seelengefäß kaum Verteidigung.
+Aufladen und Entladen. Glaskanone: außer Ätherhaut und dem Seelenhort-Bonus kaum Verteidigung.
 
 ### C — „Seuchenprediger" (Flüche, Ritualbuch): Alles stirbt langsam, dann alles auf einmal
 
@@ -163,7 +163,7 @@ Parameter mit Basiswert 0 sind inaktiv und werden erst durch einen Talentknoten 
 ### Projektile, Zonen, Beschwörungen
 
 - Projektil `ne_proj_seelenbolzen`: Tempo 20 m/s, Radius 0,3 m, Lebensdauer 0,7 s, Durchschlag 0, Zielsuche 1,2 rad/s, Visual `orb_soul`
-- Projektil `ne_proj_seelenlicht`: Tempo 16 m/s, Radius 0,45 m, Lebensdauer 0,85 s, Durchschlag -1, kehrt zurück, Visual `skull_soul`
+- Projektil `ne_proj_seelenlicht`: Tempo 16 m/s, Radius 0,45 m, Lebensdauer 0,85 s, Durchschlag unbegrenzt, kehrt zurück, Visual `skull_soul`
 - Projektil `ne_proj_seelenschwarm`: Tempo 12 m/s, Radius 0,3 m, Lebensdauer 2,4 s, Durchschlag 0, Zielsuche 6 rad/s, Visual `skull_soul_small`
 - Projektil `ne_proj_knochenbolzen`: Tempo 14 m/s, Radius 0,3 m, Lebensdauer 1 s, Durchschlag 0, Visual `bolt_shadow`
 - Projektil `ne_proj_knochenpfeil`: Tempo 22 m/s, Radius 0,2 m, Lebensdauer 0,6 s, Durchschlag 0, Visual `arrow_physical`
@@ -174,8 +174,8 @@ Parameter mit Basiswert 0 sind inaktiv und werden erst durch einen Talentknoten 
 
 | id | Name | KI | LP-Anteil | Schadenskoeff. | Tempo | Dauer | Limit | Angriff | Tags |
 |---|---|---|---|---|---|---|---|---|---|
-| `summon_skelettkrieger` | Skelettkrieger | melee | 0,35 | 0,32 | 5,6 m/s | 40 s | 4 | 1,6 m · alle 1,1 s · physical | summon, skeleton, undead |
-| `summon_skelettmagier` | Skelettmagier | ranged | 0,22 | 0,6 | 4,6 m/s | 40 s | 2 | 10 m · alle 1,8 s · shadow · `ne_proj_knochenbolzen` | summon, skeleton, undead, caster |
+| `summon_skelettkrieger` | Skelettkrieger | melee | 0,35 | 0,26 | 5,6 m/s | 40 s | 4 | 1,6 m · alle 1,1 s · physical | summon, skeleton, undead |
+| `summon_skelettmagier` | Skelettmagier | ranged | 0,22 | 0,5 | 4,6 m/s | 40 s | 2 | 10 m · alle 1,8 s · shadow · `ne_proj_knochenbolzen` | summon, skeleton, undead, caster |
 | `summon_knochengolem` | Knochengolem | tank (Spott) | 1,8 | 1,2 | 3,8 m/s | 25 s | 1 | 2,4 m · alle 2 s · physical · Fläche 2,5 m · slow | summon, skeleton, undead, golem |
 | `summon_geist` | Geist | melee | 0,2 | 0,28 | 8 m/s | 10 s | 6 | 1,4 m · alle 0,9 s · soul | summon, spirit, soul, flying, untargetable |
 | `summon_knochenlaeufer` | Knochenläufer | kamikaze | 0,12 | 1 | 8,5 m/s | 6 s | 8 | 1 m · alle 0,1 s · physical · Fläche 2,5 m | summon, skeleton, explosive |
@@ -215,7 +215,7 @@ Riten: 0/1 · Gaben: 0/3/7/12. Ultimates verlangen Stufe 15, Schlüsselknoten St
 | 1,5 | Totenpakt | `nec_totenpakt` | Koop | 1 | 14 Pkt. · nach Totenwache | Geht dein Partner zu Boden, erheben sich 2 Skelettkrieger an seiner Seite (15 s) und du belebst 10 s lang 50 % schneller wieder. |
 | 4,5 | Gemeinsame Ernte | `nec_gemeinsame_ernte` | Koop | 1 | 14 Pkt. · nach Nachhall des Todes | Stirbt ein Gegner in deiner Nähe, während dein Partner höchstens 10 m entfernt ist, erhaltet ihr 1 Seelenenergie und dein Partner wird um 1 % seiner maximalen LP geheilt. |
 | 7,5 | Verfluchte Eintracht | `nec_fluchsynergie` | Synergie | 1 | 14 Pkt. · nach Schwächende Präsenz | Löst du mit deinem Partner eine Synergie aus, werden alle Gegner in 8 m für 5 s verflucht und du erhältst 10 Seelenkraft. |
-| 1,6 | Meister des Grabes | `nec_meister_des_grabes` | Mechanik | 1 | 18 Pkt. · nach Totenwache | +1 maximaler Diener jeder Art. Jede Beschwörung gewährt dir einen Schild in Höhe von 4 % deiner maximalen LP für 4 s. |
+| 1,6 | Meister des Grabes | `nec_meister_des_grabes` | Mechanik | 1 | 18 Pkt. · nach Totenwache | +1 maximaler Skelettkrieger. Jede Beschwörung gewährt dir einen Schild in Höhe von 4 % deiner maximalen LP für 4 s. |
 | 3,6 | Knochenabbild | `nec_wandel_gebein` | Zweig | 1 | 18 Pkt. · exklusiv `nec_wandel` | Grabeswandel hinterlässt einen Skelettkrieger, der 8 s für dich kämpft (höchstens alle 4 s). |
 | 4,6 | Seelenriss | `nec_wandel_seelenriss` | Zweig | 1 | 18 Pkt. · exklusiv `nec_wandel` | Grabeswandel fügt allen durchquerten Gegnern 110 % Waffenschaden als Seelenschaden zu und gewährt 3 Seelenkraft pro Treffer. |
 | 5,6 | Schreckensschritt | `nec_wandel_schrecken` | Zweig | 1 | 18 Pkt. · exklusiv `nec_wandel` | Grabeswandel versetzt Gegner in 3,5 m um dich für 1,2 s in Furcht (höchstens alle 6 s). |
@@ -229,7 +229,7 @@ Riten: 0/1 · Gaben: 0/3/7/12. Ultimates verlangen Stufe 15, Schlüsselknoten St
 | Pos (x,y) | Knoten | id | Art | Ränge | Bedingung | Wirkung (bei maximalem Rang) |
 |---|---|---|---|---|---|---|
 | 3,0 | Knochenhandwerk | `nesk_knochenhandwerk` | Passiv | 3 | – | Deine Diener erhalten +24 % Leben. |
-| 5,0 | Rostige Klingen | `nesk_scharfe_klingen` | Passiv | 3 | – | Deine Diener verursachen +18 % Schaden. |
+| 5,0 | Rostige Klingen | `nesk_scharfe_klingen` | Passiv | 3 | – | Deine Diener verursachen +15 % Schaden. |
 | 2,1 | Grabesruf | `nesk_grabesruf` | Mod | 2 | 2 Pkt. | Skelettbeschwörung: −1,5 s Abklingzeit und −6 Seelenkraft Kosten. |
 | 4,1 | Skelettmagier | `nesk_skelettmagier` | Aktiv | 1 | 2 Pkt. | Schaltet die Fähigkeit Skelettmagier frei: ein Fernkämpfer aus Gebein, der Gegner mit Schattenbolzen beschießt. |
 | 6,1 | Angriffsbefehl | `nesk_angriffsbefehl` | Mechanik | 1 | 2 Pkt. | Deine Diener stürzen sich auf das Ziel deines Grundangriffs und greifen 3 s lang 20 % schneller an. |
@@ -245,8 +245,8 @@ Riten: 0/1 · Gaben: 0/3/7/12. Ultimates verlangen Stufe 15, Schlüsselknoten St
 | 4,5 | Golemherz | `nesk_golemherz` | Mod | 3 | 11 Pkt. · nach Knochengolem | Knochengolem: +9 s Dauer und +120 % Aufschlagschaden. Auf Rang 3 verspottet der Golem alle 6 s sämtliche Gegner in 8 m und härtet dabei kurz aus. |
 | 3,6 | Wiederkehr | `nesk_wiederkehr` | Zweig | 1 | 14 Pkt. · exklusiv `nesk_tod` | Fällt einer deiner untoten Diener, erhebt er sich mit 35 % Wahrscheinlichkeit als Skelettkrieger für 20 s erneut. |
 | 5,6 | Knochensturm | `nesk_knochensturm` | Zweig | 1 | 14 Pkt. · exklusiv `nesk_tod` | Fällt einer deiner untoten Diener, schleudert er 8 Knochensplitter in alle Richtungen (je 45 % Waffenschaden, durchschlagen einen Gegner). |
-| 4,7 | Herr der Legion | `nesk_herr_der_legion` | Schlüssel | 1 | 18 Pkt. · Stufe 30 | +2 maximale Diener jeder Art und +25 % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen 25 % weniger Schaden. |
-| 4,8 | Meister der Gebeine | `nesk_meister_der_gebeine` | Meisterschaft | 5 | 20 Pkt. | +15 % Leben und Schaden deiner Diener. Auf Rang 5: +1 maximaler Skelettkrieger. |
+| 4,7 | Herr der Legion | `nesk_herr_der_legion` | Schlüssel | 1 | 18 Pkt. · Stufe 30 | +1 maximaler Diener jeder Art und +20 % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine untoten Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen 25 % weniger Schaden. |
+| 4,8 | Meister der Gebeine | `nesk_meister_der_gebeine` | Meisterschaft | 5 | 20 Pkt. | +15 % Leben und Schaden deiner Diener. Auf Rang 5 ruft Skelettbeschwörung 1 Skelett mehr pro Wirkung. |
 
 #### Seelen — `ne_seelen` (20 Knoten, 32 Ränge)
 
@@ -579,9 +579,12 @@ Regeln für alle Diener:
    Gegner, erzeugen Sense und Fluchrune in Gruppen zu viel — dann auf 1,5–2 senken oder pro Angriff deckeln.
 2. **Ernte-Radius 8 m und 6 Seelenkraft pro Tod:** In Schwarm-Räumen (20+ Gegner) füllt das die Leiste sehr
    schnell. Option: höchstens 30 Seelenkraft pro Sekunde aus der Ernte.
-3. **Diener-Schaden:** 4 Skelettkrieger ≈ 1,16 Koeffizient/s, etwa 70 % eines Grundangriffs-Dauerfeuers. Mit
-   Horde + Schützen + Herr der Legion (9 Einheiten, +25 %) sind rechnerisch ≈ 2,5/s aus sicherer Entfernung
-   möglich — gegen Bosse beobachten (Diener-Sterblichkeit durch Boss-Flächenangriffe ist der Ausgleich).
+3. **Diener-Schaden:** 4 Skelettkrieger ohne Talente ≈ 0,95 Koeffizient/s, gut die Hälfte eines
+   Grundangriffs-Dauerfeuers. Der voll ausgebaute Horde-Build (8 Skelette + 4 Magier, +80 % Dienerschaden
+   inklusive Seelenfragmenten) erreicht rechnerisch ≈ 6,3 Koeffizient/s aus Dienern plus ≈ 1,5/s eigenen Schaden
+   — etwa auf Höhe der beiden anderen Builds, aber aus sicherer Entfernung. Gegen Bosse beobachten
+   (Diener-Sterblichkeit durch Flächenangriffe ist der Ausgleich); Stellschrauben: `damageCoeff` der
+   SummonDefs und die Summe der `minionDamage`-Quellen. Bis zu 12 Diener + Golem auch auf Performance prüfen.
 4. **Leichenexplosion-Schleife** (2 × 2,2 Koeffizient alle 9 s, +24 Seelenkraft Rückfluss mit Knochenernte,
    plus Knochensplitter): gewollt als Motor des Skelett-Builds, aber `reviveDelay` und `fallbackCoeff` sind die
    Stellschrauben, falls sie zu sicher ist.
@@ -601,7 +604,7 @@ Regeln für alle Diener:
    von der Stärke von `weaken` ab; eventuell auf Nicht-Bosse beschränken.
 10. **Knochenabbild** (`nec_wandel_gebein`): ein Extra-Skelett alle 4 s durch Dashen — mit Knochensplitter und
     Knochensturm eine zusätzliche Explosionsquelle. Internes Cooldown ggf. auf 6 s.
-11. **Seelenfessel** (4,0 Koeffizient in 2 s Kanal + 32 Seelenkraft) gegenüber dem Soforttreffer (1,7 + 18):
+11. **Seelenfessel** (3,6 Koeffizient in 2 s Kanal + 32 Seelenkraft) gegenüber dem Soforttreffer (1,7 + 18):
     der Kanal muss sich lohnen, darf aber nicht jede andere Aktion in den 2 s schlagen.
 12. **Koop-Skalierung der Ernte:** Im Duo sterben mehr Gegner in der Nähe als solo. Solo-Ausgleich (z. B. Ernte
     +50 % solo) wäre eine Engine-/Balance-Entscheidung außerhalb der Klassendaten.

@@ -735,6 +735,47 @@ describe('paladin: documentation', () => {
     for (const s of PALADIN_SUMMONS) expect(doc, s.id).toContain(`\`${s.id}\``);
     for (const d of [...PALADIN_PROJECTILES, ...PALADIN_ZONES]) expect(doc, d.id).toContain(`\`${d.id}\``);
   });
+  it('describes three example builds that are valid 70-point allocations', () => {
+    const section = readDoc().split('\n## 4. ')[1]?.split('\n## 5. ')[0] ?? '';
+    const builds = section.split('\n### 4.').slice(1);
+    expect(builds).toHaveLength(3);
+    for (const build of builds) {
+      const title = build.split('\n')[0] as string;
+      const ranks = new Map<string, number>();
+      let total = 0;
+      const treeBullets = [...build.matchAll(/^- `([a-z_]+)` \((\d+)\): ([^]*?)(?=\n- `|\n\n)/gm)];
+      expect(treeBullets.length, `${title}: tree bullets`).toBeGreaterThanOrEqual(4);
+      for (const m of treeBullets) {
+        const tree = PALADIN_TREES.find((t) => t.id === m[1]);
+        expect(tree, `${title}: tree ${m[1]}`).toBeDefined();
+        let sum = 0;
+        for (const e of (m[3] as string).matchAll(/`([a-z0-9_]+)` (\d)/g)) {
+          const n = tree?.nodes.find((x) => x.id === e[1]);
+          expect(n, `${title}: node ${e[1]} in ${m[1]}`).toBeDefined();
+          const r = Number(e[2]);
+          expect(r >= 1 && r <= (n?.maxRank ?? 0), `${title}: rank of ${e[1]}`).toBe(true);
+          expect(ranks.has(e[1] as string), `${title}: ${e[1]} listed twice`).toBe(false);
+          ranks.set(e[1] as string, r);
+          sum += r * (n?.cost ?? 1);
+        }
+        expect(sum, `${title}: points in ${m[1]}`).toBe(Number(m[2]));
+        total += sum;
+      }
+      expect(total, `${title}: total points`).toBe(70);
+      for (const tree of PALADIN_TREES) {
+        const taken = tree.nodes.filter((n) => ranks.has(n.id));
+        const groups = taken.map((n) => n.exclusiveGroup).filter((g): g is string => !!g);
+        expect(new Set(groups).size, `${title}: exclusive nodes in ${tree.id}`).toBe(groups.length);
+        for (const n of taken) {
+          const req = n.requires ?? [];
+          const ok = req.length === 0 || (n.requiresAny ? req.some((r) => ranks.has(r)) : req.every((r) => ranks.has(r)));
+          expect(ok, `${title}: prerequisites of ${n.id}`).toBe(true);
+          const before = taken.filter((m) => m.pos.y < n.pos.y).reduce((acc, m) => acc + (ranks.get(m.id) ?? 0) * (m.cost ?? 1), 0);
+          expect(before, `${title}: ${n.id} needs ${n.requiredPoints} points in earlier tiers`).toBeGreaterThanOrEqual(n.requiredPoints ?? 0);
+        }
+      }
+    }
+  });
   it('mentions every ability and every tree', () => {
     const doc = readDoc();
     for (const a of PALADIN_ABILITIES) {

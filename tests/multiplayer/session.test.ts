@@ -324,10 +324,14 @@ describe('NetSession (fake transport, local signaling)', () => {
     const linksBefore = w.net.created;
     client.session.send(chat('c1'));
     await waitFor(() => texts(host).length === 1);
+    // the path is down AND the client's connection object dies → an ICE restart cannot help
+    w.net.blocked = true;
     (client.session as unknown as { debugAbortLink(): void }).debugAbortLink();
-    await waitFor(() => host.session.state.link === 'reconnecting', 2000, 'host notices');
+    await waitFor(() => host.session.state.link === 'reconnecting' && client.session.state.link === 'reconnecting', 2000, 'both notice');
     host.session.send(chat('queued-h'));
     client.session.send(chat('queued-c'));
+    await sleep(100);
+    w.net.blocked = false;
     await waitFor(() => host.session.state.link === 'connected' && client.session.state.link === 'connected', 4000, 'resumed');
     await waitFor(() => texts(client).includes('queued-h') && texts(host).includes('queued-c'));
     await sleep(150);
@@ -421,13 +425,12 @@ describe('NetSession (fake transport, local signaling)', () => {
     const { host, client, ticket } = await connect(w);
     host.session.send(chat('old-session'));
     await waitFor(() => texts(client).length === 1);
-    // the client page "reloads": its session disappears without a bye
-    w.net.blocked = true;
-    await waitFor(() => host.session.state.link === 'reconnecting');
+    // the client page "reloads": everything of the old session stops at once, no bye is sent
+    (client.session as unknown as { shutdown(s: string): void }).shutdown('closed');
+    await waitFor(() => host.session.state.link === 'reconnecting', 2000, 'host notices');
     host.session.send(chat('queued-for-old'));
     const reloaded = probe(await w.clientFactory.join({ name: 'Mira', ticket, signaling: 'local' }));
     sessions.push(reloaded.session);
-    w.net.blocked = false;
     await waitFor(() => reloaded.session.state.link === 'connected', 4000, 'reloaded client connected');
     await waitFor(() => host.connected.length === 2);
     expect(host.disconnected.some((d) => d.final && d.reason === 'replaced')).toBe(true);

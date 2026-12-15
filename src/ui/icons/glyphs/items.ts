@@ -9,7 +9,7 @@ export const ITEMS = {
   // Gauntlet mitten with flared cuff.
   gloves: 'M8.4 15.8V7.4C8.4 4.4 10.4 2.5 13 2.5C15.6 2.5 17.6 4.4 17.6 7.4V15.8ZM10.9 4.8h1v4.6h-1ZM14.1 4.8h1v4.6h-1Z|M8.4 9.2L6 7.6a1.7 1.7 0 0 0-2.2 2.5L8.4 15z|M6.8 17h12.4l1.3 4.5h-15ZM8.6 18.6l-.4 1.4h9.6l-.4-1.4Z',
   // Side-view boot with cuff and sole.
-  boots: 'M5 2.5H13V12.4L17.6 14.4C19.2 15.1 20 16.4 20 18V21.5H5ZM5 18.2H20V19.6H5ZM5 5.6H13V7H5Z',
+  boots: 'M5 2.5H13V12.4L17.6 14.4C19.2 15.1 20 16.4 20 18V21.5H11.6V19.8H9.2V21.5H5ZM5 5.6H13V7H5Z',
   // Chain with a faceted pendant.
   amulet: '~1.8M5 2.5C5 9.5 8 12.6 12 12.6C16 12.6 19 9.5 19 2.5|M12 11.5L16.4 16.8L12 22.5L7.6 16.8ZM12 14.6L13.8 16.8L12 19.2L10.2 16.8Z',
   // Band with a set stone.

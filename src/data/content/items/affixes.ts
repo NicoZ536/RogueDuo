@@ -64,9 +64,9 @@ afx('prefix', 'grausam', 'Grausam', ['weapon', 'gloves', 'ring'], 'critDamage', 
 afx('prefix', 'praezis', 'Präzis', ['weapon', 'gloves', 'helm'], 'critChance', SMALL[0], SMALL[1], 60, { tags: ['offense', 'crit'] });
 afx('prefix', 'flink', 'Flink', W_GLOVES, 'attackSpeed', [0.03, 0.05], [0.08, 0.12], 65, { tags: ['offense', 'speed'] });
 afx('prefix', 'gelehrt', 'Gelehrt', ['weapon', 'helm'], 'castSpeed', [0.03, 0.05], [0.08, 0.12], 55, { tags: ['offense', 'speed'] });
-afx('prefix', 'brachial', 'Brachial', W_GLOVES, 'dmgMelee', MED[0], MED[1], 45, { tags: ['offense'] });
-afx('prefix', 'zielsicher', 'Zielsicher', W_GLOVES, 'dmgRanged', MED[0], MED[1], 45, { tags: ['offense'] });
-afx('prefix', 'verhext', 'Verhext', ['weapon', 'helm'], 'dmgSpell', MED[0], MED[1], 45, { tags: ['offense'] });
+afx('prefix', 'brachial', 'Brachial', W_GLOVES, 'dmgMelee', MED[0], MED[1], 45, { classes: ['vernichter', 'paladin', 'schatten'], tags: ['offense'] });
+afx('prefix', 'zielsicher', 'Zielsicher', W_GLOVES, 'dmgRanged', MED[0], MED[1], 45, { classes: ['schatten', 'arkanistin', 'nekromant', 'druidin'], tags: ['offense'] });
+afx('prefix', 'verhext', 'Verhext', ['weapon', 'helm'], 'dmgSpell', MED[0], MED[1], 45, { classes: ['arkanistin', 'nekromant', 'druidin', 'paladin'], tags: ['offense'] });
 afx('prefix', 'verheerend', 'Verheerend', W_AMULET, 'dmgAoe', MED[0], MED[1], 45, { tags: ['offense'] });
 afx('prefix', 'zersetzend', 'Zersetzend', W_RING, 'dmgDot', MED[0], MED[1], 45, { tags: ['offense'] });
 afx('prefix', 'rasend', 'Rasend', W_GLOVES, 'dmgBasic', MED[0], MED[1], 50, { tags: ['offense'] });

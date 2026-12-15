@@ -1,0 +1,244 @@
+# UI Guide – Designsystem, Komponenten, Screens und Panels
+
+Grundlage für alle, die Menüs, HUD oder Panels bauen. Verbindliche Optik: `docs/ART_DIRECTION.md`.
+Technik: Vanilla TypeScript + CSS, kein Framework. Einstieg: `src/ui/index.ts`.
+
+```ts
+import { createUi } from '@/ui';
+
+const ui = createUi(ctx, document.getElementById('app')!);   // registriert die eingebauten Screens/Panels
+ctx.navigate = (screen, params) => ui.show(screen, params);  // App-Verdrahtung
+ctx.toast = ui.toast;
+ctx.confirm = ui.confirm;
+ui.show('boot');
+ui.setLoadProgress(0.4, 'Lade Spielinhalte …');
+ui.show('title');
+```
+
+## 1. Aufbau
+
+| Pfad | Inhalt |
+|---|---|
+| `src/ui/styles/` | Tokens (`tokens.css`), Reset (`base.css`), Komponenten (`frames`, `controls`, `content`, `overlays`), Screens (`screens`, `lobby`). Einstieg `styles/index.ts` (lädt auch die Fonts) |
+| `src/ui/core/` | `dom` (`h()`), `lifecycle` (`Scope`), `view` (`Screen`, `Panel`), `registry`, `ui` (`createUi`, Panel-Stack, Back), `overlays` (Toast, Modal, Bottom-Sheet), `components`, `format`, `gestures`, `emblem`, `icon` |
+| `src/ui/screens/` | boot/title, main, lobby (host/join/room), classes, settings, credits, Fallback-`game` |
+| `src/ui/harness/` + `ui-harness.html` | Entwicklungs-Harness mit Mock-`AppContext` (nicht Teil des Produkts) |
+| `src/pwa/` | Service-Worker-Registrierung, Installations-Prompt, Wake Lock, Fullscreen/Orientation |
+
+Ebenen in der Wurzel (`.rd-root`): Hintergrund → Screens (z 10) → Panels (20) → Bottom-Sheets (30) → Modals (40)
+→ Toasts (50) → Hochformat-Hinweis (60). Der Spiel-Canvas liegt **unter** der Wurzel; ein Screen mit
+`clear = true` blendet den Hintergrund aus und lässt Eingaben außerhalb seiner Kinder durch.
+
+## 2. Tokens (`src/ui/styles/tokens.css`)
+
+Nie Farben, Abstände oder Zeiten hart codieren — immer Tokens.
+
+| Gruppe | Tokens |
+|---|---|
+| Palette | `--rd-ink` `--rd-night` `--rd-panel` `--rd-panel-hi` `--rd-bronze` `--rd-gold` `--rd-gold-hi` `--rd-bone` `--rd-bone-dim` `--rd-blood` `--rd-ember` `--rd-soul` `--rd-void` `--rd-good` |
+| Linien / Schleier | `--rd-line` `--rd-line-soft` `--rd-line-faint` `--rd-gold-glow` `--rd-gold-wash` `--rd-scrim` |
+| Seltenheit | `--rd-rarity-common … --rd-rarity-mythic` (Klassen `.rd-rarity-<r>`, `.rd-badge--<r>`) |
+| Schrift | `--rd-font-display` (Cinzel), `--rd-font-body` (Alegreya Sans); `--rd-fs-xs` 12 · `sm` 14 · `md` 16 · `lg` 18 · `xl` 22 · `2xl` 28 · `3xl` 38 |
+| Abstände | `--rd-s1` 4 · `s2` 8 · `s3` 12 · `s4` 16 · `s5` 24 · `s6` 32; `--rd-tap` 44 px (Mindest-Touch-Ziel) |
+| Radien | `--rd-r1` 2 · `r2` 4 · `r3` 8 · `--rd-round` |
+| Ebenen | `--rd-z-screen/panel/sheet/modal/toast/overlay` |
+| Bewegung | `--rd-t-fast` 120 ms · `--rd-t` 180 ms · `--rd-t-slow` 250 ms · `--rd-ease` |
+| Safe Area | `--rd-safe-t/r/b/l` (aus `env()`), Seitenränder `--rd-pad-t/r/b/l` = max(Grundabstand, Safe Area) |
+| Rahmen | `--rd-frame-gold/dark/dark-on/danger/ghost` (Nine-Slice-SVG für Buttons), `--rd-corner-*` (Eckornamente), `--rd-noise` |
+
+Hilfsklassen: `.rd-h1` `.rd-h2` `.rd-eyebrow` `.rd-text` `.rd-text-sm` `.rd-note` `.rd-dim` `.rd-gold` `.rd-soul`
+`.rd-good` `.rd-bad` `.rd-num` (Tabellenziffern) · `.rd-row` `.rd-col` `.rd-grow` `.rd-wrap` `.rd-center`
+`.rd-ellipsis` · `.rd-divider`.
+
+## 3. DOM-Helfer und Lebenszyklus
+
+```ts
+import { h, Scope } from '@/ui';
+
+const row = h('div.rd-row.rd-gap-3', { data: { id: 7 }, onclick: () => {} }, icon('flame:fire', 24), 'Feuerball');
+```
+
+`h(selector, attrs?, ...children)`: `class` (String/Array), `style` (String/Objekt, auch `--custom`), `data`,
+`aria`, `on<event>`, `html` (**nur** vertrauenswürdiges SVG, nie Nutzertext), sonst DOM-Property bzw. Attribut.
+
+`Scope` sammelt alles, was beim Verlassen aufgeräumt werden muss:
+
+```ts
+this.sub(ctx.profile.on('change', () => this.render()));   // Emitter-Abo, endet beim Unmount
+this.listen(window, 'resize', () => this.layout());         // DOM-Listener
+this.scope.interval(() => this.tick(), 500);                // Timer
+this.scope.raf((dt) => portrait.update(dt));                // Animationsschleife
+const part = this.scope.child();                            // Teilbereich, früher entsorgbar
+```
+
+## 4. Screen registrieren
+
+```ts
+import { Screen, registerScreen, topBar, h } from '@/ui';
+
+class BenchmarkScreen extends Screen {
+  override backTarget = 'settings' as const;   // Ziel der Zurück-Taste; null = Wurzel
+  mount(): void {
+    this.el.append(topBar({ title: 'Leistungstest', onBack: () => this.onBack() }), h('div.rd-screen__body', '…'));
+  }
+}
+registerScreen('benchmark', (ctx, params) => new BenchmarkScreen(ctx, params));
+```
+
+- `mount()` baut das DOM in `this.el` (`<section class="rd-screen">`, Safe-Area-Ränder inklusive).
+- Parameter: `this.param('tab', 'controls')`. Navigation immer über `this.ctx.navigate(...)`.
+- `onBack()` überschreiben, wenn „Zurück" etwas anderes tun soll (true = behandelt).
+- Der **HUD-Agent** registriert den Spielbildschirm mit `ui.onGameScreen((ctx, p) => new HudScreen(ctx, p))`
+  und setzt dort `clear = true`. Bis dahin gibt es einen Fallback mit Einstellungen und „Sitzung verlassen".
+
+## 5. Panel registrieren (Inventar, Skilltree, Hub-Gebäude …)
+
+```ts
+import { Panel, registerPanel, openPanel, scrollArea, listRow } from '@/ui';
+
+class SmithPanel extends Panel {
+  override title = 'Schmiede';
+  override layout = 'full' as const;            // 'full' | 'window' (zentriert) | 'drawer' (rechts)
+  mount(): void {
+    const list = scrollArea(this.scope, { class: 'rd-grow' });
+    this.el.append(list);
+    this.sub(this.ctx.profile.on('change', () => this.render(list)));
+    this.render(list);
+  }
+  override onBack(): boolean { return false; }  // true = intern behandelt (z. B. Unteransicht geschlossen)
+}
+registerPanel('smith', (ctx, params) => new SmithPanel(ctx, params));
+
+openPanel('smith', { tab: 'upgrade' });         // oder ui.openPanel(...)
+```
+
+- Der Stack rahmt `this.el` mit Fenster, Titelzeile und Schließen-Knopf. `headerActions` für Zusatzknöpfe,
+  `closable = false` für erzwungene Dialoge, `setTitle()` zum Ändern nach dem Mount.
+- Panels stapeln sich; `closePanel()` schließt das oberste, `panel.close()` sich selbst (samt allem darüber).
+  Ein Screen-Wechsel schließt alle Panels. `onResume()` kommt, wenn das Panel wieder oben liegt.
+- Eingebaut: `settings` (`{ tab }`) und `class_overview` (`{ classId, pick, onPick(classId), confirmLabel }`).
+
+## 6. Komponenten (`src/ui/core/components.ts`)
+
+| Funktion | Ergebnis |
+|---|---|
+| `button({ label, sub?, icon?, variant, size, block, left, disabled, sfx, onClick })` | `variant`: `primary` (Gold) · `secondary` · `danger` · `ghost`; Zustand `.is-on` |
+| `iconButton({ icon, label, variant, onClick })` | runder 44-px-Sockel; `label` ist Pflicht (aria) |
+| `panelFrame({ title?, ornate?, variant?, tight?, flush? }, ...children)` | Panel mit Bronze-Haarlinie; `ornate` = Eckornamente (nur Hauptcontainer) |
+| `topBar({ title, sub?, onBack?, right? })` | Kopfzeile eines Menü-Screens |
+| `tabs({ items, value, vertical?, onChange })` → `{ el, set, value }` | |
+| `segmented({ options, value, onChange })` → `{ el, set }` | 2–5 Optionen |
+| `toggle({ label, value, onChange })` → `{ el, set }` | Schalter (`role="switch"`) |
+| `slider({ label, min, max, step, value, format?, onInput, onChange? })` → `{ el, input, set }` | |
+| `textInput({ label, value, onCommit, … })` | Commit bei Blur/Enter |
+| `field({ label, hint?, stack? }, ...controls)` · `sectionTitle(text)` | Einstellungszeile / Abschnitt |
+| `listRow({ icon?, title, sub?, right?, active?, onClick? })` · `card({ accent?, onClick? }, …)` | |
+| `progressBar({ value, max, variant?, thick?, busy? })` → `{ el, set, setBusy }` | `variant`: gold · soul · blood |
+| `badge(text, { tone?, rarity?, icon? })` · `chip(text, icon?)` · `pips(n, max)` · `kv(label, value)` | |
+| `signalBars(q)` · `spinner(large?)` · `divider()` | |
+| `scrollArea(scope, { class? }, ...children)` | Momentum-Scroll, Fade-Kanten, Maus-Drag ohne Fehl-Taps |
+| `emblemEl({ size, animated })` | Finsternis-Emblem (Markenzeichen) |
+| `icon(id, size, { frame?, rarity?, dim? })` | Icon aus `src/ui/icons`; wirft nie |
+
+```ts
+const vol = slider({ label: 'Musik', min: 0, max: 1, step: 0.01, value: s.audio.music, format: fmtPercent,
+  onInput: (v) => ctx.profile.updateSettings((st) => { st.audio.music = v; }) });
+panel.append(field({ label: 'Musik', hint: 'Lautstärke der Musik' }, vol.el));
+```
+
+Jeder Tap auf einen `<button>` spielt `ui_select` (`primary`: `ui_confirm`, Zurück/Schließen: `ui_back`);
+abweichend über `sfx`, stumm mit `sfx: 'none'`.
+
+## 7. Muster
+
+**Tooltips sind Bottom-Sheets** — kein Hover. Tap öffnet, Tap daneben / Wischen nach unten / Zurück schließt:
+
+```ts
+el.addEventListener('click', () => ui.sheet({
+  title: item.name, sub: 'Zweihandwaffe', icon: 'greatsword:legendary', iconFrame: 'item', rarity: 'legendary',
+  body: 'Text …', stats: [{ label: 'Schaden', value: '112' }],
+  actions: [{ label: 'Anlegen', variant: 'primary', run: () => equip(item) }],
+}));
+```
+
+Hat das Element schon eine Tap-Aktion: `longPress(el, () => ui.sheet(…))` (der folgende Klick wird geschluckt).
+
+**Rückfragen:** `if (await ctx.confirm({ title, text, ok: 'Zerlegen', danger: true })) …` — Zurück = Abbrechen.
+Freiere Dialoge: `ui.modal({ title, body, actions })`.
+
+**Toasts:** `ctx.toast('Gespeichert.', 'good')`; Stile `info` · `good` · `bad` · `loot`. Mit Aktion oder als
+ersetzbarer Status: `ui.toast(text, 'info', { key: 'sync', sticky: true, action: { label, run } })`. Höchstens drei sichtbar.
+
+**Listen:** `scrollArea` + `listRow`; lange Listen (Inventar) seitenweise oder virtualisiert rendern und bei
+`profile.change` nur die betroffenen Zeilen ersetzen. Auswahlzustand über `.is-active`.
+
+**Zahlen und Zeiten** (`core/format.ts`, de-DE): `fmtInt` 12.346 · `fmtNum` 1,25 · `fmtCompact` 12,3 Tsd. ·
+`fmtPercent` 26 % · `fmtSignedPercent` +12 % · `fmtClock` 1:05 · `fmtDuration` 3 Std. 12 Min. · `fmtSeconds` ·
+`fmtMs` · `fmtMeters` · `fmtBytes` · `fmtDate` · `fmtLobbyCode` ABC-DEF · `fmtDesc(desc, params)` für
+`{param}`, `{param%}`, `{param:s}`, `{param:m}`.
+
+**Einstellungen:** `SettingsBinder` (`screens/settings/bindings.ts`) erzeugt Zeilen, die über
+`ctx.profile.updateSettings()` schreiben. Lautstärken und Kamera-Zoom wendet die UI sofort selbst an; alles
+andere wendet die App an, die auf `profile.on('change')` mit `what === 'settings'` hört. Wertebereiche:
+`SETTING_RANGES`.
+
+**Lobby → Spiel:** Der Host-Knopf ruft `ctx.startHost(session, classId)`; der Gast ruft
+`ctx.startClient(session, classId)`, sobald die erste `scene`-Nachricht des Hosts eintrifft. Beides lässt sich
+mit `setLobbyStartHooks({ hostStart, isHostStart, clientStart })` überschreiben; `clientStart` bekommt die
+auslösende Nachricht als viertes Argument. Die Session wird beim Start **nicht** geschlossen, sonst immer.
+
+## 8. Mobile Regeln
+
+- Touch-Ziele ≥ 44 × 44 px (kleinere Optik per `::after` vergrößern), Abstände ≥ 8 px.
+- Fließtext ≥ 14 px, Sekundärtext ≥ 12 px, Buttons 16 px (kompakt 14 px).
+- Ränder über `--rd-pad-*`; nichts Wichtiges in Notch oder Home-Indikator.
+- Querformat zuerst: 852 × 393 (iPhone 15 Pro) ist das Maß, 667 × 375 muss ohne Überlauf funktionieren.
+  Im Hochformat erscheint automatisch „Gerät drehen".
+- Scrollen nur in `.rd-scroll`; alles andere ist gegen Gummiband, Pinch- und Doppeltipp-Zoom gesperrt.
+  Eigene Touch-Flächen, die `touchmove` brauchen, mit `data-allow-touch` kennzeichnen.
+- Übergänge 150–250 ms, weich, ohne Bounce; `prefers-reduced-motion` wird respektiert.
+
+## 9. Do / Don't
+
+| Do | Don't |
+|---|---|
+| Tokens und Kit-Komponenten verwenden | Farben/Abstände hart codieren, eigene Button-Stile erfinden |
+| Abos über `this.sub()` / `this.scope` | Listener ohne Aufräumen, globale Timer |
+| Texte deutsch mit ä ö ü ß | Englische Platzhalter im Sichtbaren |
+| Tooltip per Tap (Bottom-Sheet) | Hover als einzige Affordanz |
+| Echte Zustände aus den Verträgen zeigen | Verbindungen oder Erfolge vortäuschen |
+| `ornate` nur am Hauptcontainer | Ornamente auf jeder Karte |
+| Im HUD nur geänderte Knoten anfassen | Pro Frame DOM neu aufbauen oder Layout lesen |
+
+## 10. PWA (`src/pwa`)
+
+```ts
+import { initPwa } from '@/pwa';
+const pwa = initPwa(ui);   // nach createUi()
+```
+
+- Registriert den Service Worker (`virtual:pwa-register`, Modus „prompt"): Toast „Neue Version verfügbar –
+  jetzt laden" mit Aktion (nie während des Spiels, wird im Menü nachgeholt), Hinweis bei Offline-Bereitschaft.
+- Wake Lock, solange der Screen `game` sichtbar ist (wird nach Hintergrund/Vordergrund neu angefordert).
+- `installState()`, `promptInstall()`, `isStandalone()`, `requestFullscreen()`, `lockLandscape()`.
+- Icons neu erzeugen: `node scripts/gen-icons.mjs` (rendert das Emblem nach `public/icons`).
+
+## 11. Harness und Tests
+
+```bash
+npx vite --config src/ui/harness/vite.harness.config.ts --port 5397 --strictPort --bypass-lock
+# http://localhost:5397/ui-harness.html?screen=lobby_host&net=pending
+```
+
+Parameter: `screen` (alle ScreenIds, zusätzlich `kit` = Komponentengalerie), `panel`, `tab`, `mode`, `classId`,
+`offline=1`, `role=client`, `net` (`ok` `partner` `pending` `unreachable` `ice_failed` `expired` `invalid`
+`rejected` `slow`), `room` (`ready` `reconnecting` `left` `start`), `camera` (`denied` `none`), `fresh=1`,
+`safe=1` (Notch simulieren), `toast=1`, `modal=1`, `sheet=1`, `content=real`.
+
+```bash
+npx vitest run tests/unit/ui          # Kern, Formatierer, Back, Panels, Einstellungen, Lobby-Abläufe
+node tests/e2e/ui/screens.mjs         # Screenshots aller Screens in 3 Viewports + Audit
+```
+
+Das E2E-Skript schlägt fehl bei Konsolenfehlern, Touch-Zielen < 44 px, Text < 12 px oder Buttons außerhalb
+des Viewports. Screenshots: `tests/e2e/artifacts/ui/<viewport>/`.

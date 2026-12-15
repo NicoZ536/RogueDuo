@@ -5,7 +5,7 @@ export const WEAPONS = {
   // Diagonal one-hander: leaf blade, straight guard, round pommel.
   sword: 'M21.5 2.5L19.8 7.8L10.3 17.3L6.7 13.7L16.2 4.2Z|~2.4M4.8 12.2L11.8 19.2|~2.4M7.6 16.4L4.9 19.1|M3.8 18.3a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0-3.8z',
   // Upright two-hander: broad fullered blade, heavy guard, diamond pommel.
-  greatsword: 'M12 1L15.6 5V15H8.4V5ZM11.2 6.4h1.6V13.2h-1.6Z|M4 15h16l-1.4 3H5.4Z|^2.6M12 17.6V20.6|M12 19.4l2.4 1.8-2.4 1.8-2.4-1.8Z',
+  greatsword: 'M12 1L15.8 5V15.6H8.2V5ZM11.2 6.4h1.6V13.8h-1.6Z|M5 15.6h14l-1.3 2.7H6.3Z|^2.6M12 18V21|M12 19.6l2.3 1.7-2.3 1.7-2.3-1.7Z',
   // Single bearded bit on an upright haft.
   axe: '^2.6M7.5 1.5V22.5|M7.5 5.8C11 6.4 13.6 5.4 16.2 2.4C20.4 6 20.8 11.6 17.2 15.6C14.6 12.6 11.4 10.8 7.5 10.8Z|M7.5 6.4L3.4 8.3L7.5 10.2Z',
   double_axe: '^2.4M12 1.5V22.5|M12 6C14 6 15.8 5 17.4 3.2C21 6.4 21 11.6 17.4 14.8C15.8 13 14 12 12 12Z|M12 6C10 6 8.2 5 6.6 3.2C3 6.4 3 11.6 6.6 14.8C8.2 13 10 12 12 12Z|M10.4 20.5h3.2v2h-3.2z',
@@ -14,7 +14,7 @@ export const WEAPONS = {
   // Upright maul: bevelled head with top spike, banded haft.
   warhammer: 'M6.5 4.2h11L20 6.4v4.4L17.5 13h-11L4 10.8V6.4Z|M10.2 4.2L12 1.2L13.8 4.2Z|^2.6M12 13V22.5|M9.6 16.4h4.8v1.8H9.6z',
   // Flanged head on an upright handle.
-  mace: 'M12 1.5L14 3.6H16.6L18.8 6.2V9.4L16.6 12H14L13.2 13.4H10.8L10 12H7.4L5.2 9.4V6.2L7.4 3.6H10ZM9.3 5.8h1.4v4H9.3ZM13.3 5.8h1.4v4h-1.4Z|^2.4M12 13.4V20|M12 19.2a1.7 1.7 0 1 0 0 3.4a1.7 1.7 0 1 0 0-3.4z',
+  mace: 'M12 1L13.7 2.7C15.3 3.1 16.5 4.3 16.9 5.9L18.6 7.6L16.9 9.3C16.5 10.9 15.3 12.1 13.7 12.5L12 14.2L10.3 12.5C8.7 12.1 7.5 10.9 7.1 9.3L5.4 7.6L7.1 5.9C7.5 4.3 8.7 3.1 10.3 2.7ZM9.9 5.2h1.3v4.8H9.9ZM12.8 5.2h1.3v4.8h-1.3Z|^2.8M12 13.6V20|M9.8 15.6h4.4v1.6H9.8z|M12 19a1.9 1.9 0 1 0 0 3.8a1.9 1.9 0 1 0 0-3.8z',
   // Flail: handle, chain, spiked ball.
   morningstar: 'M16 2L17.4 4.7L20.2 3.8L19.3 6.6L22 8L19.3 9.4L20.2 12.2L17.4 11.3L16 14L14.6 11.3L11.8 12.2L12.7 9.4L10 8L12.7 6.6L11.8 3.8L14.6 4.7Z|M10.2 12.4a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8z|M7.8 14.8a1.4 1.4 0 1 0 0 2.8a1.4 1.4 0 1 0 0-2.8z|~2.8M6 18L3.2 20.8',
   // Short stabbing blade, point down.
