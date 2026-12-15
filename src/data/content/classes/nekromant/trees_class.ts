@@ -140,15 +140,18 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       1,
       3,
       'explosion:bone',
-      'Stirbt einer deiner Diener, zerbirst er: {v} % Waffenschaden im Umkreis von {v2} m.',
+      'Fällt einer deiner untoten Diener, zerbirst er: {v} % Waffenschaden im Umkreis von {v2} m.',
       {
         dv: { v: [80], v2: [3] },
         requires: ['nec_totenwache'],
         atRank1: {
           triggers: [
-            trig('nec_knochensplitter', 'onMinionDeath', [
-              { op: 'damage', coeff: 0.8, dtype: 'physical', target: 'aoeTarget', radius: 3, tags: ['explosive', 'summon', 'aoe'], vfx: 'burst_physical' },
-            ]),
+            trig(
+              'nec_knochensplitter',
+              'onMinionDeath',
+              [{ op: 'damage', coeff: 0.8, dtype: 'physical', target: 'aoeTarget', radius: 3, tags: ['explosive', 'summon', 'aoe'], vfx: 'burst_physical' }],
+              { cond: { abilityTag: 'undead' } },
+            ),
           ],
         },
       },

@@ -199,7 +199,8 @@ export const NE_SUMMONS: SummonDef[] = [
     tags: ['summon', 'spirit', 'soul', 'flying', 'untargetable'],
   },
   {
-    // Skelettbeschwörung variant 'sk_kamikaze': runs at the nearest enemy and explodes.
+    // Skelettbeschwörung variant 'sk_kamikaze': runs at the nearest enemy and explodes. Deliberately not tagged
+    // 'undead': minion-death talents (Seelenkraft refund, bone splinters, Wiederkehr) do not react to it.
     id: 'summon_knochenlaeufer',
     name: 'Knochenläufer',
     model: 'summon_skelettkrieger',
@@ -212,7 +213,7 @@ export const NE_SUMMONS: SummonDef[] = [
     cap: 8,
     ai: 'kamikaze',
     attack: { range: 1.0, cooldown: 0.1, windup: 0.15, dtype: 'physical', radius: 2.5 },
-    tags: ['summon', 'skeleton', 'undead', 'explosive'],
+    tags: ['summon', 'skeleton', 'explosive'],
   },
 ];
 

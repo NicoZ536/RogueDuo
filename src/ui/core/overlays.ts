@@ -218,7 +218,7 @@ export class SheetLayer {
     );
     if (opts.rarity) head.appendChild(badge(RARITY_NAMES[opts.rarity], { rarity: opts.rarity }));
 
-    const body = h('div.rd-scroll.rd-grow');
+    const body = h('div.rd-scroll.rd-sheet__scroll');
     if (typeof opts.body === 'string') body.appendChild(h('div.rd-sheet__body', opts.body));
     else append(body, opts.body);
     if (opts.stats && opts.stats.length) {

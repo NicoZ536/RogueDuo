@@ -97,7 +97,7 @@ export const NEKROMANT: ClassDef = {
     desc:
       'Jeder Gegner, der im Umkreis von 8 m um dich stirbt – gleich durch wen –, gewährt dir 6 Seelenkraft (Elite und ' +
       'Bosse zusätzlich 12) und ein Seelenfragment: +3 % Seelen-, Schatten- und Dienerschaden für 10 s, bis zu 5-fach ' +
-      'stapelbar. Fällt einer deiner Diener, erhältst du 4 Seelenkraft.',
+      'stapelbar. Fällt einer deiner untoten Diener (Skelette, Golem), erhältst du 4 Seelenkraft.',
     bundle: {
       // Engine: turns nearby enemy deaths (any killer) into "harvest" kill events, see docs/classes/nekromant.md.
       flags: ['ne_soul_harvest'],
@@ -123,7 +123,9 @@ export const NEKROMANT: ClassDef = {
         trig('ne_passive_harvest_elite', 'onEliteKill', [{ op: 'resource', amount: 12, target: 'self' }], {
           cond: { abilityTag: 'soul_harvest' },
         }),
-        trig('ne_passive_minion_death', 'onMinionDeath', [{ op: 'resource', amount: 4, target: 'self' }]),
+        trig('ne_passive_minion_death', 'onMinionDeath', [{ op: 'resource', amount: 4, target: 'self' }], {
+          cond: { abilityTag: 'undead' },
+        }),
       ],
     },
   },

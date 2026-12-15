@@ -82,16 +82,21 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       2,
       2,
       'bone:soul',
-      'Fällt einer deiner Diener, erhältst du {v} Seelenkraft und die Abklingzeit von Skelettbeschwörung sinkt um {v2} s.',
+      'Fällt einer deiner untoten Diener, erhältst du {v} Seelenkraft und die Abklingzeit von Skelettbeschwörung sinkt um {v2} s.',
       {
         dv: { v: [8], v2: [1.5] },
         requires: ['nesk_grabesruf'],
         atRank1: {
           triggers: [
-            trig('nesk_knochenernte', 'onMinionDeath', [
-              { op: 'resource', amount: 8, target: 'self' },
-              { op: 'cooldown', ability: 'ne_skelettbeschwoerung', seconds: 1.5 },
-            ]),
+            trig(
+              'nesk_knochenernte',
+              'onMinionDeath',
+              [
+                { op: 'resource', amount: 8, target: 'self' },
+                { op: 'cooldown', ability: 'ne_skelettbeschwoerung', seconds: 1.5 },
+              ],
+              { cond: { abilityTag: 'undead' } },
+            ),
           ],
         },
       },
@@ -277,13 +282,14 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       3,
       6,
       'revive:bone',
-      'Fällt einer deiner Diener, erhebt er sich mit {v} % Wahrscheinlichkeit als Skelettkrieger für {v2} s erneut.',
+      'Fällt einer deiner untoten Diener, erhebt er sich mit {v} % Wahrscheinlichkeit als Skelettkrieger für {v2} s erneut.',
       {
         dv: { v: [35], v2: [20] },
         group: 'nesk_tod',
         atRank1: {
           triggers: [
             trig('nesk_wiederkehr', 'onMinionDeath', [{ op: 'summon', summon: 'summon_skelettkrieger', count: 1, duration: 20, at: 'target' }], {
+              cond: { abilityTag: 'undead' },
               chance: 0.35,
             }),
           ],
@@ -298,15 +304,18 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       5,
       6,
       'storm:bone',
-      'Fällt einer deiner Diener, schleudert er {v} Knochensplitter in alle Richtungen (je {v2} % Waffenschaden, durchschlagen einen Gegner).',
+      'Fällt einer deiner untoten Diener, schleudert er {v} Knochensplitter in alle Richtungen (je {v2} % Waffenschaden, durchschlagen einen Gegner).',
       {
         dv: { v: [8], v2: [45] },
         group: 'nesk_tod',
         atRank1: {
           triggers: [
-            trig('nesk_knochensturm', 'onMinionDeath', [
-              { op: 'projectile', proj: 'ne_proj_knochensplitter', count: 8, coeff: 0.45, dtype: 'physical', aim: 'ring', tags: ['projectile', 'explosive', 'summon'] },
-            ]),
+            trig(
+              'nesk_knochensturm',
+              'onMinionDeath',
+              [{ op: 'projectile', proj: 'ne_proj_knochensplitter', count: 8, coeff: 0.45, dtype: 'physical', aim: 'ring', tags: ['projectile', 'explosive', 'summon'] }],
+              { cond: { abilityTag: 'undead' } },
+            ),
           ],
         },
       },

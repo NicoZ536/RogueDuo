@@ -214,6 +214,10 @@
   font-size: var(--rd-fs-sm);
   color: var(--rd-bone-dim);
 }
+.rd-sheet__scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+}
 .rd-sheet__body {
   font-size: var(--rd-fs-md);
   color: var(--rd-bone);
