@@ -3,14 +3,14 @@ import type { Rarity } from '@/shared/ids';
 import { RARITY_NAMES } from '@/shared/ids';
 import type { ItemInstance } from '@/data/types';
 import type { Profile } from '@/save/schema';
-import { KIND_NAMES, equippedSetCounts, itemIcon, itemKind, itemName, itemStatsLines, type ItemLine } from '@/meta';
-import { badge, button, scrollArea, type ButtonOptions } from '../../../core/components';
+import { KIND_NAMES, SLOT_NAMES, equippedSetCounts, itemIcon, itemKind, itemName, itemStatsLines, type ItemLine } from '@/meta';
+import { badge, button, iconButton, scrollArea, type ButtonOptions } from '../../../core/components';
 import { append, clear, h, type Child } from '../../../core/dom';
 import { fmtInt } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
 import type { UiRoot } from '../../../core/types';
-import type { CostRow, LockInfo } from './model';
+import { entryLocation, type CostRow, type LockInfo, type PickerEntry } from './model';
 
 // ── Costs ────────────────────────────────────────────────────────────────────
 
@@ -171,4 +171,82 @@ export function revealItem(ui: UiRoot, profile: Profile, item: ItemInstance, o: 
 
 export function rarityBadge(rarity: Rarity): HTMLElement {
   return badge(RARITY_NAMES[rarity], { rarity });
+}
+
+// ── List rows ────────────────────────────────────────────────────────────────
+
+export interface RowOptions {
+  id: string;
+  icon: string;
+  rarity?: Rarity;
+  frame?: 'item' | 'round' | 'talent';
+  title: string;
+  sub?: Child;
+  right?: Child;
+  active?: boolean;
+  dim?: boolean;
+  onClick(): void;
+}
+
+/** Selectable list row (tap = select; details appear in the side sheet). */
+export function row(o: RowOptions): HTMLButtonElement {
+  const el = h(
+    'button.rd-listrow.cr-row',
+    { type: 'button', class: [o.active && 'is-active', o.dim && 'is-dim'], data: { row: o.id }, aria: { pressed: !!o.active } },
+    icon(o.icon, 40, { frame: o.frame ?? 'item', rarity: o.rarity, dim: o.dim }),
+    h('div.rd-listrow__text', h('div.rd-listrow__title', { class: o.rarity && !o.dim ? `rd-rarity-${o.rarity}` : undefined }, o.title), o.sub ? h('div.rd-listrow__sub', o.sub) : null),
+    o.right !== undefined && o.right !== null ? h('div.rd-listrow__right', o.right) : null,
+  );
+  el.addEventListener('click', o.onClick);
+  return el;
+}
+
+/** Horizontal chip strip (sub filters of a tab). */
+export function chipStrip<T extends string>(o: { label: string; items: { id: T; label: string }[]; value: T; onChange(id: T): void }): { el: HTMLElement; set(id: T): void } {
+  const el = h('div.cr-chips', { role: 'tablist', aria: { label: o.label }, data: { allowTouch: '' } });
+  let value = o.value;
+  const paint = (): void => {
+    for (const b of Array.from(el.children) as HTMLElement[]) {
+      const on = b.dataset.chip === value;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    }
+  };
+  for (const it of o.items) {
+    const b = h('button.cr-chip', { type: 'button', role: 'tab', data: { chip: it.id } }, h('span', it.label));
+    b.addEventListener('click', () => {
+      if (value === it.id) return;
+      value = it.id;
+      paint();
+      o.onChange(it.id);
+    });
+    el.appendChild(b);
+  }
+  paint();
+  return {
+    el,
+    set(id) {
+      value = id;
+      paint();
+    },
+  };
+}
+
+/** Detail heading for a picked item: icon, name, kind line, where it is, and an info button (full tooltip). */
+export function itemDetailHead(ui: UiRoot, profile: Profile, entry: PickerEntry): HTMLElement[] {
+  const info = iconButton({ icon: 'info', label: 'Alle Eigenschaften anzeigen', onClick: () => openItemSheet(ui, profile, entry.item) });
+  return [detailHead({ icon: entry.icon, rarity: entry.rarity, title: entry.name, sub: itemSub(entry.item), action: info }), h('div.cr-where', icon(entry.where === 'equipped' ? 'user' : 'bag', 14), entryLocation(entry, SLOT_NAMES))];
+}
+
+/** Option row inside a detail pane (enchantments, weapon mods): selectable, with description and inline cost. */
+export function optionRow(o: { id: string; title: string; desc: string; cost?: readonly CostRow[]; tag?: HTMLElement | null; selected?: boolean; dim?: boolean; onClick(): void }): HTMLButtonElement {
+  const el = h(
+    'button.cr-opt',
+    { type: 'button', class: [o.selected && 'is-active', o.dim && 'is-dim'], data: { opt: o.id }, aria: { pressed: !!o.selected } },
+    h('div.cr-opt__head', h('span.cr-opt__title', o.title), o.tag ?? null),
+    h('div.cr-opt__desc', o.desc),
+    o.cost && o.cost.length ? costInline(o.cost) : null,
+  );
+  el.addEventListener('click', o.onClick);
+  return el;
 }

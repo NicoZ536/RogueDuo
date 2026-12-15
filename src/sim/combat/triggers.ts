@@ -199,8 +199,11 @@ export function fireTriggers(
   const list = p.trigByEvent[ev];
   if (!list || list.length === 0 || depth >= 3) return;
   depth++;
-  for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp, px, py);
-  depth--;
+  try {
+    for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp, px, py);
+  } finally {
+    depth--;
+  }
 }
 
 /** Fire an event for every present player (room start / clear). */
@@ -222,7 +225,10 @@ export function tickIntervalTriggers(w: World, p: PlayerState, dt: number): void
     if (rt.acc < interval) continue;
     rt.acc -= interval;
     depth++;
-    tryFire(w, p, rt, TE.onInterval, null, null, null, -1, -1, null, 1, NaN, NaN);
-    depth--;
+    try {
+      tryFire(w, p, rt, TE.onInterval, null, null, null, -1, -1, null, 1, NaN, NaN);
+    } finally {
+      depth--;
+    }
   }
 }

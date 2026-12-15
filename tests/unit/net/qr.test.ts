@@ -139,7 +139,7 @@ describe('QrScanner error mapping (stubbed getUserMedia)', () => {
 
   it('asks for the rear camera without audio and stops every track on stop()', async () => {
     const r = await startWith(null);
-    expect(r.constraints).toEqual([{ video: { facingMode: { ideal: 'environment' } }, audio: false }]);
+    expect(r.constraints).toEqual([{ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }]);
     expect(r.errors).toEqual([]);
     expect(r.scanner.active).toBe(true);
     expect(QrScanner.isSupported()).toBe(true);

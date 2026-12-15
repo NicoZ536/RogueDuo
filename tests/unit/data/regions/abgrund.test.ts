@@ -270,7 +270,7 @@ describe('abgrund: enemies', () => {
     }
     // bosses' big hits get 0.9–1.6 s (or longer for arena spells)
     for (const b of AB_BOSSES) {
-      for (const atk of b.attacks) if (atk.dmg >= 1.2) expect(atk.windup + (atk.params.delay ?? 0), `${b.id}.${atk.id}`).toBeGreaterThanOrEqual(0.8);
+      for (const atk of b.attacks) if (atk.dmg >= 1.2) expect(atk.windup + (atk.params.delay ?? 0), `${b.id}.${atk.id}`).toBeGreaterThanOrEqual(0.9);
     }
   });
 
@@ -322,6 +322,7 @@ describe('abgrund: enemies', () => {
       if (atk.proj) { expect(projIds.has(atk.proj), `${w} proj ${atk.proj}`).toBe(true); usedProj.add(atk.proj); }
       if (atk.zone) { expect(zoneIds.has(atk.zone), `${w} zone ${atk.zone}`).toBe(true); usedZones.add(atk.zone); }
       if (atk.summon) expect(enemyIds.has(atk.summon), `${w} summon ${atk.summon}`).toBe(true);
+      if (atk.chain) expect(owner.attacks.some((a) => a.id === atk.chain && a.id !== atk.id), `${w} chain ${atk.chain}`).toBe(true);
       if (atk.pattern === 'summon') expect(atk.summon, w).toBeTruthy();
       if (['shot', 'spread', 'burst', 'spiral', 'mortar'].includes(atk.pattern)) expect(atk.proj, w).toBeTruthy();
     }
@@ -380,7 +381,15 @@ describe('abgrund: bosses', () => {
         for (const a of ph.attacks) { expect(ids.has(a), `${w} attack ${a}`).toBe(true); inPhases.add(a); }
         expect(new Set(ph.attacks).size, w).toBe(ph.attacks.length);
         expect(ph.mechanics?.length, w).toBeGreaterThanOrEqual(1);
-        for (const m of ph.mechanics ?? []) { expect(mechanics.has(m), `${w} mechanic ${m}`).toBe(true); usedMechanics.add(m); }
+        for (const m of ph.mechanics ?? []) {
+          expect(mechanics.has(m), `${w} mechanic ${m}`).toBe(true);
+          usedMechanics.add(m);
+          // every mechanic carries its tunables in this phase
+          const mp = ph.mechanicParams?.[m];
+          expect(mp && Object.keys(mp).length, `${w} mechanicParams.${m}`).toBeGreaterThan(0);
+          for (const v of Object.values(mp ?? {})) expect(Number.isFinite(v), `${w} ${m}`).toBe(true);
+        }
+        for (const m of Object.keys(ph.mechanicParams ?? {})) expect(ph.mechanics, `${w} params for inactive mechanic ${m}`).toContain(m);
         expect(ph.music, w).toBe(`music_boss_${short}_p${i + 1}`);
         expect(arenaStates, w).toContain(ph.arenaState);
         if (ph.onEnter?.announce !== undefined) expect(text(ph.onEnter.announce), w).toBe(true);
@@ -402,6 +411,10 @@ describe('abgrund: bosses', () => {
   });
 
   it('seal wardens have two phases each', () => {
+    expect(AB_WARDENS.map((b) => b.introDialog)).toEqual(['dlg_mb_risswandler', 'dlg_mb_spiegelzwilling']);
+    // co-op mechanics with a solo fallback
+    expect(AB_WARDENS[0]!.phases[1]!.mechanicParams?.ab_gemeinsam_loesen?.splitSoloSharePct).toBe(0.5);
+    expect(AB_WARDENS[1]!.phases[0]!.mechanicParams?.ab_ueber_kreuz?.soloEchoDmgPct).toBe(0.5);
     for (const b of AB_WARDENS) {
       expect(b.phases.length, b.id).toBe(2);
       expect(b.phases[1]?.hpBelow, b.id).toBe(0.5);
@@ -425,9 +438,13 @@ describe('abgrund: bosses', () => {
     const vers = b.attacks.find((a) => a.id === 'schlussvers')!;
     expect([vers.params.t1, vers.params.t2, vers.params.t3]).toEqual([0.8, 0.5, 0.2]);
     expect(vers.windup).toBe(7);
-    expect(b.ai.params?.crystalWindow).toBe(2);
-    expect(b.ai.params?.muteDuration).toBe(6);
-    expect(b.ai.params?.soloEchoHold).toBe(20);
+    for (const p of b.phases) {
+      const zs = p.mechanicParams?.ab_zweistimmig;
+      expect(zs?.crystalWindow).toBe(2);
+      expect(zs?.muteDuration).toBe(6);
+      expect(zs?.soloEchoHold).toBe(20); // solo fallback: Seelenecho
+    }
+    expect(b.introDialog).toBe('dlg_boss_stimme_der_leere_pre');
     // phase gating of the brief's table
     const quotes = ['zitat_wurzel', 'zitat_glut', 'zitat_flut', 'zitat_frost', 'zitat_sand'];
     for (const q of quotes) {
@@ -611,7 +628,7 @@ describe('abgrund: German texts', () => {
 
 describe('abgrund: documentation stays in sync with the data', () => {
   const doc = readFileSync(fileURLToPath(new URL('../../../../docs/regions/abgrund.md', import.meta.url)), 'utf8');
-  const mentioned = (id: string): boolean => doc.includes(`\`${id}\``);
+  const mentioned = (id: string): boolean => new RegExp(`(^|[^A-Za-z0-9_])${id}([^A-Za-z0-9_]|$)`, 'm').test(doc);
 
   it('has the three required sections', () => {
     for (const h of ['## Engine-Anforderungen', '## Art-Anforderungen', '## Begegnungsdesign']) expect(doc, h).toContain(`\n${h}\n`);
@@ -635,6 +652,7 @@ describe('abgrund: documentation stays in sync with the data', () => {
     const keys = new Set<string>();
     for (const { atk } of allAttacks()) Object.keys(atk.params).forEach((k) => keys.add(k));
     for (const e of AB_ALL_ENEMY_DEFS) Object.keys(e.ai.params ?? {}).forEach((k) => keys.add(k));
+    for (const b of AB_BOSSES) for (const ph of b.phases) for (const mp of Object.values(ph.mechanicParams ?? {})) Object.keys(mp).forEach((k) => keys.add(k));
     for (const h of AB_HAZARDS) Object.keys(h.params).forEach((k) => keys.add(k));
     for (const m of AB_MODIFIERS) Object.keys(m.params ?? {}).forEach((k) => keys.add(k));
     for (const k of keys) expect(mentioned(k), `doc misses param ${k}`).toBe(true);

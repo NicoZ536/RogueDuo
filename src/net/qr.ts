@@ -2,7 +2,12 @@
  * QR code generation (SVG) and camera scanning.
  *
  * Scanning: BarcodeDetector where the browser has it (Chrome on Android), otherwise jsQR on a down-scaled canvas
- * (iOS Safari). Frames are sampled every ~120 ms, never per animation frame at full resolution.
+ * (iOS Safari). Frames are sampled every ~120 ms, never per animation frame at full resolution. jsQR passes
+ * alternate between the whole frame (code anywhere in view) and the centre square at higher resolution (dense
+ * codes such as the offline handshake, 45–49 modules, need more pixels per module than a whole 16:9 frame
+ * scaled to 480 px can give).
+ *
+ * QR codes must be dark on light (the default of qrSvg): inverted codes are not searched for.
  */
 import qrcode from 'qrcode-generator';
 import type { LobbyError } from './api';
@@ -85,8 +90,10 @@ interface DetectorLike {
 type JsQrFn = (data: Uint8ClampedArray, width: number, height: number, opts?: { inversionAttempts?: string }) => { data: string } | null;
 
 const SCAN_INTERVAL_MS = 120;
-/** Longest side of the canvas handed to jsQR. */
+/** Longest side of the canvas handed to jsQR for the whole-frame pass. */
 const SCAN_MAX_SIDE = 480;
+/** Side of the canvas for the centre-square pass. */
+const SCAN_CROP_SIDE = 512;
 
 export class QrScanner {
   private stream: MediaStream | null = null;
@@ -99,8 +106,22 @@ export class QrScanner {
   private canvas: HTMLCanvasElement | null = null;
   private ctx: CanvasRenderingContext2D | null = null;
   private busy = false;
-  private readonly onHide = (): void => {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') this.stop();
+  private pass = 0;
+  private listening = false;
+  /** The camera was released because the page went into the background; scanning resumes when it is visible again. */
+  private suspended = false;
+  private readonly onVisibility = (): void => {
+    if (typeof document === 'undefined') return;
+    if (document.visibilityState === 'hidden') {
+      // iOS stops camera capture in the background anyway; releasing it also turns the camera indicator off
+      if (this.running) {
+        this.release();
+        this.suspended = true;
+      }
+    } else if (this.suspended) {
+      this.suspended = false;
+      void this.start();
+    }
   };
   private readonly onPageHide = (): void => this.stop();
 
@@ -138,7 +159,11 @@ export class QrScanner {
     const epoch = ++this.epoch;
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      // "ideal" constraints never fail; the higher resolution gives dense codes enough pixels per module
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
     } catch (err) {
       if (epoch !== this.epoch) return;
       this.running = false;
@@ -173,15 +198,31 @@ export class QrScanner {
     if (epoch !== this.epoch) return;
     for (const track of stream.getVideoTracks()) {
       track.addEventListener('ended', () => {
-        if (epoch === this.epoch && this.running) {
-          this.stop();
-          this.opts.onError('camera_unavailable', 'Die Kamera wurde getrennt.');
+        if (epoch !== this.epoch || !this.running) return;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          // the system took the camera away because the app went into the background: resume when visible
+          this.release();
+          this.suspended = true;
+          return;
         }
+        this.stop();
+        this.opts.onError('camera_unavailable', 'Die Kamera wurde getrennt.');
       });
     }
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onHide);
-    if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
-    await this.prepareDecoder();
+    if (!this.listening) {
+      this.listening = true;
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisibility);
+      if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
+    }
+    try {
+      await this.prepareDecoder();
+    } catch (err) {
+      // the lazily loaded decoder chunk could not be fetched (offline right after an update, flaky network)
+      if (epoch !== this.epoch) return;
+      this.stop();
+      this.opts.onError('camera_unavailable', `Der QR-Leser konnte nicht geladen werden (${err instanceof Error ? err.message : String(err)}).`);
+      return;
+    }
     if (epoch !== this.epoch) return;
     this.schedule(epoch);
   }
@@ -237,7 +278,7 @@ export class QrScanner {
           await this.loadJsQr();
         }
       } else if (this.jsqr) {
-        text = this.scanCanvas(video, this.jsqr);
+        text = this.scanCanvas(video, this.jsqr, (this.pass++ & 1) === 1);
       }
       if (text && epoch === this.epoch && this.running) {
         this.stop();
@@ -248,12 +289,18 @@ export class QrScanner {
     }
   }
 
-  private scanCanvas(video: HTMLVideoElement, jsqr: JsQrFn): string {
+  private scanCanvas(video: HTMLVideoElement, jsqr: JsQrFn, centre: boolean): string {
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    const scale = Math.min(1, SCAN_MAX_SIDE / Math.max(vw, vh));
-    const w = Math.max(1, Math.round(vw * scale));
-    const h = Math.max(1, Math.round(vh * scale));
+    // source rectangle: the whole frame, or its centre square
+    const side = Math.min(vw, vh);
+    const sw = centre ? side : vw;
+    const sh = centre ? side : vh;
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
+    const scale = Math.min(1, (centre ? SCAN_CROP_SIDE : SCAN_MAX_SIDE) / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
       this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
@@ -265,7 +312,7 @@ export class QrScanner {
       canvas.width = w;
       canvas.height = h;
     }
-    ctx.drawImage(video, 0, 0, w, h);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, w, h);
     const image = ctx.getImageData(0, 0, w, h);
     const res = jsqr(image.data, w, h, { inversionAttempts: 'dontInvert' });
     return res ? res.data : '';
@@ -273,12 +320,21 @@ export class QrScanner {
 
   /** Stop scanning and release the camera (all tracks). Safe to call at any time. */
   stop(): void {
+    this.suspended = false;
+    if (this.listening) {
+      this.listening = false;
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisibility);
+      if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide);
+    }
+    this.release();
+  }
+
+  /** Release the camera and stop the scan loop, but keep listening for the page becoming visible again. */
+  private release(): void {
     this.epoch++;
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onHide);
-    if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide);
     const stream = this.stream;
     this.stream = null;
     if (stream) for (const t of stream.getTracks()) t.stop();

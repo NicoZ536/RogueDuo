@@ -268,6 +268,7 @@ die frühere (so tauscht der World-Agent `BasicArenaScene`/`HubScene` aus). `hos
 `buildSummary`, `rewardMultiplier`, `basicDrops`. Regeln in `w.rules`: `downed: 'coop'|'auto'`, `aiEnabled`,
 `combat`, `godmode`, `loadoutChange`. RunState über `w.setPhase`, `w.setObjective`, `w.setWave`, `w.setSummary`,
 `w.touchRun()` pflegen (`rev` zählt mit). Arena-Layouts für `BossDef.arena`: `registerArena(id, builder)`.
+`w.damageHook` (von der Szene gesetzt, in `leave` wieder leeren) beobachtet jede Schadensinstanz (DPS-Anzeige).
 
 **Interaktion / Pickups** (`interact.ts`): `spawnInteractable(w, defId, x, y, onUse, tag)` (liefert `null`, wenn die
 Def nicht registriert ist), Felder `usable`, `on`, `highlight`, `hidden`, `state`, `blocked`, `prompt`;

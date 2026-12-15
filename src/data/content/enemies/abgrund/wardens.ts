@@ -7,9 +7,12 @@
  *    (one per player, shared hp pool). Attack param `mirror` restricts an attack to the copied basic-attack kind
  *    (1 = melee, 2 = ranged, 0 = always).
  *
- * Mechanic tunables live in `ai.params`. Exact rules: docs/regions/abgrund.md → Engine-Anforderungen (c).
+ * Mechanic tunables live in `BossPhaseDef.mechanicParams`. Exact rules: docs/regions/abgrund.md → Engine-Anforderungen (c).
  */
 import type { BossDef } from '../../../types';
+
+/** ab_ueber_kreuz is active in both phases of the Spiegelzwilling with identical numbers. */
+const UEBER_KREUZ = { crossDamageTakenPct: 0.5, crossReflectPct: 0.5, crossReflectCapPct: 0.08, soloEchoDelay: 1.5, soloEchoDmgPct: 0.5 };
 
 export const AB_MB_RISSWANDLER: BossDef = {
   id: 'ab_mb_risswandler',
@@ -32,17 +35,7 @@ export const AB_MB_RISSWANDLER: BossDef = {
   statusImmune: ['fear', 'confuse', 'freeze', 'stun'],
   xp: 300,
   threat: 25,
-  ai: {
-    archetype: 'boss',
-    params: {
-      // ab_zwei_stimmen (phase 1)
-      turnInterval: 8, turnTime: 1.2, backDamageBonus: 0.25,
-      // ab_gemeinsam_loesen (phase 2)
-      splitHpShare: 0.5, splitWindow: 5, splitReviveHpPct: 0.3, splitReviveCast: 1.5, splitSoloSharePct: 0.5, splitMinDistance: 6,
-      // teleport field usage
-      fieldJumpMinInterval: 10,
-    },
-  },
+  ai: { archetype: 'boss', params: { aggroRange: 40, retargetInterval: 8 } },
   attacks: [
     {
       id: 'klingenwirbel', name: 'Klingenwirbel', pattern: 'melee_arc', cooldown: 5, range: [0, 4.2], windup: 0.9, recover: 0.9,
@@ -51,7 +44,7 @@ export const AB_MB_RISSWANDLER: BossDef = {
       anim: 'spin', weight: 3, telegraph: 'cone', vfx: 'slash_shadow_big', audio: 'sfx_ab_risswandler_wirbel',
     },
     {
-      id: 'ausfall', name: 'Ausfall', pattern: 'charge', cooldown: 7, range: [4, 10], windup: 0.8, recover: 1.0,
+      id: 'ausfall', name: 'Ausfall', pattern: 'charge', cooldown: 7, range: [4, 10], windup: 0.9, recover: 1.0,
       dmg: 1.3, dtype: 'physical', params: { half: 1, length: 10, width: 1.8, speed: 20, knockback: 3, stunSelfOnWall: 0 },
       anim: 'attack_heavy', weight: 2, telegraph: 'line', vfx: 'slash_shadow', audio: 'sfx_ab_risswandler_ausfall',
     },
@@ -122,6 +115,7 @@ export const AB_MB_RISSWANDLER: BossDef = {
       hpBelow: 1,
       attacks: ['klingenwirbel', 'ausfall', 'rissbolzen', 'leerenfeld', 'risssprung', 'rissbrut', 'leerennova', 'rissfaecher'],
       mechanics: ['ab_zwei_stimmen'],
+      mechanicParams: { ab_zwei_stimmen: { turnInterval: 8, turnTime: 1.2, backDamageBonus: 0.25 } },
       onEnter: { announce: '„Wer kommt da –“ „– so spät noch an den Rand?“', duration: 1.5 },
       music: 'music_boss_risswandler_p1',
       arenaState: 'ab_riss_ganz',
@@ -131,6 +125,12 @@ export const AB_MB_RISSWANDLER: BossDef = {
       hpBelow: 0.5,
       attacks: ['klingenwirbel', 'ausfall', 'klingensturm', 'rissbolzen', 'leerenfeld', 'rissgewitter', 'bandriss', 'risssprung', 'leerennova', 'rissfaecher', 'erinnerung'],
       mechanics: ['ab_gemeinsam_loesen'],
+      mechanicParams: {
+        ab_gemeinsam_loesen: {
+          splitHpShare: 0.5, splitWindow: 5, splitReviveHpPct: 0.3, splitReviveCast: 1.5, splitSoloSharePct: 0.5, splitMinDistance: 6,
+          weaverRangeMin: 8, weaverRangeMax: 12,
+        },
+      },
       onEnter: {
         announce: '„Niemand hat uns gelöst –“ „– also halten wir.“',
         script: 'ab_teilung',
@@ -148,6 +148,8 @@ export const AB_MB_RISSWANDLER: BossDef = {
   trophy: 'trophy_risswandler',
   voiceProfile:
     'Zwei Stimmen, eine Frau (fest, knapp, Klingenträgerin) und ein Mann (weich, tastend, Rissweber); sie fallen einander ins Wort und beenden denselben Satz. Kein Hall, aber ein halber Takt Versatz zwischen beiden.',
+  // Two voices finishing each other's sentence (story package, STORY_BIBLE chapter VI).
+  introDialog: 'dlg_mb_risswandler',
   minStage: 1,
   tags: ['warden', 'pair', 'rift'],
   loot: 'loot_miniboss',
@@ -175,19 +177,8 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
   statusImmune: ['fear', 'confuse', 'freeze', 'poison', 'bleed'],
   xp: 300,
   threat: 25,
-  ai: {
-    archetype: 'boss',
-    params: {
-      // shadowing behaviour
-      shadowDistance: 5, mimicDashDelay: 0.5,
-      // ab_ueber_kreuz
-      crossDamageTakenPct: 0.5, crossReflectPct: 0.5, crossReflectCapPct: 0.08, soloEchoDelay: 1.5, soloEchoDmgPct: 0.5,
-      // counter to 'spiegelresonanz'
-      resonanceWindow: 2, resonanceStagger: 5, resonanceVulnBonus: 0.3, slabRespawn: 20,
-      // arena_hazard_cycle (phase 2 floor panels)
-      cycleInterval: 9, cycleWarn: 2, cycleDuration: 7, cycleSegments: 3,
-    },
-  },
+  // shadowDistance: distance each twin keeps to its bound player; mimicDashDelay: delay before copying the player's dash.
+  ai: { archetype: 'boss', params: { shadowDistance: 5, mimicDashDelay: 0.5 } },
   attacks: [
     {
       id: 'spiegelhieb', name: 'Spiegelhieb', pattern: 'melee_arc', cooldown: 2.4, range: [0, 2.8], windup: 0.5, recover: 0.6,
@@ -218,7 +209,7 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
     },
     {
       id: 'spiegelresonanz', name: 'Spiegelresonanz', pattern: 'ab_mirror_resonance', cooldown: 30, range: [0, 60], windup: 3.0, recover: 1.5,
-      dmg: 2.4, dtype: 'soul', params: { mirror: 0, maxHpCap: 0.6, firstDelay: 6 },
+      dmg: 2.4, dtype: 'soul', params: { mirror: 0, maxHpCap: 0.6, firstDelay: 6, resonanceWindow: 2, resonanceStagger: 5, resonanceVulnBonus: 0.3, slabRespawn: 20, coverDepth: 3 },
       anim: 'channel', weight: 1, telegraph: 'ring', vfx: 'ab_mirror_resonance', audio: 'sfx_ab_spiegelzwilling_resonanz',
     },
     {
@@ -259,6 +250,7 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
       hpBelow: 1,
       attacks: ['spiegelhieb', 'spiegelschuss', 'spiegelschritt', 'scherbenregen', 'kreuzschnitt', 'tauschblick'],
       mechanics: ['ab_ueber_kreuz'],
+      mechanicParams: { ab_ueber_kreuz: UEBER_KREUZ },
       // No own words (story bible): the twins repeat the players' lines in dlg_mb_spiegelzwilling before the fight.
       onEnter: { announce: 'Zwei Umrisse lösen sich aus dem Glas. Sie stehen, wie ihr steht.', duration: 1.5 },
       music: 'music_boss_spiegelzwilling_p1',
@@ -269,6 +261,11 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
       hpBelow: 0.5,
       attacks: ['spiegelhieb', 'spiegelschuss', 'spiegelschritt', 'scherbenregen', 'kreuzschnitt', 'spiegelresonanz', 'splitterfaecher', 'bruchlinie', 'tauschblick', 'splitterspirale', 'dritter_spiegel'],
       mechanics: ['ab_ueber_kreuz', 'arena_hazard_cycle'],
+      mechanicParams: {
+        ab_ueber_kreuz: UEBER_KREUZ,
+        // floor panels of the hall: every `interval` s `count` panels fade for `duration` s after `warn` s
+        arena_hazard_cycle: { interval: 9, warn: 2, duration: 7, count: 3, maxOccupied: 1, maxOffPct: 0.3, slabSafeRadius: 2 },
+      },
       onEnter: {
         announce: 'Der Spiegel reißt. Die Zwillinge heben die Hände – gleichzeitig, wie ihr es tut.',
         effects: [{ op: 'vfx', fx: 'ab_mirror_shatter', at: 'self', scale: 2 }],
@@ -285,6 +282,8 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
   trophy: 'trophy_spiegelzwilling',
   voiceProfile:
     'Keine eigene Stimme: die Stimmen der beiden Spielfiguren, vertauscht und einen Halbton tiefer, mit gläsernem Nachklang. Spricht nur wiederholte Zeilen.',
+  // The twins repeat the players' last lines, swapped (story package, STORY_BIBLE chapter VI).
+  introDialog: 'dlg_mb_spiegelzwilling',
   minStage: 2,
   tags: ['warden', 'mimic', 'crystal'],
   loot: 'loot_miniboss',

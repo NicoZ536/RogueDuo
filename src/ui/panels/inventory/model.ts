@@ -452,3 +452,16 @@ export function suppliesVm(profile: Profile, classId: ClassId | null): SuppliesV
 }
 
 export const CONSUMABLE_KIND_NAMES: Record<ConsumableDef['kind'], string> = { potion: 'Trank', elixir: 'Elixier', scroll: 'Schriftrolle' };
+
+/** Hub building (name + level) that unlocks a feature key or its ladder — for "how do I get this?" hints. */
+export function featureSource(key: string): { building: string; level: number } | null {
+  for (const b of DB.hubBuildings.all()) {
+    for (const l of b.levels) if (l.unlocks.some((u) => u === key || u.startsWith(key + '.'))) return { building: b.name, level: l.level };
+  }
+  return null;
+}
+
+export function elixirHint(): string {
+  const src = featureSource(FEATURE.ALCH_ELIXIRS);
+  return src ? `Elixierplätze schaltet das Gebäude „${src.building}“ in der Zuflucht ab Stufe ${src.level} frei.` : 'Elixierplätze werden in der Zuflucht freigeschaltet.';
+}

@@ -17,6 +17,8 @@ import { randomId } from './util/bytes';
 const ICE_RESTART_GRACE_MS = 5000;
 const FRESH_LINK_INTERVAL_MS = 12000;
 const MIN_OFFER_SPACING_MS = 4000;
+/** How long an expired, still open lobby keeps answering joins with 'expired' before it shuts down by itself. */
+const EXPIRED_LINGER_MS = 5 * 60 * 1000;
 
 export class HostSession extends SessionBase {
   readonly role = 'host' as const;
@@ -35,6 +37,8 @@ export class HostSession extends SessionBase {
   private lastOfferWasRestart = false;
   /** An answer to the newest offer arrived (tells "partner never answered" from "ICE found no route"). */
   private answerSeen = false;
+  /** Wall clock (ms) at which the unused lobby was found expired; 0 = not expired. */
+  private expiredAt = 0;
 
   constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
     super(cfg, deps, 'host', signalingKind, name);
@@ -308,17 +312,29 @@ export class HostSession extends SessionBase {
 
   protected override onTick(): void {
     // An unused lobby does not live forever: once the code expired nobody can join any more, so the host is
-    // told instead of showing a dead QR code indefinitely.
+    // told (link 'failed', error 'expired') instead of showing a dead QR code indefinitely.
     const ticket = this.state.ticket;
-    if (this.phase !== 'lobby' || !this.signaling || !ticket?.expires || Date.now() <= ticket.expires) return;
-    this.log('Die Lobby ist abgelaufen – bitte eine neue erstellen.');
-    if (this.pendingPeer) this.signaling.send({ s: 'reject', peer: this.pendingPeer.peer, reason: 'expired' });
-    this.pendingPeer = null;
-    this.state.error = 'expired';
-    this.state.errorDetail = undefined;
-    this.stopReconnect();
-    this.shutdown('failed');
-    this.emitState();
+    if (this.phase !== 'lobby' || !this.signaling || !ticket?.expires) return;
+    const overdue = Date.now() - ticket.expires;
+    if (overdue <= 0) return;
+    if (this.expiredAt === 0) {
+      this.expiredAt = Date.now();
+      this.log('Die Lobby ist abgelaufen – bitte eine neue erstellen.');
+      if (this.pendingPeer) this.signaling.send({ s: 'reject', peer: this.pendingPeer.peer, reason: 'expired' });
+      this.pendingPeer = null;
+      this.state.pendingJoin = null;
+      this.state.error = 'expired';
+      this.state.errorDetail = undefined;
+      this.state.link = 'failed';
+      this.emitState();
+      return;
+    }
+    // For a while late joiners still get a proper 'expired' answer (onJoin); then the session cleans itself up
+    // in case the UI never closed it.
+    if (Date.now() - this.expiredAt > EXPIRED_LINGER_MS) {
+      this.shutdown('failed');
+      this.emitState();
+    }
   }
 
   protected beginReconnect(): void {

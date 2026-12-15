@@ -30,7 +30,11 @@ function acquire(): Actor[] {
   return a;
 }
 function release(): void {
-  depth--;
+  if (depth > 0) depth--;
+}
+/** Called once per sim step: heals the nesting counter if a script threw between acquire and release. */
+export function resetPrimScratch(): void {
+  depth = 0;
 }
 
 let extraCrit = 0;

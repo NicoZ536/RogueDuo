@@ -12,7 +12,7 @@ Vorgaben: `docs/REGION_BRIEFS.md` §6, `docs/STORY_BIBLE.md` §3.6, §3.8, Kapit
 | `src/data/content/enemies/abgrund/projectiles_zones.ts` | 11 Geschosse, 5 Zonen |
 | `src/data/content/enemies/abgrund/wiring.ts` | Listen aller Skript-ids (Muster, Mechaniken, Arenen, VFX) – der Selbsttest prüft sie gegen die Daten |
 | `src/data/content/world/abgrund/*.ts` | RegionDef + 3 Expeditionen, 6 Gefahren, 20 Props, 8 Segen, 2 Modifikatoren |
-| `tests/unit/data/regions/abgrund.test.ts` | Selbsttest (18 Tests) |
+| `tests/unit/data/regions/abgrund.test.ts` | Selbsttest (21 Tests, prüft auch, dass dieses Dokument jede id und jeden Param nennt) |
 
 Registrierung: `import './abgrund'` in `content/enemies/index.ts` **und** `content/world/index.ts` (macht der Lead).
 
@@ -33,8 +33,12 @@ Die Anforderungen sind durchnummeriert (**E-…** Engine, **A-…** Art), damit 
   (`angle` ist immer der **volle** Öffnungswinkel), `dmg` × Schadenswert des Gegners. Richtung und Zielpunkt werden bei
   `t = 0` festgelegt und nicht nachgeführt, sofern das Muster nichts anderes sagt. Betäubung/Einfrieren des Angreifers
   während des Windups bricht den Angriff ab (Cooldown läuft trotzdem), außer bei Bossen.
-- **E-02 Mechanik-Parameter.** `BossPhaseDef.mechanics` trägt nur ids. Alle Stellgrößen der Mechaniken stehen in
-  `BossDef.ai.params` (Schlüssel siehe Abschnitt c). Mechanik-Skripte lesen sie von dort.
+- **E-02 Mechanik-Parameter.** Alle Stellgrößen einer Mechanik stehen in
+  `BossPhaseDef.mechanicParams[<mechanik-id>]` der Phase, in der sie aktiv ist (Schlüssel siehe Abschnitt c). Ist eine
+  Mechanik in mehreren Phasen aktiv, stehen dort dieselben Werte. `BossDef.ai.params` enthält nur KI-Verhalten (e).
+- **E-12 Neue Vertragsfelder.** `EnemyDef.introDialog` (Dialog unmittelbar vor dem Kampf): `dlg_mb_risswandler`,
+  `dlg_mb_spiegelzwilling`, `dlg_boss_stimme_der_leere_pre`. `EnemyAttackDef.chain`: `kettenwurf` → `aufschlag`
+  (der Folgeangriff startet sofort, mit vollem eigenem Windup und Telegraph, ohne Reichweitenprüfung).
 - **E-03 Angriffsfilter über Params.** Drei numerische Params steuern, **wer** einen Angriff benutzen darf; Muster
   ignorieren sie: `half` (Risswandler: 1 = Klingenhälfte, 2 = Weberhälfte, 0 = beide/ganzes Wesen), `mirror`
   (Spiegelzwilling: 1 = nur wenn der gespiegelte Spieler einen Nahkampf-Grundangriff trägt, 2 = nur bei
@@ -55,6 +59,98 @@ Die Anforderungen sind durchnummeriert (**E-…** Engine, **A-…** Art), damit 
 - **E-10 Beschworene Gegner** erben Stufe und Schwierigkeit des Beschwörers, geben 25 % XP und keinen Gegenstand.
 - **E-11 Unterbrechbare Beschwörung.** `summon` mit `interruptible = 1`: schwerer Treffer (≥ 12 % MaxLP in einem
   Treffer) oder harte Kontrolle während des Windups bricht ab; Cooldown wird halbiert gestartet.
+
+### Angriffsübersicht
+
+Aus den Daten erzeugt (maßgeblich sind die Dateien). Schaden = `dmg` × Schadenswert, bei Strahl/Atem/Band je Tick.
+
+**Reguläre Gegner und Hilfsgegner** – 26 Angriffe.
+
+| Gegner | Angriff | Muster | Reichweite | Windup | Schaden | Freigabe |
+|---|---|---|---|---|---|---|
+| `ab_splitterling` | `stich` | `melee_arc` | 0–1,4 m | 0,45 s | 1 physical | immer |
+| `ab_splitterling` | `splittersprung` | `leap` | 2.5–5 m | 0,5 s | 0,9 physical | immer |
+| `ab_leerenklinge` | `blinzelhieb` | `ab_blink_slash` | 2.5–6,5 m | 0,6 s | 1,2 shadow | immer |
+| `ab_leerenklinge` | `doppelhieb` | `melee_arc` | 0–2,2 m | 0,5 s | 0,8 physical | immer |
+| `ab_leerenklinge` | `leerenschnitt` | `shot` | 4–9 m | 0,7 s | 1 shadow | ab Albtraum |
+| `ab_kristallhueter` | `faustschlag` | `slam` | 0–2,8 m | 0,8 s | 1,3 physical | immer |
+| `ab_kristallhueter` | `splitterstoss` | `thrust` | 2.5–7 m | 0,75 s | 1,1 physical | immer |
+| `ab_kristallhueter` | `schutzfacette` | `shield_allies` | 0–12 m | 0,9 s | – | immer |
+| `ab_echoschuetze` | `echobolzen` | `ab_echo_shot` | 4–14 m | 0,6 s | 1 arcane | immer |
+| `ab_echoschuetze` | `dreifachschuss` | `ab_echo_shot` | 5–13 m | 0,8 s | 0,8 arcane | ab Verdammnis |
+| `ab_echoschuetze` | `bogenhieb` | `melee_arc` | 0–1,8 m | 0,45 s | 0,6 physical | immer |
+| `ab_implosionskeim` | `implosion` | `ab_implosion` | 0–3 m | 1,1 s | 2 arcane | immer |
+| `ab_schwerkraftweber` | `schwerefeld` | `pull` | 3–13 m | 0,9 s | 1,4 arcane | immer |
+| `ab_schwerkraftweber` | `umkehr` | `ring` | 0–5 m | 0,8 s | 0,7 arcane | immer |
+| `ab_schwerkraftweber` | `truemmerwurf` | `burst` | 5–13 m | 0,6 s | 0,55 physical | immer |
+| `ab_spaltrufer` | `riss_oeffnen` | `summon` | 0–22 m | 1,2 s | – | immer |
+| `ab_spaltrufer` | `versetzen` | `ab_rift_step` | 0–4,5 m | 0,5 s | 0,9 shadow | immer |
+| `ab_spaltrufer` | `rissgeschoss` | `shot` | 4–14 m | 0,65 s | 1 shadow | immer |
+| `ab_nachbild` | `spurschlag` | `ab_trail_strike` | 0–30 m | 0,6 s | 1,2 shadow | immer |
+| `ab_nachbild` | `silhouettenstich` | `thrust` | 0–3 m | 0,45 s | 0,9 shadow | immer |
+| `ab_nachbild` | `zwillingsspur` | `ab_trail_strike` | 0–30 m | 0,75 s | 1 shadow | ab Verdammnis |
+| `ab_kettenschlepper` | `kettenschwung` | `melee_arc` | 0–5,5 m | 1 s | 1,3 physical | immer |
+| `ab_kettenschlepper` | `kettenwurf` | `pull` | 5–12 m | 0,8 s | 0,8 physical | immer |
+| `ab_kettenschlepper` | `aufschlag` | `ab_fading_slam` | 0–3,6 m | 0,9 s | 1,5 physical | immer |
+| `ab_kettenschlepper` | `kettenansturm` | `charge` | 6–12 m | 0,9 s | 1,2 physical | immer |
+| `ab_spaltriss` | `splitter_gebaeren` | `summon` | 0–40 m | 0,8 s | – | immer |
+
+**`ab_mb_risswandler`** – 13 Angriffe, Enrage nach 240 s.
+
+| Angriff | Muster | Phasen | Windup | Schaden | Freigabe |
+|---|---|---|---|---|---|
+| `klingenwirbel` | `melee_arc` | I, II | 0,9 s | 1,2 physical | immer |
+| `ausfall` | `charge` | I, II | 0,9 s | 1,3 physical | immer |
+| `rissbolzen` | `burst` | I, II | 0,6 s | 0,7 shadow | immer |
+| `leerenfeld` | `ground_aoe` | I, II | 0,5 s | 1,1 shadow | immer |
+| `risssprung` | `ab_riftfield_jump` | I, II | 0,7 s | 1 shadow | immer |
+| `rissbrut` | `summon` | I | 1 s | – | immer |
+| `klingensturm` | `sweep` | II | 1 s | 1,2 physical | immer |
+| `rissgewitter` | `mortar` | II | 0,8 s | 1 shadow | immer |
+| `bandriss` | `ab_bond_line` | II | 1 s | 0,5 soul | immer |
+| `leerennova` | `ring` | I, II | 0,9 s | 1 shadow | ab Albtraum |
+| `rissfaecher` | `spread` | I, II | 0,7 s | 0,8 shadow | ab Verdammnis |
+| `erinnerung` | `summon` | II | 1,2 s | – | nur NG+ |
+| `ungeloest` | `enrage` | – | 1,5 s | – | Enrage (E-05) |
+
+**`ab_mb_spiegelzwilling`** – 12 Angriffe, Enrage nach 270 s.
+
+| Angriff | Muster | Phasen | Windup | Schaden | Freigabe |
+|---|---|---|---|---|---|
+| `spiegelhieb` | `melee_arc` | I, II | 0,5 s | 1 shadow | immer |
+| `spiegelschuss` | `shot` | I, II | 0,55 s | 0,9 shadow | immer |
+| `spiegelschritt` | `ab_mirror_dash` | I, II | 0,45 s | 0,8 shadow | immer |
+| `scherbenregen` | `mortar` | I, II | 0,7 s | 1 physical | immer |
+| `kreuzschnitt` | `ab_cross_cut` | I, II | 0,9 s | 1,3 shadow | immer |
+| `spiegelresonanz` | `ab_mirror_resonance` | II | 3 s | 2,4 soul | immer |
+| `splitterfaecher` | `spread` | II | 0,6 s | 0,7 physical | immer |
+| `bruchlinie` | `wave` | II | 0,9 s | 1,1 physical | immer |
+| `tauschblick` | `teleport_strike` | I, II | 0,65 s | 1,1 shadow | ab Albtraum |
+| `splitterspirale` | `spiral` | II | 0,9 s | 0,6 physical | ab Verdammnis |
+| `dritter_spiegel` | `summon` | II | 1,2 s | – | nur NG+ |
+| `zerrbild` | `enrage` | – | 1,5 s | – | Enrage (E-05) |
+
+**`boss_stimme_der_leere`** – 17 Angriffe, Enrage nach 480 s.
+
+| Angriff | Muster | Phasen | Windup | Schaden | Freigabe |
+|---|---|---|---|---|---|
+| `silbe` | `burst` | I, II | 0,6 s | 0,55 arcane | immer |
+| `versstrahl` | `beam` | I, II, III | 1,2 s | 0,45 arcane | immer |
+| `klangring` | `ring` | I, II, III | 1 s | 1 arcane | immer |
+| `widerhall` | `ab_widerhall` | I, II, III | 2 s | 0,6 arcane | immer |
+| `zitat_wurzel` | `ab_quote_roots` | II, III | 1,1 s | 1 nature | immer |
+| `zitat_glut` | `ground_aoe` | II, III | 0,6 s | 1,3 fire | immer |
+| `zitat_flut` | `wave` | II, III | 1,3 s | 0,8 physical | immer |
+| `zitat_frost` | `breath` | II, III | 1 s | 0,4 frost | immer |
+| `zitat_sand` | `pull` | II, III | 1 s | 1,4 physical | immer |
+| `schweigen` | `ground_aoe` | III | 0,6 s | 0,6 shadow | immer |
+| `leerensturz` | `ab_leerensturz` | III | 2 s | – | immer |
+| `schwerkraftwechsel` | `ab_gravity_flip` | III | 3 s | – | immer |
+| `schlussvers` | `ab_schlussvers` | I, II, III | 7 s | 3 soul | Schwellen (E-06) |
+| `kanon` | `spiral` | I, II | 0,9 s | 0,5 arcane | ab Albtraum |
+| `zitat_doppel` | `ab_double_quote` | II, III | 1,4 s | 1 arcane | ab Verdammnis |
+| `stimmen_der_spieler` | `ab_player_quotes` | II, III | 1,2 s | 0,6 soul | nur NG+ |
+| `endloser_vers` | `enrage` | – | 1,5 s | – | Enrage (E-05) |
 
 ### a) Eigene Angriffsmuster (`ab_*`)
 
@@ -118,8 +214,8 @@ Voraussetzung: Arena mit ≥ 2 `hz_teleport_field`-Instanzen; sonst Rückfall au
 1. Der Boss gleitet mit dreifachem Tempo (max. 1 s) zum nächsten Teleportfeld; erst bei Ankunft beginnt das Windup.
 2. `t = 0`: Er versinkt binnen `sink` s im Feld (nicht anvisierbar). Ausgangsfeld = das Feld, das dem Ziel am nächsten
    liegt und nicht das Eintrittsfeld ist (Paarbindung gilt für den Boss nicht). Kreis-Telegraph (`radius`) dort.
-3. `t = windup`: Er taucht auf, `dmg` im Kreis, Rückstoß `knockback`. Frühestens alle
-   `ai.params.fieldJumpMinInterval` s. In Phase 2 nutzt jede Hälfte den Angriff für sich.
+3. `t = windup`: Er taucht auf, `dmg` im Kreis, Rückstoß `knockback`. In Phase 2 nutzt jede Hälfte den Angriff für
+   sich (eigener Cooldown).
 
 **E-a8 `ab_bond_line`** – Risswandler `bandriss` (nur Phase 2). Params: `width`, `duration`, `tickInterval`,
 `minLength`.
@@ -144,16 +240,17 @@ Voraussetzung: Arena mit ≥ 2 `hz_teleport_field`-Instanzen; sonst Rückfall au
 2. `t = windup`: Beide dashen mit `speed` m/s. Jede Bahn trifft jeden Spieler höchstens einmal: `dmg`, Status.
 3. Danach kehren beide zu ihrem Spieler zurück (normales Beschatten). Solo: eine Bahn, das Echo wiederholt sie.
 
-**E-a11 `ab_mirror_resonance`** – Spiegelzwilling `spiegelresonanz` (nur Phase 2). Params: `maxHpCap`, `firstDelay`.
+**E-a11 `ab_mirror_resonance`** – Spiegelzwilling `spiegelresonanz` (nur Phase 2). Params: `maxHpCap`, `firstDelay`,
+`resonanceWindow`, `resonanceStagger`, `resonanceVulnBonus`, `slabRespawn`, `coverDepth`.
 1. Erster Einsatz frühestens `firstDelay` s nach Phasenbeginn. `t = 0`: Die Zwillinge teleportieren zu den Arena-Tags
    `twin_a` / `twin_b` und kanalisieren. Ring-Telegraph über die ganze Halle, füllt sich in 3 s (`windup`).
 2. **Konter A – Resonanz:** Lösen beide Spieler während des Windups ihre Seelenakte innerhalb
-   `ai.params.resonanceWindow` s aus, bricht der Angriff ab (VFX `ab_mirror_shatter`). Beide Zwillinge sind
+   `resonanceWindow` s aus, bricht der Angriff ab (VFX `ab_mirror_shatter`). Beide Zwillinge sind
    `resonanceStagger` s betäubt, nehmen +`resonanceVulnBonus` Schaden, und die Über-Kreuz-Regel ist solange aus.
 3. **Konter B – Deckung:** Bei `t = windup` gilt ein Spieler als gedeckt, wenn zwischen ihm und dem Arena-Tag `center`
-   eine `ab_mirror_slab` steht und er höchstens 3 m hinter ihr ist. Gedeckte nehmen keinen Schaden. Jede Platte, die
+   eine `ab_mirror_slab` steht und er höchstens `coverDepth` m hinter ihr ist. Gedeckte nehmen keinen Schaden. Jede Platte, die
    jemanden gedeckt hat, zerspringt (wird optisch zu `ab_mirror_broken`, deckt nicht mehr, reflektiert nicht mehr) und
-   kehrt nach `ai.params.slabRespawn` s zurück.
+   kehrt nach `slabRespawn` s zurück.
 4. Ungedeckte: `dmg` × Schadenswert als Seelenschaden, gedeckelt auf `maxHpCap` × MaxLP des Opfers.
 5. **Solo:** Konter A = eigener Seelenakt, während ein Seelenecho steht. Das Echo setzt der Spieler durch Interaktion
    mit dem `soul_crystal` am Arena-Tag `echo` (hält 20 s; der Kristall existiert nur im Solo-Spiel).
@@ -203,7 +300,7 @@ Voraussetzung: Das Boss-Framework merkt sich den letzten abgeschlossenen **echof
 2. `t = 0`: Sie schwebt zum Arena-Tag `boss`. Beide Resonanzkristalle laden sich (VFX `ab_verse_charge`), ein
    Vers-Balken (7 s) erscheint im Boss-HUD. Währenddessen sendet sie alle `pulseInterval` s einen einzelnen Klangring
    (Geometrie von `klangring`, aber 1 Ring mit `pulseGaps` Lücken, Schaden `pulseDmg` × Schadenswert).
-3. **Erfolg** (Mechanik `ab_zweistimmig`, c5): Der Vers bricht. Sie ist `ai.params.muteDuration` s stumm (keine
+3. **Erfolg** (Mechanik `ab_zweistimmig`, c5): Der Vers bricht. Sie ist `muteDuration` s stumm (keine
    Angriffe, kein Hintergrund-Angriff startet) und nimmt +`muteVulnBonus` Schaden.
 4. **Misserfolg** (`t = windup` = 7 s): `dmg` × Schadenswert als Seelenschaden an allen Spielern, gedeckelt auf
    `maxHpCap` × MaxLP, nicht durch Dash vermeidbar – der Konter ist die Mechanik. Außerdem fallen `failSegments`
@@ -262,7 +359,7 @@ Schaden.
 
 ### c) Bossmechaniken
 
-**E-c1 `ab_zwei_stimmen`** (Risswandler, Phase 1). `ai.params`: `turnInterval`, `turnTime`, `backDamageBonus`.
+**E-c1 `ab_zwei_stimmen`** (Risswandler, Phase 1). `mechanicParams`: `turnInterval`, `turnTime`, `backDamageBonus`.
 - Zustand `activeHalf` (Start: 1 = Klinge). Die Front der aktiven Hälfte zeigt zum Ziel; die andere Front zeigt 180°
   entgegengesetzt. Erlaubt sind Angriffe mit `half ∈ {0, activeHalf}`.
 - Alle `turnInterval` s – oder sofort, wenn 3 s lang kein Angriff der aktiven Hälfte in Reichweite war – dreht sich der
@@ -272,14 +369,15 @@ Schaden.
 - Solo: unverändert (Flanke in den `recover`-Fenstern).
 - Arena-Zustand `ab_riss_ganz`: drei Teleportfeld-Paare aktiv, Platte intakt.
 
-**E-c2 `ab_gemeinsam_loesen`** (Risswandler, Phase 2) mit Phasenskript `ab_teilung`. `ai.params`: `splitHpShare`,
-`splitWindow`, `splitReviveHpPct`, `splitReviveCast`, `splitSoloSharePct`, `splitMinDistance`.
+**E-c2 `ab_gemeinsam_loesen`** (Risswandler, Phase 2) mit Phasenskript `ab_teilung`. `mechanicParams`:
+`splitHpShare`, `splitWindow`, `splitReviveHpPct`, `splitReviveCast`, `splitSoloSharePct`, `splitMinDistance`,
+`weaverRangeMin`, `weaverRangeMax`.
 - `ab_teilung` (während `onEnter.duration`, unverwundbar): Die Boss-Entität wird zur **Klingenhälfte** (Modellvariante
   1). Eine zweite Instanz derselben BossDef entsteht als **Weberhälfte** (Variante 2) am Arena-Tag `half_b`, die
   Klingenhälfte springt zu `half_a` (≥ `splitMinDistance` m Abstand). Jede Hälfte erhält `splitHpShare` × die
   aktuellen Boss-LP als eigene MaxLP. Der Bossbalken zeigt beide Hälften als zwei Segmente.
 - Angriffsfilter: Klinge `half ∈ {0, 1}`, Weber `half ∈ {0, 2}`; Cooldowns je Hälfte. Die Klingenhälfte jagt, die
-  Weberhälfte hält 8–12 m Abstand.
+  Weberhälfte hält `weaverRangeMin`–`weaverRangeMax` m Abstand.
 - **Koop „Gemeinsam lösen“:** Fällt eine Hälfte auf 0 LP, stirbt sie nicht, sondern kniet (nicht anvisierbar,
   Countdown-Ring `splitWindow` s). Fällt die andere innerhalb des Fensters, sterben beide → Bosstod. Sonst richtet
   sich die kniende in `splitReviveCast` s mit `splitReviveHpPct` × ihrer MaxLP wieder auf. Beliebig oft; der Enrage
@@ -290,8 +388,8 @@ Schaden.
 - Arena-Zustand `ab_riss_geteilt`: Das mittlere Teleportfeld-Paar (Glyphe 2) erlischt. Ein 2 m breiter Streifen
   `Cracked` zieht sich durch die Plattenmitte. Die Leerenlaternen flackern.
 
-**E-c3 `ab_ueber_kreuz`** (Spiegelzwilling, beide Phasen). `ai.params`: `shadowDistance`, `crossDamageTakenPct`,
-`crossReflectPct`, `crossReflectCapPct`, `soloEchoDelay`, `soloEchoDmgPct`.
+**E-c3 `ab_ueber_kreuz`** (Spiegelzwilling, beide Phasen). `mechanicParams`: `crossDamageTakenPct`,
+`crossReflectPct`, `crossReflectCapPct`, `soloEchoDelay`, `soloEchoDmgPct`; aus `ai.params`: `shadowDistance`.
 - Koop-Start: zwei Instanzen der BossDef, Z1 an Spieler 1 gebunden, Z2 an Spieler 2 (Modellvariante = Klasse des
   gebundenen Spielers). **Ein gemeinsamer LP-Vorrat** (BossDef.hp einmal skaliert); Phasen hängen am Vorrat.
 - Jeder Zwilling zielt nur auf seinen Spieler und hält `shadowDistance` m Abstand (er spiegelt dessen seitliche
@@ -306,14 +404,15 @@ Schaden.
 - **Solo:** ein Zwilling plus sein **Echo**: Jeder Angriff des Zwillings wird `soloEchoDelay` s später von einer nicht
   anvisierbaren Silhouette am ursprünglichen Ort wiederholt, Schaden × `soloEchoDmgPct`. Kein Rückwurf.
 
-**E-c4 `arena_hazard_cycle`** (wiederverwendet; Spiegelzwilling, Phase 2). `ai.params`: `cycleInterval`, `cycleWarn`,
-`cycleDuration`, `cycleSegments`.
-Alle `cycleInterval` s bekommen `cycleSegments` zufällige Bodenplatten der Arena (ihre `hz_shifting_arena`-Instanzen)
-`cycleWarn` s lang die Kontur und sind dann `cycleDuration` s lang `Pit`. Nie Platten im Umkreis 2 m um eine
-Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der Fläche gleichzeitig.
+**E-c4 `arena_hazard_cycle`** (wiederverwendet; Spiegelzwilling, Phase 2). `mechanicParams`: `interval`, `warn`,
+`duration`, `count`, `maxOccupied`, `maxOffPct`, `slabSafeRadius`.
+Alle `interval` s bekommen `count` zufällige Bodenplatten der Arena (ihre `hz_shifting_arena`-Instanzen) `warn` s lang
+die Kontur und sind dann `duration` s lang `Pit`. Nie Platten im Umkreis `slabSafeRadius` m um eine Spiegelplatte,
+höchstens `maxOccupied` Platte mit Spieler darauf, nie mehr als `maxOffPct` der Plattenfläche gleichzeitig.
 
-**E-c5 `ab_zweistimmig`** (Sereth, alle Phasen; aktiv nur während `schlussvers`). `ai.params`: `crystalWindow`,
-`muteDuration`, `muteVulnBonus`, `soloEchoHold`, `crystalWanderMinDifficulty`, `crystalWanderInterval`.
+**E-c5 `ab_zweistimmig`** (Sereth, alle Phasen; aktiv nur während `schlussvers`). `mechanicParams`:
+`crystalWindow`, `muteDuration`, `muteVulnBonus`, `soloEchoHold`, `crystalWanderMinDifficulty`,
+`crystalWanderInterval`, `ngSoulPerHit`.
 - Zwei `soul_crystal` an den Arena-Tags `crystal_l` / `crystal_r`. Außerhalb des Verses dunkel und inaktiv.
 - Während des Verses sind sie geladen und **treffbar** (jeder Schadenstreffer eines Spielers zählt; keine LP). Je
   Kristall werden Zeitpunkt und Spieler des letzten Treffers gemerkt; der Kristall zeigt dessen Spielerfarbe.
@@ -327,10 +426,10 @@ Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der 
   `crystalWanderInterval` s außerhalb eines Verses – und immer, wenn ihr Segment fallen soll – gleitet jeder Kristall
   in 1,5 s auf ein zufälliges stehendes Außensegment seiner Plattformhälfte; die Tags wandern mit.
 - **NG+:** Kristalltreffer brechen den Vers nicht. Er bricht nur durch eine echte Resonanz (beide Seelenakte binnen
-  2 s). Damit sie bezahlbar ist, gibt jeder Treffer auf einen geladenen Kristall +8 Seelenenergie (1 s interne
+  2 s). Damit sie bezahlbar ist, gibt jeder Treffer auf einen geladenen Kristall +`ngSoulPerHit` Seelenenergie (1 s interne
   Abklingzeit). Solo-NG+: eigener Seelenakt, während ein Seelenecho an einem Kristall steht.
 
-**E-c6 `ab_zitate`** (Sereth, Phase II und III). `ai.params`: `quoteMinGap`, `quoteAnnounceTime`.
+**E-c6 `ab_zitate`** (Sereth, Phase II und III). `mechanicParams`: `quoteMinGap`, `quoteAnnounceTime`.
 - Die fünf Zitat-Angriffe (`params.quote` 1 Urdan, 2 Malgrath, 3 Oswin, 4 Ylvara, 5 Merek) bilden einen Beutel: jedes
   genau einmal in Zufallsfolge, dann neu mischen. Zwischen zwei Zitaten mindestens `quoteMinGap` s.
 - Vor jedem Zitat `quoteAnnounceTime` s lang: Banner mit `EnemyAttackDef.name`, Audio-Stinger, und das Licht aus ihrem
@@ -338,8 +437,8 @@ Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der 
 - Das Phasen-Banner der Phase II nutzt `onEnter.announce`. In Phase III gibt es keine Texte, nur Banner ohne Wort
   (Glyphe des Trägers).
 
-**E-c7 `ab_kanzel_kippt`** (Sereth, Phase III) mit Phasenskript `ab_ketten_reissen`. `ai.params`: `maxFallenPct`,
-`tiltInterval`, `respawnInvuln`.
+**E-c7 `ab_kanzel_kippt`** (Sereth, Phase III) mit Phasenskript `ab_ketten_reissen`. `mechanicParams`:
+`maxFallenPct`, `tiltInterval`, `respawnInvuln`, `minInnerSegments`.
 - `ab_ketten_reissen` (während `onEnter.duration`): Die Ketten an den Tags `chain2` und `chain5` reißen
   (VFX `ab_chain_snap`), die Plattform kippt sichtbar (Kamera-Rollwinkel 3°, kein Einfluss auf die Sim).
 - Die Mechanik führt Buch über die Segmente (stehend/gefallen, Flächenanteil nach Zellen) und erzwingt
@@ -348,7 +447,7 @@ Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der 
 - Sie stellt sicher, dass `schwerkraftwechsel` mindestens alle `tiltInterval` s läuft (der Angriff hat Vorrang vor
   der Gewichtung, sobald sein Cooldown frei ist).
 - Nach dem Enrage (`endloser_vers`, `segmentInterval`): alle 10 s fällt ein weiteres Segment, auch über
-  `maxFallenPct` hinaus, bis nur noch Mittelsegment und vier innere Segmente stehen.
+  `maxFallenPct` hinaus, bis nur noch das Mittelsegment und `minInnerSegments` innere Segmente stehen.
 - Arena-Zustände der Kanzel:
   - `ab_kanzel_vers`: alle 17 Segmente intakt, sechs Ketten straff, Kristalle dunkel.
   - `ab_kanzel_stimmen`: nur Darstellung – die Segmentfugen beginnen magenta zu glimmen, Trümmer steigen, die
@@ -405,7 +504,8 @@ Rücksetzen statt Tod. Bosse und Siegelwächter sind immun (`bossImmune`), flieg
 (`flyingImmune`). Der Kettenschlepper ist erst unter `ai.params.edgePushHpBelow` hinausstoßbar. Darstellung: dünne
 helle Kantenlinie (`edgeGlowWidth` m).
 
-**E-d6 `ab_echo_zone`** → `hz_echo_zone` (Echozone). Kreis, Mittelpunkt an einer `ab_echo_bell`. Jeder Angriff,
+**E-d6 `ab_echo_zone`** → `hz_echo_zone` (Echozone). Kreis (`HazardInst.r` zwischen `radiusMin` und `radiusMax`),
+Mittelpunkt an einer `ab_echo_bell`. Jeder Angriff,
 dessen **Ursprungseinheit beim Auslösen** in der Zone steht – Spielerfähigkeit (Grundangriff, Skill, Ultimate;
 `affectsPlayers`) wie Gegnerangriff –, wird `echoDelay` s später als Echo wiederholt: gleiche Position, Richtung und
 Geometrie wie beim Original, Schaden × `echoDmgPct`, keine Kosten, kein Cooldown, keine Ressourcen-/Seelenenergie-
@@ -463,7 +563,7 @@ weichen unter dem zweiten zurück), `strafe` (1 = seitliches Pendeln zwischen Sc
 | E-e7 | `ab_spaltrufer` (summoner) | Hält sich hinter Verbündeten (`hideBehindAllies`) und in `stayNearRift` m zu seinen Rissen. Höchstens zwei Risse (`cap`). `versetzen` hat Vorrang, sobald ein Spieler < 4,5 m ist. |
 | E-e8 | `ab_spaltriss` (turret, Hilfsgegner) | Unbeweglich, nicht verschiebbar, keine Kollision mit Einheiten. Erster Spawn nach `firstSpawnDelay` s. Stirbt sein Rufer, schließt er sich nach `orphanLifetime` s. Zählt nicht für „Raum geräumt“. |
 | E-e9 | `ab_nachbild` (assassin) | **Modell = Klassen-Rig des jeweils anderen Spielers** in Magenta-Silhouette (`mimicPartner`; Rückfall: generische Doppelgestalt). Zielwahl wie Assassine. Nach jedem Schlag `fadeAfterStrike` s halb durchsichtig und nicht anvisierbar. **Zerreißen:** Treffen es beide Spieler innerhalb `tearWindow` s, erleidet es `tearDamagePct` × MaxLP (stirbt). Solo: zwei **verschiedene** Fähigkeiten desselben Spielers innerhalb des Fensters. Nutzt den Positionsverlauf aus E-a4. |
-| E-e10 | `ab_kettenschlepper` (charger) | Rückstoß gegen ihn × (1 − `knockbackResist`). Über `hz_void_edge` nur unter `edgePushHpBelow` LP stoßbar; endet sein `kettenansturm` dann an einer Kante, taumelt er dort `edgeStagger` s (das Fenster zum Hinausstoßen). Nach `kettenschwung` 2 s offen (`recover`). Kombiniert `kettenwurf` → `aufschlag`, aber mit vollem Windup. |
+| E-e10 | `ab_kettenschlepper` (charger) | Rückstoß gegen ihn × (1 − `knockbackResist`). Über `hz_void_edge` nur unter `edgePushHpBelow` LP stoßbar; endet sein `kettenansturm` dann an einer Kante, taumelt er dort `edgeStagger` s (das Fenster zum Hinausstoßen). Nach `kettenschwung` 2 s offen (`recover`). Kombiniert `kettenwurf` → `aufschlag` über `chain` (E-12), der Aufschlag behält sein volles Windup. |
 | E-e11 | `ab_mb_risswandler` (boss) | Modell mit drei Varianten (ganz / Klingenhälfte / Weberhälfte). Mechaniken c1, c2. Nutzt Teleportfelder nur über `risssprung`. |
 | E-e12 | `ab_mb_spiegelzwilling` (boss) | Zwei Instanzen, gemeinsamer LP-Vorrat, Modell = Klassen-Rig des gebundenen Spielers. Liest die Grundangriffs-Art (`mirror`) und den Dash des Spielers (E-a9). |
 | E-e13 | `boss_stimme_der_leere` (boss) | Schwebt und bleibt innerhalb `hoverRadius` m um das Tag `boss`; läuft nie Spielern nach. Wechselt alle `retargetInterval` s das Hauptziel. Steht für `zitat_frost` zum Ziel gedreht. Nicht verschiebbar, immun gegen Sturz. |
@@ -608,7 +708,8 @@ Umkreisradius 17 m, `Floor`; ringsum `Pit` mit `hz_void_edge`, **kein Geländer,
 - **E-o3 Prop-Tags.** `PropDef.tags?: string[]` fehlt (E-d7); bis dahin `AB_PROP_TRAITS`.
 - **E-o4 Modus je Gefahreninstanz.** `hz_distortion` (langsam/schnell) und `hz_teleport_field` (Paar-Glyphe) nutzen
   `HazardInst.phase` als Träger. Sauberer wäre ein additives `HazardInst.variant`.
-- **E-o5 Mechanik-Params.** `BossPhaseDef.mechanics` kennt keine Parameter; sie liegen in `ai.params` (E-02).
+- **E-o5 Boss-Vorgespräch.** `dlg_boss_stimme_der_leere_pre` ist als `introDialog` gesetzt. Das Story-Paket darf ihn
+  dann nicht zusätzlich als Dialogschritt in `cs_boss_stimme_der_leere_intro` einbetten (sonst läuft er doppelt).
 - **E-o6 Zwei Boss-Instanzen, ein LP-Vorrat** (Spiegelzwilling) und **zwei Hälften mit Summenbalken** (Risswandler)
   setzen voraus, dass das Boss-Framework mehrere Entitäten an einen Bosskampf binden kann.
 - **E-o7 Positionsverlauf der Spieler** (E-a4) und **Aufzeichnung des letzten Bossangriffs** (E-a12) sind neue
@@ -619,8 +720,8 @@ Umkreisradius 17 m, `Floor`; ringsum `Pit` mit `hz_void_edge`, **kein Geländer,
   skalieren, entscheidet die Engine (E-d8 nimmt es an).
 - **E-o10 Nach-Boss-Szene.** `sb_ab_6` spielt in der Arena im Endzustand (E-f10); dafür muss der Raum nach dem
   Bosstod bestehen bleiben (siehe `STORY_BIBLE` §17.3).
-- **E-o11 Wächter-Dialoge.** `dlg_mb_risswandler` / `dlg_mb_spiegelzwilling` laufen vor dem Kampf; `BossDef` hat nur
-  `introCutscene`. Die Wächter tragen deshalb keine `introCutscene` – das Raum-Staging muss den Dialog auslösen.
+- **E-o11 Wächter-Inszenierung.** Die Wächter tragen `introDialog` (`dlg_mb_*`), aber keine `introCutscene`: Die
+  Story-Bibel sieht für den Abgrund keine eigenen Wächter-Zwischensequenzen vor (§16.1 nennt acht je Gebiet).
 - **E-o12 Trophäen der Wächter.** `trophy_risswandler` / `trophy_spiegelzwilling` sind Pflichtfelder der BossDef; die
   Story-Bibel sieht nur für den Hauptboss ein Ausstellungsstück vor (Sereths Stimmgabel, `ach_ab_siegel`).
 - **E-o13 `BossDef.lore`** ist hier ein kurzer Lesetext; die ausführlichen Akten sind die LoreDefs

@@ -141,7 +141,7 @@ export const AB_ECHOSCHUETZE: EnemyDef = {
   name: 'Echoschütze',
   region: 'abgrund',
   category: 'ranged',
-  desc: 'Ein hagerer Wachtposten mit Kristallbogen, der zwei Schatten wirft. Der zweite Schatten schießt eine Sekunde später – auf dieselbe Stelle, an der ihr eben noch standet.',
+  desc: 'Ein hagerer Wachtposten mit Kristallbogen, der zwei Schatten wirft. Er schießt, wie er es auf der Palastmauer gelernt hat – und der zweite Schatten wiederholt jeden Schuss eine Sekunde später.',
   weakness: 'Jeder Bolzen kehrt nach einer Sekunde auf derselben Bahn wieder: nach dem Ausweichen nicht zurück in die Linie treten. Im Nahkampf wehrlos.',
   model: 'ab_echoschuetze',
   scale: 1.05,

@@ -168,6 +168,8 @@ export class World {
   enemiesAlive = 0;
   /** Incremented on room change so cached per-room data can be invalidated. */
   roomSerial = 0;
+  /** Observer for every damage instance (training hall dps meter, tools). Set by scenes; cleared on leave. */
+  damageHook: ((src: Actor | null, tgt: Actor, amount: number, hf: number) => void) | null = null;
 
   private readonly actorById: (Actor | null)[] = new Array(MAX_ENTITY_ID + 1).fill(null);
   private readonly idUsed = new Uint8Array(MAX_ENTITY_ID + 1);

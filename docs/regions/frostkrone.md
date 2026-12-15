@@ -305,7 +305,7 @@ oder einem hohen Prop steht, bleibt unberührt. Fliegende Gegner: `push` × `fly
 
 | id | Gegner | Bedarf |
 |---|---|---|
-| E-K1 | `fk_frostling` (`chaser`) | `stop`, `packSpread` (Mindestabstand zu anderen Frostlingen → umzingeln), `flankChance`. `onDeath` → `fk_delayed_burst`. |
+| E-K1 | `fk_frostling` (`chaser`) | `stop`, `packSpread` (Mindestabstand zu anderen Frostlingen → umzingeln), `flankChance`. `onDeath` → `fk_delayed_burst` (0,6 s Kreis, dann Splitter und kleines Glatteis). |
 | E-K2 | `fk_reifklinge` (`chaser`) | `circle` (Anteil Umkreisen statt Anlaufen). Kein `ice_sure`: rutscht; `charge` nutzt `iceOvershoot` / `iceRecover`. |
 | E-K3 | `fk_gletscherschild` (`guardian`) | Schild: Treffer aus `frontArc` × `frontDamageMul`, frontale Geschosse zerbrechen (`blocksProjectiles`), Drehrate `turnRate`, hält `guardRange` zum geschützten Verbündeten. **Schmelzen:** `shieldMeltHits` Feuertreffer innerhalb `shieldMeltWindow` s → Schild fort (`frontDamageMul` = 1, keine Geschossblockade, Rüstung × `meltedArmorMul`), VFX-Ereignis `fk_shield_melt` mit `ent`. |
 | E-K4 | `fk_zapfenschuetze` (`kiter`) | `min`/`max`, `fleeBelow`, `strafe`, `needsLos` (sucht freie Schussbahn; hohe Props brechen seine Zapfen). |
@@ -382,7 +382,9 @@ oder Ringbänder, `FloorAlt` als eingelegter Siegelring; in 30 % der Räume ein 
 - `event` nach `EventRoomDef.staging`: `frozen_messenger` (ein Gefrorener mit Botentasche, `fk_brazier` aus),
   `brazier_rest` (Schale, ein Gefrorener daneben), `ice_mirror` (hohe Eisfläche als Wand, `Ice`-Boden),
   `frozen_chapel` (Kapelle: `fk_statue_king`, Bänke als `fk_bier_empty`, Summen), `frozen_procession` (wie E-R2, drei
-  `fk_lantern_procession` als Interaktion).
+  `fk_lantern_procession` als Interaktion), `lantern_snow` (kleine Senke im Schnee, 24 × 16, `darkness` 0,3, die
+  goldene Laterne des Laternenkinds in der Mitte – Story-Objekt, kein Gebiets-Prop –, ringsum `fk_snow_drift`; keine
+  Gefahren, keine Schale).
 - `story` nach `StoryBeatDef.staging`: `camp_snow` (`tent`, **zwei** Schlafrollen, erloschenes `campfire`,
   `fk_sled_wreck`), `frozen_procession` (E-R2 ohne Gegner, Bahre in der Mitte), `frozen_chapel`, `ice_gallery`
   (Gang mit `fk_frozen_figure` in Nischen; eine Figur mitten im Griff nach vorn am Tag `joss`), `crypt_ice`
@@ -437,7 +439,7 @@ Reif `#d4e4ee`. **Ein** emissiver Akzent je Figur: Eisblau `#a8d8ff` – nie See
 
 | id | Modell | Archetyp | Brief |
 |---|---|---|---|
-| A-M1 | `fk_frostling` | insectoid | Kniehoch (0,5 m), aus 8–10 scharfkantigen Splittern gefügt, vier Splitterbeine, kein Kopf – nur ein Kernsplitter. Palette `#e8f2f8` / `#9cc4dc`. Emissiv: Kern. Silhouette: stachliger Stern, der krabbelt. Anims: Standard + `leap`; `death` = Auseinanderfallen in Einzelsplitter. |
+| A-M1 | `fk_frostling` | insectoid | Kniehoch (0,5 m), aus 8–10 scharfkantigen Splittern gefügt, vier Splitterbeine, kein Kopf – nur ein Kernsplitter. Palette `#e8f2f8` / `#9cc4dc`. Emissiv: Kern. Silhouette: stachliger Stern, der krabbelt. Anims: Standard + `shoot` (bricht einen Splitter von sich ab und wirft ihn, nur Ewige Finsternis); `death` = Auseinanderfallen in Einzelsplitter. |
 | A-M2 | `fk_reifklinge` | humanoid | Mannshoch, schmal, dunkler Stahlharnisch `#2a3038` mit Reifkanten `#d4e4ee`, offener Helm ohne Gesicht (Schwärze), bereiftes Langschwert. Emissiv: Reif auf der Klinge. Silhouette: lange weiße Klinge an dunklem Körper. Anims: `attack1`, `attack2` (Stich), `dash` (Ausfall, rutscht nach). |
 | A-M3 | `fk_gletscherschild` | heavy | Schmaler Träger hinter einer mannshohen, unregelmäßigen Gletscherscholle (1,8 × 1,1 m, `#9cc4dc`, halbtransparent wirkend durch helle Kanten). Stahl `#3a424d`. Emissiv: Riss in der Scholle. Silhouette: von oben ein breiter heller Balken vor einem dunklen Punkt. Teil `shield` muss ausblendbar sein (Ereignis `fk_shield_melt`). Anims: `block` (Stoß), `attack_heavy` (Ramme), `special1` (Aufstampfen). |
 | A-M4 | `fk_zapfenschuetze` | humanoid | Leichter Harnisch, schwere Armbrust quer vor dem Körper, Rückenköcher mit fünf Zapfen `#e8f2f8`. Emissiv: eingelegter Zapfen. Silhouette: T-Form der Armbrust. Anims: `shoot` (mit sichtbarem Spannen im Windup). |

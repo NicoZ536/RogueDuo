@@ -10,7 +10,7 @@
  */
 import { ANIM_IDS } from '../../data/types';
 import { Btn } from '../api';
-import { clearStatuses } from '../combat/status';
+import { clearStatuses, refreshStats } from '../combat/status';
 import { TE, fireTriggers } from '../combat/triggers';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
@@ -95,7 +95,7 @@ export function revivePlayer(w: World, p: PlayerState, hpPct: number, by: number
   a.alive = true;
   a.downed = false;
   a.targetable = true;
-  a.statsDirty = true;
+  refreshStats(a);
   a.hp = Math.max(1, a.stats[S.maxHp] * hpPct);
   a.invulnT = REVIVE_INVULN;
   a.anim = ANIM_REVIVE;

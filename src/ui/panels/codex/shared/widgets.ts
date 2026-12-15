@@ -156,3 +156,46 @@ export function paragraphs(text: string): HTMLElement[] {
     .filter((p) => p.length > 0)
     .map((p) => h('p', p));
 }
+
+/** Master–detail layout: scrolling list on the left, framed scrolling detail pane on the right. */
+export interface SplitView {
+  el: HTMLElement;
+  list: HTMLDivElement;
+  detail: HTMLDivElement;
+  /** Replace the detail content and scroll it back to the top. */
+  setDetail(...children: Child[]): void;
+}
+
+export function splitView(scope: Scope): SplitView {
+  const list = scrollBox(scope, 'rd-cx-split__list');
+  const detail = scrollBox(scope, 'rd-cx-split__detail');
+  const el = h('div.rd-cx-split', list, h('div.rd-cx-split__pane', detail));
+  return {
+    el,
+    list,
+    detail,
+    setDetail(...children) {
+      detail.replaceChildren();
+      for (const c of children) if (c !== null && c !== undefined && c !== false) detail.append(c as Node | string);
+      detail.scrollTop = 0;
+    },
+  };
+}
+
+/** Selectable list row (48 px): icon, title, optional second line and right-hand content. */
+export function codexRow(o: { id: string; icon: Node; title: string; sub?: string; right?: Child; active?: boolean; dim?: boolean; onClick(): void }): HTMLButtonElement {
+  const el = h(
+    'button.rd-cx-row',
+    { type: 'button', class: [o.active && 'is-active', o.dim && 'is-dim'], data: { row: o.id } },
+    o.icon,
+    h('span.rd-cx-row__text', h('span.rd-cx-row__title', o.title), o.sub ? h('span.rd-cx-row__sub', o.sub) : null),
+    o.right !== undefined && o.right !== null && o.right !== false ? h('span.rd-cx-row__right', o.right) : null,
+  );
+  el.addEventListener('click', o.onClick);
+  return el;
+}
+
+/** Move the `.is-active` marker inside a list without rebuilding it. */
+export function markActiveRow(list: HTMLElement, id: string | null): void {
+  for (const row of Array.from(list.querySelectorAll<HTMLElement>('[data-row]'))) row.classList.toggle('is-active', row.dataset.row === id);
+}

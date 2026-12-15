@@ -17,6 +17,7 @@ import {
   type Snapshot,
 } from './api';
 import { requestCast } from './abilities/cast';
+import { resetPrimScratch } from './abilities/prims';
 import { stepProjectiles } from './abilities/projectiles';
 import { stepSummon } from './abilities/summons';
 import { stepZones } from './abilities/zones';
@@ -28,7 +29,7 @@ import { stepSoul, useSoulAct } from './coop/soul';
 import { stepSynergies } from './coop/synergy';
 import { stepEnemy } from './enemies/ai';
 import { stepBosses } from './enemies/boss';
-import { updateHud } from './hud';
+import { createHud, updateHud } from './hud';
 import { stepPickups } from './interact';
 import { stepPlayer, usePotion } from './players/control';
 import { createPlayer, recompilePlayer, resetPlayerForRun, type PlayerState } from './players/player';
@@ -39,6 +40,7 @@ import { stepTiles } from './world/tiles';
 
 export class GameSimImpl implements GameSim, SceneHost {
   readonly w: World;
+  private readonly emptyHuds: (PlayerHud | undefined)[] = [undefined, undefined];
 
   constructor(opts: GameSimOptions) {
     if (!opts.players || opts.players.length === 0) throw new Error('[sim] createGameSim needs at least one player loadout');
@@ -77,6 +79,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     const dt = SIM_DT;
     w.tick++;
     w.time += dt;
+    resetPrimScratch();
     w.hash.rebuild(w.actors);
     w.nav.update(w);
     w.scene.step(dt);
@@ -188,7 +191,11 @@ export class GameSimImpl implements GameSim, SceneHost {
 
   hud(player: number): PlayerHud {
     const p = this.w.players[player];
-    if (!p) throw new Error(`[sim] hud(${player}): no such player`);
+    if (!p) {
+      // no such player (yet): a stable, empty HUD instead of an exception
+      const i = player === 1 ? 1 : 0;
+      return this.emptyHuds[i] ?? (this.emptyHuds[i] = createHud(player));
+    }
     return updateHud(this.w, p);
   }
 

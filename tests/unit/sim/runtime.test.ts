@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Btn, DB, drain, loadout, mkSim, setInput, stateHash, stepN, stepSec } from './helpers';
+import { Btn, DB, loadout, setInput, stateHash, stepN, stepSec } from './helpers';
 import { Rng } from '../../../src/shared/rng';
 import { STATUS_IDS, statusBit } from '../../../src/shared/ids';
 import { EntFlag, EntKind, SLOT_COUNT, Slot, createSnapshot, type ExpeditionSetup, type SimEvent } from '../../../src/sim/api';

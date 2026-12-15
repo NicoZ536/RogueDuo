@@ -419,3 +419,54 @@ export function elixirInfo(profile: Profile): ElixirInfo {
 export function sameSetup(a: ExpeditionSetup, b: ExpeditionSetup): boolean {
   return a.regionId === b.regionId && a.expeditionId === b.expeditionId && a.difficulty === b.difficulty && a.modifiers.length === b.modifiers.length && a.modifiers.every((m) => b.modifiers.includes(m));
 }
+
+// ── co-op proposal ───────────────────────────────────────────────────────────
+
+export type ProposalMode = 'none' | 'mine' | 'theirs' | 'departing';
+
+export interface ProposalView {
+  mode: ProposalMode;
+  setup: ExpeditionSetup | null;
+  /** Ready flags as [local, partner]. */
+  localReady: boolean;
+  partnerReady: boolean;
+}
+
+/**
+ * What the portal shows about a pending start. `serverProposal` is RunState.proposal (shared), `ownPending` the
+ * setup this device requested and that has not started yet (covers hosts that do not publish proposals, and solo).
+ */
+export function proposalView(o: {
+  serverProposal: { setup: ExpeditionSetup; by: number } | null | undefined;
+  ownPending: ExpeditionSetup | null;
+  localIndex: number;
+  coop: boolean;
+  ready: readonly [boolean, boolean] | null;
+}): ProposalView {
+  const localReady = !!o.ready?.[o.localIndex];
+  const partnerReady = !!o.ready?.[1 - o.localIndex];
+  if (o.serverProposal) {
+    const mine = o.serverProposal.by === o.localIndex;
+    return { mode: mine ? 'mine' : 'theirs', setup: o.serverProposal.setup, localReady: mine ? true : localReady, partnerReady: mine ? partnerReady : true };
+  }
+  if (o.ownPending) return { mode: o.coop ? 'mine' : 'departing', setup: o.ownPending, localReady: true, partnerReady };
+  return { mode: 'none', setup: null, localReady, partnerReady };
+}
+
+/** Next portal level that raises the Seelenfunken count, for the summary hint. */
+export function nextSparkUpgrade(c: CampaignState): { level: number; sparks: number } | null {
+  const def = DB.hubBuildings.find('portal');
+  if (!def) return null;
+  const current = Math.max(BASE_REVIVE_TOKENS, featureLevel(c, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS));
+  const have = c.hubLevels.portal ?? 0;
+  const prefix = FEATURE.PORTAL_SPARKS + '.';
+  for (const l of def.levels.slice().sort((a, b) => a.level - b.level)) {
+    if (l.level <= have) continue;
+    for (const key of l.unlocks) {
+      if (!key.startsWith(prefix)) continue;
+      const n = Number(key.slice(prefix.length));
+      if (Number.isFinite(n) && n > current) return { level: l.level, sparks: n };
+    }
+  }
+  return null;
+}

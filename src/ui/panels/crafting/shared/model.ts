@@ -340,3 +340,9 @@ export function materialViews(profile: Profile, building: CraftBuilding, all = f
     .filter((v) => all || v.count > 0)
     .sort((a, b) => Number(!!a.def.region) - Number(!!b.def.region) || RARITIES.indexOf(a.def.rarity) - RARITIES.indexOf(b.def.rarity) || a.def.name.localeCompare(b.def.name, 'de'));
 }
+
+/** Name of the NPC who runs a building ("Brannok"). */
+export function npcName(building: CraftBuilding): string {
+  const def = DB.hubBuildings.find(building);
+  return DB.npcs.find(def?.npc)?.name ?? def?.name ?? '';
+}

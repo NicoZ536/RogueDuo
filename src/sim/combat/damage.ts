@@ -43,13 +43,6 @@ export const hitOpt = { critBonus: 0, critDmgBonus: 0, armorPen: 0 };
 /** Result details of the most recent dealDamage call. */
 export const lastHit = { crit: false, killed: false, amount: 0, avoided: false };
 
-/** Hook for scenes / tools observing damage (training hall dps meter). */
-export type DamageHook = (w: World, src: Actor | null, tgt: Actor, amount: number, hf: number) => void;
-let damageHook: DamageHook | null = null;
-export function setDamageHook(fn: DamageHook | null): void {
-  damageHook = fn;
-}
-
 const ixStack: InteractionInfo[] = [];
 
 function miss(w: World, a: Actor, reason: 'dodge' | 'immune' | 'block'): void {
@@ -271,7 +264,7 @@ export function dealDamage(
     tgt.animDur = 0.25;
     tgt.animT = 0.25;
   }
-  if (damageHook) damageHook(w, src, tgt, amount, hf);
+  if (w.damageHook) w.damageHook(src, tgt, amount, hf);
 
   // ── source bookkeeping ─────────────────────────────────────────────────────
   if (sp && tgt.team === TEAM_ENEMY) {

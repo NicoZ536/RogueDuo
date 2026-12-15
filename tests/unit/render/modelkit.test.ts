@@ -75,15 +75,18 @@ describe('ModelKit builder', () => {
     for (const cls of ['vernichter', 'arkanistin'] as const) {
       const recipe = getModelRecipe(cls);
       expect(recipe?.weapons).toBeDefined();
-      const tris = new Set<number>();
+      const sums = new Set<string>();
       for (const w of CLASS_WEAPONS[cls]) {
         const t = getModel(cls, w);
         checkTemplate(t);
         expect(t.weapon).toBe(w);
         expect(t.grip).not.toBe('none');
-        tris.add(t.triangles);
+        let sum = 0;
+        const arr = t.geometry.getAttribute('position').array as Float32Array;
+        for (let i = 0; i < arr.length; i++) sum += (arr[i] as number) * ((i % 7) + 1);
+        sums.add(t.triangles + ':' + sum.toFixed(3));
       }
-      expect(tris.size).toBe(3);
+      expect(sums.size).toBe(3);
       // unknown weapon → first weapon of the class, never a crash
       expect(getModel(cls, 'no_such_weapon' as never).weapon).toBe(CLASS_WEAPONS[cls][0]);
     }

@@ -2,12 +2,12 @@
  * Compact SDP container for the serverless QR handshake.
  *
  * A data-channel-only session needs very little from the SDP: ICE credentials, the DTLS fingerprint, the DTLS
- * setup role, the SCTP port and the ICE candidates. Those are packed into a binary record, optionally
- * deflated (only kept when it is actually smaller) and base64url encoded:
+ * setup role, the SCTP port and the ICE candidates. Those are packed into a binary record and base64url
+ * encoded (never compressed, see packSdp):
  *
  *   "RDO1." + base64url(record)   offer        "RDA1." + base64url(record)   answer
  *
- * record: [hdr u8: bit0-3 version=1, bit4 deflated] then (possibly deflated):
+ * record: [hdr u8: bit0-3 version=1, bit4 deflated (accepted when reading, never written)] then:
  *   flags u8 (bit0-1 setup: 0 actpass 1 active 2 passive, bit2 ufrag packed, bit3 pwd packed)
  *   ufrag (len u8 + bytes) · pwd (len u8 + bytes) · fingerprint sha-256 (32 bytes) · sctp port u16 · max msg size u32
  *   candidate count u8, each: head u8 (bit0-1 type, bit2-3 address kind) · address · port u16 · priority u32
@@ -252,6 +252,8 @@ export function buildSdp(e: SdpEssence): string {
   return lines.join('\r\n') + '\r\n';
 }
 
+const MAX_RECORD_BYTES = 8192;
+
 type ByteTransform = { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> };
 
 async function pipe(bytes: Uint8Array, stream: ByteTransform): Promise<Uint8Array> {
@@ -261,9 +263,16 @@ async function pipe(bytes: Uint8Array, stream: ByteTransform): Promise<Uint8Arra
   const written = writer.write(new Uint8Array(toArrayBuffer(bytes))).then(() => writer.close());
   const read = (async (): Promise<Uint8Array> => {
     const chunks: Uint8Array[] = [];
+    let total = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      total += value.length;
+      // a handshake record is a few hundred bytes; anything huge is a decompression bomb
+      if (total > MAX_RECORD_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        throw new Error('handshake data too large');
+      }
       chunks.push(value);
     }
     return concatBytes(...chunks);
@@ -274,30 +283,25 @@ async function pipe(bytes: Uint8Array, stream: ByteTransform): Promise<Uint8Arra
   return out;
 }
 
-async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array | null> {
-  if (typeof CompressionStream !== 'function') return null;
-  try {
-    return await pipe(bytes, new CompressionStream('deflate-raw') as unknown as ByteTransform);
-  } catch {
-    return null;
-  }
-}
-
 async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream !== 'function') throw new Error('DecompressionStream is not available in this browser');
+  if (typeof DecompressionStream !== 'function') throw new Error('Dieser Browser kann komprimierte Verbindungs-Codes nicht lesen.');
   return pipe(bytes, new DecompressionStream('deflate-raw') as unknown as ByteTransform);
 }
 
 const VERSION = 1;
 const PREFIX = { offer: 'RDO1.', answer: 'RDA1.' } as const;
 
-/** Pack a local description into the QR / copy-paste string. */
+/**
+ * Pack a local description into the QR / copy-paste string.
+ *
+ * The record is never compressed: it consists almost entirely of random data (fingerprint, ICE credentials,
+ * mDNS uuids), so deflate gains nothing — but a compressed blob could not be read by a browser without
+ * DecompressionStream (Safari before 16.4), and the two phones need not run the same engine. Reading blobs with
+ * the "deflated" header bit stays supported.
+ */
 export async function packSdp(type: 'offer' | 'answer', sdp: string): Promise<string> {
   const raw = encodeEssence(extractSdp(type, sdp));
-  const deflated = await deflateRaw(raw);
-  const useDeflate = !!deflated && deflated.length < raw.length;
-  const body = useDeflate ? deflated : raw;
-  return PREFIX[type] + bytesToBase64Url(concatBytes(new Uint8Array([VERSION | (useDeflate ? 0x10 : 0)]), body));
+  return PREFIX[type] + bytesToBase64Url(concatBytes(new Uint8Array([VERSION]), raw));
 }
 
 /** Which kind of handshake blob a scanned / pasted text is (null = not one). */

@@ -47,6 +47,9 @@ export class ActionCore {
   private aimSpecs: (AimSpec | null)[] | undefined;
   private interactHold = 0;
   private aimButton: ButtonId | null = null;
+  private overrideActive = false;
+  private overrideX = 0;
+  private overrideY = 0;
 
   constructor(private readonly o: CoreOptions) {
     this.holds = {} as Record<ButtonId, number>;
@@ -171,9 +174,24 @@ export class ActionCore {
     }
   }
 
+  /**
+   * World-space aim direction of a device that aims continuously (mouse cursor, gamepad right stick). Casts that
+   * carry no drag aim use it instead of auto aim. Updated by InputSystem.sample().
+   */
+  setAimOverride(active: boolean, wx: number, wy: number): void {
+    this.overrideActive = active;
+    this.overrideX = wx;
+    this.overrideY = wy;
+  }
+
   private cast(id: ButtonId, ax: number, ay: number, ground: boolean): void {
     const slot = BUTTON_SLOT[id];
     if (slot === undefined) return;
+    if (ax === 0 && ay === 0 && this.overrideActive && id !== 'dash') {
+      ax = this.overrideX;
+      ay = this.overrideY;
+      ground = false;
+    }
     this.o.feedback?.(id === 'ultimate' ? 'ultimate' : 'cast', id);
     if (ax !== 0 || ay !== 0) this.o.emit(ground ? { c: 'cast', slot, ax, ay, ground: true } : { c: 'cast', slot, ax, ay });
     else this.o.emit({ c: 'cast', slot });
@@ -205,6 +223,7 @@ export class ActionCore {
       this.pending[id] = false;
     }
     this.attackLatchUntil = 0;
+    this.overrideActive = false;
     this.clearAim();
   }
 }

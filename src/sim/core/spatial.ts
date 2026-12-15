@@ -13,7 +13,6 @@ export class SpatialHash {
   private head = new Int32Array(1);
   private next = new Int32Array(256);
   private items: Actor[] = [];
-  private count = 0;
 
   resize(w: number, h: number): void {
     this.cols = Math.max(1, Math.ceil(w * INV) + 1);
@@ -21,7 +20,6 @@ export class SpatialHash {
     const n = this.cols * this.rows;
     if (this.head.length < n) this.head = new Int32Array(n);
     this.head.fill(-1);
-    this.count = 0;
   }
 
   /** Rebuild from the given list; only `alive` actors are inserted. */
@@ -47,7 +45,7 @@ export class SpatialHash {
       head[cell] = c;
       c++;
     }
-    this.count = c;
+    items.length = c; // drop stale references
   }
 
   /**

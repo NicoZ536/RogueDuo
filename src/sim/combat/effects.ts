@@ -445,8 +445,12 @@ export function runEffects(
   c.hasOrigin = hasOrigin;
   c.ox = effectOrigin.x;
   c.oy = effectOrigin.y;
-  for (let i = 0; i < ops.length; i++) execOp(c, ops[i], targets);
-  depth--;
-  c.src = null;
-  c.tgt = null;
+  try {
+    for (let i = 0; i < ops.length; i++) execOp(c, ops[i], targets);
+  } finally {
+    // a throwing script must not leave the nesting counter stuck
+    depth--;
+    c.src = null;
+    c.tgt = null;
+  }
 }

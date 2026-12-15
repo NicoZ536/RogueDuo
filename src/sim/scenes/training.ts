@@ -9,7 +9,6 @@
  */
 import { DB } from '../../data/registry';
 import { Tile, type PlayerCommand } from '../api';
-import { setDamageHook } from '../combat/damage';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import type { World } from '../core/world';
 import { spawnEnemy } from '../enemies/spawn';
@@ -64,17 +63,17 @@ export class TrainingScene implements Scene {
     w.run.training = { dps: 0, total: 0, time: 0, ai: true, god: false };
     w.setObjective('Trainingshalle');
     w.touchRun();
-    setDamageHook((_w, src, tgt, amount) => {
-      if (_w !== w || !src || src.ownerPlayer < 0 || tgt.team !== TEAM_ENEMY) return;
+    w.damageHook = (src, tgt, amount) => {
+      if (!src || src.ownerPlayer < 0 || tgt.team !== TEAM_ENEMY) return;
       this.total += amount;
       this.buckets[this.bucketIdx] += amount;
       if (this.firstHit < 0) this.firstHit = w.time;
       this.lastHit = w.time;
-    });
+    };
   }
 
   leave(): void {
-    setDamageHook(null);
+    this.w.damageHook = null;
     this.w.run.training = null;
     this.w.rules.godmode = false;
     for (let i = 0; i < 2; i++) {

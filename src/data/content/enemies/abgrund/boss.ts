@@ -3,10 +3,15 @@
  *
  * Three phases (Der Vers → Stimmen → Das Schweigen). Attack ids follow docs/REGION_BRIEFS.md §6.5.
  * Mandatory co-op mechanic: 'ab_zweistimmig' (two resonance crystals struck by different players within 2 s while
- * 'schlussvers' is cast; solo fallback: Seelenecho). Mechanic tunables live in `ai.params`.
+ * 'schlussvers' is cast; solo fallback: Seelenecho). Mechanic tunables live in `BossPhaseDef.mechanicParams`.
  * Exact rules: docs/regions/abgrund.md → Engine-Anforderungen (a) and (c).
  */
 import type { BossDef } from '../../../types';
+
+/** Co-op duty during 'schlussvers' — identical in all three phases. */
+const ZWEISTIMMIG = { crystalWindow: 2, muteDuration: 6, muteVulnBonus: 0.3, soloEchoHold: 20, crystalWanderMinDifficulty: 2, crystalWanderInterval: 14, ngSoulPerHit: 8 };
+/** Quote rotation of phases II and III. */
+const ZITATE = { quoteMinGap: 7, quoteAnnounceTime: 1 };
 
 export const BOSS_STIMME_DER_LEERE: BossDef = {
   id: 'boss_stimme_der_leere',
@@ -29,18 +34,8 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
   statusImmune: ['stun', 'freeze', 'root', 'fear', 'confuse', 'slow', 'sanded', 'blind', 'silence'],
   xp: 720,
   threat: 60,
-  ai: {
-    archetype: 'boss',
-    params: {
-      hoverRadius: 6, retargetInterval: 6,
-      // ab_zweistimmig (co-op duty during 'schlussvers')
-      crystalWindow: 2, muteDuration: 6, muteVulnBonus: 0.3, soloEchoHold: 20, crystalWanderMinDifficulty: 2, crystalWanderInterval: 14,
-      // ab_zitate (phase II+ quote rotation)
-      quoteMinGap: 7, quoteAnnounceTime: 1,
-      // ab_kanzel_kippt (phase III platform)
-      maxFallenPct: 0.4, tiltInterval: 12, respawnInvuln: 1.5,
-    },
-  },
+  // hoverRadius: stays within this distance of the arena tag 'boss'; retargetInterval: seconds between main-target swaps.
+  ai: { archetype: 'boss', params: { hoverRadius: 6, retargetInterval: 6 } },
   attacks: [
     {
       id: 'silbe', name: 'Silbe', pattern: 'burst', cooldown: 3, range: [0, 40], windup: 0.6, recover: 0.4,
@@ -143,6 +138,7 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
       hpBelow: 1,
       attacks: ['silbe', 'versstrahl', 'klangring', 'widerhall', 'schlussvers', 'kanon'],
       mechanics: ['ab_zweistimmig'],
+      mechanicParams: { ab_zweistimmig: ZWEISTIMMIG },
       onEnter: { announce: 'Ruf: „Wer hört, der hält.“ – Antwort, aus hundert Kehlen: „Wer hält, der schweigt.“', duration: 2 },
       music: 'music_boss_stimme_der_leere_p1',
       arenaState: 'ab_kanzel_vers',
@@ -155,6 +151,7 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
         'schlussvers', 'kanon', 'zitat_doppel', 'stimmen_der_spieler',
       ],
       mechanics: ['ab_zweistimmig', 'ab_zitate'],
+      mechanicParams: { ab_zweistimmig: ZWEISTIMMIG, ab_zitate: ZITATE },
       onEnter: {
         // Borrowed voice (Malgrath's diction, STORY_BIBLE §3.2 / §3.6), answered by the choir.
         announce: 'Mit Malgraths Stimme: „Neuntausendvierhundertdreizehn. Das wärt ihr gewesen, Rekruten.“ – Der Chor: „Wir haben mitgezählt.“',
@@ -173,6 +170,11 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
         'schweigen', 'leerensturz', 'schwerkraftwechsel', 'schlussvers', 'zitat_doppel', 'stimmen_der_spieler',
       ],
       mechanics: ['ab_zweistimmig', 'ab_zitate', 'ab_kanzel_kippt'],
+      mechanicParams: {
+        ab_zweistimmig: ZWEISTIMMIG,
+        ab_zitate: ZITATE,
+        ab_kanzel_kippt: { maxFallenPct: 0.4, tiltInterval: 12, respawnInvuln: 1.5, minInnerSegments: 4 },
+      },
       // Narrative rule: no words in phase III. Chains snap, the platform tilts.
       onEnter: {
         script: 'ab_ketten_reissen',
@@ -187,6 +189,8 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
   ],
   arena: 'arena_stimme_der_leere',
   introCutscene: 'cs_boss_stimme_der_leere_intro',
+  // Verse cue (2–3 lines) plus the NG+ branch; the long conversation is story beat sb_ab_5 before the arena.
+  introDialog: 'dlg_boss_stimme_der_leere_pre',
   deathCutscene: 'cs_boss_stimme_der_leere_death',
   enrageAfter: 480,
   trophy: 'trophy_stimme_der_leere',

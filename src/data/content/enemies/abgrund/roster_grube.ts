@@ -10,7 +10,7 @@ export const AB_SCHWERKRAFTWEBER: EnemyDef = {
   name: 'Schwerkraftweber',
   region: 'abgrund',
   category: 'caster',
-  desc: 'Eine Robe ohne Füße, um die Trümmer kreisen wie um einen Stein im Bach. Sie entscheidet, wo unten ist, und hat es sich seit siebenhundert Jahren nicht mehr gemerkt.',
+  desc: 'Eine Robe ohne Füße, um die Trümmer kreisen wie um einen Stein im Bach. Sie hebt noch immer die Lasten vom Spannen der Ketten – nur weiß sie seit siebenhundert Jahren nicht mehr, wo unten ist.',
   weakness: 'Ihr Schwerefeld zieht zur Mitte, ihre Umkehr stößt zur Kante – und trifft auch ihre eigenen Leute. Schwere Treffer unterbrechen ihre Zauber.',
   model: 'ab_schwerkraftweber',
   scale: 1.1,
@@ -176,7 +176,7 @@ export const AB_KETTENSCHLEPPER: EnemyDef = {
   name: 'Kettenschlepper',
   region: 'abgrund',
   category: 'brute',
-  desc: 'Ein Riese mit Schultern aus Ankerstahl, der ein Stück Kette hinter sich herzieht. Er hat es beim Guss der Sieben getragen und trägt es weiter – niemand hat ihm gesagt, dass die Arbeit getan ist.',
+  desc: 'Ein Riese mit Schultern aus Ankerstahl, der ein Stück Kette hinter sich herzieht. Er hat es beim Spannen der Sieben Ketten getragen und trägt es weiter – niemand hat ihm gesagt, dass die Arbeit getan ist.',
   weakness: 'Langsam; nach dem Kettenschwung zwei Sekunden offen. Unter 30 % Leben kann man ihn über die Leerenkante stoßen. Anfällig für Blitz.',
   model: 'ab_kettenschlepper',
   scale: 1.9,
@@ -202,6 +202,8 @@ export const AB_KETTENSCHLEPPER: EnemyDef = {
       id: 'kettenwurf', name: 'Kettenwurf', pattern: 'pull', cooldown: 9, range: [5, 12], windup: 0.8, recover: 0.6,
       dmg: 0.8, dtype: 'physical', params: { length: 12, width: 1.2, speed: 24, pullTo: 2.5 },
       anim: 'attack2', weight: 2, telegraph: 'line', vfx: 'chain_physical', audio: 'sfx_ab_kettenschlepper_wurf',
+      // Combo: the slam follows at once (with its full 0.9 s windup, so the pulled player can still dash out).
+      chain: 'aufschlag',
     },
     {
       id: 'aufschlag', name: 'Aufschlag', pattern: 'ab_fading_slam', cooldown: 8, range: [0, 3.6], windup: 0.9, recover: 1.1,

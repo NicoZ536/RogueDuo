@@ -1,0 +1,177 @@
+# Balance – Startwerte und Formeln
+
+Verbindliche Ausgangszahlen der Simulation. Strukturen stehen in `docs/GAME_DESIGN.md`; hier stehen die Werte, mit
+denen Sim, Items, Talente und Gegner zusammenpassen. Alle Konstanten sind im Code benannt (Fundstelle jeweils
+angegeben) — bei Änderungen bitte Code und dieses Dokument gemeinsam anpassen.
+
+## 1. Zielwerte (bei gleicher Stufe, Schwierigkeit „Wanderer")
+
+| Ziel | Wert |
+|---|---|
+| Kleiner Gegner (trash) | 1–3 s |
+| Elite | 12–20 s |
+| Siegelwächter | 60–90 s |
+| Hauptboss | 2,5–4 min |
+| Treffer eines normalen Nahkämpfers | 4–7 % der LP des Vernichters, 7–12 % der Arkanistin (nach Rüstung) |
+| Ultimate | etwa alle 45–60 s Kampfzeit |
+| Expedition | 15–30 min |
+
+## 2. Schadensformel (`src/sim/combat/damage.ts`)
+
+```
+Treffer  = Angriffskraft × coeff                      Angriffskraft = Stat weaponDamage
+         × (1 + power + Σ passende dmg_*)             passend: Schadenstyp, melee/ranged/spell/aoe, basic/skill/
+         × Π more                                               ultimate, dot, vsElite, vsBoss, vsStatus
+         × (1,5 + critDamage)        bei Krit
+         × Status-Interaktionen      (z. B. Zersplittern ×1,5, Todesstoß ×1,4, Leitfähig ×1,3)
+         × 100 / (100 + armor)       nur physisch
+         × (1 − Resistenz)           Kappe 75 %
+         × damageTaken               (1 + Σadd/inc) × Π more, Untergrenze 5 %
+```
+
+Kappen: Abklingzeitreduktion 60 %, Ausweichen 50 %, Resistenzen 75 %, Kontrollresistenz 90 %.
+
+## 3. Spieler
+
+### 3.1 Klassenwerte (`src/data/content/classes/*.ts`)
+
+| | Vernichter | Arkanistin |
+|---|---|---|
+| LP Stufe 1 / je Stufe | 220 / +22 | 150 / +15 |
+| Rüstung Stufe 1 / je Stufe | 30 / +2,5 | 12 / +1,2 |
+| Angriffskraft (ohne Waffe) | 12 / +1,2 | 12 / +1,2 |
+| Kritische Trefferchance | 5 % | 7 % |
+| LP-Regeneration | 1,0/s (+0,12) | 0,6/s (+0,08) |
+| Ressource | Wut 0–100, startet leer, +8 je Grundangriffstreffer, +4 bei erlittenem Treffer, −4/s außerhalb des Kampfes | Mana 0–100, startet voll, +7/s, +2 je Grundangriffstreffer, +4 je Kill |
+| Tempo | 6 m/s | 6 m/s |
+| Dash | 5,5 m, 2 Aufladungen, 5 s | Teleport 6 m, 2 Aufladungen, 6 s |
+| Tränke | 3 je Expedition, 35 % LP, 8 s Abklingzeit (Standard, falls der Trank keine Effekte definiert) | wie links |
+
+Stufe 60: Vernichter 1518 LP / 177 Rüstung / 83 Angriffskraft, Arkanistin 1035 LP / 83 Rüstung / 83 Angriffskraft
+(jeweils ohne Ausrüstung und Talente).
+
+### 3.2 Erwartete Waffen und Verstärkungen (Vorgabe für Items/Talente)
+
+Die Gegnerkurve (Abschnitt 4) ist auf folgende Annahmen abgestimmt:
+
+- **Waffe:** implizit `weaponDamage add ≈ 8 + 2,75 × (Itemstufe − 1)` → 8 auf Stufe 1, ≈ 88 auf Stufe 30, ≈ 170 auf
+  Stufe 60. Gesamte Angriffskraft damit 20 / 135 / 253.
+- **Verstärkungsfaktor M(L)** aus Talenten, Affixen, Krit, Sets, Artefakten: `M ≈ 1 + 0,022 × (L − 1)` →
+  ×1,2 auf Stufe 10, ×1,6 auf Stufe 30, ×2,3 auf Stufe 60. Builds dürfen darüber liegen, sollten M aber nicht um
+  mehr als etwa das 1,5-Fache übertreffen.
+- **Lebenspunkte:** Ausrüstung/Talente bringen bis Stufe 60 etwa +80 % LP und deutlich mehr Rüstung/Resistenzen.
+
+### 3.3 Gemessener Grundschaden (Trainingspuppe, 40 s, nur Waffe nach 3.2, keine Talente)
+
+Rotation: Grundangriff gehalten, Fähigkeiten reihum, sobald bereit.
+
+| Stufe | Vernichter (Großschwert) | Arkanistin (Zauberstab) |
+|---|---|---|
+| 1 | 45 SPS | 54 SPS |
+| 10 | 124 | 151 |
+| 20 | 212 | 258 |
+| 30 | 300 | 365 |
+| 45 | 432 | 526 |
+| 60 | 564 | 687 |
+
+Grundangriffe liegen bei ≈ 2,3–2,4 × Angriffskraft pro Sekunde (Großschwert 0,9 / 0,95 / 1,5 in 0,46 s je Hieb;
+Zauberstab 0,7 in 0,30 s; Hammer langsamer und wuchtiger, Doppelaxt schneller mit Blutung; Runenbuch Fläche,
+Magierstab durchschlagend). Der Vernichter trifft dabei meist mehrere Gegner.
+
+### 3.4 Ultimate, Seelenenergie, Wiederbelebung
+
+- **Ultimate-Ladung** (0–100): je direktem Treffer `0,8 × min(3, Schaden / Angriffskraft)`, je erlittenem Schaden
+  `25 × (LP-Verlust / max. LP)`; beides × (1 + `ultCharge`). Kosten 100.
+- **Seelenenergie** (0–100, geteilt): Kill 2 · Elite 8 · Siegelwächter 15 · Boss 30 (solo ×1,5) · Synergie laut
+  `SynergyDef.soulEnergy` (4–8) · Nähe 0,5/s (beide im Kampf, ≤ 8 m) · Seelenkugel 5. Alles × (1 + höchstes
+  `soulGain`). Seelenakte kosten 30–80, Resonanz-Fenster 2 s, der zweite Akt kostet die Hälfte.
+- **Wiederbelebung:** 30 s Ausbluten, Kriechen 25 % Tempo, Kanal 3 s (÷ (1 + `reviveSpeed`)) in 2 m, 2 Seelenfunken
+  je Expedition, Rückkehr mit 40 % LP und 2 s Unverwundbarkeit. Solo: ein „Letzter Funke" (1,5 s) je Run.
+- **Kugeln:** Lebenskugel 15 % LP, Aufsammelradius 1,6 m × (1 + `pickupRadius`).
+
+## 4. Gegner-Skalierung (`src/sim/enemies/scaling.ts`)
+
+`EnemyDef.hp` / `damage` sind Werte auf Gegnerstufe 1.
+
+```
+LP      = hp     × (1 + 0,16 × (L − 1)) × 1,022^(L − 1) × Schwierigkeit.enemyHp  × (2 Spieler: 1,6) × (Elite: 9)
+Schaden = damage × (1 + 0,10 × (L − 1)) × 1,02^(L − 1)  × Schwierigkeit.enemyDmg × (Elite: 1,25)
+Rüstung = armor  × (1 + 0,02 × (L − 1))
+EP      = xp     × (1 + 0,12 × (L − 1)) × Schwierigkeit.xpMul × (Elite: 4)
+L       = Expeditionsstufe + Schwierigkeit.enemyLevelBonus
+```
+
+| Stufe | LP-Faktor | Schadens-Faktor |
+|---|---|---|
+| 1 | 1,0 | 1,0 |
+| 10 | 3,0 | 2,3 |
+| 20 | 6,1 | 4,2 |
+| 30 | 10,6 | 6,9 |
+| 45 | 20,9 | 12,9 |
+| 60 | 37,7 | 22,2 |
+
+Elite-Affixe (`hpMul`, `dmgMul`, `speedMul`) und Expeditions-Modifikatoren (`enemyHpMul` …) multiplizieren
+zusätzlich. Standard-Kontrollresistenz: Boss 60 %, Siegelwächter 40 %, Elite 20 %.
+
+### 4.1 Empfohlene Basiswerte je Kategorie (Stufe 1)
+
+| Kategorie | LP | Schaden je Treffer | Tempo | Rüstung |
+|---|---|---|---|---|
+| swarmer | 30–40 | 6–8 | 4,5–5,5 | 0 |
+| melee | 60–80 | 10–12 | 3,4–4 | 10 |
+| ranged | 45–55 | 8–10 | 3–3,5 | 0 |
+| caster | 50–60 | 12–16 (Fläche, gut angesagt) | 3 | 0 |
+| armored | 100–120 | 12–14 | 2,8–3,2 | 60 |
+| assassin | 55–65 | 14–18 | 5–6 | 0 |
+| brute | 150–200 | 18–24 | 2,6–3 | 20 |
+| summoner / support | 60–70 | 6–8 | 3 | 0 |
+| bomber | 35–45 | 20–26 (Explosion) | 4,5 | 0 |
+| miniboss (Siegelwächter) | 2800–3500 | 16–28 | 3–4 | 20–40 |
+| boss | 8000–10000 | 20–40 | 2,5–4 | 20–50 |
+
+Referenzgegner im Kern: `core_husk` (70 LP, 11 Schaden, Hieb mit 0,5 s Ansage), `core_spitter` (50 LP, 9 Schaden,
+Schuss mit 0,6 s Ansage, Projektil 11 m/s).
+
+### 4.2 Kontrolle der Zielwerte
+
+Rohwerte aus 3.3 gegen `LP 70` (trash), `70 × 9` (Elite) und `8000` (Boss), ein Spieler:
+
+| Stufe | trash roh | Elite roh | Boss roh | mit M(L): trash / Elite / Boss |
+|---|---|---|---|---|
+| 1 | 1,3–1,6 s | 11,6–14,1 s | 2,5–3,0 min | 1,3–1,6 s / 12–14 s / 2,5–3,0 min |
+| 10 | 1,4–1,7 s | 12,4–15,1 s | 2,6–3,2 min | 1,2–1,4 s / 10–13 s / 2,2–2,7 min |
+| 30 | 2,0–2,5 s | 18,3–22,3 s | 3,9–4,7 min | 1,3–1,6 s / 11–14 s / 2,4–2,9 min |
+| 60 | 3,8–4,7 s | 34,6–42,1 s | 7,3–8,9 min | 1,7–2,0 s / 15–18 s / 3,2–3,9 min |
+
+(Spanne: Arkanistin – Vernichter.) Zu zweit steigen die Gegner-LP um 60 %, der Gruppenschaden aber um 100 % plus
+Synergien — Kämpfe sind dann etwa 20–25 % kürzer. Einkommender Schaden: ein `melee`-Treffer (11) kostet den
+Vernichter auf Stufe 1 ≈ 3,8 % (nach Rüstung), auf Stufe 60 ohne Ausrüstung ≈ 5,8 %; die Arkanistin ≈ 6,5 % bzw.
+≈ 12,9 %.
+
+## 5. Status-Richtwerte (`src/data/content/core/statuses.ts`)
+
+| Status | Wirkung |
+|---|---|
+| Brennen | 0,10 × Angriffskraft je 0,5 s und Stapel, 4 s, max. 5 |
+| Gift | 0,09 × Angriffskraft je 1 s und Stapel, 6 s, max. 10 |
+| Blutung | 0,09 × Angriffskraft je 0,5 s und Wunde, 5 s je Wunde, max. 5 |
+| Seelenfäule | 1 % max. LP + 0,04 × Angriffskraft je 1 s, −25 % Heilung je Stapel, max. 3 |
+| Leerenberührt | 0,6 % max. LP je 1 s, −5 % alle Resistenzen je Stapel, max. 5 |
+| Unterkühlung | −8 % Tempo, −6 % Angriffstempo je Stapel; 5. Stapel friert ein |
+| Einfrieren / Betäubung / Verwurzelung / Furcht | 2 s / 1,5 s / 2 s / 2 s; danach 5 / 3 / 2 / 5 s immun |
+| Fluch / Verwundbar / Todesmal | +12 % / +20 % / +8 % erlittener Schaden |
+| Schwäche | −25 % verursachter Schaden |
+| Hast / Macht / Raserei | +25 % Tempo, +20 % Angriffs-/Zaubertempo / +10 % Schaden je Stapel (3) / ×1,25 Schaden, +20 % Angriffstempo, +10 % erlittener Schaden |
+| Bollwerk | −12 % erlittener Schaden und +15 % Rüstung je Stapel (3) |
+| Regeneration | 2,5 % max. LP je 1 s, 6 s |
+| Barriere | blockt 1 direkten Treffer je Stapel (3) |
+| Dornen | 0,6 × Angriffskraft an Nahkampfangreifer |
+
+DoTs von Prozentanteilen wirken bei Bossen nur zu einem Zehntel. Kontrollresistenz verkürzt Kontrolleffekte.
+
+## 6. Synergien und Seelenakte
+
+Synergien verursachen 1,2–3,5 × Angriffskraft Flächenschaden bei 1,5–8 s interner Abklingzeit und geben 4–8
+Seelenenergie; Solo-Reaktionen wirken mit 50–60 %. Seelenakte: Seelenstoß 2,5 × (Resonanz: beide, doppelt,
+1,5 s Betäubung), Synchronschlag 4 × je Spieler, Doppelte Explosion 3 × je Position, Seelenbarriere 30 % LP-Schild,
+Vereinte Macht +30 % Schaden für 10 s, Seelenübertragung 30 % eigene LP für eine Wiederbelebung ohne Funken.

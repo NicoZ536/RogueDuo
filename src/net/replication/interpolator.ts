@@ -5,7 +5,17 @@
  *
  * Time bases: `presentationTime` (seconds, monotonic, whatever clock the game loop uses) and the host's
  * simulation time carried by snapshots. The interpolator estimates offset = simTime − presentationTime from
- * arrivals and renders at  presentationTime + offset − delay.
+ * arrivals; the wanted display time is  presentationTime + offset − delay.
+ *
+ * Client playout clock — the displayed simulation time (`displayedTime`):
+ *   • advances with the frame time and is steered towards the wanted display time by speeding up (at most
+ *     1.5×) or slowing down (down to a standstill). It NEVER runs backwards, except across a room change or a
+ *     restarted simulation.
+ *   • never runs further than `maxExtrapolation` past the newest snapshot: when the stream stalls (Wi-Fi
+ *     hiccup, host hitch, partner in the background) the picture holds instead of the clock running away, and
+ *     resumes without a jump when data flows again.
+ *   • a single late datagram or a burst that was stuck in a buffer does not move the clock estimate; only a
+ *     shift that persists for RE_ANCHOR_AFTER seconds does (the host paused, the route changed).
  *
  * Every entity has its own short sample history, so partial snapshots (a datagram covering only an id range,
  * see snapshotCodec.ts) can be pushed directly: entities outside the range are simply not touched.
@@ -41,10 +51,24 @@ export interface InterpolatorStats {
   extrapolated: number;
   /** Snapshots / datagrams dropped because they were older than what is already applied. */
   droppedStale: number;
+  /** Wanted display time − displayed time in seconds (> 0: catching up, < 0: waiting). */
+  timeError: number;
+  /** How often the playout clock had to jump (long stall, re-anchored host clock, room change). */
+  clockJumps: number;
 }
 
 const RING = 8;
 const TAU = Math.PI * 2;
+/** Client: a clock shift must persist this long (seconds of arrival time) before the estimate is re-anchored. */
+const RE_ANCHOR_AFTER = 0.4;
+/** Client: fraction of the time error removed per second by adjusting the playout speed. */
+const CATCH_UP_RATE = 5;
+/** Client: the playout clock runs at most this much faster than real time while catching up. */
+const MAX_SPEED_UP = 0.5;
+/** Client: further behind than this → jump forward instead of fast-forwarding for seconds. */
+const SNAP_FORWARD = 0.5;
+/** Client: further ahead than this → the host clock really went back (should be handled in push) → jump. */
+const SNAP_BACK = 1.5;
 
 interface Track {
   id: number;
@@ -84,7 +108,7 @@ function defaultNow(): number {
 }
 
 export class SnapshotInterpolator {
-  readonly stats: InterpolatorStats = { delay: 0, interval: 0, jitter: 0, entities: 0, extrapolated: 0, droppedStale: 0 };
+  readonly stats: InterpolatorStats = { delay: 0, interval: 0, jitter: 0, entities: 0, extrapolated: 0, droppedStale: 0, timeError: 0, clockJumps: 0 };
 
   private readonly mode: 'host' | 'client';
   private localPlayer: number;
@@ -117,6 +141,10 @@ export class SnapshotInterpolator {
   private delay = -1;
   private renderTime = 0;
   private resync = true;
+  /** Consecutive snapshots whose arrival did not fit the clock estimate, and when the first of them arrived. */
+  private outliers = 0;
+  private outlierSince = 0;
+  private outlierSign = 0;
   /** presentation clock − wall clock, learnt in sample(). */
   private clockOffset = 0;
   private clockKnown = false;
@@ -171,6 +199,7 @@ export class SnapshotInterpolator {
     this.jitter = 0;
     this.delay = -1;
     this.resync = true;
+    this.outliers = 0;
   }
 
   private clearTracks(): void {
@@ -256,16 +285,38 @@ export class SnapshotInterpolator {
         this.offsetKnown = true;
         this.jitter = 0;
         this.resync = true;
+        this.outliers = 0;
       } else {
         const dev = o - this.offset;
         const limit = Math.max(0.12, 4 * this.interval);
         if (dev > limit || dev < -limit) {
-          // clock jump (pause, tab stall, host hitch): re-anchor instead of drifting for seconds
-          this.offset = o;
-          this.resync = true;
+          if (this.mode === 'host') {
+            // exact arrival times, no network in between: the simulation clock itself jumped (pause, tab stall)
+            this.offset = o;
+            this.resync = true;
+          } else {
+            // Client: one late datagram, or a burst that was stuck in a buffer and arrives at once, says nothing
+            // about the host clock. Only a shift that persists (every snapshot for RE_ANCHOR_AFTER seconds of
+            // arrival time, all on the same side) moves the estimate.
+            const sign = dev > 0 ? 1 : -1;
+            if (this.outliers === 0 || sign !== this.outlierSign) {
+              this.outliers = 1;
+              this.outlierSince = at;
+              this.outlierSign = sign;
+            } else {
+              this.outliers++;
+            }
+            const a = dev < 0 ? -dev : dev;
+            this.jitter += ((a > 0.1 ? 0.1 : a) - this.jitter) * 0.1; // a rough path deserves a larger buffer
+            if (this.outliers >= 4 && at - this.outlierSince >= RE_ANCHOR_AFTER) {
+              this.offset = o;
+              this.outliers = 0;
+            }
+          }
         } else {
+          this.outliers = 0;
           this.jitter += (Math.abs(dev) - this.jitter) * 0.1;
-          this.offset += dev * (this.mode === 'host' ? 0.2 : 0.05);
+          this.offset += dev * (this.mode === 'host' ? 0.2 : 0.1);
         }
       }
     }
@@ -352,8 +403,33 @@ export class SnapshotInterpolator {
     if (this.delay < 0) this.delay = target;
     else this.delay += (target - this.delay) * Math.min(1, frameDt * 2);
 
-    let rt = presentationTime + this.offset - this.delay;
-    if (!this.resync && rt < this.renderTime) rt = this.renderTime; // never run backwards
+    // playout clock
+    const want = presentationTime + this.offset - this.delay;
+    let rt: number;
+    if (this.resync) {
+      rt = want; // first frame, new room, restarted simulation: the only places where time may jump back
+      this.stats.clockJumps++;
+    } else if (this.mode === 'host') {
+      rt = want < this.renderTime ? this.renderTime : want; // never run backwards
+    } else {
+      // steer towards the wanted time by playing a little faster or slower — never backwards
+      const err = want - (this.renderTime + frameDt);
+      if (err > SNAP_FORWARD || err < -SNAP_BACK) {
+        rt = want;
+        this.stats.clockJumps++;
+      } else {
+        let adj = err * (frameDt * CATCH_UP_RATE > 1 ? 1 : frameDt * CATCH_UP_RATE);
+        if (adj < -frameDt) adj = -frameDt;
+        else if (adj > frameDt * MAX_SPEED_UP) adj = frameDt * MAX_SPEED_UP;
+        rt = this.renderTime + frameDt + adj;
+      }
+    }
+    if (this.hasData && !this.resync) {
+      // do not run away from the data: hold shortly after the newest snapshot until the stream continues
+      const horizon = this.newestTime + this.maxExtrap;
+      if (rt > horizon) rt = horizon > this.renderTime ? horizon : this.renderTime;
+    }
+    this.stats.timeError = want - rt;
     this.renderTime = rt;
     this.resync = false;
 
