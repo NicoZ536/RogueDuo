@@ -69,6 +69,7 @@ export class MqttClient {
   private connectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private kickTimer: ReturnType<typeof setTimeout> | null = null;
   private attempts = 0;
   private lastRx = 0;
   /** Number of successful connects (diagnostics). */
@@ -205,9 +206,39 @@ export class MqttClient {
     }
   }
 
+  /**
+   * Check the connection right now. A WebSocket can be dead without any event (the page was frozen in the
+   * background, the phone changed networks): `send` still "works" and the keep-alive would need more than a
+   * minute to notice. A PINGREQ must be answered within `timeoutMs`, otherwise the socket is dropped and
+   * re-opened. While waiting for a retry the back-off is skipped.
+   */
+  kick(timeoutMs = 4000): void {
+    if (this._state === 'down') {
+      if (!this.retryTimer) return;
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+      this.attempts = 0;
+      this.openSocket();
+      return;
+    }
+    const ws = this.ws;
+    if (this._state !== 'up' || !ws || this.kickTimer) return;
+    const sentAt = Date.now();
+    if (!this.sendRaw(encodePingReq())) {
+      this.drop(ws, 'send failed');
+      return;
+    }
+    this.kickTimer = setTimeout(() => {
+      this.kickTimer = null;
+      if (this.ws === ws && this._state === 'up' && this.lastRx < sentAt) this.drop(ws, 'no answer to ping');
+    }, timeoutMs);
+  }
+
   private fail(reason: string): void {
     if (this.connectTimer) clearTimeout(this.connectTimer);
     this.connectTimer = null;
+    if (this.kickTimer) clearTimeout(this.kickTimer);
+    this.kickTimer = null;
     if (this.pingTimer) clearInterval(this.pingTimer);
     this.pingTimer = null;
     for (const p of this.pendingSubs.values()) p.reject(new Error('connection lost'));
@@ -275,7 +306,8 @@ export class MqttClient {
     if (this.connectTimer) clearTimeout(this.connectTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
     if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.connectTimer = this.pingTimer = this.retryTimer = null;
+    if (this.kickTimer) clearTimeout(this.kickTimer);
+    this.connectTimer = this.pingTimer = this.retryTimer = this.kickTimer = null;
     for (const p of this.pendingSubs.values()) p.reject(new Error('closed'));
     this.pendingSubs.clear();
     const ws = this.ws;

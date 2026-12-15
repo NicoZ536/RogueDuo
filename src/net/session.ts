@@ -81,8 +81,23 @@ export abstract class SessionBase implements NetSession {
   private testPongsU = 0;
   private offSignal: Unsubscribe | null = null;
   private offStatus: Unsubscribe | null = null;
+  /** Wall clock of the previous heartbeat tick: a large gap means the page was frozen (background, locked phone). */
+  private lastTickWall = Date.now();
+  /** Counts every inbound frame / datagram of the current session (liveness probes compare it). */
+  private rxCount = 0;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly onVisibility = (): void => this.visibilityChanged();
-  private readonly onOnline = (): void => this.nudgeReconnect();
+  private readonly onOnline = (): void => {
+    if (this.phase === 'closed') return;
+    this.signaling?.nudge?.();
+    this.nudgeReconnect();
+  };
+  private readonly onPageHide = (ev: Event): void => {
+    // The page is being unloaded for good (tab closed, reload, navigation): say goodbye so the partner does not
+    // wait for the reconnect window. `persisted` = the page goes into the back/forward cache and may come back.
+    if ((ev as PageTransitionEvent).persisted) return;
+    this.close('pagehide');
+  };
 
   constructor(
     protected readonly cfg: NetConfig,
@@ -112,6 +127,7 @@ export abstract class SessionBase implements NetSession {
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('online', this.onOnline);
+      window.addEventListener('pagehide', this.onPageHide);
     }
   }
 
@@ -320,12 +336,12 @@ export abstract class SessionBase implements NetSession {
     if (old) old.close();
   }
 
-  protected startIceTimer(onTimeout: () => void): void {
+  protected startIceTimer(onTimeout: () => void, ms = this.deps.tuning.iceTimeoutMs): void {
     this.clearIceTimer();
     this.iceTimer = setTimeout(() => {
       this.iceTimer = null;
       if (this.phase !== 'closed' && !this.linkOpen) onTimeout();
-    }, this.deps.tuning.iceTimeoutMs);
+    }, ms);
   }
 
   protected clearIceTimer(): void {
@@ -349,6 +365,7 @@ export abstract class SessionBase implements NetSession {
   /** Partner handshake finished for a new partner. */
   protected established(): void {
     this.clearHelloTimer();
+    this.clearProbe();
     this.phase = 'up';
     this.linkReady = true;
     this.everConnected = true;
@@ -368,6 +385,7 @@ export abstract class SessionBase implements NetSession {
   protected restored(): void {
     if (this.phase !== 'down') return;
     this.clearHelloTimer();
+    this.clearProbe();
     this.phase = 'up';
     this.linkReady = true;
     this.partnerHidden = false;
@@ -417,7 +435,60 @@ export abstract class SessionBase implements NetSession {
     this.log(`Verbindung unterbrochen (${reason}) – Wiederverbindung läuft …`);
     this.emitState();
     this.emitter.emit('disconnected', { final: false, reason });
+    // signaling is needed now: do not trust a socket that may have died together with the link
+    this.signaling?.nudge?.();
     this.beginReconnect();
+  }
+
+  /**
+   * Give the current link `probeMs` to prove that it is alive (any inbound packet) before declaring it lost.
+   * Used when something only *suggests* a loss: the page was frozen, or the partner asked to resume.
+   * `onDead` runs right before the loss is processed.
+   */
+  protected probeLink(reason: string, onDead?: () => void): void {
+    if (this.phase !== 'up' || this.probeTimer) return;
+    const link = this.link;
+    const mark = this.rxCount;
+    this.sendPings();
+    this.probeTimer = setTimeout(() => {
+      this.probeTimer = null;
+      if (this.phase !== 'up' || this.link !== link || this.rxCount !== mark) return;
+      onDead?.();
+      this.linkLost(reason);
+    }, this.deps.tuning.probeMs);
+  }
+
+  private clearProbe(): void {
+    if (this.probeTimer) clearTimeout(this.probeTimer);
+    this.probeTimer = null;
+  }
+
+  /**
+   * The page runs again after it was frozen (iOS suspends timers and sockets in the background) or it just
+   * became visible. The silence of the frozen time says nothing about the link, so it is not judged; instead the
+   * link is probed right away and signaling is checked, so a dead connection is noticed within `probeMs`
+   * instead of after a full heartbeat timeout.
+   */
+  private resumed(): void {
+    if (this.phase === 'closed') return;
+    const now = monoNow();
+    this.lastTickWall = Date.now();
+    this.monitor.heard(now);
+    // the reconnect window must not have "elapsed" while nothing could run
+    if (this.phase === 'down') this.lossAt = Math.max(this.lossAt, now - this.cfg.reconnectWindowMs / 2);
+    this.signaling?.nudge?.();
+    if (this.phase === 'up') {
+      this.sendControl({ m: 'pause', on: false, reason: 'background' });
+      this.probeLink('keine Antwort nach der Rückkehr in die App');
+    } else if (this.phase === 'down' && this.link && this.linkOpen) {
+      this.sendPings();
+    }
+    this.nudgeReconnect();
+  }
+
+  /** Role specific periodic work (called once per heartbeat while the session is not closed). */
+  protected onTick(): void {
+    // nothing by default
   }
 
   private checkSilence(iceDisconnected: boolean): void {
@@ -429,6 +500,19 @@ export abstract class SessionBase implements NetSession {
 
   private tick(): void {
     if (this.phase === 'closed') return;
+    const wall = Date.now();
+    const gap = wall - this.lastTickWall;
+    this.lastTickWall = wall;
+    if (gap > Math.max(3 * this.cfg.heartbeatMs, 2500) || gap < -1000) {
+      // Timers did not run for a while (page frozen) or the wall clock jumped: never judge that silence here —
+      // 'visibilitychange' is not guaranteed to arrive before this timer fires.
+      this.log(`App war ${Math.round(Math.abs(gap) / 1000)} s angehalten – Verbindung wird geprüft …`);
+      this.resumed();
+      this.emitState();
+      return;
+    }
+    this.onTick();
+    if (this.isClosed()) return;
     const now = monoNow();
     if (this.phase === 'up') {
       this.sendPings();
@@ -478,7 +562,11 @@ export abstract class SessionBase implements NetSession {
   }
 
   private handleReliable(text: string): void {
-    if (this.phase === 'closed') return;
+    if (this.phase === 'closed' || typeof text !== 'string' || text.length === 0) return;
+    this.rxCount++;
+    // Sequenced frames are only consumed once hello/welcome completed on this link: consuming one earlier would
+    // advance the delivery counter without delivering the message (it would be lost for good).
+    if (text.charCodeAt(0) !== 67 /* C */ && !this.linkReady) return;
     const r = this.reliable.receive(text);
     if (!r) {
       this.monitor.heard(monoNow());
@@ -533,6 +621,7 @@ export abstract class SessionBase implements NetSession {
 
   private handleBinary(data: ArrayBuffer): void {
     if (this.phase === 'closed' || data.byteLength < 1) return;
+    this.rxCount++;
     const now = monoNow();
     const view = new DataView(data);
     const tag = view.getUint8(0);
@@ -566,11 +655,7 @@ export abstract class SessionBase implements NetSession {
       return;
     }
     // back in the foreground: timers were frozen, so do not judge the silence of the past
-    this.monitor.heard(monoNow());
-    if (this.phase === 'down') this.lossAt = Math.max(this.lossAt, monoNow() - this.cfg.reconnectWindowMs / 2);
-    this.sendControl({ m: 'pause', on: false, reason: 'background' });
-    this.sendPings();
-    this.nudgeReconnect();
+    this.resumed();
   }
 
   /** Stop everything. `linkState` is the final LobbyState.link. */
@@ -582,11 +667,13 @@ export abstract class SessionBase implements NetSession {
     this.heartbeat = null;
     this.clearIceTimer();
     this.clearHelloTimer();
+    this.clearProbe();
     if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
       document.removeEventListener('visibilitychange', this.onVisibility);
     }
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       window.removeEventListener('online', this.onOnline);
+      window.removeEventListener('pagehide', this.onPageHide);
     }
     this.offSignal?.();
     this.offStatus?.();
@@ -619,7 +706,10 @@ export abstract class SessionBase implements NetSession {
       currentLink: () => this.link,
       exchanged: () => {
         if (this.phase === 'handshake') this.state.link = 'connecting';
-        this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'));
+        // The host has both descriptions now and ICE can run. The joining side still has to wait until a human
+        // scanned its answer code on the host — that takes far longer than an ICE timeout.
+        const ms = this.role === 'client' ? this.deps.tuning.manualAnswerWaitMs : this.deps.tuning.iceTimeoutMs;
+        this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'), ms);
       },
       log: (line) => {
         this.log(line);

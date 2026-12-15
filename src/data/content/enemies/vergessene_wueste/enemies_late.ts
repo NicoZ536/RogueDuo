@@ -89,7 +89,7 @@ export const VW_URNENHUETERIN: EnemyDef = {
   name: 'Urnenhüterin',
   region: 'vergessene_wueste',
   category: 'summoner',
-  desc: 'Eine Hohle des Archivs, die vier Schriftrollen-Urnen auf einer Trage schleppt und sie dort abstellt, wo einmal Regale standen. Sie wiederholt ihren letzten Auftrag: einlagern. Was in den Urnen schlüpft, kümmert sie nicht.',
+  desc: 'Eine Hohle des Archivs, die vier Schriftrollen-Urnen auf einer Trage schleppt und sie dort abstellt, wo einmal Regale standen. Sie wiederholt ihren letzten Auftrag – einlagern –, und was in den Urnen schlüpft, kümmert sie nicht.',
   weakness: 'Zerschlagt die Brut-Urnen zuerst, sonst nimmt der Käferstrom kein Ende. Sie flieht langsam und wehrt sich kaum.',
   model: 'vw_urnenhueterin',
   scale: 1.05,

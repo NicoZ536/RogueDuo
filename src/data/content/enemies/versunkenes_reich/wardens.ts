@@ -9,13 +9,15 @@
  * hit uses `dmg` and the zone ticks use `params.zoneDmg`.
  * An attack with pattern 'enrage' and weight 0 is never picked by the normal selection; the boss framework
  * fires it once when `enrageAfter` elapses.
+ * `introCutscene` (EnemyDef) points to the warden staging cutscenes of the story package; the boss files
+ * (`lore_akte_<warden>`) are LoreDefs of the story package, `lore` here is the short text of the boss record.
  */
 import type { BossDef } from '../../../types';
 
 export const VR_MB_GEZEITENWAECHTER: BossDef = {
   id: 'vr_mb_gezeitenwaechter',
   name: 'Der Gezeitenwächter',
-  title: 'Schleusenmeister der Kronschleusen',
+  title: 'Schleusenmeister der Krone',
   region: 'versunkenes_reich',
   category: 'miniboss',
   desc: 'Ein Stundenwerk aus Sahrem, gebaut, um die Kronschleusen zu stellen. Sein letzter Befehl lautete „Fluten“ – niemand hat ihn je abbestellt.',
@@ -266,7 +268,8 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
   arena: 'arena_gezeitenwaechter',
   enrageAfter: 300,
   trophy: 'trophy_gezeitenwaechter',
-  lore: 'lore_akte_gezeitenwaechter',
+  introCutscene: 'cs_vr_mb_gezeitenwaechter_intro',
+  lore: 'Geliefert aus Sahrem, um Tiefenhall gegen die Frühjahrsflut zu halten; elf Jahre lang lief kein Keller voll. Dann kam unter dem Siegelring des Königs ein einziger Befehl: fluten. Ein Stundenwerk fragt nicht, ob ein Befehl noch Sinn ergibt – nur, ob er widerrufen wurde.',
   voiceProfile: 'Maschinenstimme ohne Alter: tiefes, metallisches Dröhnen durch eine Bronzeglocke, ein einziges Wort („Fluten.“), jede Silbe gleich lang, kein Atem.',
   tags: ['construct', 'stundenwerk'],
   audio: { aggro: 'sfx_vr_gezeitenwaechter_aggro', hit: 'sfx_vr_gezeitenwaechter_hit', death: 'sfx_vr_gezeitenwaechter_death' },
@@ -523,7 +526,8 @@ export const VR_MB_ERTRUNKENE_HOFDAME: BossDef = {
   arena: 'arena_ertrunkene_hofdame',
   enrageAfter: 300,
   trophy: 'trophy_ertrunkene_hofdame',
-  lore: 'lore_akte_ertrunkene_hofdame',
+  introCutscene: 'cs_vr_mb_ertrunkene_hofdame_intro',
+  lore: '„Die Prinzessin empfängt nicht. Sie ruht.“ Irmeline kam als Amme an den Hof und blieb, als niemand mehr eine Amme brauchte. Als das Wasser stieg, ging sie die Treppe hinauf statt hinunter – in ein Kinderzimmer, das seit Monaten leer stand.',
   voiceProfile: 'Frau um 60, weicher Alt, sehr leise, singender Tonfall einer Amme; spricht wie zu einem schlafenden Kind, unter Wasser gedämpft; wird nie laut, auch im Kampf nicht.',
   tags: ['hollow', 'court'],
   audio: { aggro: 'sfx_vr_hofdame_aggro', hit: 'sfx_vr_hofdame_hit', death: 'sfx_vr_hofdame_death' },

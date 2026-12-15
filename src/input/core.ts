@@ -1,0 +1,210 @@
+/**
+ * Device independent action logic: turns button presses / releases from touch, keyboard and gamepad into held
+ * `Btn` flags and reliable `PlayerCommand`s (see types.ts for the split). No DOM in here.
+ */
+import { Btn, Slot, type PlayerCommand, type SlotHud } from '../sim/api';
+import { BUTTON_IDS, type AimSpec, type AimState, type ButtonId, type InputContext } from './types';
+
+/** A press of the attack button is reported as held for at least this long, so a very short tap is never lost. */
+export const ATTACK_LATCH_MS = 100;
+/** Drag distance in px after which a skill press becomes a manual aim. */
+export const AIM_THRESHOLD_PX = 14;
+/** Drag distance in px that means "full range" for ground-targeted abilities. */
+export const AIM_FULL_PX = 78;
+
+export const BUTTON_SLOT: Partial<Record<ButtonId, number>> = {
+  attack: Slot.Basic,
+  skill1: Slot.Skill1,
+  skill2: Slot.Skill2,
+  skill3: Slot.Skill3,
+  dash: Slot.Dash,
+  ultimate: Slot.Ultimate,
+};
+
+export type PressResult = 'fired' | 'held' | 'aiming' | 'ignored';
+
+export interface CoreOptions {
+  emit(cmd: PlayerCommand): void;
+  /** Feedback hook: 'press' on every accepted press, 'denied' when the slot is not usable right now. */
+  feedback?(kind: 'press' | 'denied' | 'cast' | 'ultimate', id: ButtonId): void;
+}
+
+const NO_SLOTS: SlotHud[] = [];
+
+export class ActionCore {
+  /** Settings mirrored by createInput. */
+  manualAim = true;
+  autoAttack = true;
+  enabled = true;
+
+  readonly aim: AimState = { active: false, slot: -1, sx: 0, sy: 0, power: 0, ground: false, range: 0 };
+
+  private readonly holds: Record<ButtonId, number>;
+  /** Buttons whose cast is deferred to the release (manual aim candidates). */
+  private readonly pending: Record<ButtonId, boolean>;
+  private attackLatchUntil = 0;
+  private slots: SlotHud[] = NO_SLOTS;
+  private aimSpecs: (AimSpec | null)[] | undefined;
+  private interactHold = 0;
+  private aimButton: ButtonId | null = null;
+
+  constructor(private readonly o: CoreOptions) {
+    this.holds = {} as Record<ButtonId, number>;
+    this.pending = {} as Record<ButtonId, boolean>;
+    for (const id of BUTTON_IDS) {
+      this.holds[id] = 0;
+      this.pending[id] = false;
+    }
+  }
+
+  setContext(c: InputContext): void {
+    this.slots = c.slots;
+    this.aimSpecs = c.aim;
+    this.interactHold = c.interactHold ?? 0;
+  }
+
+  isHeld(id: ButtonId): boolean {
+    return this.holds[id] > 0;
+  }
+
+  /** Aim description of a button's slot, or null when it always fires on press. */
+  aimSpec(id: ButtonId): AimSpec | null {
+    const slot = BUTTON_SLOT[id];
+    if (slot === undefined || id === 'attack' || id === 'dash') return null;
+    return (this.aimSpecs && this.aimSpecs[slot]) || null;
+  }
+
+  private usable(id: ButtonId): boolean {
+    const slot = BUTTON_SLOT[id];
+    if (slot === undefined) return true;
+    const s = this.slots[slot];
+    return s ? s.usable : true;
+  }
+
+  private empty(id: ButtonId): boolean {
+    const slot = BUTTON_SLOT[id];
+    if (slot === undefined || slot === Slot.Basic || slot === Slot.Dash) return false;
+    const s = this.slots[slot];
+    return s ? s.ability === '' : false;
+  }
+
+  /**
+   * A button went down. `canAim` = the device can drag-aim (touch / mouse on the button): aimable skills then
+   * wait for the release; everything else fires immediately.
+   */
+  press(id: ButtonId, now: number, canAim = false): PressResult {
+    if (!this.enabled || this.empty(id)) return 'ignored';
+    this.holds[id]++;
+    if (this.holds[id] > 1) return 'held';
+    const fb = this.o.feedback;
+    switch (id) {
+      case 'attack':
+        this.attackLatchUntil = now + ATTACK_LATCH_MS;
+        fb?.('press', id);
+        return 'held';
+      case 'interact':
+        fb?.('press', id);
+        if (this.interactHold > 0) return 'held'; // Btn.Interact while held; the sim sees the press edge
+        this.o.emit({ c: 'interact' });
+        return 'fired';
+      case 'potion':
+        fb?.('press', id);
+        this.o.emit({ c: 'potion' });
+        return 'fired';
+      case 'soul':
+        fb?.('press', id);
+        this.o.emit({ c: 'soulAct' });
+        return 'fired';
+      default: {
+        fb?.(this.usable(id) ? 'press' : 'denied', id);
+        if (canAim && this.manualAim && this.aimSpec(id)) {
+          this.pending[id] = true;
+          return 'aiming';
+        }
+        this.cast(id, 0, 0, false);
+        return 'fired';
+      }
+    }
+  }
+
+  /** Update the manual aim of a pending skill press from the drag offset (px, screen space). */
+  drag(id: ButtonId, dx: number, dy: number): void {
+    if (!this.pending[id]) return;
+    const spec = this.aimSpec(id);
+    const len = Math.sqrt(dx * dx + dy * dy);
+    const a = this.aim;
+    if (!spec || len < AIM_THRESHOLD_PX) {
+      if (this.aimButton === id) this.clearAim();
+      return;
+    }
+    this.aimButton = id;
+    a.active = true;
+    a.slot = BUTTON_SLOT[id] as number;
+    a.sx = dx / len;
+    a.sy = dy / len;
+    a.power = Math.min(1, (len - AIM_THRESHOLD_PX) / (AIM_FULL_PX - AIM_THRESHOLD_PX));
+    a.ground = spec.ground;
+    a.range = spec.range;
+  }
+
+  /**
+   * A button went up. `cancelled` (pointercancel, blur) never casts. `wx/wy` is the aim direction already rotated
+   * into world axes by the caller (only read when this button is being aimed).
+   */
+  release(id: ButtonId, cancelled = false, wx = 0, wy = 0): void {
+    if (this.holds[id] <= 0) return;
+    this.holds[id]--;
+    if (this.holds[id] > 0) return;
+    if (this.pending[id]) {
+      this.pending[id] = false;
+      const aimed = this.aimButton === id && this.aim.active;
+      if (!cancelled && this.enabled) {
+        if (aimed) {
+          const a = this.aim;
+          if (a.ground) this.cast(id, wx * a.power * a.range, wy * a.power * a.range, true);
+          else this.cast(id, wx, wy, false);
+        } else {
+          this.cast(id, 0, 0, false);
+        }
+      }
+      if (this.aimButton === id) this.clearAim();
+    }
+  }
+
+  private cast(id: ButtonId, ax: number, ay: number, ground: boolean): void {
+    const slot = BUTTON_SLOT[id];
+    if (slot === undefined) return;
+    this.o.feedback?.(id === 'ultimate' ? 'ultimate' : 'cast', id);
+    if (ax !== 0 || ay !== 0) this.o.emit(ground ? { c: 'cast', slot, ax, ay, ground: true } : { c: 'cast', slot, ax, ay });
+    else this.o.emit({ c: 'cast', slot });
+  }
+
+  private clearAim(): void {
+    const a = this.aim;
+    a.active = false;
+    a.slot = -1;
+    a.sx = 0;
+    a.sy = 0;
+    a.power = 0;
+    this.aimButton = null;
+  }
+
+  /** Held `Btn` flags for PlayerInput.buttons. */
+  buttons(now: number): number {
+    if (!this.enabled) return 0;
+    let b = 0;
+    if (now < this.attackLatchUntil || (this.autoAttack && this.holds.attack > 0)) b |= Btn.Attack;
+    if (this.holds.interact > 0 && this.interactHold > 0) b |= Btn.Interact;
+    return b;
+  }
+
+  /** Drop everything that is held without casting (blur, disable, visibility change). */
+  releaseAll(): void {
+    for (const id of BUTTON_IDS) {
+      this.holds[id] = 0;
+      this.pending[id] = false;
+    }
+    this.attackLatchUntil = 0;
+    this.clearAim();
+  }
+}

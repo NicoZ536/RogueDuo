@@ -686,6 +686,8 @@ export interface EnemyAttackDef {
   /** Only on this difficulty order or above / only in New Game Plus. */
   minDifficulty?: number;
   ngPlus?: boolean;
+  /** Attack id (same enemy) that is started immediately after this one finishes (combo chains). */
+  chain?: string;
 }
 
 export interface EnemyDef {
@@ -723,6 +725,8 @@ export interface EnemyDef {
   audio?: { aggro?: string; hit?: string; death?: string };
   /** Short staging cutscene played when the enemy's room starts (seal wardens). Bosses use BossDef.introCutscene. */
   introCutscene?: string;
+  /** Dialog played right before the fight starts (after the intro cutscene, if any). */
+  introDialog?: string;
 }
 
 export interface BossPhaseDef {
@@ -733,6 +737,8 @@ export interface BossPhaseDef {
   attacks: string[];
   /** Mechanic script ids active in this phase (co-op runes, tethers, arena changes …). */
   mechanics?: string[];
+  /** Numeric parameters per mechanic id (radius, duration, counts …). */
+  mechanicParams?: Record<string, Record<string, number>>;
   /** Run on phase entry (invulnerable transition). */
   onEnter?: { cutscene?: string; announce?: string; effects?: EffectOp[]; script?: string; duration?: number };
   speedMul?: number;

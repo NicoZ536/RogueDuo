@@ -35,7 +35,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
   region: 'vergessene_wueste',
   category: 'miniboss',
   desc: 'Ein Skarabäus, groß wie ein Fuhrwerk, in dessen Panzer Buchrücken stecken wie Splitter. Unter den Flügeldecken leuchtet türkise Schrift: alles, was sie gefressen hat, steht noch in ihr.',
-  weakness: 'Prallt ihr Sturmlauf gegen eine Wand, ist sie kurz benommen – und zermalmt dabei eigene Eisäcke. Der Schriftschwarm auf einem Markierten lässt sich abschlagen oder abbrennen. Feuer schadet dem Papier in ihrem Panzer.',
+  weakness: 'Prallt ihr Sturmlauf gegen eine Wand, ist sie kurz benommen – und zermalmt dabei eigene Eisäcke. Der Schriftschwarm auf einem Markierten lässt sich vom Partner abschlagen oder abbrennen; Feuer schadet auch dem Papier in ihrem Panzer.',
   lore: 'Die Buchkäfer fraßen das Stundenarchiv, und sie fraß am längsten. Was die Schreiber von Sahrem in neunhundert Jahren aufschrieben, liegt in ihrem Leib, ungeordnet und unverdaut. Sie hat mehr gelesen als jeder Mensch und nichts davon verstanden.',
   trophy: 'trophy_skarabaeenmutter',
   voiceProfile: 'Keine Sprache: ein trockenes Blättern wie tausend Seiten zugleich, darunter ein tiefes Zirpen; bei Glyphen klingen einzelne, falsch betonte Silben an.',

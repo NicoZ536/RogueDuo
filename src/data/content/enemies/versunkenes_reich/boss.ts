@@ -461,7 +461,7 @@ export const BOSS_LETZTER_KOENIG: BossDef = {
   deathCutscene: 'cs_boss_letzter_koenig_death',
   enrageAfter: 540,
   trophy: 'trophy_letzter_koenig',
-  lore: 'lore_boss_letzter_koenig',
+  lore: 'Oswin der Vierte, den sie den Gütigen nannten – und er war es. Als das Land riss, öffnete er die Kronschleusen über seiner eigenen Stadt, setzte sich und wartete. Neben dem Thron steht ein kleiner Stuhl; er ist trocken geblieben. Dafür hat er gesorgt.',
   voiceProfile:
     'Mann Ende 50, warmer Bariton, gebildet, getragen-langsam, altes Hofdeutsch ohne Dialekt; unter Wasser leicht gedämpft und hallig; im Tod trocken, nah, brüchig.',
   tags: ['court', 'traeger'],

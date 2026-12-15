@@ -476,6 +476,7 @@ describe('versunkenes_reich: bosses', () => {
 
       expectText(b.title, `${b.id}.title`);
       expectText(b.voiceProfile, `${b.id}.voiceProfile`, 20);
+      expectText(b.lore, `${b.id}.lore`, 80);
       expect(b.arena).toBe(`arena_${b.id.replace(/^boss_|^vr_mb_/, '')}`);
       expect(DOC.includes(`\`${b.arena}\``), `arena ${b.arena} must be specified in the region document`).toBe(true);
       expect(b.trophy).toBe(`trophy_${b.id.replace(/^boss_|^vr_mb_/, '')}`);
@@ -490,7 +491,7 @@ describe('versunkenes_reich: bosses', () => {
       expect(w.phases[1]?.hpBelow).toBe(0.5);
       expect(w.phases.flatMap((p) => p.mechanics ?? []).some((m) => m.startsWith('vr_')), `${w.id}: co-op mechanic`).toBe(true);
       expect(new Set(w.attacks.map((a) => a.pattern)).size).toBeGreaterThanOrEqual(6);
-      expect(w.lore).toBe(`lore_akte_${w.id.replace('vr_mb_', '')}`);
+      expect(w.introCutscene).toBe(`cs_${w.id}_intro`);
     }
   });
 
@@ -530,7 +531,6 @@ describe('versunkenes_reich: bosses', () => {
     expect(k.introCutscene).toBe('cs_boss_letzter_koenig_intro');
     expect(k.deathCutscene).toBe('cs_boss_letzter_koenig_death');
     expect(k.trophy).toBe('trophy_letzter_koenig');
-    expect(k.lore).toBe('lore_boss_letzter_koenig');
     expect(k.arena).toBe('arena_letzter_koenig');
   });
 });

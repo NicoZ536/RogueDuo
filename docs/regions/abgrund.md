@@ -334,7 +334,7 @@ Spiegelplatte, höchstens eine Platte mit Spieler darauf, nie mehr als 30 % der 
 - Die fünf Zitat-Angriffe (`params.quote` 1 Urdan, 2 Malgrath, 3 Oswin, 4 Ylvara, 5 Merek) bilden einen Beutel: jedes
   genau einmal in Zufallsfolge, dann neu mischen. Zwischen zwei Zitaten mindestens `quoteMinGap` s.
 - Vor jedem Zitat `quoteAnnounceTime` s lang: Banner mit `EnemyAttackDef.name`, Audio-Stinger, und das Licht aus ihrem
-  Riss nimmt die Farbe des zitierten Trägers an (Art-Anforderung A-17). Diese Zeit liegt **vor** dem Windup.
+  Riss nimmt die Farbe des zitierten Trägers an (Art-Anforderung A-39). Diese Zeit liegt **vor** dem Windup.
 - Das Phasen-Banner der Phase II nutzt `onEnter.announce`. In Phase III gibt es keine Texte, nur Banner ohne Wort
   (Glyphe des Trägers).
 
@@ -597,3 +597,406 @@ Umkreisradius 17 m, `Floor`; ringsum `Pit` mit `hz_void_edge`, **kein Geländer,
   aus den Angriffen (a14, a15); Stillezonen und Zitat-Flächen sind Zonen.
 - **Zustände je Phase:** `ab_kanzel_vers` → `ab_kanzel_stimmen` → `ab_kanzel_schweigen` (c7). Gefallene Segmente
   bleiben für `sb_ab_6` und `cs_boss_stimme_der_leere_death` gefallen.
+
+### Offene Punkte an Lead und Engine
+
+- **E-o1 Stufenbereich.** `REGION_BRIEFS` §0 nennt 40–50, der Auftrag 42–50. Umgesetzt: `RegionDef.levels = [40, 50]`
+  (empfohlene Charakterstufe), `enemyLevel` der Expeditionen 42 / 46 / 50.
+- **E-o2 Modellvarianten.** Risswandler (ganz/Klinge/Weber), Spiegelzwilling und `ab_nachbild` (Klassen-Rig des
+  Spielers) brauchen eine Variante je Entität. `SnapEntity` hat dafür kein Feld; Vorschlag: additives `variant: u8`.
+  Rückfall ohne Vertragsänderung: generische Doppelgestalt (A-09, A-12), Hälften mit dem ganzen Modell in Skala 0,7.
+- **E-o3 Prop-Tags.** `PropDef.tags?: string[]` fehlt (E-d7); bis dahin `AB_PROP_TRAITS`.
+- **E-o4 Modus je Gefahreninstanz.** `hz_distortion` (langsam/schnell) und `hz_teleport_field` (Paar-Glyphe) nutzen
+  `HazardInst.phase` als Träger. Sauberer wäre ein additives `HazardInst.variant`.
+- **E-o5 Mechanik-Params.** `BossPhaseDef.mechanics` kennt keine Parameter; sie liegen in `ai.params` (E-02).
+- **E-o6 Zwei Boss-Instanzen, ein LP-Vorrat** (Spiegelzwilling) und **zwei Hälften mit Summenbalken** (Risswandler)
+  setzen voraus, dass das Boss-Framework mehrere Entitäten an einen Bosskampf binden kann.
+- **E-o7 Positionsverlauf der Spieler** (E-a4) und **Aufzeichnung des letzten Bossangriffs** (E-a12) sind neue
+  Sim-Zustände; beide müssen deterministisch und im Snapshot unnötig sein (nur Host).
+- **E-o8 Gegnerkopien von Seelenakten** (E-a18) hängen davon ab, ob Seelenakt-Skripte einen gegnerischen Besitzer
+  zulassen. Sonst gilt überall der Rückfall (Ringwelle).
+- **E-o9 Prop-Lebenspunkte.** `destructible.hp` (40/50/60) ist als Basiswert gedacht; ob Props mit der Raumstufe
+  skalieren, entscheidet die Engine (E-d8 nimmt es an).
+- **E-o10 Nach-Boss-Szene.** `sb_ab_6` spielt in der Arena im Endzustand (E-f10); dafür muss der Raum nach dem
+  Bosstod bestehen bleiben (siehe `STORY_BIBLE` §17.3).
+- **E-o11 Wächter-Dialoge.** `dlg_mb_risswandler` / `dlg_mb_spiegelzwilling` laufen vor dem Kampf; `BossDef` hat nur
+  `introCutscene`. Die Wächter tragen deshalb keine `introCutscene` – das Raum-Staging muss den Dialog auslösen.
+- **E-o12 Trophäen der Wächter.** `trophy_risswandler` / `trophy_spiegelzwilling` sind Pflichtfelder der BossDef; die
+  Story-Bibel sieht nur für den Hauptboss ein Ausstellungsstück vor (Sereths Stimmgabel, `ach_ab_siegel`).
+- **E-o13 `BossDef.lore`** ist hier ein kurzer Lesetext; die ausführlichen Akten sind die LoreDefs
+  `lore_akte_risswandler`, `lore_akte_spiegelzwilling`, `lore_boss_stimme_der_leere` des Story-Pakets.
+
+---
+
+## Art-Anforderungen
+
+**Materialsprache des Gebiets** (für alle Modelle und Props verbindlich):
+
+| Material | Basis | Hell / Facette | Dunkel / Fuge |
+|---|---|---|---|
+| Schwarzer Kristall | `#120d1a` | `#2a2038` (Facette), `#4a3a5e` (Kantenlicht) | `#08060c` |
+| Geborstener Palaststein | `#6e6878` | `#8f8898` | `#3c3744` |
+| Ketten-/Ankerstahl | `#3a3d46` | `#5a5f6e` | `#24262d`, Rostspur `#4a3a36` |
+| Ausgeblichenes Hofgewand (Hohle) | `#2b2433` | `#4b4356` | `#17131c` |
+| **Emissiv (einziger Akzent je Figur)** | Magenta `#c04fd0` | Kern heller `#e58af0` | – |
+
+Koronagold `#d9b36a` gehört dem Licht von unten und Sereths Orgel, Seelencyan `#6fe3e1` nur den Resonanzkristallen und
+dem Seelenecho. Alle Figuren: facettierte Low-Poly-Formen, raue Flächen, Vertexfarben, ein SkinnedMesh.
+
+### Modelle (ModelRecipe je id)
+
+**A-01 `ab_splitterling`** – Archetyp `insectoid`. Länge 0,9 m, flach, sechs spitze Splitterbeine aus je zwei
+Segmenten, Körper = eine längliche Scherbe mit Bruchkante oben. Palette: Kristall `#120d1a` / `#2a2038`, Beinspitzen
+`#4a3a5e`. Emissiv: Magenta-Kern, der durch einen Längsriss im Rücken scheint. Silhouette: ein nach hinten
+hochstehender Scherbendorn (von oben wie ein Pfeil). Generation 1 = dasselbe Rezept, Skala 0,65, Kern heller.
+Sonder-Anims: `leap` (Beine falten sich, Körper schnellt), `death` (zerspringt in zwei Hälften, die als Generation 1
+weiterlaufen – Übergang ohne Loch), `spawn` (Hälfte richtet sich auf).
+
+**A-02 `ab_leerenklinge`** – `humanoid`, 1,9 m, Ritterproportion mit breitem Schulterstück links. Rüstung der Kronwache
+aus Palaststein-Grau `#6e6878`, deren Kanten zu Kristall `#2a2038` auswachsen; **innen leer**: Visier, Halsöffnung und
+Armgelenke zeigen nur Schwarz `#08060c`. Klinge „aus Nichts“: schwarzer Kern mit dünner Magenta-Kontur (emissiv, einziger
+Akzent). Silhouette: überlange gerade Klinge und der leere Helm mit hohem Kamm. Sonder-Anims: `special1`
+(Blinzelschritt: zerfällt in Splitter, setzt sich versetzt neu zusammen, Arm schon ausgeholt), `attack2`
+(Doppelhieb, zwei klar getrennte Schwünge), `attack_heavy` (weiter Bogen für den Leerenschnitt).
+
+**A-03 `ab_kristallhueter`** – `construct`, 2,6 m, sehr breit (Schulterbreite 2 m), kurze Beine, Arme bis zum Boden.
+Körper aus 12–16 großen Facetten `#120d1a` / `#2a2038`. **Vorderseite: eine einzige glatte Spiegelfläche** (heller,
+`#4a3a5e` mit Magenta-Saum, schwach emissiv) von Brust bis Stirn; Rücken zerklüftet mit offenliegendem Magenta-Kern
+(emissiv) – die Schwachseite ist von oben lesbar. Silhouette: Trapez mit Spiegelbrust. Sonder-Anims: `attack_heavy`
+(beide Fäuste), `attack1` (ein Arm stößt in den Boden, Splitterlinie), `cast1` (Spiegel blitzt, Facettenschilde lösen
+sich), `block` (kurzes Aufleuchten beim Zurückwerfen).
+
+**A-04 `ab_echoschuetze`** – `humanoid`, 2,0 m, hager, lange Glieder, vornübergebeugt. Hofgewand `#2b2433`, Kapuze,
+Kristallbogen `#2a2038` mit Magenta-Sehne (emissiv). **Zwei Schatten**: ein zweiter, um 0,4 m versetzter, halb
+durchsichtiger Umriss (gleiches Mesh, 35 % Alpha, Magenta-Kante), der jede Bewegung 1 s später nachmacht.
+Silhouette: der hohe Bogen und der Doppelumriss. Sonder-Anims: `shoot` (lange Zugphase, klarer Lösemoment), Echo-Pose
+für den zweiten Schatten (gleicher Clip, zeitversetzt), `attack1` (Bogen als Stock).
+
+**A-05 `ab_implosionskeim`** – `floater`, Durchmesser 0,8 m, schwebt 1,2 m hoch. Spindelförmiger Kristallsamen aus
+acht Lamellen `#120d1a`, die sich beim Pulsieren öffnen; innen Magenta-Kern (emissiv). Silhouette: Spindel mit
+Lamellenkranz. Puls: Skalierung der Lamellen ±8 %, Frequenz steigt mit der Nähe zum Ziel (1 Hz fern → 4 Hz in
+Zündweite). Sonder-Anims: `special1` (Lamellen klappen nach innen, Kern zieht sich zusammen, dann weißes Aufblitzen),
+`death` früh = leises Zerbröseln (kein Knall).
+
+**A-06 `ab_schwerkraftweber`** – `floater`, 2,2 m, schwebend. Lange Robe `#2b2433` **ohne Füße**, der Saum löst sich
+in Fäden auf; Kapuze leer; zwei schlanke Kristallhände. Drei geneigte Ringe aus Trümmerbrocken (Palaststein
+`#6e6878`, je 6–8 Brocken) kreisen in verschiedenen Höhen um die Figur. Emissiv: Magenta-Linie in den Handflächen
+und als dünner Faden zwischen den Ringen. Silhouette: die drei Trümmerringe (von oben konzentrische Kreise).
+Sonder-Anims: `cast_ground` (Hände nach unten, Ringe ziehen sich zusammen), `cast2` (Arme auseinander, Ringe
+schnellen nach außen – Umkehr), `cast1` (ein Ring gibt drei Brocken ab), `stunned` (Ringe fallen zu Boden).
+
+**A-07 `ab_spaltrufer`** – `humanoid`, 1,8 m, stark gekrümmter Rücken, überlange Arme mit je drei Fingern. Gewand
+`#2b2433`, über dem Rücken ein Buckel aus Kristall `#2a2038`. Emissiv: Magenta in den Handflächen und als Naht entlang
+der Wirbelsäule. Silhouette: Buckel + weit nach vorn gestreckte Hände. Sonder-Anims: `summon` (beide Hände greifen
+in die Luft und reißen sie wie einen Vorhang auseinander – 1,2 s, gut lesbar, unterbrechbar), `special1` (fällt
+rückwärts in einen Riss und tritt woanders heraus), `cast1`.
+
+**A-08 `ab_spaltriss`** (Hilfsgegner) – `blob`-Rückfall genügt nicht; eigenes Rezept: senkrechte, 2,2 m hohe
+Linsenform aus zwei dünnen Kristalllippen `#2a2038`, dazwischen eine Magenta-Fläche (emissiv, pulsierend, Tiefe über
+Fresnel). Kein Körper, keine Fortbewegung. Silhouette: stehende Mandel. Anims: `spawn` (Naht geht auf), `special1`
+(weitet sich, zwei Splitterlinge fallen heraus), `hit` (flackert), `death` (schließt sich wie ein Reißverschluss).
+
+**A-09 `ab_nachbild`** – **Klassen-Rig des jeweils anderen Spielers** (Rezept und Clips der Klasse), Material ersetzt
+durch eine flache Magenta-Silhouette: Körper `#c04fd0` mit 55 % Alpha, innen dunkler `#3a1840`, heller Rand
+`#e58af0` (emissiv), keine Details außer dem Umriss von Waffe und Kopfform. Zieht einen 0,5-s-Nachzieheffekt hinter
+sich her. Rückfall, wenn das nicht geht: `humanoid`, generische Doppelgestalt mit zwei Köpfen im Umriss. Sonder-Anims:
+`special1`/`special2` (steht bereits in Schlagpose da, wo es erscheint – kein Anlauf), `death` = zerreißt in zwei
+Hälften nach links und rechts (VFX `ab_tear`).
+
+**A-10 `ab_kettenschlepper`** – `heavy`, 3,4 m, Schultern breiter als hoch (Ankerstahl `#3a3d46`, zwei halbe
+Ankerflunken als Schulterstücke), kleiner Kopf zwischen den Schultern, Leib aus Palaststein-Brocken `#6e6878`.
+Zieht ein Kettenstück aus fünf Gliedern (je 0,8 m, `#5a5f6e`) hinter sich her, um den rechten Arm gewickelt. Emissiv:
+Magenta glüht in den Kettengliedern, heller beim Ausholen. Silhouette: Ankerschultern + nachschleifende Kette.
+Sonder-Anims: `spin` (Kette im 200°-Bogen, 1 s Ausholen), `attack2` (Kettenwurf geradeaus, Kette streckt sich auf
+12 m), `attack_heavy` (beide Fäuste + Kette auf den Boden), `special1` (Ansturm, Kette schleift Funken), `stunned`
+(taumelt an der Kante, rudert mit den Armen – das Signal zum Stoßen).
+
+**A-11 `ab_mb_risswandler`** – eigener Aufbau auf `floater`-Basis, 4,2 m, **drei Varianten in einem Rezept**:
+- *Variante 0 (ganz):* zwei Oberkörper Rücken an Rücken verwachsen. Vorn die **Klingenträgerin** (schmal,
+  Schulterpanzer aus Palaststein, zwei lange Klingen aus Kristall), hinten der **Rissweber** (weite Ärmel, Hände
+  offen, darin Magenta). Unterhalb der Hüften kein Leib: ein senkrechter Riss (Magenta, emissiv) als „Stiel“, 1,5 m.
+  Zwischen den Schulterblättern, gut von oben sichtbar: **zwei ineinander verschmolzene Bundringe** (hellster
+  emissiver Punkt, Koronagold-Rand erlaubt als einzige Ausnahme, weil Erzähldetail).
+- *Variante 1 (Klingenhälfte)* und *Variante 2 (Weberhälfte):* je ein Oberkörper mit halbem Ring im Rücken, aus dem
+  ein Magenta-Faden zur anderen Hälfte zeigt.
+- Palette: Hofgewand `#2b2433`, Stein `#6e6878`, Kristall `#2a2038`. Silhouette: Doppelgestalt mit vier Armen.
+- Sonder-Anims: `spin` (Klingenwirbel), `attack_heavy` (Ausfall), `cast1`/`cast2`/`cast_ground` (Weber), `burrow`
+  (versinkt im Teleportfeld / taucht auf), `summon`, `channel` (Band zwischen den Hälften, Arme zueinander gestreckt),
+  `roar` (beide Münder, versetzt), `downed` (Hälfte kniet), `revive` (richtet sich auf), Drehung um 180° als Übergang.
+
+**A-12 `ab_mb_spiegelzwilling`** – **Klassen-Rig des gebundenen Spielers** (sechs Varianten = sechs Klassen), Skala
+1,5. Material: schwarzer Kristall `#120d1a` mit harten Facetten statt Stoff/Leder, alle Kanten als dünne
+Magenta-Linie (emissiv). Gesicht glatt, ohne Züge. Waffe der Klasse aus demselben Kristall. Rückfall: `humanoid` mit
+neutraler Waffe. Solo-**Echo**: dasselbe Modell, 40 % Alpha, nur Kantenlinien. Sonder-Anims: Clips der Klasse für
+Grundangriff und Dash; zusätzlich `channel` (beide Hände gehoben, synchron in beiden Instanzen), `special1`
+(Kreuzschnitt, tiefer Ausfall), `stunned` (Risse laufen durch den Körper).
+
+**A-13 `boss_stimme_der_leere`** – `floater`, 5,6 m (dreimal mannshoch), sehr schmal (Schulterbreite 1,1 m), schwebt
+0,6 m über dem Boden. Chorgewand aus **hängendem Kristallstaub**: 5–6 lange, schmale Bahnen (`#2b2433` →
+`#4b4356`), deren Saum in Partikel zerfällt. Hoher, steifer Kragen. Arme lang, Hände wie zum Dirigieren. Kopf glatt,
+haarlos, Augen geschlossen; **kein Mund – ein senkrechter Riss** von der Nase bis zum Kinn, aus dem Magentalicht
+dringt (einziger emissiver Akzent der Figur, pulsiert im Sprechrhythmus; nimmt bei Zitaten die Farbe aus A-39 an).
+Hinter ihr, mitschwebend: ein **Halbkreis aus neun Kristallpfeifen** (2–4 m hoch, `#2a2038`, Mündungen in
+Koronagold `#d9b36a` – das ist Umgebungslicht, kein Figurenakzent). Silhouette: schmale Säule vor Orgelfächer.
+Sonder-Anims: `cast1` (eine Hand schnippt – Silben), `channel` (Arme ausgebreitet, Kopf im Nacken – Versstrahl,
+Schlussvers), `cast2` (beide Hände stoßen nach vorn – Klangring, Flut), `cast_ground` (Hände nach unten – Wurzel,
+Glut, Sand), `special1` (Hand ans Ohr, lauscht – Widerhall), `special2` (Riss weit offen, Kopf schwenkt – Frost,
+Doppelzitat), `special3` (Finger vor den Riss – Schweigen), `special4` (Arme fallen herab, Pfeifen sacken ab –
+Leerensturz/Schwerkraft), `spin` (Kanon), `stunned` (stumm: Riss dunkel, Hände am Hals), `death` (Pfeifen verstummen
+einzeln, sie sinkt zum ersten Mal auf den Boden).
+
+### Props (visual = id)
+
+| # | id | Form und Größe | Farben | Emissiv / Bewegung |
+|---|---|---|---|---|
+| A-14 | `ab_crystal_spire` | schiefe Kristallnadel, 4–6 m hoch, Fuß r 0,9 m, 5 Facetten | `#120d1a` / `#2a2038` | feine Magenta-Ader, schwach; statisch |
+| A-15 | `ab_crystal_cluster` | Büschel aus 5–7 Kristallen, 1,4 m hoch | `#2a2038`, Spitzen `#4a3a5e` | Kern Magenta, pulsiert langsam; zerspringt in 12 Splitter |
+| A-16 | `ab_chain_link_giant` | einzelnes Kettenglied, hochkant, 6 m hoch, 3,2 m breit, Stärke 0,9 m | Stahl `#3a3d46`, Rost `#4a3a36` | keine; schwingt unmerklich (±1°, 8 s) |
+| A-17 | `ab_chain_bridge` | Brückenbelag aus kleinen Kettengliedern und Steinplatten, 2–3 m breit, kachelbar | `#5a5f6e`, `#6e6878` | helle Kantenlinie; schwingt beim Betreten leicht |
+| A-18 | `ab_ruin_arch_floating` | Palastbogen, 5 m hoch, schwebt 0,3 m über dem Boden, Bruchstücke daneben in der Luft | `#6e6878` / `#8f8898` | keine; hebt und senkt sich (±0,15 m, 6 s) |
+| A-19 | `ab_ruin_wall_tilted` | Mauerstück 3 × 4 m, um 15° gekippt, mit Fensterhöhle | `#6e6878`, Fuge `#3c3744` | keine; statisch |
+| A-20 | `ab_mirror_slab` | stehende Kristallplatte 2,2 × 3 m, 0,3 m stark, beidseitig poliert | `#2a2038`, Spiegelglanz `#4a3a5e` | Magenta-Rahmenlinie; zeigt verzerrte Schemen; Bruch-Variante bei Resonanz |
+| A-21 | `ab_mirror_broken` | Sockel mit Scherbenstumpf, 1 m hoch | wie Spiegel | Bruchkanten glimmen schwach |
+| A-22 | `ab_rift_tear` | senkrechter Riss in der Luft, 1,8 m, flach | – | Magenta `#c04fd0` → Violett `#7a4fd0`, atmet (Breite ±20 %, 3 s), Lichtquelle |
+| A-23 | `ab_void_lantern` | Laterne auf Kettenständer, 1,6 m; im Käfig schwebt ein dunkler Kern | Stahl `#3a3d46` | Kern Magenta mit dunklem Zentrum („leuchtet nach innen“), Lichtquelle, flackert |
+| A-24 | `ab_anchor_ring` | liegender Ankerring, r 1,3 m, 0,8 m hoch, mit Kettenansatz | `#3a3d46`, Abrieb `#5a5f6e` | keine |
+| A-25 | `ab_floating_rock` | Trümmerbrocken 1,5–2 m, schwebt 0,5 m hoch | `#6e6878` | keine; dreht sich sehr langsam, hebt/senkt sich |
+| A-26 | `ab_pulpit_rail` | Geländerstück 2,4 m, Baluster aus Kristall, Handlauf Stein | `#2a2038`, `#8f8898` | keine |
+| A-27 | `ab_song_pipes` | Gruppe aus drei Kristallpfeifen, 2,5–4 m | `#2a2038`, Mündung `#d9b36a` | Mündungen glimmen golden im Takt der Musik; zerspringt mit Ringwelle |
+| A-28 | `ab_statue_inverted` | Königsstatue **kopfüber**, Sockel oben, schwebt 0,2 m über dem Boden, 3,5 m | `#8f8898`, `#6e6878` | keine; statisch (das Unbehagen kommt aus der Lage) |
+| A-29 | `ab_stair_fragment` | vier Stufen ins Nichts, 2 × 2 m | `#6e6878` | keine |
+| A-30 | `ab_bundring_pile` | flacher Haufen aus 20–30 Ringen, r 0,6 m | mattes Bronze `#8a6a3a` | einzelne Ringe glimmen Seelencyan `#6fe3e1`, sehr schwach (Erzähldetail) |
+| A-31 | `ab_gravity_pylon` | Obelisk 2 m mit schwebendem Ringgewicht | Stahl `#3a3d46`, Kristallspitze | Magenta-Ring wandert auf und ab; bei Schwerewechsel zeigt der Ring in Zugrichtung; zerstörbar |
+| A-32 | `ab_echo_bell` | Glocke ohne Klöppel an einem Kettenbogen, 2,2 m | Bronze `#8a6a3a` dunkel, Stahl | Rand glimmt Magenta, schwingt bei jedem Echo sichtbar aus |
+| A-33 | `ab_debris_drift` | Schwarm aus 8–12 kleinen Trümmern, 3 m breit, in 1–3 m Höhe | `#6e6878`, `#2a2038` | keine; treibt langsam **aufwärts** und setzt neu ein |
+
+### Umgebungs-Kit
+
+**A-34 Boden und Wände je Thema.**
+- `ab_rand`: Boden = schwarzer Kristall mit großen, ruhigen Facetten (Kontrast gering), Terrassenbänder aus
+  Palastpflaster (`FloorAlt`, graue Platten mit ausgewaschenem Wappenmuster). Kante: 0,15 m helle Linie
+  (`#e8dfc8`, 60 %), darunter fällt die Kristallwand 6–8 m sichtbar ab und löst sich in Trümmer auf.
+- `ab_schwebende_ruinen`: Inseln aus Palastboden (Mosaikreste, `FloorAlt`), Unterseite als hängende Wurzel aus
+  Kristall sichtbar. Brücken = `ab_chain_bridge`.
+- `ab_kettengrube`: Boden = Kettenstahl mit Schmiedenarben (`FloorAlt`), leicht gewölbt gezeichnet; Ankerringe aus
+  dunklem Kristall mit Stahlfassung.
+- `ab_spiegelhalle`: polierte Spiegelplatten (`FloorAlt`, zeigen nur Lichtpunkte, keine echte Spiegelung), 5 cm
+  Magenta-Fugen; `Ice`-Bahnen heller und glatter. Wände: 5 m hohe Kristallspiegel mit verzerrten Schemen.
+- `ab_kanzel`: heller Kristall mit eingelegten goldenen Notenlinien (`FloorAlt` am Außenring), Geländer.
+- `Pit` überall gleich: A-36. `Cracked`: Haarrisse mit Magenta-Schimmer, deutlich vom festen Boden unterscheidbar.
+  `Bridge`: Kettenbelag.
+
+**A-35 Lichtprofil.** Fast schwarz, **Licht von unten**.
+- Key („Finsternislicht“, gerichtet, mit Schatten): Koronagold `#d9b36a`, Intensität 0,9, flach von schräg **unten**
+  simuliert (gerichtetes Licht aus niedrigem Winkel + heller Unterrand an allen Kanten), Schatten weich und kurz.
+- Rim: Magenta-Violett `#c04fd0`, Intensität 0,7, von oben hinten.
+- Ambient: `#1a0f24`, Intensität 0,35; hemisphärisch mit Boden `#3a2c1e` (warm von unten) und Himmel `#120a1c`.
+- Punktlichter: Laternen, Risse, Teleportfelder (E-f8).
+- Nebel: `#1a0f24`, Dichte 0,028; zusätzlich Höhennebel **unterhalb** der Lauffläche in Koronagold `#d9b36a` (12 %),
+  damit das Nichts Tiefe bekommt.
+- Grading: Schatten nach Violett, Lichter nach Gold, Sättigung −10 %, leichter Vignettenrand; Bloom nur auf Emissivem.
+- Spiegelhalle: Ambient 0,5, Rim kälter (`#9a6be0`). Bossarena: A-38.
+
+**A-36 Hintergrund (Backdrop).** Unter und um jeden Raum: das Nichts als dunkler Verlauf mit fahlgoldenem Schein von
+tief unten (die Schwelle). Darin in drei Tiefenebenen: hängende Palasttrümmer (Türme, Brückenbögen, eine Kuppel,
+teils kopfüber), und **sechs straffe Ketten, dick wie Türme**, die schräg in die Tiefe führen; eine siebte hängt
+schlaff und gerissen. Langsame Parallaxe. Kettenglieder sehr groß und ruhig (kein Flimmern).
+
+**A-37 Wetterpartikel.**
+- `void_drift`: Staub und kleine Splitter steigen langsam **aufwärts** (40–60 Partikel, Magenta/Grau, 20 % Alpha).
+- `gravity_storm`: Partikel strömen seitwärts in der aktuellen Zugrichtung und drehen mit jedem Wechsel; Trümmer im
+  Hintergrund kippen sichtbar.
+- `echo_rain`: feine Tropfen fallen **aufwärts**, jeder mit einem zweiten, verzögerten Nachbild (nur Optik).
+- `stillness`: keine Partikel, Nebel steht, Emissives pulsiert nicht mehr.
+
+**A-38 Arena-Ausstattung.**
+- `arena_risswandler`: Ruinenplatte mit Mosaikring (zwei verschlungene Ringe als Bodenmuster), zwei schwebende Bögen
+  am Nordrand, vier Laternen; Teleportfelder als flache Risse mit Glyphe. Phase 2: ein Riss läuft durch das Mosaik.
+- `arena_spiegelzwilling`: Halle aus raumhohen Spiegeln, die die Spieler als Schemen zeigen; Bodenplatten mit
+  Magenta-Fugen; vier Spiegelplatten. Phase 2: Wandspiegel springen sternförmig, Licht flackert.
+- `arena_stimme_der_leere`: achteckige Kristallplattform mit goldenen Notenlinien entlang der Segmentfugen; sechs
+  Ketten führen von den Ecken schräg nach oben aus dem Bild; hinter dem Nordrand die große Orgel (fünf
+  Pfeifengruppen); unter der Plattform das hellste Gold des Gebiets. Eigene Lichtstimmung: Key Gold 1,2 von unten,
+  Rim Magenta 0,9, Ambient 0,3. Phase II: Pfeifen in der Zitatfarbe. Phase III: zwei Ketten hängen schlaff,
+  Kamera 3° gekippt, durch jedes gefallene Segment dringt Gold nach oben.
+
+**A-39 Zitatfarben** (Licht aus Sereths Riss und Orgelpfeifen während eines Zitats): Urdan Waldtürkis `#4fd6b0`,
+Malgrath Glutorange `#ff6a3c`, Oswin fahles Blau `#9fd6e6`, Ylvara Eisblau
+`#a8d8ff`, Merek Wüstentürkis `#3fd0c0`. Telegraphs bleiben rot-orange.
+
+**A-40 Gefahren-Darstellung.**
+- `hz_distortion`: Kugelblase mit Linsenverzerrung des Bodens darunter; Kante violett `#7a4fd0` (langsam, Partikel
+  kriechen) oder golden `#d9b36a` (schnell, Partikel flirren). Kante immer lesbar, Inneres fast klar.
+- `hz_gravity_shift`: großer Bodenpfeil (Telegraph-Stil `hazard`), 3 s pulsierend; während des Zugs Schlieren in
+  Zugrichtung, lose Trümmer rutschen mit.
+- `hz_teleport_field`: flacher Riss im Boden mit schwebender Glyphe (sechs Glyphen, klar unterscheidbar, auch für
+  Farbenblinde über die Form); gesperrt = Glyphe dunkel.
+- `hz_shifting_arena`: Magenta-Kontur um das Segment, das Segment wird in 2 s durchsichtig; Rückkehr mit Schimmer.
+- `hz_void_edge`: dünne helle Kantenlinie; beim Sturz kurzer Fall nach unten mit Goldschein, Rücksetzen mit
+  Seelencyan-Blitz.
+- `hz_echo_zone`: konzentrische, langsam nach außen laufende Ringe am Boden (Magenta, 15 % Alpha), Glocke im Zentrum.
+
+**A-41 Telegraph-Sonderfälle.** Echo-Ankündigungen (`ab_echo_shot`, `ab_widerhall`, Echozone, Solo-Echo des
+Zwillings) sind rot-orange gefüllt wie alle Gegnerangriffe, tragen aber eine **Magenta-Kante** statt der hellen.
+Segmentsturz und Schwerkraftpfeil nutzen den Stil `hazard`.
+
+### VFX jenseits der Grammatik
+
+| # | id | Beschreibung |
+|---|---|---|
+| A-42 | `ab_split` | Scherbe bricht längs, zwei Hälften springen auseinander, kurzer Magenta-Funke |
+| A-43 | `ab_blink` | Figur zerfällt in 8–10 Splitter, die entlang der Bahn zum Zielpunkt schießen und sich dort fügen (0,15 s) |
+| A-44 | `ab_echo_ghost` | durchscheinender Magenta-Umriss des Angreifers am Ursprungsort, steht bis zum Echo, löst sich dann nach vorn auf |
+| A-45 | `ab_implosion_pull` | Partikel strömen von der Sogkante zur Mitte (1 s), Boden wölbt sich optisch nach innen, dann weißer Kern-Blitz |
+| A-46 | `ab_gravity_well` | wie A-45, aber flach am Boden mit rotierenden Trümmerbrocken; am Ende Druckwelle nach unten |
+| A-47 | `ab_rift_open` | Luft reißt senkrecht auf (Naht → Mandel), Magenta-Licht fällt heraus; skalierbar |
+| A-48 | `ab_rift_close` | Mandel schließt sich von oben nach unten wie ein Reißverschluss, ein letzter Funke |
+| A-49 | `ab_trail_step` | am Zielpunkt setzt sich eine Silhouette aus den Fußspuren des Spielers zusammen (0,1 s), Fußabdrücke glimmen kurz |
+| A-50 | `ab_tear` | Silhouette reißt mittig, beide Hälften wehen wie Stoff auseinander |
+| A-51 | `ab_bond_beam` | gespanntes Band aus zwei verdrillten Fäden (Magenta + Seelencyan) zwischen den Hälften, vibriert bei jedem Tick |
+| A-52 | `ab_mirror_resonance` | zwei Ringwellen von den Zwillingen laufen aufeinander zu und füllen die Halle; an gedeckten Stellen sichtbarer „Schatten“ hinter den Platten |
+| A-53 | `ab_mirror_shatter` | Spiegelfläche springt sternförmig, Scherben fallen aufwärts |
+| A-54 | `ab_segment_fall` | Segment löst sich an den Fugen, sackt mit Staubfahne ab, Gold dringt durch die Lücke |
+| A-55 | `ab_gravity_arrow` | bodenfüllender Pfeil aus Notenlinien, zeigt in Zugrichtung, pulsiert 3 s |
+| A-56 | `ab_verse_charge` | Resonanzkristalle laden sich: Seelencyan steigt von unten nach oben; über Sereth schließt sich ein Ring aus Schriftzeichen (7 s); Bruch = Ring zerspringt |
+| A-57 | `ab_voices_gather` | viele kleine Lichter (Farben der fünf Träger) strömen aus dem Abgrund in ihren Riss |
+| A-58 | `ab_chain_snap` | eine Turmkette reißt: Glied bricht, Kettenende peitscht durch das Bild, Plattform ruckt |
+
+**A-59 Geschoss- und Zonenvisuals** folgen der Grammatik (`arrow_arcane`, `blade_shadow`, `shard_physical`,
+`orb_shadow`, `bolt_shadow`, `lob_shadow`, `shard_arcane`, `lob_arcane`, `shard_shadow`, `orb_arcane`,
+`orb_arcane_small`; `pool_void`, `field_void`, `field_fire`, `field_shadow_still`, `pool_sand`). Wunsch:
+`field_shadow_still` als Fläche, in der Partikel **stillstehen** und Farben entsättigt sind (Stillezone);
+`orb_arcane` der Silben als kleine Notenzeichen.
+
+**A-60 Audio-ids** (nur Ereignisnamen, keine Dateien): `music_ab_explore`, `music_ab_combat`, `music_ab_elite`,
+`ambient_ab`, `ambient_ab_stille`, `music_boss_risswandler_p1/_p2`, `music_boss_spiegelzwilling_p1/_p2`,
+`music_boss_stimme_der_leere_p1/_p2/_p3`, je Gegner `sfx_ab_<gegner>_aggro/_death` und je Angriff
+`sfx_ab_<gegner>_<angriff>` bzw. `sfx_boss_stimme_<angriff>` (vollständig in den Daten, Feld `audio`).
+
+---
+
+## Begegnungsdesign
+
+### Schwierigkeitskurve über die drei Expeditionen
+
+Leitsatz: **Der Abgrund tötet selten durch Schaden und oft durch Ort.** Jede Etappe nimmt den Spielern ein Stück
+Verlass auf den Boden unter ihren Füßen.
+
+| | `ab_exp1` Der Rand (Stufe 42, 8 Ebenen) | `ab_exp2` Die Kettengrube (Stufe 46, 10 Ebenen) | `ab_exp3` Das Siegel des Wortes (Stufe 50, 11 Ebenen) |
+|---|---|---|---|
+| Gegner | Splitterling, Leerenklinge, Kristallhüter, Echoschütze, Implosionskeim | + Schwerkraftweber, Spaltrufer, Nachbild, Kettenschlepper | alle neun, Budget +25 %, mehr gemischte Gruppen |
+| Neue Regel | **Kante und Echo.** Rückstoß ist eine Waffe – für beide Seiten. Schüsse kommen zweimal | **Oben ist verhandelbar.** Schwerewechsel in jedem Kettenraum, Teleportfelder, Nachbilder testen die Abstimmung | **Alles zugleich**, dazu Echozonen und schnelle Verzerrungen; Geländer als letzter Halt |
+| Gefahren | Leerenkante immer; langsame Verzerrung ab Ebene 3 | + Schwerewechsel, Teleportfelder, wechselnder Boden, Spiegelhalle ab Ebene 4 | + Echozonen, schnelle Verzerrungen, Kombinationen aus zwei Gefahren |
+| Spitze vor dem Finale | Elite: Kristallhüter + 2 Echoschützen auf runder Insel | Elite: Kettenschlepper + Schwerkraftweber auf Ankerring | Elite: Spaltrufer + 2 Nachbilder in der Echozone |
+| Finale | Risswandler – lehrt „gleichzeitig“ | Spiegelzwilling – lehrt „über Kreuz“ und die Resonanz | Sereth – prüft beides unter Zeitdruck |
+| Erwartete Stürze je Spieler | 1–3 | 3–5 | 2–4 (man hat es gelernt) |
+
+Innerhalb jeder Expedition: Ebenen 1–2 führen ein (höchstens zwei Gegnertypen je Raum, eine Gefahr), die Mitte mischt
+drei Typen, die letzten zwei Ebenen vor dem Finale kombinieren zwei Gefahren. Vor dem Finale steht immer Rast oder
+Händler. Der Sturz kostet 15 % LP – spürbar, aber nie der Grund für einen Abbruch; der Grund ist der Angriff, den man
+beim Zurückkommen nicht mehr sieht.
+
+Die drei Wächter-/Boss-Lektionen bauen aufeinander auf: **gleichzeitig töten** (Risswandler) → **Ziel tauschen und
+gemeinsam auslösen** (Spiegelzwilling) → **an zwei Orten gleichzeitig treffen, während der Boden schwindet** (Sereth).
+
+### Gegnerkombinationen mit Koop-Problem
+
+1. **Kristallhüter + Echoschützen.** Der Hüter steht vor den Schützen und wirft Geschosse zurück; die Schützen legen
+   Doppelbahnen. Fernkämpfer brauchen den Nahkämpfer, der den Hüter dreht (er wendet nur mit 80°/s) – oder sie
+   wechseln die Seite. Wer der Echo-Bahn ausweicht und zurücktritt, lernt es einmal.
+2. **Schwerkraftweber + Implosionskeime.** Das Schwerefeld zieht Spieler zusammen, die Keime kommen dazu. Antwort:
+   Einer unterbricht die Weberin (schwerer Treffer), der andere schießt die Keime früh ab. Bonus: Ihre `umkehr`
+   stößt auch Keime und Splitterlinge – gut gestellt räumt sie ihre eigene Seite über die Kante.
+3. **Spaltrufer + Kristallhüter.** Der Hüter schirmt den Rufer und gibt den Splitterlingen Schilde. Zwei Aufgaben
+   zugleich: Riss zerstören (steht still, 90 LP Basis) und den Rufer stellen, der sich versetzt. Ein Spieler bindet,
+   einer jagt.
+4. **Nachbild + beliebige Gruppe.** Das Nachbild steht dort, wo der Partner vor zwei Sekunden war. Laufen beide
+   kreuz und quer, schlägt es mitten in die Gruppe; bleiben sie zusammen, kommt es immer aus derselben Richtung.
+   Der gemeinsame Treffer binnen einer Sekunde zerreißt es – die erste Gelegenheit, „auf drei“ zu üben.
+5. **Kettenschlepper an der Kante.** Sein Aufschlag lässt Boden verblassen, sein Kettenwurf holt einen Spieler
+   heran. Unter 30 % LP kehrt sich das um: Einer lockt den Ansturm zur Kante (er taumelt 1,5 s), der andere stößt.
+   Das Gebiet belohnt Rückstoß-Fähigkeiten hier ausdrücklich.
+6. **Leerenklingen im Schwerewechsel.** Ihr Blinzelschritt ignoriert den Zug, die Spieler nicht. Verlangsamung
+   (Frost, Wurzeln) halbiert den Schritt – die Klasse mit Kontrolle schützt die andere.
+7. **Splitterlinge + Echozone.** In der Echozone hallt jeder Flächenangriff nach und räumt Generation 1 gleich mit
+   ab – aber auch jeder Stich kommt doppelt. Wer die Zone hält, gewinnt; wer hineingezogen wird, verliert.
+8. **Echoschützen in schneller Verzerrung.** Bolzen fliegen in der goldenen Blase 30 % schneller, in der violetten
+   halb so schnell – die Spieler können Blasen als Deckung oder als Falle für die Schützen nutzen.
+
+Spawn-Regeln dazu: höchstens ein Kettenschlepper und ein Spaltrufer je Welle; höchstens zwei Nachbilder gleichzeitig
+(solo: eines); Implosionskeime in Gruppen von zwei bis drei, nie mehr als fünf.
+
+### `ab_mb_risswandler` – wie sich der Kampf anfühlen soll (Ziel 3–4 Minuten, Enrage 4:00)
+
+- **0:00–0:20** Das Wesen dreht sich in der Plattenmitte. Die Klingenhälfte eröffnet mit `ausfall` quer über die
+  Platte, dann `klingenwirbel`. Die Spieler lernen: vorn gefährlich, hinten offen (+25 % Schaden).
+- **0:20–1:00** Alle acht Sekunden die Drehung: Jetzt schaut der Weber. `rissbolzen` und `leerenfeld` drängen vom
+  Rand weg – die Felder bleiben fünf Sekunden liegen und teilen die Platte. Erste `rissbrut` aus den Teleportfeldern.
+- **1:00–1:40** `risssprung`: Es versinkt und taucht am Feld neben dem ferneren Spieler auf. Die Spieler beginnen,
+  die Felder selbst zu benutzen, um den Leerenfeldern zu entgehen. Rhythmus: Einer vorn als Köder, einer im Rücken.
+- **50 % – Teilung (ca. 1:40).** Rückstoß, der Riss in der Mitte reißt auf, zwei Stimmen beenden einen Satz. Kurze
+  Stille. Das mittlere Feldpaar erlischt.
+- **1:40–3:00** Zwei Gegner: Die Klinge jagt (`klingensturm` als Flächensperre), der Weber hält Abstand
+  (`rissgewitter`). `bandriss` spannt alle 16 s eine Linie zwischen beiden – wer dazwischen steht, wird langsam.
+  Die Spieler teilen sich auf, müssen aber die LP beider Hälften im Blick halten.
+- **Finale.** Die erste Hälfte kniet, der Fünf-Sekunden-Ring läuft. Jetzt alles auf die zweite – Ultimates,
+  Seelenakt. Gelingt es nicht, steht die erste mit 30 % wieder auf und der Versuch beginnt neu. Der Moment, in dem
+  beide gleichzeitig fallen, ist der Lehrsatz des Kapitels: *So endet ein Band, wenn man es gemeinsam löst.*
+- **Solo:** Schaden überträgt sich zur Hälfte; der Spieler bleibt an der Klinge und meidet das Band.
+
+### `ab_mb_spiegelzwilling` – (Ziel 4 Minuten, Enrage 4:30)
+
+- **0:00–0:30** Zwei Umrisse treten aus dem Glas, jeder vor „seinen“ Spieler, fünf Meter Abstand, jede seitliche
+  Bewegung gespiegelt. Der erste eigene Treffer wirft die Hälfte zurück – der Bodenring in Spielerfarbe erklärt es.
+- **0:30–1:30** Die Spieler tauschen die Ziele. Das ist unbequem: Der eigene Zwilling folgt einem weiter und schlägt
+  mit einer Kopie des eigenen Grundangriffs, während man den anderen angreift. Wer dasht, wird eine halbe Sekunde
+  später nachgedasht (`spiegelschritt`). `kreuzschnitt` zwingt beide, gleichzeitig aus zwei sich kreuzenden Bahnen
+  zu gehen; `scherbenregen` hält sie in Bewegung.
+- **50 % – Bruch.** Die Wandspiegel springen, die Bodenplatten beginnen zu schalten (alle neun Sekunden drei
+  Platten).
+- **ca. 2:00 Erste Spiegelresonanz.** Beide Zwillinge heben die Hände – so, wie die Spieler es beim Seelenakt tun.
+  Drei Sekunden. Entweder beide Seelenakte binnen zwei Sekunden (dann liegen die Zwillinge fünf Sekunden offen, ohne
+  Rückwurf: das große Schadensfenster) oder hinter die Spiegelplatten (die danach zerspringen und zwanzig Sekunden
+  fehlen). Die Halle hat vier Platten; wer nur Deckung nutzt, dem gehen sie aus.
+- **2:00–4:00** Wechsel aus Schattenkampf, `bruchlinie` (schiebt auf geschaltete Platten zu), `splitterfaecher` und
+  der Resonanz alle dreißig Sekunden. Seelenenergie wird zur Ressource des Kampfes: sparen für die Resonanz oder
+  jetzt heilen?
+- **Gefühl:** ein Tanz mit sich selbst. Der Kampf ist leicht, sobald die beiden einander vertrauen, und zäh, solange
+  jeder „seinen“ Gegner erledigen will.
+- **Solo:** ein Zwilling und sein Echo – jede Bahn kommt 1,5 s später noch einmal; Resonanz per Seelenakt + Seelenecho.
+
+### `boss_stimme_der_leere` – (Ziel 6–7 Minuten, Enrage 8:00)
+
+- **0:00–0:20 Der Vers.** Sie schwebt vor der Orgel und singt. `silbe` in Vierergruppen, abwechselnd auf beide
+  Spieler. Die Plattform ist groß, ganz und ohne Geländer. Ruhe vor allem.
+- **0:20–1:15** `klangring`: drei Ringe, die Lücken wandern um 60° – man läuft im Kreis mit. `versstrahl`: zwei
+  Strahlen drehen sich fünf Sekunden über die Plattform, die Spieler laufen mit dem Drehsinn. Dann zum ersten Mal
+  `widerhall`: Die Ringe kommen noch einmal, von derselben Stelle, während schon die nächsten Silben fliegen.
+  Lektion: *Merk dir, wo es war.*
+- **80 % – erster Schlussvers (ca. 1:15).** Sieben Sekunden. Beide Kristalle leuchten cyan, links und rechts, 24 m
+  auseinander. Die Spieler trennen sich, weichen den Einzelringen aus und treffen binnen zwei Sekunden. Der Vers
+  bricht, sie fasst sich an den Hals: sechs Sekunden stumm, +30 % Schaden. Das erste Scheitern kostet 60 % LP und
+  ein Segment – niemand vergisst es.
+- **65 % – Stimmen (ca. 2:00).** „Neuntausendvierhundertdreizehn. Das wärt ihr gewesen, Rekruten.“ Die Pfeifen
+  färben sich. Jetzt zitiert sie die fünf gefallenen Träger, jedes Zitat einmal, bevor eines wiederkehrt – die Spieler
+  erkennen die Angriffe aus den früheren Kapiteln wieder: Wurzellinien (Urdan), vier Glutkreise (Malgrath), die
+  Flutwand zur Kante (Oswin), der Frostkegel (Ylvara), der Sandsog (Merek). Dazwischen weiter Ringe, Strahlen,
+  Widerhall. Ab Veteran hallen auch die Zitate nach.
+- **50 % – zweiter Schlussvers (ca. 3:15).** Dieselbe Aufgabe, aber meist liegt noch eine Glutfläche oder ein
+  Sandstrudel im Weg. Abstimmung über Entfernung: „Ich links.“
+- **30 % – Das Schweigen (ca. 4:30).** Kein Wort mehr. Zwei Ketten reißen, die Plattform ruckt, der Ton fällt aus dem
+  Ambiente. Ab jetzt alle zwölf Sekunden ein Pfeil: drei Sekunden Ansage, sechs Sekunden Zug zur Kante.
+  `leerensturz` nimmt Außensegmente, zwei bis drei auf einmal, für immer. `schweigen` legt zwei Stillezonen – darin
+  kein Seelenakt, keine Fähigkeit. Die Spieler kämpfen auf schrumpfendem Boden gegen den Zug an.
+- **20 % – dritter Schlussvers (ca. 5:30).** Der schwerste: Schwerewechsel läuft, der Weg zum Kristall führt
+  vielleicht über eine Lücke. Wer es schafft, hat sechs Sekunden für alles, was er hat.
+- **Ende (6–7 Min.).** Höchstens 40 % der Plattform fehlen. Der letzte Treffer fällt in Stille; die Pfeifen
+  verstummen einzeln, und sie berührt zum ersten Mal den Boden. Danach `sb_ab_6`: ihr einziger eigener Satz.
+- **Gefühl je Phase:** I – lernen und mitlaufen (Rhythmusspiel). II – wiedererkennen (ein Rückblick auf fünf Kapitel
+  in fünf Angriffen). III – standhalten (der Boden geht, die Sprache geht, es bleibt das Paar).
+- **Solo:** Seelenecho am ersten Kristall setzen, zum zweiten laufen und treffen – 7 s reichen knapp, deshalb hält
+  das Echo 20 s und darf vor dem Vers vorbereitet werden, sobald man die Schwelle kommen sieht. `schweigen` legt
+  auch solo zwei Zonen.
+- **Schwierigkeit:** Veteran – Widerhall auf Zitate. Albtraum – `kanon` (Spirale aus vier Armen), Kristalle wandern.
+  Verdammnis – `zitat_doppel`. Ewige Finsternis – `stimmen_der_spieler`, und der Vers bricht nur durch eine echte
+  Resonanz; Kristalltreffer liefern dafür Seelenenergie.

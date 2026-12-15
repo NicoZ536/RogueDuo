@@ -10,7 +10,7 @@
 import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
 import { LOBBY_ERROR_TEXT } from './api';
 import { NET_PROTO, SessionBase, type SessionDeps } from './session';
-import { makePeer, peerBase, peerGen, type SignalMeta, type SignalingEx } from './signaling/types';
+import { makePeer, peerBase, peerGen, resumeGen, resumeToken, type SignalMeta, type SignalingEx } from './signaling/types';
 import { buildJoinUrl, formatCode } from './ticket';
 import { randomId } from './util/bytes';
 
@@ -33,6 +33,8 @@ export class HostSession extends SessionBase {
   private offerBusy = false;
   private skipRestart = false;
   private lastOfferWasRestart = false;
+  /** An answer to the newest offer arrived (tells "partner never answered" from "ICE found no route"). */
+  private answerSeen = false;
 
   constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
     super(cfg, deps, 'host', signalingKind, name);
@@ -88,6 +90,7 @@ export class HostSession extends SessionBase {
         return;
       case 'answer':
         if (base !== this.partnerPeer || peerGen(msg.peer) !== this.linkGen || !this.link) return;
+        this.answerSeen = true;
         this.link.acceptAnswer(msg.sdp).catch((err: unknown) => {
           this.log(`Antwort des Partners konnte nicht übernommen werden: ${err instanceof Error ? err.message : String(err)}`);
           this.emitState();
@@ -119,13 +122,24 @@ export class HostSession extends SessionBase {
 
   private onJoin(msg: Extract<SignalMsg, { s: 'join' }>, base: string, meta: SignalMeta): void {
     // resume request of the known partner
-    if (msg.resume && this.resumeToken && msg.resume === this.resumeToken && base === this.partnerPeer && (this.phase === 'up' || this.phase === 'down')) {
-      // generation 0 = the client has no usable connection any more → an ICE restart cannot help
+    const known = this.phase === 'up' || this.phase === 'down';
+    if (msg.resume && this.resumeToken && resumeToken(msg.resume) === this.resumeToken && base === this.partnerPeer && known) {
+      // Generation of the newest link the client knew when it sent this. Older than ours: the request was sent
+      // before the client saw our current offer — a straggler (signaling is slow and unordered).
+      const clientGen = resumeGen(msg.resume);
+      // peer generation 0 = the client has no usable connection object any more → an ICE restart cannot help
       const clientHasLink = peerGen(msg.peer) === this.linkGen;
       if (this.phase === 'up') {
-        // the client lost us before our own timeout fired
-        this.skipRestart = !clientHasLink;
-        this.linkLost('Partner meldet Verbindungsverlust');
+        if (clientGen >= 0 && clientGen < this.linkGen) return; // predates the link that is up right now
+        if (!clientHasLink) {
+          // the client's connection object is gone: nothing on this link can come back by itself
+          this.skipRestart = true;
+          this.linkLost('Partner meldet Verbindungsverlust');
+          return;
+        }
+        // The client lost us before our own timeout fired — or this request was already on its way when the
+        // link healed. Let the link prove itself before a working connection is torn down.
+        this.probeLink('Partner meldet Verbindungsverlust');
         return;
       }
       if (!clientHasLink && this.lastOfferWasRestart) {
@@ -142,6 +156,9 @@ export class HostSession extends SessionBase {
       this.signaling?.send({ s: 'reject', peer: msg.peer, reason: 'timeout' });
       return;
     }
+    // A repeated first 'join' of the partner we already have (the client re-sends it until the offer arrives;
+    // a copy may surface late): a reloaded page would come with a new peer id, so this is never a new player.
+    if (known && base === this.partnerPeer) return;
     if (this.phase === 'up') return this.reject(msg.peer, 'lobby_full', msg.name);
     if (this.phase === 'handshake') {
       if (base === this.partnerPeer) return; // repeated join while the offer is on its way
@@ -181,7 +198,11 @@ export class HostSession extends SessionBase {
     this.state.errorDetail = undefined;
     this.emitState();
     await this.sendOffer(false);
-    this.startIceTimer(() => this.handshakeFailed('ice_failed', 'Zeitüberschreitung beim Verbindungsaufbau'));
+    if (this.isClosed()) return;
+    this.startIceTimer(() => {
+      if (this.answerSeen) this.handshakeFailed('ice_failed', 'Zeitüberschreitung beim Verbindungsaufbau');
+      else this.handshakeFailed('timeout', 'Der Partner hat auf das Verbindungsangebot nicht geantwortet.');
+    });
   }
 
   /** Create an offer (fresh link or ICE restart on the current one) and send it through signaling. */
@@ -191,6 +212,7 @@ export class HostSession extends SessionBase {
     try {
       const link = iceRestart && this.link ? this.link : this.newLink(this.linkGen + 1);
       const gen = this.linkGen;
+      this.answerSeen = false;
       const sdp = await link.createOffer(iceRestart);
       if (this.link !== link || this.linkGen !== gen || this.phase === 'closed') return;
       this.lastOfferAt = Date.now();
@@ -223,7 +245,8 @@ export class HostSession extends SessionBase {
       else this.emitState();
       return;
     }
-    if (msg.resume && this.resumeToken && msg.resume === this.resumeToken && (this.phase === 'down' || this.phase === 'up')) {
+    if (typeof msg.resume === 'string' && this.resumeToken && msg.resume === this.resumeToken && (this.phase === 'down' || this.phase === 'up')) {
+      // same session, same seat: the resumed client is player index 1 again
       this.sendControl({ m: 'welcome', player: 1, session: this.sessionId, resumeToken: this.resumeToken });
       this.stopReconnect();
       if (this.phase === 'down') this.restored();
@@ -238,7 +261,8 @@ export class HostSession extends SessionBase {
     this.reliable.reset();
     this.sessionId = randomId(9);
     this.resumeToken = randomId(16);
-    this.state.players[1] = { name: msg.name || this.pendingName || 'Spieler 2', classId: null, level: 1, ready: false, connected: true, isHost: false };
+    const partnerName = (typeof msg.name === 'string' && msg.name.slice(0, 32)) || this.pendingName || 'Spieler 2';
+    this.state.players[1] = { name: partnerName, classId: null, level: 1, ready: false, connected: true, isHost: false };
     this.sendControl({ m: 'welcome', player: 1, session: this.sessionId, resumeToken: this.resumeToken });
     this.log(`„${this.state.players[1].name}“ ist beigetreten.`);
     this.established();
@@ -249,10 +273,11 @@ export class HostSession extends SessionBase {
     if (msg.m === 'lobbySet') {
       const p = this.state.players[1];
       if (p) {
-        p.classId = msg.classId;
-        p.level = msg.level;
-        p.ready = msg.ready;
-        if (msg.name) p.name = msg.name;
+        // values come from the other device: keep the lobby state well-typed whatever arrives
+        p.classId = typeof msg.classId === 'string' ? msg.classId : null;
+        p.level = typeof msg.level === 'number' && Number.isFinite(msg.level) ? Math.max(1, Math.floor(msg.level)) : 1;
+        p.ready = msg.ready === true;
+        if (typeof msg.name === 'string' && msg.name) p.name = msg.name.slice(0, 32);
       }
       this.emitState();
       this.send({ m: 'lobby', players: this.state.players });
@@ -278,6 +303,21 @@ export class HostSession extends SessionBase {
     } else {
       this.dropLink();
     }
+    this.emitState();
+  }
+
+  protected override onTick(): void {
+    // An unused lobby does not live forever: once the code expired nobody can join any more, so the host is
+    // told instead of showing a dead QR code indefinitely.
+    const ticket = this.state.ticket;
+    if (this.phase !== 'lobby' || !this.signaling || !ticket?.expires || Date.now() <= ticket.expires) return;
+    this.log('Die Lobby ist abgelaufen – bitte eine neue erstellen.');
+    if (this.pendingPeer) this.signaling.send({ s: 'reject', peer: this.pendingPeer.peer, reason: 'expired' });
+    this.pendingPeer = null;
+    this.state.error = 'expired';
+    this.state.errorDetail = undefined;
+    this.stopReconnect();
+    this.shutdown('failed');
     this.emitState();
   }
 

@@ -14,11 +14,11 @@ import type { BossDef } from '../../../types';
 export const BOSS_SANDVERSCHLINGER: BossDef = {
   id: 'boss_sandverschlinger',
   name: 'Der Sandverschlinger',
-  title: 'Träger des Vergessens',
+  title: 'Hüter des fünften Siegels',
   region: 'vergessene_wueste',
   category: 'boss',
   desc: 'Unter der Rotunde des Stundenarchivs atmet der Boden. Was dort wühlt, mahlt Bücher, Dächer und Wegweiser zu demselben feinen Sand – und sucht dabei nach einem Wort, das ihm entfallen ist.',
-  weakness: 'Wen der Schlund verschluckt, den befreit ein Treffer des Partners auf die leuchtende Kehle. Stehen beide zugleich auf den richtigen Silbenplatten, zögert er sechs Sekunden und nimmt 50 % mehr Schaden. Hohe Regale und Stundenglas-Säulen geben Windschatten.',
+  weakness: 'Wen der Schlund verschluckt, den befreien Treffer des Partners auf die leuchtende Kehle; hohe Regale und Stundenglas-Säulen brechen Sog und Sturm. Stehen beide zugleich auf den richtigen Silbenplatten, zögert er sechs Sekunden und nimmt 50 % mehr Schaden.',
   lore: 'Das Siegel, das er hütet, hieß einst „des Wissens“. Er hat den Namen geändert, dann die Stadt begraben, dann die Bücher gemahlen. Übrig ist ein Hunger aus Sand, Schriftrollenhülsen und Goldtafeln, der alles verliert, was er berührt – zuletzt die Wörter mitten im Satz.',
   trophy: 'trophy_sandverschlinger',
   voiceProfile:
@@ -217,7 +217,7 @@ export const BOSS_SANDVERSCHLINGER: BossDef = {
       recover: 0.6,
       dmg: 0,
       dtype: 'arcane',
-      params: { radius: 5, count: 2, atPlayers: 1, zoneDuration: 9, zoneRadius: 5 },
+      params: { radius: 5, count: 2, atPlayers: 1, spread: 10, zoneDuration: 9, zoneRadius: 5 },
       anim: 'cast1',
       weight: 2,
       zone: 'vw_zone_hourglass',

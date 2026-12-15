@@ -117,6 +117,8 @@ const FRAG_FINAL = /* glsl */ `
 		// coloured rim light: strongest on facets that face up (world space), fading towards the feet
 		vec3 rdeWorldN = inverseTransformDirection( normal, viewMatrix );
 		outgoingLight += uRimColor * ( uRimStrength * fres * ( 0.25 + 0.75 * saturate( rdeWorldN.y * 0.6 + 0.6 ) ) );
+		// characters never sink into the dark ground: a little self-illumination of their own colours
+		outgoingLight += diffuseColor.rgb * 0.11;
 		// elite outline glow
 		outgoingLight += uFxD.rgb * ( uFxB.w * ( 0.12 + fres * 2.2 ) );
 		// dissolve edge burns in the accent colour

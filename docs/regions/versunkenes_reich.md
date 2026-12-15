@@ -367,7 +367,7 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 | `elite` | wie `combat`, mindestens 36 × 24, genau eine Gefahr mehr als die Themenquote, ein `vr_sunglass_capacitor` in Reichweite der Mitte |
 | `treasure` | trockengelegte Kammer mit `caustics`; Truhe auf einer Insel, die nur bei Niedrigwasser (`hz_flood`, beginnt hoch) oder über einen Hubboden erreichbar ist; `vr_treasure_coffer` × 2, `vr_amphora` × 4 |
 | `merchant` | Quendels Kahn: `vr_boat_wreck`-Variante am Kai, zwei Lampen, keine Gefahren, kein Regen |
-| `event` | laut `EventRoomDef.staging` des Story-Pakets; neutral: kleiner Platz mit `vr_fountain_dry` |
+| `event` | laut `EventRoomDef.staging` des Story-Pakets: `herald_post` (Heroldspodest auf einem Platz, leere Bänke aus `vr_bench_court`), `well_sunken` (`vr_fountain_dry` in einem Teich, trockengelegt mit `caustics`), `nursery_ruin` (siehe `story`), `sluice_wheel` (Steg mit einem `vr_sluice_wheel` als `lever`, daneben ein Kanal mit `hz_current`), `banquet_sunken` (lange Tafel aus `vr_bench_court`, sitzende `vr_hollow_courtier`, `vr_chandelier_fallen`), `lantern_quay` (Kai mit einer einzelnen `vr_sunglass_lamp`, sonst dunkel: Dunkelheit 0,4); neutral: kleiner Platz mit `vr_fountain_dry` |
 | `shrine` | runde Kapelle 24 × 24, Schrein auf trockenem Podest in einem flachen Teich, vier `vr_bell` |
 | `secret` | hinter `secret_wall` in Hauswand/Dammwand: überflutete Schatzkammer, `vr_treasure_coffer`, ein `vr_sunglass_capacitor` als Falle |
 | `challenge` | Kanalwerk-Arena 32 × 24 mit vier Becken im Wechseltakt (`phase` 0 / 1,5 / 3 / 4,5) und Wellen von Gegnern |
@@ -376,6 +376,11 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 | `story` | Stagings des Story-Pakets: `flooded_plaza` (Platz mit Pegelglocken, Heroldspodest), `nursery_ruin` (halb geflutetes Zimmer 24 × 16, Wandzeichnung an der Nordwand, kein Kampf), `throne_antechamber` (Säulensaal, Hofstaat als `vr_hollow_courtier`), `archive_flooded` (Regalreihen als `Wall`, Lesepult trocken), `throne_hall` (= `arena_letzter_koenig` ohne Kampf, Tag `chair`), `vision` (leere, helle Variante der Thronhalle ohne Wasser) |
 | `miniboss` | `arena_gezeitenwaechter` bzw. `arena_ertrunkene_hofdame` |
 | `boss` | `arena_letzter_koenig` |
+
+**Kamera-Tags für die Zwischensequenzen des Story-Pakets** (in jeder Arena und jedem Story-Raum zu setzen):
+`boss`, `center`, `exit` (Ausgang bzw. Blick in die Tiefe des Raums), `npc` (Standplatz von Emmerich bzw. dem
+Laternenkind, 3 m neben `center`, in `arena_letzter_koenig` 2 m vor `chair`), `p1`, `p2` (= Spawns), `seal`
+(nur `arena_letzter_koenig`: Fuß des Thronpodests, 26 | 14).
 
 **E-F9 `arena_gezeitenwaechter`** – Schleusenkammer 30 × 24 (x nach Osten, y nach Süden, Außenwand 1 Zelle).
 
@@ -387,7 +392,8 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 - Vier Strömungsbahnen (`hz_current`, inaktiv bis E-A1): `lane1` y 5–8 nach Osten, `lane2` y 15–18 nach
   Westen, `lane3` x 1–4 (y 5–18) nach Süden, `lane4` x 25–28 (y 5–18) nach Norden.
 - `lever` + `vr_sluice_wheel`: `wheel1` (2,5 | 2,5), `wheel2` (27,5 | 21,5).
-- Tags: `boss` und `center` (15 | 12), `wheel1`, `wheel2`, `basin1…3`, `lane1…4`. Spawns (13 | 21), (17 | 21).
+- Tags: `boss` und `center` (15 | 12), `wheel1`, `wheel2`, `basin1…3`, `lane1…4`, `exit` (15 | 1), `npc` (18 | 20).
+  Spawns/`p1`, `p2` (13 | 21), (17 | 21).
 - Dekor: sechs `vr_sunglass_lamp` auf den Stegen, zwei `vr_bell` an der Ostwand, `vr_bridge_rail` an den
   Stegkanten (mit je drei 3 m breiten Durchgängen).
 - Zustände: E-C14. Wetter `drizzle` (offene Kammer), Dunkelheit 0.
@@ -398,7 +404,7 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 - Sechs `vr_column_verdigris` (`tall`) auf einer Ellipse (Halbachsen 8 × 5) – Deckung gegen `wiegenlied`
   (`vr_lullaby_blade` prallt an Wänden und `tall`-Props ab; die rückkehrenden Klingen `vr_fan_blade` nicht).
 - Tags: `boss` (14 | 8), `center` (14 | 11), `guard1` (4 | 11), `guard2` (24 | 11) (Türnischen der Ehrenwache),
-  `door` (14 | 21). Spawns (12 | 19), (16 | 19).
+  `door` (14 | 21), `exit` (14 | 1), `npc` (17 | 18). Spawns/`p1`, `p2` (12 | 19), (16 | 19).
 - Dekor: acht `vr_hollow_courtier` an den Wänden, vier `vr_banner_elar`, vier `vr_sunglass_lamp`, zwei
   `vr_bench_court`. Wetter `caustics`.
 - Zustände: E-C14.
@@ -419,7 +425,7 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 - Säulen (`vr_column_verdigris`, `tall`, Deckung gegen `zepterstrahl`): y 4 und y 24 bei x 5, 11, 19, 30.
 - Hofstaat: je zwölf `vr_hollow_courtier` an Nord- und Südwand; Anker `court1…8` (x 6, 12, 24, 30 an beiden
   Längswänden) für `summon` mit `fromAnchors` und für E-A6.
-- Eingang/`door` (1 | 14). Spawns (4 | 12), (4 | 16).
+- Eingang/`door` (1 | 14), `exit` = `door`, `npc` (29 | 21), `seal` (26 | 14). Spawns/`p1`, `p2` (4 | 12), (4 | 16).
 - Wetter `still_rain`; Dunkelheit je Phase 0 / 0 / 0,2 / 0,4.
 
 ---
@@ -624,9 +630,11 @@ Die ersten zwei Räume jeder Expedition bleiben ohne Gefahrenskript.
 ## Offene Punkte
 
 1. **Stufenbereich.** `REGION_BRIEFS.md` §0 nennt 16–24, der Auftrag 18–26. Umgesetzt ist 18–26
-   (`RegionDef.levels`, Expeditionen 18 / 22 / 26).
-2. **`BossDef.lore`** ist als LoreDef-id gesetzt (`lore_boss_letzter_koenig`, `lore_akte_<wächter>`). Falls das
-   Feld Fließtext erwartet, muss der Lead entscheiden.
+   (`RegionDef.levels`, Expeditionen 18 / 22 / 26) – lückenlos anschließend an Aschelande (10–18) und
+   Frostkrone (26–34).
+2. **`BossDef.lore`** ist – wie in den Nachbargebieten – ein kurzer Fließtext; die ausführlichen Akten
+   (`lore_boss_letzter_koenig`, `lore_akte_<wächter>`) liefert das Story-Paket. Die Wächter verweisen über das
+   neue Feld `EnemyDef.introCutscene` auf `cs_vr_mb_gezeitenwaechter_intro` / `cs_vr_mb_ertrunkene_hofdame_intro`.
 3. **`BossDef.trophy` der Wächter** (`trophy_gezeitenwaechter`, `trophy_ertrunkene_hofdame`): Das Feld ist
    Pflicht; die Story-Bibel kennt Ausstellungsstücke nur für Hauptbosse.
 4. **Mechanik-Parameter in `ai.params`** (E-K6): mangels Parameterfeld an `BossPhaseDef`. Ein additives

@@ -262,6 +262,12 @@ export class MqttSignaling implements SignalingEx {
     for (const o of pending) if (!this.publishAll(o.bytes)) this.outbox.push(o);
   }
 
+  /** See SignalingEx.nudge: verify every broker connection now (dead sockets are replaced, back-off is skipped). */
+  nudge(): void {
+    if (this.closed) return;
+    for (const b of this.brokers) b.client.kick();
+  }
+
   setExpiry(expires: number): void {
     this.expires = expires;
     if (this.role !== 'host') return;

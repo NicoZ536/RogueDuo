@@ -203,7 +203,8 @@ an den Tags `torch1…5`) brennt in Phase 2; `soloDashes` Dashes durch die Bahn 
 brennen den Schwarm ab. Die Fackelbahn funktioniert auch im Koop als zweite Lösung.
 
 **`vw_devour`** – Sandverschlinger, alle Phasen, „Verschlingen“ (Koop). Der Verschluckte wird in die Leibkammer
-(Tag `belly`) versetzt; dort greifen ihn `bellyAdds` × `refs.enemy` an („Gelesenes“), alle `bellyTickInterval` s. Am
+(Tag `belly`) versetzt; dort greifen ihn `bellyAdds` × `refs.enemy` an („Gelesenes“), und alle `bellyTickInterval` s
+erleidet er den Schaden von `verschlingen` als Mahl-Tick. Am
 Boss leuchtet die Kehle (`refs.weakPointVfx`) als Schwachpunkt mit `throatHpPct` der Boss-max.-LP. **Koop:** Der
 Partner zerstört die Kehle → Ausspeien. **Solo** (oder Partner kampfunfähig): Der Verschluckte richtet im Leib
 `soloBellyHpPct` der Boss-max.-LP Schaden an der Leibwand an (jeder Treffer im Leib zählt) → Ausspeien. Ausspeien:

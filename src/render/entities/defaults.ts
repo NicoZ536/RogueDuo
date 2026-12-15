@@ -163,7 +163,7 @@ class DefaultZone implements EntityVisual {
     const rune = this.archetype === 'rune' || this.archetype === 'trap';
     const soft = this.archetype === 'cloud' || this.archetype === 'storm' || this.archetype === 'aura';
     // zones stay calm: a thin coloured edge, barely any fill (the ground must remain readable)
-    const intensity = (soft ? 0.7 : 1.0) * pulse;
+    const intensity = (soft ? 0.55 : 0.8) * pulse;
     if (shape === 'rect') {
       const halfW = def?.width ?? 0.6;
       ctx.decals.push(DecalShape.Rect, e.x, e.y, halfW, r, e.facing, this.color, intensity, alpha, 0, 0, 0.08);
@@ -177,7 +177,7 @@ class DefaultZone implements EntityVisual {
       ctx.decals.push(DecalShape.Circle, e.x, e.y, r, r, 0, this.color, intensity, alpha * (soft ? 0.8 : 1), 0, 0, soft ? 0.1 : 0.04);
     }
     // enemy zones get the danger rim so they read as "do not stand here"
-    if (hostile && shape !== 'rect' && shape !== 'cone') ctx.decals.push(DecalShape.Ring, e.x, e.y, r * 1.03, r * 1.03, 0, ART.ember, 1.5, alpha, 0, 0.93, 0.5);
+    if (hostile && shape !== 'rect' && shape !== 'cone') ctx.decals.push(DecalShape.Ring, e.x, e.y, r * 1.03, r * 1.03, 0, ART.ember, 1.0, alpha * 0.8, 0, 0.94, 0.5);
     if (soft && !ctx.reducedEffects) {
       // a few drifting puffs give clouds / storms volume
       for (let i = 0; i < 4; i++) {

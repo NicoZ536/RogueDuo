@@ -186,11 +186,11 @@ export class FakeSim {
     this.mage.ent.extra = 1;
     this.frame.localEnt = this.hero.ent.id;
     this.frame.partnerEnt = this.mage.ent.id;
-    const imps = Math.max(2, Math.round(enemyCount * 0.62));
-    const wolves = Math.max(1, Math.round(enemyCount * 0.22));
+    const wolves = Math.max(1, Math.round(enemyCount * 0.2));
+    const imps = Math.max(2, enemyCount - wolves - Math.min(3, Math.max(1, Math.round(enemyCount * 0.12))) - 1);
     for (let i = 0; i < imps; i++) this.spawnEnemy('imp', i === 0);
     for (let i = 0; i < wolves; i++) this.spawnEnemy('wolf', false);
-    for (let i = 0; i < Math.max(1, enemyCount - imps - wolves - 1); i++) this.spawnEnemy('witch', false);
+    for (let i = 0; i < Math.max(1, Math.min(3, enemyCount - imps - wolves - 1)); i++) this.spawnEnemy('witch', false);
     this.spawnEnemy('brute', false);
     this.addStatics();
   }
@@ -593,10 +593,10 @@ export class FakeSim {
       }
     } else if (a.role === 'mage') {
       if (e.anim === A('cast2')) {
-        this.zone('z_rune', a.tx, a.ty, 1.8, 4, false, e.id);
+        this.zone('z_rune', a.tx, a.ty, 1.8, 2.5, false, e.id);
         this.events.push({ t: 'vfx', fx: 'nova_arcane', x: a.tx, y: a.ty });
       } else if (e.anim === A('cast_ground')) {
-        this.zone('z_heal', this.hero.ent.x, this.hero.ent.y, 2.6, 5, false, e.id);
+        this.zone('z_heal', this.hero.ent.x, this.hero.ent.y, 2.6, 3, false, e.id);
         this.events.push({ t: 'vfx', fx: 'heal', x: this.hero.ent.x, y: this.hero.ent.y });
         this.events.push({ t: 'heal', target: this.hero.ent.id, amount: rng.int(30, 60), x: this.hero.ent.x, y: this.hero.ent.y });
       } else {
@@ -605,7 +605,7 @@ export class FakeSim {
       }
     } else if (a.role === 'witch') {
       if (e.anim === A('cast_ground')) {
-        this.zone('z_poison', a.tx, a.ty, 2.4, 5, true, e.id);
+        this.zone('z_poison', a.tx, a.ty, 2.4, 3, true, e.id);
         this.events.push({ t: 'vfx', fx: 'burst_poison', x: a.tx, y: a.ty });
       } else this.shoot(a, 'hx_bolt', a.tx, a.ty, true, false);
     } else {

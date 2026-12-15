@@ -4,13 +4,16 @@
  */
 import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
 import { NET_PROTO, SessionBase, type SessionDeps } from './session';
-import { makePeer, peerBase, peerGen, type SignalMeta, type SignalingEx } from './signaling/types';
+import { toLobbyError } from './errors';
+import { makePeer, makeResume, peerBase, peerGen, type SignalingEx } from './signaling/types';
 import { formatCode } from './ticket';
 import { randomId } from './util/bytes';
 
 const RESUME_FIRST_MS = 1500;
 const RESUME_DEAD_MS = 200;
 const RESUME_REPEAT_MS = 4000;
+/** ICE candidates that arrived before the offer of their link generation (signaling does not guarantee order). */
+const MAX_EARLY_ICE = 32;
 
 export class ClientSession extends SessionBase {
   readonly role = 'client' as const;
@@ -22,6 +25,7 @@ export class ClientSession extends SessionBase {
   private offerTimer: ReturnType<typeof setTimeout> | null = null;
   private resumeTimer: ReturnType<typeof setTimeout> | null = null;
   private offerChain: Promise<void> = Promise.resolve();
+  private earlyIce: { gen: number; cand: RTCIceCandidateInit | null }[] = [];
 
   constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
     super(cfg, deps, 'client', signalingKind, name);
@@ -66,7 +70,8 @@ export class ClientSession extends SessionBase {
     } else if (this.phase === 'down' && this.resumeToken) {
       // generation 0 tells the host that our connection object is gone (an ICE restart cannot help)
       const gen = this.link && this.link.alive ? this.linkGen : 0;
-      this.signaling.send({ s: 'join', peer: makePeer(this.peerId, gen), name: this.name, build: this.deps.build, resume: this.resumeToken });
+      const resume = makeResume(this.resumeToken, this.linkGen);
+      this.signaling.send({ s: 'join', peer: makePeer(this.peerId, gen), name: this.name, build: this.deps.build, resume });
     }
   }
 
@@ -91,15 +96,21 @@ export class ClientSession extends SessionBase {
         return;
       case 'ice':
         if (gen === this.linkGen && this.link) this.link.addIce(msg.cand);
+        else if (gen > this.linkGen && this.earlyIce.length < MAX_EARLY_ICE) {
+          // candidate of a link whose offer has not arrived yet: keep it, the offer handler adds it
+          this.earlyIce.push({ gen, cand: msg.cand });
+        }
         return;
-      case 'reject':
-        if (this.phase === 'lobby' || this.phase === 'handshake') this.fail(msg.reason);
+      case 'reject': {
+        const reason = toLobbyError(msg.reason);
+        if (this.phase === 'lobby' || this.phase === 'handshake') this.fail(reason);
         else if (this.phase === 'down') {
           // the host no longer has our session (its reconnect window elapsed first)
           this.log('Der Host hat die Sitzung bereits beendet.');
-          this.endSession(msg.reason, 'Die Sitzung existiert beim Host nicht mehr.', 'timeout');
+          this.endSession(reason, 'Die Sitzung existiert beim Host nicht mehr.', 'timeout');
         }
         return;
+      }
       case 'bye':
         if (this.phase === 'up' || this.phase === 'down') {
           this.log('Der Host hat die Sitzung beendet.');
@@ -133,6 +144,13 @@ export class ClientSession extends SessionBase {
         }
         link = this.newLink(gen);
         this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'));
+        // candidates that overtook this offer (held back in the link until the description is applied)
+        const early = this.earlyIce;
+        this.earlyIce = [];
+        for (const e of early) {
+          if (e.gen === gen) link.addIce(e.cand);
+          else if (e.gen > gen) this.earlyIce.push(e);
+        }
       }
       this.emitState();
       const answer = await link.acceptOffer(sdp);
@@ -156,14 +174,15 @@ export class ClientSession extends SessionBase {
 
   protected onControl(msg: NetMessage): void {
     if (msg.m === 'reject') {
-      if (this.phase === 'handshake') this.fail(msg.reason);
+      const reason = toLobbyError(msg.reason);
+      if (this.phase === 'handshake') this.fail(reason);
       else if (this.phase === 'down') {
         this.log('Der Host hat die Wiederaufnahme abgelehnt.');
-        this.endSession(msg.reason, 'Wiederaufnahme abgelehnt', 'rejected');
+        this.endSession(reason, 'Wiederaufnahme abgelehnt', 'rejected');
       }
       return;
     }
-    if (msg.m !== 'welcome') return;
+    if (msg.m !== 'welcome' || typeof msg.session !== 'string' || typeof msg.resumeToken !== 'string') return;
     this.stopResume();
     if (this.phase === 'handshake') {
       this.sessionId = msg.session;
@@ -198,7 +217,9 @@ export class ClientSession extends SessionBase {
 
   protected override handleMessage(msg: NetMessage): void {
     if (msg.m === 'lobby' && Array.isArray(msg.players)) {
-      this.state.players = [msg.players[0] ?? null, msg.players[1] ?? null];
+      const p0 = msg.players[0];
+      const p1 = msg.players[1];
+      this.state.players = [p0 && typeof p0 === 'object' ? p0 : null, p1 && typeof p1 === 'object' ? p1 : null];
       this.emitState();
     }
     super.handleMessage(msg);

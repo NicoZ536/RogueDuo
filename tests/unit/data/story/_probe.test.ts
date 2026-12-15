@@ -1,0 +1,27 @@
+import { it } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import '../../../../src/data/content/items';
+import '../../../../src/data/content/hub';
+import '../../../../src/data/content/core';
+import '../../../../src/data/content/enemies/aschelande';
+import '../../../../src/data/content/enemies/versunkenes_reich';
+import '../../../../src/data/content/enemies/frostkrone';
+import '../../../../src/data/content/enemies/vergessene_wueste';
+import '../../../../src/data/content/enemies/abgrund';
+import '../../../../src/data/content/enemies/finsternis';
+import '../../../../src/data/content/world/aschelande';
+import '../../../../src/data/content/world/versunkenes_reich';
+import '../../../../src/data/content/world/frostkrone';
+import '../../../../src/data/content/world/vergessene_wueste';
+import '../../../../src/data/content/world/abgrund';
+import '../../../../src/data/content/world/finsternis';
+import '../../../../src/data/content/story';
+import '../../../../src/data/content/progression';
+import { DB } from '../../../../src/data/registry';
+it('dump', () => {
+  const out: Record<string, unknown> = {};
+  for (const k of ['dialogs','cutscenes','npcs','lore','storyBeats','quests','events','achievements','cosmetics','regions','hubBuildings'] as const) out[k] = DB[k].all();
+  out.enemies = DB.enemies.all().map((e: any) => ({ id: e.id, name: e.name, category: e.category, region: e.region, introCutscene: e.introCutscene, deathCutscene: e.deathCutscene, phases: e.phases ? e.phases.map((p: any) => ({ cutscene: p.cutscene, onEnter: p.onEnter })) : undefined, lore: e.lore }));
+  for (const k of ['materials','artifacts','consumables','uniques','modifiers'] as const) out[k] = DB[k].all().map((d: any) => ({ id: d.id, name: d.name, rarity: d.rarity }));
+  writeFileSync('/tmp/claude-0/s/767814286985/scratchpad/story.json', JSON.stringify(out));
+});
