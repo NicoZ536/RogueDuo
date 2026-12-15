@@ -17,6 +17,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
   trophy: 'trophy_grabwaechter',
   voiceProfile: 'Kein Mund, nur Mechanik: einzelne Wörter als gestanzte Glockenschläge, tief, ohne Betonung, mit hörbarem Rasten des Federwerks davor.',
   arena: 'arena_grabwaechter',
+  introCutscene: 'cs_vw_mb_grabwaechter_intro',
   enrageAfter: 300,
   model: 'vw_mb_grabwaechter',
   scale: 2.3,

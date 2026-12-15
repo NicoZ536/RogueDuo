@@ -383,6 +383,7 @@ describe('vw: bosses', () => {
 
   it('seal wardens have two phases', () => {
     for (const w of VW_MINIBOSSES) {
+      expect(w.introCutscene, w.id).toBe(`cs_${w.id}_intro`);
       expect(w.phases, w.id).toHaveLength(2);
       expect(w.phases[1]?.hpBelow, w.id).toBe(0.5);
       expect(w.loot).toBe('loot_miniboss');

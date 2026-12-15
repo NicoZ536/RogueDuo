@@ -279,7 +279,7 @@ beim Abstandhalten), `leapMin`/`leapMax` (Distanzfenster für Sprünge), `guardR
 | `vw_truggestalt` | `assassin` | `preferWeaker`: Ziel mit weniger LP-Anteil; nach dem Stich `retreatAfterStrike` s Rückzug auf `orbitRange`. Darstellung: Trugbilder tragen ein Illusions-Kennzeichen (Snapshot); im Sandsturm zeichnet der Renderer nur für die echte einen Schatten; bei Wetter `heat_shimmer` alle Körper mit 55 % Deckkraft (`shimmerInHeat`). |
 | `vw_duenenbrecher` | `burrower` | Zyklus: `surfaceTime` s oben, dann `burrowTime` s unten (Tempo `burrowSpeed`), Auftauchen per `auftauchen`. Danach `exposedTime` s offener Bauch: +`exposedDamageTaken` erlittener Schaden, keine Aktion. Frostschaden oder `chill`/`freeze`: `frostLock` s kein Abtauchen. Ignoriert Treibsand. |
 | `vw_namenloser` | `support` | Hält `preferredRange`, flieht unter `fleeRange`, bleibt im Umkreis `allyRange` seiner Verbündeten; `vergessen` nie auf markierte Ziele (`markBlocksForget`); greift nur mit `leere_seite` an, wenn kein Verbündeter Hilfe braucht. |
-| `vw_mb_grabwaechter` | `boss` | `meleeBias`: Anteil Nahkampfangriffe, wenn ein Spieler in Reichweite ist; `idleGap` s Pause zwischen Angriffen; bleibt nach `fallenbahn` stehen, bis die erste Bahn gefeuert hat. Wortwechsel `dlg_mb_grabwaechter` vor dem Kampf (Raumstaging). |
+| `vw_mb_grabwaechter` | `boss` | `meleeBias`: Anteil Nahkampfangriffe, wenn ein Spieler in Reichweite ist; `idleGap` s Pause zwischen Angriffen; bleibt nach `fallenbahn` stehen, bis die erste Bahn gefeuert hat. Der Wortwechsel `dlg_mb_grabwaechter` läuft in `cs_vw_mb_grabwaechter_intro`. |
 | `vw_mb_skarabaeenmutter` | `boss` | Sturmlauf bevorzugt Bahnen, in denen ein Spieler vor einer Wand steht; meidet eigene Eisäcke **nicht** (Spieler können sie ködern). |
 | `boss_sandverschlinger` | `boss` | `burrowedInPhase: 1`: in Phase I außerhalb seiner Angriffe unter dem Sand (nicht anvisierbar, sichtbare Sandwelle), nach jedem Angriff `recover` lang oben und verwundbar. Phase II: aufgerichtet, bewegt sich langsam. `stationaryFromPhase: 3`: ab Phase III ortsfest im Zentrum (dreht sich nur). |
 
@@ -308,7 +308,8 @@ Archivgrüfte → Stundenarchiv · `vw_exp3` Glaswüste (Ebenen 1–5) → Stund
 - `merchant`: Staging `camp_merchant` – Quendels Lager unter einem `vw_tower_top`, windstill.
 - `event`: Stagings laut Story-Bibel §9.4: `blank_grave` (ein `vw_blank_gravestone` auf leerem Dünenkamm), `hourglass`
   (ein `vw_hourglass_large` in einer Nische, `altar`), `mirage` (leere Düne, Luftflimmern, Stadt-Silhouette als
-  Backdrop), `beetle_nest` (Kreis aus `vw_urn_scroll` und `vw_scroll_heap`), `camp_merchant`.
+  Backdrop), `beetle_nest` (Kreis aus `vw_urn_scroll` und `vw_scroll_heap`), `camp_merchant`, `lantern_dune` (NG+:
+  einzelner Dünenkamm, eine brennende Sonnenglas-Laterne als `altar`, unberührter Sand, windstill).
 - `shrine`: Lesepult (`vw_lectern`) mit `shrine` zwischen zwei `vw_statue_scribe`.
 - `secret`: hinter einem `vw_bookshelf_rail`, das als `secret_wall` zur Seite fährt.
 - `challenge`: „Windschatten“ – Dünenmeer-Arena mit Dauersturm; sechs `vw_bookshelf` als einzige Deckung, Gegnerwellen
@@ -346,6 +347,11 @@ bei r 13, je Segment eines; **für Spieler unzerstörbar platziert**, nur `duene
 versetzt, ortsfest); `belly` (Leibkammer 9 × 9 m in einer Rasterecke außerhalb des Kreises, ringsum `Wall`, nur per
 Mechanik erreichbar). Spawns am Südrand. Gefahrenanker: eine `hz_shifting_room`-Instanz über dem Ring.
 Zustände: `vw_sv_p1_buried` → `vw_sv_p2_archive` → `vw_sv_p3_maelstrom` (siehe c).
+
+**Tags für Zwischensequenzen** (vom Story-Paket benutzt): alle drei Arenen brauchen `boss`, `center` und `exit`; die
+Rotunde zusätzlich `seal` (Siegelstelle unter der Glaskuppel, = `center`) und `npc` (Lioras Platz am Südrand).
+Story-Räume setzen `npc`, `exit` und `center`. Umgebungswechsel aus den Zwischensequenzen, die der Renderer kennen
+muss: `vw_sand_still` (Strudel und Sturm enden, Sand ruht, Glaskuppel frei), `weather_still_noon`, `seal_restore`.
 
 ### (g) Weitere Skripte, Tags und Vertragslücken
 
@@ -568,5 +574,7 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
    für die an den Namen gekoppelte Themenstimme.
 6. **Silben der falschen Platten** (`SAH`, `REM`) sind ein Vorschlag (der Stadtname als Ablenkung); die Story-Autoren
    können sie ersetzen – nur `refs.syllables` ändern.
-7. **Wächter-Zwischensequenzen:** Die Bibel sieht für die Wächter keine `cs_*` vor; `introCutscene`/`deathCutscene`
-   bleiben dort leer (`dlg_mb_grabwaechter` läuft über das Raumstaging).
+7. **Wächter-Zwischensequenzen:** Das Story-Paket liefert `cs_vw_mb_grabwaechter_intro` und
+   `cs_vw_mb_skarabaeenmutter_intro` (als `introCutscene` verdrahtet); Todes-Sequenzen gibt es für die Wächter nicht.
+8. **Boss-Musik in `cs_boss_sandverschlinger_intro`:** Die Zwischensequenz startet `music_boss_sandverschlinger`
+   (ohne `_p1`), die Phasen nutzen `music_boss_sandverschlinger_p1…p3` – im Audio-Manifest zusammenführen.

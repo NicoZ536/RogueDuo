@@ -40,6 +40,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
   trophy: 'trophy_skarabaeenmutter',
   voiceProfile: 'Keine Sprache: ein trockenes Blättern wie tausend Seiten zugleich, darunter ein tiefes Zirpen; bei Glyphen klingen einzelne, falsch betonte Silben an.',
   arena: 'arena_skarabaeenmutter',
+  introCutscene: 'cs_vw_mb_skarabaeenmutter_intro',
   enrageAfter: 300,
   model: 'vw_mb_skarabaeenmutter',
   scale: 2.6,
