@@ -40,7 +40,7 @@ export interface LightSource {
 
 const MAX_SOURCES = 96;
 /** Empirical conversion from authoring intensity (1 = a normal torch) to candela for a light of radius r. */
-const CANDELA_PER_UNIT = 1.15;
+const CANDELA_PER_UNIT = 0.55;
 
 export class LightRig {
   readonly key = new DirectionalLight(0xffffff, 1);

@@ -7,5 +7,15 @@
  *
  * Import this package's modules here (e.g. './cutscenes', './dialogs', './lore', './quests', './events').
  * Do not register ids that belong to another package.
+ *
+ * Modules: cutscenes (10), dialogs_story (beats, wardens, boss, D1), dialogs_hub (Ilm, chapter reactions,
+ * Schössling, quest turn-ins), lore (18), beats (6), quests (9), events (6), achievements (ach_fw_*, cos_*).
  */
-export {};
+import './cutscenes';
+import './dialogs_story';
+import './dialogs_hub';
+import './lore';
+import './beats';
+import './quests';
+import './events';
+import './achievements';

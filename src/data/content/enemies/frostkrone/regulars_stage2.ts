@@ -427,7 +427,8 @@ export const FK_KAELTELICHT: EnemyDef = {
       recover: 0.4,
       dmg: 0,
       dtype: 'frost',
-      params: { radius: 6, relightLock: 4 },
+      // Channel; broken by hard CC or by losing interruptDmgPct of its max hp during the windup.
+      params: { radius: 6, relightLock: 4, interruptDmgPct: 0.15 },
       anim: 'channel',
       telegraph: 'circle',
       weight: 1.5,

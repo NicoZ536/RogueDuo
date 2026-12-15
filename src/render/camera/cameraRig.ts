@@ -105,7 +105,7 @@ export class CameraRig implements CameraControl {
     this.cutZoom = startZoom;
     this.cutToX = x;
     this.cutToY = y;
-    this.cutToZoom = clamp(zoom || 1, 0.4, 2.5);
+    this.cutToZoom = clamp(zoom || 1, 0.3, 6);
     this.cutT = 0;
     this.cutDur = Math.max(0, dur);
     this.cutEase = ease;

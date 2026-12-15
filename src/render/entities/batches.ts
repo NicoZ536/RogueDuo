@@ -67,18 +67,18 @@ void main() {
   float ew = max(vEdge.x, 0.01);
   if (shape < 0.5) {
     // soft blob (shadows, glows)
-    a = smoothstep(1.0, 0.25, r);
+    a = 1.0 - smoothstep(0.25, 1.0, r);
     a *= a;
   } else if (shape < 2.5) {
     // circle (1) / ring (2, inner radius = param1)
     float inner = shape < 1.5 ? 0.0 : vShape.y;
     float inside = step(r, 1.0) * step(inner, r);
-    float edge = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, r) * step(r, 1.0);
-    if (inner > 0.0) edge = max(edge, smoothstep(inner + ew * 2.0, inner + ew * 0.4, r) * step(inner, r));
+    float edge = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, r);
+    if (inner > 0.0) edge = max(edge, 1.0 - smoothstep(inner + ew * 0.4, inner + ew * 2.0, r));
     float fillR = inner + (1.0 - inner) * vShape.z;
-    float fill = step(r, fillR) * inside;
+    float fill = step(r, fillR);
     float front = smoothstep(fillR - 0.1, fillR, r) * fill;
-    a = inside * (0.16 + 0.1 * (1.0 - r)) + fill * 0.26 + front * 0.3 + edge * 0.9;
+    a = inside * (0.12 + 0.08 * (1.0 - r) + fill * 0.2 + front * 0.3 + edge * 0.9);
   } else if (shape < 3.5) {
     // cone: apex at the centre pointing along +v, half angle = param1
     float ang = abs(atan(vUv.x, vUv.y));
@@ -88,25 +88,24 @@ void main() {
     float edgeA = smoothstep(halfAng - ew * 1.6 / max(r, 0.15), halfAng - ew * 0.3 / max(r, 0.15), ang);
     float fill = step(r, vShape.z);
     float front = smoothstep(vShape.z - 0.1, vShape.z, r) * fill;
-    a = inside * (0.16 + fill * 0.26 + front * 0.3 + max(edgeR, edgeA) * 0.9);
+    a = inside * (0.12 + fill * 0.2 + front * 0.3 + max(edgeR, edgeA) * 0.9);
   } else if (shape < 4.5) {
     // rect: starts at v = -1 and fills towards v = +1
     vec2 q = abs(vUv);
-    float d = max(q.x, q.y);
     float aspect = max(vShape.y, 0.05); // half width / half length
     float ex = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, q.x);
     float ey = smoothstep(1.0 - ew * 2.0 * aspect, 1.0 - ew * 0.4 * aspect, q.y);
     float prog = vUv.y * 0.5 + 0.5;
     float fill = step(prog, vShape.z);
     float front = smoothstep(vShape.z - 0.08, vShape.z, prog) * fill;
-    a = step(d, 1.0) * (0.16 + fill * 0.26 + front * 0.3 + max(ex, ey) * 0.9);
+    a = 0.12 + fill * 0.2 + front * 0.3 + max(ex, ey) * 0.9;
   } else {
     // rune circle: double ring with rotating dashes
     float ang = atan(vUv.x, vUv.y) + uTime * 0.6 + vEdge.y;
-    float ring1 = smoothstep(ew, 0.0, abs(r - 0.94));
-    float ring2 = smoothstep(ew, 0.0, abs(r - 0.7)) * step(0.0, sin(ang * 8.0));
-    float spokes = smoothstep(0.12, 0.0, abs(sin(ang * 3.0))) * step(r, 0.7) * step(0.3, r) * 0.6;
-    a = step(r, 1.0) * (0.1 * (1.0 - r) + ring1 + ring2 * 0.8 + spokes * 0.5) * (0.4 + 0.6 * vShape.z);
+    float ring1 = 1.0 - smoothstep(0.0, ew, abs(r - 0.94));
+    float ring2 = (1.0 - smoothstep(0.0, ew, abs(r - 0.7))) * step(0.0, sin(ang * 8.0));
+    float spokes = (1.0 - smoothstep(0.0, 0.12, abs(sin(ang * 3.0)))) * step(r, 0.7) * step(0.3, r) * 0.6;
+    a = step(r, 1.0) * (0.06 * (1.0 - r) + ring1 + ring2 * 0.8 + spokes * 0.4) * (0.4 + 0.6 * vShape.z);
   }
   vec4 col = vec4(vColor.rgb, a * vColor.a);
   #ifdef PREMULT
@@ -263,7 +262,7 @@ varying float vPow;
 void main() {
   float d = vPow > 50.0 ? abs(vUv.x) : length(vUv);
   float a = pow(max(0.0, 1.0 - d), vPow > 50.0 ? 2.0 : vPow);
-  if (vPow > 50.0) a *= smoothstep(1.0, 0.2, vUv.y) * smoothstep(-1.0, -0.8, vUv.y);
+  if (vPow > 50.0) a *= (1.0 - smoothstep(0.2, 1.0, vUv.y)) * smoothstep(-1.0, -0.8, vUv.y);
   gl_FragColor = vec4(vColor.rgb * (a * vColor.a), 1.0);
 }`;
 

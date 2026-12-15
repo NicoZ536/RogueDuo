@@ -112,13 +112,14 @@ const FRAG_EMISSIVE = /* glsl */ `
 const FRAG_FINAL = /* glsl */ `
 	{
 		float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
-		float fres = pow( 1.0 - ndv, 2.6 );
-		// coloured rim light: strongest on facets that face up / away from the camera
-		outgoingLight += uRimColor * ( uRimStrength * fres * ( 0.35 + 0.65 * saturate( normal.y * 0.5 + 0.5 ) ) );
+		float fres = pow( 1.0 - ndv, 3.2 );
+		// coloured rim light: strongest on facets that face up (world space), fading towards the feet
+		vec3 rdeWorldN = inverseTransformDirection( normal, viewMatrix );
+		outgoingLight += uRimColor * ( uRimStrength * fres * ( 0.25 + 0.75 * saturate( rdeWorldN.y * 0.6 + 0.6 ) ) );
 		// elite outline glow
 		outgoingLight += uFxD.rgb * ( uFxB.w * ( 0.12 + fres * 2.2 ) );
 		// dissolve edge burns in the accent colour
-		float edge = smoothstep( uFxB.y + 0.12, uFxB.y, rdeNoise ) * step( 0.001, uFxB.y );
+		float edge = ( 1.0 - smoothstep( uFxB.y, uFxB.y + 0.12, rdeNoise ) ) * step( 0.001, uFxB.y );
 		outgoingLight += uFxA.rgb * ( edge * 5.0 );
 		// hit flash
 		outgoingLight = mix( outgoingLight, vec3( 2.4 ), uFxB.x );
@@ -222,7 +223,7 @@ export function getPropMaterial(): MeshStandardMaterial {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vPropColor * ( vFx.x * 3.2 );')
       .replace(
         '#include <opaque_fragment>',
-        '\t{\n\t\tfloat fres = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );\n\t\toutgoingLight += uRimColor * ( uRimStrength * 0.5 * fres * saturate( normal.y * 0.5 + 0.5 ) );\n\t}\n#include <opaque_fragment>',
+        '\t{\n\t\tfloat fres = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );\n\t\tvec3 wn = inverseTransformDirection( normal, viewMatrix );\n\t\toutgoingLight += uRimColor * ( uRimStrength * 0.35 * fres * saturate( wn.y * 0.6 + 0.5 ) );\n\t}\n#include <opaque_fragment>',
       );
   };
   m.customProgramCacheKey = () => 'rde-prop-v1';

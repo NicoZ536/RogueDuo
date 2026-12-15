@@ -47,10 +47,10 @@ const list: LoreDef[] = [
     order: 22,
     text:
       'Aus der Chronik der Saumwacht, letzter Band, letzte beschriebene Seite. In Fenns Hand. Die Schrift ist enger als sonst.\n\n' +
-      'Die Sonne ist wieder da. Sie ist blass. Ysolde hätte gesagt, sie sieht aus wie jemand, der zu lange gelegen hat.\n\n' +
+      'Die Sonne ist wieder da. Sie ist blass. Sie sieht aus wie jemand, der zu lange gelegen hat.\n\n' +
       'In der Stunde, als die Schwelle aufriss, fielen die Hohlen. Überall, auf einmal, mitten in dem, was sie gerade taten. Meister Quendel lag über seiner Waage. Das Buch war aufgeschlagen, und ich habe nachgesehen: Die letzte Zeile ist ausgeglichen.\n\n' +
       'Am Tor ist nur noch Staub. Das Torfeuer ist aus. Reva hat den Staub zusammengekehrt und in eine Urne getan und die Urne auf die Mauer gestellt, auf die Ostseite, wo jetzt auch Licht ist.\n\n' +
-      'Die beiden sind zurück. Einer hat eine Narbe, die man nicht sieht. Der andere hält ihn trotzdem an der Hand, wenn er durch eine Tür geht, als könnte dahinter eine Kante sein.\n\n' +
+      'Die beiden sind zurück. Sie tragen eine Narbe, die man nicht sieht. Wenn sie durch eine Tür gehen, fassen sie einander an der Hand, als könnte dahinter eine Kante sein.\n\n' +
       'Ich habe eine Liste geschrieben. Ich habe sie Selma gegeben, damit sie die Namen richtig schreibt. Sie hat keinen einzigen verbessert.\n\n' +
       'Mein Schlusssatz:\n\n' +
       'Es ist Morgen. Es fehlen viele.',
@@ -166,7 +166,7 @@ const list: LoreDef[] = [
       'Ich weiß nicht, ob ihr das hört. Hier gibt es keine Tore, die zuhören, also sage ich alles.\n\n' +
       'Es ist nicht dunkel hier. Das wollte ich euch die ganze Zeit sagen, und ich durfte nicht, weil ihr sonst zu früh gekommen wärt.\n\n' +
       'Es ist auch nicht hell. Es ist so, wie wenn man nach einem langen Fieber aufwacht und das Fenster offen ist und jemand im Nebenzimmer leise spricht, und man muss nicht verstehen, was er sagt. Man weiß nur, dass er da ist.\n\n' +
-      'Meine Mutter war vor mir hier. Mein Vater kam später; er hat sich entschuldigt, mehrmals, und dann hat er gemerkt, dass hier niemand böse ist. Meister Ilm hat mir die Laterne gebracht. Ich habe sie nicht mehr gebraucht, aber ich habe sie genommen, weil er sie so lange getragen hat.\n\n' +
+      'Wer hier ankommt, entschuldigt sich zuerst. Bei wem, weiß keiner genau. Dann merkt man, dass hier niemand böse ist, und hört damit auf. Bei manchen dauert das sehr lange. Das ist nicht schlimm. Hier ist Zeit.\n\n' +
       'Ihr erzählt alles noch einmal. Ich habe es gesehen. Ihr geht durch die Länder, und ihr seid langsamer als beim ersten Mal, weil ihr jetzt wisst, wer dort steht.\n\n' +
       'Das ist gut. Wer langsam geht, sieht mehr.\n\n' +
       'Wenn ihr fertig seid – wann immer das ist, und es muss nicht bald sein –, kommt nicht ihretwegen und nicht meinetwegen. Kommt, wenn ihr so weit seid.\n\n' +

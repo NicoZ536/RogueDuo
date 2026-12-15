@@ -302,7 +302,7 @@ export const FI_MB_KNOCHENKOLOSS: BossDef = {
       // arm rests on the ground: the lantern cores are in reach for `exposeDuration` s (weak_point).
       id: 'armfeger',
       name: 'Armfeger',
-      pattern: 'sweep',
+      pattern: 'melee_arc',
       cooldown: 10,
       range: [0, 16],
       windup: 1.4,
