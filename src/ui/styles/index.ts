@@ -12,5 +12,6 @@ import './frames.css';
 import './controls.css';
 import './content.css';
 import './overlays.css';
+import './classes.css';
 import './screens.css';
 import './lobby.css';

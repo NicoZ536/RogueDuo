@@ -66,6 +66,8 @@ export class ModelInstance {
     mesh.bindMode = DetachedBindMode;
     mesh.bind(this.skeleton, IDENTITY);
     mesh.frustumCulled = false; // the entity layer culls (it needs visibility for animation LOD anyway)
+    // three would otherwise skin every vertex on the CPU to derive the sphere (used for depth sorting)
+    mesh.boundingSphere = template.geometry.boundingSphere;
     mesh.castShadow = true;
     mesh.receiveShadow = false;
     mesh.customDepthMaterial = getCharacterDepthMaterial();

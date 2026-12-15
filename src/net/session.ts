@@ -26,11 +26,11 @@ import {
   type SignalingKind,
 } from './api';
 import type { NetTuning } from './config';
-import { LobbyFailure } from './errors';
 import { LinkMonitor } from './monitor';
 import type { LinkFactory, LinkHandlers, LinkLike, PcStats } from './peerLink';
 import { ReliableLayer } from './reliable';
-import { packSdp, unpackSdp } from './signaling/sdpPack';
+import { createManualDriver } from './manualDriver';
+import { monoNow, routeText } from './util/clock';
 import type { SignalMeta, SignalingEx } from './signaling/types';
 
 /** Wire protocol version (hello.proto). Bump on incompatible changes of framing / codecs. */
@@ -47,25 +47,6 @@ export interface SessionDeps {
 
 const LOG_LIMIT = 80;
 const PING_BYTES = 11;
-
-function monoNow(): number {
-  return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
-}
-
-export function routeText(route: LinkStats['route']): string {
-  switch (route) {
-    case 'host':
-      return 'direkt im lokalen Netz';
-    case 'srflx':
-      return 'direkt über das Internet (STUN)';
-    case 'prflx':
-      return 'direkt (peer-reflexiv)';
-    case 'relay':
-      return 'über TURN-Relay';
-    default:
-      return 'unbekannt';
-  }
-}
 
 export abstract class SessionBase implements NetSession {
   abstract readonly role: 'host' | 'client';
@@ -187,23 +168,20 @@ export abstract class SessionBase implements NetSession {
     }
     this.log('Verbindungstest gestartet …');
     this.emitState();
-    this.testPongsR = 0;
-    this.testPongsU = 0;
+    this.testPongsR = this.testPongsU = 0;
     const rounds = 5;
+    const pause = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < rounds; i++) {
       this.sendPings();
-      await new Promise((r) => setTimeout(r, 80));
+      await pause(80);
     }
     const deadline = monoNow() + 1500;
-    while ((this.testPongsR < rounds || this.testPongsU < rounds) && monoNow() < deadline) {
-      await new Promise((r) => setTimeout(r, 40));
-    }
-    const link = this.link;
-    this.pcStats = link ? await link.stats() : null;
-    const up = this.isUp();
-    this.monitor.fill(stats, this.pcStats, up, monoNow());
+    while ((this.testPongsR < rounds || this.testPongsU < rounds) && monoNow() < deadline) await pause(40);
+    this.pcStats = this.link ? await this.link.stats() : null;
+    this.monitor.fill(stats, this.pcStats, this.isUp(), monoNow());
+    const got = (n: number): string => `${Math.min(rounds, n)}/${rounds}`;
     this.log(
-      `Verbindungstest: zuverlässiger Kanal ${Math.min(rounds, this.testPongsR)}/${rounds}, Echtzeitkanal ${Math.min(rounds, this.testPongsU)}/${rounds} Antworten, ` +
+      `Verbindungstest: zuverlässiger Kanal ${got(this.testPongsR)}, Echtzeitkanal ${got(this.testPongsU)} Antworten, ` +
         `Laufzeit ${stats.rtt.toFixed(0)} ms, Weg: ${routeText(stats.route)}.`,
     );
     this.emitState();
@@ -628,74 +606,26 @@ export abstract class SessionBase implements NetSession {
 
   /** Driver for the two-way QR handshake (NetFactory.manual). */
   manualDriver(): ManualHandshake {
-    const fail = (err: unknown, what: string): never => {
-      const detail = err instanceof Error ? err.message : String(err);
-      this.log(`${what}: ${detail}`);
-      this.emitState();
-      throw err instanceof LobbyFailure ? err : new LobbyFailure('invalid_code', detail);
-    };
-    const gather = async (link: LinkLike): Promise<void> => {
-      this.log('ICE: Kandidaten werden gesammelt …');
-      this.emitState();
-      await link.waitIceComplete(this.deps.tuning.manualGatherMs);
-    };
-    return {
-      createOffer: async () => {
-        if (this.role !== 'host') throw new LobbyFailure('unknown', 'Nur der Host erzeugt den ersten Code.');
-        if (this.phase === 'closed') throw new LobbyFailure('unknown', 'Sitzung ist beendet.');
-        if (this.phase === 'up') throw new LobbyFailure('lobby_full');
-        try {
-          if (this.phase === 'lobby') this.phase = 'handshake';
-          if (this.phase === 'handshake') this.state.link = 'signaling';
-          this.state.error = null;
-          const link = this.newLink(this.linkGen + 1);
-          await link.createOffer(false);
-          await gather(link);
-          const blob = await packSdp('offer', link.localSdp());
-          this.log(`Schritt 1: Verbindungs-Code erzeugt (${blob.length} Zeichen). Zeige ihn dem Partner.`);
-          this.emitState();
-          return blob;
-        } catch (err) {
-          return fail(err, 'Verbindungs-Code konnte nicht erzeugt werden');
-        }
+    return createManualDriver({
+      role: this.role,
+      gatherMs: this.deps.tuning.manualGatherMs,
+      phase: () => this.phase,
+      beginHandshake: () => {
+        if (this.phase === 'lobby') this.phase = 'handshake';
+        if (this.phase === 'handshake') this.state.link = 'signaling';
+        this.state.error = null;
+        return this.newLink(this.linkGen + 1);
       },
-      acceptOffer: async (blob: string) => {
-        if (this.role !== 'client') throw new LobbyFailure('unknown', 'Nur der beitretende Spieler liest den ersten Code.');
-        if (this.phase === 'closed') throw new LobbyFailure('unknown', 'Sitzung ist beendet.');
-        try {
-          const offer = await unpackSdp(blob, 'offer');
-          if (this.phase === 'lobby') this.phase = 'handshake';
-          if (this.phase === 'handshake') this.state.link = 'signaling';
-          this.state.error = null;
-          const link = this.newLink(this.linkGen + 1);
-          await link.acceptOffer(offer.sdp);
-          await gather(link);
-          const answer = await packSdp('answer', link.localSdp());
-          if (this.phase === 'handshake') this.state.link = 'connecting';
-          this.log(`Schritt 2: Antwort-Code erzeugt (${answer.length} Zeichen). Zeige ihn dem Host.`);
-          this.emitState();
-          this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'));
-          return answer;
-        } catch (err) {
-          return fail(err, 'Der Code des Hosts konnte nicht verarbeitet werden');
-        }
+      currentLink: () => this.link,
+      exchanged: () => {
+        if (this.phase === 'handshake') this.state.link = 'connecting';
+        this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'));
       },
-      acceptAnswer: async (blob: string) => {
-        if (this.role !== 'host') throw new LobbyFailure('unknown', 'Nur der Host liest den Antwort-Code.');
-        const link = this.link;
-        if (this.phase === 'closed' || !link) throw new LobbyFailure('unknown', 'Erzeuge zuerst einen Verbindungs-Code.');
-        try {
-          const answer = await unpackSdp(blob, 'answer');
-          await link.acceptAnswer(answer.sdp);
-          if (this.phase === 'handshake') this.state.link = 'connecting';
-          this.log('Schritt 3: Antwort-Code übernommen – Verbindung wird aufgebaut …');
-          this.emitState();
-          this.startIceTimer(() => this.linkLost('Zeitüberschreitung beim Verbindungsaufbau'));
-        } catch (err) {
-          fail(err, 'Der Antwort-Code konnte nicht verarbeitet werden');
-        }
+      log: (line) => {
+        this.log(line);
+        this.emitState();
       },
-    };
+    });
   }
 
   /** Tests / harness: kill the transport without telling anyone (the heartbeat has to notice). */
@@ -703,8 +633,14 @@ export abstract class SessionBase implements NetSession {
     this.link?.debugAbort();
   }
 
+  /** Tests / harness: pretend the heartbeat timed out although the transport is fine (exercises the ICE restart). */
+  debugSimulateLoss(): void {
+    this.linkLost('Test: simulierter Verbindungsverlust');
+  }
+
   /** Tests / harness. */
-  get debugInfo(): { phase: Phase; linkGen: number; pending: number; rtt: number } {
-    return { phase: this.phase, linkGen: this.linkGen, pending: this.reliable.pending, rtt: this.monitor.rtt };
+  get debugInfo(): { phase: Phase; linkGen: number; pending: number; rtt: number; iceUfrag: string } {
+    const ufrag = /a=ice-ufrag:(\S+)/.exec(this.link?.localSdp() ?? '')?.[1] ?? '';
+    return { phase: this.phase, linkGen: this.linkGen, pending: this.reliable.pending, rtt: this.monitor.rtt, iceUfrag: ufrag };
   }
 }

@@ -19,7 +19,7 @@ ui.show('title');
 
 | Pfad | Inhalt |
 |---|---|
-| `src/ui/styles/` | Tokens (`tokens.css`), Reset (`base.css`), Komponenten (`frames`, `controls`, `content`, `overlays`), Screens (`screens`, `lobby`). Einstieg `styles/index.ts` (lädt auch die Fonts) |
+| `src/ui/styles/` | Tokens (`tokens.css`), Reset (`base.css`), Komponenten (`frames`, `controls`, `content`, `overlays`), Screens (`classes`, `screens`, `lobby`). Einstieg `styles/index.ts` (lädt auch die Fonts) |
 | `src/ui/core/` | `dom` (`h()`), `lifecycle` (`Scope`), `view` (`Screen`, `Panel`), `registry`, `ui` (`createUi`, Panel-Stack, Back), `overlays` (Toast, Modal, Bottom-Sheet), `components`, `format`, `gestures`, `emblem`, `icon` |
 | `src/ui/screens/` | boot/title, main, lobby (host/join/room), classes, settings, credits, Fallback-`game` |
 | `src/ui/harness/` + `ui-harness.html` | Entwicklungs-Harness mit Mock-`AppContext` (nicht Teil des Produkts) |
@@ -181,6 +181,11 @@ ersetzbarer Status: `ui.toast(text, 'info', { key: 'sync', sticky: true, action:
 `ctx.profile.updateSettings()` schreiben. Lautstärken und Kamera-Zoom wendet die UI sofort selbst an; alles
 andere wendet die App an, die auf `profile.on('change')` mit `what === 'settings'` hört. Wertebereiche:
 `SETTING_RANGES`.
+
+**Klasse wählen / Charakter anlegen:** Die Menüs rufen `selectClass(ctx, def)`. Wie der Charakter entsteht,
+liefert die App über `setClassSelector((profile, def) => void setActiveClass(profile, def.id))`
+(`setActiveClass` aus `src/meta/profile.ts`: Startausrüstung, übernommene Bonuspunkte). Ohne diese Zeile legt
+ein Fallback einen nackten Stufe-1-Charakter mit Startfähigkeiten an.
 
 **Lobby → Spiel:** Der Host-Knopf ruft `ctx.startHost(session, classId)`; der Gast ruft
 `ctx.startClient(session, classId)`, sobald die erste `scene`-Nachricht des Hosts eintrifft. Beides lässt sich

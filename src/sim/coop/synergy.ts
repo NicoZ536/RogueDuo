@@ -103,11 +103,11 @@ function fire(w: World, info: SynInfo, mask: number, solo: boolean, src: Actor |
   w.emit({ t: 'progress', ev: { p: 'synergy', id: def.id } });
   if (def.vfx) w.vfx(def.vfx, x, y);
   if (def.audio) w.emit({ t: 'sfx', id: def.audio, x, y });
-  runEffects(w, def.effects, src, tgt, x, y, scale, HF.Proc | HF.NoReact | HF.Unavoidable, null, -1, 0, -1, TEAM_PLAYER);
+  runEffects(w, def.effects, src, tgt, x, y, scale, HF.Proc | HF.NoReact | HF.Unavoidable, null, -1, -1, TEAM_PLAYER);
   for (let i = 0; i < 2; i++) {
     if ((mask & (1 << i)) === 0) continue;
     const p = w.players[i];
-    if (p && p.up) fireTriggers(w, p, TE.onSynergy, tgt, null, null, -1, -1, def.id);
+    if (p && p.up) fireTriggers(w, p, TE.onSynergy, tgt, null, null, -1, -1, def.id, 1, x, y);
   }
   return true;
 }

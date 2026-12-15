@@ -340,7 +340,8 @@ function recordEvent(profile: Profile, ev: ProgressEvent, classId: ClassId | nul
 }
 
 /**
- * Apply one progress event: campaign bookkeeping, quest and achievement progress, then refreshQuests().
+ * Apply one progress event: campaign bookkeeping, quest and achievement progress; events that can unlock
+ * quests or change state-derived objectives ('flag', 'hub', 'lore') also run refreshQuests().
  * `classId` selects the character whose lifetime statistics are updated (default: active class).
  */
 export function applyProgress(profile: Profile, ev: ProgressEvent, opts: { classId?: ClassId | null } = {}): QuestNotice[] {
@@ -364,7 +365,13 @@ export function applyProgress(profile: Profile, ev: ProgressEvent, opts: { class
         advanced = true;
       }
     }
-    if (advanced && !objectivesComplete(q, st)) notices.push({ kind: 'progress', id: q.id, name: q.name });
+    if (!advanced) continue;
+    if (objectivesComplete(q, st)) {
+      st.state = 'ready';
+      notices.push({ kind: 'ready', id: q.id, name: q.name });
+    } else {
+      notices.push({ kind: 'progress', id: q.id, name: q.name });
+    }
   }
   for (const def of DB.achievements.all()) {
     const delta = eventDelta(def.objective, ev, ctx);
@@ -375,7 +382,8 @@ export function applyProgress(profile: Profile, ev: ProgressEvent, opts: { class
     st.progress = Math.min(target, st.progress + delta);
     if (st.progress >= target) completeAchievement(profile, def, notices);
   }
-  for (const n of refreshQuests(profile)) notices.push(n);
+  // only these events can change quest availability or state-derived objectives (kills etc. stay cheap)
+  if (ev.p === 'flag' || ev.p === 'hub' || ev.p === 'lore') for (const n of refreshQuests(profile)) notices.push(n);
   return notices;
 }
 

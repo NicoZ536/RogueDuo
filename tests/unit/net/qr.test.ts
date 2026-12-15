@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import jsQRImport from 'jsqr';
 import { QrScanner, qrMatrix, qrSvg } from '../../../src/net/qr';
 
@@ -80,5 +80,72 @@ describe('QrScanner (environment without camera)', () => {
     expect(errors[0]![0]).toBe('camera_unavailable');
     expect(errors[0]![1]).toBeTruthy();
     s.stop(); // harmless
+  });
+});
+
+describe('QrScanner error mapping (stubbed getUserMedia)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function fakeVideo(): HTMLVideoElement {
+    return { setAttribute: () => undefined, play: async () => undefined, pause: () => undefined, readyState: 0, videoWidth: 0, videoHeight: 0 } as unknown as HTMLVideoElement;
+  }
+
+  async function startWith(error: { name: string; message: string } | null, secure = true): Promise<{ errors: [string, string | undefined][]; scanner: QrScanner; constraints: unknown[]; stopped: number }> {
+    const constraints: unknown[] = [];
+    let stopped = 0;
+    const tracks = [{ stop: () => stopped++, addEventListener: () => undefined }];
+    vi.stubGlobal('navigator', {
+      mediaDevices: {
+        getUserMedia: async (c: unknown) => {
+          constraints.push(c);
+          if (error) throw Object.assign(new Error(error.message), { name: error.name });
+          return { getTracks: () => tracks, getVideoTracks: () => tracks };
+        },
+      },
+    });
+    vi.stubGlobal('window', { isSecureContext: secure, addEventListener: () => undefined, removeEventListener: () => undefined });
+    const errors: [string, string | undefined][] = [];
+    const scanner = new QrScanner(fakeVideo(), { onResult: () => undefined, onError: (e, d) => errors.push([e, d]) });
+    await scanner.start();
+    const result = { errors, scanner, constraints, get stopped() { return stopped; } };
+    return result;
+  }
+
+  it('NotAllowedError / SecurityError → camera_denied', async () => {
+    for (const name of ['NotAllowedError', 'SecurityError']) {
+      const r = await startWith({ name, message: 'Permission denied' });
+      expect(r.errors).toEqual([['camera_denied', 'Permission denied']]);
+      expect(r.scanner.active).toBe(false);
+    }
+  });
+
+  it('NotFoundError / OverconstrainedError / NotReadableError → camera_unavailable', async () => {
+    for (const name of ['NotFoundError', 'OverconstrainedError', 'NotReadableError', 'SomethingElse']) {
+      const r = await startWith({ name, message: 'nope' });
+      expect(r.errors).toHaveLength(1);
+      expect(r.errors[0]![0]).toBe('camera_unavailable');
+      expect(r.scanner.active).toBe(false);
+    }
+  });
+
+  it('insecure context → camera_unavailable with a clear detail, without touching the camera', async () => {
+    const r = await startWith(null, false);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]![0]).toBe('camera_unavailable');
+    expect(r.errors[0]![1]).toMatch(/HTTPS/);
+    expect(r.constraints).toEqual([]);
+    expect(QrScanner.isSupported()).toBe(false);
+  });
+
+  it('asks for the rear camera without audio and stops every track on stop()', async () => {
+    const r = await startWith(null);
+    expect(r.constraints).toEqual([{ video: { facingMode: { ideal: 'environment' } }, audio: false }]);
+    expect(r.errors).toEqual([]);
+    expect(r.scanner.active).toBe(true);
+    expect(QrScanner.isSupported()).toBe(true);
+    r.scanner.stop();
+    expect(r.scanner.active).toBe(false);
+    expect(r.stopped).toBe(1);
+    r.scanner.stop(); // idempotent
   });
 });

@@ -4,7 +4,8 @@
  *
  * The factories are also registered under generic script names so that pure-data abilities can use them via
  * `AbilityDef.script`: 'melee_arc', 'thrust', 'whirl', 'projectile', 'fan', 'nova', 'ground_aoe', 'beam',
- * 'dash', 'blink', 'leap_slam', 'zone', 'trap', 'summon', 'self_buff', 'ally_heal', 'chain', 'pull'.
+ * 'dash', 'blink', 'leap_slam', 'zone', 'trap', 'summon', 'self_buff', 'ally_heal', 'chain', 'pull'
+ * ('projectile_fan' is an alias of 'projectile').
  * Pure-data projectile / zone / summon abilities look up the ProjectileDef / ZoneDef / SummonDef with the
  * ability's own id.
  *
@@ -16,16 +17,18 @@
  */
 import { DB } from '../../data/registry';
 import type { EffectOp } from '../../data/types';
-import { turnTowards } from '../../shared/math';
+import { STATUS_IDS } from '../../shared/ids';
+import { inCone, turnTowards } from '../../shared/math';
 import { addShield, healActor } from '../combat/damage';
 import { runEffects } from '../combat/effects';
 import { HF } from '../combat/flags';
+import { applyStatus } from '../combat/status';
 import { moveActor, pullTowards, sweepFree, teleportActor } from '../core/collision';
 import type { Actor, Delayed } from '../core/entities';
 import { S } from '../core/stats';
 import { World } from '../core/world';
 import { removeZone, spawnZone } from './zones';
-import { applySelfStatuses, blastNow, hit, hitArc, hitCircle, hitLine, projDef, rayLength, scheduleBlast, shoot, zoneAt, zoneDef } from './prims';
+import { applySelfStatuses, blastNow, hit, hitOptExtra, hitArc, hitCircle, hitLine, projDef, rayLength, scheduleBlast, shoot, zoneAt, zoneDef } from './prims';
 import { registerAbilityScript } from './registry';
 import { spawnSummon } from './summons';
 import { pickEnemy } from './targeting';
@@ -54,9 +57,19 @@ function finish(c: CastCtx, o: PrimOpts | undefined): void {
   if (o.after) o.after(c);
 }
 
-/** Coefficient for the current combo step: coeff, coeff2, coeff3. */
+/** Is the current basic attack the last hit of its combo (params comboHits, default 3)? */
+export function isFinisher(c: CastCtx): boolean {
+  return c.ab.def.slot === 'basic' && c.step >= Math.max(1, Math.round(c.p('comboHits', 3))) - 1;
+}
+
+/**
+ * Coefficient for the current combo step: coeff, coeff2, coeff3 — or `finisherCoeff` for the last hit of the
+ * combo when the ability uses the comboHits / finisher* naming.
+ */
 export function stepCoeff(c: CastCtx): number {
   const base = c.p('coeff', 1);
+  const fin = c.ab.params.finisherCoeff;
+  if (fin !== undefined && isFinisher(c)) return fin;
   if (c.step === 1) return c.p('coeff2', base);
   if (c.step === 2) return c.p('coeff3', base);
   return base;
@@ -71,15 +84,36 @@ function castVfx(c: CastCtx, dflt: string, x: number, y: number, scale?: number)
   c.w.vfx(c.ab.def.vfx?.cast ?? dflt, x, y, c.dir, scale, c.actor.id);
 }
 
-/** Melee swing in a cone in front of the caster. */
+const BLEED = STATUS_IDS.indexOf('bleed');
+const arcHits: Actor[] = [];
+/**
+ * Melee swing in a cone in front of the caster.
+ * Params: coeff / coeff2 / coeff3 (or finisherCoeff), radius (default: ability range), arc | arcDeg (degrees),
+ * arc3 | finisherArcDeg, lunge, finisherCritBonus, finisherBleedStacks (+ bleedDuration).
+ */
 export function meleeArc(o?: PrimOpts): AbilityScript {
   return {
     fire(c) {
       lunge(c);
       const a = c.actor;
+      const pr = c.ab.params;
       const r = c.area(c.p('radius', c.ab.range));
-      const arc = c.step === 2 ? c.p('arc3', c.p('arc', 120)) : c.p('arc', 120);
-      hitArc(c, a.x, a.y, c.dir, r + a.radius, (arc / 2) * DEG, stepCoeff(c));
+      const fin = isFinisher(c);
+      const base = pr.arcDeg ?? pr.arc ?? 120;
+      const arc = fin ? (pr.finisherArcDeg ?? pr.arc3 ?? base) : base;
+      const crit = fin ? (pr.finisherCritBonus ?? 0) : 0;
+      const bleed = fin ? Math.round(pr.finisherBleedStacks ?? 0) : 0;
+      if (crit > 0 || bleed > 0) {
+        // per-target handling for finisher extras
+        const n = c.w.queryTargets(a.x, a.y, r + a.radius, World.enemyTeam(a.team), arcHits);
+        for (let i = 0; i < n; i++) {
+          const t = arcHits[i];
+          if (!inCone(a.x, a.y, c.dir, (arc / 2) * DEG, r + a.radius, t.x, t.y, t.radius)) continue;
+          hitOptExtra(crit);
+          hit(c, t, stepCoeff(c));
+          if (bleed > 0 && t.alive) applyStatus(c.w, t, BLEED, bleed, pr.bleedDuration ?? 0, a);
+        }
+      } else hitArc(c, a.x, a.y, c.dir, r + a.radius, (arc / 2) * DEG, stepCoeff(c));
       castVfx(c, `slash_${c.ab.dtype}`, a.x, a.y, r);
       finish(c, o);
     },
@@ -502,6 +536,7 @@ registerAbilityScript('thrust', thrust());
 registerAbilityScript('whirl', whirl());
 registerAbilityScript('projectile', projectile());
 registerAbilityScript('fan', projectile());
+registerAbilityScript('projectile_fan', projectile());
 registerAbilityScript('nova', nova());
 registerAbilityScript('ground_aoe', groundAoe());
 registerAbilityScript('beam', beam());

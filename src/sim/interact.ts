@@ -5,6 +5,7 @@
  */
 import { DB } from '../data/registry';
 import type { ItemInstance } from '../data/types';
+import { RARITIES } from '../shared/ids';
 import { EntKind, PickupKind } from './api';
 import { healActor } from './combat/damage';
 import { TE, fireTriggers } from './combat/triggers';
@@ -117,7 +118,7 @@ export function dropPickup(w: World, kind: number, amount: number, x: number, y:
   p.ref = ref;
   p.life = 60;
   p.delay = 0.35;
-  p.extra = item ? Math.max(0, ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].indexOf(item.rarity)) : Math.min(255, Math.round(amount));
+  p.extra = item ? Math.max(0, RARITIES.indexOf(item.rarity)) : Math.min(255, Math.round(amount));
   return p;
 }
 

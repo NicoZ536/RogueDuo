@@ -19,7 +19,7 @@
  * Model ids (ClassDef.model, EnemyDef.model, SummonDef.model, NpcDef.model) refer to ModelRecipes registered in
  * src/render/models. Unknown model ids fall back to an archetype derived from the id prefix (never crash).
  */
-import type { SceneId } from '../shared/ids';
+import type { SceneId, WeaponFamilyId } from '../shared/ids';
 import type { RoomLayout, SimEvent, SnapEntity } from '../sim/api';
 
 /** Interpolated entity handed to the renderer. */
@@ -167,6 +167,13 @@ export interface GameRenderer {
    * (call per frame while visible) and a dispose function.
    */
   createPortrait(kind: 'class' | 'enemy' | 'npc' | 'summon', id: string, target: HTMLCanvasElement, opts: PortraitOptions): { update(dt: number): void; dispose(): void };
+
+  /**
+   * OPTIONAL (added by the render agent): per-player presentation data that is not part of snapshots — the
+   * equipped weapon family (selects the held-item variant of the class model) and a cosmetic accent tint
+   * ('#rrggbb'). Call when a loadout changes; unknown values fall back to the class defaults.
+   */
+  setPlayerAppearance?(player: number, appearance: { weapon?: WeaponFamilyId | null; tint?: string | null }): void;
 
   dispose(): void;
 }

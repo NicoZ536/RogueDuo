@@ -6,7 +6,16 @@
  *   mq_vw_*, lore_vw_*, ev_vw_*, hub reactions dlg_<npc>_nach_vw, dlg_ilm_auftrag_vw, dlg_selma_vw_vergessen,
  *   dlg_fenn_vw_leere_seite.
  *
- * Import this package's modules here (e.g. './cutscenes', './dialogs', './lore', './quests', './events').
- * Do not register ids that belong to another package.
+ * Modules: cutscenes (13), dialogs_beats / dialogs_boss / dialogs_hub, lore + lore_akten, beats, quests, events,
+ * extras (ach_vw_* and the chapter's cos_*).
  */
-export {};
+import './cutscenes';
+import './dialogs_beats';
+import './dialogs_boss';
+import './dialogs_hub';
+import './lore';
+import './lore_akten';
+import './beats';
+import './quests';
+import './events';
+import './extras';

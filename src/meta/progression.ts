@@ -12,6 +12,7 @@ import type { ItemInstance } from '../data/types';
 import type { Profile } from '../save/schema';
 import type { LootService, SimEvent } from '../sim/api';
 import { addConsumables, addMaterials } from './costs';
+import { shardConversionFactor } from './flags';
 import { refreshQuests } from './quests';
 import type { QuestNotice } from './quests';
 import { applyReward, combineXp, emptyRewardResult, storeItem } from './rewards';
@@ -82,8 +83,10 @@ export function applyGrant(profile: Profile, ev: GrantEvent, sessionId: string, 
     result.gold += ev.gold;
   }
   if (ev.soulShards) {
-    profile.soulShards += ev.soulShards;
-    result.soulShards += ev.soulShards;
+    // run shards converted at the end of an expedition profit from the 'shard_conversion' unlocks
+    const shards = ev.source === 'run_end' ? Math.floor(ev.soulShards * shardConversionFactor(profile)) : ev.soulShards;
+    profile.soulShards += shards;
+    result.soulShards += shards;
   }
   if (ev.xp) {
     const xp = addXp(profile, ev.xp, { classId, coop: opts.coop });

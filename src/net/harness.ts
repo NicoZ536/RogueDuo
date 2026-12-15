@@ -264,6 +264,9 @@ const api = {
   abortLink(): void {
     (session as unknown as { debugAbortLink(): void } | null)?.debugAbortLink();
   },
+  simulateLoss(): void {
+    (session as unknown as { debugSimulateLoss(): void } | null)?.debugSimulateLoss();
+  },
   close(): void {
     session?.close();
     render();

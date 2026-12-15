@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import {
-  allocate, applyBuild, applyBuildCost, availableSkills, availableUltimates, buildSlots, canAllocate, canRefund, deleteBuild, nodeRank, poolPoints, refund,
-  respecCost, respecTree, setSkill, setSoulAct, setUltimate, storeBuild, treeView, validateTalents,
+  allocate, availableSkills, availableUltimates, canAllocate, canRefund, nodeRank, poolPoints, refund, respecCost, respecTree, setSkill, setSoulAct, setUltimate,
+  treeView, validateTalents,
 } from '@/meta/talents';
+import { applyBuild, applyBuildCost, buildSlots, deleteBuild, storeBuild } from '@/meta/talent_builds';
+import { accountFlagBonus, accountFlagCount, inventoryCapacity, shardConversionFactor } from '@/meta/flags';
 import type { Profile } from '@/save/schema';
 import { makeProfile, registerFixtures } from './fixtures';
 
@@ -33,13 +35,12 @@ describe('point pools', () => {
     expect(poolPoints(p, 'class', 'arkanistin')).toEqual({ total: 0, spent: 0, free: 0 });
   });
 
-  it('character pool = soul rank − 1 + bonus (shared by character and permanent trees); coop pool = pact level − 1 + bonus', () => {
+  it('character pool = soul rank − 1 + bonus; coop pool = pact level − 1 + bonus', () => {
     const p = makeProfile(1);
     p.soulRank = 4;
     p.bonusCharacterPoints = 1;
     expect(poolPoints(p, 'character').total).toBe(4);
-    alloc(p, 'c_a', 2, 'character');
-    alloc(p, 'p_a', 2, 'permanent');
+    alloc(p, 'c_a', 4, 'character');
     expect(poolPoints(p, 'character')).toEqual({ total: 4, spent: 4, free: 0 });
     expect(err(canAllocate(p, 'character', 'c_a'))).toContain('Nicht genug Punkte');
     p.campaign.pact.level = 3;
@@ -49,6 +50,31 @@ describe('point pools', () => {
     alloc(p, 'co_a', 1, 'coop');
     expect(p.campaign.pact.talents.co_a).toBe(1);
     expect(p.campaign.pact.rev).toBe(rev + 1);
+  });
+
+  it('permanent unlocks are bought with soul shards, not with character points', () => {
+    const p = makeProfile(1);
+    p.soulRank = 3;
+    p.soulShards = 70;
+    expect(poolPoints(p, 'permanent')).toEqual({ total: 70, spent: 0, free: 70 });
+    alloc(p, 'p_a', 1, 'permanent'); // 30 shards per rank
+    expect(p.soulShards).toBe(40);
+    alloc(p, 'p_a', 1, 'permanent');
+    expect(p.soulShards).toBe(10);
+    expect(p.characterTalents).toEqual({ p_a: 2 }); // stored next to the character tree ranks
+    expect(poolPoints(p, 'permanent')).toEqual({ total: 70, spent: 60, free: 10 });
+    expect(poolPoints(p, 'character')).toEqual({ total: 2, spent: 0, free: 2 }); // untouched
+    expect(err(canAllocate(p, 'permanent', 'p_b'))).toBe('Nicht genug Seelenscherben (benötigt: 50, vorhanden: 10).');
+    p.soulShards = 50;
+    alloc(p, 'p_b', 1, 'permanent');
+    expect(p.soulShards).toBe(0);
+    // meta-read flags of the permanent tree
+    expect(accountFlagBonus(p, 'inventory_capacity')).toBe(40); // perRank flag × 2 ranks
+    expect(inventoryCapacity(p)).toBe(p.inventoryCapacity + 40);
+    expect(accountFlagBonus(p, 'elixir_slot')).toBe(1);
+    expect(accountFlagCount(p, 'cosmetic_title_testtitel')).toBe(1);
+    expect(p.cosmetics.owned).toEqual(['title_testtitel']); // CosmeticDef unlocked by the flag
+    expect(shardConversionFactor(p)).toBe(1);
   });
 });
 
@@ -133,7 +159,7 @@ describe('refund', () => {
 
   it('never refunds permanent unlocks', () => {
     const p = makeProfile(1);
-    p.soulRank = 5;
+    p.soulShards = 100;
     alloc(p, 'p_a', 1, 'permanent');
     expect(err(canRefund(p, 'permanent', 'p_a'))).toBe('Permanente Freischaltungen können nicht zurückgenommen werden.');
     expect(err(respecTree(p, 'permanent'))).toBe('Permanente Freischaltungen können nicht zurückgesetzt werden.');
@@ -173,6 +199,12 @@ describe('abilities from talents', () => {
     alloc(p, 'co_a', 1, 'coop');
     must(setSoulAct(p, 'vernichter', 'sa_locked'));
     expect(p.characters.vernichter!.soulAct).toBe('sa_locked');
+    // losing the talent (respec, or a merged campaign with another allocation) falls back to a free soul act
+    must(respecTree(p, 'coop'));
+    expect(p.characters.vernichter!.soulAct).toBe('sa_default');
+    p.characters.vernichter!.soulAct = 'sa_locked';
+    validateTalents(p);
+    expect(p.characters.vernichter!.soulAct).toBe('sa_default');
   });
 });
 
@@ -229,6 +261,7 @@ describe('validateTalents', () => {
     ch.talents.t_root = 9;
     ch.builds.push({ name: 'Alt', talents: { removed_node: 1, t_root: 1 }, skills: ['vn_a', 'vn_b', 'vn_c'], ultimate: null });
     p.characterTalents.old_char_node = 1;
+    p.characterTalents.p_a = 2; // permanent unlocks share the record and must survive
     p.campaign.pact.talents.old_coop_node = 3;
     const rev = p.campaign.pact.rev ?? 0;
     const report = validateTalents(p);
@@ -243,10 +276,15 @@ describe('validateTalents', () => {
     );
     expect(ch.talents).toEqual({ t_root: 3 });
     expect(ch.builds[0]!.talents).toEqual({ t_root: 1 });
-    expect(p.characterTalents).toEqual({});
+    expect(p.characterTalents).toEqual({ p_a: 2 });
     expect(p.campaign.pact.talents).toEqual({});
     expect(p.campaign.pact.rev).toBe(rev + 1);
     expect(validateTalents(p).changed).toBe(false);
+    // overspent character points reset the character tree but never the permanent unlocks
+    p.soulRank = 2;
+    p.characterTalents.c_a = 4;
+    expect(validateTalents(p).resetTrees).toEqual(['character']);
+    expect(p.characterTalents).toEqual({ p_a: 2 });
   });
 
   it('clears trees whose allocation became inconsistent or unaffordable, but leaves unknown classes alone', () => {

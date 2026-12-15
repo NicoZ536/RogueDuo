@@ -119,6 +119,7 @@ export interface TabItem {
 export function tabs(o: { items: TabItem[]; value: string; vertical?: boolean; onChange: (id: string) => void }): { el: HTMLElement; set(id: string): void; value(): string } {
   let value = o.value;
   const el = h('div.rd-tabs', { class: o.vertical ? 'rd-tabs--vertical' : undefined, role: 'tablist' });
+  if (!o.vertical) el.dataset.allowTouch = ''; // horizontal strips scroll sideways (see core/guards.ts)
   const buttons = new Map<string, HTMLButtonElement>();
   const paint = (): void => {
     for (const [id, b] of buttons) {

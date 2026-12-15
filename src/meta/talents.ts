@@ -1,34 +1,33 @@
 /**
- * Talent rules: point pools, allocation, refund, respec, validation and saved builds.
+ * Talent rules: point pools, allocation, refund, respec and validation (saved builds: ./talent_builds).
  *
  * Pools (docs/GAME_DESIGN.md §2)
  *  - class:     class level − 1 + CharacterSave.bonusTalentPoints → trees with pool 'class' of that class
  *               (class tree, three spec trees, mods tree, passives tree); ranks in CharacterSave.talents
- *  - character: soul rank − 1 + Profile.bonusCharacterPoints → trees with pool 'character' AND 'permanent'
- *               (both draw from the same budget; permanent unlocks can never be refunded);
+ *  - character: soul rank − 1 + Profile.bonusCharacterPoints → trees with pool 'character';
  *               ranks in Profile.characterTalents
  *  - coop:      pact level − 1 + pact.bonusPoints → trees with pool 'coop'; ranks in campaign.pact.talents
  *               (every change bumps pact.rev so the campaign merge keeps the newest allocation)
+ *  - permanent: permanent unlocks are bought with Seelenscherben (Profile.soulShards): TalentNode.cost = shards
+ *               per rank. Ranks also live in Profile.characterTalents. They use no character points and can
+ *               never be refunded or reset (docs/classes/character-trees.md §4.6).
  *
  * Respec: 25 gold per point spent in the tree; the first reset of each tree is free (Profile.respecs).
  */
 import type { ClassId } from '../shared/ids';
 import { DB } from '../data/registry';
 import type { AbilityDef, ModBundle, TalentNode, TalentTreeDef } from '../data/types';
-import { ECONOMY } from '../data/content/items/economy';
-import { FEATURE } from '../data/content/hub/config';
 import type { CharacterSave, Profile } from '../save/schema';
-import { featureLevel } from './features';
+import { syncCosmeticFlags } from './flags';
 import { equippedItems } from './inventory';
 import { fail, ok } from './result';
 import type { Result } from './result';
 
-export type PoolId = 'class' | 'character' | 'coop';
+export type PoolId = 'class' | 'character' | 'coop' | 'permanent';
 export const RESPEC_GOLD_PER_POINT = 25;
-export const MAX_BUILD_NAME = 24;
 
 export function treePool(tree: TalentTreeDef): PoolId {
-  return tree.pool === 'permanent' ? 'character' : tree.pool;
+  return tree.pool;
 }
 
 /** Trees paid from a pool (class pool: only the trees of that class). */
@@ -46,13 +45,15 @@ export function treeRanks(profile: Profile, tree: TalentTreeDef): Record<string,
     case 'class':
       return (tree.classId && profile.characters[tree.classId]?.talents) || null;
     case 'character':
+    case 'permanent':
       return profile.characterTalents;
     case 'coop':
       return profile.campaign.pact.talents;
   }
 }
 
-function nodeCost(node: TalentNode): number {
+/** Points (or Seelenscherben for permanent unlocks) one rank of the node costs. */
+export function nodeCost(node: TalentNode): number {
   return node.cost ?? 1;
 }
 
@@ -68,9 +69,18 @@ export interface PoolPoints {
   free: number;
 }
 
+/**
+ * Budget of a pool. For 'permanent' the unit is Seelenscherben: `free` = shards owned, `spent` = shards already
+ * invested, `total` = their sum.
+ */
 export function poolPoints(profile: Profile, pool: PoolId, classId?: ClassId): PoolPoints {
   let total = 0;
   let ranks: Record<string, number> | null = null;
+  if (pool === 'permanent') {
+    let invested = 0;
+    for (const tree of treesOfPool('permanent')) invested += pointsSpentInTree(tree, profile.characterTalents);
+    return { total: profile.soulShards + invested, spent: invested, free: profile.soulShards };
+  }
   if (pool === 'class') {
     const ch = classId ? profile.characters[classId] : undefined;
     if (ch) {
@@ -97,13 +107,14 @@ export function poolLevel(profile: Profile, tree: TalentTreeDef): number {
     case 'class':
       return (tree.classId && profile.characters[tree.classId]?.level) || 0;
     case 'character':
+    case 'permanent':
       return profile.soulRank;
     case 'coop':
       return profile.campaign.pact.level;
   }
 }
 
-const LEVEL_LABEL: Record<PoolId, string> = { class: 'Stufe', character: 'Seelenrang', coop: 'Paktstufe' };
+const LEVEL_LABEL: Record<PoolId, string> = { class: 'Stufe', character: 'Seelenrang', coop: 'Paktstufe', permanent: 'Seelenrang' };
 
 function findNode(tree: TalentTreeDef, nodeId: string): TalentNode | undefined {
   return tree.nodes.find((n) => n.id === nodeId);
@@ -187,15 +198,38 @@ export function canAllocate(profile: Profile, treeId: string, nodeId: string): R
   }
   const points = poolPoints(profile, pool, tree.classId);
   const cost = nodeCost(node);
-  if (points.free < cost) return fail(`Nicht genug Punkte (benötigt: ${cost}, verfügbar: ${Math.max(0, points.free)}).`);
+  if (points.free < cost) {
+    if (pool === 'permanent') return fail(`Nicht genug Seelenscherben (benötigt: ${cost}, vorhanden: ${Math.max(0, points.free)}).`);
+    return fail(`Nicht genug Punkte (benötigt: ${cost}, verfügbar: ${Math.max(0, points.free)}).`);
+  }
   return ok();
 }
 
 function touch(profile: Profile, pool: PoolId): void {
-  if (pool === 'coop') profile.campaign.pact.rev = (profile.campaign.pact.rev ?? 0) + 1;
+  if (pool !== 'coop') return;
+  profile.campaign.pact.rev = (profile.campaign.pact.rev ?? 0) + 1;
+  sanitizeSoulActs(profile);
 }
 
-/** Buy one rank. */
+/**
+ * Characters whose equipped soul act lost its co-op talent (respec, campaign merge) fall back to the first
+ * freely available soul act. Call after merging campaigns.
+ */
+export function sanitizeSoulActs(profile: Profile): void {
+  const talents = profile.campaign.pact.talents;
+  let fallback: string | null = null;
+  for (const classId of Object.keys(profile.characters) as ClassId[]) {
+    const ch = profile.characters[classId];
+    if (!ch) continue;
+    const def = DB.soulActs.find(ch.soulAct);
+    if (def && (!def.unlockNode || (talents[def.unlockNode] ?? 0) >= 1)) continue;
+    if (DB.soulActs.size === 0) continue; // no soul act content loaded: leave the save alone
+    if (fallback === null) fallback = DB.soulActs.all().find((s) => !s.unlockNode)?.id ?? '';
+    ch.soulAct = fallback;
+  }
+}
+
+/** Buy one rank (permanent unlocks deduct their cost in Seelenscherben). */
 export function allocate(profile: Profile, treeId: string, nodeId: string): Result<{ rank: number }> {
   const check = canAllocate(profile, treeId, nodeId);
   if (!check.ok) return check;
@@ -203,6 +237,8 @@ export function allocate(profile: Profile, treeId: string, nodeId: string): Resu
   const rank = (loc.ranks[nodeId] ?? 0) + 1;
   loc.ranks[nodeId] = rank;
   touch(profile, loc.pool);
+  if (loc.pool === 'permanent') profile.soulShards -= nodeCost(loc.node);
+  if (loc.pool === 'permanent' || loc.pool === 'character') syncCosmeticFlags(profile);
   if (loc.pool === 'class' && loc.tree.classId) sanitizeLoadout(profile, loc.tree.classId);
   return ok({ rank });
 }
@@ -284,9 +320,14 @@ export interface TalentValidation {
   changed: boolean;
 }
 
-function validateStore(ranks: Record<string, number>, trees: TalentTreeDef[], total: number, store: PoolId, classId: ClassId | undefined, report: TalentValidation): void {
+/**
+ * `trees` are paid from the pool with budget `total` (reset when inconsistent / overspent); `fixedTrees` share
+ * the same rank record but are never reset (permanent unlocks, already paid in shards).
+ */
+function validateStore(ranks: Record<string, number>, trees: TalentTreeDef[], total: number, store: PoolId, classId: ClassId | undefined, report: TalentValidation, fixedTrees: TalentTreeDef[] = []): void {
   const nodes = new Map<string, TalentNode>();
   for (const t of trees) for (const n of t.nodes) nodes.set(n.id, n);
+  for (const t of fixedTrees) for (const n of t.nodes) nodes.set(n.id, n);
   for (const id of Object.keys(ranks)) {
     const node = nodes.get(id);
     const rank = ranks[id] as number;
@@ -308,7 +349,6 @@ function validateStore(ranks: Record<string, number>, trees: TalentTreeDef[], to
   for (const t of trees) spent += pointsSpentInTree(t, ranks);
   if (spent > total) {
     for (const t of trees) {
-      if (t.pool === 'permanent') continue;
       if (pointsSpentInTree(t, ranks) > 0 && !report.resetTrees.includes(t.id)) report.resetTrees.push(t.id);
       for (const n of t.nodes) delete ranks[n.id];
     }
@@ -318,8 +358,8 @@ function validateStore(ranks: Record<string, number>, trees: TalentTreeDef[], to
 /**
  * Drop ranks of nodes that no longer exist (content updates), clamp ranks above maxRank, and clear trees whose
  * remaining allocation is inconsistent or exceeds the pool (the points simply become free again — nothing is
- * charged). A pool whose trees are not registered at all is left untouched, so a missing content module never
- * wipes a save.
+ * charged). Permanent unlocks are never cleared. A pool whose trees are not registered at all is left
+ * untouched, so a missing content module never wipes a save.
  */
 export function validateTalents(profile: Profile): TalentValidation {
   const report: TalentValidation = { removed: [], resetTrees: [], changed: false };
@@ -334,13 +374,20 @@ export function validateTalents(profile: Profile): TalentValidation {
     sanitizeLoadout(profile, classId);
   }
   const charTrees = treesOfPool('character');
-  if (charTrees.length > 0) validateStore(profile.characterTalents, charTrees, Math.max(0, profile.soulRank - 1 + profile.bonusCharacterPoints), 'character', undefined, report);
+  const permTrees = treesOfPool('permanent');
+  // the account record holds both trees: validate only when both are registered, so a missing content module
+  // never makes the other tree's ranks look unknown
+  if (charTrees.length > 0 && permTrees.length > 0) {
+    validateStore(profile.characterTalents, charTrees, Math.max(0, profile.soulRank - 1 + profile.bonusCharacterPoints), 'character', undefined, report, permTrees);
+    syncCosmeticFlags(profile);
+  }
   const coopTrees = treesOfPool('coop');
   if (coopTrees.length > 0) {
     const pact = profile.campaign.pact;
     const before = report.removed.length + report.resetTrees.length;
     validateStore(pact.talents, coopTrees, Math.max(0, pact.level - 1 + pact.bonusPoints), 'coop', undefined, report);
     if (report.removed.length + report.resetTrees.length !== before) touch(profile, 'coop');
+    else sanitizeSoulActs(profile);
   }
   report.changed = report.removed.length > 0 || report.resetTrees.length > 0;
   return report;
@@ -372,6 +419,7 @@ export function grantedAbilities(profile: Profile, classId: ClassId): Set<string
     for (const it of equippedItems(ch)) if (it.power) collectGrants(DB.legendaryPowers.find(it.power)?.bundle, out);
   }
   scan(treesOfPool('character'), profile.characterTalents);
+  scan(treesOfPool('permanent'), profile.characterTalents);
   return out;
 }
 
@@ -447,84 +495,6 @@ export function sanitizeLoadout(profile: Profile, classId: ClassId): void {
   const ultimates = availableUltimates(profile, classId).map((a) => a.id);
   if (ch.ultimate !== null && !ultimates.includes(ch.ultimate)) ch.ultimate = ultimates[0] ?? null;
   else if (ch.ultimate === null && ultimates.length > 0) ch.ultimate = ultimates[0] as string;
-}
-
-// ── Saved builds ─────────────────────────────────────────────────────────────
-
-/** Saved-build slots per character (base 2, raised by the Trainingshalle). */
-export function buildSlots(profile: Profile): number {
-  return Math.max(ECONOMY.buildSlots, featureLevel(profile.campaign, FEATURE.TRAIN_BUILDS, ECONOMY.buildSlots));
-}
-
-/** Store the current class talents + loadout as a build. `index` overwrites an existing slot. */
-export function storeBuild(profile: Profile, classId: ClassId, name: string, index?: number): Result<{ index: number }> {
-  const ch = profile.characters[classId];
-  if (!ch) return fail('Für diese Klasse gibt es noch keinen Charakter.');
-  const slots = buildSlots(profile);
-  const at = index ?? ch.builds.length;
-  if (at < 0 || at >= slots || at > ch.builds.length) return fail(`Alle ${slots} Build-Plätze sind belegt.`);
-  const clean = name.trim().slice(0, MAX_BUILD_NAME) || `Build ${at + 1}`;
-  ch.builds[at] = { name: clean, talents: { ...ch.talents }, skills: [ch.skills[0], ch.skills[1], ch.skills[2]], ultimate: ch.ultimate };
-  return ok({ index: at });
-}
-
-export function deleteBuild(profile: Profile, classId: ClassId, index: number): Result {
-  const ch = profile.characters[classId];
-  if (!ch || !ch.builds[index]) return fail('Diesen Build gibt es nicht.');
-  ch.builds.splice(index, 1);
-  return ok();
-}
-
-/** Gold a build switch costs: 25 per talent point that has to be taken back (unchanged points are free). */
-export function applyBuildCost(profile: Profile, classId: ClassId, index: number): number {
-  const ch = profile.characters[classId];
-  const build = ch?.builds[index];
-  if (!ch || !build) return 0;
-  let removed = 0;
-  for (const tree of classTrees(classId)) {
-    for (const node of tree.nodes) {
-      const cur = ch.talents[node.id] ?? 0;
-      const next = Math.min(node.maxRank, build.talents[node.id] ?? 0);
-      if (cur > next) removed += (cur - next) * nodeCost(node);
-    }
-  }
-  return removed * RESPEC_GOLD_PER_POINT;
-}
-
-/**
- * Switch to a saved build. Unknown nodes are ignored; the build must still be consistent and affordable with
- * the character's current points, otherwise it is refused.
- */
-export function applyBuild(profile: Profile, classId: ClassId, index: number): Result<{ gold: number }> {
-  const ch = profile.characters[classId];
-  const build = ch?.builds[index];
-  if (!ch || !build) return fail('Diesen Build gibt es nicht.');
-  const trees = classTrees(classId);
-  const next: Record<string, number> = {};
-  let spent = 0;
-  for (const tree of trees) {
-    for (const node of tree.nodes) {
-      const rank = Math.min(node.maxRank, Math.floor(build.talents[node.id] ?? 0));
-      if (rank > 0) {
-        next[node.id] = rank;
-        spent += rank * nodeCost(node);
-      }
-    }
-    if (invalidNode(tree, next)) return fail('Dieser Build passt nicht mehr zu den aktuellen Talentbäumen.');
-    for (const node of tree.nodes) {
-      if (next[node.id] && node.requiredLevel && ch.level < node.requiredLevel) return fail('Dieser Build passt nicht mehr zu den aktuellen Talentbäumen.');
-    }
-  }
-  const total = Math.max(0, ch.level - 1 + ch.bonusTalentPoints);
-  if (spent > total) return fail(`Dieser Build benötigt ${spent} Talentpunkte, verfügbar sind ${total}.`);
-  const gold = applyBuildCost(profile, classId, index);
-  if (profile.gold < gold) return fail(`Nicht genug Gold (benötigt: ${gold}).`);
-  profile.gold -= gold;
-  ch.talents = next;
-  ch.skills = [build.skills[0], build.skills[1], build.skills[2]];
-  ch.ultimate = build.ultimate;
-  sanitizeLoadout(profile, classId);
-  return ok({ gold });
 }
 
 // ── UI view ──────────────────────────────────────────────────────────────────

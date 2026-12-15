@@ -58,7 +58,14 @@ const specTree: TalentTreeDef = {
   nodes: [node('s_a', { maxRank: 5 }), node('s_b', { requires: ['s_a'], requiredPoints: 3 })],
 };
 const characterTree: TalentTreeDef = { id: 'character', name: 'Charakter', desc: '', kind: 'character', pool: 'character', nodes: [node('c_a', { maxRank: 5 }), node('c_b', { requires: ['c_a'], requiredLevel: 5 })] };
-const permanentTree: TalentTreeDef = { id: 'permanent', name: 'Freischaltungen', desc: '', kind: 'permanent', pool: 'permanent', nodes: [node('p_a', { maxRank: 2 })] };
+const permanentTree: TalentTreeDef = {
+  id: 'permanent', name: 'Freischaltungen', desc: '', kind: 'permanent', pool: 'permanent',
+  nodes: [
+    node('p_a', { maxRank: 2, cost: 30, perRank: { flags: ['inventory_capacity_+20'] } }),
+    node('p_b', { cost: 50, requires: ['p_a'], atRank1: { flags: ['elixir_slot_+1', 'cosmetic_title_testtitel'] } }),
+    node('p_c', { maxRank: 3, cost: 10, perRank: { flags: ['shard_conversion_+10'] } }),
+  ],
+};
 const coopTree: TalentTreeDef = { id: 'coop', name: 'Pakt', desc: '', kind: 'coop', pool: 'coop', nodes: [node('co_a', { maxRank: 3 }), node('co_b', { requires: ['co_a'] })] };
 
 function expedition(id: string, n: number, requiresFlag?: string): StoryExpeditionDef {
@@ -106,6 +113,7 @@ export function registerFixtures(): void {
   DB.regions.addAll([region('fluesterwald', 1, 'fw'), region('aschelande', 2, 'al', 'region_aschelande_unlocked')]);
   DB.difficulties.addAll([difficulty('wanderer', 0), difficulty('veteran', 1, { unlockFlag: 'diff_veteran' }), difficulty('ewige_finsternis', 4, { unlockFlag: 'ngplus_unlocked', ngPlus: true })]);
   DB.soulActs.addAll(soulActs);
+  DB.cosmetics.add({ id: 'title_testtitel', name: 'Testtitel', desc: '', kind: 'title', value: 'Testtitel', unlockDesc: '' });
   DB.enemies.addAll([enemy, boss]);
 }
 

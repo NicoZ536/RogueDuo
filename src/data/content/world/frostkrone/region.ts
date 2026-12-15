@@ -1,0 +1,98 @@
+/**
+ * Frostkrone — RegionDef (chapter IV, "Siegel der Stille") and its three story expeditions.
+ * Story wiring (flags, cutscenes, beats, quests) follows docs/STORY_BIBLE.md §5 / §16.3; roster, hazards,
+ * themes and materials follow docs/REGION_BRIEFS.md §4. Room generator spec: docs/regions/frostkrone.md.
+ */
+import type { RegionDef, StoryExpeditionDef } from '../../../types';
+
+export const FK_EXPEDITIONS: StoryExpeditionDef[] = [
+  {
+    id: 'fk_exp1',
+    name: 'Der Nordpass',
+    desc: 'Über den Grat zur Feste Hochfirn, einer Spur im Schnee nach. Der Schnee bleibt in der Luft stehen, wenn niemand hinsieht.',
+    layers: 8,
+    finale: 'miniboss',
+    finaleEnemy: 'fk_mb_frostwyrm',
+    requiresFlag: 'region_frostkrone_unlocked',
+    completeFlag: 'exp_fk_exp1_done',
+    introCutscene: 'cs_fk_exp1_intro',
+    outroCutscene: 'cs_fk_exp1_outro',
+    storyBeats: ['sb_fk_1', 'sb_fk_2'],
+    mainQuest: 'mq_fk_1',
+    enemyLevel: 26,
+  },
+  {
+    id: 'fk_exp2',
+    name: 'Hochfirn',
+    desc: 'Durch die Säle der Feste zur Galerie der Gefrorenen. Irgendwo unter dem Eis summt eine Frau.',
+    layers: 10,
+    finale: 'miniboss',
+    finaleEnemy: 'fk_mb_eisgardist',
+    requiresFlag: 'exp_fk_exp1_done',
+    completeFlag: 'exp_fk_exp2_done',
+    introCutscene: 'cs_fk_exp2_intro',
+    outroCutscene: 'cs_fk_exp2_outro',
+    storyBeats: ['sb_fk_3', 'sb_fk_4'],
+    mainQuest: 'mq_fk_2',
+    enemyLevel: 30,
+  },
+  {
+    id: 'fk_exp3',
+    name: 'Das Siegel der Stille',
+    desc: 'Hinter einer Tür, die von innen zugefroren ist, liegt die Stille Halle. Wer hineingeht, sollte leise sein.',
+    layers: 11,
+    finale: 'boss',
+    finaleEnemy: 'boss_ylvara',
+    requiresFlag: 'exp_fk_exp2_done',
+    completeFlag: 'exp_fk_exp3_done',
+    introCutscene: 'cs_fk_exp3_intro',
+    outroCutscene: 'cs_fk_exp3_outro',
+    storyBeats: ['sb_fk_5', 'sb_fk_6'],
+    mainQuest: 'mq_fk_3',
+    enemyLevel: 34,
+  },
+];
+
+export const FK_REGION: RegionDef = {
+  id: 'frostkrone',
+  order: 4,
+  name: 'Frostkrone',
+  subtitle: 'Siegel der Stille',
+  desc: 'Das Bergreich Hochfirn. Ein Trauerzug steht mitten im Schritt erstarrt auf dem Grat, und in der Feste aus dunklem Stahl summt jemand unter dem Eis. Hier vergeht nichts mehr – das ist das Schlimme daran.',
+  levels: [26, 34],
+  roomGen: 'gen_frostkrone',
+  themes: ['fk_nordpass', 'fk_gefrorener_zug', 'fk_gletscherspalte', 'fk_hochfirn', 'fk_stille_halle'],
+  enemies: [
+    { id: 'fk_frostling', weight: 30 },
+    { id: 'fk_reifklinge', weight: 22 },
+    { id: 'fk_zapfenschuetze', weight: 16 },
+    { id: 'fk_gletscherschild', weight: 10 },
+    { id: 'fk_schneeweberin', weight: 10 },
+    { id: 'fk_firnschleicher', weight: 8 },
+    { id: 'fk_kaeltelicht', weight: 7 },
+    { id: 'fk_klagefrau', weight: 6 },
+    { id: 'fk_gletscherhauer', weight: 4 },
+  ],
+  minibosses: ['fk_mb_frostwyrm', 'fk_mb_eisgardist'],
+  boss: 'boss_ylvara',
+  hazards: ['hz_ice_floor', 'hz_frost_aura', 'hz_freeze_zone', 'hz_collapsing_ice', 'hz_blizzard_gust'],
+  weather: ['snow_still', 'blizzard', 'clear_cold', 'diamond_dust'],
+  mechanics: [
+    'Rutschige Flächen: Auf Glatteis beschleunigt und bremst ihr träge, Ausweichschritte tragen weiter. Manche Gegner rutschen ebenfalls – nutzt es.',
+    'Frostschaden: In offenen Räumen steigt die Kälte. Feuerschalen senken sie, und wer nah beim Partner bleibt, friert nur halb so schnell.',
+    'Gefrierende Bereiche: Markierte Bodenflächen schockgefrieren in festen Abständen. Wer darin steht, erstarrt – die Hohlen auch.',
+    'Zusammenbrechendes Eis: Dünne Eisplatten reißen unter Last und stürzen in die Spalte, von der Decke fallen Zapfen. Beides kündigt sich an.',
+  ],
+  music: { explore: 'music_fk_explore', combat: 'music_fk_combat', elite: 'music_fk_elite' },
+  ambience: 'ambient_fk',
+  unlockFlag: 'region_frostkrone_unlocked',
+  materials: ['mat_fk_ewigeis', 'mat_fk_wyrmschuppe'],
+  // Frost resistance +50 %, fire vulnerability +25 % for every enemy of the region (on top of EnemyDef.resist).
+  enemyMods: [
+    { stat: 'res_frost', op: 'add', value: 0.5 },
+    { stat: 'res_fire', op: 'add', value: -0.25 },
+  ],
+  expeditions: FK_EXPEDITIONS,
+  color: '#c8dbe6',
+  icon: 'crown:frost',
+};

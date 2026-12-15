@@ -95,7 +95,7 @@ function strike(w: World, p: Projectile, a: Actor, amount: number, extraHf: numb
   dealDamage(w, owner, a, amount, DTYPE_INDEX[p.dtype], p.hf | extraHf, p.abilityId, p.tags);
   if (p.statuses && a.alive) applyHitStatuses(w, owner, a, p.statuses);
   if (p.knockback > 0) knockback(a, p.x - p.vx * 0.05, p.y - p.vy * 0.05, p.knockback);
-  if (p.onHit) runEffects(w, p.onHit, owner, a, a.x, a.y, p.scale, p.hf | HF.Proc, p.abilityId, -1, 0, -1, p.team);
+  if (p.onHit) runEffects(w, p.onHit, owner, a, a.x, a.y, p.scale, p.hf | HF.Proc, p.abilityId, -1, -1, p.team);
   if (p.onHitFn) p.onHitFn(w, p, a);
 }
 

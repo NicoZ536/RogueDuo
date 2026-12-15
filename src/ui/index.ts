@@ -33,7 +33,7 @@ export { emblemSvg, emblemEl, type EmblemOptions } from './core/emblem';
 // screens: hooks for the app layer and reusable pieces for panel authors
 export { setLobbyStartHooks, getLobbySession, type LobbyStartHooks } from './screens/lobby/common';
 export { ClassBrowser, abilitySheet, type ClassBrowserOptions } from './screens/classes/browser';
-export { newCharacter, selectClass } from './screens/classes/character';
+export { newCharacter, selectClass, setClassSelector, type ClassSelector } from './screens/classes/character';
 export { buildSettingsView, type SettingsTabId } from './screens/settings/view';
 export { SettingsBinder, SETTING_RANGES } from './screens/settings/bindings';
 export { WEAPON_NAMES, WEAPON_GLYPHS, ROUTE_TEXT, classIcon, availableClasses, localName } from './screens/shared';

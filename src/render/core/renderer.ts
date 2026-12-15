@@ -1,0 +1,439 @@
+/**
+ * GameRenderer implementation: owns the WebGL renderer, the scene and every sub-system.
+ *
+ * Frame order (render()):
+ *   camera → entity layer (visuals push into the shared batches) → VFX (pulses, telegraphs, layers) →
+ *   close batches → environment → lights (shadow fit, point light pool) → scene pass into the HDR target →
+ *   bloom + composite to the canvas.
+ */
+import { Color, LinearSRGBColorSpace, NoToneMapping, Scene, WebGLRenderer } from 'three';
+import { DB } from '../../data/registry';
+import type { SceneId } from '../../shared/ids';
+import { EntKind } from '../../sim/api';
+import type { RoomLayout, SimEvent } from '../../sim/api';
+import type { CameraControl, FrameView, GameRenderer, PortraitOptions, QualitySettings, RenderStats, ViewEntity } from '../api';
+import { CameraRig } from '../camera/cameraRig';
+import { EntityLayer } from '../entities/layer';
+import type { PlayerAppearance } from '../entities/layer';
+import '../env/defaultKit';
+import { resolveEnvironmentKit } from '../env/environment';
+import type { EnvironmentInstance } from '../env/environment';
+import { getLightProfile, hasLightProfile } from '../lighting/profile';
+import { LightRig } from '../lighting/rig';
+import '../models';
+import { getCharacterDepthMaterial, getPropMaterial, sharedCharacterUniforms } from '../models/material';
+import { PortraitStudio } from '../portrait/studio';
+import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange, sanitizeQuality } from '../quality';
+import { PulseKind, VfxSystem } from '../vfx/system';
+import { ART, elementColor } from '../visualIds';
+import { DynamicResolution } from './dynres';
+import { PostPipeline } from './post';
+import { FrameStats } from './stats';
+
+export interface RendererOptions {
+  quality?: QualitySettings;
+}
+
+/** Extra, non-contract surface for tooling (perf module, harness). */
+export interface GameRendererInternals extends GameRenderer {
+  setPlayerAppearance(player: number, appearance: PlayerAppearance): void;
+  /** Underlying objects for dev tools; do not use from game code. */
+  readonly debug: { three: WebGLRenderer; scene: Scene; post: PostPipeline; lights: LightRig; cameraRig: CameraRig; entities: EntityLayer; vfx: VfxSystem };
+}
+
+export class Renderer implements GameRendererInternals {
+  readonly canvas: HTMLCanvasElement;
+  readonly camera: CameraControl;
+  readonly debug: GameRendererInternals['debug'];
+
+  private readonly three: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly post: PostPipeline;
+  private readonly lights: LightRig;
+  private readonly rig = new CameraRig();
+  private readonly entities: EntityLayer;
+  private readonly vfx: VfxSystem;
+  private readonly dynres = new DynamicResolution();
+  private readonly frameStats = new FrameStats();
+  private readonly background = new Color();
+  private portraits: PortraitStudio | null = null;
+  private env: EnvironmentInstance | null = null;
+  private layout: RoomLayout | null = null;
+  private layoutToken = 0;
+  private quality: QualitySettings;
+  private options = { damageNumbers: true, screenShake: 1, reducedEffects: false, showHealthBars: true };
+  private cssW = 1;
+  private cssH = 1;
+  private dpr = 1;
+  private active = true;
+  private contextLost = false;
+  private disposed = false;
+  private lastFrame: FrameView | null = null;
+  private lastRenderAt = 0;
+  private time = 0;
+  private readonly onLost: (ev: Event) => void;
+  private readonly onRestored: () => void;
+
+  constructor(canvas: HTMLCanvasElement, opts?: RendererOptions) {
+    this.canvas = canvas;
+    this.quality = sanitizeQuality(cloneQuality(opts?.quality ?? QUALITY_PRESETS.high));
+    this.three = new WebGLRenderer({
+      canvas,
+      antialias: false,
+      alpha: false,
+      depth: false,
+      stencil: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+    });
+    const three = this.three;
+    three.setPixelRatio(1);
+    three.autoClear = true;
+    three.info.autoReset = false;
+    // the composite pass does tone mapping and the sRGB transfer itself: keep one program variant everywhere
+    three.outputColorSpace = LinearSRGBColorSpace;
+    three.toneMapping = NoToneMapping;
+    three.sortObjects = true;
+
+    this.post = new PostPipeline(three);
+    this.lights = new LightRig(this.scene, three);
+    this.scene.background = this.background;
+    this.scene.matrixWorldAutoUpdate = true;
+    this.entities = new EntityLayer(this.lights, this.rig, this.quality);
+    this.scene.add(this.entities.root);
+    this.vfx = new VfxSystem(this.entities.context, this.entities.root);
+    this.camera = this.rig;
+    this.debug = { three, scene: this.scene, post: this.post, lights: this.lights, cameraRig: this.rig, entities: this.entities, vfx: this.vfx };
+
+    this.lights.setProfile(getLightProfile('hub'));
+    this.applyQuality();
+    this.resize(canvas.clientWidth || canvas.width || 1, canvas.clientHeight || canvas.height || 1, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+
+    this.onLost = (ev: Event) => {
+      ev.preventDefault();
+      this.contextLost = true;
+    };
+    this.onRestored = () => {
+      this.contextLost = false;
+      // three re-creates GPU objects lazily; sizes and shadow maps need a nudge
+      this.applyQuality();
+      this.resize(this.cssW, this.cssH, this.dpr);
+      this.frameStats.reset();
+    };
+    canvas.addEventListener('webglcontextlost', this.onLost, false);
+    canvas.addEventListener('webglcontextrestored', this.onRestored, false);
+  }
+
+  // ── settings ────────────────────────────────────────────────────────────────────────────────────────
+
+  private applyQuality(): void {
+    const q = this.quality;
+    this.lights.applyQuality(q);
+    this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa' });
+    const range = dynamicScaleRange(q);
+    this.dynres.configure(range.min, range.max);
+    this.entities.setQuality(q);
+    // light counts / shadow toggles change the lit programs
+    getPropMaterial().needsUpdate = true;
+    getCharacterDepthMaterial().needsUpdate = true;
+  }
+
+  setQuality(q: QualitySettings): void {
+    const prev = this.quality;
+    this.quality = sanitizeQuality(cloneQuality(q));
+    this.applyQuality();
+    this.resize(this.cssW, this.cssH, this.dpr);
+    if (this.env) {
+      if (this.env.setQuality) this.env.setQuality(this.quality);
+      else if (this.layout && (prev.envDetail !== this.quality.envDetail || prev.fog !== this.quality.fog || prev.liquids !== this.quality.liquids || prev.weather !== this.quality.weather)) {
+        void this.setLayout(this.layout);
+      }
+    }
+  }
+
+  getQuality(): QualitySettings {
+    return cloneQuality(this.quality);
+  }
+
+  setDynamicResolution(enabled: boolean, targetFps: number): void {
+    this.dynres.setEnabled(enabled, targetFps);
+    this.post.setScale(this.dynres.value);
+  }
+
+  setOptions(o: { damageNumbers: boolean; screenShake: number; reducedEffects: boolean; showHealthBars: boolean }): void {
+    this.options = { ...o };
+    this.rig.shakeScale = Math.max(0, Math.min(2, o.screenShake)) * (o.reducedEffects ? 0.5 : 1);
+    this.entities.setOptions(o.showHealthBars, o.reducedEffects);
+  }
+
+  setPlayerAppearance(player: number, appearance: PlayerAppearance): void {
+    this.entities.setPlayerAppearance(player, appearance);
+  }
+
+  resize(cssWidth: number, cssHeight: number, devicePixelRatio: number): void {
+    this.cssW = Math.max(1, cssWidth);
+    this.cssH = Math.max(1, cssHeight);
+    this.dpr = devicePixelRatio > 0 ? devicePixelRatio : 1;
+    const pr = Math.min(this.dpr, this.quality.maxDpr);
+    const w = Math.max(1, Math.floor(this.cssW * pr));
+    const h = Math.max(1, Math.floor(this.cssH * pr));
+    if (this.canvas.width !== w || this.canvas.height !== h) this.three.setSize(w, h, false);
+    this.post.setSize(w, h, this.quality.renderScale);
+    this.post.setScale(this.dynres.value);
+    this.rig.setViewport(this.cssW, this.cssH);
+  }
+
+  // ── content ─────────────────────────────────────────────────────────────────────────────────────────
+
+  async setLayout(layout: RoomLayout): Promise<void> {
+    const token = ++this.layoutToken;
+    this.layout = layout;
+    // everything that referenced the old room goes first
+    this.entities.clear();
+    this.vfx.clear();
+    if (this.env) {
+      this.scene.remove(this.env.group);
+      this.env.dispose();
+      this.env = null;
+    }
+    this.lights.clearLights();
+    let env: EnvironmentInstance;
+    const ctx = { quality: this.quality, lights: this.lights, camera: this.rig, reducedEffects: this.options.reducedEffects };
+    try {
+      env = await resolveEnvironmentKit(layout.scene, layout.theme)(layout, ctx);
+    } catch (err) {
+      console.warn(`[render] environment kit for "${layout.scene}/${layout.theme}" failed, using the default kit`, err);
+      this.lights.clearLights();
+      env = await resolveEnvironmentKit('', '')(layout, ctx);
+    }
+    if (token !== this.layoutToken || this.disposed) {
+      env.dispose(); // superseded by a newer layout
+      return;
+    }
+    this.env = env;
+    this.scene.add(env.group);
+    this.lights.setProfile(env.lightProfile ?? getLightProfile(layout.scene, layout.theme));
+    this.rig.boundsW = layout.w;
+    this.rig.boundsH = layout.h;
+    const spawn = layout.spawns[0];
+    if (spawn) this.rig.snapTo(spawn.x, spawn.y);
+    else this.rig.snapTo(layout.w / 2, layout.h / 2);
+    await this.compile();
+  }
+
+  async preload(scene: SceneId): Promise<void> {
+    // warm the instance pools with the scene's enemies and compile the shared programs
+    const region = DB.regions.find(scene);
+    if (region) {
+      const ids = [...region.enemies.map((e) => e.id), ...region.minibosses, region.boss];
+      for (const id of ids) {
+        const def = DB.enemies.find(id);
+        if (!def) continue;
+        this.entities.prewarm(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
+      }
+    }
+    for (const c of DB.classes.all()) this.entities.prewarm(c.model, 1, null, { kind: 'class', color: c.color });
+    await this.compile();
+  }
+
+  private async compile(): Promise<void> {
+    if (this.contextLost || this.disposed) return;
+    try {
+      this.three.setRenderTarget(this.post.sceneTarget);
+      await this.three.compileAsync(this.scene, this.rig.camera);
+    } catch {
+      /* compilation happens lazily on first use instead */
+    } finally {
+      if (!this.disposed) this.three.setRenderTarget(null);
+    }
+  }
+
+  // ── events ──────────────────────────────────────────────────────────────────────────────────────────
+
+  private findEntity(id: number): ViewEntity | null {
+    const f = this.lastFrame;
+    if (!f || !id) return null;
+    for (let i = 0; i < f.count; i++) {
+      const e = f.ents[i]!;
+      if (e.id === id) return e;
+    }
+    return null;
+  }
+
+  handleEvent(e: SimEvent): void {
+    if (this.disposed) return;
+    this.vfx.handleEvent(e);
+    switch (e.t) {
+      case 'damage': {
+        const src = this.findEntity(e.source);
+        this.entities.onDamage(e.target, src ? src.x : e.x, src ? src.y : e.y, e.amount, e.crit);
+        if (this.options.damageNumbers && e.amount >= 1) {
+          const target = this.findEntity(e.target);
+          const onPlayer = target !== null && target.kind === EntKind.Player;
+          let color: number = e.dtype === 'physical' ? ART.bone : elementColor(e.dtype);
+          if (onPlayer) color = 0xff5a52;
+          else if (e.shielded) color = ART.soulCyan;
+          else if (e.crit) color = 0xffd66a;
+          const size = e.crit ? 0.72 : e.dot ? 0.36 : 0.5;
+          this.entities.numbers.spawn(e.amount, e.x, e.y, 1.7, color, size, 0, e.crit);
+        }
+        break;
+      }
+      case 'heal':
+        if (this.options.damageNumbers && e.amount >= 1) this.entities.numbers.spawn(e.amount, e.x, e.y, 1.7, 0x8fe36a, 0.5, 1, false);
+        break;
+      case 'death':
+        this.entities.onDeath(e.ent);
+        break;
+      case 'spawn':
+        this.entities.onSpawn(e.ent, e.how);
+        break;
+      case 'revived':
+        this.entities.onRevived(e.player, this.lastFrame);
+        break;
+      case 'shake':
+        this.rig.shake(e.amount, e.dur);
+        break;
+      case 'hitstop':
+        if (!this.options.reducedEffects) this.entities.hitstop = Math.min(0.16, Math.max(0, e.ms) / 1000);
+        break;
+      case 'tile':
+        this.env?.setTile(e.index, e.tile);
+        break;
+      case 'hazard':
+        this.env?.handleHazard?.(e.id, e.state, e.dur ?? 0);
+        break;
+      case 'env': {
+        if (this.env && this.env.handleEnv(e.change)) break;
+        const scene = this.layout?.scene ?? 'hub';
+        const theme = this.layout?.theme;
+        if (e.change === 'normal' || e.change === 'eclipse_end' || e.change === 'reset') {
+          this.lights.setProfile(this.env?.lightProfile ?? getLightProfile(scene, theme), 2.5);
+        } else if (hasLightProfile(scene + ':' + e.change) || (theme && hasLightProfile(scene + '/' + theme + ':' + e.change))) {
+          this.lights.setProfile(getLightProfile(scene, theme, e.change), 2.5);
+        }
+        break;
+      }
+      case 'ping':
+        this.vfx.pulse(PulseKind.Pillar, e.x, e.y, 0, ART.coronaGold, 1.4, 0.4, 0.8, 2);
+        this.vfx.pulse(PulseKind.Rune, e.x, e.y, 0, ART.coronaGold, 1.4, 0.9, 1.3, 1.6);
+        break;
+      case 'synergy':
+      case 'soulAct':
+        this.vfx.pulse(PulseKind.Ring, e.x, e.y, 0.4, ART.soulCyan, 0.6, 0.5, 4, 2.4);
+        this.vfx.light(e.x, e.y, 1.2, ART.soulCyan, 2, 9, 0.5);
+        break;
+      case 'pickup':
+        this.vfx.pulse(PulseKind.Ring, e.x, e.y, 0.6, ART.coronaGold, 0.25, 0.1, 0.7, 1.6);
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ── frame ───────────────────────────────────────────────────────────────────────────────────────────
+
+  render(frame: FrameView, dt: number): void {
+    if (!this.active || this.contextLost || this.disposed) return;
+    const now = performance.now();
+    const interval = this.lastRenderAt > 0 ? now - this.lastRenderAt : 0;
+    this.lastRenderAt = now;
+    const step = dt > 0 && dt < 0.25 ? dt : dt > 0 ? 0.25 : 0;
+    this.time += step;
+    this.lastFrame = frame;
+
+    // dynamic resolution (viewport only, no reallocation)
+    const scale = this.dynres.update(interval, step);
+    if (scale !== this.post.currentScale) this.post.setScale(scale);
+
+    // camera follows the local player, frames the partner
+    let local: ViewEntity | null = null;
+    let partner: ViewEntity | null = null;
+    for (let i = 0; i < frame.count; i++) {
+      const e = frame.ents[i]!;
+      if (e.id === frame.localEnt && frame.localEnt !== 0) local = e;
+      else if (e.id === frame.partnerEnt && frame.partnerEnt !== 0) partner = e;
+    }
+    const rig = this.rig;
+    rig.update(step, local !== null, local ? local.x : 0, local ? local.y : 0, local ? local.vx : 0, local ? local.vy : 0, partner !== null, partner ? partner.x : 0, partner ? partner.y : 0);
+
+    const shadowRange = rig.viewRadius;
+    this.lights.shadowExtent = Math.min(34, Math.max(12, Math.ceil(shadowRange)));
+    this.entities.update(frame, step, rig.focusX, rig.focusY, this.lights.shadowExtent);
+    this.vfx.update(step, frame);
+    this.entities.finish();
+    this.env?.update(step, this.time, rig.focusX, rig.focusY);
+    this.lights.update(step, rig.focusX, rig.focusY);
+
+    const st = this.lights.state;
+    this.background.copy(st.background);
+    sharedCharacterUniforms.uRimColor.value.copy(st.charRimColor);
+    sharedCharacterUniforms.uRimStrength.value = st.charRimStrength;
+    sharedCharacterUniforms.uTime.value = this.time % 1000;
+
+    const three = this.three;
+    three.info.reset();
+    this.frameStats.beginGpu(three);
+    three.setRenderTarget(this.post.sceneTarget);
+    three.render(this.scene, rig.camera);
+    this.post.render(st.grade, this.time, null);
+    this.frameStats.endGpu(three);
+
+    this.frameStats.frame(interval, performance.now() - now, three.info.render.calls, three.info.render.triangles);
+  }
+
+  stats(): RenderStats {
+    const s = this.frameStats.snapshot;
+    const info = this.three.info;
+    const es = this.entities.stats;
+    s.geometries = info.memory.geometries;
+    s.textures = info.memory.textures;
+    s.programs = info.programs ? info.programs.length : 0;
+    s.visibleEnts = es.visible;
+    s.totalEnts = es.total;
+    s.particles = this.entities.glows.used + this.entities.shapes.used + this.entities.decals.used;
+    s.lights = this.lights.lightCount;
+    s.width = this.post.sceneWidth;
+    s.height = this.post.sceneHeight;
+    s.scale = this.post.currentScale;
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    s.heapMb = mem ? mem.usedJSHeapSize / 1048576 : -1;
+    return s;
+  }
+
+  setActive(active: boolean): void {
+    if (this.active === active) return;
+    this.active = active;
+    this.lastRenderAt = 0;
+    this.frameStats.reset();
+  }
+
+  createPortrait(kind: 'class' | 'enemy' | 'npc' | 'summon', id: string, target: HTMLCanvasElement, opts: PortraitOptions): { update(dt: number): void; dispose(): void } {
+    if (!this.portraits) this.portraits = new PortraitStudio(this.three, this.post);
+    try {
+      return this.portraits.create(kind, id, target, opts);
+    } catch (err) {
+      console.warn(`[render] portrait "${kind}:${id}" failed`, err);
+      return { update() {}, dispose() {} };
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.canvas.removeEventListener('webglcontextlost', this.onLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this.onRestored, false);
+    this.portraits?.dispose();
+    if (this.env) {
+      this.scene.remove(this.env.group);
+      this.env.dispose();
+      this.env = null;
+    }
+    this.vfx.dispose();
+    this.entities.dispose();
+    this.lights.dispose();
+    this.post.dispose();
+    this.frameStats.dispose(this.three);
+    this.three.dispose();
+  }
+}

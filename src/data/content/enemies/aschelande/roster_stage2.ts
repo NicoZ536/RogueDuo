@@ -1,0 +1,168 @@
+/**
+ * Aschelande — regular enemies that join from the second expedition on (minStage 2):
+ * al_aschenseherin, al_glutrufer, al_russklinge, al_magmakoloss.
+ */
+import type { EnemyDef } from '../../../types';
+import { DIFF_ALBTRAUM, REGION, T, atk } from './shared';
+
+const ASCHENSEHERIN = 'al_aschenseherin';
+const GLUTRUFER = 'al_glutrufer';
+const RUSSKLINGE = 'al_russklinge';
+const MAGMAKOLOSS = 'al_magmakoloss';
+
+export const AL_ROSTER_STAGE2: EnemyDef[] = [
+  {
+    id: ASCHENSEHERIN,
+    name: 'Aschenseherin',
+    region: REGION,
+    category: 'caster',
+    desc: 'Eine Gestalt im Ascheschleier, vor der ein Rauchfass schwebt. Sie liest in der Asche, wer als Nächster an der Reihe ist, und sie liest seit siebenhundert Jahren dieselbe Zeile.',
+    weakness: 'Betäubung, Stille oder ein Rückstoß während des Wirkens bricht ihren Zauber und lässt sie taumeln. Kaum anfällig für Feuer und Schatten.',
+    model: ASCHENSEHERIN,
+    scale: 1.05,
+    radius: 0.45,
+    hp: 95,
+    damage: 18,
+    speed: 3,
+    armor: 0,
+    resist: { fire: 0.25, shadow: 0.4, holy: -0.15 },
+    statusImmune: ['fear', 'blind'],
+    xp: 36,
+    threat: 3,
+    ai: { archetype: 'caster', params: { min: 7, max: 11, fleeBelow: 4.5, interruptible: 1, interruptStagger: 1.5 } },
+    attacks: [
+      atk(ASCHENSEHERIN, 'feuersaeule', 'Feuersäule', 'ground_aoe', T(4.5, 3, 12, 1.3, 0.5), 1.4, 'fire', 'cast_ground', { radius: 2.5, count: 1, track: 0.35 }, {
+        telegraph: 'circle',
+        status: { id: 'burn', chance: 0.5, duration: 3 },
+        vfx: 'pillar_fire',
+      }),
+      atk(ASCHENSEHERIN, 'aschewand', 'Aschewand', 'wave', T(9, 2, 10, 0.9, 0.7), 0.8, 'shadow', 'cast2', { length: 10, width: 7, thickness: 1.2, speed: 6 }, {
+        telegraph: 'rect',
+        status: { id: 'blind', chance: 1, duration: 2.5 },
+        vfx: 'wave_ash',
+        weight: 0.6,
+      }),
+    ],
+    minStage: 2,
+    tags: ['hollow', 'caster', 'fireproof'],
+    audio: { aggro: 'sfx_al_aschenseherin_aggro', hit: 'sfx_al_aschenseherin_hit', death: 'sfx_al_aschenseherin_death' },
+  },
+  {
+    id: GLUTRUFER,
+    name: 'Glutrufer',
+    region: REGION,
+    category: 'summoner',
+    desc: 'Ein Hohler Trommler mit einem Glutbecken auf dem Rücken. Er schlägt den Weckruf, den niemand abbestellt hat, und aus der Schlacke steht auf, was noch nicht fertig verbrannt ist.',
+    weakness: 'Zuerst ausschalten. Ohne Schlackehaufen in der Nähe kann er nichts wecken – die Haufen vorher zerschlagen.',
+    model: GLUTRUFER,
+    scale: 1.1,
+    radius: 0.5,
+    hp: 150,
+    damage: 14,
+    speed: 3,
+    armor: 15,
+    resist: { fire: 0.2 },
+    statusImmune: ['fear'],
+    xp: 48,
+    threat: 4,
+    ai: { archetype: 'summoner', params: { min: 8, max: 12, hideBehindAllies: 1, seekHeaps: 1, heapRadius: 14 } },
+    attacks: [
+      atk(GLUTRUFER, 'ruf', 'Weckruf', 'al_asche_wecken', T(10, 0, 16, 1.2, 0.6), 0, 'fire', 'summon', { count: 3, searchRadius: 14, cap: 6, spawnDelay: 0.6, perSource: 2, needsSource: 1 }, {
+        telegraph: 'none',
+        summon: 'al_aschling',
+        vfx: 'spawn_fire',
+      }),
+      atk(GLUTRUFER, 'trommelschlag', 'Trommelschlag', 'ring', T(6, 0, 4, 0.7, 0.6), 0.8, 'physical', 'attack_heavy', { inner: 0.5, radius: 4.5, speed: 14, width: 1, knockback: 5 }, {
+        telegraph: 'ring',
+        vfx: 'nova_physical',
+        weight: 0.8,
+      }),
+    ],
+    minStage: 2,
+    tags: ['hollow', 'soldier', 'fireproof'],
+    audio: { aggro: 'sfx_al_glutrufer_aggro', hit: 'sfx_al_glutrufer_hit', death: 'sfx_al_glutrufer_death' },
+  },
+  {
+    id: RUSSKLINGE,
+    name: 'Rußklinge',
+    region: REGION,
+    category: 'assassin',
+    desc: 'Eine geduckte Gestalt aus Rauch mit zwei Obsidiandolchen; nur die Klingen glimmen. Einst Kundschafter der Glutmark – sie kundschaftet noch immer, und was sie findet, meldet sie mit dem Messer.',
+    weakness: 'In Feuerfeldern wird sie sichtbar. Sie springt stets den Geschwächteren an: zusammenbleiben und den Kreis am Boden gemeinsam verlassen. Flächenschaden trifft sie auch im Rauch.',
+    model: RUSSKLINGE,
+    scale: 1,
+    radius: 0.42,
+    hp: 115,
+    damage: 24,
+    speed: 4.6,
+    armor: 10,
+    resist: { shadow: 0.4, fire: 0.1, holy: -0.2 },
+    statusImmune: ['fear', 'blind'],
+    xp: 36,
+    threat: 3,
+    ai: { archetype: 'assassin', params: { preferWeakest: 1, stealthBetween: 1, revealInFire: 1, retreatAfterStrike: 2.5, retreatDist: 7 } },
+    attacks: [
+      atk(RUSSKLINGE, 'rauchschritt', 'Rauchschritt', 'teleport_strike', T(7, 3, 14, 0.7, 0.6), 1.3, 'shadow', 'special1', { radius: 1.8, behind: 1.2, fade: 0.3, pickWeakest: 1 }, {
+        telegraph: 'circle',
+        vfx: 'teleport_shadow',
+      }),
+      atk(RUSSKLINGE, 'aderlass', 'Aderlass', 'melee_arc', T(1.9, 0, 1.4, 0.45, 0.4), 0.8, 'physical', 'attack2', { radius: 1.7, arc: 90, hits: 2, hitDelay: 0.25 }, {
+        telegraph: 'cone',
+        status: { id: 'bleed', chance: 0.6, duration: 4 },
+        vfx: 'slash_shadow',
+      }),
+      atk(RUSSKLINGE, 'russwolke', 'Rußwolke', 'mine', T(14, 0, 6, 0.6, 0.4), 0.5, 'shadow', 'cast1', { radius: 2.4, armTime: 0.8, duration: 8, count: 1 }, {
+        telegraph: 'circle',
+        status: { id: 'blind', chance: 1, duration: 2 },
+        vfx: 'cloud_shadow',
+        weight: 0.4,
+        minDifficulty: DIFF_ALBTRAUM,
+      }),
+    ],
+    minStage: 2,
+    tags: ['hollow', 'smoke', 'stealth'],
+    audio: { aggro: 'sfx_al_russklinge_aggro', hit: 'sfx_al_russklinge_hit', death: 'sfx_al_russklinge_death' },
+  },
+  {
+    id: MAGMAKOLOSS,
+    name: 'Magmakoloss',
+    region: REGION,
+    category: 'brute',
+    desc: 'Dreimal mannshoch, ein Panzer aus Obsidian über einem flüssigen Kern, die Arme schwer wie Ambosse. Kein Hohler – die Glutwerke selbst haben ihn ausgespien, als niemand mehr die Öfen bediente.',
+    weakness: 'Frost härtet den Kern und macht ihn träge. Nach dem Sturmlauf liegt der Rücken offen; Brücken hält sein Gewicht nicht aus.',
+    model: MAGMAKOLOSS,
+    scale: 2.3,
+    radius: 1.1,
+    hp: 500,
+    damage: 30,
+    speed: 2.8,
+    armor: 60,
+    resist: { fire: 0.35, frost: -0.1 },
+    ccResist: 0.6,
+    statusImmune: ['burn', 'fear', 'bleed'],
+    xp: 72,
+    threat: 6,
+    ai: { archetype: 'charger', params: { chargeMin: 6, turnRate: 70, exposeAfterCharge: 2.5, backDamageTaken: 0.5, frostSlow: 0.3, frostSlowDuration: 5 } },
+    attacks: [
+      atk(MAGMAKOLOSS, 'sturmlauf', 'Sturmlauf', 'charge', T(9, 6, 14, 1, 1.4), 1.5, 'physical', 'special1', { length: 12, width: 2.4, speed: 15, knockback: 4, wallStun: 1.5, breaksBridges: 1, breaksProps: 1 }, {
+        telegraph: 'line',
+        vfx: 'ground_crack_lava',
+      }),
+      atk(MAGMAKOLOSS, 'faustschlag', 'Ambossfaust', 'slam', T(5, 0, 3, 0.9, 0.9), 1.3, 'physical', 'attack_heavy', { radius: 3, knockback: 2.5, shake: 0.4 }, {
+        telegraph: 'circle',
+        vfx: 'ground_crack_lava',
+      }),
+      atk(MAGMAKOLOSS, 'magmaspeien', 'Magmaspeien', 'breath', T(12, 2, 7, 1, 1), 0.5, 'fire', 'special2', { radius: 7, arc: 50, duration: 1.6, tick: 0.4, zoneDuration: 6, zoneDmg: 0.35 }, {
+        telegraph: 'cone',
+        zone: 'al_magmalache',
+        status: { id: 'burn', chance: 0.5, duration: 3 },
+        vfx: 'al_magma_breath',
+        weight: 0.7,
+      }),
+    ],
+    minStage: 2,
+    tags: ['construct', 'magma', 'fireproof', 'heavy'],
+    onDeath: [{ op: 'vfx', fx: 'al_death_magma', at: 'self', scale: 2 }],
+    audio: { aggro: 'sfx_al_magmakoloss_aggro', hit: 'sfx_al_magmakoloss_hit', death: 'sfx_al_magmakoloss_death' },
+  },
+];

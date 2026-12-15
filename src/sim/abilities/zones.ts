@@ -3,8 +3,9 @@
  * their owner, may be traps (arm, then trigger once), may pull and rotate. Shapes: circle, ring, rect, cone.
  *
  * Tick effects run once per actor inside with that actor as the effect target — use `target: 'target'` in
- * enemyTick / allyTick ops. A damage op without coeff / flat / pct uses the zone instance's `amount`
- * (set by the spawner: attack damage × coeff) and damage type.
+ * enemyTick / allyTick ops. Trap triggers run once without a target: use 'aoeTarget' (centred on the trap).
+ * Numbers: the ZoneDef provides the base coefficients of its damage ops. If the spawner sets the instance's
+ * `amount` (attack damage × coeff — ability param `tickCoeff` / EffectOp.coeff), it replaces those coefficients.
  */
 import { DB } from '../../data/registry';
 import type { ZoneDef } from '../../data/types';
@@ -114,8 +115,8 @@ function tickZone(w: World, z: Zone): void {
     for (let i = 0; i < n; i++) {
       const a = inside[i];
       if (!a.alive) continue;
-      if (def.enemyTick) runEffects(w, def.enemyTick, owner, a, a.x, a.y, z.scale, z.hf, z.abilityId, z.amount, dt, z.snap, z.team);
-      else if (z.amount >= 0) dealDamage(w, owner, a, z.amount * z.scale, dt, z.hf | HF.Aoe, z.abilityId, z.tags);
+      if (def.enemyTick) runEffects(w, def.enemyTick, owner, a, a.x, a.y, z.scale, z.hf | HF.Zone, z.abilityId, z.amount, z.snap, z.team);
+      else if (z.amount >= 0) dealDamage(w, owner, a, z.amount * z.scale, dt, z.hf | HF.Aoe | HF.Zone, z.abilityId, z.tags);
       if (z.statuses && a.alive) applyHitStatuses(w, owner, a, z.statuses);
     }
   }
@@ -123,7 +124,7 @@ function tickZone(w: World, z: Zone): void {
     const n = actorsInZone(w, z, z.team, inside);
     for (let i = 0; i < n; i++) {
       const a = inside[i];
-      runEffects(w, def.allyTick, owner, a, a.x, a.y, z.scale, z.hf, z.abilityId, -1, 0, z.snap, z.team);
+      runEffects(w, def.allyTick, owner, a, a.x, a.y, z.scale, z.hf, z.abilityId, -1, z.snap, z.team);
     }
   }
   if (z.onTick) z.onTick(w, z);
@@ -153,10 +154,10 @@ export function stepZones(w: World, dt: number): void {
         const n = actorsInZone(w, z, World.enemyTeam(z.team), inside);
         if (n > 0) {
           z.triggered = true;
-          const first = inside[0];
           const owner = z.ownerId ? w.getAlive(z.ownerId) : null;
           w.vfx(`explosion_${z.dtype}`, z.x, z.y, 0, z.radius);
-          runEffects(w, def.trap.trigger, owner, first, z.x, z.y, z.scale, z.hf, z.abilityId, z.amount, DTYPE_INDEX[z.dtype], z.snap, z.team);
+          // no target actor: area ops ('aoeTarget') and `at: 'target'` are centred on the trap
+          runEffects(w, def.trap.trigger, owner, null, z.x, z.y, z.scale, z.hf, z.abilityId, z.amount, z.snap, z.team);
           removeZone(w, z);
           continue;
         }

@@ -20,7 +20,7 @@ import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
 import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
-import { runEffects } from './effects';
+import { effectOrigin, runEffects } from './effects';
 import { clearStatuses, consumeStack, hitInteractions, interactionReady, refreshStats, removeStatus, type InteractionInfo } from './status';
 import { TE, fireTriggers } from './triggers';
 import { synergyOnHit } from '../coop/synergy';
@@ -332,7 +332,7 @@ export function dealDamage(
   // co-op synergies first: they may consume the status an interaction is about to remove
   if (sp && direct && (hf & HF.NoReact) === 0 && tgt.team === TEAM_ENEMY) synergyOnHit(w, sp.index, src, tgt, dt, tags);
   if (ixStack.length > ixBase) {
-    // copy the fired interactions out of the shared stack: their effects may deal damage re-entrantly
+    // nested dealDamage calls push above `end` and restore the stack length, so this slice stays intact
     const end = ixStack.length;
     for (let i = ixBase; i < end; i++) {
       const ix = ixStack[i];
@@ -470,7 +470,13 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
   } else if (a.kind === EntKind.Summon) {
     const def = a.summonDef;
     const owner = w.getAlive(a.ownerId);
-    if (def && def.onDeath) runEffects(w, def.onDeath, owner ?? a, null, a.x, a.y, 1, HF.Proc, null);
+    if (def && def.onDeath) {
+      // self-centred ops are evaluated at the summon's position, magnitudes use the owner's stats
+      effectOrigin.set = true;
+      effectOrigin.x = a.x;
+      effectOrigin.y = a.y;
+      runEffects(w, def.onDeath, owner ?? a, null, a.x, a.y, 1, HF.Proc, def.id);
+    }
     if (a.ownerPlayer >= 0) {
       const p = w.players[a.ownerPlayer];
       if (p) fireTriggers(w, p, TE.onMinionDeath, a);

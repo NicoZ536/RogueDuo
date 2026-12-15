@@ -64,6 +64,33 @@ export async function runMqtt({ baseUrl, browser }) {
     return `rtt ${stats.rtt} ms, route ${stats.route}, quality ${stats.quality}/4, loss ${stats.loss}`;
   });
 
+  await report.step('reconnect ladder step 1: ICE restart renegotiated through signaling on the SAME connection', async () => {
+    const h0 = await host.page.evaluate(() => window.__net.debug());
+    const g0 = await guest.page.evaluate(() => window.__net.debug());
+    // the host believes the link is gone (as after a heartbeat timeout) while the RTCPeerConnection is alive
+    await host.page.evaluate(() => window.__net.simulateLoss());
+    await waitState(host.page, (s, r) => s.link === 'connected' && r.connected.includes(true), 15000);
+    // wait until the new ICE credentials are in place on both sides
+    await host.page.waitForFunction((old) => window.__net.debug().iceUfrag !== old, h0.iceUfrag, { timeout: 10000 });
+    await guest.page.waitForFunction((old) => window.__net.debug().iceUfrag !== old, g0.iceUfrag, { timeout: 10000 });
+    await sleep(1500); // let the restarted ICE settle, then prove the connection still carries data
+    const h1 = await host.page.evaluate(() => window.__net.debug());
+    const g1 = await guest.page.evaluate(() => window.__net.debug());
+    assert(h1.linkGen === h0.linkGen && g1.linkGen === g0.linkGen, 'same RTCPeerConnection (no new link generation)');
+    await host.page.evaluate(() => window.__net.sendChat('nach-ice-neustart'));
+    const before = await host.page.evaluate(() => window.__net.received().binaryCount);
+    await guest.page.evaluate(() => window.__net.sendBinary(10, 200));
+    await waitState(guest.page, (_s, r) => r.messages.some((m) => m.text === 'nach-ice-neustart'));
+    await waitState(host.page, (_s, r, n) => r.binaryCount >= n + 8, 5000, before);
+    const hlog = await host.page.evaluate(() => window.__net.state().log.join(' | '));
+    const glog = await guest.page.evaluate(() => window.__net.state().log.join(' | '));
+    assert(hlog.includes('Wiederverbindung: ICE-Neustart'), 'host log');
+    assert(glog.includes('ICE-Neustart vom Host erhalten'), 'guest log');
+    const gs = await guest.page.evaluate(() => window.__net.state());
+    assert(gs.link === 'connected', 'guest never dropped');
+    return `ufrag host ${h0.iceUfrag} → ${h1.iceUfrag}, guest ${g0.iceUfrag} → ${g1.iceUfrag}`;
+  });
+
   await report.step('reconnect: peer connection forcibly closed on the GUEST → resumed, queued messages delivered once', async () => {
     const before = await host.page.evaluate(() => window.__net.debug().linkGen);
     await guest.page.evaluate(() => window.__net.abortLink());
@@ -77,7 +104,7 @@ export async function runMqtt({ baseUrl, browser }) {
     });
     const t0 = Date.now();
     await Promise.all([
-      waitState(host.page, (s, r) => s.link === 'connected' && r.connected.includes(true), 25000),
+      waitState(host.page, (s, r) => s.link === 'connected' && r.connected.filter(Boolean).length >= 2, 25000),
       waitState(guest.page, (s, r) => s.link === 'connected' && r.connected.includes(true), 25000),
     ]);
     const took = Date.now() - t0;

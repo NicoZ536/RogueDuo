@@ -1,0 +1,108 @@
+/**
+ * Finsternis (fi) — environment hazards: the corruption mechanics of the region (docs/REGION_BRIEFS.md §7.2).
+ * Script rules and the meaning of every param: docs/regions/finsternis.md ("Engine-Anforderungen" d).
+ *
+ * Colour rule of the region: gold = safe, crimson = danger, violet = corruption.
+ * "Light" always means: within `lightRadius` of a LIT fi_lantern_post (or another light source listed in the doc).
+ */
+import type { HazardDef } from '../../../types';
+
+export const FI_HAZARDS: HazardDef[] = [
+  {
+    id: 'hz_corruption_pool',
+    name: 'Verderbnis',
+    desc: 'Violett-schwarze Becken. Sie wachsen, wenn ein Gegner darin fällt, und schrumpfen im Licht eines Laternenpfahls. Wer darin steht, erleidet Schattenschaden und Seelenfäule – Heilung wirkt nur noch halb.',
+    script: 'fi_corruption_pool',
+    params: {
+      radius: 2.5,
+      minRadius: 1.2,
+      maxRadius: 5,
+      growPerDeath: 0.5,
+      shrinkPerSec: 0.35,
+      lightRadius: 6,
+      tickInterval: 0.5,
+      dmgPctMaxHp: 0.02,
+      statusStacks: 2,
+      statusDuration: 4,
+      vanishBelowMin: 1,
+    },
+    dtype: 'shadow',
+    status: 'soulrot',
+    visual: 'pool_void',
+    affectsEnemies: false,
+  },
+  {
+    id: 'hz_eclipse_pulse',
+    name: 'Finsternispuls',
+    desc: 'Alle 25 bis 30 Sekunden schließt sich ein Koronaring über dem Raum. Verschont bleibt nur, wer höchstens sechs Schritt neben dem Partner steht – oder im Licht eines Laternenpfahls.',
+    script: 'fi_eclipse_pulse',
+    params: {
+      periodMin: 25,
+      periodMax: 30,
+      firstDelay: 12,
+      warn: 3,
+      partnerRadius: 6,
+      lightRadius: 6,
+      dmgPctMaxHp: 0.22,
+      statusStacks: 2,
+      statusDuration: 6,
+      soloEchoCounts: 1,
+      pauseWhenCleared: 1,
+    },
+    dtype: 'shadow',
+    status: 'voidtouched',
+    visual: 'fi_eclipse_pulse',
+    affectsEnemies: false,
+  },
+  {
+    id: 'hz_soul_drain',
+    name: 'Seelensog',
+    desc: 'Ein kalter Zug über dem Pflaster. Wer darin steht, verliert Seelenenergie – fünf Punkte je Sekunde –, und die Gegner in der Nähe geraten davon in Raserei.',
+    script: 'fi_soul_drain',
+    params: { radius: 4, drainPerSec: 5, tickInterval: 0.5, enemyBuffRadius: 7, enrageDuration: 2, minEnergy: 0 },
+    status: 'enrage',
+    visual: 'fi_soul_drain',
+    affectsEnemies: true,
+  },
+  {
+    id: 'hz_hollow_queue',
+    name: 'Die Anstehenden',
+    desc: 'Eine Reihe von Bürgern, die wartet. Wer sie mit Flächenschaden trifft oder durch sie hindurchstürmt, reißt drei bis fünf aus der Reihe – sie werden zu Schemen.',
+    script: 'fi_hollow_queue',
+    params: {
+      spacing: 1.1,
+      citizenRadius: 0.4,
+      pullMin: 3,
+      pullMax: 5,
+      triggerAoe: 1,
+      triggerDash: 1,
+      triggerCooldown: 4,
+      spawnDelay: 0.8,
+      shuffleSpeed: 0.25,
+      minRemaining: 2,
+    },
+    visual: 'fi_hollow_queue',
+    affectsEnemies: false,
+  },
+  {
+    id: 'hz_seal_fracture',
+    name: 'Siegelriss',
+    desc: 'Goldene Risse laufen als Linien über den Boden und brechen nach zwei Sekunden auf. Je mehr Gegner noch stehen, desto öfter reißt es.',
+    script: 'random_strike',
+    params: {
+      shape: 1,
+      length: 14,
+      width: 1.4,
+      warn: 2,
+      interval: 9,
+      intervalPerEnemy: -0.5,
+      minInterval: 3.5,
+      dmgPctMaxHp: 0.16,
+      aimAtPlayerChance: 0.5,
+      maxSimultaneous: 2,
+    },
+    dtype: 'soul',
+    visual: 'fi_seal_fracture',
+    affectsEnemies: false,
+  },
+];

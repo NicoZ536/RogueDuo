@@ -50,6 +50,18 @@ describe('capacity and mailbox', () => {
     expect(p.inventory.length + (p.mailbox?.length ?? 0)).toBe(4);
   });
 
+  it('grows with permanent inventory unlocks', () => {
+    const p = makeProfile();
+    p.inventoryCapacity = 1;
+    give(p, gear('helm'));
+    expect(inventorySpace(p)).toBe(0);
+    p.characterTalents = { p_a: 2 }; // 2 × 'inventory_capacity_+20'
+    expect(inventorySpace(p)).toBe(40);
+    expect(addItem(p, gear('boots'))).toBe('inventory');
+    p.mailbox = [gear('ring')];
+    expect(claimMailbox(p)).toBe(1);
+  });
+
   it('keeps uids unique inside a profile', () => {
     const p = makeProfile();
     const a = give(p, gear('helm'));

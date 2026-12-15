@@ -24,6 +24,8 @@ export const HF = {
   Thorns: 16384,
   /** Ignores armor and resistances (true damage). */
   True: 32768,
+  /** Zone tick: still reacts with statuses, but never counts as the "ability half" of a zone synergy. */
+  Zone: 65536,
 } as const;
 
 export function hitFlagsOf(tags: readonly string[], slot?: AbilitySlotKind): number {

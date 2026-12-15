@@ -4,6 +4,7 @@
  *
  * Overflow rule: an item is never dropped silently. When the shared stash is full, new items go to
  * `profile.mailbox` (unbounded) and can be claimed with claimMailbox() as soon as there is space.
+ * Capacity = Profile.inventoryCapacity + permanent unlocks (flags.inventoryCapacity).
  */
 import { EQUIP_SLOTS, RARITIES } from '../shared/ids';
 import type { ClassId, EquipSlot, ItemKind, Rarity } from '../shared/ids';
@@ -14,6 +15,7 @@ import { FEATURE } from '../data/content/hub/config';
 import type { CharacterSave, Profile } from '../save/schema';
 import { addMaterials } from './costs';
 import { hasFeature } from './features';
+import { inventoryCapacity } from './flags';
 import { itemBase, itemKind, itemName, itemPower, itemStatTotals, salvageYield, sellValue } from './items';
 import { classWeaponFamilies } from './loot';
 import { fail, ok } from './result';
@@ -108,7 +110,7 @@ export function findItem(profile: Profile, uid: string): ItemLocation | null {
 }
 
 export function inventorySpace(profile: Profile): number {
-  return Math.max(0, profile.inventoryCapacity - profile.inventory.length);
+  return Math.max(0, inventoryCapacity(profile) - profile.inventory.length);
 }
 
 function uidTaken(profile: Profile, uid: string): boolean {
@@ -122,7 +124,7 @@ export function addItem(profile: Profile, item: ItemInstance): 'inventory' | 'ma
     while (uidTaken(profile, `${item.uid}-${n}`)) n++;
     item.uid = `${item.uid}-${n}`;
   }
-  if (profile.inventory.length < profile.inventoryCapacity) {
+  if (profile.inventory.length < inventoryCapacity(profile)) {
     profile.inventory.push(item);
     return 'inventory';
   }
@@ -142,7 +144,8 @@ export function addItems(profile: Profile, items: readonly ItemInstance[]): { st
 export function claimMailbox(profile: Profile, max = Infinity): number {
   if (!profile.mailbox) return 0;
   let moved = 0;
-  while (profile.mailbox.length > 0 && moved < max && profile.inventory.length < profile.inventoryCapacity) {
+  const capacity = inventoryCapacity(profile);
+  while (profile.mailbox.length > 0 && moved < max && profile.inventory.length < capacity) {
     profile.inventory.push(profile.mailbox.shift() as ItemInstance);
     moved++;
   }

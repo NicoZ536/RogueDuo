@@ -54,7 +54,19 @@
   background: var(--rd-gold);
   box-shadow: 0 0 10px var(--rd-gold-glow);
 }
+/* horizontal tab strips scroll sideways when the labels do not fit */
+.rd-tabs:not(.rd-tabs--vertical) {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: pan-x;
+  overscroll-behavior: contain;
+}
+.rd-tabs:not(.rd-tabs--vertical)::-webkit-scrollbar {
+  display: none;
+}
 .rd-tabs:not(.rd-tabs--vertical) .rd-tab {
+  flex: none;
   justify-content: center;
 }
 .rd-tabs:not(.rd-tabs--vertical) .rd-tab.is-active::before {

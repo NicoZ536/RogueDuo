@@ -159,6 +159,9 @@
 .rd-lobby__extras > .rd-btn {
   flex: 0 1 auto;
 }
+.rd-lobby__extras > .rd-btn:first-child {
+  flex: none;
+}
 @media (max-height: 384px) {
   .rd-lobby__side.has-pending .rd-lobby__ttl {
     display: none;
@@ -538,8 +541,11 @@
   justify-content: center;
   gap: var(--rd-s2);
 }
+.rd-room__actions > .rd-btn {
+  flex: none;
+}
 .rd-room__actions > .rd-btn--primary {
-  flex: 1 1 auto;
+  flex: 1 1 0;
 }
 
 @media (max-width: 700px) {

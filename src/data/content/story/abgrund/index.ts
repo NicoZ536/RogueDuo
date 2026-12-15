@@ -7,7 +7,18 @@
  *   dlg_ilm_default_vergeben / _verstossen, dlg_orrin_kettenglied, dlg_orrin_glied_uebergabe, dlg_brannok_glied,
  *   dlg_selma_verlesung.
  *
- * Import this package's modules here (e.g. './cutscenes', './dialogs', './lore', './quests', './events').
- * Do not register ids that belong to another package.
+ * Modules:
+ *   cutscenes      – expedition intros/outros, warden intros (cs_ab_mb_*), boss intro/death
+ *   dialogs_story  – beats, wardens, boss pre-fight (+ NG+), decision D6
+ *   dialogs_hub    – briefing, confession D11, nach_ab reactions, chain link / closing ring, public reading
+ *   lore           – lore_ab_01…12, Akten, NG+ fragments, lore_epilog_lied
+ *   beats, quests, events, achievements (incl. cosmetics)
  */
-export {};
+import './cutscenes';
+import './dialogs_story';
+import './dialogs_hub';
+import './lore';
+import './beats';
+import './quests';
+import './events';
+import './achievements';

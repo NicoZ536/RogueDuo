@@ -91,6 +91,7 @@ export function buildTriggers(p: PlayerState): void {
 }
 
 const near: Actor[] = [];
+const NO_COND: TriggerCond = Object.freeze({});
 let depth = 0;
 
 function condOk(
@@ -156,9 +157,13 @@ function tryFire(
   statusIdx: number,
   synergyId: string | null,
   prevHp: number,
+  px: number,
+  py: number,
 ): void {
   const def = rt.def;
-  if (def.cond && !condOk(w, p, def.cond, ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp)) return;
+  // onLowHp always needs the threshold-crossing check, even without an explicit cond
+  const cond = def.cond ?? (ev === TE.onLowHp ? NO_COND : undefined);
+  if (cond && !condOk(w, p, cond, ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp)) return;
   if (def.cond && def.cond.everyNth !== undefined && def.cond.everyNth > 1) {
     rt.count++;
     if (rt.count % def.cond.everyNth !== 0) return;
@@ -167,13 +172,15 @@ function tryFire(
   if (def.chance !== undefined && def.chance < 1 && w.rng.combat.next() >= def.chance) return;
   if (def.icd) rt.readyAt = w.time + def.icd;
   const a = p.actor;
-  runEffects(w, def.effects, a, tgt, tgt ? tgt.x : a.x, tgt ? tgt.y : a.y, rt.scale, HF.Proc, abilityId);
+  const hasPos = px === px; // not NaN
+  runEffects(w, def.effects, a, tgt, hasPos ? px : tgt ? tgt.x : a.x, hasPos ? py : tgt ? tgt.y : a.y, rt.scale, HF.Proc, abilityId);
 }
 
 /**
  * Fire all triggers of `p` listening to event index `ev` (use the TE table).
  * Optional context: ability id + tags of the causing ability, damage type index, status index (onStatusApplied),
- * synergy id (onSynergy) and the owner's hp fraction before the event (onLowHp).
+ * synergy id (onSynergy), the owner's hp fraction before the event (onLowHp) and an event position used by
+ * `at: 'target'` / 'aoeTarget' effects when there is no target actor (onSynergy).
  */
 export function fireTriggers(
   w: World,
@@ -186,11 +193,13 @@ export function fireTriggers(
   statusIdx = -1,
   synergyId: string | null = null,
   prevHp = 1,
+  px = NaN,
+  py = NaN,
 ): void {
   const list = p.trigByEvent[ev];
   if (!list || list.length === 0 || depth >= 3) return;
   depth++;
-  for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp);
+  for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp, px, py);
   depth--;
 }
 
@@ -213,7 +222,7 @@ export function tickIntervalTriggers(w: World, p: PlayerState, dt: number): void
     if (rt.acc < interval) continue;
     rt.acc -= interval;
     depth++;
-    tryFire(w, p, rt, TE.onInterval, null, null, null, -1, -1, null, 1);
+    tryFire(w, p, rt, TE.onInterval, null, null, null, -1, -1, null, 1, NaN, NaN);
     depth--;
   }
 }

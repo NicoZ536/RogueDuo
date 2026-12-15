@@ -23,6 +23,7 @@ import { applyStatus, cleanse, refreshStats } from './status';
 import { spawnProjectile } from '../abilities/projectiles';
 import { spawnZone } from '../abilities/zones';
 import { spawnSummon } from '../abilities/summons';
+import { synergyOnAbilityAt } from '../coop/synergy';
 
 export class EffectCtx {
   w!: World;
@@ -37,10 +38,22 @@ export class EffectCtx {
   team = -1;
   /** Attack damage used for `coeff` (source weaponDamage or a snapshot). */
   wd = 0;
-  /** Base damage for damage ops without coeff / flat / pct (zone ticks); -1 = none. */
+  /**
+   * Per-hit base damage set by whoever spawned the zone / trap (attack damage × coeff). When >= 0 it replaces
+   * the `coeff` of damage ops (ops with `flat` / `pctTargetMaxHp` keep their own magnitude); -1 = none.
+   */
   baseAmount = -1;
-  baseDtype = 0;
+  /** Position used by 'aoeSelf' / 'nearest' / 'random' instead of the source's position (see effectOrigin). */
+  hasOrigin = false;
+  ox = 0;
+  oy = 0;
 }
+
+/**
+ * Optional origin for the next runEffects call (consumed at entry): self-centred area ops are evaluated at
+ * this point while magnitudes still use the source's stats (summon death effects, echoes).
+ */
+export const effectOrigin = { set: false, x: 0, y: 0 };
 
 export type EffectScript = (c: EffectCtx, args: Record<string, number | string | boolean>) => void;
 const scripts = new Map<string, EffectScript>();
@@ -128,15 +141,15 @@ function collect(c: EffectCtx, target: EffectTarget, radius: number | undefined,
       w.queryTargets(c.tgt ? c.tgt.x : c.x, c.tgt ? c.tgt.y : c.y, radius ?? 3, enemyTeam, out);
       break;
     case 'aoeSelf':
-      w.queryTargets(src ? src.x : c.x, src ? src.y : c.y, radius ?? 3, enemyTeam, out);
+      w.queryTargets(c.hasOrigin ? c.ox : src ? src.x : c.x, c.hasOrigin ? c.oy : src ? src.y : c.y, radius ?? 3, enemyTeam, out);
       break;
     case 'nearest': {
-      const a = w.nearestTarget(src ? src.x : c.x, src ? src.y : c.y, radius ?? 12, enemyTeam, src ? src.id : 0);
+      const a = w.nearestTarget(c.hasOrigin ? c.ox : src ? src.x : c.x, c.hasOrigin ? c.oy : src ? src.y : c.y, radius ?? 12, enemyTeam, src ? src.id : 0);
       if (a) out.push(a);
       break;
     }
     case 'random': {
-      const n = w.queryTargets(src ? src.x : c.x, src ? src.y : c.y, radius ?? 12, enemyTeam, scratch);
+      const n = w.queryTargets(c.hasOrigin ? c.ox : src ? src.x : c.x, c.hasOrigin ? c.oy : src ? src.y : c.y, radius ?? 12, enemyTeam, scratch);
       if (n > 0) {
         // sort-free deterministic pick: choose by index in query order (stable for a given world state)
         let a = scratch[w.rng.combat.int(0, n - 1)];
@@ -171,14 +184,20 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       const dt = DTYPE_INDEX[op.dtype];
       const aoe = op.target === 'aoeTarget' || op.target === 'aoeSelf' || op.target === 'allEnemies';
       const hf = c.hf | HF.Proc | opFlags(op) | (op.canCrit === false ? HF.NoCrit : 0) | (aoe ? HF.Aoe : 0);
-      const implicit = op.coeff === undefined && op.flat === undefined && op.pctTargetMaxHp === undefined && c.baseAmount >= 0;
+      const override = c.baseAmount >= 0 && op.flat === undefined && op.pctTargetMaxHp === undefined;
       let last: Actor | null = null;
       for (let i = 0; i < targets.length; i++) {
         const t = targets[i];
-        const amount = implicit ? c.baseAmount * c.scale : magnitude(c, t, op.coeff, op.flat, op.pctTargetMaxHp, true);
-        dealDamage(w, src, t, amount, implicit ? c.baseDtype : dt, hf, c.abilityId, op.tags ?? null);
+        const amount = override ? c.baseAmount * c.scale : magnitude(c, t, op.coeff, op.flat, op.pctTargetMaxHp, true);
+        dealDamage(w, src, t, amount, dt, hf, c.abilityId, op.tags ?? null);
         if (op.vfx) w.vfx(op.vfx, t.x, t.y);
         last = t;
+      }
+      // tagged effect damage counts as an "ability half" for zone synergies (e.g. explosive detonations)
+      if (op.tags && src && src.ownerPlayer >= 0 && w.zones.length > 0 && (c.hf & (HF.NoReact | HF.Zone)) === 0) {
+        const cx = aoe && op.target !== 'aoeSelf' ? (c.tgt ? c.tgt.x : c.x) : last ? last.x : c.x;
+        const cy = aoe && op.target !== 'aoeSelf' ? (c.tgt ? c.tgt.y : c.y) : last ? last.y : c.y;
+        synergyOnAbilityAt(w, src.ownerPlayer, src, op.tags, cx, cy, op.radius ?? 1, null, c.abilityId);
       }
       if (op.vfx && targets.length === 0 && aoe) w.vfx(op.vfx, c.tgt ? c.tgt.x : c.x, c.tgt ? c.tgt.y : c.y);
       if (op.chains && last) {
@@ -367,7 +386,7 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       break;
     }
     case 'vfx': {
-      const self = op.at === 'self' && src;
+      const self = op.at === 'self' && src && !c.hasOrigin;
       w.vfx(op.fx, self ? src.x : c.tgt ? c.tgt.x : c.x, self ? src.y : c.tgt ? c.tgt.y : c.y, undefined, op.scale);
       break;
     }
@@ -387,8 +406,9 @@ const EMPTY_ARGS: Record<string, number | string | boolean> = Object.freeze({});
  * @param x,y   event position (used when there is no target)
  * @param scale magnitude multiplier
  * @param hf    extra hit flags for damage ops (HF.NoReact also suppresses status interactions of status ops)
- * @param baseAmount / baseDtype  base damage for damage ops without their own magnitude (zone ticks)
+ * @param baseAmount  per-hit base damage replacing the coeff of damage ops (zone ticks / traps); -1 = none
  * @param wd    attack damage override for `coeff` when the source is gone (-1 = use the source's weaponDamage)
+ * @param team  team override (-2 = the source's team, -1 = neutral)
  */
 export function runEffects(
   w: World,
@@ -401,10 +421,11 @@ export function runEffects(
   hf = 0,
   abilityId: string | null = null,
   baseAmount = -1,
-  baseDtype = 0,
   wd = -1,
   team = -2,
 ): void {
+  const hasOrigin = effectOrigin.set;
+  effectOrigin.set = false;
   if (depth >= MAX_DEPTH || ops.length === 0) return;
   const c = ctxPool[depth];
   const targets = targetPool[depth];
@@ -421,7 +442,9 @@ export function runEffects(
   if (src && src.statsDirty) refreshStats(src);
   c.wd = wd >= 0 ? wd : src ? src.stats[S.weaponDamage] : 0;
   c.baseAmount = baseAmount;
-  c.baseDtype = baseDtype;
+  c.hasOrigin = hasOrigin;
+  c.ox = effectOrigin.x;
+  c.oy = effectOrigin.y;
   for (let i = 0; i < ops.length; i++) execOp(c, ops[i], targets);
   depth--;
   c.src = null;

@@ -3,8 +3,9 @@
  * Zone tags are the vocabulary of co-op synergies: 'wind', 'fire_field', 'ice_field', 'poison_cloud',
  * 'heal_circle', 'shadow_trap', 'water', 'thorns', 'holy_ground'.
  *
- * Zone tick ops run once per actor inside with that actor as `target`. A damage op without coeff uses the
- * per-tick damage set by whoever spawned the zone.
+ * Zone tick ops run once per actor inside with that actor as `target`; trap triggers are centred on the trap.
+ * The coefficients here are the defaults; a spawner that passes its own per-tick coefficient (ability param
+ * `tickCoeff`, EffectOp `coeff`) replaces them.
  */
 import { DB } from '../../registry';
 import type { ProjectileDef, ZoneDef } from '../../types';
@@ -31,7 +32,7 @@ const ZONES: ZoneDef[] = [
     duration: 5,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', dtype: 'fire', target: 'target', tags: ['aoe', 'fire'], canCrit: false },
+      { op: 'damage', coeff: 0.25, dtype: 'fire', target: 'target', tags: ['aoe', 'fire'], canCrit: false },
       { op: 'status', status: 'burn', target: 'target', chance: 0.35 },
     ],
     tags: ['fire', 'fire_field'],
@@ -45,7 +46,7 @@ const ZONES: ZoneDef[] = [
     duration: 5,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', dtype: 'frost', target: 'target', tags: ['aoe', 'frost'], canCrit: false },
+      { op: 'damage', coeff: 0.2, dtype: 'frost', target: 'target', tags: ['aoe', 'frost'], canCrit: false },
       { op: 'status', status: 'chill', target: 'target' },
     ],
     tags: ['frost', 'ice_field'],
@@ -59,7 +60,7 @@ const ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 1,
     enemyTick: [
-      { op: 'damage', dtype: 'poison', target: 'target', tags: ['aoe', 'poison'], canCrit: false },
+      { op: 'damage', coeff: 0.2, dtype: 'poison', target: 'target', tags: ['aoe', 'poison'], canCrit: false },
       { op: 'status', status: 'poison', target: 'target' },
     ],
     tags: ['poison', 'poison_cloud'],
@@ -94,7 +95,7 @@ const ZONES: ZoneDef[] = [
     radius: 3.5,
     duration: 6,
     tickInterval: 1,
-    enemyTick: [{ op: 'damage', dtype: 'holy', target: 'target', tags: ['aoe', 'holy'], canCrit: false }],
+    enemyTick: [{ op: 'damage', coeff: 0.25, dtype: 'holy', target: 'target', tags: ['aoe', 'holy'], canCrit: false }],
     allyTick: [{ op: 'heal', pctMaxHp: 0.015, target: 'target' }],
     tags: ['holy', 'holy_ground', 'heal_circle'],
     visual: 'rune_holy',
@@ -111,7 +112,7 @@ const ZONES: ZoneDef[] = [
     trap: {
       armTime: 0.8,
       trigger: [
-        { op: 'damage', dtype: 'shadow', target: 'aoeTarget', radius: 2.6, tags: ['aoe', 'shadow'] },
+        { op: 'damage', coeff: 2, dtype: 'shadow', target: 'aoeTarget', radius: 2.6, tags: ['aoe', 'shadow'] },
         { op: 'status', status: 'root', target: 'aoeTarget', radius: 2.6, duration: 1.5 },
       ],
     },
@@ -135,7 +136,7 @@ const ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', dtype: 'nature', target: 'target', tags: ['aoe', 'nature'], canCrit: false },
+      { op: 'damage', coeff: 0.2, dtype: 'nature', target: 'target', tags: ['aoe', 'nature'], canCrit: false },
       { op: 'status', status: 'slow', target: 'target', duration: 1 },
     ],
     tags: ['nature', 'thorns'],

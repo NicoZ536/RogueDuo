@@ -104,7 +104,7 @@ export class MainScreen extends Screen {
       'ol.rd-steps',
       otherBrowser ? h('li', 'Öffne diese Seite in ', h('b', 'Safari'), '.') : null,
       h('li', 'Tippe unten in der Leiste auf ', h('b', 'Teilen'), ' (Quadrat mit Pfeil nach oben).'),
-      h('li', 'Wähle ', h('b', '„Zum Home-Bildschirm"'), '.'),
+      h('li', 'Wähle ', h('b', '„Zum Home-Bildschirm“'), '.'),
       h('li', 'Starte Rogue Duo über das neue Symbol – im Vollbild und auch offline.'),
     );
     this.ui.modal({ title: 'Als App installieren', icon: 'home:gold', body: steps, actions: [{ label: 'Verstanden', variant: 'primary' }] });

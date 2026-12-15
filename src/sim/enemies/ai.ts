@@ -353,6 +353,11 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
   ai.retargetT -= dt;
   let target = ai.targetId ? w.getAlive(ai.targetId) : null;
   if (target && !target.targetable) target = null;
+  if (target && (target.cc & CC.Stealth) !== 0) {
+    const sx = target.x - e.x;
+    const sy = target.y - e.y;
+    if (sx * sx + sy * sy > 4) target = null; // lost sight of a stealthed target
+  }
   if (!target || ai.retargetT <= 0) {
     ai.retargetT = 0.4 + ((e.id & 7) * 0.02);
     ctx.target = target;

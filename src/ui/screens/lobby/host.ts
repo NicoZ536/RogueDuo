@@ -170,7 +170,7 @@ export class LobbyHostScreen extends Screen {
     if (state.joinUrl && state.joinUrl !== p.qrText) {
       p.qrText = state.joinUrl;
       clear(p.qr);
-      p.qr.appendChild(qrCard(state.joinUrl, 'Mit der Kamera oder in „Lobby beitreten" scannen'));
+      p.qr.appendChild(qrCard(state.joinUrl, 'Mit der Kamera oder in „Lobby beitreten“ scannen'));
     }
     setText(p.line, linkText(state));
     clear(p.log);

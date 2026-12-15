@@ -252,7 +252,7 @@ export class LobbyRoomScreen extends Screen {
     // actions
     const bothReady = connected && this.ready && !!partner && partner.ready && partner.connected && !!partner.classId;
     this.readyBtn.classList.toggle('is-on', this.ready);
-    setButtonLabel(this.readyBtn, this.ready ? 'Bereit ✓' : 'Bereit');
+    this.readyBtn.setAttribute('aria-pressed', String(this.ready));
     this.readyBtn.disabled = !connected || this.starting;
     if (this.startBtn) {
       this.startBtn.disabled = !bothReady || this.starting;
@@ -336,7 +336,7 @@ export class LobbyRoomScreen extends Screen {
       h('div.rd-row', player.isHost ? badge('Host', { tone: 'gold', icon: 'crown' }) : badge('Gast', { tone: 'soul' }), isLocal ? h('span.rd-note', 'Du') : null),
       h('div.rd-pcard__name.rd-ellipsis', player.name),
       h('div.rd-pcard__class', { style: def ? { color: def.color } : undefined }, def ? def.name : 'Noch keine Klasse'),
-      h('div.rd-note.rd-pcard__role', def ? def.role : isLocal ? 'Tippe auf „Klasse wählen"' : 'wählt noch …'),
+      h('div.rd-note.rd-pcard__role', def ? def.role : isLocal ? 'Tippe auf „Klasse wählen“' : 'wählt noch …'),
       def ? h('div.rd-note', `Stufe ${fmtInt(player.level)}`) : null,
       h('div.rd-pcard__ready', { class: player.ready ? 'is-ready' : undefined }, player.ready ? icon('check', 16) : null, player.ready ? 'Bereit' : !player.connected ? 'Getrennt' : 'Nicht bereit'),
     );

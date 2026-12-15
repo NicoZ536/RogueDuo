@@ -33,11 +33,18 @@ function release(): void {
   depth--;
 }
 
+let extraCrit = 0;
+/** Add crit chance to the next `hit` call only (finishers, ambushes). */
+export function hitOptExtra(critBonus: number): void {
+  extraCrit = critBonus;
+}
+
 /** One direct hit of the cast's ability on `t` with `coeff` × attack damage. Returns the damage dealt. */
 export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
   const ab = c.ab;
   const pr = ab.params;
-  hitOpt.critBonus = pr.critBonus ?? 0;
+  hitOpt.critBonus = (pr.critBonus ?? 0) + extraCrit;
+  extraCrit = 0;
   hitOpt.critDmgBonus = pr.critDmgBonus ?? 0;
   hitOpt.armorPen = pr.armorPen ?? 0;
   const dmg = dealDamage(c.w, c.actor, t, c.wd * coeff, DTYPE_INDEX[ab.dtype], ab.hf | extraHf, ab.id, ab.tags);
@@ -148,7 +155,7 @@ export function shoot(c: CastCtx, def: ProjectileDef, dir: number, coeff: number
   const p = spawnProjectile(c.w, def, a, a.x, a.y, dir, c.wd * coeff, ab.dtype);
   p.hf = ab.hf;
   p.abilityId = ab.id;
-  p.tags = ab.tags;
+  p.tags = mergedTags(ab.tags, def);
   p.statuses = ab.statuses.length > 0 ? ab.statuses : null;
   p.critBonus = ab.params.critBonus ?? 0;
   p.critDmgBonus = ab.params.critDmgBonus ?? 0;
@@ -156,6 +163,24 @@ export function shoot(c: CastCtx, def: ProjectileDef, dir: number, coeff: number
   p.vfxImpact = ab.def.vfx?.impact ?? null;
   p.scale = c.scale;
   return p;
+}
+
+const tagCache = new WeakMap<readonly string[], Map<ProjectileDef, readonly string[]>>();
+/** Ability tags ∪ ProjectileDef tags (synergies and tag conditions see both). Cached per (ability, def). */
+function mergedTags(abTags: readonly string[], def: ProjectileDef): readonly string[] {
+  if (!def.tags || def.tags.length === 0) return abTags;
+  let byDef = tagCache.get(abTags);
+  if (!byDef) {
+    byDef = new Map();
+    tagCache.set(abTags, byDef);
+  }
+  let merged = byDef.get(def);
+  if (!merged) {
+    const extra = def.tags.filter((t) => !abTags.includes(t));
+    merged = extra.length > 0 ? abTags.concat(extra) : abTags;
+    byDef.set(def, merged);
+  }
+  return merged;
 }
 
 /** Fire towards a point; lobbed projectiles land exactly there. */
@@ -207,7 +232,7 @@ export function blastNow(w: World, d: Delayed): void {
   }
   if (d.vfx) w.vfx(d.vfx, d.x, d.y, d.dir, d.radius);
   if (d.ownerPlayer >= 0 && d.tags) synergyOnAbilityAt(w, d.ownerPlayer, src, d.tags, d.x, d.y, d.radius, null, d.abilityId);
-  if (d.ops) runEffects(w, d.ops, src, null, d.x, d.y, d.scale, d.hf | HF.Proc, d.abilityId, -1, 0, -1, d.team);
+  if (d.ops) runEffects(w, d.ops, src, null, d.x, d.y, d.scale, d.hf | HF.Proc, d.abilityId, -1, -1, d.team);
   const then = d.ref as ((w: World, d: Delayed) => void) | null;
   if (then) then(w, d);
 }

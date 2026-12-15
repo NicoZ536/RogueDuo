@@ -85,7 +85,7 @@ export function graphicsTab(t: TabContext): Child[] {
       gs.preset !== 'auto'
         ? `Feste Stufe: ${PRESET_NAMES[gs.preset]}.`
         : gs.autoPreset
-          ? `Automatisch nutzt nach dem letzten Leistungstest die Stufe „${PRESET_NAMES[gs.autoPreset]}".`
+          ? `Automatisch nutzt nach dem letzten Leistungstest die Stufe „${PRESET_NAMES[gs.autoPreset]}“.`
           : 'Automatisch: Es liegt noch kein Leistungstest vor – starte ihn einmal, damit die passende Stufe gewählt wird.';
   };
 
@@ -143,7 +143,7 @@ export function graphicsTab(t: TabContext): Child[] {
       paintAuto,
     ),
     autoNote,
-    field({ label: 'Leistungstest', hint: 'Misst dein Gerät etwa 15 Sekunden lang und wählt die passende Stufe für „Automatisch".', stack: true }, benchBtn, result),
+    field({ label: 'Leistungstest', hint: 'Misst dein Gerät etwa 15 Sekunden lang und wählt die passende Stufe für „Automatisch“.', stack: true }, benchBtn, result),
     sectionTitle('Bildrate'),
     bind.segmented(
       'FPS-Begrenzung',

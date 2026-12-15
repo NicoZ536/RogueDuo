@@ -131,16 +131,20 @@ function fire(w: World, p: PlayerState): void {
     cs.t = ab.recover / sf;
   }
   if (kind === 'basic') {
-    p.comboStep = (c.step + 1) % 3;
-    p.comboT = ab.recover / sf + COMBO_WINDOW;
+    // combo length / window are tunable per weapon: params comboHits (default 3) and comboWindow (default 0.9 s)
+    const hits = Math.max(1, Math.round(ab.params.comboHits ?? 3));
+    p.comboStep = (c.step + 1) % hits;
+    p.comboT = ab.recover / sf + (ab.params.comboWindow ?? COMBO_WINDOW);
   }
+  // onDash fires at the start position, before the dash script moves the player
+  if (kind === 'dash') fireTriggers(w, p, TE.onDash, null, ab.id, ab.tags);
   script.fire(c);
   p.combatT = Math.max(p.combatT, w.time - 3); // casting keeps resources from decaying immediately
   if (kind === 'skill') fireTriggers(w, p, TE.onCast, c.target, ab.id, ab.tags);
   else if (kind === 'ultimate') {
     fireTriggers(w, p, TE.onCast, c.target, ab.id, ab.tags);
     fireTriggers(w, p, TE.onUltimate, c.target, ab.id, ab.tags);
-  } else if (kind === 'dash') fireTriggers(w, p, TE.onDash, null, ab.id, ab.tags);
+  }
   synergyOnCast(w, p, ab, ab.def.targeting === 'ground' ? c.tx : a.x, ab.def.targeting === 'ground' ? c.ty : a.y);
   if (cs.state === CAST_RECOVER && cs.t <= 0) cs.state = CAST_IDLE;
 }
@@ -179,7 +183,7 @@ function start(w: World, p: PlayerState, slot: number, manual: boolean, ax: numb
   cs.holdBtn = 0;
   cs.n0 = cs.n1 = cs.n2 = cs.n3 = 0;
   const animBase = ANIM_IDS.indexOf(ab.def.anim);
-  a.anim = basic && animBase === ANIM_ATTACK1 ? ANIM_ATTACK1 + c.step : animBase;
+  a.anim = basic && animBase === ANIM_ATTACK1 ? ANIM_ATTACK1 + (c.step > 2 ? 2 : c.step) : animBase;
   a.animSeq = (a.animSeq + 1) & 0xffff;
   const channel = s.script && s.script.tick ? (ab.params.channel ?? 1) : 0;
   a.animDur = windup + channel + ab.recover / sf;

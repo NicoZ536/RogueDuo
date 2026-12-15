@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Render-Harness – ROGUE DUO</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #0b0a10; overflow: hidden; font: 12px/1.35 system-ui, sans-serif; color: #e8dfc8; }
+      #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+      #panel { position: fixed; left: 8px; top: 8px; padding: 8px 10px; background: rgba(22, 19, 31, 0.82); border: 1px solid #8a6a3a; border-radius: 6px; max-width: 300px; }
+      #panel label { display: flex; gap: 6px; align-items: center; margin: 2px 0; }
+      #panel select, #panel button { background: #1d1928; color: #e8dfc8; border: 1px solid #8a6a3a; border-radius: 4px; padding: 3px 6px; font: inherit; min-height: 26px; }
+      #stats { white-space: pre; margin-top: 6px; color: #a79f8c; font-family: ui-monospace, monospace; font-size: 11px; }
+      #portraits { position: fixed; right: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 8px; max-width: 70vw; justify-content: flex-end; }
+      #portraits figure { margin: 0; padding: 6px; background: radial-gradient(circle at 50% 35%, #2a2438, #16131f); border: 1px solid #8a6a3a; border-radius: 8px; text-align: center; }
+      #portraits canvas { display: block; }
+      #portraits figcaption { color: #d9b36a; font-size: 11px; margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="panel"></div>
+    <div id="portraits"></div>
+    <script type="module" src="/src/render/harness/main.ts"></script>
+  </body>
+</html>

@@ -11,11 +11,12 @@ import { ANIM_IDS, type SummonDef } from '../../data/types';
 import { DAMAGE_TYPES, STATUS_IDS } from '../../shared/ids';
 import { EntKind } from '../api';
 import { dealDamage, healActor, killActor } from '../combat/damage';
+import { effectOrigin, runEffects } from '../combat/effects';
 import { HF, hitFlagsOf } from '../combat/flags';
 import { applyStatus, refreshStats } from '../combat/status';
 import { TE, fireTriggers } from '../combat/triggers';
 import { moveActor, separate, teleportActor } from '../core/collision';
-import { CC, CC_NO_ACT, CC_NO_MOVE, type Actor } from '../core/entities';
+import { CC, CC_NO_ACT, CC_NO_MOVE, type Actor, type StatusOnHit } from '../core/entities';
 import { DTYPE_INDEX, S, S_DMG0 } from '../core/stats';
 import { World } from '../core/world';
 import { spawnProjectile } from './projectiles';
@@ -26,6 +27,16 @@ const ANIM_CAST = ANIM_IDS.indexOf('cast1');
 const ANIM_SPAWN = ANIM_IDS.indexOf('spawn');
 const scratch: Actor[] = [];
 const LEASH = 16;
+const statusCache = new Map<SummonDef, StatusOnHit[]>();
+function attackStatuses(def: SummonDef): StatusOnHit[] {
+  let s = statusCache.get(def);
+  if (!s) {
+    const id = def.attack.status;
+    s = id ? [{ status: id, idx: STATUS_IDS.indexOf(id), chance: 1, duration: 0, stacks: 1 }] : [];
+    statusCache.set(def, s);
+  }
+  return s;
+}
 
 export function countSummons(w: World, ownerId: number, def: SummonDef | null): number {
   let n = 0;
@@ -153,7 +164,7 @@ function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
       p.hf = hfBase | HF.Ranged;
       p.tags = def.tags;
       p.abilityId = def.id;
-      if (statusIdx >= 0) p.statuses = [{ status: atk.status!, idx: statusIdx, chance: 1, duration: 0, stacks: 1 }];
+      if (statusIdx >= 0) p.statuses = attackStatuses(def);
       return;
     }
   }
@@ -182,8 +193,19 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
   if (!def) return;
   a.life -= dt;
   const owner = w.getActor(a.ownerId);
-  if (a.life <= 0 || !owner || !owner.active || (owner.kind !== EntKind.Player && !owner.alive)) {
+  if (!owner || !owner.active || (owner.kind !== EntKind.Player && !owner.alive)) {
     expireSummon(w, a);
+    return;
+  }
+  if (a.life <= 0) {
+    // the lifetime ran out: SummonDef.onDeath also fires on expiry (centred on the summon, owner's stats)
+    expireSummon(w, a);
+    if (def.onDeath) {
+      effectOrigin.set = true;
+      effectOrigin.x = a.x;
+      effectOrigin.y = a.y;
+      runEffects(w, def.onDeath, owner.alive ? owner : a, null, a.x, a.y, 1, HF.Proc, def.id);
+    }
     return;
   }
   if ((a.cc & CC_NO_ACT) !== 0) {

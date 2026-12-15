@@ -4,7 +4,7 @@
  * Param rules
  *  - Core params `cooldown`, `cost`, `windup`, `recover`, `range`, `charges` live on the AbilityDef itself;
  *    everything else is read from `AbilityDef.params` (missing entries start at 0, so mods can introduce params).
- *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more)
+ *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more); `more: -1` yields 0. Costs and cooldowns never drop below 0.
  *  - `st_<statusId>` (chance 0..1), `st_<statusId>_dur` (seconds, 0 = default) and `st_<statusId>_stacks`
  *    describe statuses applied by every hit of the ability — talents can add them to any ability.
  *  - `self_<statusId>` (duration in seconds) applies a status to the caster when the ability fires,
@@ -83,7 +83,7 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
       const op = m.op ?? 'add';
       if (op === 'add') a.add += v;
       else if (op === 'inc') a.inc += v;
-      else a.more *= Math.max(0.05, 1 + v);
+      else a.more *= Math.max(0, 1 + v);
     }
   }
   const val = (name: string, base: number): number => {
@@ -131,7 +131,7 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
     def,
     id: def.id,
     cooldown: Math.max(0, val('cooldown', def.cooldown)),
-    cost: val('cost', def.cost),
+    cost: def.cost >= 0 ? Math.max(0, val('cost', def.cost)) : val('cost', def.cost),
     windup: Math.max(0, val('windup', def.windup)),
     recover: Math.max(0, val('recover', def.recover)),
     range: Math.max(0, val('range', def.range)),

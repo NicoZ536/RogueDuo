@@ -82,10 +82,10 @@ void main() {
   } else if (shape < 3.5) {
     // cone: apex at the centre pointing along +v, half angle = param1
     float ang = abs(atan(vUv.x, vUv.y));
-    float half = vShape.y;
-    float inside = step(r, 1.0) * step(ang, half);
+    float halfAng = vShape.y;
+    float inside = step(r, 1.0) * step(ang, halfAng);
     float edgeR = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, r);
-    float edgeA = smoothstep(half - ew * 1.6 / max(r, 0.15), half - ew * 0.3 / max(r, 0.15), ang);
+    float edgeA = smoothstep(halfAng - ew * 1.6 / max(r, 0.15), halfAng - ew * 0.3 / max(r, 0.15), ang);
     float fill = step(r, vShape.z);
     float front = smoothstep(vShape.z - 0.1, vShape.z, r) * fill;
     a = inside * (0.16 + fill * 0.26 + front * 0.3 + max(edgeR, edgeA) * 0.9);

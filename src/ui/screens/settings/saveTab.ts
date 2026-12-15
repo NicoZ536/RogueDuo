@@ -146,7 +146,7 @@ export function saveTab(t: TabContext): Child[] {
     }
     const ok = await ctx.confirm({
       title: 'Sicherung einspielen?',
-      text: `„${f.name}" ersetzt den aktuellen Spielstand auf diesem Gerät. Das lässt sich nicht rückgängig machen.`,
+      text: `„${f.name}“ ersetzt den aktuellen Spielstand auf diesem Gerät. Das lässt sich nicht rückgängig machen.`,
       ok: 'Einspielen',
       danger: true,
     });

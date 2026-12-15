@@ -89,6 +89,8 @@ export class PeerLink implements LinkLike {
   private pendingIce: (RTCIceCandidateInit | null)[] = [];
   private readonly seenTypes = new Set<string>();
   private gatherWaiters: (() => void)[] = [];
+  private lastCandidateAt = 0;
+  private readonly hasIceServers: boolean;
 
   constructor(
     iceServers: RTCIceServer[],
@@ -97,6 +99,7 @@ export class PeerLink implements LinkLike {
     if (!isWebRtcSupported()) throw new Error('WebRTC wird von diesem Browser nicht unterstützt.');
     const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
     this.pc = pc;
+    this.hasIceServers = iceServers.length > 0;
     this.r = pc.createDataChannel('r', { negotiated: true, id: 0, ordered: true });
     this.u = pc.createDataChannel('u', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.r.binaryType = 'arraybuffer';
@@ -130,6 +133,7 @@ export class PeerLink implements LinkLike {
         h.onIce(null);
         return;
       }
+      this.lastCandidateAt = Date.now();
       const info = candidateInfo(c);
       const key = `${info.type}${info.mdns ? '-mdns' : ''}`;
       if (!this.seenTypes.has(key)) {
@@ -154,7 +158,11 @@ export class PeerLink implements LinkLike {
       if (s === 'checking') h.onLog('ICE: Verbindungswege werden geprüft …');
       else if (s === 'connected' || s === 'completed') h.onLog('ICE: Verbindungsweg gefunden.');
       else if (s === 'disconnected') h.onLog('ICE: Verbindung unterbrochen (kurzzeitig?).');
-      else if (s === 'failed') h.onLog('ICE: kein Verbindungsweg gefunden.');
+      else if (s === 'failed') {
+        h.onLog('ICE: kein Verbindungsweg gefunden.');
+        // browsers without RTCPeerConnection.connectionState only report the failure here
+        if (typeof pc.connectionState !== 'string') this.lost('ICE fehlgeschlagen');
+      }
     };
     pc.onconnectionstatechange = () => {
       if (this.closed) return;
@@ -183,7 +191,8 @@ export class PeerLink implements LinkLike {
   }
 
   get connectionState(): string {
-    return this.closed ? 'closed' : this.pc.connectionState;
+    if (this.closed) return 'closed';
+    return typeof this.pc.connectionState === 'string' ? this.pc.connectionState : this.pc.iceConnectionState;
   }
 
   async createOffer(iceRestart = false): Promise<string> {
@@ -227,17 +236,29 @@ export class PeerLink implements LinkLike {
     this.pc.addIceCandidate(cand).catch(() => undefined); // stale candidates after an ICE restart are harmless
   }
 
+  /**
+   * Resolves when gathering is complete, after `timeoutMs`, or — because some browsers report 'complete' only
+   * after many seconds — once candidates stopped arriving for a moment and nothing better can be expected
+   * (no ICE servers configured, or a server-reflexive / relay candidate is already there).
+   */
   waitIceComplete(timeoutMs: number): Promise<void> {
-    if (this.pc.iceGatheringState === 'complete') return Promise.resolve();
+    if (this.pc.iceGatheringState === 'complete' || this.closed) return Promise.resolve();
     return new Promise<void>((resolve) => {
+      const started = Date.now();
       let done = false;
       const finish = (): void => {
         if (done) return;
         done = true;
-        clearTimeout(timer);
+        clearInterval(poll);
         resolve();
       };
-      const timer = setTimeout(finish, timeoutMs);
+      const poll = setInterval(() => {
+        const now = Date.now();
+        if (now - started >= timeoutMs) return finish();
+        const quiet = this.lastCandidateAt > 0 && now - this.lastCandidateAt >= 400;
+        const best = !this.hasIceServers || this.seenTypes.has('srflx') || this.seenTypes.has('relay');
+        if (quiet && best) finish();
+      }, 50);
       this.gatherWaiters.push(finish);
     });
   }

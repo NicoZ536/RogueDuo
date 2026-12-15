@@ -358,10 +358,13 @@ describe('alchemy', () => {
   it('queues elixirs within the slot limit, reserves the unit and consumes them at expedition start', () => {
     const p = makeProfile(10);
     p.consumables = { elixir_macht: 2, elixir_glueck: 1, elixir_weisheit: 1, potion_regen: 1 };
-    expect(elixirSlots(p.campaign)).toBe(0);
+    expect(elixirSlots(p)).toBe(0);
     expect(err(queueElixir(p, 'elixir_macht'))).toBe('Elixiere benötigen ein ausgebautes Alchemielabor.');
+    p.characterTalents = { p_a: 1, p_b: 1 }; // permanent unlock 'elixir_slot_+1' only counts once elixirs exist
+    expect(elixirSlots(p)).toBe(0);
+    p.characterTalents = {};
     p.campaign.hubLevels.alchemist = 2;
-    expect(elixirSlots(p.campaign)).toBe(1);
+    expect(elixirSlots(p)).toBe(1);
     expect(must(queueElixir(p, 'elixir_macht')).queued).toEqual(['elixir_macht']);
     expect(p.consumables.elixir_macht).toBe(1);
     expect(err(queueElixir(p, 'elixir_macht'))).toBe('Dieses Elixier ist bereits vorbereitet.');
@@ -376,6 +379,9 @@ describe('alchemy', () => {
     expect(p.consumables.elixir_glueck).toBe(1);
     expect(err(queueElixir(p, 'elixir_berserker'))).toBe('Du besitzt dieses Elixier nicht.');
     expect(err(unqueueElixir(p, 'elixir_glueck'))).toBe('Dieses Elixier ist nicht vorbereitet.');
+    p.characterTalents = { p_a: 1, p_b: 1 };
+    expect(elixirSlots(p)).toBe(3); // ladder 2 + permanent unlock
+    p.characterTalents = {};
     const used = consumeExpeditionSupplies(p, 'vernichter');
     expect(used).toEqual({ elixirs: ['elixir_macht'], potion: 'potion_heal', potionRanOut: false });
     expect(p.activeElixirs).toEqual([]);

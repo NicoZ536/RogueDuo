@@ -15,6 +15,7 @@ import { hasFlag } from './campaign';
 import { addConsumables, addMaterials, costError, payCost } from './costs';
 import type { Cost } from './costs';
 import { featureLevel, hasFeature } from './features';
+import { accountFlagBonus } from './flags';
 import { addItem, equippedItems, findItem } from './inventory';
 import { MAX_UPGRADE, itemBase, itemKind } from './items';
 import { generateArtifact, generateItem, rerollAffixValues } from './loot';
@@ -371,16 +372,20 @@ function takeConsumable(profile: Profile, id: string): void {
   else delete profile.consumables[id];
 }
 
-/** Elixirs that can be active in one expedition (0 until the Alchemist offers elixirs). */
-export function elixirSlots(campaign: CampaignState): number {
-  return Math.max(0, featureLevel(campaign, FEATURE.ALCH_ELIXIRS, 0));
+/**
+ * Elixirs that can be active in one expedition: the Alchemist's ladder ('alchemist.elixirs.<n>') plus permanent
+ * unlocks (`elixir_slot_+<n>` flags). 0 until the Alchemist offers elixirs at all.
+ */
+export function elixirSlots(profile: Profile): number {
+  const base = Math.max(0, featureLevel(profile.campaign, FEATURE.ALCH_ELIXIRS, 0));
+  return base > 0 ? base + accountFlagBonus(profile, 'elixir_slot') : 0;
 }
 
 /** Queue an owned elixir for the next expedition (the unit is reserved immediately). */
 export function queueElixir(profile: Profile, elixirId: string): Result<{ queued: string[] }> {
   const def = DB.consumables.find(elixirId);
   if (!def || def.kind !== 'elixir') return fail('Das ist kein Elixier.');
-  const slots = elixirSlots(profile.campaign);
+  const slots = elixirSlots(profile);
   if (slots <= 0) return fail('Elixiere benötigen ein ausgebautes Alchemielabor.');
   if (profile.activeElixirs.includes(elixirId)) return fail('Dieses Elixier ist bereits vorbereitet.');
   if (profile.activeElixirs.length >= slots) return fail(slots === 1 ? 'Es kann nur ein Elixier pro Expedition vorbereitet werden.' : `Es können höchstens ${slots} Elixiere pro Expedition vorbereitet werden.`);

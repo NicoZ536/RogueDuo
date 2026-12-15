@@ -402,6 +402,49 @@ describe('snapshot codec', () => {
     expect(out.ents.length).toBe(1);
   });
 
+  it('stays within the bandwidth budget for a busy room (20 Hz)', () => {
+    const rng = new Rng(2026);
+    const enc = new SnapshotEncoder();
+    const ents: SnapEntity[] = [];
+    let id = 1;
+    const add = (kind: number, n: number, over: () => Partial<SnapEntity>): void => {
+      for (let i = 0; i < n; i++) ents.push(ent(id++, kind, { x: rng.range(2, 50), y: rng.range(2, 38), def: rng.int(0, 40), ...over() }));
+    };
+    add(EntKind.Player, 2, () => ({ maxHp: 1200, hp: 900, anim: 2, animSeq: 7 }));
+    add(EntKind.Enemy, 30, () => ({ maxHp: 400, hp: rng.range(50, 400), anim: 3, animSeq: rng.int(0, 200), flags: rng.chance(0.2) ? EntFlag.Elite : 0 }));
+    add(EntKind.Summon, 4, () => ({ maxHp: 200, hp: 200, owner: 1 }));
+    add(EntKind.Projectile, 20, () => ({ owner: rng.int(1, 30), flags: EntFlag.Hostile }));
+    add(EntKind.Zone, 10, () => ({ owner: 1, scale: 3, extra: 200 }));
+    add(EntKind.Pickup, 10, () => ({ extra: 12 }));
+    add(EntKind.Interactable, 5, () => ({ flags: EntFlag.Active }));
+    add(EntKind.Prop, 40, () => ({ maxHp: 30, hp: 30 }));
+    const moving = ents.filter((e) => e.kind === EntKind.Player || e.kind === EntKind.Enemy || e.kind === EntKind.Summon || e.kind === EntKind.Projectile);
+    let bytes = 0;
+    let datagrams = 0;
+    let maxPerTick = 0;
+    const ticks = 200; // 10 s
+    for (let t = 1; t <= ticks; t++) {
+      for (const e of moving) {
+        e.x += rng.range(-0.3, 0.3);
+        e.y += rng.range(-0.3, 0.3);
+        e.facing = rng.range(-3, 3);
+      }
+      let tickBytes = 0;
+      datagrams += enc.encode(snapOf(t * 3, ents), (d) => {
+        tickBytes += d.length;
+        expect(d.length).toBeLessThanOrEqual(MAX_DATAGRAM);
+      });
+      bytes += tickBytes;
+      maxPerTick = Math.max(maxPerTick, tickBytes);
+    }
+    const perSecond = (bytes / ticks) * 20;
+    console.info(
+      `[snapshotCodec] 121 entities (56 moving): ${(bytes / ticks).toFixed(0)} B/snapshot avg, ${maxPerTick} B max, ${(datagrams / ticks).toFixed(2)} datagrams/snapshot, ${(perSecond / 1024).toFixed(1)} kB/s at 20 Hz`,
+    );
+    expect(perSecond).toBeLessThan(24 * 1024);
+    expect(datagrams / ticks).toBeLessThanOrEqual(2);
+  });
+
   it('module-level encodeSnapshot / decodeSnapshot share one stream', () => {
     resetSnapshotCodec();
     const out = createSnapshot();

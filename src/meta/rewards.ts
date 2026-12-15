@@ -100,11 +100,14 @@ export function applyReward(profile: Profile, reward: RewardDef, rng: Rng, opts:
     const loot = opts.loot ?? LOOT;
     const ilvl = opts.ilvl ?? character?.level ?? 1;
     for (const spec of reward.items) {
+      // unknown ids (content typo) degrade to a random item of the stated rarity instead of losing the reward
+      const artifactId = spec.artifact && DB.artifacts.has(spec.artifact) ? spec.artifact : undefined;
+      const uniqueDef = spec.unique ? DB.uniques.find(spec.unique) : undefined;
       let item: ItemInstance;
       if (spec.artifact || spec.kind === 'artifact') {
-        item = spec.artifact ? loot.rollArtifact(rng, { rarityWeights: {}, magicFind: 0, ilvl, id: spec.artifact }) : generateItem(rng, { classId, ilvl, rarity: spec.rarity, kind: 'artifact' });
+        item = artifactId ? loot.rollArtifact(rng, { rarityWeights: {}, magicFind: 0, ilvl, id: artifactId }) : generateItem(rng, { classId, ilvl, rarity: spec.rarity, kind: 'artifact' });
       } else {
-        item = generateItem(rng, { classId, ilvl, rarity: spec.unique ? DB.uniques.get(spec.unique).rarity : spec.rarity, kind: spec.kind, unique: spec.unique, ngPlus: profile.campaign.ngPlusLevel > 0, difficulty: Infinity });
+        item = generateItem(rng, { classId, ilvl, rarity: uniqueDef ? uniqueDef.rarity : spec.rarity, kind: spec.kind, unique: uniqueDef?.id, ngPlus: profile.campaign.ngPlusLevel > 0, difficulty: Infinity });
       }
       storeItem(profile, item, into);
     }

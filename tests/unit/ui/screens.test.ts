@@ -481,3 +481,27 @@ describe('fallback game screen', () => {
 });
 
 import { SettingsPanel } from '@/ui/screens/settings/view';
+
+describe('class selector hook', () => {
+  it('lets the app supply the character factory and restores the fallback', () => {
+    setup({ fresh: true });
+    const def = DB.classes.get('druidin');
+    const custom = vi.fn((profile: Profile, d: ClassDef) => {
+      profile.characters[d.id] = { ...newCharacter(d), level: 3 };
+    });
+    setClassSelector(custom);
+    expect(selectClass(ctx, def)).toBe(true);
+    expect(custom).toHaveBeenCalledTimes(1);
+    expect(ctx.profile.profile.characters.druidin?.level).toBe(3);
+    expect(ctx.profile.profile.activeClass).toBe('druidin');
+    setClassSelector(null);
+    expect(selectClass(ctx, DB.classes.get('schatten'))).toBe(true);
+    expect(ctx.profile.profile.characters.schatten?.level).toBe(1);
+    expect(selectClass(ctx, DB.classes.get('schatten'))).toBe(false);
+  });
+});
+
+import { DB } from '@/data/registry';
+import type { ClassDef } from '@/data/types';
+import type { Profile } from '@/save/schema';
+import { newCharacter, selectClass, setClassSelector } from '@/ui/screens/classes/character';

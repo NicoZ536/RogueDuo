@@ -154,9 +154,11 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
   }
 
   // ── load ──────────────────────────────────────────────────────────────────
-  let profile: Profile | null = null;
-  /** JSON of the last save known to be good — becomes the second slot on the next write. */
-  let lastGood: string | null = null;
+  type SlotScan =
+    | { kind: 'empty' }
+    | { kind: 'ok'; profile: Profile; raw: string; savedAt: number; from: 'primary' | 'backup'; corruptPrimary?: string }
+    | { kind: 'newer'; version?: number }
+    | { kind: 'corrupt'; corruptPrimary?: string };
 
   const readSlot = async (b: KvBackend, key: string): Promise<string | undefined> => {
     try {
@@ -166,61 +168,67 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
     }
   };
 
-  const loadFrom = async (b: KvBackend): Promise<boolean> => {
+  /** Read both slots of a backend and decide what it can offer (no side effects). */
+  const scan = async (b: KvBackend): Promise<SlotScan> => {
     const rawPrimary = await readSlot(b, KEY_PRIMARY);
     const rawBackup = await readSlot(b, KEY_BACKUP);
-    if (rawPrimary === undefined && rawBackup === undefined) return false;
+    if (rawPrimary === undefined && rawBackup === undefined) return { kind: 'empty' };
     const primary = rawPrimary !== undefined ? decodeSave(rawPrimary, table, target) : null;
-    if (primary?.ok) {
-      profile = primary.profile;
-      lastGood = rawPrimary as string;
-      status.loaded = 'primary';
-      return true;
-    }
-    if (primary && !primary.ok && primary.reason === 'newer') {
-      status.loaded = 'fresh_newer_save';
-      status.readOnly = true;
-      profile = freshProfile();
-      reportError(MSG.newer(primary.version), true);
-      return true;
-    }
+    if (primary?.ok) return { kind: 'ok', profile: primary.profile, raw: rawPrimary as string, savedAt: primary.savedAt, from: 'primary' };
+    if (primary && primary.reason === 'newer') return { kind: 'newer', version: primary.version };
     const backup = rawBackup !== undefined ? decodeSave(rawBackup, table, target) : null;
-    // keep whatever was unreadable so nothing is destroyed by later saves
-    if (rawPrimary !== undefined) {
-      try {
-        await b.setMany([[KEY_CORRUPT, rawPrimary]]);
-      } catch {
-        /* best effort */
-      }
-    }
-    if (backup?.ok) {
-      profile = backup.profile;
-      lastGood = rawBackup as string;
-      status.loaded = 'backup';
-      reportError(MSG.recovered(formatDate(backup.savedAt)), false);
-      return true;
-    }
-    if (backup && !backup.ok && backup.reason === 'newer') {
-      status.loaded = 'fresh_newer_save';
-      status.readOnly = true;
-      profile = freshProfile();
-      reportError(MSG.newer(backup.version), true);
-      return true;
-    }
-    status.loaded = 'fresh_after_corruption';
-    profile = freshProfile();
-    reportError(MSG.lost, true);
-    return true;
+    if (backup?.ok) return { kind: 'ok', profile: backup.profile, raw: rawBackup as string, savedAt: backup.savedAt, from: 'backup', corruptPrimary: rawPrimary };
+    if (backup && backup.reason === 'newer') return { kind: 'newer', version: backup.version };
+    return { kind: 'corrupt', corruptPrimary: rawPrimary };
   };
 
-  let foundSave = await loadFrom(backend);
-  let adoptedFromSecondary = false;
-  if (!foundSave && secondary) {
-    // a previous session had to fall back to localStorage: adopt that save and move it into IndexedDB
-    foundSave = await loadFrom(secondary);
-    adoptedFromSecondary = foundSave && (status.loaded === 'primary' || status.loaded === 'backup');
+  /** Keep unreadable data so later saves do not destroy it. */
+  const preserveCorrupt = async (raw: string | undefined): Promise<void> => {
+    if (raw === undefined) return;
+    try {
+      await backend.setMany([[KEY_CORRUPT, raw]]);
+    } catch {
+      /* best effort */
+    }
+  };
+
+  let profile: Profile;
+  /** JSON of the last save known to be good — becomes the second slot on the next write. */
+  let lastGood: string | null = null;
+  /** The chosen save came from the localStorage fallback and still has to be moved into the main backend. */
+  let adoptFromSecondary = false;
+
+  const main = await scan(backend);
+  // a save written while a previous session had to fall back to localStorage may be newer than the main one
+  const alt: SlotScan = secondary ? await scan(secondary) : { kind: 'empty' };
+  if (main.kind === 'newer') {
+    status.loaded = 'fresh_newer_save';
+    status.readOnly = true;
+    profile = freshProfile();
+    reportError(MSG.newer(main.version), true);
+  } else if (alt.kind === 'ok' && (main.kind !== 'ok' || alt.savedAt > main.savedAt)) {
+    profile = alt.profile;
+    lastGood = main.kind === 'ok' ? main.raw : null;
+    status.loaded = alt.from;
+    adoptFromSecondary = true;
+    if (main.kind === 'corrupt') await preserveCorrupt(main.corruptPrimary);
+    if (alt.from === 'backup' || main.kind === 'corrupt') reportError(MSG.recovered(formatDate(alt.savedAt)), false);
+  } else if (main.kind === 'ok') {
+    profile = main.profile;
+    lastGood = main.raw;
+    status.loaded = main.from;
+    if (main.from === 'backup') {
+      await preserveCorrupt(main.corruptPrimary);
+      reportError(MSG.recovered(formatDate(main.savedAt)), false);
+    }
+  } else if (main.kind === 'corrupt' || alt.kind === 'corrupt') {
+    status.loaded = 'fresh_after_corruption';
+    profile = freshProfile();
+    await preserveCorrupt(main.kind === 'corrupt' ? main.corruptPrimary : alt.kind === 'corrupt' ? alt.corruptPrimary : undefined);
+    reportError(MSG.lost, true);
+  } else {
+    profile = freshProfile();
   }
-  if (!profile) profile = freshProfile();
   validateTalents(profile);
 
   // ── saving ────────────────────────────────────────────────────────────────
@@ -264,8 +272,7 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
   const writeNow = async (): Promise<void> => {
     if (status.readOnly || !dirty) return;
     dirty = false;
-    const p = profile as Profile;
-    const json = encodeEnvelope(p, now());
+    const json = encodeEnvelope(profile, now());
     const entries: [string, string][] = lastGood !== null && lastGood !== json ? [[KEY_BACKUP, lastGood], [KEY_PRIMARY, json]] : [[KEY_PRIMARY, json]];
     try {
       await backend.setMany(entries);
@@ -305,16 +312,16 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
     return enqueueWrite();
   };
 
-  if (adoptedFromSecondary && secondary) {
-    // persist the adopted save in the primary backend, then clear the fallback copy
+  if (adoptFromSecondary && secondary) {
+    // move the adopted save into the main backend, then clear the fallback copy
     dirty = true;
     const ls = secondary;
     await flush();
-    if (!dirty && backend.kind === 'indexeddb') {
+    if (!dirty && backend !== ls) {
       try {
         await ls.remove([KEY_PRIMARY, KEY_BACKUP]);
       } catch {
-        /* harmless: the IndexedDB copy wins on the next start */
+        /* harmless: the newer main copy wins on the next start */
       }
     }
   } else if (status.loaded === 'fresh') {
@@ -360,7 +367,7 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
   // ── public surface ────────────────────────────────────────────────────────
   const store: ProfileStoreHandle = {
     get profile(): Profile {
-      return profile as Profile;
+      return profile;
     },
     get storage(): StorageStatus {
       return status;
@@ -382,7 +389,7 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
       };
     },
     update(what, fn): void {
-      const p = profile as Profile;
+      const p = profile;
       fn(p);
       p.updatedAt = now();
       schedule();
@@ -393,7 +400,7 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
     },
     flush,
     exportBackup(): string {
-      return encodeEnvelope(profile as Profile, now());
+      return encodeEnvelope(profile, now());
     },
     async importBackup(json: string): Promise<{ ok: boolean; error?: string }> {
       if (typeof json !== 'string' || json.trim().length === 0) return { ok: false, error: 'Die Sicherung ist leer.' };
@@ -445,7 +452,7 @@ export async function createProfileStore(opts: ProfileStoreOptions = {}): Promis
       emitter.emit('change', { profile, what: 'all' });
     },
     buildLoadout(classId: ClassId): PlayerLoadout {
-      const p = profile as Profile;
+      const p = profile;
       if (!p.characters[classId]) store.update('character', (q) => void ensureCharacter(q, classId));
       return buildLoadout(p, classId);
     },

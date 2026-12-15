@@ -61,7 +61,7 @@ export class KitScreen extends Screen {
       ),
       h(
         'div.rd-row',
-        card({ accent: '#ff7a3c', onClick: () => ctx.toast('Beute: Flammenherz', 'loot') }, h('div.rd-h2', 'Karte'), h('div.rd-note', 'Toast „loot"')),
+        card({ accent: '#ff7a3c', onClick: () => ctx.toast('Beute: Flammenherz', 'loot') }, h('div.rd-h2', 'Karte'), h('div.rd-note', 'Toast „loot“')),
         card({ accent: '#6fe3e1', onClick: () => void ctx.confirm({ title: 'Bestätigen?', text: 'Modale Rückfrage mit zwei Aktionen.', danger: true }) }, h('div.rd-h2', 'Karte'), h('div.rd-note', 'Bestätigung')),
       ),
     );

@@ -87,7 +87,7 @@ export class MockSession implements NetSession {
     this.patch({ link: 'connecting', pendingJoin: null }, 'ICE: host-Kandidaten gefunden');
     this.later(700, () => {
       if (this.opts.scenario === 'ice_failed') {
-        this.fail('ice_failed', 'ICE-Status „failed" nach 12 s');
+        this.fail('ice_failed', 'ICE-Status „failed“ nach 12 s');
         return;
       }
       const partner: LobbyPlayer = { name: partnerName, classId: null, level: 1, ready: false, connected: true, isHost: this.role === 'client' };
@@ -127,7 +127,7 @@ export class MockSession implements NetSession {
       this.later(1500, () => {
         const players = this.state.players.slice() as LobbyState['players'];
         players[this.partnerIndex()] = null;
-        this.patch({ link: this.role === 'host' ? 'signaling' : 'closed', players, stats: null, error: this.role === 'client' ? 'closed_by_host' : null }, 'Partner hat „bye" gesendet');
+        this.patch({ link: this.role === 'host' ? 'signaling' : 'closed', players, stats: null, error: this.role === 'client' ? 'closed_by_host' : null }, 'Partner hat „bye“ gesendet');
         this.events.emit('disconnected', { final: true, reason: 'bye' });
       });
     }
@@ -231,10 +231,10 @@ export function createMockNet(opts: Partial<MockNetOptions> = {}): MockNet {
       const code = o.scenario === 'ok' || o.scenario === 'pending' || o.scenario === 'partner' ? 'K7M2QX' : randomCode();
       const ticket: LobbyTicket = { code, secret: 'h4Jq0ZxW2mB7c9LkT1vN8A', expires: Date.now() + (o.scenario === 'expired' ? 4000 : 5 * 60000) };
       s.state = { ...s.state, ticket, joinUrl: `${location.origin}${location.pathname.replace(/[^/]*$/, '')}?j=${code}.${ticket.secret}`, log: ['Vermittlung verbunden (mqtt)', 'Lobby geöffnet – warte auf Beitritt'] };
-      if (o.scenario === 'pending') s.later(1200, () => s.patch({ pendingJoin: { name: 'Mira' } }, 'Beitrittsanfrage per Code von „Mira"'));
+      if (o.scenario === 'pending') s.later(1200, () => s.patch({ pendingJoin: { name: 'Mira' } }, 'Beitrittsanfrage per Code von „Mira“'));
       if (o.scenario === 'partner' || o.scenario === 'ice_failed') {
         s.later(1800, () => {
-          s.patch({}, 'Beitritt von „Mira" (QR)');
+          s.patch({}, 'Beitritt von „Mira“ (QR)');
           s.connect('Mira');
         });
       }
