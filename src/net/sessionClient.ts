@@ -9,6 +9,7 @@ import { formatCode } from './ticket';
 import { randomId } from './util/bytes';
 
 const RESUME_FIRST_MS = 1500;
+const RESUME_DEAD_MS = 200;
 const RESUME_REPEAT_MS = 4000;
 
 export class ClientSession extends SessionBase {
@@ -215,7 +216,8 @@ export class ClientSession extends SessionBase {
       this.sendJoin();
       this.resumeTimer = setTimeout(again, RESUME_REPEAT_MS);
     };
-    this.resumeTimer = setTimeout(again, RESUME_FIRST_MS);
+    // with a dead connection object there is nothing an ICE restart from the host could revive: ask right away
+    this.resumeTimer = setTimeout(again, this.link && this.link.alive ? RESUME_FIRST_MS : RESUME_DEAD_MS);
   }
 
   protected nudgeReconnect(): void {

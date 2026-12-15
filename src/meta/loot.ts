@@ -210,6 +210,15 @@ function pickBase(rng: Rng, kind: ItemKind, classId: ClassId, ilvl: number): Ite
   return rng.weighted(eligible, (b) => TIER_WEIGHTS[eligible.indexOf(b)] ?? 1) ?? (eligible[0] as ItemBaseDef);
 }
 
+/** Random equipment slot (weighted); only slots for which the class has at least one base are considered. */
+function pickKind(rng: Rng, classId: ClassId): ItemKind {
+  const present = new Set<ItemKind>();
+  for (const b of DB.itemBases.all()) if (b.kind !== 'artifact' && baseUsableBy(b, classId)) present.add(b.kind);
+  const picked = rng.weighted(KIND_WEIGHTS, (k) => (present.has(k[0]) ? k[1] : 0));
+  if (!picked) throw new Error(`[loot] no item base for class "${classId}"`);
+  return picked[0];
+}
+
 export interface UniqueFilter {
   classId: ClassId;
   kind?: ItemKind;
@@ -290,8 +299,7 @@ export function generateItem(rng: Rng, opts: GenerateOptions): ItemInstance {
   let base: ItemBaseDef;
   if (opts.base) base = DB.itemBases.get(opts.base);
   else {
-    const kind = opts.kind ?? (rng.weighted(KIND_WEIGHTS, (k) => k[1]) as readonly [ItemKind, number])[0];
-    base = pickBase(rng, kind, opts.classId, ilvl);
+    base = pickBase(rng, opts.kind ?? pickKind(rng, opts.classId), opts.classId, ilvl);
   }
   const range = AFFIX_COUNT[rarity];
   const count = rng.int(range[0], range[1]);

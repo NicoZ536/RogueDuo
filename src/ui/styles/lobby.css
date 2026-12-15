@@ -153,8 +153,17 @@
   display: none;
 }
 
+.rd-lobby__extras {
+  flex-wrap: nowrap;
+}
+.rd-lobby__extras > .rd-btn {
+  flex: 0 1 auto;
+}
 @media (max-height: 384px) {
   .rd-lobby__side.has-pending .rd-lobby__ttl {
+    display: none;
+  }
+  .rd-lobby__log li:nth-last-child(n + 3) {
     display: none;
   }
 }
@@ -509,8 +518,7 @@
   line-height: 1.3;
 }
 .rd-root .rd-link__test {
-  white-space: normal;
-  padding: 0 var(--rd-s2);
+  padding: 4px var(--rd-s2);
   line-height: 1.15;
   letter-spacing: 0.06em;
 }
@@ -556,8 +564,8 @@
   .rd-pcard__role {
     display: none;
   }
-  .rd-room__actions .rd-btn {
-    padding: 0 var(--rd-s3);
+  .rd-root .rd-room__actions .rd-btn {
+    padding: 4px var(--rd-s3);
     font-size: var(--rd-fs-sm);
   }
 }

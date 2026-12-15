@@ -1,2 +1,5 @@
 /** Content area: class defs, abilities and talent trees per class. Import this area's modules here. */
-export {};
+import './vernichter';
+import './vernichter_mods';
+import './arkanistin';
+import './arkanistin_mods';

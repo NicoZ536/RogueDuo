@@ -1,0 +1,186 @@
+/**
+ * Vernichter — Modifikationsbaum ('vernichter_mods'). Every node changes simulation behaviour through
+ * params / flags (scripts: src/sim/scripts/vernichter.ts).
+ */
+import { DB } from '../../registry';
+import type { TalentTreeDef } from '../../types';
+
+const TREE: TalentTreeDef = {
+  id: 'vernichter_mods',
+  name: 'Kampftechniken',
+  desc: 'Verändere die Wirkungsweise deiner Angriffe: neue Formen, zusätzliche Effekte und Verfeinerungen.',
+  kind: 'mods',
+  classId: 'vernichter',
+  pool: 'class',
+  color: '#c8384a',
+  nodes: [
+    // ── Zerschmetterer: two exclusive forms ──────────────────────────────────
+    {
+      id: 'vnm_zs_sprung',
+      name: 'Sprungschlag',
+      desc: 'Zerschmetterer wird zum Sprungangriff: Du springst bis zu 7 m weit auf dein Ziel und schlägst bei der Landung ein.',
+      icon: 'leap:physical',
+      kind: 'branch',
+      maxRank: 1,
+      pos: { x: 0, y: 0 },
+      exclusiveGroup: 'vn_zerschmetterer_form',
+      previewAbility: 'vn_zerschmetterer',
+      atRank1: {
+        abilityMods: [
+          { ability: 'vn_zerschmetterer', flag: 'leap' },
+          { ability: 'vn_zerschmetterer', flag: 'tag:movement' },
+          { ability: 'vn_zerschmetterer', param: 'range', op: 'add', value: 4 },
+        ],
+      },
+    },
+    {
+      id: 'vnm_zs_nachbeben',
+      name: 'Nachbeben',
+      desc: 'Zerschmetterer löst nach 0,6 s ein Nachbeben am Einschlagsort aus, das die Hälfte des Schadens erneut verursacht.',
+      icon: 'quake:physical',
+      kind: 'branch',
+      maxRank: 1,
+      pos: { x: 2, y: 0 },
+      exclusiveGroup: 'vn_zerschmetterer_form',
+      previewAbility: 'vn_zerschmetterer',
+      atRank1: { abilityMods: [{ ability: 'vn_zerschmetterer', flag: 'aftershock' }] },
+    },
+    {
+      id: 'vnm_zs_krater',
+      name: 'Kraterschlag',
+      desc: 'Der Radius von Zerschmetterer ist um {v} % größer.',
+      descValues: { v: [12, 24, 36] },
+      icon: 'smash:physical',
+      kind: 'mod',
+      maxRank: 3,
+      pos: { x: 0, y: 1 },
+      previewAbility: 'vn_zerschmetterer',
+      perRank: { abilityMods: [{ ability: 'vn_zerschmetterer', param: 'radius', op: 'inc', value: 0.12 }] },
+    },
+    {
+      id: 'vnm_zs_blutung',
+      name: 'Splitternde Wucht',
+      desc: 'Zerschmetterer verursacht bei allen getroffenen Gegnern {v} Stapel Blutung.',
+      descValues: { v: [1, 2] },
+      icon: 'blood:blood',
+      kind: 'mod',
+      maxRank: 2,
+      pos: { x: 2, y: 1 },
+      previewAbility: 'vn_zerschmetterer',
+      atRank1: { abilityMods: [{ ability: 'vn_zerschmetterer', param: 'st_bleed', op: 'add', value: 1 }] },
+      perRank: { abilityMods: [{ ability: 'vn_zerschmetterer', param: 'st_bleed_stacks', op: 'add', value: 1 }] },
+    },
+    // ── Wirbelsturm ──────────────────────────────────────────────────────────
+    {
+      id: 'vnm_wirbel_sog',
+      name: 'Sog',
+      desc: 'Wirbelsturm zieht Gegner in der Nähe zu dir heran.',
+      icon: 'tornado:physical',
+      kind: 'mod',
+      maxRank: 1,
+      pos: { x: 4, y: 0 },
+      previewAbility: 'vn_wirbelsturm',
+      atRank1: { abilityMods: [{ ability: 'vn_wirbelsturm', flag: 'pull' }] },
+    },
+    {
+      id: 'vnm_wirbel_dauer',
+      name: 'Ausdauernder Wirbel',
+      desc: 'Wirbelsturm dauert {v} s länger.',
+      descValues: { v: [0.6, 1.2] },
+      icon: 'spin:physical',
+      kind: 'mod',
+      maxRank: 2,
+      pos: { x: 4, y: 1 },
+      previewAbility: 'vn_wirbelsturm',
+      perRank: { abilityMods: [{ ability: 'vn_wirbelsturm', param: 'channel', op: 'add', value: 0.6 }] },
+    },
+    {
+      id: 'vnm_wirbel_glut',
+      name: 'Glutwirbel',
+      desc: 'Wirbelsturm verursacht Feuerschaden, zählt als Feuerfähigkeit und setzt Gegner mit 40 % Wahrscheinlichkeit in Brand.',
+      icon: 'tornado:fire',
+      kind: 'mod',
+      maxRank: 1,
+      pos: { x: 5, y: 0 },
+      previewAbility: 'vn_wirbelsturm',
+      atRank1: {
+        abilityMods: [
+          { ability: 'vn_wirbelsturm', flag: 'dtype:fire' },
+          { ability: 'vn_wirbelsturm', flag: 'tag:fire' },
+          { ability: 'vn_wirbelsturm', param: 'st_burn', op: 'add', value: 0.4 },
+        ],
+      },
+    },
+    // ── Kriegsschrei / Ansturm ───────────────────────────────────────────────
+    {
+      id: 'vnm_schrei_furcht',
+      name: 'Schreckensschrei',
+      desc: 'Kriegsschrei versetzt Gegner im Umkreis 1,5 s lang in Furcht.',
+      icon: 'roar:shadow',
+      kind: 'mod',
+      maxRank: 1,
+      pos: { x: 0, y: 2 },
+      previewAbility: 'vn_kriegsschrei',
+      atRank1: { abilityMods: [{ ability: 'vn_kriegsschrei', flag: 'fear' }] },
+    },
+    {
+      id: 'vnm_dash_schaden',
+      name: 'Rammbock',
+      desc: 'Ansturm fügt allen Gegnern auf dem Weg 80 % Angriffskraft als Schaden zu und stößt sie zurück.',
+      icon: 'dash:physical',
+      kind: 'mod',
+      maxRank: 1,
+      pos: { x: 2, y: 2 },
+      previewAbility: 'vn_dash',
+      atRank1: {
+        abilityMods: [
+          { ability: 'vn_dash', flag: 'dash_damage' },
+          { ability: 'vn_dash', param: 'knockback', op: 'add', value: 3 },
+        ],
+      },
+    },
+    {
+      id: 'vnm_dash_ladung',
+      name: 'Rastlos',
+      desc: 'Ansturm erhält eine zusätzliche Aufladung.',
+      icon: 'footsteps',
+      kind: 'mod',
+      maxRank: 1,
+      pos: { x: 3, y: 2 },
+      previewAbility: 'vn_dash',
+      atRank1: { abilityMods: [{ ability: 'slot:dash', param: 'charges', op: 'add', value: 1 }] },
+    },
+    // ── general ──────────────────────────────────────────────────────────────
+    {
+      id: 'vnm_basic_wucht',
+      name: 'Wuchtige Hiebe',
+      desc: 'Grundangriffe verursachen {v} % mehr Schaden.',
+      descValues: { v: [6, 12, 18] },
+      icon: 'sword:physical',
+      kind: 'mod',
+      maxRank: 3,
+      pos: { x: 4, y: 2 },
+      perRank: {
+        abilityMods: [
+          { ability: 'slot:basic', param: 'coeff', op: 'inc', value: 0.06 },
+          { ability: 'slot:basic', param: 'coeff2', op: 'inc', value: 0.06 },
+          { ability: 'slot:basic', param: 'coeff3', op: 'inc', value: 0.06 },
+        ],
+      },
+    },
+    {
+      id: 'vnm_melee_tempo',
+      name: 'Kampfrhythmus',
+      desc: 'Alle Nahkampffähigkeiten haben eine um {v} % kürzere Abklingzeit.',
+      descValues: { v: [3, 6, 9, 12, 15] },
+      icon: 'time',
+      kind: 'mastery',
+      maxRank: 5,
+      pos: { x: 5, y: 2 },
+      requiredPoints: 5,
+      perRank: { abilityMods: [{ ability: 'tag:melee', param: 'cooldown', op: 'inc', value: -0.03 }] },
+    },
+  ],
+};
+
+DB.talentTrees.add(TREE);

@@ -61,5 +61,13 @@ export function auditLayout() {
     if (r.width === 0) continue;
     if (r.left < -1 || r.right > vw + 1 || r.top < -1 || r.bottom > vh + 1) issues.push({ kind: 'offscreen', text: (el.textContent || '').trim().slice(0, 40), rect: [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)] });
   }
+  // labels must not spill out of their control (in scroll areas too)
+  for (const el of document.querySelectorAll('.rd-btn, .rd-tab, .rd-seg__opt, .rd-classtile, .rd-classes__name, .rd-link__line, .rd-pcard__name, .rd-topbar')) {
+    if (el.closest('[hidden], .is-leaving, .is-covered')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0) continue;
+    const ellipsis = getComputedStyle(el).textOverflow === 'ellipsis';
+    if (!ellipsis && el.scrollWidth > el.clientWidth + 1) issues.push({ kind: 'clipped-label', text: (el.textContent || '').trim().slice(0, 40), need: el.scrollWidth, have: el.clientWidth });
+  }
   return issues;
 }

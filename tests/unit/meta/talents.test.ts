@@ -104,12 +104,228 @@ describe('canAllocate', () => {
 });
 
 describe('refund', () => {
-  it('only refunds when no dependent talent breaks (requires, requiredPoints)', () => {
+  it('only refunds when no dependent talent breaks (requires)', () => {
     const p = makeProfile(12);
     alloc(p, 't_root', 3);
     alloc(p, 't_mid', 2);
     alloc(p, 't_skill');
-    // t_mid is required by t_skill
-    expect(err(canRefund(p, TREE, 't_mid'))).toBe('Für ein Refund wäre … ');
+    must(refund(p, TREE, 't_mid')); // 2 -> 1 keeps t_skill valid
+    expect(err(canRefund(p, TREE, 't_mid'))).toBe('„Talent t_skill“ baut auf diesem Talent auf.');
+    expect(nodeRank(p, TREE, 't_mid')).toBe(1);
+    must(refund(p, TREE, 't_skill'));
+    must(refund(p, TREE, 't_mid'));
+    expect(p.characters.vernichter!.talents).toEqual({ t_root: 3 }); // rank 0 entries are removed
+    expect(err(refund(p, TREE, 't_mid'))).toBe('In diesem Talent ist kein Punkt vergeben.');
+  });
+
+  it('respects requiredPoints of deeper talents', () => {
+    const p = makeProfile(12);
+    alloc(p, 't_root', 2);
+    alloc(p, 't_mid', 1);
+    expect(err(canRefund(p, TREE, 't_root'))).toBe('„Talent t_mid“ baut auf diesem Talent auf.');
+    alloc(p, 't_root', 1);
+    alloc(p, 't_mid', 1);
+    alloc(p, 't_ult'); // needs 5 points
+    expect(err(canRefund(p, TREE, 't_mid'))).toBe('„Talent t_ult“ baut auf diesem Talent auf.');
+    must(refund(p, TREE, 't_ult'));
+    must(refund(p, TREE, 't_mid'));
+  });
+
+  it('never refunds permanent unlocks', () => {
+    const p = makeProfile(1);
+    p.soulRank = 5;
+    alloc(p, 'p_a', 1, 'permanent');
+    expect(err(canRefund(p, 'permanent', 'p_a'))).toBe('Permanente Freischaltungen können nicht zurückgenommen werden.');
+    expect(err(respecTree(p, 'permanent'))).toBe('Permanente Freischaltungen können nicht zurückgesetzt werden.');
+  });
+});
+
+describe('abilities from talents', () => {
+  it('unlocks skills and the ultimate through talents and repairs the loadout on refund', () => {
+    const p = makeProfile(12);
+    const ch = p.characters.vernichter!;
+    expect(ch.skills).toEqual(['vn_a', 'vn_b', 'vn_c']);
+    expect(ch.ultimate).toBeNull();
+    expect(availableSkills(p, 'vernichter').map((a) => a.id).sort()).toEqual(['vn_a', 'vn_b', 'vn_c', 'vn_e']); // vn_e by level 8
+    expect(err(setSkill(p, 'vernichter', 0, 'vn_d'))).toBe('Diese Fähigkeit ist noch nicht freigeschaltet.');
+    alloc(p, 't_root', 3);
+    alloc(p, 't_mid', 2);
+    alloc(p, 't_skill');
+    must(setSkill(p, 'vernichter', 0, 'vn_d'));
+    expect(ch.skills).toEqual(['vn_d', 'vn_b', 'vn_c']);
+    must(setSkill(p, 'vernichter', 2, 'vn_d')); // already slotted: swaps
+    expect(ch.skills).toEqual(['vn_c', 'vn_b', 'vn_d']);
+    alloc(p, 't_ult');
+    expect(ch.ultimate).toBe('vn_ult'); // auto-slotted when the slot was empty
+    expect(availableUltimates(p, 'vernichter').map((a) => a.id)).toEqual(['vn_ult']);
+    must(refund(p, TREE, 't_ult'));
+    expect(ch.ultimate).toBeNull();
+    expect(err(setUltimate(p, 'vernichter', 'vn_ult'))).toBe('Diese Ultimate ist noch nicht freigeschaltet.');
+    must(refund(p, TREE, 't_skill'));
+    expect(ch.skills).toEqual(['vn_c', 'vn_b', 'vn_a']); // vn_d replaced by a free starter skill
+  });
+
+  it('gates soul acts behind their co-op talent', () => {
+    const p = makeProfile(1);
+    expect(p.characters.vernichter!.soulAct).toBe('sa_default');
+    expect(err(setSoulAct(p, 'vernichter', 'sa_locked'))).toContain('Koop-Baum');
+    p.campaign.pact.level = 2;
+    alloc(p, 'co_a', 1, 'coop');
+    must(setSoulAct(p, 'vernichter', 'sa_locked'));
+    expect(p.characters.vernichter!.soulAct).toBe('sa_locked');
+  });
+});
+
+describe('respec', () => {
+  it('first reset per tree is free, later resets cost 25 gold per spent point', () => {
+    const p = makeProfile(12, 1000);
+    alloc(p, 't_root', 3);
+    alloc(p, 't_mid', 2);
+    alloc(p, 't_cost2'); // costs 2 points -> 7 spent
+    alloc(p, 's_a', 2, 'vn_berserker');
+    expect(respecCost(p, TREE)).toEqual({ points: 7, gold: 0, free: true });
+    const first = respecTree(p, TREE);
+    expect(first).toEqual({ ok: true, refunded: 7, gold: 0 });
+    expect(p.gold).toBe(1000);
+    expect(p.characters.vernichter!.talents).toEqual({ s_a: 2 }); // other trees untouched
+    expect(p.respecs).toEqual({ [TREE]: 1 });
+    expect(err(respecTree(p, TREE))).toBe('In diesem Baum sind keine Punkte vergeben.');
+
+    alloc(p, 't_root', 3);
+    alloc(p, 't_cost2');
+    expect(respecCost(p, TREE)).toEqual({ points: 5, gold: 125, free: false });
+    expect(respecTree(p, TREE)).toEqual({ ok: true, refunded: 5, gold: 125 });
+    expect(p.gold).toBe(875);
+    // the spec tree still has its own free reset
+    expect(respecCost(p, 'vn_berserker')).toEqual({ points: 2, gold: 0, free: true });
+
+    alloc(p, 't_root', 3);
+    p.gold = 10;
+    expect(err(respecTree(p, TREE))).toBe('Nicht genug Gold (benötigt: 75).');
+    expect(nodeRank(p, TREE, 't_root')).toBe(3);
+    // scroll-style free respec does not use up or need the free reset
+    expect(respecTree(p, TREE, { free: true })).toEqual({ ok: true, refunded: 3, gold: 0 });
+    expect(p.respecs![TREE]).toBe(2);
+  });
+
+  it('resets the co-op tree and bumps the pact revision', () => {
+    const p = makeProfile(1);
+    p.campaign.pact.level = 5;
+    alloc(p, 'co_a', 3, 'coop');
+    alloc(p, 'co_b', 1, 'coop');
+    const rev = p.campaign.pact.rev as number;
+    must(respecTree(p, 'coop'));
+    expect(p.campaign.pact.talents).toEqual({});
+    expect(p.campaign.pact.rev).toBe(rev + 1);
+  });
+});
+
+describe('validateTalents', () => {
+  it('drops ranks of nodes that no longer exist and clamps ranks above the maximum', () => {
+    const p = makeProfile(12);
+    alloc(p, 't_root', 2);
+    const ch = p.characters.vernichter!;
+    ch.talents.removed_node = 2;
+    ch.talents.t_root = 9;
+    ch.builds.push({ name: 'Alt', talents: { removed_node: 1, t_root: 1 }, skills: ['vn_a', 'vn_b', 'vn_c'], ultimate: null });
+    p.characterTalents.old_char_node = 1;
+    p.campaign.pact.talents.old_coop_node = 3;
+    const rev = p.campaign.pact.rev ?? 0;
+    const report = validateTalents(p);
+    expect(report.changed).toBe(true);
+    expect(report.removed).toEqual(
+      expect.arrayContaining([
+        { store: 'class', classId: 'vernichter', nodeId: 'removed_node', ranks: 2 },
+        { store: 'class', classId: 'vernichter', nodeId: 't_root', ranks: 6 },
+        { store: 'character', classId: undefined, nodeId: 'old_char_node', ranks: 1 },
+        { store: 'coop', classId: undefined, nodeId: 'old_coop_node', ranks: 3 },
+      ]),
+    );
+    expect(ch.talents).toEqual({ t_root: 3 });
+    expect(ch.builds[0]!.talents).toEqual({ t_root: 1 });
+    expect(p.characterTalents).toEqual({});
+    expect(p.campaign.pact.talents).toEqual({});
+    expect(p.campaign.pact.rev).toBe(rev + 1);
+    expect(validateTalents(p).changed).toBe(false);
+  });
+
+  it('clears trees whose allocation became inconsistent or unaffordable, but leaves unknown classes alone', () => {
+    const p = makeProfile(12);
+    const ch = p.characters.vernichter!;
+    ch.talents = { t_skill: 1, s_a: 2 }; // t_skill without its prerequisite
+    let report = validateTalents(p);
+    expect(report.resetTrees).toEqual(['vernichter_class']);
+    expect(ch.talents).toEqual({ s_a: 2 });
+
+    ch.level = 2; // 1 point, 2 spent
+    report = validateTalents(p);
+    expect(report.resetTrees).toEqual(['vn_berserker']);
+    expect(ch.talents).toEqual({});
+
+    // a class whose trees are not registered (content missing) keeps its ranks
+    p.characters.arkanistin = { ...JSON.parse(JSON.stringify(ch)), classId: 'arkanistin', talents: { arf_meteor: 3 } };
+    expect(validateTalents(p).changed).toBe(false);
+    expect(p.characters.arkanistin!.talents).toEqual({ arf_meteor: 3 });
+  });
+});
+
+describe('saved builds', () => {
+  it('stores, overwrites and deletes builds within the slot limit', () => {
+    const p = makeProfile(12);
+    alloc(p, 't_root', 2);
+    expect(buildSlots(p)).toBe(2);
+    expect(storeBuild(p, 'vernichter', '  Wirbelwind  ')).toEqual({ ok: true, index: 0 });
+    expect(storeBuild(p, 'vernichter', '')).toEqual({ ok: true, index: 1 });
+    const ch = p.characters.vernichter!;
+    expect(ch.builds.map((b) => b.name)).toEqual(['Wirbelwind', 'Build 2']);
+    expect(err(storeBuild(p, 'vernichter', 'Drei'))).toBe('Alle 2 Build-Plätze sind belegt.');
+    must(storeBuild(p, 'vernichter', 'Neu', 0));
+    expect(ch.builds[0]!.name).toBe('Neu');
+    p.campaign.hubLevels.training = 2; // 'training.builds.3'
+    expect(buildSlots(p)).toBe(3);
+    must(storeBuild(p, 'vernichter', 'Drei'));
+    must(deleteBuild(p, 'vernichter', 1));
+    expect(ch.builds.map((b) => b.name)).toEqual(['Neu', 'Drei']);
+    expect(err(deleteBuild(p, 'vernichter', 5))).toBe('Diesen Build gibt es nicht.');
+    // a stored build is a copy
+    ch.talents.t_root = 3;
+    expect(ch.builds[0]!.talents.t_root).toBe(2);
+  });
+
+  it('applies a build: charges 25 gold per removed point, ignores unknown nodes, refuses invalid builds', () => {
+    const p = makeProfile(12, 1000);
+    const ch = p.characters.vernichter!;
+    alloc(p, 't_root', 3);
+    alloc(p, 't_mid', 2);
+    alloc(p, 't_skill');
+    alloc(p, 't_ult');
+    must(setSkill(p, 'vernichter', 1, 'vn_d'));
+    must(storeBuild(p, 'vernichter', 'Voll'));
+    must(respecTree(p, TREE)); // free first reset
+    expect(ch.ultimate).toBeNull();
+    alloc(p, 's_a', 4, 'vn_berserker');
+    must(storeBuild(p, 'vernichter', 'Spec'));
+
+    // Spec -> Voll: 4 points in s_a have to be taken back
+    expect(applyBuildCost(p, 'vernichter', 0)).toBe(100);
+    expect(applyBuild(p, 'vernichter', 0)).toEqual({ ok: true, gold: 100 });
+    expect(p.gold).toBe(900);
+    expect(ch.talents).toEqual({ t_root: 3, t_mid: 2, t_skill: 1, t_ult: 1 });
+    expect(ch.skills).toEqual(['vn_a', 'vn_d', 'vn_c']);
+    expect(ch.ultimate).toBe('vn_ult');
+    // applying the active build again is free
+    expect(applyBuild(p, 'vernichter', 0)).toEqual({ ok: true, gold: 0 });
+
+    ch.builds[1]!.talents.removed_node = 3; // unknown nodes are ignored
+    expect(applyBuild(p, 'vernichter', 1)).toEqual({ ok: true, gold: 175 });
+    expect(ch.talents).toEqual({ s_a: 4 });
+    expect(ch.skills).toEqual(['vn_a', 'vn_b', 'vn_c']); // vn_d is no longer available
+
+    ch.builds[0]!.talents = { t_skill: 1 }; // inconsistent
+    expect(err(applyBuild(p, 'vernichter', 0))).toBe('Dieser Build passt nicht mehr zu den aktuellen Talentbäumen.');
+    ch.builds[0]!.talents = { t_root: 3, s_a: 5 };
+    ch.level = 5;
+    expect(err(applyBuild(p, 'vernichter', 0))).toBe('Dieser Build benötigt 8 Talentpunkte, verfügbar sind 4.');
+    expect(DB.talentTrees.has(TREE)).toBe(true);
   });
 });

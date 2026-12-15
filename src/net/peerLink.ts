@@ -176,8 +176,10 @@ export class PeerLink implements LinkLike {
 
   get alive(): boolean {
     if (this.closed) return false;
-    const s = this.pc.connectionState;
-    return s !== 'closed' && this.r.readyState !== 'closed' && this.r.readyState !== 'closing';
+    if (this.pc.connectionState === 'closed') return false;
+    // once the remote side closed the association, the channels are gone for good (ICE restart cannot help)
+    for (const ch of [this.r, this.u]) if (ch.readyState === 'closed' || ch.readyState === 'closing') return false;
+    return true;
   }
 
   get connectionState(): string {

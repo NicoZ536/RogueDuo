@@ -33,7 +33,7 @@ export class MainScreen extends Screen {
 
     const menu = h(
       'nav.rd-main__menu',
-      button({ label: 'Allein aufbrechen', sub: 'Solo-Expedition – der Seelenfunke begleitet dich', icon: 'user:gold', variant: 'primary', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('class_select', { mode: 'solo' }) }),
+      button({ label: 'Allein aufbrechen', sub: 'Solo-Expedition – der Seelenfunke begleitet dich', icon: 'user', variant: 'primary', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('class_select', { mode: 'solo' }) }),
       button({ label: 'Lobby erstellen', sub: 'Lade deinen Partner per QR-Code oder Code ein', icon: 'qr:gold', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_host') }),
       button({ label: 'Lobby beitreten', sub: 'Scanne den Code deines Partners', icon: 'camera:soul', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_join') }),
       h(

@@ -313,7 +313,7 @@ export function blink(o?: PrimOpts): AbilityScript {
   };
 }
 
-function slamBlast(w: World, d: Delayed): void {
+export function slamBlast(w: World, d: Delayed): void {
   // re-centre the blast on the caster's real landing position
   const src = w.getAlive(d.srcId);
   if (src) {

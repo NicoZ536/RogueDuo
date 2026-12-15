@@ -420,6 +420,8 @@
 .rd-classes__name {
   position: relative;
   z-index: 1;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-family: var(--rd-font-display);
   font-weight: 700;
   font-size: var(--rd-fs-xl);
@@ -645,8 +647,27 @@
     grid-template-columns: minmax(0, 0.8fr) minmax(290px, 1.2fr);
   }
   .rd-classes {
-    grid-template-columns: 132px minmax(120px, 0.7fr) minmax(280px, 1.5fr);
+    grid-template-columns: 144px minmax(130px, 0.7fr) minmax(280px, 1.5fr);
     gap: var(--rd-s2);
+  }
+  .rd-root .rd-classtile {
+    gap: 6px;
+    padding: 4px 6px;
+  }
+  .rd-classtile > svg {
+    width: 28px;
+    height: 28px;
+  }
+  .rd-classtile__name {
+    font-size: var(--rd-fs-xs);
+    letter-spacing: 0.02em;
+  }
+  .rd-classes__name {
+    font-size: var(--rd-fs-md);
+    letter-spacing: 0.06em;
+  }
+  .rd-classes__title {
+    font-size: var(--rd-fs-xs);
   }
   .rd-settings {
     grid-template-columns: 150px minmax(0, 1fr);

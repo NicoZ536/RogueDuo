@@ -82,7 +82,7 @@ export class ClassBrowser {
         'button.rd-classtile',
         { type: 'button', style: { '--rd-accent': def.color }, data: { class: def.id } },
         icon(classIcon(def), 34, { frame: 'round' }),
-        h('span.rd-classtile__text', h('span.rd-classtile__name', def.name), h('span.rd-classtile__role', level ? `Stufe ${fmtInt(level)}` : def.role)),
+        h('span.rd-classtile__text', h('span.rd-classtile__name', def.name), h('span.rd-classtile__role', level ? `Stufe ${fmtInt(level)}` : (def.role.split(' · ')[0] ?? def.role))),
       );
       tile.addEventListener('click', () => this.select(def.id));
       this.tiles.set(def.id, tile);
