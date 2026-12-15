@@ -1,0 +1,348 @@
+/**
+ * Host side of a session: owns the lobby ticket, answers join requests with WebRTC offers, validates the
+ * 'hello' of the partner and drives the reconnect ladder:
+ *
+ *   loss detected ─► ICE restart on the existing connection (offer through signaling)
+ *                └─► after 5 s (then every 12 s, or immediately when the client asks with its resume token):
+ *                    brand-new RTCPeerConnection, hello{resume} → welcome → 'connected' {resumed:true}
+ *                └─► reconnect window elapsed: 'disconnected' {final:true}, the lobby is open again
+ */
+import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
+import { LOBBY_ERROR_TEXT } from './api';
+import { NET_PROTO, SessionBase, type SessionDeps } from './session';
+import { makePeer, peerBase, peerGen, type SignalMeta, type SignalingEx } from './signaling/types';
+import { buildJoinUrl, formatCode } from './ticket';
+import { randomId } from './util/bytes';
+
+const ICE_RESTART_GRACE_MS = 5000;
+const FRESH_LINK_INTERVAL_MS = 12000;
+const MIN_OFFER_SPACING_MS = 4000;
+
+export class HostSession extends SessionBase {
+  readonly role = 'host' as const;
+
+  /** Signaling id (without generation) of the partner or of the peer currently in the handshake. */
+  private partnerPeer = '';
+  private pendingPeer: { peer: string; name: string } | null = null;
+  private pendingName = '';
+  private sessionId = '';
+  private resumeToken = '';
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempt = 0;
+  private lastOfferAt = 0;
+  private offerBusy = false;
+  private skipRestart = false;
+  private lastOfferWasRestart = false;
+
+  constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
+    super(cfg, deps, 'host', signalingKind, name);
+  }
+
+  /** Called by the factory once signaling is open. */
+  openLobby(signaling: SignalingEx, ticket: LobbyTicket, baseUrl: string): void {
+    this.attachSignaling(signaling);
+    this.state.ticket = ticket;
+    this.state.joinUrl = buildJoinUrl(baseUrl, ticket);
+    this.state.link = 'signaling';
+    this.log(`Lobby erstellt – Code ${formatCode(ticket.code)} (gültig ${Math.round(this.cfg.lobbyTtl / 60)} min).`);
+    this.log(`Signalisierung: ${signaling.describe()}.`);
+    this.emitState();
+  }
+
+  confirmJoin(accept: boolean): void {
+    const pending = this.pendingPeer;
+    if (!pending || this.phase === 'closed') return;
+    this.pendingPeer = null;
+    this.state.pendingJoin = null;
+    if (!accept) {
+      this.log(`Beitritt von „${pending.name}“ abgelehnt.`);
+      this.signaling?.send({ s: 'reject', peer: pending.peer, reason: 'rejected' });
+      this.emitState();
+      return;
+    }
+    this.log(`Beitritt von „${pending.name}“ bestätigt.`);
+    this.emitState();
+    void this.beginHandshake(peerBase(pending.peer), pending.name);
+  }
+
+  protected signalPeer(): string {
+    return makePeer(this.partnerPeer, this.linkGen);
+  }
+
+  protected sendSignalBye(): void {
+    if (this.partnerPeer) this.signaling?.send({ s: 'bye', peer: this.signalPeer() });
+    if (this.pendingPeer) this.signaling?.send({ s: 'reject', peer: this.pendingPeer.peer, reason: 'closed_by_host' });
+  }
+
+  private reject(peer: string, reason: LobbyError, who: string): void {
+    this.log(`Beitrittsanfrage${who ? ` von „${who}“` : ''} abgewiesen: ${LOBBY_ERROR_TEXT[reason]}`);
+    this.signaling?.send({ s: 'reject', peer, reason });
+    this.emitState();
+  }
+
+  protected onSignal(msg: SignalMsg, meta: SignalMeta): void {
+    const base = peerBase(msg.peer);
+    switch (msg.s) {
+      case 'join':
+        this.onJoin(msg, base, meta);
+        return;
+      case 'answer':
+        if (base !== this.partnerPeer || peerGen(msg.peer) !== this.linkGen || !this.link) return;
+        this.link.acceptAnswer(msg.sdp).catch((err: unknown) => {
+          this.log(`Antwort des Partners konnte nicht übernommen werden: ${err instanceof Error ? err.message : String(err)}`);
+          this.emitState();
+        });
+        return;
+      case 'ice':
+        if (base !== this.partnerPeer || peerGen(msg.peer) !== this.linkGen || !this.link) return;
+        this.link.addIce(msg.cand);
+        return;
+      case 'bye':
+        if (this.pendingPeer && peerBase(this.pendingPeer.peer) === base) {
+          this.pendingPeer = null;
+          this.state.pendingJoin = null;
+          this.emitState();
+          return;
+        }
+        if (base !== this.partnerPeer) return;
+        if (this.phase === 'up' || this.phase === 'down') {
+          this.log('Der Partner hat die Sitzung verlassen.');
+          this.endSession('unknown', 'bye', 'bye');
+        } else if (this.phase === 'handshake') {
+          this.handshakeFailed('rejected', 'Der Partner hat den Beitritt abgebrochen.');
+        }
+        return;
+      default:
+        return; // offers / rejects are host → client only
+    }
+  }
+
+  private onJoin(msg: Extract<SignalMsg, { s: 'join' }>, base: string, meta: SignalMeta): void {
+    // resume request of the known partner
+    if (msg.resume && this.resumeToken && msg.resume === this.resumeToken && base === this.partnerPeer && (this.phase === 'up' || this.phase === 'down')) {
+      // generation 0 = the client has no usable connection any more → an ICE restart cannot help
+      const clientHasLink = peerGen(msg.peer) === this.linkGen;
+      if (this.phase === 'up') {
+        // the client lost us before our own timeout fired
+        this.skipRestart = !clientHasLink;
+        this.linkLost('Partner meldet Verbindungsverlust');
+        return;
+      }
+      if (!clientHasLink && this.lastOfferWasRestart) {
+        this.reconnectAttempt = Math.max(1, this.reconnectAttempt);
+        void this.reconnectStep();
+        return;
+      }
+      if (Date.now() - this.lastOfferAt >= MIN_OFFER_SPACING_MS) void this.reconnectStep();
+      return;
+    }
+    if (this.phase === 'up') return this.reject(msg.peer, 'lobby_full', msg.name);
+    if (this.phase === 'handshake') {
+      if (base === this.partnerPeer) return; // repeated join while the offer is on its way
+      return this.reject(msg.peer, 'lobby_full', msg.name);
+    }
+    if (this.pendingPeer) {
+      if (peerBase(this.pendingPeer.peer) === base) return;
+      return this.reject(msg.peer, 'lobby_full', msg.name);
+    }
+    const ticket = this.state.ticket;
+    if (this.phase !== 'down' && ticket?.expires && Date.now() > ticket.expires) return this.reject(msg.peer, 'expired', msg.name);
+    if (msg.build !== this.deps.build) return this.reject(msg.peer, 'version_mismatch', msg.name);
+    if (!meta.verified) {
+      // typed code without the secret: the host has to confirm who is joining
+      this.pendingPeer = { peer: msg.peer, name: msg.name };
+      this.state.pendingJoin = { name: msg.name };
+      this.log(`„${msg.name}“ möchte per Code beitreten – Bestätigung erforderlich.`);
+      this.emitState();
+      return;
+    }
+    this.log(`Beitrittsanfrage von „${msg.name}“.`);
+    void this.beginHandshake(base, msg.name);
+  }
+
+  private async beginHandshake(base: string, name: string): Promise<void> {
+    if (this.phase === 'closed') return;
+    if (this.phase === 'down') {
+      // somebody new takes the place of the partner we were waiting for
+      this.releasePartner('replaced', true);
+    }
+    if (this.phase !== 'lobby') return;
+    this.phase = 'handshake';
+    this.partnerPeer = base;
+    this.pendingName = name;
+    this.state.link = 'connecting';
+    this.state.error = null;
+    this.state.errorDetail = undefined;
+    this.emitState();
+    await this.sendOffer(false);
+    this.startIceTimer(() => this.handshakeFailed('ice_failed', 'Zeitüberschreitung beim Verbindungsaufbau'));
+  }
+
+  /** Create an offer (fresh link or ICE restart on the current one) and send it through signaling. */
+  private async sendOffer(iceRestart: boolean): Promise<void> {
+    if (this.offerBusy || !this.signaling) return;
+    this.offerBusy = true;
+    try {
+      const link = iceRestart && this.link ? this.link : this.newLink(this.linkGen + 1);
+      const gen = this.linkGen;
+      const sdp = await link.createOffer(iceRestart);
+      if (this.link !== link || this.linkGen !== gen || this.phase === 'closed') return;
+      this.lastOfferAt = Date.now();
+      this.lastOfferWasRestart = iceRestart;
+      this.signaling?.send({ s: 'offer', peer: makePeer(this.partnerPeer, gen), sdp });
+    } catch (err) {
+      this.log(`WebRTC-Angebot konnte nicht erstellt werden: ${err instanceof Error ? err.message : String(err)}`);
+      this.emitState();
+      if (this.phase === 'handshake') this.handshakeFailed('ice_failed', 'WebRTC-Angebot fehlgeschlagen');
+    } finally {
+      this.offerBusy = false;
+    }
+  }
+
+  protected onLinkOpen(): void {
+    // the client speaks first
+    this.startHelloTimer(() => {
+      if (this.phase === 'handshake') this.handshakeFailed('timeout', 'Der Partner hat sich nach dem Verbindungsaufbau nicht gemeldet.');
+    });
+  }
+
+  protected onControl(msg: NetMessage): void {
+    if (msg.m !== 'hello') return;
+    if (msg.proto !== NET_PROTO || msg.build !== this.deps.build || msg.content !== this.deps.content) {
+      this.sendControl({ m: 'reject', reason: 'version_mismatch' });
+      this.log(
+        `„${msg.name}“ abgewiesen: Versionen passen nicht (Protokoll ${msg.proto}/${NET_PROTO}, Build ${msg.build}/${this.deps.build}, Inhalte ${msg.content}/${this.deps.content}).`,
+      );
+      if (this.phase === 'handshake') this.handshakeFailed('version_mismatch', 'Versionen passen nicht zusammen.', true);
+      else this.emitState();
+      return;
+    }
+    if (msg.resume && this.resumeToken && msg.resume === this.resumeToken && (this.phase === 'down' || this.phase === 'up')) {
+      this.sendControl({ m: 'welcome', player: 1, session: this.sessionId, resumeToken: this.resumeToken });
+      this.stopReconnect();
+      if (this.phase === 'down') this.restored();
+      else this.linkReady = true;
+      return;
+    }
+    if (this.phase !== 'handshake') {
+      this.sendControl({ m: 'reject', reason: 'lobby_full' });
+      return;
+    }
+    // new partner
+    this.reliable.reset();
+    this.sessionId = randomId(9);
+    this.resumeToken = randomId(16);
+    this.state.players[1] = { name: msg.name || this.pendingName || 'Spieler 2', classId: null, level: 1, ready: false, connected: true, isHost: false };
+    this.sendControl({ m: 'welcome', player: 1, session: this.sessionId, resumeToken: this.resumeToken });
+    this.log(`„${this.state.players[1].name}“ ist beigetreten.`);
+    this.established();
+    this.send({ m: 'lobby', players: this.state.players });
+  }
+
+  protected override handleMessage(msg: NetMessage): void {
+    if (msg.m === 'lobbySet') {
+      const p = this.state.players[1];
+      if (p) {
+        p.classId = msg.classId;
+        p.level = msg.level;
+        p.ready = msg.ready;
+        if (msg.name) p.name = msg.name;
+      }
+      this.emitState();
+      this.send({ m: 'lobby', players: this.state.players });
+    }
+    super.handleMessage(msg);
+  }
+
+  protected handshakeFailed(code: LobbyError, detail: string, keepLinkBriefly = false): void {
+    if (this.phase !== 'handshake') return;
+    this.log(`Verbindungsaufbau mit „${this.pendingName || 'Partner'}“ fehlgeschlagen: ${detail}`);
+    if (code !== 'version_mismatch' && code !== 'rejected') this.signaling?.send({ s: 'reject', peer: this.signalPeer(), reason: code });
+    this.state.error = code;
+    this.state.errorDetail = detail;
+    this.phase = 'lobby';
+    this.partnerPeer = '';
+    this.state.link = this.signaling ? 'signaling' : 'idle';
+    if (keepLinkBriefly) {
+      // let the 'reject' control frame leave before the transport is closed
+      const link = this.link;
+      setTimeout(() => {
+        if (this.link === link) this.dropLink();
+      }, 300);
+    } else {
+      this.dropLink();
+    }
+    this.emitState();
+  }
+
+  protected beginReconnect(): void {
+    this.reconnectAttempt = this.skipRestart ? 1 : 0;
+    this.skipRestart = false;
+    this.extendTicket(this.cfg.reconnectWindowMs + 60000);
+    void this.reconnectStep();
+  }
+
+  protected nudgeReconnect(): void {
+    if (this.phase === 'down' && Date.now() - this.lastOfferAt >= MIN_OFFER_SPACING_MS) void this.reconnectStep();
+  }
+
+  private async reconnectStep(): Promise<void> {
+    if (this.phase !== 'down' || !this.signaling) return; // manual mode: the players repeat the QR handshake
+    this.stopReconnect();
+    const restart = this.reconnectAttempt === 0 && !!this.link && this.link.alive;
+    this.reconnectAttempt++;
+    this.log(restart ? 'Wiederverbindung: ICE-Neustart …' : 'Wiederverbindung: neue WebRTC-Verbindung wird aufgebaut …');
+    this.emitState();
+    this.reconnectTimer = setTimeout(() => void this.reconnectStep(), restart ? ICE_RESTART_GRACE_MS : FRESH_LINK_INTERVAL_MS);
+    await this.sendOffer(restart);
+  }
+
+  private stopReconnect(): void {
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+  }
+
+  /** Keep the lobby joinable for at least `ms` from now (reconnects by page reload need a valid ticket). */
+  private extendTicket(ms: number): void {
+    const ticket = this.state.ticket;
+    if (!ticket || !this.signaling) return;
+    const want = Date.now() + ms;
+    if (!ticket.expires || ticket.expires < want) {
+      ticket.expires = want;
+      this.signaling.setExpiry(want);
+    }
+  }
+
+  /** Forget the partner and return to an open lobby. */
+  private releasePartner(reason: string, notify: boolean): void {
+    const had = this.phase === 'up' || this.phase === 'down';
+    this.stopReconnect();
+    this.dropLink();
+    this.reliable.reset();
+    this.state.players[1] = null;
+    this.partnerPeer = '';
+    this.resumeToken = '';
+    this.sessionId = '';
+    this.phase = 'lobby';
+    this.state.link = this.signaling ? 'signaling' : 'idle';
+    if (this.state.stats) this.state.stats.quality = 0;
+    if (had && notify) this.emitter.emit('disconnected', { final: true, reason });
+  }
+
+  protected endSession(_code: LobbyError, _detail: string, reason: string): void {
+    if (this.phase === 'closed') return;
+    if (reason === 'queue_overflow' || reason === 'timeout') {
+      // tell the partner (if it still listens) that this session is over
+      if (this.partnerPeer) this.signaling?.send({ s: 'bye', peer: this.signalPeer() });
+    }
+    this.releasePartner(reason, true);
+    this.extendTicket(this.cfg.lobbyTtl * 1000);
+    if (this.signaling) this.log('Die Lobby ist wieder offen.');
+    this.emitState();
+  }
+
+  override close(reason = 'leave'): void {
+    this.stopReconnect();
+    super.close(reason);
+  }
+}

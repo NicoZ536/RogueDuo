@@ -1,0 +1,241 @@
+/* Dev-only gallery for the icon glyph library (icons-harness.html). */
+:root {
+  --ink: #0b0a10;
+  --night: #16131f;
+  --panel: #1d1928;
+  --bronze: #8a6a3a;
+  --gold: #d9b36a;
+  --bone: #e8dfc8;
+  --bone-dim: #a79f8c;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--ink);
+  color: var(--bone);
+  font-family: 'Alegreya Sans', system-ui, sans-serif;
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  overflow: hidden;
+}
+#icons-harness {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(122, 79, 208, 0.16), transparent 60%),
+    radial-gradient(80% 60% at 50% 120%, rgba(217, 179, 106, 0.07), transparent 70%), var(--ink);
+}
+.gh-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  padding-top: max(8px, env(safe-area-inset-top));
+  border-bottom: 1px solid rgba(138, 106, 58, 0.55);
+  background: linear-gradient(180deg, rgba(29, 25, 40, 0.96), rgba(22, 19, 31, 0.92));
+}
+.gh-title {
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gh-count {
+  font-family: 'Alegreya Sans', sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--bone-dim);
+}
+.gh-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+}
+.gh-chips::-webkit-scrollbar {
+  display: none;
+}
+.gh-chip {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px 'Alegreya Sans', sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--bone);
+  background: rgba(29, 25, 40, 0.9);
+  border: 1px solid rgba(138, 106, 58, 0.55);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+}
+.gh-chip[aria-pressed='true'] {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(217, 179, 106, 0.1);
+}
+.gh-chip:active {
+  background: rgba(217, 179, 106, 0.16);
+}
+.gh-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.gh-section h2 {
+  font-family: 'Cinzel', serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin: 16px 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gh-section h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(138, 106, 58, 0.7), transparent);
+}
+.gh-legend {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  font-size: 12px;
+  color: var(--bone-dim);
+  letter-spacing: 0.06em;
+  text-align: center;
+  padding: 0 8px 4px;
+}
+.gh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(256px, 1fr));
+  gap: 8px;
+}
+.gh-card {
+  background: linear-gradient(180deg, rgba(29, 25, 40, 0.92), rgba(18, 15, 26, 0.92));
+  border: 1px solid rgba(138, 106, 58, 0.32);
+  border-radius: 4px;
+  padding: 8px;
+  position: relative;
+}
+.gh-card::before,
+.gh-card::after {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--bronze);
+}
+.gh-card::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+}
+.gh-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-left: 0;
+  border-top: 0;
+}
+.gh-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--bone);
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.gh-name small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--bone-dim);
+}
+.gh-frames {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px 0;
+  justify-items: center;
+  align-items: center;
+}
+.gh-frames svg {
+  display: block;
+}
+
+/* QA contact sheet (?sheet=1) */
+.qa {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), 1fr);
+  gap: 6px;
+  padding: 8px;
+}
+.qa-cell {
+  background: #14111c;
+  border: 1px solid #2a2536;
+  padding: 6px 6px 4px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+}
+.qa-big {
+  grid-row: span 2;
+  position: relative;
+  line-height: 0;
+  color: var(--bone);
+}
+.qa-big.grid {
+  background-image: linear-gradient(rgba(111, 227, 225, 0.22) 1px, transparent 1px), linear-gradient(90deg, rgba(111, 227, 225, 0.22) 1px, transparent 1px);
+  background-size: 50% 50%;
+  outline: 1px solid rgba(111, 227, 225, 0.22);
+}
+.qa-small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--bone);
+}
+.qa-name {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--bone-dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.qa-flag {
+  color: #ff6a3c;
+}

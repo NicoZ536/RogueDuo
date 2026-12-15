@@ -1,0 +1,292 @@
+/**
+ * QR code generation (SVG) and camera scanning.
+ *
+ * Scanning: BarcodeDetector where the browser has it (Chrome on Android), otherwise jsQR on a down-scaled canvas
+ * (iOS Safari). Frames are sampled every ~120 ms, never per animation frame at full resolution.
+ */
+import qrcode from 'qrcode-generator';
+import type { LobbyError } from './api';
+
+export interface QrSvgOptions {
+  /** Quiet zone in modules (default 4, the minimum the standard asks for). */
+  margin?: number;
+  dark?: string;
+  light?: string;
+}
+
+function attr(v: string): string {
+  return v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/** Module matrix of the QR code for `text` (true = dark). Error correction M for short texts, L for long ones. */
+export function qrMatrix(text: string): boolean[][] {
+  // qrcode-generator's byte mode takes one char per byte → feed it the UTF-8 bytes as a binary string
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
+  const qr = qrcode(0, bytes.length > 160 ? 'L' : 'M');
+  qr.addData(bin, 'Byte');
+  qr.make();
+  const n = qr.getModuleCount();
+  const rows: boolean[][] = [];
+  for (let y = 0; y < n; y++) {
+    const row: boolean[] = [];
+    for (let x = 0; x < n; x++) row.push(qr.isDark(y, x));
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Complete `<svg>` markup for a QR code: viewBox based (scales to any CSS size), crisp edges, one rectangle
+ * per horizontal run of dark modules.
+ */
+export function qrSvg(text: string, opts: QrSvgOptions = {}): string {
+  const margin = Math.max(0, Math.floor(opts.margin ?? 4));
+  const dark = opts.dark ?? '#000000';
+  const light = opts.light ?? '#ffffff';
+  const m = qrMatrix(text);
+  const n = m.length;
+  const size = n + margin * 2;
+  let rects = '';
+  for (let y = 0; y < n; y++) {
+    const row = m[y]!;
+    let x = 0;
+    while (x < n) {
+      if (!row[x]) {
+        x++;
+        continue;
+      }
+      let w = 1;
+      while (x + w < n && row[x + w]) w++;
+      rects += `<rect x="${x + margin}" y="${y + margin}" width="${w}" height="1"/>`;
+      x += w;
+    }
+  }
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="100%" height="100%" shape-rendering="crispEdges" role="img" aria-label="QR-Code">` +
+    `<rect width="${size}" height="${size}" fill="${attr(light)}"/>` +
+    `<g fill="${attr(dark)}">${rects}</g></svg>`
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Scanner
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface QrScannerOptions {
+  onResult(text: string): void;
+  onError(err: LobbyError, detail?: string): void;
+}
+
+interface DetectorLike {
+  detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>;
+}
+type JsQrFn = (data: Uint8ClampedArray, width: number, height: number, opts?: { inversionAttempts?: string }) => { data: string } | null;
+
+const SCAN_INTERVAL_MS = 120;
+/** Longest side of the canvas handed to jsQR. */
+const SCAN_MAX_SIDE = 480;
+
+export class QrScanner {
+  private stream: MediaStream | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running = false;
+  /** Incremented on every start/stop so stale async continuations can tell they are obsolete. */
+  private epoch = 0;
+  private detector: DetectorLike | null = null;
+  private jsqr: JsQrFn | null = null;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private busy = false;
+  private readonly onHide = (): void => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') this.stop();
+  };
+  private readonly onPageHide = (): void => this.stop();
+
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly opts: QrScannerOptions,
+  ) {}
+
+  /** Camera access is possible at all (secure context + getUserMedia). Says nothing about permissions. */
+  static isSupported(): boolean {
+    return (
+      typeof navigator !== 'undefined' &&
+      !!navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === 'function' &&
+      (typeof window === 'undefined' || window.isSecureContext !== false)
+    );
+  }
+
+  get active(): boolean {
+    return this.running;
+  }
+
+  /** Ask for the camera and start scanning. Problems are reported through `onError` (the promise resolves). */
+  async start(): Promise<void> {
+    if (this.running) return;
+    if (typeof window !== 'undefined' && window.isSecureContext === false) {
+      this.opts.onError('camera_unavailable', 'Die Kamera funktioniert nur über eine sichere Verbindung (HTTPS oder localhost).');
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      this.opts.onError('camera_unavailable', 'Dieser Browser stellt keine Kamera-Schnittstelle bereit.');
+      return;
+    }
+    this.running = true;
+    const epoch = ++this.epoch;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (err) {
+      if (epoch !== this.epoch) return;
+      this.running = false;
+      const name = err instanceof Error ? err.name : '';
+      const message = err instanceof Error ? err.message : String(err);
+      if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError') this.opts.onError('camera_denied', message);
+      else if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') this.opts.onError('camera_unavailable', message);
+      else if (name === 'NotReadableError' || name === 'AbortError') this.opts.onError('camera_unavailable', `Die Kamera wird gerade von einer anderen App verwendet (${message}).`);
+      else this.opts.onError('camera_unavailable', message);
+      return;
+    }
+    if (epoch !== this.epoch) {
+      // stop() was called while the permission prompt was open
+      for (const t of stream.getTracks()) t.stop();
+      return;
+    }
+    this.stream = stream;
+    const video = this.video;
+    // iOS Safari: without playsinline the video would open fullscreen; autoplay needs muted
+    video.setAttribute('playsinline', '');
+    video.setAttribute('muted', '');
+    video.setAttribute('autoplay', '');
+    video.playsInline = true;
+    video.muted = true;
+    video.autoplay = true;
+    video.srcObject = stream;
+    try {
+      await video.play();
+    } catch {
+      // autoplay may still start once metadata arrived; the scan loop checks readyState
+    }
+    if (epoch !== this.epoch) return;
+    for (const track of stream.getVideoTracks()) {
+      track.addEventListener('ended', () => {
+        if (epoch === this.epoch && this.running) {
+          this.stop();
+          this.opts.onError('camera_unavailable', 'Die Kamera wurde getrennt.');
+        }
+      });
+    }
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onHide);
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', this.onPageHide);
+    await this.prepareDecoder();
+    if (epoch !== this.epoch) return;
+    this.schedule(epoch);
+  }
+
+  private async prepareDecoder(): Promise<void> {
+    if (this.detector || this.jsqr) return;
+    const BD = (globalThis as { BarcodeDetector?: { new (o: { formats: string[] }): DetectorLike; getSupportedFormats?(): Promise<string[]> } }).BarcodeDetector;
+    if (BD) {
+      try {
+        const formats = BD.getSupportedFormats ? await BD.getSupportedFormats() : ['qr_code'];
+        if (formats.includes('qr_code')) {
+          this.detector = new BD({ formats: ['qr_code'] });
+          return;
+        }
+      } catch {
+        // fall through to jsQR
+      }
+    }
+    await this.loadJsQr();
+  }
+
+  private async loadJsQr(): Promise<void> {
+    if (this.jsqr) return;
+    const mod = (await import('jsqr')) as unknown as { default?: unknown };
+    const inner = mod.default as { default?: unknown } | undefined;
+    const fn = typeof inner === 'function' ? inner : typeof inner?.default === 'function' ? inner.default : (mod as unknown);
+    this.jsqr = fn as JsQrFn;
+  }
+
+  private schedule(epoch: number): void {
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (epoch !== this.epoch || !this.running) return;
+      void this.scanOnce(epoch).finally(() => {
+        if (epoch === this.epoch && this.running) this.schedule(epoch);
+      });
+    }, SCAN_INTERVAL_MS);
+  }
+
+  private async scanOnce(epoch: number): Promise<void> {
+    const video = this.video;
+    if (this.busy || video.readyState < 2 || video.videoWidth === 0) return;
+    this.busy = true;
+    try {
+      let text = '';
+      if (this.detector) {
+        try {
+          const found = await this.detector.detect(video);
+          if (found.length > 0) text = found[0]!.rawValue;
+        } catch {
+          // some implementations throw on certain frames / lose the service: switch to jsQR for good
+          this.detector = null;
+          await this.loadJsQr();
+        }
+      } else if (this.jsqr) {
+        text = this.scanCanvas(video, this.jsqr);
+      }
+      if (text && epoch === this.epoch && this.running) {
+        this.stop();
+        this.opts.onResult(text);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private scanCanvas(video: HTMLVideoElement, jsqr: JsQrFn): string {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const scale = Math.min(1, SCAN_MAX_SIDE / Math.max(vw, vh));
+    const w = Math.max(1, Math.round(vw * scale));
+    const h = Math.max(1, Math.round(vh * scale));
+    if (!this.canvas) {
+      this.canvas = document.createElement('canvas');
+      this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
+    }
+    const canvas = this.canvas;
+    const ctx = this.ctx;
+    if (!ctx) return '';
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    ctx.drawImage(video, 0, 0, w, h);
+    const image = ctx.getImageData(0, 0, w, h);
+    const res = jsqr(image.data, w, h, { inversionAttempts: 'dontInvert' });
+    return res ? res.data : '';
+  }
+
+  /** Stop scanning and release the camera (all tracks). Safe to call at any time. */
+  stop(): void {
+    this.epoch++;
+    this.running = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onHide);
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide);
+    const stream = this.stream;
+    this.stream = null;
+    if (stream) for (const t of stream.getTracks()) t.stop();
+    try {
+      this.video.pause();
+      this.video.srcObject = null;
+    } catch {
+      // element may be detached
+    }
+  }
+}

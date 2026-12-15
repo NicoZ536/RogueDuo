@@ -152,6 +152,13 @@ export class World {
   ngPlus = false;
 
   soulEnergy = 0;
+  /** Co-op runtime: synergy cooldowns (index = DB.synergies index), recent casts ring, zone-zone check timer. */
+  readonly coop = {
+    synReady: [] as number[],
+    casts: [0, 1, 2, 3, 4, 5, 6, 7].map(() => ({ player: -1, time: -100, x: 0, y: 0, tags: null as readonly string[] | null })),
+    castIdx: 0,
+    zoneT: 0,
+  };
   reviveTokens = 0;
   /** Solo self-rescue already used this run. */
   lastSparkUsed = false;

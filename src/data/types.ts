@@ -331,6 +331,10 @@ export interface StatusInteractionDef {
   incomingDtype?: DamageType;
   /** Minimum stacks of `has` required. */
   minStacks?: number;
+  /** Hit interactions only: the incoming hit must deal at least this fraction of the target's max hp ("heavy hit"). */
+  minHitPct?: number;
+  /** Hit interactions only: the incoming hit must be a critical hit. */
+  requiresCrit?: boolean;
   /** Remove `has` when the interaction fires. */
   consume?: boolean;
   /** Prevent the incoming status from being applied. */

@@ -49,15 +49,15 @@ body {
   cursor: default;
 }
 
-.rd-root button,
-.rd-root input,
-.rd-root select,
-.rd-root textarea {
+:where(.rd-root) button,
+:where(.rd-root) input,
+:where(.rd-root) select,
+:where(.rd-root) textarea {
   font: inherit;
   color: inherit;
   margin: 0;
 }
-.rd-root button {
+:where(.rd-root) button {
   background: none;
   border: 0;
   padding: 0;
@@ -66,28 +66,28 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
-.rd-root input[type='text'],
-.rd-root input[type='password'],
-.rd-root input[type='url'],
-.rd-root textarea {
+:where(.rd-root) input[type='text'],
+:where(.rd-root) input[type='password'],
+:where(.rd-root) input[type='url'],
+:where(.rd-root) textarea {
   -webkit-user-select: text;
   user-select: text;
   touch-action: manipulation;
 }
-.rd-root h1,
-.rd-root h2,
-.rd-root h3,
-.rd-root p {
+:where(.rd-root) h1,
+:where(.rd-root) h2,
+:where(.rd-root) h3,
+:where(.rd-root) p {
   margin: 0;
 }
-.rd-root img,
-.rd-root svg,
-.rd-root canvas,
-.rd-root video {
+:where(.rd-root) img,
+:where(.rd-root) svg,
+:where(.rd-root) canvas,
+:where(.rd-root) video {
   display: block;
   -webkit-user-drag: none;
 }
-.rd-root a {
+:where(.rd-root) a {
   color: var(--rd-gold);
 }
 .rd-root :focus {

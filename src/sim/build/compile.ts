@@ -150,7 +150,6 @@ function addItems(b: CompiledBuild, loadout: PlayerLoadout): void {
       }
       b.weaponFamily = fam;
     }
-    const src = `item:${item.uid}`;
     const scale = 1 + UPGRADE_IMPLICIT_SCALE * Math.max(0, Math.min(10, item.upgrade || 0));
     b.stats.applyMods(item.implicit, scale);
     for (const a of item.affixes) b.stats.apply(statIndex(a.stat), a.op, a.value);
@@ -185,7 +184,6 @@ function addItems(b: CompiledBuild, loadout: PlayerLoadout): void {
         artifacts.push(art.id);
       }
     }
-    void src;
   }
   for (const [setId, count] of setCounts) {
     const set = DB.sets.find(setId);

@@ -25,7 +25,7 @@
 .rd-panel--ornate::before {
   content: '';
   position: absolute;
-  inset: -3px;
+  inset: -1px;
   pointer-events: none;
   z-index: 1;
   background:

@@ -23,7 +23,8 @@ Waffenmods), Artefakte (+Resonanzen), Run-Segen, Elixiere, Koop-Talente, Hub-Bon
 Punkte-Pools:
 - **Klassenpunkte**: 1 pro Klassenlevel (max. Level 60) + Bonus aus Quests/Bossen → Klassenbaum, 3 Spezialisierungs-
   bäume, Modifikationsbaum, Passivbaum der Klasse.
-- **Charakterpunkte**: 1 pro Seelenrang (kontoweit) → allgemeiner Charakterbaum + permanente Freischaltungen.
+- **Charakterpunkte**: 1 pro Seelenrang (kontoweit) → allgemeiner Charakterbaum.
+- **Seelenscherben** (dauerhafte Währung) → permanente Freischaltungen (`permanent`-Baum, Kosten je Rang in Scherben, nicht zurücksetzbar).
 - **Paktpunkte**: 1 pro Paktstufe (geteilt) → Koop-Baum.
 - Respec: jederzeit im Hub (nicht im Kampf); kostet Gold, steigend mit ausgegebenen Punkten (`25 × Punkte`),
   erste Rücksetzung je Baum gratis.

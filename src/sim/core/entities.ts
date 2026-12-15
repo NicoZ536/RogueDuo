@@ -57,6 +57,8 @@ export class StatusInst {
   /** Applier entity id / player index (-1 = none) — used for DoT damage attribution and co-op synergies. */
   srcId = 0;
   srcPlayer = -1;
+  /** Bit mask of player indices that contributed stacks / refreshes while the status has been active. */
+  srcMask = 0;
   /** Applier attack damage snapshot (weaponDamage at application time). */
   snap = 0;
   /** Per-stack timers for 'independent' stacking. */
@@ -248,6 +250,10 @@ export class Actor {
   passive = false;
   /** Disabled brain (training dummies / toggled AI). */
   noAi = false;
+  /** Hp never drops below 1 (training dummies). */
+  immortal = false;
+  /** Enemy damage dealt / hp multipliers already folded into stats; kept for scripts. */
+  spawnedBy = 0;
 
   constructor() {
     for (let i = 0; i < STATUS_SLOTS; i++) this.st.push(new StatusInst());
@@ -328,6 +334,8 @@ export class Actor {
     this.xp = 0;
     this.passive = false;
     this.noAi = false;
+    this.immortal = false;
+    this.spawnedBy = 0;
   }
 }
 

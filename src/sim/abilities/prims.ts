@@ -1,0 +1,266 @@
+/**
+ * Low-level building blocks for ability scripts: hits in shapes, projectiles, zones, delayed blasts.
+ * All helpers take the CastCtx of the running cast, read talent-modified numbers from it and apply the
+ * ability's tags, damage type, crit params and `st_<status>` on-hit statuses automatically.
+ *
+ * Param names understood by every hit: `critBonus`, `critDmgBonus`, `armorPen`, `knockback`.
+ */
+import { DB } from '../../data/registry';
+import type { ProjectileDef, ZoneDef } from '../../data/types';
+import { distToSegment, inCone } from '../../shared/math';
+import { damageProp, dealDamage, hitOpt } from '../combat/damage';
+import { runEffects } from '../combat/effects';
+import { HF } from '../combat/flags';
+import { applyHitStatuses } from '../combat/hits';
+import { knockback } from '../core/collision';
+import type { Actor, Delayed, Projectile, Zone } from '../core/entities';
+import { DTYPE_INDEX, S } from '../core/stats';
+import { World } from '../core/world';
+import { synergyOnAbilityAt } from '../coop/synergy';
+import { aimLobbed, spawnProjectile } from './projectiles';
+import type { CastCtx } from './types';
+import { spawnZone } from './zones';
+
+// scratch arrays by nesting depth (hits can trigger effects that run other primitives)
+const pools: Actor[][] = [[], [], [], [], [], []];
+let depth = 0;
+function acquire(): Actor[] {
+  const a = pools[depth < pools.length ? depth : pools.length - 1];
+  depth++;
+  return a;
+}
+function release(): void {
+  depth--;
+}
+
+/** One direct hit of the cast's ability on `t` with `coeff` × attack damage. Returns the damage dealt. */
+export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
+  const ab = c.ab;
+  const pr = ab.params;
+  hitOpt.critBonus = pr.critBonus ?? 0;
+  hitOpt.critDmgBonus = pr.critDmgBonus ?? 0;
+  hitOpt.armorPen = pr.armorPen ?? 0;
+  const dmg = dealDamage(c.w, c.actor, t, c.wd * coeff, DTYPE_INDEX[ab.dtype], ab.hf | extraHf, ab.id, ab.tags);
+  if (t.alive) {
+    if (ab.statuses.length > 0) applyHitStatuses(c.w, c.actor, t, ab.statuses);
+    const kb = pr.knockback;
+    if (kb) knockback(t, c.actor.x, c.actor.y, kb);
+  }
+  return dmg;
+}
+
+function hitProps(c: CastCtx, x: number, y: number, r: number, coeff: number): void {
+  const w = c.w;
+  if (w.props.length === 0) return;
+  for (let i = 0; i < w.props.length; i++) {
+    const pr = w.props[i];
+    if (!pr.active) continue;
+    const dx = pr.x - x;
+    const dy = pr.y - y;
+    const rr = r + pr.radius;
+    if (dx * dx + dy * dy <= rr * rr) damageProp(w, pr, c.wd * coeff, c.actor);
+  }
+}
+
+function reactAt(c: CastCtx, x: number, y: number, r: number): void {
+  if (c.player && c.w.zones.length > 0) synergyOnAbilityAt(c.w, c.player.index, c.actor, c.ab.tags, x, y, r, null, c.ab.id);
+}
+
+/** Hit every enemy overlapping the circle. Also damages destructible props and checks zone synergies. */
+export function hitCircle(c: CastCtx, x: number, y: number, r: number, coeff: number, extraHf: number = HF.Aoe): number {
+  const list = acquire();
+  const n = c.w.queryTargets(x, y, r, World.enemyTeam(c.actor.team), list);
+  for (let i = 0; i < n; i++) hit(c, list[i], coeff, extraHf);
+  release();
+  hitProps(c, x, y, r, coeff);
+  reactAt(c, x, y, r);
+  return n;
+}
+
+/** Hit every enemy inside a cone (half angle in radians). */
+export function hitArc(c: CastCtx, x: number, y: number, dir: number, r: number, half: number, coeff: number, extraHf = 0): number {
+  const list = acquire();
+  const n = c.w.queryTargets(x, y, r, World.enemyTeam(c.actor.team), list);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const a = list[i];
+    if (!inCone(x, y, dir, half, r, a.x, a.y, a.radius)) continue;
+    hit(c, a, coeff, extraHf);
+    k++;
+  }
+  release();
+  hitProps(c, x + Math.cos(dir) * r * 0.6, y + Math.sin(dir) * r * 0.6, r * 0.55, coeff);
+  reactAt(c, x + Math.cos(dir) * r * 0.5, y + Math.sin(dir) * r * 0.5, r * 0.5);
+  return k;
+}
+
+/** Hit every enemy within `halfWidth` of the segment starting at (x, y) along `dir` with length `len`. */
+export function hitLine(c: CastCtx, x: number, y: number, dir: number, len: number, halfWidth: number, coeff: number, extraHf = 0): number {
+  const ex = x + Math.cos(dir) * len;
+  const ey = y + Math.sin(dir) * len;
+  const list = acquire();
+  const n = c.w.queryTargets((x + ex) / 2, (y + ey) / 2, len / 2 + halfWidth, World.enemyTeam(c.actor.team), list);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const a = list[i];
+    if (distToSegment(a.x, a.y, x, y, ex, ey) > halfWidth + a.radius) continue;
+    hit(c, a, coeff, extraHf);
+    k++;
+  }
+  release();
+  hitProps(c, ex, ey, halfWidth + 0.3, coeff);
+  reactAt(c, (x + ex) / 2, (y + ey) / 2, Math.max(halfWidth, len * 0.25));
+  return k;
+}
+
+/** Length of a ray from (x, y) along `dir` until a shot blocker, at most `max`. */
+export function rayLength(w: World, x: number, y: number, dir: number, max: number): number {
+  const cx = Math.cos(dir);
+  const cy = Math.sin(dir);
+  for (let d = 0.3; d < max; d += 0.3) {
+    if (w.shotBlocked(x + cx * d, y + cy * d)) return d;
+  }
+  return max;
+}
+
+const warned = new Set<string>();
+function missing(kind: string, id: string): null {
+  if (!warned.has(id)) {
+    warned.add(id);
+    console.warn(`[sim] ability script references unknown ${kind} "${id}"`);
+  }
+  return null;
+}
+export function projDef(id: string): ProjectileDef | null {
+  return DB.projectiles.find(id) ?? missing('projectile', id);
+}
+export function zoneDef(id: string): ZoneDef | null {
+  return DB.zones.find(id) ?? missing('zone', id);
+}
+
+/**
+ * Fire a projectile of the cast's ability. Carries tags, damage type, crit params, knockback and on-hit
+ * statuses. Lobbed projectiles need `aimLobbed(p, x, y)` (done automatically by `shootAt`).
+ */
+export function shoot(c: CastCtx, def: ProjectileDef, dir: number, coeff: number): Projectile {
+  const ab = c.ab;
+  const a = c.actor;
+  const p = spawnProjectile(c.w, def, a, a.x, a.y, dir, c.wd * coeff, ab.dtype);
+  p.hf = ab.hf;
+  p.abilityId = ab.id;
+  p.tags = ab.tags;
+  p.statuses = ab.statuses.length > 0 ? ab.statuses : null;
+  p.critBonus = ab.params.critBonus ?? 0;
+  p.critDmgBonus = ab.params.critDmgBonus ?? 0;
+  p.knockback = ab.params.knockback ?? 0;
+  p.vfxImpact = ab.def.vfx?.impact ?? null;
+  p.scale = c.scale;
+  return p;
+}
+
+/** Fire towards a point; lobbed projectiles land exactly there. */
+export function shootAt(c: CastCtx, def: ProjectileDef, x: number, y: number, coeff: number): Projectile {
+  const a = c.actor;
+  const dir = x !== a.x || y !== a.y ? Math.atan2(y - a.y, x - a.x) : c.dir;
+  const p = shoot(c, def, dir, coeff);
+  if (p.lobbed) aimLobbed(p, x, y);
+  return p;
+}
+
+/**
+ * Spawn a zone of the cast's ability. `coeff` > 0 sets the per-tick base damage for the ZoneDef's damage ops
+ * without their own coeff (or an implicit damage tick if the def has no enemyTick).
+ */
+export function zoneAt(c: CastCtx, def: ZoneDef, x: number, y: number, radius = 0, duration = 0, coeff = 0): Zone {
+  const z = spawnZone(c.w, def, c.actor, x, y, radius, duration);
+  z.amount = coeff > 0 ? c.wd * coeff : -1;
+  z.dtype = c.ab.dtype;
+  z.hf = (c.ab.hf & ~(HF.Basic | HF.Melee)) | HF.Aoe | HF.Proc;
+  z.abilityId = c.ab.id;
+  z.scale = c.scale;
+  return z;
+}
+
+/** DelayedFn: area damage at the stored position (see scheduleBlast). */
+export function blastNow(w: World, d: Delayed): void {
+  if (d.teleId) w.telegraphEnd(d.teleId);
+  const src = d.srcId ? w.getAlive(d.srcId) : null;
+  const dt = DTYPE_INDEX[d.dtype];
+  const list = acquire();
+  const n = w.queryTargets(d.x, d.y, d.radius, World.enemyTeam(d.team), list);
+  for (let i = 0; i < n; i++) {
+    const a = list[i];
+    hitOpt.critBonus = d.n0;
+    hitOpt.critDmgBonus = d.n1;
+    dealDamage(w, src, a, d.amount, dt, d.hf, d.abilityId, d.tags);
+    if (!a.alive) continue;
+    if (d.statuses) applyHitStatuses(w, src, a, d.statuses);
+    if (d.knockback) knockback(a, d.x, d.y, d.knockback);
+  }
+  release();
+  for (let i = 0; i < w.props.length; i++) {
+    const pr = w.props[i];
+    if (!pr.active) continue;
+    const dx = pr.x - d.x;
+    const dy = pr.y - d.y;
+    if (dx * dx + dy * dy <= (d.radius + pr.radius) * (d.radius + pr.radius)) damageProp(w, pr, d.amount, src);
+  }
+  if (d.vfx) w.vfx(d.vfx, d.x, d.y, d.dir, d.radius);
+  if (d.ownerPlayer >= 0 && d.tags) synergyOnAbilityAt(w, d.ownerPlayer, src, d.tags, d.x, d.y, d.radius, null, d.abilityId);
+  if (d.ops) runEffects(w, d.ops, src, null, d.x, d.y, d.scale, d.hf | HF.Proc, d.abilityId, -1, 0, -1, d.team);
+  const then = d.ref as ((w: World, d: Delayed) => void) | null;
+  if (then) then(w, d);
+}
+
+/**
+ * Telegraphed area hit after `delay` seconds. Returns the pooled Delayed so scripts can attach follow-ups:
+ * `d.ops` (EffectOps run at the impact point) or `d.ref` (a module-level function `(w, d) => void`).
+ */
+export function scheduleBlast(c: CastCtx, delay: number, x: number, y: number, r: number, coeff: number, vfx: string | null = null): Delayed {
+  const ab = c.ab;
+  const a = c.actor;
+  const d = c.w.schedule(delay, blastNow);
+  d.srcId = a.id;
+  d.ownerPlayer = a.ownerPlayer;
+  d.team = a.team;
+  d.x = x;
+  d.y = y;
+  d.dir = c.dir;
+  d.radius = r;
+  d.amount = c.wd * coeff;
+  d.dtype = ab.dtype;
+  d.hf = ab.hf | HF.Aoe;
+  d.abilityId = ab.id;
+  d.tags = ab.tags;
+  d.statuses = ab.statuses.length > 0 ? ab.statuses : null;
+  d.knockback = ab.params.knockback ?? 0;
+  d.n0 = ab.params.critBonus ?? 0;
+  d.n1 = ab.params.critDmgBonus ?? 0;
+  d.scale = c.scale;
+  d.vfx = vfx ?? ab.def.vfx?.impact ?? `explosion_${ab.dtype}`;
+  d.ability = ab.def;
+  if (delay > 0.05) d.teleId = c.w.telegraph({ k: 'circle', r }, x, y, 0, delay, a.team !== 0, undefined, a.team !== 0 ? 'danger' : undefined);
+  return d;
+}
+
+/** Apply the ability's `self_<status>` / `ally_<status>` params (see build/ability.ts). */
+export function applySelfStatuses(c: CastCtx): void {
+  const ab = c.ab;
+  const a = c.actor;
+  if (ab.selfStatuses.length > 0) applyHitStatuses(c.w, a, a, ab.selfStatuses);
+  if (ab.allyStatuses.length > 0) {
+    applyHitStatuses(c.w, a, a, ab.allyStatuses);
+    const partner = a.ownerPlayer >= 0 ? c.w.partnerOf(a.ownerPlayer) : null;
+    if (partner && partner.up) {
+      const r = c.p('allyRange', 12);
+      const dx = partner.actor.x - a.x;
+      const dy = partner.actor.y - a.y;
+      if (dx * dx + dy * dy <= r * r) applyHitStatuses(c.w, a, partner.actor, ab.allyStatuses);
+    }
+  }
+}
+
+/** Caster's max hp (for shield / heal params expressed as a fraction of it). */
+export function casterMaxHp(c: CastCtx): number {
+  return c.actor.stats[S.maxHp];
+}

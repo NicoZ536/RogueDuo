@@ -7,6 +7,8 @@
  *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more)
  *  - `st_<statusId>` (chance 0..1), `st_<statusId>_dur` (seconds, 0 = default) and `st_<statusId>_stacks`
  *    describe statuses applied by every hit of the ability — talents can add them to any ability.
+ *  - `self_<statusId>` (duration in seconds) applies a status to the caster when the ability fires,
+ *    `ally_<statusId>` to the caster and the partner (`…_stacks` optional). Used by the buff / heal primitives.
  * Flag rules
  *  - plain flags are queried by ability scripts (`c.flag('meteor')`)
  *  - `tag:<tag>` adds a tag to the resolved ability (synergies, tag-based damage bonuses)
@@ -41,6 +43,9 @@ export interface ResolvedAbility {
   /** Hit flags derived from tags and slot (see combat/flags). */
   hf: number;
   statuses: StatusOnHit[];
+  /** Statuses applied to the caster (`self_<status>` = duration) / to caster and partner (`ally_<status>`). */
+  selfStatuses: StatusOnHit[];
+  allyStatuses: StatusOnHit[];
   script: string;
 }
 
@@ -105,20 +110,21 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
   }
 
   const statuses: StatusOnHit[] = [];
+  const selfStatuses: StatusOnHit[] = [];
+  const allyStatuses: StatusOnHit[] = [];
   for (const k of Object.keys(params)) {
-    if (!k.startsWith('st_')) continue;
-    const id = k.slice(3) as StatusId;
+    const self = k.startsWith('self_');
+    const ally = k.startsWith('ally_');
+    if (!k.startsWith('st_') && !self && !ally) continue;
+    const id = k.slice(self || ally ? 5 : 3) as StatusId;
     const idx = STATUS_IDS.indexOf(id);
-    if (idx < 0) continue; // st_<id>_dur / st_<id>_stacks or unknown
-    const chance = params[k];
-    if (chance <= 0) continue;
-    statuses.push({
-      status: id,
-      idx,
-      chance,
-      duration: params[`${k}_dur`] ?? 0,
-      stacks: Math.max(1, Math.round(params[`${k}_stacks`] ?? 1)),
-    });
+    if (idx < 0) continue; // <prefix><id>_dur / _stacks or not a status param
+    const v = params[k];
+    if (v <= 0) continue;
+    const stacks = Math.max(1, Math.round(params[`${k}_stacks`] ?? 1));
+    if (self) selfStatuses.push({ status: id, idx, chance: 1, duration: v, stacks });
+    else if (ally) allyStatuses.push({ status: id, idx, chance: 1, duration: v, stacks });
+    else statuses.push({ status: id, idx, chance: v, duration: params[`${k}_dur`] ?? 0, stacks });
   }
 
   return {
@@ -138,6 +144,8 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
     tags,
     hf: hitFlagsOf(tags, def.slot),
     statuses,
+    selfStatuses,
+    allyStatuses,
     script: def.script ?? def.id,
   };
 }

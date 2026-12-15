@@ -1,0 +1,206 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { SignalMsg } from '../../../src/net/api';
+import { DEFAULT_TUNING, type NetTuning } from '../../../src/net/config';
+import { LobbyFailure } from '../../../src/net/errors';
+import { MqttSignaling } from '../../../src/net/signaling/mqttSignaling';
+import type { SignalMeta } from '../../../src/net/signaling/types';
+import { startBroker, waitFor, type TestBroker } from './helpers/broker';
+
+const tuning: NetTuning = { ...DEFAULT_TUNING, pbkdf2Iterations: 1000, signalOpenMs: 3000, presenceWaitMs: 300 };
+const SECRET = 'c2VjcmV0c2VjcmV0c2VjcmV0';
+
+describe('MQTT signaling (local aedes brokers)', () => {
+  let a: TestBroker;
+  let b: TestBroker;
+  const open: MqttSignaling[] = [];
+  const make = (brokers: string[], secret: string | undefined, expires?: number, t: NetTuning = tuning): MqttSignaling => {
+    const s = new MqttSignaling({ brokers, topicPrefix: 'rdetest', secret, expires, tuning: t });
+    open.push(s);
+    return s;
+  };
+
+  beforeEach(async () => {
+    [a, b] = await Promise.all([startBroker(), startBroker()]);
+  });
+  afterEach(async () => {
+    for (const s of open.splice(0)) s.close();
+    await new Promise((r) => setTimeout(r, 30));
+    await Promise.all([a.close(), b.close()]);
+  });
+
+  it('host and client exchange encrypted messages; topics hide the code; payloads are not readable', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const client = make([a.url], SECRET);
+    const hostGot: { msg: SignalMsg; meta: SignalMeta }[] = [];
+    const clientGot: SignalMsg[] = [];
+    host.onMessage((msg, meta) => hostGot.push({ msg, meta }));
+    client.onMessage((msg) => clientGot.push(msg));
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client');
+    expect(client.remoteExpiry).toBeGreaterThan(Date.now());
+
+    client.send({ s: 'join', peer: 'peer1.0', name: 'Björn', build: 'b1' });
+    await waitFor(() => hostGot.length === 1);
+    expect(hostGot[0]!.msg).toEqual({ s: 'join', peer: 'peer1.0', name: 'Björn', build: 'b1' });
+    expect(hostGot[0]!.meta.verified).toBe(true);
+    host.send({ s: 'offer', peer: 'peer1.1', sdp: 'v=0 fake sdp' });
+    host.send({ s: 'ice', peer: 'peer1.1', cand: null });
+    await waitFor(() => clientGot.length === 2);
+    expect(clientGot).toEqual([
+      { s: 'offer', peer: 'peer1.1', sdp: 'v=0 fake sdp' },
+      { s: 'ice', peer: 'peer1.1', cand: null },
+    ]);
+
+    // what the broker saw
+    const topics = new Set(a.published.map((p) => p.topic));
+    for (const t of topics) {
+      expect(t).toMatch(/^rdetest\/[0-9a-f]{24}\/[pch]$/);
+      expect(t.toUpperCase()).not.toContain('ABCDEF');
+    }
+    const signal = a.published.filter((p) => !p.topic.endsWith('/p'));
+    expect(signal.length).toBe(3);
+    for (const p of signal) {
+      expect(p.text).not.toContain('join');
+      expect(p.text).not.toContain('Björn');
+      expect(p.text).not.toContain('sdp');
+    }
+  });
+
+  it('typed-code joins use the code key and are flagged as unverified; replies use the same key', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const client = make([a.url], undefined);
+    const metas: boolean[] = [];
+    const got: SignalMsg[] = [];
+    host.onMessage((_m, meta) => metas.push(meta.verified));
+    client.onMessage((m) => got.push(m));
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client');
+    client.send({ s: 'join', peer: 'typed.0', name: 'x', build: 'b' });
+    await waitFor(() => metas.length === 1);
+    expect(metas[0]).toBe(false);
+    host.send({ s: 'reject', peer: 'typed.0', reason: 'rejected' });
+    await waitFor(() => got.length === 1);
+    expect(got[0]).toEqual({ s: 'reject', peer: 'typed.0', reason: 'rejected' });
+  });
+
+  it('a client with the wrong secret cannot talk to the host', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const client = make([a.url], 'b3RoZXJvdGhlcm90aGVyb3Ro');
+    const got: SignalMsg[] = [];
+    host.onMessage((m) => got.push(m));
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client'); // presence is found (same code) …
+    client.send({ s: 'join', peer: 'evil.0', name: 'x', build: 'b' });
+    await waitFor(() => a.published.some((p) => p.topic.endsWith('/c')));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(got).toEqual([]); // … but nothing decrypts
+  });
+
+  it('rejects an unknown code with invalid_code', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    await host.open('ABCDEF', 'host');
+    const client = make([a.url], SECRET);
+    const err = await client.open('ZZZZZZ', 'client').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(LobbyFailure);
+    expect((err as LobbyFailure).code).toBe('invalid_code');
+  });
+
+  it('rejects an expired lobby with expired', async () => {
+    const host = make([a.url], SECRET, Date.now() - 10 * 60000);
+    await host.open('ABCDEF', 'host');
+    const client = make([a.url], SECRET);
+    const err = await client.open('ABCDEF', 'client').catch((e: unknown) => e);
+    expect((err as LobbyFailure).code).toBe('expired');
+  });
+
+  it('reports signaling_unreachable when no broker answers (host and client)', async () => {
+    const dead = ['ws://127.0.0.1:9/mqtt', 'ws://127.0.0.1:10/mqtt'];
+    const host = make(dead, SECRET, Date.now() + 60000);
+    const e1 = await host.open('ABCDEF', 'host').catch((e: unknown) => e);
+    expect((e1 as LobbyFailure).code).toBe('signaling_unreachable');
+    expect((e1 as LobbyFailure).detail).toContain('127.0.0.1');
+    const client = make(dead, SECRET);
+    const e2 = await client.open('ABCDEF', 'client').catch((e: unknown) => e);
+    expect((e2 as LobbyFailure).code).toBe('signaling_unreachable');
+  });
+
+  it('uses every broker that answers, publishes on all and de-duplicates', async () => {
+    const urls = [a.url, 'ws://127.0.0.1:9/mqtt', b.url];
+    const host = make(urls, SECRET, Date.now() + 60000);
+    const client = make(urls, SECRET);
+    const got: SignalMsg[] = [];
+    host.onMessage((m) => got.push(m));
+    await host.open('ABCDEF', 'host');
+    await waitFor(() => host.readyCount === 2, 3000, 'host on both brokers');
+    await client.open('ABCDEF', 'client');
+    await waitFor(() => client.readyCount === 2, 3000, 'client on both brokers');
+    expect(host.describe()).toContain('2 von 3');
+    for (let i = 0; i < 5; i++) client.send({ s: 'join', peer: `p${i}.0`, name: 'n', build: 'b' });
+    await waitFor(() => got.length >= 5);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(got.map((m) => m.peer)).toEqual(['p0.0', 'p1.0', 'p2.0', 'p3.0', 'p4.0']); // once each, in order
+    // both brokers carried every message
+    expect(a.published.filter((p) => p.topic.endsWith('/c')).length).toBe(5);
+    expect(b.published.filter((p) => p.topic.endsWith('/c')).length).toBe(5);
+  });
+
+  it('keeps working through the remaining broker when one dies', async () => {
+    const host = make([a.url, b.url], SECRET, Date.now() + 60000);
+    const client = make([a.url, b.url], SECRET);
+    const got: SignalMsg[] = [];
+    host.onMessage((m) => got.push(m));
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client');
+    await waitFor(() => host.readyCount === 2 && client.readyCount === 2, 3000);
+    await a.close();
+    await waitFor(() => host.readyCount === 1 && client.readyCount === 1, 3000, 'broker loss noticed');
+    client.send({ s: 'bye', peer: 'x.0' });
+    await waitFor(() => got.length === 1);
+    a = await startBroker(); // so afterEach can close it
+  });
+
+  it('clears the presence on close: later joins get invalid_code', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    await host.open('ABCDEF', 'host');
+    host.close();
+    await waitFor(() => a.published.filter((p) => p.topic.endsWith('/p')).length === 2, 2000, 'presence cleared');
+    const client = make([a.url], SECRET);
+    const err = await client.open('ABCDEF', 'client').catch((e: unknown) => e);
+    expect((err as LobbyFailure).code).toBe('invalid_code');
+  });
+
+  it('clears the presence through the MQTT will when the host vanishes', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    await host.open('ABCDEF', 'host');
+    a.kick();
+    // the host reconnects by itself and republishes — close it first so only the will remains
+    host.close();
+    await new Promise((r) => setTimeout(r, 200));
+    const client = make([a.url], SECRET);
+    const err = await client.open('ABCDEF', 'client').catch((e: unknown) => e);
+    expect((err as LobbyFailure).code).toBe('invalid_code');
+  });
+
+  it('flushes a final message sent right before close()', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const client = make([a.url], SECRET);
+    const got: SignalMsg[] = [];
+    host.onMessage((m) => got.push(m));
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client');
+    client.send({ s: 'bye', peer: 'x.3' });
+    client.close();
+    await waitFor(() => got.length === 1, 2000, 'bye delivered');
+    expect(got[0]).toEqual({ s: 'bye', peer: 'x.3' });
+  });
+
+  it('updates the advertised expiry', async () => {
+    const host = make([a.url], SECRET, Date.now() - 10 * 60000);
+    await host.open('ABCDEF', 'host');
+    host.setExpiry(Date.now() + 60000);
+    await waitFor(() => a.published.filter((p) => p.topic.endsWith('/p')).length === 2);
+    const client = make([a.url], SECRET);
+    await client.open('ABCDEF', 'client');
+    expect(client.remoteExpiry).toBeGreaterThan(Date.now());
+  });
+});
