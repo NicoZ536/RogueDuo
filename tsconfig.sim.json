@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "include": ["src/shared","src/data","src/sim","tests/unit/sim","tests/unit/data", "src/vite-env.d.ts"] }
