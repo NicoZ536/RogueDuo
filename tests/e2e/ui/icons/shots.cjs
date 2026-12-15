@@ -2,7 +2,8 @@
  * Screenshots of the icon gallery / QA sheets (dev harness). Usage:
  *   npx vite --port 5391 --strictPort &
  *   node tests/e2e/ui/icons/shots.cjs [baseUrl] [mode]
- * mode: 'gallery' (default; phone viewports, sectioned) | 'sheets' (QA contact sheets per group) | 'names=a,b,c'
+ * mode: 'gallery' (default; phone viewports, sectioned) | 'sheets' (QA contact sheets per group)
+ *       | 'sheets2' (second-pass sheets: centring grid + framed phone sizes) | 'names=a,b,c'
  * Output: tests/e2e/artifacts/ui/icons/*.png
  */
 const path = require('node:path');
@@ -41,6 +42,9 @@ async function gallery(browser, vp, tag, sections) {
   await page.goto(`${base}/icons-harness.html`);
   await page.waitForFunction(() => window.__iconsReady === true);
   await page.evaluate(() => document.fonts.ready);
+  // Give the compositor a moment: ~3400 inline SVGs at DPR 3 are not rastered on the first frame.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(outDir, `gallery-${tag}-top.png`) });
   for (const g of sections) {
     await page.evaluate((id) => {
@@ -48,17 +52,17 @@ async function gallery(browser, vp, tag, sections) {
       const sec = document.getElementById('g-' + id);
       if (s && sec) s.scrollTop = sec.offsetTop - 4;
     }, g);
-    await page.waitForTimeout(80);
+    await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(outDir, `gallery-${tag}-${g}.png`) });
   }
   // Interaction check: the tint-mode chips re-render the gallery.
   if (sections.length) {
     await page.evaluate(() => (document.querySelector('.gh-scroll').scrollTop = 0));
     await page.locator('.gh-chip', { hasText: 'Gesperrt' }).tap();
-    await page.waitForTimeout(80);
+    await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, `gallery-${tag}-dim.png`) });
     await page.locator('.gh-chip', { hasText: 'Neutral' }).tap();
-    await page.waitForTimeout(80);
+    await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(outDir, `gallery-${tag}-neutral.png`) });
   }
   const stats = await page.evaluate(() => {
@@ -72,12 +76,14 @@ async function gallery(browser, vp, tag, sections) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    if (mode === 'sheets') {
+    if (mode === 'sheets' || mode === 'sheets2') {
+      const extra = mode === 'sheets2' ? '&v=2&grid=1' : '';
+      const prefix = mode === 'sheets2' ? 'sheet2' : 'sheet';
       for (const g of GROUPS) {
         let from = 0;
         let part = 1;
         for (;;) {
-          const n = await sheet(browser, `group=${g}&from=${from}&count=40`, `sheet-${g}-${part}.png`);
+          const n = await sheet(browser, `group=${g}&from=${from}&count=40${extra}`, `${prefix}-${g}-${part}.png`);
           if (n < 40) break;
           from += 40;
           part++;

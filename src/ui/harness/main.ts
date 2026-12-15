@@ -5,8 +5,8 @@
  *   /ui-harness.html?screen=settings&tab=graphics
  *   /ui-harness.html?screen=main&panel=class_overview
  *
- * Parameters: screen, panel, tab, mode, offline, net, room, fresh, content=real, safe=1, toast=1, modal=1,
- * sheet=1, progress=<0..1>, speed=<factor>.
+ * Parameters: screen, panel, tab, mode, offline, net, room, role, fresh, content=real, safe=1, toast=1, modal=1,
+ * sheet=1, progress=<0..1>, speed=<factor>, camera=denied|none.
  */
 import type { ScreenId } from '@/app/api';
 import { createUi, registerScreen } from '../index';
@@ -33,6 +33,13 @@ async function main(): Promise<void> {
     s.setProperty('--rd-safe-l', '59px');
     s.setProperty('--rd-safe-r', '59px');
     s.setProperty('--rd-safe-b', '21px');
+  }
+
+  // camera=denied|none: make getUserMedia fail the way a real device does, so the scanner states can be reviewed
+  const camera = q.get('camera');
+  if ((camera === 'denied' || camera === 'none') && navigator.mediaDevices) {
+    const name = camera === 'denied' ? 'NotAllowedError' : 'NotFoundError';
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException(camera === 'denied' ? 'Permission denied' : 'Requested device not found', name));
   }
 
   const ctx = createMockContext({ net: { scenario: q.get('net') ?? 'ok', room: q.get('room') ?? '', speed: Number(q.get('speed') ?? 1) }, fresh: q.get('fresh') === '1' });

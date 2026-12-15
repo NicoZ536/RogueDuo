@@ -1732,7 +1732,7 @@ Konventionen aus `CONTENT_IDS.md`.
 | `decision_schwelle_tragen` / `_oeffnen` / `_aufreissen` / `_eins` | `dlg_dec_schwelle` | Statistik, `dlg_<npc>_ng` |
 | `ending_siegel` / `ending_morgengrauen` / `ending_durchlass` / `ending_eins` | `dlg_dec_schwelle` | Auswahl von `cs_ending_*`, `dlg_epilog`, `lore_epilog_*`, `ach_ending_*`, `cos_*`, `dlg_<npc>_ng` |
 
-**Summe:** 21 + 7 + 7 + 6 + 1 Fortschrittsflags, 34 Erzähl-/Schlüsselflags, 27 Entscheidungsflags, 4 Endflags.
+**Summe:** 21 + 7 + 7 + 6 + 1 = 42 Fortschrittsflags, 29 Erzählflags, 4 Schlüsselflags (`key_*`, `durchlass_bereit`), 26 Entscheidungsflags, 4 Endflags.
 
 ---
 

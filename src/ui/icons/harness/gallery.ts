@@ -57,7 +57,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 type TintMode = 'bunt' | 'neutral' | 'gesperrt';
 let tintMode: TintMode = 'bunt';
 
-function card(name: string, index: number): HTMLElement {
+function card(name: string, index: number, withLegend: boolean): HTMLElement {
   const c = el('div', 'gh-card');
   c.dataset.glyph = name;
   const tint = ELEMENT_TINTS[index % ELEMENT_TINTS.length]!;
@@ -65,6 +65,11 @@ function card(name: string, index: number): HTMLElement {
   const head = el('div', 'gh-name', name);
   head.appendChild(el('small', undefined, tintMode === 'bunt' ? tint : tintMode));
   c.appendChild(head);
+  if (withLegend) {
+    const legend = el('div', 'gh-legend');
+    for (const [, label] of FRAME_LABELS) legend.appendChild(el('span', undefined, label));
+    c.appendChild(legend);
+  }
   const frames = el('div', 'gh-frames');
   let html = '';
   for (const size of SIZES) {
@@ -120,7 +125,7 @@ function renderGallery(): void {
     section.id = `g-${group}`;
     section.appendChild(el('h2', undefined, `${GROUP_LABELS[group]} · ${names.length}`));
     const grid = el('div', 'gh-grid');
-    for (const name of names) grid.appendChild(card(name, index++));
+    names.forEach((name, i) => grid.appendChild(card(name, index++, i === 0)));
     section.appendChild(grid);
     scroll.appendChild(section);
 
@@ -129,11 +134,6 @@ function renderGallery(): void {
     jump.addEventListener('click', () => scroll.scrollTo({ top: section.offsetTop - 4, behavior: 'smooth' }));
     chips.appendChild(jump);
   }
-  // Legend row (frame names) once, above the first section.
-  const legend = el('div', 'gh-legend');
-  for (const [, label] of FRAME_LABELS) legend.appendChild(el('span', undefined, label));
-  legend.style.maxWidth = '320px';
-  scroll.prepend(legend);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -153,6 +153,7 @@ function renderSheet(): void {
   names = names.slice(from, from + count);
   const big = Number(params.get('big') ?? 72);
   const showGrid = params.get('grid') === '1';
+  const variant = params.get('v') ?? '1';
   const sheet = el('div', 'qa');
   sheet.style.setProperty('--cols', params.get('cols') ?? '8');
   names.forEach((name, i) => {
@@ -160,12 +161,18 @@ function renderSheet(): void {
     const b = el('div', 'qa-big' + (showGrid ? ' grid' : ''));
     b.innerHTML = iconSvg(name, { size: big });
     cell.appendChild(b);
-    const s1 = el('div', 'qa-small');
-    s1.innerHTML = iconSvg(name, { size: 20 }) + iconSvg(name, { size: 16 });
-    cell.appendChild(s1);
-    const s2 = el('div', 'qa-small');
     const tint = ELEMENT_TINTS[i % ELEMENT_TINTS.length]!;
-    s2.innerHTML = iconSvg(`${name}:${tint}`, { size: 32, frame: 'ability' });
+    const s1 = el('div', 'qa-small');
+    const s2 = el('div', 'qa-small');
+    if (variant === '2') {
+      // Second-pass sheet: phone sizes in the frames the game uses most.
+      s1.innerHTML = iconSvg(name, { size: 20 }) + iconSvg(`${name}:${tint}`, { size: 24, frame: 'round' });
+      s2.innerHTML = iconSvg(name, { size: 32, frame: 'item', rarity: RARITIES[i % RARITIES.length] }) + iconSvg(`${name}:${tint}`, { size: 32, frame: 'talent', dim: i % 3 === 0 });
+    } else {
+      s1.innerHTML = iconSvg(name, { size: 20 }) + iconSvg(name, { size: 16 });
+      s2.innerHTML = iconSvg(`${name}:${tint}`, { size: 32, frame: 'ability' });
+    }
+    cell.appendChild(s1);
     cell.appendChild(s2);
     const data = (GLYPHS as Record<string, string>)[name];
     const info = data ? analyzeGlyph(data) : undefined;

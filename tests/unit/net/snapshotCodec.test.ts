@@ -371,7 +371,8 @@ describe('snapshot codec', () => {
     }
     expect(dec.stats.malformed).toBeGreaterThan(3);
     // ArrayBuffer input works too
-    const ab = good.buffer.slice(good.byteOffset, good.byteOffset + good.length);
+    const ab = new ArrayBuffer(good.length);
+    new Uint8Array(ab).set(good);
     expect(new SnapshotDecoder().decode(ab, out)).not.toBeNull();
   });
 

@@ -666,6 +666,73 @@ describe('schatten: talent trees', () => {
     expect(points).toBeLessThanOrEqual(230);
   });
 
+  it('accepts the three example builds from docs/classes/schatten.md (70 points each, all gates met)', () => {
+    const builds: Record<string, Record<string, number>> = {
+      nachtklinge: {
+        scc_scharfe_klingen: 5, scc_hinterhaeltig: 3, scc_leichtfuessig: 3, scc_nachsetzen: 1, scc_schattenmantel: 3,
+        scc_praezision: 5, scc_stil_dolche: 1, scc_blutgier: 1, scc_doppelsprung: 1, scc_schwachpunkt: 1,
+        sca_grosswildjaeger: 3, sca_lauern: 3, sca_todeszeichen: 1, sca_kehlenschnitt: 1, sca_gezeichnet: 3,
+        sca_hinrichtung: 1, sca_einzelgaenger: 1, sca_gnadenlos: 3, sca_blutspur: 1, sca_zeichen_des_todes: 1,
+        sca_meuchelmord: 3, sca_todestanz: 1, sca_seelenernte: 1, sca_meisterassassine: 5, sca_klinge_der_geduld: 1,
+        scm_weiter_schritt: 2, scm_kettenschritt: 1, scm_nachhall: 1,
+        scp_klingenhaertung: 5, scp_schattenaffinitaet: 2, scp_reflexe: 3, scp_nachtsicht: 3,
+      },
+      maskenspieler: {
+        scc_leichtfuessig: 3, scc_fokussiert: 3, scc_fokusfluss: 1, scc_nachsetzen: 1, scc_scharfe_klingen: 2,
+        scc_verschwinden: 1, scc_schattenmantel: 3, scc_stil_katanas: 1, scc_schattenschleier: 2,
+        scc_gemeinsame_jagd: 3, scc_doppelsprung: 1, scc_gezinkte_karten: 1, scc_rueckendeckung: 1,
+        scc_fluchtinstinkt: 1,
+        sct_verschlagenheit: 3, sct_fallensteller: 3, sct_doppelgaenger: 1, sct_schattenwechsel: 1,
+        sct_desorientierung: 1, sct_lebensechte_kopie: 3, sct_rauchbombe: 1, sct_lockvogel: 1, sct_nebelwand: 3,
+        sct_komplize: 1, sct_trickreich: 1, sct_puppenspieler: 1, sct_seelentausch: 1, sct_maskenball: 1,
+        sct_fluchtkuenstler: 1, sct_grossmeister: 5, sct_herr_der_masken: 1,
+        scm_fallenkunde: 2, scm_sogfalle: 1, scm_weiter_schritt: 2, scm_phantomschritt: 1, scm_nachhall: 1,
+        scp_ausdauer: 5, scp_narbengewebe: 3, scp_fokusreserve: 2,
+      },
+      seuchenschuetze: {
+        scc_fokussiert: 3, scc_fokusfluss: 1, scc_leichtfuessig: 3, scc_nachsetzen: 1, scc_scharfe_klingen: 2,
+        scc_klingenfaecher: 1, scc_schattenmantel: 3, scc_stil_armbrust: 1, scc_klingenregen: 2,
+        scc_gemeinsame_jagd: 1, scc_gezinkte_karten: 1, scc_doppelsprung: 1,
+        scg_toxikologie: 3, scg_kontaktgift: 3, scg_giftklingen: 1, scg_schwaechendes_gift: 1, scg_tiefe_wunden: 3,
+        scg_giftwolke: 1, scg_ansteckung: 1, scg_nervengift: 1, scg_gegengift: 1, scg_dichte_schwaden: 3,
+        scg_giftbrand: 1, scg_toxische_detonation: 1, scg_miasma: 1, scg_seuchensturm: 1, scg_seuchenfuerst: 5,
+        scg_pesttraeger: 1,
+        scm_sprengladung: 2, scm_streubolzen: 1, scm_kettenreaktion: 1, scm_fallenkunde: 2, scm_giftfalle: 1,
+        scp_ausdauer: 5, scp_fokusreserve: 3, scp_reflexe: 1, scp_schnelle_haende: 3, scp_opportunist: 3,
+      },
+    };
+    const nodeById = new Map(allNodes.map(({ node }) => [node.id, node]));
+    for (const [name, ranks] of Object.entries(builds)) {
+      let total = 0;
+      for (const [id, rank] of Object.entries(ranks)) {
+        const n = nodeById.get(id);
+        expect(n, `${name}: unknown node ${id}`).toBeDefined();
+        if (!n) continue;
+        expect(rank >= 1 && rank <= n.maxRank, `${name}: rank of ${id}`).toBe(true);
+        total += rank * (n.cost ?? 1);
+      }
+      expect(total, `${name}: total points`).toBe(70);
+      for (const tree of SCHATTEN_TREES) {
+        const chosen = tree.nodes.filter((n) => ranks[n.id] !== undefined);
+        const groups = new Set<string>();
+        for (const n of chosen) {
+          const spentAbove = chosen
+            .filter((o) => o.pos.y < n.pos.y)
+            .reduce((sum, o) => sum + (ranks[o.id] as number) * (o.cost ?? 1), 0);
+          expect(spentAbove, `${name}: gate of ${n.id}`).toBeGreaterThanOrEqual(n.requiredPoints ?? 0);
+          const reqs = n.requires ?? [];
+          const ok = reqs.length === 0 || (n.requiresAny ? reqs.some((r) => r in ranks) : reqs.every((r) => r in ranks));
+          expect(ok, `${name}: requires of ${n.id}`).toBe(true);
+          if (n.exclusiveGroup) {
+            expect(groups.has(n.exclusiveGroup), `${name}: two picks in ${n.exclusiveGroup}`).toBe(false);
+            groups.add(n.exclusiveGroup);
+          }
+          if (n.requiredLevel) expect(n.requiredLevel, n.id).toBeLessThanOrEqual(60);
+        }
+      }
+    }
+  });
+
   it('prints the content summary', () => {
     const lines = SCHATTEN_TREES.map((t) => {
       const plain = t.nodes.filter(isPlainStatNode).length;

@@ -23,8 +23,8 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       perRank: { stats: [add('minionHp', 0.08)] },
     }),
     n('nesk_scharfe_klingen', 'Rostige Klingen', 'passive', 3, 5, 0, 'sword:bone', 'Deine Diener verursachen +{v} % Schaden.', {
-      dv: { v: ranks(3, 6) },
-      perRank: { stats: [add('minionDamage', 0.06)] },
+      dv: { v: ranks(3, 5) },
+      perRank: { stats: [add('minionDamage', 0.05)] },
     }),
 
     // ── Tier 1 ────────────────────────────────────────────────────────────────
@@ -330,12 +330,12 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       4,
       7,
       'crown:bone',
-      '+2 maximale Diener jeder Art und +{v} % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen {v2} % weniger Schaden.',
+      '+1 maximaler Diener jeder Art und +{v} % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine untoten Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen {v2} % weniger Schaden.',
       {
-        dv: { v: [25], v2: [25] },
+        dv: { v: [20], v2: [25] },
         level: 30,
         atRank1: {
-          stats: [add('minionCount', 2), add('minionDamage', 0.25), add('dmgBasic', -0.25), add('dmgSkill', -0.25)],
+          stats: [add('minionCount', 1), add('minionDamage', 0.2), add('dmgBasic', -0.25), add('dmgSkill', -0.25)],
           flags: ['ne_legion_redirect'],
         },
       },
@@ -348,11 +348,12 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       4,
       8,
       'skeleton:legendary',
-      '+{v} % Leben und Schaden deiner Diener. Auf Rang 5: +{v2} maximaler Skelettkrieger.',
+      '+{v} % Leben und Schaden deiner Diener. Auf Rang 5 ruft Skelettbeschwörung {v2} Skelett mehr pro Wirkung.',
       {
         dv: { v: ranks(5, 3), v2: flat(5, 1) },
+        preview: 'ne_skelettbeschwoerung',
         perRank: { stats: [add('minionDamage', 0.03), add('minionHp', 0.03)] },
-        atMax: { abilityMods: [pm('ne_skelettbeschwoerung', 'cap', 1)] },
+        atMax: { abilityMods: [pm('ne_skelettbeschwoerung', 'count', 1)] },
       },
     ),
   ],

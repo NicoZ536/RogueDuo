@@ -103,12 +103,14 @@ export const PALADIN_CLASS: ClassDef = {
   passive: {
     name: 'Inbrunst',
     desc:
-      'Jeder erlittene Treffer gewährt 5 Glaube. Solange dein Glaube bei mindestens 50 % liegt, bist du inbrünstig: ' +
+      'Jeder erlittene Treffer gewährt 5 Glaube – auch wenn ein Schild ihn abfängt. Solange dein Glaube bei mindestens 50 % liegt, bist du inbrünstig: ' +
       'Grundangriffe verursachen zusätzlich 25 % Waffenschaden als Heiligschaden und heilen einmal pro Sekunde den ' +
       'am schwersten verwundeten Verbündeten um 1 % seiner maximalen LP.',
     bundle: {
       triggers: [
+        // onDamaged = a hit that cost HP, onBlock = a hit fully absorbed by a shield (mutually exclusive events).
         trig('pa_passive_faith_on_damaged', 'onDamaged', [{ op: 'resource', amount: 5, target: 'self' }], { icd: 0.4 }),
+        trig('pa_passive_faith_on_block', 'onBlock', [{ op: 'resource', amount: 5, target: 'self' }], { icd: 0.4 }),
         trig(
           'pa_passive_fervor_smite',
           'onBasicHit',

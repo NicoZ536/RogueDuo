@@ -1,0 +1,44 @@
+/**
+ * Simulation entry point. Importing this module registers the built-in ability primitives, AI archetypes,
+ * attack patterns, hazard scripts, scenes and all content scripts (src/sim/scripts).
+ *
+ * Public facade: createGameSim (GameSim from ./api), computeStatSheet, abilityTooltip.
+ * Everything else exported here is the extension surface for other sim / content agents — see docs/SIM_GUIDE.md.
+ */
+import './abilities/lib';
+import './enemies/archetypes';
+import './enemies/patterns';
+import './world/hazards';
+import './scenes/hub';
+import './scenes/training';
+import './scenes/benchmark';
+import './scenes/arena';
+import './scripts';
+
+export { createGameSim, GameSimImpl } from './sim';
+export { computeStatSheet, abilityTooltip, sheetFromBuild, tooltipFromBuild, expectedDamage } from './build/sheet';
+export { compileBuild, CompiledBuild, talentNode, type BuildExtras, type CompiledTrigger } from './build/compile';
+export { resolveAbility, type ResolvedAbility } from './build/ability';
+
+// extension registries
+export { registerAbilityScript, getAbilityScript } from './abilities/registry';
+export { registerEffectScript, runEffects, type EffectCtx, type EffectScript } from './combat/effects';
+export { registerAiArchetype, registerAttackPattern, aiApproach, aiKeepDistance, aiMoveTo, aiStrafe, aiStop, aiTryAttack, aiStartAttack, aiCancelAttack, aiPickTarget } from './enemies/ai';
+export type { AiArchetypeImpl, AiCtx, AttackCtx, AttackPatternImpl } from './enemies/types';
+export { registerEliteAffixScript, type EliteAffixImpl } from './enemies/elite';
+export { registerBossMechanic, registerBossPhaseScript, type BossMechanicCtx, type BossMechanicImpl } from './enemies/boss';
+export { registerHazardScript, type HazardRuntime, type HazardScript } from './world/hazards';
+export { registerSoulActScript, type SoulActCtx, type SoulActScript } from './coop/soul';
+export { registerModifierScript, type ModifierScript } from './enemies/modifiers';
+export { registerScene, registerArena, getArena, type Scene, type SceneHost, type SceneFactory } from './scenes/scene';
+
+// frequently used building blocks
+export { World } from './core/world';
+export { Actor, Projectile, Zone, Pickup, Interactable, PropEnt, TEAM_ENEMY, TEAM_PLAYER, CC } from './core/entities';
+export { S, STAT_IDS, StatBlock } from './core/stats';
+export { HF } from './combat/flags';
+export { dealDamage, healActor, addShield, killActor } from './combat/damage';
+export { applyStatus, applyStatusId, removeStatusId, hasStatus, statusStacks, cleanse } from './combat/status';
+export { spawnEnemy, type SpawnOpts } from './enemies/spawn';
+export * as scaling from './enemies/scaling';
+export * as grid from './world/grid';

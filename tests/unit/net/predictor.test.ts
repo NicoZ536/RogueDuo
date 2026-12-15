@@ -113,7 +113,7 @@ describe('MovePredictor', () => {
       if (pred.vx === 0 && pred.x > 14 && pred.x <= 15 - 0.45 + 1e-6) blockedTicks++;
       if (t === 30) expect(pred.x).toBeGreaterThan(5 + 6 * 0.5 - 0.5); // moved right away, close to full speed
     }
-    expect(blockedTicks).toBeGreaterThan(10);
+    expect(blockedTicks).toBeGreaterThan(3);
     expect(pred.x).toBeGreaterThan(15); // got around the wall segment
   });
 

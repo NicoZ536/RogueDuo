@@ -7,7 +7,7 @@ export const ITEMS = {
   // Cuirass: pauldrons, neck cut, centre ridge.
   armor: 'M8 2.5L3.8 4.6L2.2 9.8L6 11.2V21.5H18V11.2L21.8 9.8L20.2 4.6L16 2.5C15.4 4.6 14 5.8 12 5.8C10 5.8 8.6 4.6 8 2.5ZM11.3 9h1.4v9.5h-1.4ZM7.6 12.6h2.4V14H7.6ZM14 12.6h2.4V14H14Z',
   // Gauntlet mitten with flared cuff.
-  gloves: 'M8.4 15.8V7.4C8.4 4.4 10.4 2.5 13 2.5C15.6 2.5 17.6 4.4 17.6 7.4V15.8Z|M8.4 9.2L6 7.6a1.7 1.7 0 0 0-2.2 2.5L8.4 15z|M6.8 17h12.4l1.3 4.5h-15ZM8.6 18.6l-.4 1.4h9.6l-.4-1.4Z',
+  gloves: 'M8.4 15.8V7.4C8.4 4.4 10.4 2.5 13 2.5C15.6 2.5 17.6 4.4 17.6 7.4V15.8ZM10.9 4.8h1v4.6h-1ZM14.1 4.8h1v4.6h-1Z|M8.4 9.2L6 7.6a1.7 1.7 0 0 0-2.2 2.5L8.4 15z|M6.8 17h12.4l1.3 4.5h-15ZM8.6 18.6l-.4 1.4h9.6l-.4-1.4Z',
   // Side-view boot with cuff and sole.
   boots: 'M5 2.5H13V12.4L17.6 14.4C19.2 15.1 20 16.4 20 18V21.5H5ZM5 18.2H20V19.6H5ZM5 5.6H13V7H5Z',
   // Chain with a faceted pendant.
@@ -15,7 +15,7 @@ export const ITEMS = {
   // Band with a set stone.
   ring: 'M12 8a7 7 0 1 0 0 14a7 7 0 1 0 0-14zM12 10.6a4.4 4.4 0 1 1 0 8.8a4.4 4.4 0 1 1 0-8.8z|M12 1.5L15.6 4.6L12 8.8L8.4 4.6Z',
   // Strap with a square buckle.
-  belt: 'M1.5 9.4h5.6v5.2H1.5z|M16.9 9.4h5.6v5.2h-5.6zM19 11.2h1.6v1.6H19z|M7.5 6h9v12h-9zM9.8 8.3h4.4v2.6H9.8zM9.8 13.1h4.4v2.6H9.8z',
+  belt: 'M1.5 8.6h5.6v6.8H1.5z|M16.9 8.6h5.6v6.8h-5.6zM19 11.1h1.8v1.8H19z|M7.5 5h9v14h-9zM9.8 7.4h4.4v3.4H9.8zM9.8 13.2h4.4v3.4H9.8z',
   // Hooded cape.
   cloak: 'M12 1.8C9 1.8 7.4 3.8 7.4 6.4C5.4 9 3.8 15 3.2 21.6L7.8 20L12 22.2L16.2 20L20.8 21.6C20.2 15 18.6 9 16.6 6.4C16.6 3.8 15 1.8 12 1.8ZM12 4.3C13.6 4.3 14.4 5.4 14.4 6.8C14.4 8.2 13.4 9.2 12 9.8C10.6 9.2 9.6 8.2 9.6 6.8C9.6 5.4 10.4 4.3 12 4.3ZM11.4 11.6h1.2L13 19.6l-1 .6-1-.6Z',
   // Three-pointed crown with jewels and band.

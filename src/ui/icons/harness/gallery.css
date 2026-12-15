@@ -137,7 +137,7 @@ body {
   color: var(--bone-dim);
   letter-spacing: 0.06em;
   text-align: center;
-  padding: 0 8px 4px;
+  padding: 0 0 4px;
 }
 .gh-grid {
   display: grid;

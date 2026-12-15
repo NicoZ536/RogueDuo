@@ -252,24 +252,32 @@ export function buildSdp(e: SdpEssence): string {
   return lines.join('\r\n') + '\r\n';
 }
 
-async function pipe(bytes: Uint8Array, stream: { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> }): Promise<Uint8Array> {
+type ByteTransform = { readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array> };
+
+async function pipe(bytes: Uint8Array, stream: ByteTransform): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
-  void writer.write(toArrayBuffer(bytes)).catch(() => undefined);
-  void writer.close().catch(() => undefined);
   const reader = stream.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-  }
-  return concatBytes(...chunks);
+  // a typed array works everywhere (Node's implementation rejects a bare ArrayBuffer)
+  const written = writer.write(new Uint8Array(toArrayBuffer(bytes))).then(() => writer.close());
+  const read = (async (): Promise<Uint8Array> => {
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    return concatBytes(...chunks);
+  })();
+  // a failed write must not leave the reader waiting forever
+  written.catch(() => reader.cancel().catch(() => undefined));
+  const [, out] = await Promise.all([written, read]);
+  return out;
 }
 
 async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array | null> {
   if (typeof CompressionStream !== 'function') return null;
   try {
-    return await pipe(bytes, new CompressionStream('deflate-raw') as unknown as { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> });
+    return await pipe(bytes, new CompressionStream('deflate-raw') as unknown as ByteTransform);
   } catch {
     return null;
   }
@@ -277,7 +285,7 @@ async function deflateRaw(bytes: Uint8Array): Promise<Uint8Array | null> {
 
 async function inflateRaw(bytes: Uint8Array): Promise<Uint8Array> {
   if (typeof DecompressionStream !== 'function') throw new Error('DecompressionStream is not available in this browser');
-  return pipe(bytes, new DecompressionStream('deflate-raw') as unknown as { readable: ReadableStream<Uint8Array>; writable: WritableStream<BufferSource> });
+  return pipe(bytes, new DecompressionStream('deflate-raw') as unknown as ByteTransform);
 }
 
 const VERSION = 1;

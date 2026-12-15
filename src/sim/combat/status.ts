@@ -331,7 +331,7 @@ export function applyStatus(w: World, tgt: Actor, idx: number, stacks: number, d
 
   if (srcPlayer >= 0 && info.debuff && tgt.team === TEAM_ENEMY) {
     const p = w.players[srcPlayer];
-    if (p && src && src.kind === EntKind.Player) fireTriggers(w, p, TE.onStatusApplied, tgt, null, null, null, idx, null, 1);
+    if (p && src && src.kind === EntKind.Player) fireTriggers(w, p, TE.onStatusApplied, tgt, null, null, -1, idx, null, 1);
     if (!noReact) synergyOnStatus(w, tgt, idx, srcPlayer, src);
   }
   return true;

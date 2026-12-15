@@ -38,7 +38,7 @@ const VIEWPORTS = [
 
 /**
  * Scenes: `q` = harness query, `wait` = ms before the shot, `steps` = clicks (selector or text) before it,
- * `camera` = 'fake' (default, Chromium test pattern) | 'denied' | 'none'.
+ * `camera` = 'fake' (default, Chromium test pattern) | 'none'.
  */
 const SCENES = [
   { name: 'boot', q: 'screen=boot&progress=0.45' },
@@ -53,7 +53,7 @@ const SCENES = [
   { name: 'lobby-host-offline-offer', q: 'screen=lobby_host&offline=1', wait: 1600 },
   { name: 'lobby-host-offline-scan', q: 'screen=lobby_host&offline=1', wait: 1600, steps: ['text=Antwort scannen'], after: 1500 },
   { name: 'lobby-join-scanning', q: 'screen=lobby_join', wait: 2200 },
-  { name: 'lobby-join-camera-denied', q: 'screen=lobby_join', wait: 1800, camera: 'denied' },
+  { name: 'lobby-join-camera-denied', q: 'screen=lobby_join&camera=denied', wait: 1800, camera: 'none' },
   { name: 'lobby-join-no-camera', q: 'screen=lobby_join', wait: 1800, camera: 'none' },
   { name: 'lobby-join-code-typed', q: 'screen=lobby_join&net=slow', wait: 1500, camera: 'none', type: ['.rd-codeinput', 'k7m2qx'] },
   { name: 'lobby-join-connecting', q: 'screen=lobby_join&net=slow', wait: 1500, camera: 'none', type: ['.rd-codeinput', 'k7m2qx'], steps: ['text=Beitreten'], after: 1200 },
@@ -122,11 +122,10 @@ async function main() {
     }
   }
 
-  // camera: 'fake' needs the fake device + auto-accepted prompt; 'denied' has a device but no permission;
-  // 'none' has permission but no device.
+  // camera 'fake': Chromium's fake device with an auto-accepted prompt (a moving test pattern in the scanner);
+  // 'none': no device at all. The "permission denied" state is forced by the harness (?camera=denied).
   const browsers = {
     fake: await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] }),
-    plain: await chromium.launch({ args: ['--use-fake-device-for-media-stream'] }),
     none: await chromium.launch(),
   };
 
@@ -139,7 +138,7 @@ async function main() {
       for (const scene of SCENES) {
         if (sceneFilter && !scene.name.includes(sceneFilter)) continue;
         const camera = scene.camera ?? 'fake';
-        const browser = camera === 'fake' ? browsers.fake : camera === 'denied' ? browsers.plain : browsers.none;
+        const browser = camera === 'fake' ? browsers.fake : browsers.none;
         const context = await browser.newContext({
           viewport: { width: vp.width, height: vp.height },
           deviceScaleFactor: 3,
@@ -147,7 +146,7 @@ async function main() {
           hasTouch: true,
           locale: 'de-DE',
           userAgent: scene.ua === 'ios' ? IOS_UA : undefined,
-          permissions: camera === 'denied' ? [] : ['camera'],
+          permissions: ['camera'],
         });
         const page = await context.newPage();
         const errors = [];
@@ -171,7 +170,9 @@ async function main() {
             await page.waitForTimeout(450);
           }
           if (scene.after) await page.waitForTimeout(scene.after);
-          await page.screenshot({ path: resolve(outDir, vp.name, `${scene.name}.png`) });
+          const file = resolve(outDir, vp.name, `${scene.name}.png`);
+          // a loaded machine can miss the first capture of a continuously animating page: retry once
+          await page.screenshot({ path: file, timeout: 20000 }).catch(() => page.screenshot({ path: file, timeout: 40000 }));
           shots++;
           const small = await page.evaluate(auditTouchTargets, MIN_TARGET);
           const layout = await page.evaluate(auditLayout);

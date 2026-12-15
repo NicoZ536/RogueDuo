@@ -381,12 +381,13 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       1,
       6,
       'crown:bone',
-      '+1 maximaler Diener jeder Art. Jede Beschwörung gewährt dir einen Schild in Höhe von {v} % deiner maximalen LP für {v2} s.',
+      '+1 maximaler Skelettkrieger. Jede Beschwörung gewährt dir einen Schild in Höhe von {v} % deiner maximalen LP für {v2} s.',
       {
         dv: { v: [4], v2: [4] },
         requires: ['nec_totenwache'],
+        preview: 'ne_skelettbeschwoerung',
         atRank1: {
-          stats: [add('minionCount', 1)],
+          abilityMods: [pm('ne_skelettbeschwoerung', 'cap', 1)],
           triggers: [trig('nec_meister_des_grabes', 'onSummon', [{ op: 'shield', pctMaxHp: 0.04, duration: 4, target: 'self' }], { icd: 3 })],
         },
       },
