@@ -783,7 +783,7 @@
   display: flex;
   align-items: center;
   gap: var(--rd-s2);
-  max-width: min(62%, calc(100% - var(--st-inset-r) - 120px));
+  max-width: 62%;
   padding: 6px var(--rd-s3);
   font-size: var(--rd-fs-sm);
   line-height: 1.25;
@@ -793,6 +793,10 @@
 }
 .st-banner[hidden],
 .st-filterchip[hidden] {
+  display: none;
+}
+/* an open side sheet explains the read-only state in its footer: no second banner next to it */
+.st-main:has(.st-sheet.is-open) .st-banner {
   display: none;
 }
 .rd-root .st-filterchip {

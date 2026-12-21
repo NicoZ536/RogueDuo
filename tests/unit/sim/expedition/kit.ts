@@ -5,7 +5,10 @@
  * stand in doors.
  */
 import '../../../../src/data/content/core';
-import '../../../../src/data/content/classes';
+import '../../../../src/data/content/classes/vernichter';
+import '../../../../src/data/content/classes/vernichter_mods';
+import '../../../../src/data/content/classes/arkanistin';
+import '../../../../src/data/content/classes/arkanistin_mods';
 import '../../../../src/data/content/coop';
 import '../../../../src/data/content/world';
 import '../../../../src/data/content/items';

@@ -26,6 +26,9 @@ Punkte-Pools:
 - **Charakterpunkte**: 1 pro Seelenrang (kontoweit) → allgemeiner Charakterbaum.
 - **Seelenscherben** (dauerhafte Währung) → permanente Freischaltungen (`permanent`-Baum, Kosten je Rang in Scherben, nicht zurücksetzbar).
 - **Paktpunkte**: 1 pro Paktstufe (geteilt) → Koop-Baum.
+- **Freischaltstufen (klassenübergreifend verbindlich):** Die beiden Fähigkeitsknoten jeder Spezialisierung verlangen
+  Klassenstufe 4 bzw. 8, der Ultimate-Knoten Stufe 12. Spezialisierungsfähigkeiten haben kein `unlockLevel` in der
+  Fähigkeitsdefinition – sie kommen ausschließlich über ihre Talentknoten.
 - Respec: jederzeit im Hub (nicht im Kampf); kostet Gold, steigend mit ausgegebenen Punkten (`25 × Punkte`),
   erste Rücksetzung je Baum gratis.
 

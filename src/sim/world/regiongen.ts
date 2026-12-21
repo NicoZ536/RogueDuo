@@ -89,7 +89,7 @@ export function makeRegionGen(themes: readonly ThemeSpec[], pick?: (req: RoomReq
   return (req) => {
     let theme = req.theme ? themes.find((t) => t.id === req.theme) : undefined;
     if (!theme && pick) theme = pick(req, themes);
-    if (!theme) theme = themes[((req.seed >>> 0) ^ (req.roomId * 7919)) % themes.length] as ThemeSpec;
+    if (!theme) theme = themes[(((req.seed >>> 0) ^ (req.roomId * 7919)) >>> 0) % themes.length] as ThemeSpec;
     return buildRoom(req, theme);
   };
 }
@@ -157,7 +157,7 @@ const GENERIC_SHAPES: readonly ShapeKind[] = ['blob', 'blob', 'blob', 'hall', 'h
 function genericTheme(req: RoomRequest): ThemeSpec {
   const kit = regionKit(req);
   const themes = req.region ? req.region.themes : [];
-  const id = req.theme ?? (themes.length > 0 ? (themes[((req.seed >>> 0) ^ (req.roomId * 7919)) % themes.length] as string) : 'default');
+  const id = req.theme ?? (themes.length > 0 ? (themes[(((req.seed >>> 0) ^ (req.roomId * 7919)) >>> 0) % themes.length] as string) : 'default');
   const style: StageStyle = { ...DEFAULT_STYLE, light: kit.light, pillar: kit.tall[0], statue: kit.tall[1] ?? kit.tall[0], clutter: kit.clutter.length > 0 ? kit.clutter : DEFAULT_STYLE.clutter, decor: kit.decor.length > 0 ? kit.decor : DEFAULT_STYLE.decor };
   return {
     id,

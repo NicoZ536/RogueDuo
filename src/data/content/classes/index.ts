@@ -7,3 +7,5 @@ import './schatten';
 import './druidin';
 import './paladin';
 import './nekromant';
+import './vernichter_trees';
+import './arkanistin_trees';

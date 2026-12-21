@@ -50,6 +50,8 @@ export interface DynamicQuality {
   /** Disabling restores the base quality and stops adapting. */
   setEnabled(enabled: boolean): void;
   readonly enabled: boolean;
+  /** Adapter for the app loop (add it AFTER the monitor's listener): `idle(dt)` → update(dt). */
+  frameListener(): { idle(dt: number): void };
   /** Restores the base quality, switches the ladder's dynamic resolution off and detaches from the monitor. */
   dispose(): void;
 }
@@ -76,6 +78,7 @@ class Controller implements DynamicQuality {
   private dynresKnown = false;
   private shownCapped = false;
   private frameCpu = -1;
+  private listener: { idle(dt: number): void } | null = null;
   private appliedLevel = 0;
   private lastFrames = -1;
   private sinceInfo = 0;
@@ -218,6 +221,11 @@ class Controller implements DynamicQuality {
     this.lastFrames = -1;
     this.syncDynres();
     this.publish();
+  }
+
+  frameListener(): { idle(dt: number): void } {
+    if (!this.listener) this.listener = { idle: (dt: number) => this.update(dt) };
+    return this.listener;
   }
 
   dispose(): void {

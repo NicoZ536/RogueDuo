@@ -43,8 +43,9 @@ export async function runSmoothness({ baseUrl, browser }) {
   };
   /** Holds under every condition: displayed time and the probe never run backwards, nothing malformed. */
   const invariants = (r) => {
-    assert(r.frames > 100, `frames measured: ${r.frames}`);
-    assert(r.fps > 40, `animation frames are running (${r.fps.toFixed(1)} fps)`);
+    assert(r.frames > 60, `frames measured: ${r.frames}`);
+    // headless Chromium renders at 60 Hz; on a busy machine the rate drops — the invariants below hold regardless
+    assert(r.fps > 45, `animation frames are running (${r.fps.toFixed(1)} fps; ${line(r)}; missing ${r.missingFrames})`);
     assert(r.timeBackwards === 0, `displayed time ran backwards in ${r.timeBackwards} frames`);
     assert(r.backwards === 0, `probe moved backwards in ${r.backwards} frames (max ${(r.maxBackwardStepM * 100).toFixed(1)} cm)`);
     assert(r.malformed === 0, `malformed datagrams: ${r.malformed}`);

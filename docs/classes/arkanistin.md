@@ -451,7 +451,9 @@ und `slot:skill` · `cost` (Erleuchtung).
 
 1. **Mana-Schwellen** (A4): Manaflut ≥ 70 % ist mit `arc_studium`, `arp_weiter_geist` und +20 aus dem Knoten selbst
    (bis 157 Mana) leicht zu halten; eventuell 80 %. Manabrand < 35 % zusammen mit Zehrender Macht (−60 %
-   Regeneration, die auch die +3/s des Manabrands kürzt) nachmessen.
+   Regeneration, die auch die +3/s des Manabrands kürzt) nachmessen. `arc_manafluss` gibt +1 Mana je **getroffenem
+   Gegner** (Trigger feuern je Treffer), während die Engine-eigene Gutschrift je Angriff nur einmal zählt – die
+   durchschlagende Lanze des Magierstabs profitiert überproportional.
 2. **Arkaner Strahl als Auslöser**: Er trifft 5-mal je Sekunde und Gegner. `ara_destabilisieren` (5 Stapel in 1 s),
    `arc_thermoschock`, `arfr_zersplittern` und `arf_sengende_hitze` (25 % je Tick unter Weltenbrand) feuern darüber
    sehr zuverlässig. Sperren (1 s) sind gesetzt, die Brand-Chance nicht.
