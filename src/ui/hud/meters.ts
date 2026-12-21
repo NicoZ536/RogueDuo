@@ -5,6 +5,8 @@ import { BarCell, ClassCell, IntCell, ShowCell, TextCell, VarCell, domStats } fr
 
 /** Seconds in which the second soul act still counts as resonance (GAME_DESIGN §3). */
 export const RESONANCE_WINDOW = 2;
+/** Seconds 'Seelenakt bereit' is spelled out; afterwards the breathing corona says it. */
+const READY_LABEL_SECONDS = 4;
 
 /**
  * Soul energy as a small solar eclipse at the bottom edge: a dark moon, and a corona that closes clockwise with
@@ -24,6 +26,8 @@ export class SoulMeter {
   private readonly cLabel: TextCell;
   private readonly cLabelShow: ShowCell;
   private resonanceT = 0;
+  private readyT = 0;
+  private wasReady = false;
 
   constructor() {
     this.el = h(
@@ -71,7 +75,10 @@ export class SoulMeter {
     this.cResonance.set(resonance);
     const ready = hud.soulActUsable && hud.downedT < 0;
     this.cReady.set(ready);
-    this.cLabelShow.set(ready || resonance);
+    if (ready && !this.wasReady) this.readyT = READY_LABEL_SECONDS;
+    else if (this.readyT > 0) this.readyT -= dt;
+    this.wasReady = ready;
+    this.cLabelShow.set((ready && this.readyT > 0) || resonance);
     if (resonance) this.cLabel.set('Resonanz – jetzt auslösen!');
     else if (ready) this.cLabel.set('Seelenakt bereit');
   }

@@ -28,7 +28,7 @@ export const FW_MB_DORNENKOENIGIN: BossDef = {
   model: KOENIGIN,
   scale: 1.5,
   radius: 0.9,
-  hp: 3000,
+  hp: 3300,
   damage: 17,
   speed: 3,
   armor: 20,
@@ -118,7 +118,6 @@ export const FW_MB_DORNENKOENIGIN: BossDef = {
   ],
   arena: 'arena_dornenkoenigin',
   introCutscene: 'cs_fw_mb_dornenkoenigin_intro',
-  introDialog: 'dlg_mb_dornenkoenigin',
   enrageAfter: 210,
   trophy: 'trophy_dornenkoenigin',
   loot: 'loot_miniboss',
@@ -139,7 +138,7 @@ export const FW_MB_HOHLER_RITTER: BossDef = {
   model: RITTER,
   scale: 1.3,
   radius: 0.75,
-  hp: 3300,
+  hp: 2900,
   damage: 22,
   speed: 3.4,
   armor: 40,
@@ -151,7 +150,9 @@ export const FW_MB_HOHLER_RITTER: BossDef = {
   attacks: [
     atk(RITTER, 'hieb', 'Wachhieb', 'melee_arc', T(2.6, 0, 2.2, 0.6, 0.5), 1, 'physical', 'attack1', { radius: 2.6, arc: 120, hits: 2, hitDelay: 0.5, lunge: 0.8 }, { telegraph: 'cone', vfx: 'slash_physical', weight: 1.4 }),
     atk(RITTER, 'ausfall', 'Ausfall', 'thrust', T(5, 1.5, 5, 0.65, 0.6), 1.3, 'physical', 'attack2', { length: 5.5, width: 1.3, lunge: 2.5, knockback: 5 }, { telegraph: 'line', vfx: 'thrust_physical' }),
-    atk(RITTER, 'lanzensturm', 'Lanzensturm', 'charge', T(9, 5, 14, 1.1, 0.8), 1.7, 'physical', 'special1', { length: 14, width: 2, speed: 16, knockback: 10, wallStun: 3.5, lockTime: 0.45, firstDelay: 4 }, {
+    // timed (priority): the weak_point mechanic lives off this charge, so it also comes when a player sticks to him,
+    // and it runs far enough to end at a pillar or the wall when it is dodged
+    atk(RITTER, 'lanzensturm', 'Lanzensturm', 'charge', T(10, 0, 16, 1.1, 0.8), 1.7, 'physical', 'special1', { priority: 1, length: 20, width: 2, speed: 18, knockback: 10, wallStun: 3.5, lockTime: 0.45, firstDelay: 5 }, {
       telegraph: 'line',
       vfx: 'charge_dust',
       weight: 1.8,
@@ -159,13 +160,13 @@ export const FW_MB_HOHLER_RITTER: BossDef = {
     atk(RITTER, 'schildstoss', 'Schildstoß', 'push', T(8, 0, 3, 0.6, 0.5), 0.6, 'physical', 'block', { radius: 3, angle: 140, force: 15 }, { telegraph: 'cone', vfx: 'nova_physical', weight: 0.8 }),
     // ── phase II ──────────────────────────────────────────────────────────────
     // double charge: the second run starts right after the first (chain); both can crash
-    atk(RITTER, 'sturm_a', 'Doppelter Lanzensturm', 'charge', T(11, 5, 14, 1.1, 0.25), 1.6, 'physical', 'special1', { length: 14, width: 2, speed: 17, knockback: 10, wallStun: 3.5, lockTime: 0.45, firstDelay: 3 }, {
+    atk(RITTER, 'sturm_a', 'Doppelter Lanzensturm', 'charge', T(12, 0, 16, 1.1, 0.25), 1.6, 'physical', 'special1', { priority: 1, length: 20, width: 2, speed: 19, knockback: 10, wallStun: 3.5, lockTime: 0.45, firstDelay: 3 }, {
       telegraph: 'line',
       vfx: 'charge_dust',
       weight: 1.8,
       chain: r('sturm_b'),
     }),
-    atk(RITTER, 'sturm_b', 'Kehrtwende', 'charge', T(0.5, 0, 99, 0.75, 0.9), 1.6, 'physical', 'special2', { length: 14, width: 2, speed: 17, knockback: 10, wallStun: 3.5, lockTime: 0.4 }, {
+    atk(RITTER, 'sturm_b', 'Kehrtwende', 'charge', T(0.5, 0, 99, 0.75, 0.9), 1.6, 'physical', 'special2', { length: 20, width: 2, speed: 19, knockback: 10, wallStun: 3.5, lockTime: 0.4 }, {
       telegraph: 'line',
       vfx: 'charge_dust',
       weight: 0,
@@ -184,7 +185,7 @@ export const FW_MB_HOHLER_RITTER: BossDef = {
       ngPlus: true,
     }),
     atk(RITTER, 'letzte_wache', 'Letzte Wache', 'enrage', T(999, 0, 99, 0, 0.5), 0, 'physical', 'roar', { dmgMul: 1.5, speedMul: 1.25, cdMul: 0.7 }, { telegraph: 'none', vfx: 'enrage_burst', weight: 0 }),
-    mechanic(RITTER, 'weak_point', 'Kronwachenrüstung', { guard: 0.5, vuln: 0.6 }, { vfx: 'weak_point_open' }),
+    mechanic(RITTER, 'weak_point', 'Kronwachenrüstung', { guard: 0.5, vuln: 0.9 }, { vfx: 'weak_point_open' }),
   ],
   phases: [
     {
@@ -216,7 +217,6 @@ export const FW_MB_HOHLER_RITTER: BossDef = {
   ],
   arena: 'arena_hohler_ritter',
   introCutscene: 'cs_fw_mb_hohler_ritter_intro',
-  introDialog: 'dlg_mb_hohler_ritter',
   enrageAfter: 210,
   trophy: 'trophy_hohler_ritter',
   loot: 'loot_miniboss',

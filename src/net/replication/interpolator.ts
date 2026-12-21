@@ -17,6 +17,9 @@
  *   • a single late datagram or a burst that was stuck in a buffer does not move the clock estimate; only a
  *     shift that persists for RE_ANCHOR_AFTER seconds does (the host paused, the route changed).
  *
+ * While a stall is bridged, entities continue along their last velocity for a moment. Where that guess was wrong
+ * (the entity stopped or turned meanwhile) the error is eased out over ~0.2 s instead of snapping in one frame.
+ *
  * Every entity has its own short sample history, so partial snapshots (a datagram covering only an id range,
  * see snapshotCodec.ts) can be pushed directly: entities outside the range are simply not touched.
  */
@@ -69,6 +72,10 @@ const MAX_SPEED_UP = 0.5;
 const SNAP_FORWARD = 0.5;
 /** Client: further ahead than this → the host clock really went back (should be handled in push) → jump. */
 const SNAP_BACK = 1.5;
+/** Client: rate (1/s) at which the error of an extrapolated position is eased out once real data is back. */
+const EASE_RATE = 10;
+/** Client: larger extrapolation errors are not eased (the entity was moved, not mispredicted). */
+const EASE_MAX = 2;
 
 interface Track {
   id: number;
@@ -87,12 +94,22 @@ interface Track {
   animStart: number;
   vx: number;
   vy: number;
+  /** Displayed − real position, decaying (see EASE_RATE). */
+  easeX: number;
+  easeY: number;
+  /** The last frame showed a guess: based on the sample of `guessTime`, at (guessX, guessY), moving with (guessVx, guessVy). */
+  guessing: boolean;
+  guessTime: number;
+  guessX: number;
+  guessY: number;
+  guessVx: number;
+  guessVy: number;
 }
 
 function createTrack(): Track {
   const samples: SnapEntity[] = [];
   for (let i = 0; i < RING; i++) samples.push(createSnapEntity());
-  return { id: 0, kind: 0, def: 0, samples, times: new Float64Array(RING), head: 0, count: 0, removeAt: -1, shown: false, touch: 0, animSeq: -1, animStart: 0, vx: 0, vy: 0 };
+  return { id: 0, kind: 0, def: 0, samples, times: new Float64Array(RING), head: 0, count: 0, removeAt: -1, shown: false, touch: 0, animSeq: -1, animStart: 0, vx: 0, vy: 0, easeX: 0, easeY: 0, guessing: false, guessTime: 0, guessX: 0, guessY: 0, guessVx: 0, guessVy: 0 };
 }
 
 export function createViewEntity(): ViewEntity {
@@ -227,6 +244,9 @@ export class SnapshotInterpolator {
     t.animStart = 0;
     t.vx = 0;
     t.vy = 0;
+    t.easeX = 0;
+    t.easeY = 0;
+    t.guessing = false;
     return t;
   }
 
@@ -450,6 +470,7 @@ export class SnapshotInterpolator {
       if (rt > horizon) rt = horizon > this.renderTime ? horizon : this.renderTime;
     }
     this.stats.timeError = want - rt;
+    const advance = rt > this.renderTime ? rt - this.renderTime : 0;
     this.renderTime = rt;
     this.resync = false;
 
@@ -468,6 +489,7 @@ export class SnapshotInterpolator {
     let n = 0;
     let extrapolated = 0;
     const smooth = Math.min(1, frameDt * 20);
+    const easeKeep = Math.exp(-EASE_RATE * frameDt);
     const ready = this.hasData && this.offsetKnown;
     for (let i = 0; ready && i < this.trackCount; i++) {
       const t = this.tracks[i]!;
@@ -501,6 +523,7 @@ export class SnapshotInterpolator {
       copySnapEntity(v, a);
       let svx = 0;
       let svy = 0;
+      let guess = false;
       if (bi >= 0) {
         const b = t.samples[bi]!;
         const span = t.times[bi]! - ta;
@@ -538,7 +561,32 @@ export class SnapshotInterpolator {
             svx = dx / span;
             svy = dy / span;
           }
-          if (dx !== 0 || dy !== 0) extrapolated++;
+          if (dx !== 0 || dy !== 0) {
+            extrapolated++;
+            guess = true;
+          }
+        }
+      }
+      if (this.mode === 'client') {
+        t.easeX *= easeKeep;
+        t.easeY *= easeKeep;
+        if (t.guessing && t.times[t.head] !== t.guessTime) {
+          // real data is back: go on from what is on screen and ease the difference out
+          const ex = t.guessX + t.guessVx * advance - v.x;
+          const ey = t.guessY + t.guessVy * advance - v.y;
+          const small = ex * ex + ey * ey <= EASE_MAX * EASE_MAX;
+          t.easeX = small ? ex : 0;
+          t.easeY = small ? ey : 0;
+        }
+        v.x += t.easeX;
+        v.y += t.easeY;
+        t.guessing = guess;
+        if (guess) {
+          t.guessTime = t.times[t.head]!;
+          t.guessX = v.x;
+          t.guessY = v.y;
+          t.guessVx = svx;
+          t.guessVy = svy;
         }
       }
       if (!t.shown) {

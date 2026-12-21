@@ -47,8 +47,8 @@ const nodes: TalentNode[] = [
   {
     id: 'drc_wilder_wuchs',
     name: 'Wilder Wuchs',
-    desc: 'Jeder {v}. Grundangriffstreffer lässt unter dem Ziel Dornen sprießen: {v2} % Waffenschaden als Naturschaden im Umkreis von {v3} m.',
-    descValues: { v: [4], v2: [60], v3: [1.8] },
+    desc: 'Jeder {v}. Grundangriffstreffer lässt unter dem Ziel Dornen sprießen: {v2} % Waffenschaden als Naturschaden im Umkreis von {v3} m (höchstens einmal pro {v4} s).',
+    descValues: { v: [4], v2: [60], v3: [1.8], v4: [1] },
     icon: 'seed:nature',
     kind: 'mechanic',
     maxRank: 1,
@@ -61,6 +61,7 @@ const nodes: TalentNode[] = [
           id: 'drc_wilder_wuchs',
           on: 'onBasicHit',
           cond: { everyNth: 4 },
+          icd: 1,
           effects: [
             { op: 'damage', coeff: 0.6, dtype: 'nature', target: 'aoeTarget', radius: 1.8, tags: ['aoe', 'nature', 'thorns'], vfx: 'pillar_nature_small' },
           ],

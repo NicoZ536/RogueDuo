@@ -164,7 +164,8 @@ export class DoorLabels {
     const pip = (p: number): HTMLElement => {
       const info = run.players[p];
       const el = h('i.rdh-door__vote', { style: { '--rdh-class': classColor(info?.classId) }, aria: { label: info ? `Stimme von ${info.name}` : 'Stimme' } });
-      if (!info) el.hidden = true;
+      // alone there is nothing to compare
+      if (!info || !run.players[1 - p]) el.hidden = true;
       return el;
     };
     const v0 = pip(0);

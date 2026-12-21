@@ -10,6 +10,7 @@ import type { BossDef } from '../../../types';
 
 export const FK_MB_FROSTWYRM: BossDef = {
   id: 'fk_mb_frostwyrm',
+  introCutscene: 'cs_fk_mb_frostwyrm_intro',
   name: 'Der Frostwyrm',
   title: 'Altwesen der Nordgipfel',
   region: 'frostkrone',

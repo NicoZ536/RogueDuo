@@ -411,7 +411,9 @@ describe('abgrund: bosses', () => {
   });
 
   it('seal wardens have two phases each', () => {
-    expect(AB_WARDENS.map((b) => b.introDialog)).toEqual(['dlg_mb_risswandler', 'dlg_mb_spiegelzwilling']);
+    // the pre-fight dialog plays inside the intro cutscene, a separate introDialog would repeat it
+    expect(AB_WARDENS.map((b) => b.introCutscene)).toEqual(AB_WARDENS.map((b) => `cs_${b.id}_intro`));
+    expect(AB_WARDENS.every((b) => b.introDialog === undefined)).toBe(true);
     // co-op mechanics with a solo fallback
     expect(AB_WARDENS[0]!.phases[1]!.mechanicParams?.ab_gemeinsam_loesen?.splitSoloSharePct).toBe(0.5);
     expect(AB_WARDENS[1]!.phases[0]!.mechanicParams?.ab_ueber_kreuz?.soloEchoDmgPct).toBe(0.5);
@@ -444,7 +446,7 @@ describe('abgrund: bosses', () => {
       expect(zs?.muteDuration).toBe(6);
       expect(zs?.soloEchoHold).toBe(20); // solo fallback: Seelenecho
     }
-    expect(b.introDialog).toBe('dlg_boss_stimme_der_leere_pre');
+    expect(b.introDialog).toBeUndefined(); // plays inside cs_boss_stimme_der_leere_intro
     // phase gating of the brief's table
     const quotes = ['zitat_wurzel', 'zitat_glut', 'zitat_flut', 'zitat_frost', 'zitat_sand'];
     for (const q of quotes) {

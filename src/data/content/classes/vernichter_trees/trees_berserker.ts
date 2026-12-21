@@ -2,7 +2,7 @@
  * 'vn_berserker' — specialisation tree Berserker (node prefix `vnb_`, 20 nodes, 36 ranks).
  * Attack speed, bleeds, lifesteal and the Blutrausch. Skills: Blutrausch, Rasende Klinge. Ultimate: Weltenspalter.
  * Exclusive choices: Blutrausch form (Todesrausch / Endloser Rausch) and blade form (Wiederkehrende Klinge / Zerfleischen).
- * New engine behaviour: ability flags `vn_blutrausch:kill_extends`, `vn_rasende_klinge:return`; bundle flag `vn_heal_cap`.
+ * Behaviour flags (src/sim/scripts/vernichter.ts): ability flags `vn_blutrausch:kill_extends`, `vn_rasende_klinge:return`; bundle flag `vn_heal_cap`.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
 import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SPEC_TIERS, add, aflag, ck, more, node, pmod, rk, tree, trig } from './helpers';

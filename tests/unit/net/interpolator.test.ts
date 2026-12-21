@@ -433,3 +433,48 @@ describe('interpolator: scene clock restarts while the tick counter runs on', ()
     expect(find(frame, 7)).toBeUndefined();
   });
 });
+
+describe('interpolator: wrong guesses during a stall', () => {
+  /** An enemy runs at 6 m/s and changes course at t = 2 s, exactly when 250 ms of snapshots get stuck. */
+  function stall(pos: (t: number) => { x: number; y: number }, fps: number): { step: number; back: number; error: number }[] {
+    const c = client();
+    const out: { step: number; back: number; error: number }[] = [];
+    let k = 1;
+    let last: { x: number; y: number } | null = null;
+    for (let i = 0; i / fps <= 4; i++) {
+      const now = 0.2 + i / fps;
+      for (; k * 0.05 + 0.03 <= now; k++) {
+        const t = k * 0.05;
+        if (t > 2 && t <= 2.25 && now < 2.3) break; // stuck in a buffer, released together at 2.3 s
+        c.setTime(now);
+        c.interp.push(snap(k, t, [ent(1, pos(t))]));
+      }
+      const e = find(c.sample(now), 1);
+      if (!e) continue;
+      if (last) {
+        const real = pos(c.interp.displayedTime);
+        out.push({ step: Math.hypot(e.x - last.x, e.y - last.y), back: last.x - e.x, error: Math.hypot(e.x - real.x, e.y - real.y) });
+      }
+      last = { x: e.x, y: e.y };
+    }
+    return out;
+  }
+
+  for (const fps of [60, 120]) {
+    it(`${fps} Hz: an enemy that stopped during the stall glides back instead of jumping`, () => {
+      const f = stall((t) => ({ x: Math.min(t, 2) * 6, y: 3 }), fps);
+      const overshoot = Math.max(...f.map((s) => s.error));
+      expect(overshoot).toBeGreaterThan(0.4); // the guess really was wrong …
+      expect(Math.max(...f.map((s) => s.back))).toBeLessThan(overshoot * 0.2 * (60 / fps) + 1e-6); // … but no frame snaps
+      expect(f.at(-1)!.error).toBeLessThan(0.001);
+    });
+
+    it(`${fps} Hz: an enemy that turned during the stall never moves further in one frame than running allows`, () => {
+      const f = stall((t) => (t <= 2 ? { x: t * 6, y: 3 } : { x: 12, y: 3 + (t - 2) * 6 }), fps);
+      expect(Math.max(...f.map((s) => s.error))).toBeGreaterThan(0.4);
+      // 6 m/s, up to 1.5× while catching up, plus the easing
+      expect(Math.max(...f.map((s) => s.step))).toBeLessThan((6 * 1.5) / fps + 0.17 * (60 / fps));
+      expect(f.at(-1)!.error).toBeLessThan(0.001);
+    });
+  }
+});

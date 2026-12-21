@@ -2,7 +2,7 @@
  * 'vn_seelenbrecher' — specialisation tree Seelenbrecher (node prefix `vns_`, 20 nodes, 34 ranks).
  * Soul damage, heavy single hits and weakening the enemy. Skills: Blutdurst, Todesurteil. Ultimate: Seelenernte.
  * Exclusive choices: Blutdurst form (Seelenschlag / Weiter Durst) and verdict form (Henkersbeil / Verdammnis).
- * New engine behaviour: ability flag `vn_todesurteil:execute_reset`. `dtype:soul` is the engine's generic
+ * Behaviour flags (src/sim/scripts/vernichter.ts): ability flag `vn_todesurteil:execute_reset`. `dtype:soul` is the engine's generic
  * damage type conversion flag.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';

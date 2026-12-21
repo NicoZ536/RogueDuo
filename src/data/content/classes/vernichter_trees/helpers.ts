@@ -112,8 +112,11 @@ export function tree(def: Omit<TalentTreeDef, 'nodes' | 'pool' | 'classId'>, tie
 /** Class colour shared with the ClassDef (src/data/content/classes/vernichter.ts). */
 export const VERNICHTER_COLOR = '#c8384a';
 
-/** Points that must be spent in a specialisation tree before a node of tier y becomes available. */
-export const SPEC_TIERS: readonly number[] = [0, 2, 4, 7, 10, 13, 16, 20];
+/**
+ * Points that must be spent in a specialisation tree before a node of tier y becomes available. The gates of the
+ * ability tiers (1, 2, 5) are payable at the level gates 4 / 8 / 12 of their nodes (one point per class level).
+ */
+export const SPEC_TIERS: readonly number[] = [0, 2, 4, 6, 8, 10, 14, 18];
 
 /** Class levels of the ability nodes (first skill, second skill, ultimate; binding: GAME_DESIGN §2) and of keystones. */
 export const LEVEL_SKILL_1 = 4;

@@ -84,8 +84,8 @@ export class HintMachine {
 
   private learn(id: HintId): void {
     if (this.isSeen(id)) return;
-    this.local.add(id);
     this.d.markSeen(id);
+    if (this.d.seen().indexOf(id) < 0) this.local.add(id);
   }
 
   private wants(id: HintId, s: HintSituation): boolean {

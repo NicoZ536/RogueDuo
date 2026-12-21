@@ -239,7 +239,7 @@ describe('hazard script library', () => {
     expect(w.tile(26, 14)).toBe(Tile.Ice);
     const a = place(sim, 0, 12, 9);
     a.hp = a.maxHp * 0.5;
-    w.players[0]!.actor.base.add(S.hpRegen, -1e6); // no regeneration: damage must show
+    w.players[0]!.actor.base.base(S.hpRegen, -1e6); // no regeneration: damage must show
     stepSec(sim, 3);
     expect(drain(sim).some((e) => e.t === 'telegraph')).toBe(false); // idle phase: quiet
     w.setPhase('combat');

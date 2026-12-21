@@ -24,6 +24,10 @@ export abstract class SessionBase extends SessionCore {
   private testPongsU = 0;
   /** Wall clock of the previous heartbeat tick: a large gap means the page was frozen (background, locked phone). */
   private lastTickWall = Date.now();
+  /** Round trips of pings sent before this moment include a freeze of this page and say nothing about the link. */
+  private rttValidFrom = 0;
+  /** The partner was told that this app is in the background and has not been told yet that it is back. */
+  private announcedHidden = false;
   /** Serverless mode: a code exchange for the reconnect is running; the window does not close before this. */
   private exchangeUntil = 0;
   /** Counts every inbound frame / datagram of the current session (liveness probes compare it). */
@@ -163,17 +167,35 @@ export abstract class SessionBase extends SessionCore {
     const now = monoNow();
     this.lastTickWall = Date.now();
     this.monitor.heard(now);
+    this.monitor.resetRtt();
+    this.rttValidFrom = now;
     // the reconnect window must not have "elapsed" while nothing could run
     if (this.phase === 'down') this.lossAt = Math.max(this.lossAt, now - this.cfg.reconnectWindowMs / 2);
     this.signaling?.nudge?.();
     this.afterFreeze();
     if (this.phase === 'up') {
-      this.sendControl({ m: 'pause', on: false, reason: 'background' });
+      this.announceReturn();
       this.probeLink('keine Antwort nach der Rückkehr in die App');
     } else if (this.phase === 'down' && this.link && this.linkOpen) {
       this.sendPings();
     }
     this.nudgeReconnect();
+  }
+
+  /** Tell the partner that this app runs in the foreground again — only if it was told that it was gone. */
+  private announceReturn(): void {
+    if (!this.announcedHidden || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+    if (this.sendControl({ m: 'pause', on: false, reason: 'background' })) this.announcedHidden = false;
+  }
+
+  protected override restored(): void {
+    super.restored();
+    // the connection was down when this app came back: the partner still waits for the all-clear
+    if (this.isUp()) this.announceReturn();
+  }
+
+  private noteRtt(sentAt: number): void {
+    if (sentAt >= this.rttValidFrom) this.monitor.noteRtt(monoNow() - sentAt);
   }
 
   /** Role specific: wall-clock based deadlines must not have "elapsed" while the page could not run. */
@@ -307,7 +329,7 @@ export abstract class SessionBase extends SessionCore {
           return;
         case 'pong':
           this.inbound();
-          this.monitor.noteRtt(monoNow() - msg.t);
+          this.noteRtt(msg.t);
           this.testPongsR++;
           return;
         case 'bye':
@@ -360,7 +382,7 @@ export abstract class SessionBase extends SessionCore {
     if (tag === BinTag.Pong) {
       if (data.byteLength < PING_BYTES) return;
       this.inbound();
-      this.monitor.noteRtt(now - view.getFloat64(3, true));
+      this.noteRtt(view.getFloat64(3, true));
       this.testPongsU++;
       return;
     }
@@ -375,6 +397,7 @@ export abstract class SessionBase extends SessionCore {
     const hidden = document.visibilityState === 'hidden';
     if (hidden) {
       // iOS suspends the page shortly after this event: tell the partner while we still can
+      this.announcedHidden = true;
       this.sendControl({ m: 'pause', on: true, reason: 'background' });
       return;
     }

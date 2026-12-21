@@ -14,6 +14,7 @@ const PRIESTER = 'al_mb_aschepriester';
 
 export const AL_SCHLACKENBESTIE: BossDef = {
   id: BESTIE,
+  introCutscene: 'cs_al_mb_schlackenbestie_intro',
   name: 'Die Schlackenbestie',
   title: 'Abraum der Sieben Ketten',
   region: REGION,
@@ -111,6 +112,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
 
 export const AL_ASCHEPRIESTER: BossDef = {
   id: PRIESTER,
+  introCutscene: 'cs_al_mb_aschepriester_intro',
   name: 'Aschepriester Vorn',
   title: 'Feldkaplan der Glutmark',
   region: REGION,

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ActionCore, AIM_FULL_PX, AIM_THRESHOLD_PX, ATTACK_LATCH_MS } from '@/input/core';
-import { DEFAULT_LAYOUT, MIN_SIZE, SCALE_MAX, createLayoutMap, defaultEntry, defaultPlacement, fitFactor, resolveLayout, resolvePlacement, sanitizeEntry, toEntry, type Rect } from '@/input/layout';
+import { ActionCore, AIM_FULL_PX, AIM_THRESHOLD_PX, ATTACK_HOLD_MS, ATTACK_LATCH_MS } from '@/input/core';
+import { DEFAULT_LAYOUT, MIN_SIZE, MIN_TOUCH, SCALE_MAX, createLayoutMap, defaultEntry, defaultPlacement, resolveLayout, resolvePlacement, sanitizeEntry, toEntry, type Rect } from '@/input/layout';
 import { LayoutEditorModel, hasCustomLayout } from '@/input/layoutEditor';
 import { applyDeadzone, createStick, screenToWorld, stickEnd, stickMove, stickStart, type StickConfig } from '@/input/stick';
+import { viewportScale } from '@/input/scale';
 import { BUTTON_IDS, CONTROL_IDS } from '@/input/types';
 import { KEY_ACTIONS, KEY_BUTTONS, buttonForKey } from '@/input/keyboard';
 import { PAD_BUTTONS } from '@/input/gamepad';
@@ -102,12 +103,16 @@ describe('ActionCore (buttons → Btn flags / commands)', () => {
     expect(cmds).toEqual([]);
   });
 
-  it('without auto attack a held button only yields the tap', () => {
+  it('without auto attack a short press stays one attack, but holding always keeps attacking', () => {
     const { core } = make();
     core.autoAttack = false;
     core.press('attack', 0);
     expect(core.buttons(50) & Btn.Attack).toBe(Btn.Attack);
     expect(core.buttons(ATTACK_LATCH_MS + 5)).toBe(0);
+    expect(core.buttons(ATTACK_HOLD_MS) & Btn.Attack).toBe(Btn.Attack);
+    expect(core.buttons(5000) & Btn.Attack).toBe(Btn.Attack);
+    core.release('attack');
+    expect(core.buttons(5001)).toBe(0);
   });
 
   it('skills, dash, ultimate, potion and soul act are sent exactly once as commands and never as bits', () => {
@@ -310,9 +315,13 @@ describe('layout', () => {
     expect(p.y + p.size / 2).toBeLessThanOrEqual(SAFE.y + SAFE.h + 0.01);
   });
 
-  it('small screens shrink the default cluster, group scale settings apply, nothing drops below 44 px', () => {
-    expect(fitFactor({ x: 0, y: 0, w: 667, h: 375 })).toBe(1);
-    expect(fitFactor({ x: 0, y: 0, w: 568, h: 300 })).toBeLessThan(1);
+  it('the global HUD scale and the group scales multiply; nothing is drawn smaller than MIN_SIZE', () => {
+    const hud = 0.873;
+    const a = defaultPlacement('attack', controls(), SAFE, { x: 0, y: 0, size: 0 }, hud);
+    expect(a.size).toBeCloseTo(DEFAULT_LAYOUT.attack.size * hud, 3);
+    expect(SAFE.x + SAFE.w - a.x).toBeCloseTo(DEFAULT_LAYOUT.attack.dx * hud, 3);
+    const custom = resolvePlacement('attack', controls({ layout: { attack: { x: 0.5, y: 0.5, scale: 1.2 } } }), SAFE, { x: 0, y: 0, size: 0 }, hud);
+    expect(custom.size).toBeCloseTo(DEFAULT_LAYOUT.attack.size * 1.2 * hud, 3);
     const big = defaultPlacement('attack', controls({ buttonScale: 1.3 }), SAFE, { x: 0, y: 0, size: 0 });
     expect(big.size).toBeCloseTo(DEFAULT_LAYOUT.attack.size * 1.3, 3);
     const tiny = defaultPlacement('potion', controls({ buttonScale: 0.5 }), SAFE, { x: 0, y: 0, size: 0 });
@@ -322,6 +331,39 @@ describe('layout', () => {
     const def = defaultPlacement('attack', controls(), SAFE, { x: 0, y: 0, size: 0 });
     expect(back.x).toBeCloseTo(def.x, 0);
     expect(back.y).toBeCloseTo(def.y, 0);
+  });
+});
+
+describe('layout on real phone viewports', () => {
+  const PHONES: [string, number, number, Rect][] = [
+    ['small phone, Safari', 667, 331, { x: 0, y: 0, w: 667, h: 331 }],
+    ['iPhone 15 Pro, Safari', 734, 343, { x: 0, y: 0, w: 734, h: 343 }],
+    ['iPhone 15 Pro, installed', 852, 393, { x: 59, y: 0, w: 734, h: 372 }],
+    ['notch only left', 852, 393, { x: 59, y: 0, w: 793, h: 372 }],
+    ['notch only right', 852, 393, { x: 0, y: 0, w: 793, h: 372 }],
+    ['large phone', 932, 430, { x: 62, y: 0, w: 808, h: 409 }],
+  ];
+  it.each(PHONES)('%s: inside the safe area, below the top row, clear of the picture centre', (_name, w, h, safe) => {
+    const hud = viewportScale(w, h);
+    for (const leftHanded of [false, true]) {
+      const map = resolveLayout(controls({ leftHanded }), safe, createLayoutMap(), hud);
+      for (const id of BUTTON_IDS) {
+        const p = map[id];
+        const r = p.size / 2;
+        expect(p.x - r, id).toBeGreaterThanOrEqual(safe.x - 0.01);
+        expect(p.x + r, id).toBeLessThanOrEqual(safe.x + safe.w + 0.01);
+        expect(p.y + r, id).toBeLessThanOrEqual(safe.y + safe.h + 0.01);
+        // quick buttons + run chips end at 60 px (scale 1)
+        expect(p.y - r, id).toBeGreaterThan(60 * hud);
+        // hit slop brings every control to MIN_TOUCH
+        expect(Math.max(p.size + 10, MIN_TOUCH), id).toBeGreaterThanOrEqual(44);
+        if (id === 'interact') continue; // contextual, may reach in
+        // the middle 55 % × 55 % of the safe area stays free
+        const dx = Math.max(0, Math.abs(p.x - (safe.x + safe.w / 2)) - safe.w * 0.275);
+        const dy = Math.max(0, Math.abs(p.y - (safe.y + safe.h / 2)) - safe.h * 0.275);
+        expect(Math.hypot(dx, dy), `${id} reaches into the centre`).toBeGreaterThan(r);
+      }
+    }
   });
 });
 

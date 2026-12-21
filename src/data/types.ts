@@ -1092,6 +1092,8 @@ export interface StoryExpeditionDef {
   outroCutscene?: string;
   /** Played after the outro: the first entry whose flag is set (decision dependent endings). */
   outroVariants?: { flag: string; cutscene: string }[];
+  /** Played last, after outro and outro variant (campaign epilogue). */
+  epilogueCutscene?: string;
   /** Story room beats (StoryBeatDef ids) guaranteed on first completion. */
   storyBeats: string[];
   mainQuest: string;

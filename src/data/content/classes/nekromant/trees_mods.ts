@@ -147,7 +147,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
       'link:soul',
       'Seelenraub wird zu einem {v} s langen Kanal: Alle 0,25 s {v2} % Waffenschaden und 4 Seelenkraft, dazu wird das Ziel verlangsamt. Du bewegst dich dabei nur langsam.',
       {
-        dv: { v: [2], v2: [45] },
+        dv: { v: [2], v2: [36] },
         requires: ['nem_sr_tiefer_zug'],
         level: 8,
         group: 'nem_seelenraub',
@@ -156,7 +156,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
           abilityMods: [
             fl(SR, 'sr_channel'),
             pm(SR, 'channel', 2),
-            pm(SR, 'tickCoeff', 0.45),
+            pm(SR, 'tickCoeff', 0.36),
             pm(SR, 'tickResource', 4),
           ],
         },
@@ -194,9 +194,9 @@ export const NE_TREE_MODS: TalentTreeDef = {
       'curse:shadow',
       'Todesfluch: +{v} % Waffenschaden pro Sekunde und +{v2} s Dauer. Auf Rang 3 springt er auf 1 zusätzlichen Gegner über.',
       {
-        dv: { v: ranks(3, 4), v2: ranks(3, 1) },
+        dv: { v: ranks(3, 3), v2: ranks(3, 1) },
         preview: TF,
-        perRank: { abilityMods: [pm(TF, 'tickCoeff', 0.04), pm(TF, 'duration', 1)] },
+        perRank: { abilityMods: [pm(TF, 'tickCoeff', 0.03), pm(TF, 'duration', 1)] },
         atMax: { abilityMods: [pm(TF, 'jumps', 1)] },
       },
     ),

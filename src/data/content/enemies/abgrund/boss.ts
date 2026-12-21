@@ -190,7 +190,6 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
   arena: 'arena_stimme_der_leere',
   introCutscene: 'cs_boss_stimme_der_leere_intro',
   // Verse cue (2–3 lines) plus the NG+ branch; the long conversation is story beat sb_ab_5 before the arena.
-  introDialog: 'dlg_boss_stimme_der_leere_pre',
   deathCutscene: 'cs_boss_stimme_der_leere_death',
   enrageAfter: 480,
   trophy: 'trophy_stimme_der_leere',

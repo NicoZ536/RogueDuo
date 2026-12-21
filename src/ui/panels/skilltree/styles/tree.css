@@ -278,8 +278,7 @@
   --st-face-b: #1b1724;
 }
 .st-node[data-state='available'] .st-node__shape {
-  filter: drop-shadow(0 0 7px var(--rd-gold-glow));
-  animation: st-breathe 2.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 5px var(--rd-gold-glow));
 }
 .st-node[data-state='allocated'] {
   --st-ring: var(--st-accent);
@@ -303,17 +302,34 @@
   --st-face-a: #2a1519;
   --st-face-b: #150c10;
 }
+/* breathing halo: only opacity is animated, so an idle tree costs no repaints; it rests while the tree moves */
+.st-node[data-state='available']:not(.st-node--static)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(12px + var(--st-node) / 2);
+  width: calc(var(--st-node) * 1.7);
+  height: calc(var(--st-node) * 1.7);
+  margin: calc(var(--st-node) * -0.85) 0 0 calc(var(--st-node) * -0.85);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(243, 219, 166, 0.55) 40%, rgba(217, 179, 106, 0.18) 58%, transparent 70%);
+  opacity: 0.35;
+  animation: st-breathe 2.6s ease-in-out infinite;
+}
+.st-world.is-moving .st-node::before {
+  animation-play-state: paused;
+}
 @keyframes st-breathe {
   0%,
   100% {
-    filter: drop-shadow(0 0 4px rgba(217, 179, 106, 0.3));
+    opacity: 0.3;
   }
   50% {
-    filter: drop-shadow(0 0 10px rgba(243, 219, 166, 0.75));
+    opacity: 0.85;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .st-node[data-state='available'] .st-node__shape {
+  .st-node[data-state='available']:not(.st-node--static)::before {
     animation: none;
   }
 }

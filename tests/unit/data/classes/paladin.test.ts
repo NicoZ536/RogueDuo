@@ -11,6 +11,8 @@ import { ANIM_IDS } from '../../../../src/data/types';
 import type { AbilityDef, AbilityMod, EffectOp, ModBundle, TalentNode, TalentTreeDef, TriggerDef } from '../../../../src/data/types';
 import { ICON_GLYPHS, ICON_TINTS } from '../../../../src/shared/icons';
 import { CLASS_WEAPONS, DAMAGE_TYPES, STATUS_IDS } from '../../../../src/shared/ids';
+import '../../../../src/sim';
+import { getAbilityScript } from '../../../../src/sim/abilities/registry';
 
 // ── Vocabulary ───────────────────────────────────────────────────────────────
 
@@ -60,11 +62,11 @@ const SPEC_IDS = ['pa_licht', 'pa_schutz', 'pa_vergeltung'];
 
 /** Everything the wiring engineer has to implement by id — must match the content AND be listed in the docs. */
 const EXPECTED_CUSTOM_SCRIPTS = [
-  'pa_aura_der_vergeltung', 'pa_basic_hammer', 'pa_basic_morgenstern', 'pa_basic_schwert_schild', 'pa_erloesung', 'pa_goettlicher_schutz',
-  'pa_heiliger_schild', 'pa_heiliger_sturm', 'pa_lichtlanze', 'pa_lichtsegen', 'pa_lichtwaechter', 'pa_richtspruch', 'pa_schildwurf',
-  'pa_vergeltungsschlag',
+  'pa_aura_der_vergeltung', 'pa_basic_hammer', 'pa_basic_morgenstern', 'pa_basic_schwert_schild', 'pa_dash', 'pa_erloesung', 'pa_goettlicher_schutz',
+  'pa_hammer_des_zorns', 'pa_heiliger_schild', 'pa_heiliger_sturm', 'pa_lichtlanze', 'pa_lichtsegen', 'pa_lichtwaechter', 'pa_richtspruch', 'pa_schildwurf',
+  'pa_vergeltungsschlag', 'pa_weihe',
 ];
-const EXPECTED_PALETTE_SCRIPTS = ['dash', 'leap_slam', 'zone'];
+const EXPECTED_PALETTE_SCRIPTS: string[] = [];
 const EXPECTED_ABILITY_FLAGS = [
   'pa_dash:lichtschritt', 'pa_dash:rammbock', 'pa_hammer_des_zorns:himmelssturz', 'pa_hammer_des_zorns:zwilling', 'pa_heiliger_schild:aegis',
   'pa_heiliger_schild:spiegel', 'pa_heiliger_schild:zornesschild', 'pa_lichtlanze:prisma', 'pa_lichtlanze:segnend', 'pa_lichtlanze:sonnenspeer',
@@ -160,12 +162,16 @@ describe('paladin: class definition', () => {
     expect(c.id).toBe('paladin');
     expect([...c.weapons]).toEqual([...CLASS_WEAPONS.paladin]);
     expect(c.resource.name).toBe('Glaube');
-    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(500);
-    expect(c.baseStats.maxHp).toBeLessThanOrEqual(700);
-    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(35);
-    expect(c.perLevel.maxHp).toBeLessThanOrEqual(50);
+    // docs/BALANCE.md §3.1: same scale as the Vernichter (220 / +22 hp, 30 / +2.5 armor, 12 / +1.2 attack damage), slightly tougher
+    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(220);
+    expect(c.baseStats.maxHp).toBeLessThanOrEqual(270);
+    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(22);
+    expect(c.perLevel.maxHp).toBeLessThanOrEqual(27);
+    expect(c.baseStats.armor).toBeGreaterThanOrEqual(30);
+    expect(c.baseStats.armor).toBeLessThanOrEqual(40);
+    expect(c.baseStats.weaponDamage).toBe(12);
+    expect(c.perLevel.weaponDamage).toBe(1.2);
     expect(c.baseStats.moveSpeed).toBe(0);
-    expect(c.baseStats.weaponDamage).toBeUndefined();
     expect(c.complexity).toBeGreaterThanOrEqual(1);
     expect(c.complexity).toBeLessThanOrEqual(3);
     for (const k of [...Object.keys(c.baseStats), ...Object.keys(c.perLevel)]) expect(STAT_IDS.has(k), k).toBe(true);
@@ -265,10 +271,10 @@ describe('paladin: abilities', () => {
   });
   it('resolves every {param} placeholder of the descriptions', () => {
     for (const a of PALADIN_ABILITIES) {
-      const keys = [...a.desc.matchAll(/\{([a-zA-Z0-9_]+)(%|:s|:m)?\}/g)].map((m) => m[1] as string);
+      const keys = [...a.desc.matchAll(/\{([a-zA-Z0-9_]+)(%)?\}/g)].map((m) => m[1] as string);
       expect(keys.length, `${a.id} uses placeholders`).toBeGreaterThan(0);
       for (const k of keys) expect(k in a.params, `${a.id} {${k}}`).toBe(true);
-      expect(a.desc.replace(/\{[a-zA-Z0-9_]+(%|:s|:m)?\}/g, ''), `${a.id} stray braces`).not.toMatch(/[{}]/);
+      expect(a.desc.replace(/\{[a-zA-Z0-9_]+(%)?\}/g, ''), `${a.id} stray braces`).not.toMatch(/[{}]/);
     }
   });
   it('uses palette scripts or documented custom scripts, and the defs they imply exist', () => {
@@ -286,9 +292,11 @@ describe('paladin: abilities', () => {
     }
     expect([...custom].sort()).toEqual(EXPECTED_CUSTOM_SCRIPTS);
     expect([...palette].sort()).toEqual(EXPECTED_PALETTE_SCRIPTS);
-    // defs used by custom scripts through the id convention
-    for (const id of ['pa_lichtlanze_proj', 'pa_schildwurf_proj']) expect(projIds.has(id), id).toBe(true);
-    expect(zoneIds.has('pa_goettlicher_schutz_zone')).toBe(true);
+    // every custom script is registered in the simulation
+    for (const a of PALADIN_ABILITIES) expect(getAbilityScript(a.script ?? a.id), a.id).toBeDefined();
+    // defs used by the custom scripts
+    for (const id of ['pa_lichtlanze_proj', 'pa_lichtlanze_sonnenspeer', 'pa_lichtlanze_splitter', 'pa_schildwurf_proj', 'pa_schildwurf_richter', 'pa_richthammer_proj']) expect(projIds.has(id), id).toBe(true);
+    for (const id of ['pa_weihe_zone', 'pa_weihe_sonnenfeuer_zone', 'pa_weihe_zuflucht_zone', 'pa_geweihter_boden', 'pa_goettlicher_schutz_zone']) expect(zoneIds.has(id), id).toBe(true);
     expect(summonIds.has('summon_lichtwaechter')).toBe(true);
   });
   it('carries the synergy tags', () => {
@@ -717,8 +725,33 @@ describe('paladin: talent trees', () => {
         const flags = bundlesOf(node).flatMap((b) => b.flags ?? []);
         expect(flags.length, `${node.id}: keystone mechanic flag`).toBeGreaterThan(0);
       }
-      if (node.kind === 'ultimate') expect(node.requiredLevel, `${node.id}: level gate`).toBeGreaterThanOrEqual(20);
+      if (node.kind === 'ultimate') expect(node.requiredLevel, `${node.id}: level gate`).toBe(12);
     }
+    // docs/GAME_DESIGN.md §2: the two skill nodes of a specialisation open at level 4 and 8, abilities carry no unlockLevel
+    for (const t of PALADIN_TREES.filter((x) => x.kind === 'spec')) {
+      const levels = t.nodes.filter((n) => n.kind === 'active').map((n) => n.requiredLevel);
+      expect(levels.sort(), t.id).toEqual([4, 8]);
+      // … and can really be bought there (1 point per level): cheapest chain + tier gate
+      const ult = t.nodes.find((n) => n.kind === 'ultimate') as TalentNode;
+      expect((ult.requiredPoints ?? 0) + 1, `${ult.id}: affordable at level 12`).toBeLessThanOrEqual(12);
+    }
+    for (const a of PALADIN_ABILITIES) if (a.spec) expect(a.unlockLevel, a.id).toBeUndefined();
+  });
+  it('keeps the cast timings inside docs/GAME_FEEL.md §1', () => {
+    const band: Record<string, [number, number]> = { pa_basic_schwert_schild: [0.08, 0.14], pa_basic_morgenstern: [0.14, 0.2], pa_basic_hammer: [0.2, 0.3] };
+    for (const [id, [lo, hi]] of Object.entries(band)) {
+      const a = abilityById.get(id) as AbilityDef;
+      expect(a.windup, id).toBeGreaterThanOrEqual(lo);
+      expect(a.windup, id).toBeLessThanOrEqual(hi);
+      expect(a.recover, id).toBeLessThanOrEqual(a.windup * 1.2 + 1e-9);
+      expect(a.moveFactor, id).toBeGreaterThanOrEqual(0.6);
+    }
+    expect(abilityById.get('pa_basic_hammer')?.params.finisherWindup).toBeLessThanOrEqual(0.3);
+    const dash = abilityById.get('pa_dash') as AbilityDef;
+    expect(dash.windup).toBe(0);
+    expect(dash.params.iframes).toBeGreaterThanOrEqual(0.2);
+    expect(dash.params.iframes).toBeLessThanOrEqual(0.25);
+    for (const a of PALADIN_ABILITIES) if (a.slot === 'skill') expect(a.windup, a.id).toBeLessThanOrEqual(0.25);
   });
 });
 

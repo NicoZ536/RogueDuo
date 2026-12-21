@@ -46,15 +46,21 @@ describe('AI performance', () => {
       sink.length = 0;
       sim.drainEvents(sink as never[]);
     }
-    const steps = 900;
-    const t0 = performance.now();
-    for (let i = 0; i < steps; i++) {
-      drive();
-      sim.step();
-      sink.length = 0;
-      sim.drainEvents(sink as never[]);
+    // CPU time of this process, median of 15 batches: wall time would measure the other jobs on a busy machine
+    const batches: number[] = [];
+    for (let k = 0; k < 15; k++) {
+      const t0 = process.cpuUsage();
+      for (let i = 0; i < 60; i++) {
+        drive();
+        sim.step();
+        sink.length = 0;
+        sim.drainEvents(sink as never[]);
+      }
+      const u = process.cpuUsage(t0);
+      batches.push((u.user + u.system) / 1000 / 60);
     }
-    const ms = (performance.now() - t0) / steps;
+    batches.sort((a, b) => a - b);
+    const ms = batches[7];
     const alive = w.actors.filter((a) => a.alive && a.enemyDef && a.ai && brainOf(a.ai)).length;
     const attacks = w.actors.reduce((n, a) => n + (a.ai && brainOf(a.ai) ? brainOf(a.ai)!.attacks : 0), 0);
     // eslint-disable-next-line no-console

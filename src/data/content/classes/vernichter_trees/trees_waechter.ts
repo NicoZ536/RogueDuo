@@ -3,7 +3,7 @@
  * Defence, control and protecting the partner. Skills: Unaufhaltsam, Erderschütterung. Ultimate: Ehernes Bollwerk.
  * Exclusive choices: stance of Unaufhaltsam (Fels in der Brandung / Lebender Rammbock) and quake form
  * (Fesselnde Erde / Berstende Erde).
- * New engine behaviour: ability flags `vn_unaufhaltsam:ram`, `vn_kriegsschrei:taunt`; bundle flag `vn_immovable`.
+ * Behaviour flags (src/sim/scripts/vernichter.ts): ability flags `vn_unaufhaltsam:ram`, `vn_kriegsschrei:taunt`; bundle flag `vn_immovable`.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
 import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SPEC_TIERS, add, aflag, ck, inc, more, node, pmod, rk, tree, trig } from './helpers';
@@ -267,7 +267,7 @@ const nodes: TalentNode[] = [
     1,
     [4, 5],
     'shield:holy',
-    'Schaltet die ultimative Fähigkeit Ehernes Bollwerk frei: ein gewaltiger Schild für dich und deinen Partner, ihr werdet unaufhaltsam, und Gegner um dich werden betäubt.',
+    'Schaltet die ultimative Fähigkeit Ehernes Bollwerk frei: ein gewaltiger Schild für dich und deinen Partner, ihr werdet unaufhaltsam, und Gegner um dich werden erschüttert und betäubt.',
     {
       requires: ['vnw_beben_fessel', 'vnw_beben_bersten'],
       requiresAny: true,

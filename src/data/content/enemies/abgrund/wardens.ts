@@ -16,6 +16,7 @@ const UEBER_KREUZ = { crossDamageTakenPct: 0.5, crossReflectPct: 0.5, crossRefle
 
 export const AB_MB_RISSWANDLER: BossDef = {
   id: 'ab_mb_risswandler',
+  introCutscene: 'cs_ab_mb_risswandler_intro',
   name: 'Der Risswandler',
   title: 'Das erste Paar',
   region: 'abgrund',
@@ -149,7 +150,6 @@ export const AB_MB_RISSWANDLER: BossDef = {
   voiceProfile:
     'Zwei Stimmen, eine Frau (fest, knapp, Klingenträgerin) und ein Mann (weich, tastend, Rissweber); sie fallen einander ins Wort und beenden denselben Satz. Kein Hall, aber ein halber Takt Versatz zwischen beiden.',
   // Two voices finishing each other's sentence (story package, STORY_BIBLE chapter VI).
-  introDialog: 'dlg_mb_risswandler',
   minStage: 1,
   tags: ['warden', 'pair', 'rift'],
   loot: 'loot_miniboss',
@@ -158,6 +158,7 @@ export const AB_MB_RISSWANDLER: BossDef = {
 
 export const AB_MB_SPIEGELZWILLING: BossDef = {
   id: 'ab_mb_spiegelzwilling',
+  introCutscene: 'cs_ab_mb_spiegelzwilling_intro',
   name: 'Der Spiegelzwilling',
   title: 'Spiegelbild des Bandes',
   region: 'abgrund',
@@ -283,7 +284,6 @@ export const AB_MB_SPIEGELZWILLING: BossDef = {
   voiceProfile:
     'Keine eigene Stimme: die Stimmen der beiden Spielfiguren, vertauscht und einen Halbton tiefer, mit gläsernem Nachklang. Spricht nur wiederholte Zeilen.',
   // The twins repeat the players' last lines, swapped (story package, STORY_BIBLE chapter VI).
-  introDialog: 'dlg_mb_spiegelzwilling',
   minStage: 2,
   tags: ['warden', 'mimic', 'crystal'],
   loot: 'loot_miniboss',

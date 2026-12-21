@@ -243,7 +243,7 @@ describe('Vernichter kit and mods', () => {
     stepN(sim, 3);
     expect(hasStatus(p, 'enrage')).toBe(true);
     ensureStats(p);
-    expect(p.stats[S.lifesteal]).toBeCloseTo(0.08);
+    expect(p.stats[S.lifesteal]).toBeCloseTo(0.05);
     expect(buffStacks(p, 'vn_blutrausch')).toBe(1);
     stepSec(sim, 0.3);
     p.hp = 50;

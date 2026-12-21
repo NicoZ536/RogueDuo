@@ -31,8 +31,11 @@ export class BuildingTab extends TabView {
     }
     this.renderNpc(vm);
     const top = this.listEl.scrollTop;
+    const first = this.listEl.childElementCount === 0;
     this.listEl.replaceChildren(h('p.rd-text-sm.rd-cx-build__desc', vm.def.desc), ...vm.levels.map((l) => this.levelRow(vm, l)));
     this.listEl.scrollTop = top;
+    // on short screens the ladder shows only a row or two: start at the level that can be built next
+    if (first) this.listEl.querySelector<HTMLElement>('.rd-cx-level.is-next')?.scrollIntoView?.({ block: 'nearest' });
     this.renderFoot(vm);
   }
 
@@ -72,7 +75,7 @@ export class BuildingTab extends TabView {
     const costs = h('div.rd-cx-costs');
     if (vm.costs.length === 0) costs.append(h('span.rd-cx-cost.is-ok', 'Kostenlos'));
     for (const c of vm.costs) {
-      costs.append(h('span.rd-cx-cost', { class: c.ok ? 'is-ok' : 'is-missing', title: c.label, data: { cost: c.id } }, icon(c.icon, 20), h('span.rd-num', `${fmtInt(Math.min(c.have, 999999))} / ${fmtInt(c.need)}`), h('span.rd-cx-cost__label', c.label)));
+      costs.append(h('span.rd-cx-cost', { class: c.ok ? 'is-ok' : 'is-missing', title: c.label, aria: { label: `${c.label}: ${fmtInt(c.have)} von ${fmtInt(c.need)}` }, data: { cost: c.id } }, icon(c.icon, 20), h('span.rd-num', `${fmtInt(Math.min(c.have, 999999))} / ${fmtInt(c.need)}`), c.id === 'gold' || c.id === 'soulShards' ? null : h('span.rd-cx-cost__label', c.label)));
     }
     const btn = button({
       label: vm.level === 0 ? 'Errichten' : 'Ausbauen',

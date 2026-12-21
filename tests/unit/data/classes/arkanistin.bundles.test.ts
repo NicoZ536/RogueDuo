@@ -374,7 +374,7 @@ describe('arkanistin: real build compiler (sim/build)', () => {
     }
     expect(feuer.ability('ar_flammenwand')?.flags.has('ring')).toBe(true);
     expect(feuer.ability('ar_flammenwand')?.statuses.map((s) => s.status).sort()).toEqual(['burn', 'slow']);
-    expect(feuer.ability('ar_meteor')?.params.coeff).toBeCloseTo(6);
+    expect(feuer.ability('ar_meteor')?.params.coeff).toBeCloseTo(4.5);
     expect(feuer.ability('ar_meteor')?.params.radius).toBeCloseTo(5.7);
     expect(feuer.ability('ar_inferno')?.params.count).toBe(11);
     expect(feuer.hasFlag('ar_burn_spread')).toBe(true);

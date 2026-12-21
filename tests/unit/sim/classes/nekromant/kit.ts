@@ -268,7 +268,7 @@ export function fight(sim: GameSimImpl, o: FightOpts): FightStats {
     setInput(sim, 0, mx, my, Btn.Attack | (a.hp < a.maxHp * 0.35 && ticks % 10 === 0 ? Btn.Potion : 0));
     let dry = false;
     if (p.cast.state === 0 || p.cast.state === 3) {
-      if (!o.noUlt && p.ultCharge >= 100 && nd < 6) sim.command(0, { c: 'cast', slot: Slot.Ultimate });
+      if (!o.noUlt && p.ultCharge >= 100 && nd < o.dist + 1.5) sim.command(0, { c: 'cast', slot: Slot.Ultimate });
       else {
         for (let k = 0; k < 3; k++) {
           const slot = 1 + ((next + k) % 3);

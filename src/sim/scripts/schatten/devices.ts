@@ -15,7 +15,6 @@ import { DEG, POISON, ROOT, SLOW, areaHit, areaOf, aura, delayed, param, placeZo
 
 const BOLT = 'sc_sprengbolzen';
 const TRAP = 'sc_schattenfalle';
-const STICKY_POLL = 0.05;
 const VORTEX_TIME = 0.25;
 const VORTEX_CORE = 0.8;
 const found: Actor[] = [];
@@ -54,12 +53,11 @@ function fuseTick(w: World, d: Delayed): void {
     d.x = carrier.x;
     d.y = carrier.y;
   }
-  d.n0 -= STICKY_POLL;
-  if (d.n0 <= 0 || (d.srcId !== 0 && !carrier)) {
+  if (w.time >= d.n0 - 1e-6 || (d.srcId !== 0 && !carrier)) {
     blowUp(w, p, d.x, d.y, d.n1, true);
     return;
   }
-  d.t = STICKY_POLL;
+  d.t = 0; // every tick: the charge moves with its carrier
   d.fn = fuseTick;
 }
 
@@ -76,12 +74,12 @@ function boltEnd(w: World, b: Projectile, hit: Actor | null): void {
     blowUp(w, p, b.x, b.y, b.n0, false);
     return;
   }
-  const d = w.schedule(STICKY_POLL, fuseTick);
+  const d = w.schedule(0, fuseTick);
   d.ownerPlayer = p.index;
   d.srcId = hit && hit.alive ? hit.id : 0;
   d.x = b.x;
   d.y = b.y;
-  d.n0 = hit && !hit.alive ? 0 : fuse;
+  d.n0 = hit && !hit.alive ? 0 : w.time + fuse; // sim time of the detonation
   d.n1 = b.n0;
   if (d.srcId && hit) applyStatus(w, hit, SLOW, 1, fuse, p.actor);
   aura(w, 'aura_shadow_fuse', b, d.srcId, fuse);

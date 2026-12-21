@@ -110,7 +110,7 @@ const nodes: TalentNode[] = [
   {
     id: 'drm_dw_dornenwall',
     name: 'Dornenwall',
-    desc: 'Statt eines Felds wächst ein {v} m breiter Dornenwall quer zur Zielrichtung, der Gegner aufhält. Wer ihn berührt, erleidet Schaden und pro Tick {v2} Stapel Blutung. Hält {v3} s länger.',
+    desc: 'Statt eines Felds wächst ein {v} m breiter Dornenwall quer zur Zielrichtung, der Gegner aufhält (außer Kolossen, Siegelwächtern und Bossen). Wer ihn berührt, erleidet Schaden und pro Tick {v2} Stapel Blutung. Hält {v3} s länger.',
     descValues: { v: [7], v2: [1], v3: [1] },
     icon: 'gate:nature',
     kind: 'mod',

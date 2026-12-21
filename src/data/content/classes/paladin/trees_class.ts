@@ -50,7 +50,7 @@ const nodes: TalentNode[] = [
     [4, 1],
     'faith:holy',
     'Treffer mit Grundangriffen und Fähigkeiten gewähren {v} zusätzlichen Glauben.',
-    { requires: ['pac_eidschwur'], v: { v: rk(1, 3) }, perRank: { stats: [add('resourceOnHit', 1)] } },
+    { requires: ['pac_eidschwur'], v: { v: rk(0.5, 3) }, perRank: { stats: [add('resourceOnHit', 0.5)] } },
   ),
   node('pac_schildhand', 'Schildhand', 'passive', 3, [7, 1], 'armor_up:holy', 'Erhöht deine Rüstung um {v} % und die Stärke deiner Schilde um {v2} %.', {
     requires: ['pac_eidschwur'],
@@ -317,14 +317,14 @@ const nodes: TalentNode[] = [
     {
       requires: ['pac_gegenschlag'],
       exclusiveGroup: 'pac_eid',
-      v: { v: [8], v2: [25], v3: [3] },
+      v: { v: [8], v2: [15], v3: [3] },
       atRank1: {
         stats: [add('power', 0.08)],
         triggers: [
           trig(
             'pac_eid_des_richters_smite',
             'onBasicHit',
-            [{ op: 'damage', coeff: 0.25, dtype: 'holy', target: 'target', tags: ['holy', 'fervor'], canCrit: false, vfx: 'hit_holy_small' }],
+            [{ op: 'damage', coeff: 0.15, dtype: 'holy', target: 'target', tags: ['holy', 'fervor'], canCrit: false, vfx: 'hit_holy_small' }],
             { cond: { resourceAbove: 0.5 } },
           ),
           trig('pac_eid_des_richters_faith', 'onCrit', [{ op: 'resource', amount: 3, target: 'self' }], { icd: 1 }),

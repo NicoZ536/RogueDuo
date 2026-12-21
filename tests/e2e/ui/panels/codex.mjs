@@ -157,6 +157,9 @@ async function main() {
         const id = `${vp.name}/${scene.name}`;
         const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE' });
         const page = await context.newPage();
+        page.setDefaultTimeout(30000);
+        // a hung page (overloaded machine, crashed renderer) must not stall the whole run
+        const watchdog = setTimeout(() => void context.close().catch(() => undefined), 120000);
         const errors = [];
         page.on('console', (m) => {
           if (m.type() === 'error') errors.push(m.text());
@@ -213,8 +216,9 @@ async function main() {
         } catch (err) {
           failures.push(`${id}: ${err.message.split('\n')[0]}`);
         }
+        clearTimeout(watchdog);
         for (const e of errors) failures.push(`${id}: console error: ${e.split('\n')[0]}`);
-        await context.close();
+        await context.close().catch(() => undefined);
       }
     }
   } finally {

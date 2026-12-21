@@ -1,17 +1,19 @@
 # Schatten — Klinge der Finsternis
 
 Klassen-id `schatten`, Kürzel `sc`. Daten: `src/data/content/classes/schatten/**`, Selbsttest:
-`tests/unit/data/classes/schatten.test.ts`. Stand: reine Daten — **kein** Skript, Flag oder Summon-Verhalten ist
-bisher in der Engine umgesetzt; Abschnitt 6 ist die vollständige Auftragsliste dafür.
+`tests/unit/data/classes/schatten.test.ts`. Stand: **vollständig verdrahtet** — Skripte in
+`src/sim/scripts/schatten/**`, Verhaltenstests in `tests/unit/sim/classes/schatten/**`. Abschnitt 6 beschreibt das
+umgesetzte Verhalten (Umsetzungsstand und Abweichungen in 6.0a), Abschnitt 7 die Messwerte. Für Spieler sichtbar wird
+die Klasse erst mit der Freigabe in `src/data/playable.ts` (Lead).
 
 ## 1. Klassenfantasie und Spielmuster
 
 Der Schatten gewinnt Kämpfe über Position und Timing: hinein, zuschlagen, verschwinden. Er hält wenig aus
-(560 LP auf Stufe 1, +40 pro Stufe, 18 Rüstung), hat dafür 8 % kritische Trefferchance, 5 % Ausweichen, zwei
-Dash-Aufladungen und die am schnellsten regenerierende Ressource des Spiels.
+(170 LP auf Stufe 1, +17 pro Stufe, 18 Rüstung +1,6; Angriffskraft 12 +1,2 wie alle Klassen), hat dafür 8 % kritische
+Trefferchance, 5 % Ausweichen, zwei Dash-Aufladungen und eine Ressource, die aus Zeit **und** Treffern kommt.
 
-- **Ressource Fokus:** 100 Maximum, 12 pro Sekunde, +4 pro Grundangriffstreffer, startet jeden Raum voll, kein
-  Verfall. Fokus ist nie lange leer — die Frage ist nicht „habe ich Fokus", sondern „wofür gebe ich ihn *jetzt* aus".
+- **Ressource Fokus:** 100 Maximum, 6 pro Sekunde, +2 pro Grundangriff mit Treffer, +12 pro Hinterhalt, startet
+  jeden Raum voll, kein Verfall. Wer zuschlägt, hält seine Rotation durch; wer nur Fähigkeiten drückt, läuft leer. Fokus ist nie lange leer — die Frage ist nicht „habe ich Fokus", sondern „wofür gebe ich ihn *jetzt* aus".
 - **Klassenpassiv Hinterhalt:** Nach einem Dash, beim Verlassen der Tarnung und mit Schattenschritt ist der nächste
   direkte Treffer innerhalb von 3 s ein *Hinterhalt*: garantiert kritisch, +20 % Schaden, +12 Fokus. Der Rhythmus der
   Klasse ist deshalb: **Dash/Tarnung → dicker Treffer → Kombo → wieder Dash**. Fast jeder Baum greift in diesen
@@ -33,24 +35,27 @@ Zahlen = Basiswerte; Koeffizienten sind Vielfache des Waffenschadens. AZ = Abkli
 
 | id | Name | Slot | Quelle | AZ / Kosten | Skript | Kurzbeschreibung |
 |---|---|---|---|---|---|---|
-| `sc_basic_dolche` | Zwillingsstiche | Grundangriff | Dolche | – / 0 | `melee_arc` | 0,5 / 0,5 / 0,9; Abschluss: 1 Blutungsstapel (4 s) |
-| `sc_basic_katanas` | Mondsichel | Grundangriff | Katanas | – / 0 | `melee_arc` | 0,8 / 0,8 / 1,25 im 150°-Bogen; Abschluss 300° und +15 % Krit |
+| `sc_basic_dolche` | Zwillingsstiche | Grundangriff | Dolche | – / 0 | `sc_basic_dolche` | 0,5 / 0,5 / 0,9; Abschluss: 1 Blutungsstapel (4 s) |
+| `sc_basic_katanas` | Mondsichel | Grundangriff | Katanas | – / 0 | `sc_basic_katanas` | 0,8 / 0,8 / 1,25 im 150°-Bogen; Abschluss 300° und +15 % Krit |
 | `sc_basic_armbrust` | Bolzenschuss | Grundangriff | Armbrust | – / 0 | `sc_basic_armbrust` | 0,95, Durchschlag 1; jeder 4. Schuss explodiert (1,3 Schatten, 2,2 m) |
 | `sc_dash` | Schemenlauf | Dash | Stufe 1 | 5 s, 2 Aufladungen | `dash` | 5,5 m, 0,25 s unverwundbar, bereitet Hinterhalt vor |
-| `sc_schattenschritt` | Schattenschritt | Skill | Start | 7 s / 20 | `sc_schattenschritt` | Teleport hinter das Ziel (9 m), 1,6 Schatten, immer Hinterhalt |
-| `sc_sprengbolzen` | Sprengbolzen | Skill | Start | 6 s / 25 | `sc_sprengbolzen` | 0,6 direkt + Explosion 1,5 Schatten in 2,8 m; Tag `explosive` |
-| `sc_schattenfalle` | Schattenfalle | Skill | Start | 12 s / 20 | `sc_schattenfalle` | Falle: 1,2 Schatten, 1,8 s Verwurzeln in 2,5 m, danach 4 s Schattenfeld; Zone `shadow_trap` |
-| `sc_klingenfaecher` | Klingenfächer | Skill | Klassenbaum | 5 s / 20 | `projectile_fan` | 5 Wurfmesser (50°), je 0,6, Durchschlag 1 |
+| `sc_schattenschritt` | Schattenschritt | Skill | Start | 7 s / 25 | `sc_schattenschritt` | Teleport hinter das Ziel (9 m), 1,6 Schatten, immer Hinterhalt |
+| `sc_sprengbolzen` | Sprengbolzen | Skill | Start | 6 s / 30 | `sc_sprengbolzen` | 0,6 direkt + Explosion 1,5 Schatten in 2,8 m; Tag `explosive` |
+| `sc_schattenfalle` | Schattenfalle | Skill | Start | 12 s / 25 | `sc_schattenfalle` | Falle: 1,2 Schatten, 1,8 s Verwurzeln in 2,5 m, danach 4 s Schattenfeld; Zone `shadow_trap` |
+| `sc_klingenfaecher` | Klingenfächer | Skill | Klassenbaum | 5 s / 25 | `sc_klingenfaecher` | 5 Wurfmesser (50°), je 0,6, Durchschlag 1 |
 | `sc_verschwinden` | Verschwinden | Skill | Klassenbaum | 16 s / 0 | `sc_verschwinden` | 3 s Tarnung, +30 % Tempo, 2 Debuffs entfernt, Hinterhalt |
-| `sc_todeszeichen` | Todeszeichen | Skill | Assassine | 14 s / 25 | `sc_todeszeichen` | 6 s Markiert; speichert 25 % deines Schadens, entlädt ihn am Ende |
-| `sc_hinrichtung` | Hinrichtung | Skill | Assassine | 10 s / 35 | `sc_hinrichtung` | 2,6 physisch, +100 % unter 30 % LP, 60 % AZ zurück bei Tötung |
+| `sc_todeszeichen` | Todeszeichen | Skill | Assassine | 14 s / 30 | `sc_todeszeichen` | 6 s Todesmal; speichert 25 % deines Schadens, entlädt ihn am Ende |
+| `sc_hinrichtung` | Hinrichtung | Skill | Assassine | 10 s / 40 | `sc_hinrichtung` | 2,6 physisch, +100 % unter 30 % LP, 60 % AZ zurück bei Tötung |
 | `sc_todestanz` | Todestanz | Ultimate | Assassine | 100 Ladung | `sc_todestanz` | 8 Schläge à 0,9 + Finale 2,5 in 3 m, unverwundbar |
-| `sc_doppelgaenger` | Doppelgänger | Skill | Trickster | 18 s / 30 | `sc_doppelgaenger` | Köder 6 s (Spott 8 m), 1,5 s Tarnung, Explosion 1,4 in 3 m |
-| `sc_rauchbombe` | Rauchbombe | Skill | Trickster | 15 s / 25 | `sc_rauchbombe` | 5 s Rauch 3,5 m: Blenden, 25 % Ausweichen für Verbündete, 1,5 s Tarnung |
-| `sc_maskenball` | Maskenball | Ultimate | Trickster | 100 Ladung | `sc_maskenball` | 3 Klone 10 s (je 45 % Schaden), 2,5 s Verwirrung in 8 m, Explosionen 1,5 |
-| `sc_giftklingen` | Giftklingen | Skill | Giftmeister | 14 s / 20 | `sc_giftklingen` | 8 s: Treffer +0,15 Gift und 1 Giftstapel (Fähigkeiten 2) |
-| `sc_giftwolke` | Giftwolke | Skill | Giftmeister | 11 s / 30 | `zone` | 0,5 Aufprall, 6 s Wolke 3,2 m: 0,12 pro 0,5 s, Gift + Schwäche; Zone `poison_cloud` |
+| `sc_doppelgaenger` | Doppelgänger | Skill | Trickster | 18 s / 35 | `sc_doppelgaenger` | Köder 6 s (Spott 8 m), 1,5 s Tarnung, Explosion 1,8 in 3 m |
+| `sc_rauchbombe` | Rauchbombe | Skill | Trickster | 15 s / 30 | `sc_rauchbombe` | 5 s Rauch 3,5 m: Blenden, 25 % Ausweichen für Verbündete, 1,5 s Tarnung |
+| `sc_maskenball` | Maskenball | Ultimate | Trickster | 100 Ladung | `sc_maskenball` | 3 Klone 10 s (je 55 % Schaden), 2,5 s Verwirrung in 8 m, Explosionen 2,0 |
+| `sc_giftklingen` | Giftklingen | Skill | Giftmeister | 14 s / 25 | `sc_giftklingen` | 8 s: Treffer +0,15 Gift und 1 Giftstapel (Fähigkeiten 2) |
+| `sc_giftwolke` | Giftwolke | Skill | Giftmeister | 11 s / 35 | `sc_giftwolke` | 0,5 Aufprall, 6 s Wolke 3,2 m: 0,12 pro 0,5 s, Gift + Schwäche; Zone `poison_cloud` |
 | `sc_seuchensturm` | Seuchensturm | Ultimate | Giftmeister | 100 Ladung | `sc_seuchensturm` | 8 s mitwandernder Sturm 5,5 m, am Ende 0,5 pro Giftstapel |
+
+Taktung (GAME_FEEL §1, Vorlauf / Nachlauf / Bewegung): Dolche 0,11 / 0,12 / 85 %, Katanas 0,18 / 0,20 / 75 %,
+Armbrust 0,20 / 0,24 / 65 %; Dash 0,18 s Flug, 0,25 s unverwundbar.
 
 Zuordnung Fähigkeit → Projektil/Zone/Summon steht typisiert in `SCHATTEN_ABILITY_DEFS` (abilities.ts), weil
 `AbilityDef` dafür kein Feld hat.
@@ -67,7 +72,8 @@ Zuordnung Fähigkeit → Projektil/Zone/Summon steht typisiert in `SCHATTEN_ABIL
 | Instinkte | `schatten_passives` | 12 | 43 | 6 | Schaden, Leben, Ausweichen, Fokus, Resistenzen, Seelenband |
 
 Punktetore je Tier (`requiredPoints`): Klassenbaum 0/3/6/10/14/18/22/27/32/38, Spezialisierungen 0/2/4/7/9/12/15/18,
-Schattenkünste 0/2/3, Instinkte 0/4/9/15. Ultimates verlangen Stufe 15, Schlüsseltalente Stufe 30.
+Schattenkünste 0/2/3, Instinkte 0/4/9/15. Klassenstufen (GAME_DESIGN §2): erste Spezialisierungsfähigkeit 4, zweite 8,
+Ultimate 12, Schlüsseltalente 30.
 
 Autorenkonvention aller Bäume: `perRank` enthält nur Stats und numerische Fähigkeits-Mods (Wert × Rang). Trigger,
 Flags und Freischaltungen stehen ausschließlich in `atRank1` / `atMax` mit festen Zahlen.
@@ -84,8 +90,8 @@ Flags und Freischaltungen stehen ausschließlich in `atRank1` / `atMax` mit fest
 - `schatten_mods` (4): Weiter Schritt 2, Kettenschritt 1, Nachhall 1
 - `schatten_passives` (13): Klingenhärtung 5, Schattenaffinität 2, Reflexe 3, Nachtsicht 3
 
-Spielweise: Alles dreht sich um den nächsten Hinterhalt (+20 % Basis, +18 % Hinterhältig, +15 % Lauern, +60 % Klinge
-der Geduld = +113 %). Todeszeichen setzen, Dash, Schattenschritt (Hinterhalt, Kettenschritt springt weiter),
+Spielweise: Alles dreht sich um den nächsten Hinterhalt (+20 % Basis, +18 % Hinterhältig, +15 % Lauern, +45 % Klinge
+der Geduld = +98 %). Todeszeichen setzen, Dash, Schattenschritt (Hinterhalt, Kettenschritt springt weiter),
 Hinrichtung als Finisher; jede Tötung bereitet per Blutspur den nächsten Hinterhalt vor und Nachsetzen lädt den Dash.
 Grundangriffe sind nur Füllmaterial (−25 %). Hohes Risiko, höchster Einzelzielschaden.
 
@@ -100,7 +106,7 @@ Grundangriffe sind nur Füllmaterial (−25 %). Hohes Risiko, höchster Einzelzi
 - `schatten_mods` (7): Fallenkunde 2, Sogfalle 1, Weiter Schritt 2, Phantomschritt 1, Nachhall 1
 - `schatten_passives` (10): Ausdauer 5, Narbengewebe 3, Fokusreserve 2
 
-Spielweise: Der eigene Schaden ist zweitrangig (−15 %). Zwei Lockvögel binden Gegner, Sogfallen ziehen Gruppen
+Spielweise: Der eigene Schaden ist zweitrangig (−10 %). Zwei Lockvögel binden Gegner, Sogfallen ziehen Gruppen
 zusammen und machen sie per Puppenspieler verwundbar — die perfekte Vorlage für die Flächenfähigkeiten des Partners
 und für `shadow_trap`-Synergien (Trickreich lädt die Falle danach sofort neu). Phantomschritt ist hier ein
 Positionswerkzeug mit zwei Aufladungen, auch zum Partner hin. Spielt sich wie ein Dirigent, nicht wie ein Meuchler.
@@ -127,17 +133,61 @@ Der Schaden kommt verzögert und flächig; der Spieler kitet und hält Zonen auf
   normalen `AbilityMod`s rang-skalierbar verändern können (Hinterhältig, Lauern, Klinge der Geduld).
 - **Varianten-Params** (z. B. `chainCount`, `fuse`, `pullRadius`, `partnerStorePct`, `executeBelow`, `recallWindow`,
   `refundPct`, `mirrorCoeff`) stehen mit neutralem Wert (0) in den Basis-Params; ein Wert > 0 schaltet das Verhalten ein.
-- **`{param}`-Platzhalter in Fähigkeitsbeschreibungen:** Params mit den Namensmustern `coeff`, `*Coeff`, `*Pct`,
-  `*Bonus`, `*Threshold`, `*Mul`, `moveSpeed`, `allyDodge` sind Brüche und sollten als Prozent formatiert werden
-  (0,25 → „25 %"); die Texte setzen hinter diese Platzhalter bewusst kein „%". Alle anderen sind Sekunden, Meter,
-  Grad oder Stückzahlen.
+- **Platzhalter in Fähigkeitsbeschreibungen** folgen SIM_GUIDE B9: Brüche stehen als `{param%}` (0,25 → „25 %"),
+  Namen auf `Pct` formatiert der Tooltip selbst als Prozent, alles andere sind Sekunden, Meter, Grad oder Stückzahlen.
+  Der Selbsttest prüft das.
 - **Talent-`descValues`** sind Anzeigezahlen: Prozentwerte bereits × 100 (Text enthält „%"), sonst Rohwerte.
 
 ## 6. Engine-Anforderungen
 
-Was hier nicht steht, existiert nicht. Zählung: **13** eigene Fähigkeitsskripte (+ 4 genutzte Primitive mit
-Param-Konventionen), **10** `AbilityMod`-Flags (+ 8 reine Param-Varianten), **1** `ModBundle`-Flag, **0** EffectOp-
-`script`-ids, **1** Treffer-Tag, **2** Beschwörungen, **12** allgemeine Konventionen.
+Zählung: **17** Fähigkeitsskripte (der Dash nutzt das generische `dash`), **10** `AbilityMod`-Flags (+ 8 reine
+Param-Varianten), **1** `ModBundle`-Flag, **1** Effekt-Skript, **1** Treffer-Tag, **2** Beschwörungen.
+
+### 6.0a Umsetzungsstand
+
+Alle Punkte sind umgesetzt und getestet. „Test" = Datei unter `tests/unit/sim/classes/schatten/`.
+
+| Anforderung | Umsetzung (`src/sim/scripts/schatten/`) | Test |
+|---|---|---|
+| 6.a Primitive 1 (Dolche, Katanas), eigenes Skript 1 (Armbrust) | `basics.ts` | `abilities` |
+| 6.a Primitive 2 (Dash) | generisch `dash`, Hinterhalt über den `onDash`-Trigger | `abilities` |
+| 6.a Primitive 3 (Klingenfächer), Skripte 2, 5 (Schattenschritt, Verschwinden) | `mobility.ts` | `abilities`, `flags` |
+| 6.a Primitive 4, Skripte 10, 12, 13 (Giftwolke, Rauchbombe, Giftklingen, Seuchensturm) | `giftmeister.ts`, Beschichtung je Treffer in `ambush.ts` | `abilities` |
+| 6.a Skripte 3, 4 (Sprengbolzen, Schattenfalle) | `devices.ts` | `abilities`, `flags` |
+| 6.a Skripte 6, 7, 8 (Todeszeichen, Hinrichtung, Todestanz) | `assassine.ts` | `abilities`, `flags` |
+| 6.a Skripte 9, 11 und 6.d (Doppelgänger, Maskenball, beide Diener) | `decoys.ts` | `abilities`, `flags` |
+| 6.b alle zehn Flags und acht Param-Varianten | in den Dateien der jeweiligen Fähigkeit, registriert mit `registerAbilityFlags` | `flags` |
+| 6.c `sc_ambush`, Treffer-Tag `ambush`, Effekt-Skript `sc_hinterhalt` | `ambush.ts` (Hook in `combat/hitHooks.ts`) | `abilities`, `triggers` |
+| Trigger der Bäume, Koop-Knoten, Synergien | Daten; Kern | `triggers` |
+| Beispiel-Builds, 60-s-Dauerlauf, jedes Talent maximal | – | `builds`, `soak` |
+
+**Abweichungen von der ursprünglichen Vorgabe** (der Rest von Abschnitt 6 ist entsprechend zu lesen):
+
+1. **K11 / Tarnung:** Es gilt die Engine-Regel A6 — die Tarnung endet mit dem ersten direkten *Treffer*, nicht mit dem
+   Start der Fähigkeit. Eigene Procs, Zonenticks, Fallen, Haftladungen und Explosionen von Dienern beenden sie nicht und
+   werden durch sie auch nicht kritisch.
+2. **Hinterhalt-Buff** trägt keinen Stat mehr (`critChance +1` hätte Procs, Zonen und frisch beschworene Klone
+   mitgezogen); den Krit setzt der Treffer selbst. Vergeben wird er vom Effekt-Skript `sc_hinterhalt`, das die Dauer aus
+   `sc_dash.ambushWindow` liest.
+3. **Todeszeichen:** Der Core-Status `mark` (Todesmal, +8 % Schaden) wird vom ersten kritischen Treffer für +40 %
+   verbraucht. Der Schadensspeicher läuft deshalb unabhängig vom Status über die volle Dauer. Schaden eigener Diener
+   zählt mit. Ohne Ziel kostet der Einsatz nichts. Der Sofort-Tod nimmt Bosse **und** Siegelwächter aus.
+4. **Kehlenschnitt:** Stille hat auf Gegner keine Wirkung (die KI kennt sie nicht) → stattdessen 4 s Schwäche.
+5. **Pestträger** hat keine interne Abklingzeit mehr (sonst hätte ein Rundumschlag nur einen Gegner vergiftet);
+   **Seuchenfürst** erzeugt höchstens alle 2 s eine Wolke (Wolken vergiften und hätten sich selbst vermehrt).
+6. **Herr der Masken / Klinge der Geduld / Messers Schneide:** Nachteile sind echte Multiplikatoren (`more`). Der
+   Malus von Herr der Masken liegt auf Grundangriff/Fähigkeit/Ultimate, weil Diener `power` des Besitzers erben.
+7. **Beschwörungen aus Talenten** liegen nach Engine-Regel E8 in einem eigenen Pool (Größe 2, `SummonDef.cap`); die
+   Fähigkeit selbst hält `cap` (1) + `minionCount`. Alle Doppelgänger verspotten, auch die aus Talenten.
+8. **Scharfe Falle:** Die Zone ist so groß wie ihr Auslöseradius (1,2 m); die Giftfalle hat dafür eine eigene Def
+   `sc_giftfalle`. Explosionsradius und Schaden werden beim Auslösen aus der Fähigkeit gelesen.
+9. **Seuchensturm und „Verpuffung":** Die Synergie verbraucht Giftwolken. Damit Feuer des Partners das Ultimate nicht
+   löscht, sammelt sich der Sturm für seine Restdauer neu (die Synergie hat 3 s eigene Abklingzeit).
+10. **Schattenwechsel:** Tastendrücke in den ersten 0,25 s werden verschluckt (Doppeltipp auf dem Touchscreen).
+11. **Schattenschritt** erreicht keine Gegner, zu denen es keinen Weg gibt (Sichtlinie oder begehbarer Pfad), damit
+    man sich nicht in versiegelte Bereiche teleportiert. Die Kette bricht bei einem Dash ab.
+12. **Seelenenergie-Boni** (Gemeinsame Jagd, Gestähltes Seelenband): es zählt der höhere Wert der beiden Spieler (K1).
+13. **Schaden über Zeit** (`dmgDot`) meint Gift, Blutung und Brennen; Ticks von Wolken und Feldern sind Fähigkeitsschaden.
 
 ### 6.0 Allgemeine Konventionen (K1–K12), auf die sich die Daten verlassen
 
@@ -173,7 +223,7 @@ Param-Konventionen), **10** `AbilityMod`-Flags (+ 8 reine Param-Varianten), **1*
   Obergrenze (`cap`) und nutzen die Basis-Def ohne Varianten-Flags.
 - **K10 `onSynergy`:** `at: 'target'` / `target: 'target'` = Ort bzw. Ziel der Synergie.
 - **K11 Tarnung:** Status `stealth` auf einem Spieler lässt Gegner das Ziel verlieren (sie wechseln auf Partner,
-  Summons oder brechen ab) und endet vorzeitig, sobald der Spieler eine Schaden verursachende Fähigkeit startet.
+  Summons oder brechen ab) und endet vorzeitig mit dem ersten direkten Treffer des Spielers (Abweichung 1).
 - **K12 Verzögerte Treffer** (Fallenauslösung, Haftladungs-Detonation, Todeszeichen-Entladung, Summon-Explosionen,
   Zonen-Ticks, damage-Ops aus Triggern) verbrauchen keinen Hinterhalt und sind nie Hinterhalt-Treffer.
 
@@ -308,7 +358,7 @@ Reine Param-Varianten ohne Flag (das Skript reagiert auf den Wert): `recallWindo
 
 **Flag `sc_ambush`** (Klassenpassiv) — die Mechanik „Hinterhalt":
 
-1. *Buff:* `sc_hinterhalt` (normale `buff`-EffectOp, `critChance +1`, 1 Stapel). Quellen: Passiv-Trigger `onDash`,
+1. *Buff:* `sc_hinterhalt` (ohne Stats, 1 Stapel; vergeben durch das gleichnamige Effekt-Skript). Quellen: Passiv-Trigger `onDash`,
    Talente (`sca_blutspur`, `sca_seelenernte`), Skript `sc_schattenschritt` und Punkt 3. Hat der Besitzer das Flag,
    ist die Dauer des Buffs immer `sc_dash.params.ambushWindow` (gemoddet) — unabhängig von der Dauer in der EffectOp.
 2. *Verbrauch:* Verursacht eine Fähigkeitsaktivierung des Besitzers einen **direkten Treffer** (dieselbe Definition
@@ -316,42 +366,62 @@ Reine Param-Varianten ohne Flag (das Skript reagiert auf den Wert): `recallWindo
    Sim-Tick wie der erste Treffer *Hinterhalt-Treffer*: garantiert kritisch, Schaden × (1 + `sc_dash.params.
    ambushBonus`) als eigener Multiplikator, und der Treffer trägt das Tag **`ambush`**. Am Ende dieses Ticks wird
    der Buff entfernt. Spätere Treffer derselben Aktivierung sind normal.
-3. *Tarnung:* Endet `stealth` des Besitzers, weil er eine Schaden verursachende Fähigkeit startet, wird vor der
-   Schadensberechnung der Buff `sc_hinterhalt` gesetzt.
+3. *Tarnung:* Trifft der Besitzer aus `stealth` heraus, ist dieser Treffer ein Hinterhalt; die Tarnung endet damit.
 4. *Tag-Abfrage:* `TriggerCond.abilityTag` muss gegen `AbilityDef.tags ∪ Treffer-Tags` prüfen, damit
    `abilityTag: 'ambush'` bei `onHit` greift (Passiv: +12 Fokus; `sca_kehlenschnitt`, `sca_meisterassassine`,
    `sca_klinge_der_geduld`).
 
-**EffectOp `script`:** keine verwendet. **Weitere ModBundle-Flags:** keine.
+**EffectOp `script`:** `sc_hinterhalt` (bereitet den Hinterhalt vor). **Weitere ModBundle-Flags:** keine.
 
 ### 6.d Beschwörungen
 
 - **`summon_doppelgaenger`** (KI `decoy`, Modell `summon_doppelgaenger` = Schattenabbild des Spielers): steht still
   (`speed` 0), 50 % des Besitzer-Lebens, Dauer 6 s. Spott: beim Erscheinen und danach jede Sekunde wechseln Gegner
   in `tauntRadius` (Basis 8 m), die weder Boss noch Siegelwächter sind, ihr Ziel auf den Doppelgänger. Er führt
-  Scheinangriffe aus (15 % Angriffsschaden, 1,8 m, alle 1,4 s). Bei Tod oder Ablauf: Explosion 1,4 Schatten in 3 m
+  Scheinangriffe aus (15 % Angriffsschaden, 1,8 m, alle 1,4 s). Bei Tod oder Ablauf: Explosion 1,8 Schatten in 3 m
   (K9). Varianten über 6.b; Zahlen über die Params von `sc_doppelgaenger` (K4).
 - **`summon_schattenklon`** (KI `melee`, gleiches Modell): Tempo 7 m/s, 40 % Leben, greift den nächsten Gegner an
   (bevorzugt das aktuelle Ziel des Besitzers; 2 m, alle 0,8 s, Schattenschaden), folgt dem Besitzer, wenn kein Gegner
-  in 12 m ist. Kein Spott. Bei Tod oder Ablauf: Explosion 1,5 Schatten in 3 m. Nur durch `sc_maskenball` beschworen.
+  in 12 m ist. Kein Spott. Bei Tod oder Ablauf: Explosion 2,0 Schatten in 3 m. Nur durch `sc_maskenball` beschworen.
 
-### 6.e Offene Balance-Fragen
+### 6.e Balance-Fragen
 
-1. **Hinterhalt-Obergrenze:** Mit allen Boni erreicht ein Hinterhalt +113 % Schaden bei garantiertem Krit. Gewollt als
-   Kern des Assassinen — aber gegen Bosse mit `dmgVsBoss` und Todeszeichen prüfen; ggf. `ambushBonus` deckeln.
-2. **Tarnung im Koop:** Jede Tarnung schiebt die Aggro auf den Partner. Fluchtinstinkt, Verschwinden, Doppelgänger
-   und Rauchbombe zusammen ergeben viel Tarnzeit; braucht ggf. eine Aggro-Regel („getarnte Spieler behalten Boss-Aggro").
-3. **Todeszeichen-Deckel** (`maxCoeff` 6): bewusst hart begrenzt; gegen Bosse evtl. zu niedrig, gegen Elite evtl. zu hoch.
-4. **Zeichen des Todes** (Sofort-Tod unter 12 %): wirkt auf Elitegegner — bestätigen oder auf Nicht-Elite beschränken.
-5. **Giftstapel:** Die Zahlen setzen voraus, dass `poison` stapelt und eine Obergrenze hat (`StatusDef` im Core).
-   Pestträger + Giftklingen + Wolken erreichen die Obergrenze sehr schnell; Seuchensturm-Ausbruch ist auf 10 Stapel gedeckelt.
-6. **Spott gegen Bosse:** aktuell wirkungslos. Alternative: Bosse wechseln mit 50 % Chance für 2 s das Ziel.
-7. **Fokus-Ökonomie:** 12/s + Treffer + Hinterhalt + Fokusfluss kann Kosten bedeutungslos machen; dann Kosten der
-   Skills (20–35) oder `regen` anpassen, nicht die Talente.
-8. **Negative Stats per `add`:** `power −0,15` (Herr der Masken) und `dmgBasic −0,25` (Klinge der Geduld) sind
-   additiv und werden durch andere Boni teilweise aufgehoben. Sollen Nachteile multiplikativ sein, braucht die
-   Engine eine dokumentierte `more`-Semantik für Schadens-Stats.
-9. **`statusDuration` auf Buffs:** Verschlagenheit soll nur Kontroll-/Schwächungseffekte auf Gegnern verlängern,
-   nicht eigene Tarnung oder Buffs — Engine-Semantik des Stats bestätigen.
-10. **Klingenfächer aus nächster Nähe:** 5 Messer auf ein Ziel = 0,6 + 4 × 0,3 = 1,8 für 20 Fokus bei 5 s
-    Abklingzeit; mit Klingenregen 2,4. Im Vergleich zu Schattenschritt (1,6, immer Krit) im Auge behalten.
+Geklärt: Fokus-Ökonomie (Regeneration 12 → 6, Treffer 4 → 2, Kosten +5) · Nachteile sind `more` · `statusDuration` wirkt
+nur auf Schwächungen und Kontrolle, nicht auf eigene Buffs · Gift stapelt bis 10 · Klinge der Geduld +60 → +45 %.
+
+Offen:
+
+1. **Tarnung im Koop:** Jede Tarnung schiebt die Aggro auf den Partner. Verschwinden, Doppelgänger, Rauchbombe und
+   Fluchtinstinkt zusammen ergeben viel Tarnzeit; braucht ggf. eine Aggro-Regel.
+2. **Todeszeichen-Deckel** (`maxCoeff` 6): bewusst hart begrenzt; das Zeichen bringt der Nachtklinge nur rund 5–7 % ihres
+   Schadens.
+3. **Spott gegen Bosse** ist wirkungslos (Engine-Regel).
+4. **Klingenfächer aus nächster Nähe:** 1,8 auf ein Ziel, mit Klingenregen 2,4 — im Auge behalten.
+
+## 7. Messwerte
+
+Bot im Trainingsraum (`tests/unit/sim/classes/schatten/kit.ts`): Grundangriff gehalten, Fähigkeiten reihum, Dash alle
+paar Sekunden, **kein** Ausweichen von Angriffen. Waffe und Ausrüstung nach BALANCE §3.2 (Familienfaktor Dolche 0,8 /
+Katanas 0,9 / Armbrust 1,0). Referenz = 2,6 × Angriffskraft × M(Stufe) → 350 (Stufe 20) bzw. 1512 (Stufe 60) SPS.
+Kampfzeiten sind Mittel aus drei Läufen gegen gleichstufige Gegner (5 Kleine: 3 `core_husk` + 2 `core_spitter`;
+Elite: `core_husk`; Siegelwächter 3000 LP; Boss 8000 LP Basis).
+
+| Stufe | Build | SPS ohne Talente/Ausrüstung | SPS voll (× Referenz) | SPS auf 3 Ziele | 5 Kleine | Elite | Siegelwächter | Boss | min. LP Siegelwächter / Boss |
+|---|---|---|---|---|---|---|---|---|---|
+| 20 | Nachtklinge | 365 | 511 (1,46) | 827 | 4,3 s | 8,2 s | 49 s | 130 s | 44 % / 1 × gefallen je Lauf |
+| 20 | Maskenspieler | 324 | 380 (1,08) | 987 | 5,5 s | 13,7 s | 66 s | 174 s | 33 % / 1 × gefallen je Lauf |
+| 20 | Seuchenschütze | 375 | 480 (1,37) | 1029 | 2,8 s | 10,3 s | 46 s | 120 s | 82 % / 69 % |
+| 60 | Nachtklinge | 964 | 2991 (1,98) | 5637 | 3,4 s | 9,1 s | 56 s | 154 s | 88 % / 46 % |
+| 60 | Maskenspieler | 860 | 1786 (1,18) | 4622 | 4,3 s | 22,8 s | 107 s | 268 s | 66 % / 31 % |
+| 60 | Seuchenschütze | 998 | 1839 (1,22) | 4729 | 3,0 s | 15,2 s | 74 s | 182 s | 91 % / 60 % |
+
+Zum Vergleich der Vernichter mit seinem eigenen Bot und Kit am selben Tag: Stufe 20 voll 291–525 SPS, Boss 130–211 s;
+Stufe 60 voll 1337–3669 SPS, Boss 111–325 s.
+
+Einordnung: Kein Wert liegt mehr als Faktor 2 neben den Zielzeiten aus BALANCE §1. Auffällig bleiben: Elitegegner fallen
+der Nachtklinge schneller als 12–20 s (8–9 s); die Nachtklinge liegt auf Stufe 60 am oberen Rand (1,98 × Referenz); auf
+Stufe 20 geht der Bot mit den beiden Nahkampf-Builds gegen einen Boss trotz dreier Tränke einmal je Lauf zu Boden, weil er
+keinem Angriff ausweicht; der Maskenspieler braucht allein für einen Boss auf Stufe 60 etwas länger als 4 Minuten (seine
+Kontrolle und der Partnerschutz sind in SPS nicht enthalten). Fokus war dem Bot, der durchgehend zuschlägt, nie zu knapp.
+Die Zahlen hängen vom gemeinsamen Kampfgefühl im Kern ab (Zielmagnet, Nachlauf-Abbruch) und sollten nach dessen Abschluss
+neu gemessen werden.

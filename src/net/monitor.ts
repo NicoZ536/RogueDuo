@@ -37,16 +37,21 @@ export class LinkMonitor {
   private seen = 0;
 
   reset(now: number): void {
-    this.rtt = 0;
-    this.lastRtt = 0;
-    this.rttSamples = 0;
+    this.resetRtt();
     this.lastHeard = now;
-    this.rttJitter = 0;
     this.arrivalJitter = 0;
     this.arrivalMean = 0;
     this.lastArrival = 0;
     this.arrivals = 0;
     this.resetLoss();
+  }
+
+  /** Start the round trip measurement over (the samples taken so far were falsified by a freeze of this page). */
+  resetRtt(): void {
+    this.rtt = 0;
+    this.lastRtt = 0;
+    this.rttSamples = 0;
+    this.rttJitter = 0;
   }
 
   /** Start the loss estimate over (the link was interrupted and is back, possibly as a new connection). */

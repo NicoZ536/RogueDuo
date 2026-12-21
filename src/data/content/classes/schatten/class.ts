@@ -60,9 +60,9 @@ export const SCHATTEN_CLASS: ClassDef = {
     name: 'Fokus',
     color: '#f2d16b',
     max: 100,
-    regen: 12,
+    regen: 6,
     startPct: 1,
-    onBasicHit: 4,
+    onBasicHit: 2,
     decay: 0,
   },
   baseStats: {

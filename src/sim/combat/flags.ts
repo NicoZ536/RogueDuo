@@ -35,6 +35,8 @@ export const HF = {
   TickHit: 262144,
   /** The amount already contains the source's bonuses (stored / echoed damage): skip power, dmg_* and co. */
   NoScale: 524288,
+  /** Does not charge the ultimate (long-lasting effects of an ultimate that would otherwise refill it). */
+  NoCharge: 1048576,
 } as const;
 
 export function hitFlagsOf(tags: readonly string[], slot?: AbilitySlotKind): number {

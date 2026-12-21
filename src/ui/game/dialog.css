@@ -1,0 +1,464 @@
+/* In-game overlays: choices with votes (dialog, event room), dialog box, cutscene (tokens: game.css). */
+/* vote pips (dialog choices, event options) */
+.rdg-vote {
+  display: block;
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--rdh-class, var(--rd-gold)) 80%, #000);
+  opacity: 0.7;
+}
+.rdg-vote.is-on {
+  opacity: 1;
+  background: var(--rdh-class, var(--rd-gold));
+  border-color: #fff;
+}
+.rdg-vote[hidden] {
+  display: none;
+}
+
+/* shared choice row (dialog choices, event options) */
+.rdg-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  width: 100%;
+  min-height: 44px;
+  padding: calc(5 * var(--u, 1px)) var(--rd-s4);
+  font: inherit;
+  text-align: left;
+  color: var(--rd-bone);
+  background: linear-gradient(90deg, rgba(30, 26, 42, 0.88), rgba(16, 13, 22, 0.8));
+  border: 1px solid var(--rd-line-soft);
+  border-left: 1px solid var(--rd-bronze-hi);
+  cursor: pointer;
+  transition:
+    border-color var(--rd-t) var(--rd-ease),
+    opacity var(--rd-t) var(--rd-ease),
+    transform var(--rd-t-fast) var(--rd-ease);
+}
+.rdg-choice:active:not(:disabled) {
+  border-color: var(--rd-gold);
+  background: linear-gradient(90deg, rgba(74, 56, 30, 0.85), rgba(22, 18, 26, 0.85));
+}
+.rdg-choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rdg-choice.is-picked {
+  border-color: var(--rd-gold);
+  border-left-color: var(--rd-gold-hi);
+  background: linear-gradient(90deg, rgba(74, 56, 30, 0.85), rgba(22, 18, 26, 0.85));
+}
+.rdg-choice.is-lost {
+  opacity: 0.4;
+}
+.rdg-choice__index {
+  flex: none;
+  width: 1.1em;
+  font-family: var(--rd-font-display);
+  font-size: var(--rd-fs-md);
+  text-align: center;
+  color: var(--rd-gold);
+}
+.rdg-choice__index > b {
+  font-weight: 700;
+}
+.rdg-choice[hidden] {
+  display: none;
+}
+.rdg-choice__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rdg-choice__text {
+  font-size: var(--rd-fs-md);
+  line-height: 1.25;
+}
+.rdg-choice__hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: max(12px, calc(13 * var(--u, 1px)));
+  line-height: 1.2;
+  font-style: italic;
+  color: var(--rd-bone-dim);
+}
+.rdg-choice__hint.is-bad {
+  color: var(--rd-blood-hi);
+}
+.rdg-choice__votes {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+/* ── dialog ─────────────────────────────────────────────────────────────── */
+.rdg-dialog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: var(--rd-pad-t) max(var(--rd-pad-l), 6%) var(--rd-pad-b) max(var(--rd-pad-r), 6%);
+  --rdg-speaker: var(--rd-gold);
+  background: linear-gradient(transparent 45%, rgba(6, 5, 10, 0.72));
+  pointer-events: none;
+}
+.rdg-dialog[hidden] {
+  display: none;
+}
+.rdg-dialog.is-choice {
+  background: linear-gradient(rgba(6, 5, 10, 0.55), rgba(6, 5, 10, 0.86));
+}
+.rdg-dialog > * {
+  pointer-events: auto;
+}
+.rdg-dialog__box {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rd-s3);
+  width: min(100%, calc(600 * var(--u)));
+  min-height: calc(74 * var(--u));
+  padding: calc(10 * var(--u)) calc(28 * var(--u)) calc(10 * var(--u)) var(--rd-s3);
+  background: linear-gradient(rgba(20, 17, 28, 0.86), rgba(11, 10, 16, 0.92));
+  cursor: pointer;
+  animation: rdg-rise var(--rd-t-slow) var(--rd-ease) both;
+}
+/* one hairline in the speaker's colour instead of a frame */
+.rdg-dialog__box::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--rdg-speaker), color-mix(in srgb, var(--rdg-speaker) 30%, transparent) 60%, transparent);
+}
+.rdg-dialog.is-narrator .rdg-dialog__box::before {
+  background: linear-gradient(90deg, transparent, var(--rd-bronze-hi), transparent);
+}
+@keyframes rdg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.rdg-dialog__portrait {
+  flex: none;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  margin: calc(2 * var(--u)) 0 0 calc(4 * var(--u));
+  display: grid;
+  place-items: center;
+  color: var(--rdg-speaker);
+  border: 1px solid color-mix(in srgb, var(--rdg-speaker) 55%, transparent);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--rdg-speaker) 22%, transparent), rgba(11, 10, 16, 0.6) 75%);
+}
+.rdg-dialog.is-narrator .rdg-dialog__portrait {
+  display: none;
+}
+.rdg-dialog__body {
+  flex: 1;
+  min-width: 0;
+}
+.rdg-dialog__name {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-sm);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rdg-speaker);
+  line-height: 1.2;
+}
+.rdg-dialog.is-narrator .rdg-dialog__name {
+  display: none;
+}
+.rdg-dialog__text {
+  margin: 2px 0 0;
+  font-size: var(--rd-fs-lg);
+  line-height: 1.35;
+  color: var(--rd-bone);
+}
+.rdg-dialog.is-narrator .rdg-dialog__text {
+  font-style: italic;
+  color: var(--rd-bone-dim);
+  text-align: center;
+}
+.rdg-dialog[data-emotion='whisper'] .rdg-dialog__text {
+  font-style: italic;
+  opacity: 0.85;
+}
+.rdg-dialog[data-emotion='angry'] .rdg-dialog__text,
+.rdg-dialog[data-emotion='triumphant'] .rdg-dialog__text {
+  font-weight: 700;
+}
+/* not yet typed characters keep their space so the lines never reflow */
+.rdg-dialog__rest {
+  visibility: hidden;
+}
+.rdg-dialog__more {
+  position: absolute;
+  right: calc(12 * var(--u));
+  bottom: calc(12 * var(--u));
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--rd-gold);
+  border-bottom: 1.5px solid var(--rd-gold);
+  transform: rotate(45deg);
+  opacity: 0;
+}
+.rdg-dialog__more.is-on {
+  opacity: 1;
+  animation: rdg-bob 1.1s ease-in-out infinite;
+}
+.rdg-dialog__more.is-waiting {
+  opacity: 0.35;
+}
+@keyframes rdg-bob {
+  50% {
+    transform: translateY(3px) rotate(45deg);
+  }
+}
+.rdg-dialog__choices {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--u));
+  width: min(100%, calc(600 * var(--u)));
+}
+.rdg-dialog__choices[hidden],
+.rdg-dialog__die[hidden] {
+  display: none;
+}
+.rdg-dialog__die {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: 4px var(--rd-s3);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-soul);
+}
+/* only shown to someone who has not chosen while the vote is about to close */
+.rdg-dialog__hurry {
+  font-size: var(--rd-fs-sm);
+  font-weight: 700;
+  color: var(--rd-ember);
+  text-shadow: 0 1px 3px #000;
+}
+/* with choices the spoken line sits above them, as a caption without a box */
+.rdg-dialog.is-choice .rdg-dialog__box {
+  order: -1;
+  min-height: 0;
+  padding: 0 0 calc(2 * var(--u));
+  background: none;
+  cursor: default;
+}
+.rdg-dialog.is-choice .rdg-dialog__box::before {
+  display: none;
+}
+.rdg-dialog.is-choice .rdg-dialog__portrait {
+  margin-left: 0;
+}
+.rdg-dialog.is-choice .rdg-dialog__text {
+  font-size: var(--rd-fs-md);
+}
+/* a branch is told, not chosen: its only answer reads like a line of the narrator */
+.rdg-dialog.is-branch.is-choice {
+  background: linear-gradient(transparent 45%, rgba(6, 5, 10, 0.72));
+}
+.rdg-dialog.is-branch .rdg-choice {
+  justify-content: center;
+  text-align: center;
+  font-style: italic;
+  background: linear-gradient(90deg, transparent, rgba(11, 10, 16, 0.72) 25%, rgba(11, 10, 16, 0.72) 75%, transparent);
+  border-color: transparent;
+}
+.rdg-dialog.is-branch .rdg-choice__index,
+.rdg-dialog.is-branch .rdg-choice__votes {
+  display: none;
+}
+.rdg-dialog.is-branch .rdg-choice__body {
+  flex: 0 1 auto;
+}
+
+/* ── cutscene ───────────────────────────────────────────────────────────── */
+.rdg-cut {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.rdg-cut[hidden] {
+  display: none;
+}
+/* beside the fight: words only, nothing takes a touch */
+.rdg-cut.is-ambient {
+  pointer-events: none;
+}
+.rdg-cut.is-ambient .rdg-cut__title {
+  top: 24%;
+}
+.rdg-cut__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 13%;
+  background: #000;
+  transition: transform 600ms var(--rd-ease);
+}
+.rdg-cut__bar--top {
+  top: 0;
+  transform: translateY(-101%);
+}
+.rdg-cut__bar--bottom {
+  bottom: 0;
+  transform: translateY(101%);
+}
+.rdg-cut.is-letterbox .rdg-cut__bar {
+  transform: none;
+}
+.rdg-cut__fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0ms linear;
+  pointer-events: none;
+}
+.rdg-cut__fade[data-to='black'] {
+  opacity: 1;
+}
+.rdg-cut__fade[data-to='white'] {
+  background: #f4efe2;
+  opacity: 1;
+}
+.rdg-cut__title {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 84%;
+  text-align: center;
+  text-shadow: 0 2px 12px #000;
+  animation: rdg-card 900ms var(--rd-ease) both;
+}
+.rdg-cut__title[hidden],
+.rdg-cut__line[hidden],
+.rdg-cut__skip[hidden],
+.rdg-cut__wait[hidden] {
+  display: none;
+}
+@keyframes rdg-card {
+  from {
+    opacity: 0;
+    letter-spacing: 0.3em;
+  }
+}
+.rdg-cut__rule {
+  display: block;
+  width: 62%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--rd-gold), transparent);
+}
+.rdg-cut__titletext {
+  margin: 0;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: calc(28 * var(--u));
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold-hi);
+}
+.rdg-cut__titlesub {
+  margin: 0;
+  font-size: var(--rd-fs-lg);
+  font-style: italic;
+  color: var(--rd-bone);
+}
+.rdg-cut__line {
+  position: absolute;
+  left: 50%;
+  bottom: calc(13% + 10px);
+  transform: translateX(-50%);
+  width: min(82%, calc(620 * var(--u)));
+  text-align: center;
+  font-size: var(--rd-fs-lg);
+  line-height: 1.35;
+  color: var(--rd-bone);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 14px rgba(0, 0, 0, 0.9);
+  --rdg-speaker: var(--rd-gold);
+  animation: rdg-in var(--rd-t-slow) var(--rd-ease) both;
+}
+.rdg-cut__line.is-narrator {
+  font-style: italic;
+}
+.rdg-cut__speaker {
+  display: block;
+  font-family: var(--rd-font-display);
+  font-size: var(--rd-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rdg-speaker);
+}
+.rdg-cut__speaker[hidden] {
+  display: none;
+}
+.rdg-cut__skip {
+  position: absolute;
+  right: var(--rd-pad-r);
+  top: max(var(--rd-s2), var(--rd-safe-t));
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-height: var(--rd-tap);
+  padding: 0 var(--rd-s3) 0 var(--rd-s2);
+  font: inherit;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+  opacity: 0.6;
+  background: none;
+  border: 0;
+  text-shadow: 0 1px 3px #000;
+  cursor: pointer;
+  --skip: 0;
+  touch-action: none;
+}
+.rdg-cut__skip.is-held {
+  opacity: 1;
+}
+.rdg-cut__skipring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(var(--rd-gold-hi) calc(var(--skip) * 360deg), rgba(232, 223, 200, 0.4) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+.rdg-cut__wait {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--rd-pad-b) + 12px);
+  transform: translateX(-50%);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-soul);
+  text-shadow: 0 1px 3px #000;
+  /* alone (or with a quick partner) the host answers at once: no flicker */
+  animation: rdg-in 300ms 500ms both;
+}

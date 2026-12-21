@@ -1,11 +1,19 @@
 import { writeFileSync } from 'node:fs';
-import { it } from 'vitest';
+import { describe, it } from 'vitest';
 import { BUILDS, arena, buildLoadout, fight, ranksAtLevel, target } from './kit';
 import { spawnEnemy } from '../../../../../src/sim/enemies/spawn';
 import { S } from '../../../../../src/sim/core/stats';
 import { enemyDmgLevelMul, enemyHpLevelMul } from '../../../../../src/sim/enemies/scaling';
 
-it('probe', () => {
+/**
+ * Opt-in balance measurement behind docs/classes/arkanistin.md § 9 (not part of the normal run):
+ *   AR_MEASURE=/tmp/ar.txt npx vitest run tests/unit/sim/classes/arkanistin/measure.test.ts
+ * Columns per build: dps on a dummy (60 s, standing) without talents and gear | talents | gear | both, then
+ * derived kill times, casts, dps per ability, hp and hits to die; below the live fights of the bot.
+ */
+const OUT = process.env.AR_MEASURE;
+describe('balance measurement', () => {
+it.runIf(OUT)('writes the measured numbers', () => {
   const out: string[] = [];
   // reference of docs/BALANCE.md § 3.3: wand, starter skills, no talents, no gear, no ultimate
   const ref: string[] = [];
@@ -66,5 +74,6 @@ it('probe', () => {
     });
     out.push(`${b.key} ablation ${abl.sort((x, y) => y[1] - x[1]).slice(0, 14).map(([k, v]) => `${k}:${(v * 100).toFixed(1)}%`).join(' ')}`);
   }
-  writeFileSync('/tmp/claude-0/s/767814286985/scratchpad/probe.txt', out.join('\n'));
+  writeFileSync(OUT as string, out.join('\n'));
 }, 100000);
+});

@@ -4,15 +4,13 @@ Klasse `arkanistin` (Kürzel `ar`) · Rolle: magischer Fernkampf, Flächenschade
 Waffen: Zauberstab, Runenbuch, Magierstab · Komplexität 2/3.
 
 Inhalt: Klassendefinition und Fähigkeiten `src/data/content/classes/arkanistin.ts`, Modifikationsbaum
-`src/data/content/classes/arkanistin_mods.ts`, Fähigkeitsskripte `src/sim/scripts/arkanistin.ts` (alle drei vom
-Sim-Kern, hier unverändert). **Neu:** die fünf Talentbäume unter `src/data/content/classes/arkanistin_trees/**` und
-der Selbsttest `tests/unit/data/classes/arkanistin.test.ts` mit den Teilen `arkanistin.bundles.test.ts`,
-`arkanistin.docs.test.ts` und den Hilfen `arkanistin.testkit.ts` (alle drei: `npx vitest run
-tests/unit/data/classes/arkanistin`).
+`src/data/content/classes/arkanistin_mods.ts`, die fünf Talentbäume `src/data/content/classes/arkanistin_trees/**`,
+Skripte `src/sim/scripts/arkanistin.ts`. Tests: Daten-Selbsttest `tests/unit/data/classes/arkanistin*.test.ts`,
+Verhalten in der Simulation `tests/unit/sim/classes/arkanistin/**`.
 
-Dieses Dokument ist die Übergabe an die Engine-Verdrahtung: Abschnitt 5 („Engine-Anforderungen") listet **alles**, was
-die neuen Bäume von der Simulation erwarten. Der Selbsttest prüft, dass jede dort genannte id in den Daten vorkommt und
-umgekehrt. Was dort nicht steht, existiert nicht.
+**Stand: verdrahtet.** Abschnitt 5 („Engine-Anforderungen") listet alles, was die Bäume von der Simulation erwarten;
+jede Anforderung trägt ihren Umsetzungsstand. Der Selbsttest prüft, dass jede dort genannte id in den Daten vorkommt
+und umgekehrt. Messwerte: Abschnitt 9.
 
 ---
 
@@ -49,9 +47,9 @@ mit halber Abklingzeit – Rhythmus statt Dauerbonus.
 
 | Waffe | Grundangriff | Tempo / Reichweite | Besonderheit |
 |---|---|---|---|
-| Zauberstab | Arkaner Funke (`ar_basic_zauberstab`) | sehr schnell (0,30 s), 10 m | jeder dritte Angriff feuert zwei Funken; bester Mana-Erzeuger |
-| Runenbuch | Runenentladung (`ar_basic_runenbuch`) | mittel (0,46 s), 9 m | Flächenangriff am Ziel, dritte Rune größer und stärker |
-| Magierstab | Arkane Lanze (`ar_basic_magierstab`) | langsam (0,56 s), 11 m | durchschlägt alle Gegner in einer Linie, dritte Lanze aufgeladen |
+| Zauberstab | Arkaner Funke (`ar_basic_zauberstab`) | sehr schnell (0,26 s), 10 m | jeder dritte Angriff feuert zwei Funken; bester Mana-Erzeuger |
+| Runenbuch | Runenentladung (`ar_basic_runenbuch`) | mittel (0,38 s), 9 m | Flächenangriff am Ziel, dritte Rune größer und stärker |
+| Magierstab | Arkane Lanze (`ar_basic_magierstab`) | langsam (0,50 s), 11 m | durchschlägt alle Gegner in einer Linie, dritte Lanze aufgeladen |
 
 **Koop-Muster**
 
@@ -69,34 +67,36 @@ mit halber Abklingzeit – Rhythmus statt Dauerbonus.
 
 ## 2. Fähigkeiten
 
-Bestehendes Kit aus `arkanistin.ts` (unverändert). Kosten in Mana. Skript = `AbilityDef.script` (ohne Angabe: eigenes
+Kit aus `arkanistin.ts` (Zeiten nach `docs/GAME_FEEL.md` §1, Schadenswerte nach Abschnitt 9). Kosten in Mana. Skript = `AbilityDef.script` (ohne Angabe: eigenes
 Skript unter der id der Fähigkeit). „Quelle" nennt den Talentknoten, der die Fähigkeit freischaltet.
 
 | id | Name | Slot | Quelle | CD | Kosten | Skript | Kurzbeschreibung |
 |---|---|---|---|---|---|---|---|
-| `ar_basic_zauberstab` | Arkaner Funke | basic | Waffe Zauberstab | – | 0 | eigenes | schnelle Geschosse 70 %, jeder 3. Angriff zwei Funken |
-| `ar_basic_runenbuch` | Runenentladung | basic | Waffe Runenbuch | – | 0 | eigenes | Rune am Ziel 85 % (1,6 m), dritte Rune 140 % (2,4 m) |
-| `ar_basic_magierstab` | Arkane Lanze | basic | Waffe Magierstab | – | 0 | `projectile` | durchschlagende Lanze 115 %, dritte 190 % |
-| `ar_dash` | Flimmerschritt | dash | Klasse | 6 s, 2 Aufl. | 0 | `blink` | Teleport 6 m, 0,3 s unverwundbar |
+| `ar_basic_zauberstab` | Arkaner Funke | basic | Waffe Zauberstab | – | 0 | eigenes | schnelle Geschosse 55 %, jeder 3. Angriff zwei Funken |
+| `ar_basic_runenbuch` | Runenentladung | basic | Waffe Runenbuch | – | 0 | eigenes | Rune am Ziel 75 % (1,6 m), dritte Rune 125 % (2,4 m) |
+| `ar_basic_magierstab` | Arkane Lanze | basic | Waffe Magierstab | – | 0 | `projectile` | durchschlagende Lanze 85 %, dritte 140 % |
+| `ar_dash` | Flimmerschritt | dash | Klasse | 6 s, 2 Aufl. | 0 | `blink` | Teleport 6 m, 0,25 s unverwundbar |
 | `ar_feuerball` | Feuerball | skill | Start | 3 s | 15 | eigenes | 180 % am Ziel, Explosion 2,2 m; Varianten Meteor / Seelenflamme / Flammenwirbel im Modifikationsbaum |
 | `ar_frostnova` | Frostnova | skill | Start | 9 s | 20 | `nova` | 100 % im Umkreis 4,5 m, Rückstoß, 3 Stapel Unterkühlung |
 | `ar_arkaner_strahl` | Arkaner Strahl | skill | Start | 7 s | 10 + 8/s | `beam` | 2 s Kanal, alle 0,2 s 36 % auf einer Linie |
-| `ar_meteor` | Meteor | skill | Feuer `arf_meteor` | 12 s | 35 | eigenes | nach 1,1 s 400 % im Umkreis 3,8 m, 2 Stapel Brand, Feuerfeld |
-| `ar_flammenwand` | Flammenwand | skill | Feuer `arf_flammenwand` | 14 s | 25 | eigenes | 6 s Wand (8 m lang), 45 % alle 0,5 s |
-| `ar_inferno` | Inferno | ultimate | Feuer `arf_inferno` | Ult 100 | 0 | eigenes | 8 Meteore zu je 260 % (3 m) über 5 m Streuung |
-| `ar_eislanze` | Eislanze | skill | Frost `arfr_eislanze` | 4 s | 15 | `projectile` | 220 %, durchbohrt 3 Gegner, 2 Stapel Unterkühlung |
-| `ar_blizzard` | Blizzard | skill | Frost `arfr_blizzard` | 16 s | 40 | `zone` | 6 s Sturm (5 m), 40 % alle 0,5 s + Unterkühlung |
+| `ar_meteor` | Meteor | skill | Feuer `arf_meteor` | 12 s | 35 | eigenes | nach 1,1 s 300 % im Umkreis 3,8 m, 2 Stapel Brand, Feuerfeld |
+| `ar_flammenwand` | Flammenwand | skill | Feuer `arf_flammenwand` | 14 s | 25 | eigenes | 6 s Wand (8 m lang), 28 % alle 0,5 s |
+| `ar_inferno` | Inferno | ultimate | Feuer `arf_inferno` | Ult 100 | 0 | eigenes | 8 Meteore zu je 160 % (3 m) über 5 m Streuung |
+| `ar_eislanze` | Eislanze | skill | Frost `arfr_eislanze` | 4 s | 15 | `projectile` | 160 %, durchbohrt 3 Gegner, 2 Stapel Unterkühlung |
+| `ar_blizzard` | Blizzard | skill | Frost `arfr_blizzard` | 16 s | 40 | eigenes | 6 s Sturm (5 m), 40 % alle 0,5 s + Unterkühlung |
 | `ar_absoluter_nullpunkt` | Absoluter Nullpunkt | ultimate | Frost `arfr_nullpunkt` | Ult 100 | 0 | `nova` | 400 % im Umkreis 9 m, 3 s Einfrieren |
 | `ar_magische_barriere` | Magische Barriere | skill | Arkan `ara_magische_barriere` | 18 s | 25 | `ally_heal` | Schild 25 % LP für beide + Barriere (1 Treffer, 6 s) |
 | `ar_dimensionsriss` | Dimensionsriss | skill | Arkan `ara_dimensionsriss` | 16 s | 35 | eigenes | 3 s Sog (4 m), 30 % alle 0,5 s, Kollaps 250 % |
 | `ar_arkane_singularitaet` | Arkane Singularität | ultimate | Arkan `ara_singularitaet` | Ult 100 | 0 | eigenes | 4 s Sog (6 m), 50 % alle 0,5 s, Detonation 800 % |
 
 Hilfsdefinitionen des Kits: Projektile `ar_basic_zauberstab`, `ar_basic_magierstab`, `ar_feuerball`,
-`ar_feuerball_seelenflamme`, `ar_eislanze`; Zonen `ar_flammenwirbel`, `ar_flammenwand`, `ar_blizzard`,
+`ar_feuerball_seelenflamme`, `ar_eislanze`, `ar_arkangeschoss`; Zonen `ar_flammenwirbel`, `ar_flammenwand`,
+`ar_flammenwand_ring`, `ar_blizzard`,
 `ar_dimensionsriss`, `ar_arkane_singularitaet`.
 
 Das Kit deckt alle drei Spezialisierungen ab (je zwei Fähigkeiten und eine ultimative). **Es wird keine neue Fähigkeit
-angefordert.** Einzige gewünschte Ergänzung ist eine eigene Projektil-Definition für die Arkangeschosse (5.5).
+angefordert.** Die Spezialisierungs-Fähigkeiten haben kein `unlockLevel`; ihre Talentknoten verlangen Klassenstufe 4,
+8 und 12 (`docs/GAME_DESIGN.md` §2).
 
 ---
 
@@ -158,7 +158,7 @@ Drei Bahnen: links Elemente und Grundangriffe, Mitte Mana / Aufladung / Arkaner 
 - Partner: `arf_kettenreaktion` (Synergie → Feuerfeld + Ultimate-Ladung), `arf_kreuzfeuer` (Abstand oder Nähe zum
   Partner), `arf_letzte_glut` (Partner kampfunfähig → Feuernova um ihn, alle Fähigkeiten bereit).
 - Ausbau: `arf_einschlagskrater`, `arf_hoellenregen`, Meisterschaft `arf_meisterin_des_feuers`.
-- Schlussstein `arf_weltenbrand`: Alle Zauber werden zu Feuer (+15 % Feuerschaden), dafür +15 % erlittener Schaden.
+- Schlussstein `arf_weltenbrand`: Alle Zauber werden zu Feuer (+10 % Feuerschaden), dafür +15 % erlittener Schaden.
 
 ### 3.3 Frost `ar_frost`
 
@@ -277,15 +277,20 @@ Strahl als Feuerstrahl / als Lückenfüller / als Hauptwerkzeug.
 
 ## 5. Engine-Anforderungen
 
+**Umsetzungsstand: vollständig.** Alle fünf Verhaltensweisen (a1, a2, b1, b2, c1) und beide Definitionen (e) stehen in
+`src/sim/scripts/arkanistin.ts` bzw. `src/data/content/classes/arkanistin.ts`; die Flags sind über
+`registerAbilityFlags` / `registerKnownFlags` angemeldet. Kern-Ergänzung (additiv): `src/sim/combat/hooks.ts` mit
+`registerCastTermsHook` (Kosten / Abklingzeit / Kanalkosten eines Wirkens) und `registerPreDeathHook` (Status eines
+Sterbenden sind noch lesbar).
+
 Zähler: **A** 16 Annahmen über bestehendes Verhalten (kein neuer Code, aber verbindlich für die Daten) · **(a)** 2
 neue AbilityMod-Flags + 2 generische · **(b)** 2 ModBundle-Flags · **(c)** 1 EffectOp-Skript · **(d)** 9 Params, die
 Talente auf Fähigkeiten einführen · **(e)** 1 gewünschte Projektil-Definition, 0 neue Fähigkeiten · **(f)** 12 offene
-Balance-Fragen. Neu zu implementieren sind damit **5 Verhaltensweisen** (a1, a2, b1, b2, c1) und 1–2 Definitionen.
+Balance-Fragen.
 
 Alle neuen Flags und das Skript sind in `arkanistin_trees/index.ts` maschinenlesbar aufgeführt
 (`ARKANISTIN_NEW_ABILITY_FLAGS`, `ARKANISTIN_BUNDLE_FLAGS`, `ARKANISTIN_EFFECT_SCRIPTS`, `ARKANISTIN_BUFF_IDS`,
-`ARKANISTIN_EXTERNAL_DEFS`). Bitte bei der Verdrahtung über `registerAbilityFlags` / `registerKnownFlags`
-(`sim/combat/flags.ts`) anmelden.
+`ARKANISTIN_EXTERNAL_DEFS`).
 
 ### 5.0 Annahmen über bestehendes Verhalten (A)
 
@@ -341,13 +346,13 @@ anders entscheidet, müssen die genannten Knoten angepasst werden.
     Zehrende Macht (`resourceRegen` more −0,6) kürzt also auch die Regeneration aus Manafluss, Meditation und
     Manabrand. `maxHp` more −0,25 (Astralleib), `moveSpeed` more −0,12 (Auge des Sturms), `power` more +0,18 und
     `damageTaken` more ±x sind echte Multiplikatoren.
-15. **A15 – Freischaltung.** Die neun Spezialisierungs-Fähigkeiten tragen in `arkanistin.ts` `unlockLevel` 5 / 8 /
-    10 **und** werden jetzt von Talentknoten gewährt (`grantAbilities`). Solange `unlockLevel` bleibt, sind sie
-    allein durch die Stufe verfügbar und die Knoten sind für die Freischaltung wirkungslos (sie bleiben Voraussetzung
-    für alles darunter). **Entscheidung für den Lead:** `unlockLevel` dieser neun Fähigkeiten entfernen (wie bei den
-    vier von Designern gebauten Klassen) – die Knoten tragen dieselben Stufen als `requiredLevel`.
+15. **A15 – Freischaltung.** Erledigt: Die neun Spezialisierungs-Fähigkeiten tragen kein `unlockLevel` mehr, nur ihre
+    Talentknoten gewähren sie (`requiredLevel` 4 / 8 / 12).
 16. **A16 – Flimmerschritt-Aufladungen.** `charges` add −1 auf `ar_dash` (Auge des Sturms) ergibt 1 Aufladung
     (Untergrenze 1 in `resolveAbility`).
+
+Alle Annahmen A1–A14 und A16 sind durch die Verhaltenstests bestätigt (`tests/unit/sim/classes/arkanistin/**`);
+A4 entspricht der verbindlichen Regel T3.
 
 ### 5.1 (a) AbilityMod-Flags
 
@@ -362,13 +367,14 @@ Format: Fähigkeit · Flag – gesetzt von – Verhalten.
    Status aus `st_burn` und `st_slow` je Tick, Zonen-Tags `fire` + `fire_field` (Synergien unverändert). Braucht eine
    `ZoneDef` mit `shape: 'ring'` – Vorschlag `ar_flammenwand_ring` (Werte wie `ar_flammenwand`, `width` = Innenradius
    wird nach dem Spawn gesetzt, `visual: 'wall_fire_ring'`). Gegner im Inneren des Rings nehmen keinen Schaden; wer
-   hinein oder hinaus will, muss durch das Band.
+   hinein oder hinaus will, muss durch das Band. **Umgesetzt** (Zone `ar_flammenwand_ring`); Wand und Ring lösen beim
+   Entstehen zusätzlich Zonen-Synergien aus (Feuersturm in der Windzone des Partners).
 2. `ar_blizzard` · `follow` – `arfr_auge_des_sturms`. Der Blizzard entsteht an der Position der Arkanistin statt am
    Zielpunkt (Zielen wird ignoriert, die Fähigkeit ist ohne Ziel in Reichweite wirkbar) und ist an sie geheftet
    (`z.attachId` = ihre Entität): Er bewegt sich mit ihr, auch durch den Flimmerschritt. Radius, Dauer, Ticks und
    Status unverändert (`radius`, `duration`, `tickCoeff`, `st_chill`). Wird sie kampfunfähig, bleibt der Sturm an
-   Ort und Stelle stehen und läuft aus. `ar_blizzard` nutzt heute das generische Skript `zone`; das Flag braucht
-   entweder ein eigenes Skript oder die generische Abfrage `follow` im `zone`-Baustein.
+   Ort und Stelle stehen und läuft aus. **Umgesetzt** mit eigenem Skript `ar_blizzard`; das Lösen vom kampfunfähigen
+   Körper geschieht beim nächsten Zonen-Tick (höchstens 0,5 s später).
 
 **Generisch, bereits von der Engine unterstützt (2)** – kein neuer Code, aber Folgen prüfen:
 
@@ -391,19 +397,23 @@ Format: Fähigkeit · Flag – gesetzt von – Verhalten.
    als Verursacherin. Auslöser ist jeder Tod (egal durch wen oder was); die Stapel müssen **vor** dem Löschen der
    Status gelesen werden. Die Übertragung zählt als normale Status-Anwendung (`onStatusApplied` feuert, Brandmal und
    Flächenbrand greifen), löst aber selbst keine Status-Interaktionen als „Treffer" aus. Ketten sind erlaubt (ein
-   so entzündeter Gegner kann beim Tod wieder überspringen). VFX `burst_fire_small` am Toten.
+   so entzündeter Gegner kann beim Tod wieder überspringen). VFX `burst_fire_small` am Toten. **Umgesetzt**; der
+   Brand springt 0,1 s nach dem Tod (erst dann ist der Kill vollständig verbucht), sichtbar durch `chain_fire`.
+   Haben beide Spieler zum Brand beigetragen, zählt er für jede Beteiligte mit dem Flag.
 2. `ar_surge` (`arc_entladung`) – Im Effektmoment einer Fähigkeit in einem Skill-Slot (nicht Grundangriff, Dash,
    Ultimate): Hat der Buff `ar_arkane_aufladung` (Klassenpassiv) **vor** diesem Wirken 5 Stapel, dann (1) kostet
    diese Fähigkeit kein Mana – auch `costPerSec` des Arkanen Strahls entfällt für diesen Kanal –, (2) startet ihre
    Abklingzeit mit 50 % des Werts, den sie sonst hätte, und (3) wird der Buff vollständig entfernt, bevor der
    `onCast`-Trigger des Passivs läuft (danach steht also wieder 1 Stapel). Fähigkeiten mit Kosten 0 lösen die
-   Entladung nicht aus und verbrauchen keine Stapel. HUD: Der Buff zeigt bei 5 Stapeln einen „bereit"-Zustand; VFX
-   `burst_arcane` an der Arkanistin beim Auslösen.
+   Entladung nicht aus und verbrauchen keine Stapel. VFX `burst_arcane` an der Arkanistin beim Auslösen.
+   **Umgesetzt** (`registerCastTermsHook`); die Fähigkeit ist auch ohne Mana wirkbar und im HUD als nutzbar markiert.
+   Lädt bereits eine andere Aufladung nach, wird diese um 50 % der Abklingzeit verkürzt. *Offen (UI):* ein eigener
+   „bereit"-Zustand des Buff-Symbols bei 5 Stapeln – die Stapelzahl steht im `PlayerHud`.
 
 ### 5.3 (c) EffectOp-Skripte (1)
 
 1. `ar_burn_detonate` (`arf_pfad_weissglut`, Trigger `onCrit` mit `dtype: 'fire'`, `targetStatus: 'burn'`,
-   0,5 s Sperre) – Args `coeffPerStack` (0,45), `radius` (2,5). Liest die Stapel `burn` auf dem Ereignisziel (egal,
+   0,5 s Sperre) – Args `coeffPerStack` (0,3), `radius` (2,5). **Umgesetzt.** Liest die Stapel `burn` auf dem Ereignisziel (egal,
    wer sie aufgetragen hat), entfernt den Status vollständig und fügt allen Gegnern im Umkreis `radius` um das Ziel
    (das Ziel eingeschlossen) `coeffPerStack × Stapel × Angriffskraft` Feuerschaden zu. Der Schaden ist ein Proc
    (keine `onHit`-Trigger), Flächenschaden (`dmgAoe` gilt), kann **nicht** kritisch treffen und trägt die Tags
@@ -433,14 +443,12 @@ und `slot:skill` · `cost` (Erleuchtung).
 
 ### 5.5 (e) Definitionen und Buffs
 
-- **Gewünschte Projektil-Definition** `ar_arkangeschoss`: `speed` 17, `radius` 0,22, `lifetime` 1,2, `pierce` 0,
-  `homing` 5, `visual: 'bolt_arcane_small'`, Tags `arcane`, `spell`, `projectile`. Die drei Geschoss-Trigger
-  (`ara_arkane_geschosse`, `ara_resonanzsalve`, `ara_sternenregen`) nutzen bis dahin den Zauberstab-Bolzen
-  `ar_basic_zauberstab` (fliegt gerade, 11 m). Umstellung: Konstante `MISSILE_PROJ` in
-  `arkanistin_trees/helpers.ts` und `ARKANISTIN_EXTERNAL_DEFS` in `index.ts`.
-- **Zonen-Definition** `ar_flammenwand_ring` für das Flag `ring` (siehe 5.1).
+- **Projektil-Definition** `ar_arkangeschoss` (umgesetzt): `speed` 17, `radius` 0,22, `lifetime` 1,2, `pierce` 0,
+  `homing` 5, `visual: 'bolt_arcane_small'`, Tags `arcane`, `spell`, `projectile`. Alle drei Geschoss-Trigger
+  (`ara_arkane_geschosse`, `ara_resonanzsalve`, `ara_sternenregen`) nutzen sie (`MISSILE_PROJ`).
+- **Zonen-Definition** `ar_flammenwand_ring` für das Flag `ring` (umgesetzt, siehe 5.1).
 - **Fremde Definitionen**, die die Trigger referenzieren und die geladen sein müssen: Zonen `fire_field`,
-  `ice_field` (`content/core/shared.ts`), Projektil `ar_basic_zauberstab` (Klassen-Kit).
+  `ice_field` (`content/core/shared.ts`).
 - **Buff-ids** (EffectOp `buff`, für HUD-Symbole; jede id hat genau eine Quelle):
   `arc_wechsel_feuer`, `arc_wechsel_frost`, `arc_wechsel_arkan`, `arc_manaflut`, `arc_manabrand`,
   `arc_geteilte_weisheit`, `arf_brandmal` (auf Gegnern), `arf_kreuzfeuer`, `arf_flammenpakt` (auf dem Partner),
@@ -457,10 +465,10 @@ und `slot:skill` · `cost` (Erleuchtung).
 2. **Arkaner Strahl als Auslöser**: Er trifft 5-mal je Sekunde und Gegner. `ara_destabilisieren` (5 Stapel in 1 s),
    `arc_thermoschock`, `arfr_zersplittern` und `arf_sengende_hitze` (25 % je Tick unter Weltenbrand) feuern darüber
    sehr zuverlässig. Sperren (1 s) sind gesetzt, die Brand-Chance nicht.
-3. **Weltenbrand**: +15 % Feuerschaden auf **alles** plus alle Feuer-Synergien über Strahl und Frostnova gegen +15 %
+3. **Weltenbrand**: +10 % Feuerschaden auf **alles** plus alle Feuer-Synergien über Strahl und Frostnova gegen +15 %
    erlittenen Schaden. Mit `arc_elementarwechsel` lösen umgewandelte Zauber zwei Wechsel-Buffs zugleich aus (Tags
    `fire` + Ursprungselement) – faktisch dauerhaft +10 % Feuerschaden. Gewollt als Belohnung, aber zu beobachten.
-4. **Weißglut** (`ar_burn_detonate`): 45 % je Stapel, bis 225 % Flächenschaden alle 0,5 s, löscht aber den Brand
+4. **Weißglut** (`ar_burn_detonate`): 30 % je Stapel, bis 150 % Flächenschaden alle 0,5 s, löscht aber den Brand
    (und damit Brandmal-Auffrischung und Lauffeuer). Gegen Flächenbrand (dauerhafte Felder) abwägen.
 5. **Lauffeuer** (`ar_burn_spread`): Kettenübertragung mit vollen Stapeln kann Schwarmräume allein leeren. Falls zu
    stark: Stapel beim Überspringen halbieren.
@@ -475,9 +483,8 @@ und `slot:skill` · `cost` (Erleuchtung).
    Lohnt sich vor allem für Meteor / Blizzard / Dimensionsriss. Prüfen, ob der Verlust der Stapel als Preis reicht.
 10. **Zeitschleife + Prismenschild + Phasensprung**: Jede abgewehrte Attacke gibt 2 s Abklingzeit und 6 Mana zurück
     (1 s Sperre). Mit zwei Barrieren-Stapeln für beide Spieler kann die Barriere sich teilweise selbst nachladen.
-11. **Arkangeschosse** nutzen den geraden Zauberstab-Bolzen (5.5): Salven auf `nearest` verfehlen bewegte Ziele
-    häufiger als die Zahlen (3 × 50 %, 5 × 60 %, 10 × 80 %) vermuten lassen. Mit der zielsuchenden Definition neu
-    bewerten.
+11. **Arkangeschosse** sind jetzt zielsuchend; Salven (3 × 50 %, 5 × 60 %, 10 × 80 %) treffen in der Regel vollzählig.
+    In Abschnitt 9 bereits enthalten.
 12. **Koop-Notfallknoten** (Letzte Glut, Eisgrab, Seelenanker) haben keine Sperre – sie hängen an
     `onAllyDowned`, das pro Partner-Sturz einmal feuert. Eisgrab friert auch Bosse ein (durch `ccResist` verkürzt).
 
@@ -503,29 +510,98 @@ Build-Compiler** (`sim/build/compile`): Jeder Knoten wird einzeln kompiliert (ke
 die aufgelöste Fähigkeit, jeder Trigger / jedes Flag / jede Freischaltung kommt im Build an), und die drei
 Beispiel-Builds lösen zu den Werten auf, die Abschnitt 4 beschreibt.
 
-**Einmalige Stichprobe im laufenden Sim** (Trainingshalle, Wegwerf-Skript, **nicht eingecheckt**; Engine-Stand des
-Arbeitstags, die Engine wurde parallel geändert). Dabei verhielten sich wie beschrieben: Splitterfächer (3 Lanzen im
-Flug), Gletscherspeer + Ewiger Winter + Eisige Adern (einfrieren, verwundbar, Lanze sofort bereit), Zersplittern,
-Prismenschild (2 Barrieren, halber Schild), Frostpanzer, Phasensprung, Flimmerfokus (7,5 m), Glutsprung, Frostsprung
-(Eisfeld am Startpunkt), Manaflut (Buff ab 70 % Mana, weg bei wenig Mana), Arkane Geschosse (3 Bolzen nach der
-dritten Fähigkeit), Raumkrümmer (Betäubung erst beim Kollaps), Destabilisieren (Stapel durch den Strahl), Brandmal,
-Astralleib-Schild, Thermoschock, Elementarwechsel, Manaschild, Letzte Zuflucht (2 Barrieren, eine
-Flimmerschritt-Aufladung zurück), Zeitschleife, Kreuzfeuer solo, Frostwacht und Eisgrab mit zwei Spielern.
+**Verhalten im laufenden Sim** (`tests/unit/sim/classes/arkanistin/`): `abilities.test.ts` (jede Fähigkeit, Zeiten nach
+GAME_FEEL, Klassenpassiv), `talents.test.ts` (Klassenbaum, Passive, Modifikationen), `specs.test.ts` (Feuer, Frost,
+Arkan mit allen Varianten und Flags), `coop.test.ts` (Synergien mit Partner, Partnerknoten), `builds.test.ts` (drei
+Beispiel-Builds auf Stufe 20 und 60 mit Bot), `soak.test.ts` (60 s Zufallsspiel je Ausrüstung, jeder Knoten einzeln auf
+Höchstrang, ganze Bäume, alles zugleich; keine Ausnahme, kein NaN, keine übrig gebliebenen Entitäten).
 
-**Nicht ausgeführt:** alles, was an den fünf neuen Verhaltensweisen hängt (Feuerring, Auge des Sturms, Lauffeuer,
-Arkane Entladung, Weißglut-Verpuffung – sie existieren noch nicht), die Synergie-Knoten (`onSynergy`), Seelenleiter
-(`onSoulAct`), Seelenanker, Letzte Glut, Schutzgeist, Geteilte Weisheit, Kreuzfeuer mit Partner, Eisblock, Überlauf,
-Zauberfluss, Kritische Masse, Kettenfunke, Sternenregen, Resonanzsalve, die Passiv-Trigger (Meditation, Verschwimmen,
-Lebensfunke, Nachhall, Großwildjagd), Splitterfrost, Flächenbrand, Sengende Hitze als Einzelwirkung sowie sämtliche
-Balance-Zahlen. Dafür braucht es Verhaltenstests der Verdrahtung.
+**Nicht geprüft:** Aussehen und Klang (Zonen-Visual `wall_fire_ring` und Projektil `bolt_arcane_small` laufen über den
+Archetyp-Rückfall des Renderers), Spielgefühl auf dem Gerät, Kämpfe gegen echte Gebietsbosse, Duo-Balance.
 
-## 8. Bekannte Lücken
+## 8. Abweichungen und bekannte Lücken
 
-- Das Modul `arkanistin_trees` ist noch nicht in `src/data/content/classes/index.ts` eingetragen (macht die
-  Verdrahtung). Ohne die Eintragung warnt `compileBuild` bei den neuen Knoten nur („unknown talent").
-- Die fünf neuen Verhaltensweisen aus 5.1–5.3 und die beiden vorgeschlagenen Definitionen aus 5.5 existieren noch
-  nicht; die betroffenen Knoten (`arf_wand_feuerring`, `arfr_auge_des_sturms`, `arf_lauffeuer`, `arc_entladung`,
-  `arf_pfad_weissglut`) wirken bis dahin nur mit ihren Zahlenanteilen.
-- Der bestehende Modifikationsbaum wurde nicht verändert; seine Knoten erfüllen einzelne strengere Regeln der neuen
-  Bäume nicht (z. B. keine einheitlichen Punkteschwellen je Reihe) und sind davon im Selbsttest ausgenommen.
-- `unlockLevel` der Spezialisierungs-Fähigkeiten: siehe A15.
+Datenänderungen gegenüber dem Entwurf, damit die Beschreibung der Engine entspricht:
+
+- `arf_pfad_flaechenbrand`: 1,5 s Sperre ergänzt. Feuerfelder entzünden selbst; ohne Sperre erzeugten Felder in einer
+  Gegnergruppe immer neue Felder (unbegrenztes Wachstum).
+- `arm_nova_tiefkuehl`: friert auf Höchstrang direkt ein (`st_freeze`). Fünf Stapel Unterkühlung **auf einmal** lösen
+  das Einfrieren im Kern nicht aus, weil die Interaktion ein bereits unterkühltes Ziel verlangt.
+- `arm_fb_explosion`: Feuerball trägt zusätzlich das Tag `explosive`. Der Hinweis der Synergie Schattenexplosion
+  versprach „Arkanistin mit Sprengtalenten", bisher gab es kein solches Talent.
+- `arc_entladung`: Text angepasst (die Stapel werden beim Wirken verbraucht, nicht danach).
+- Balance-Zahlen: Abschnitt 9.
+
+Offen:
+
+- „Bereit"-Anzeige der Arkanen Entladung im HUD (5.2).
+- Der bestehende Modifikationsbaum erfüllt einzelne strengere Regeln der neuen Bäume nicht (z. B. keine einheitlichen
+  Punkteschwellen je Reihe) und ist davon im Daten-Selbsttest ausgenommen.
+
+## 9. Messwerte
+
+Gemessen am 21.12.2026 mit `AR_MEASURE=<datei> npx vitest run tests/unit/sim/classes/arkanistin/measure.test.ts`
+(der Kampf-Bot und die Annahmen stehen in `kit.ts`). Die Trefferwirkung im Sim-Kern wurde gleichzeitig überarbeitet;
+Werte bei Bedarf neu messen.
+
+**Aufbau.** Waffe nach `docs/BALANCE.md` §3.2. „Ausrüstung" ist eine **angenommene** Durchschnittsausstattung, linear bis
+Stufe 60: +30 % Schaden, +8 % Krit-Chance, +30 % Krit-Schaden, +60 % LP, +120 Rüstung, +20 % Resistenzen. Stufe 20 nutzt
+die ersten 20 Punkte des Builds (Spezialisierung zuerst; „Gletscherherz" hat dort noch keine ultimative Fähigkeit).
+Puppenwerte: 60 s, im Stehen, ein Ziel, 100 % Trefferzeit – echte Kämpfe dauern länger.
+
+**Startfähigkeiten ohne Talente und Ausrüstung** (Vorgabe aus `docs/BALANCE.md` §3.3 in Klammern), SPS:
+
+| Stufe | Zauberstab | Runenbuch | Magierstab |
+|---|---|---|---|
+| 1 (54) | 58 | 58 | 56 |
+| 10 (151) | 161 | 162 | 155 |
+| 20 (258) | 276 | 278 | 265 |
+| 30 (365) | 390 | 393 | 375 |
+| 60 (687) | 734 | 739 | 705 |
+
+**Beispiel-Builds an der Puppe.** Ziele: Elite 12–20 s, Hauptboss 2,5–4 min.
+
+| Build | Stufe | SPS ohne Talente/Ausrüstung | nur Talente | nur Ausrüstung | beides | Elite | Boss | LP | Husk-Treffer bis 0 LP |
+|---|---|---|---|---|---|---|---|---|---|
+| Weltenbrand | 20 | 418 | 531 | 466 | 569 | 6,8 s | 1,4 min | 519 | 21 |
+| Gletscherherz | 20 | 311 | 518 | 343 | 566 | 6,8 s | 1,4 min | 519 | 21 |
+| Weltenweberin | 20 | 258 | 347 | 290 | 383 | 10,0 s | 2,1 min | 519 | 21 |
+| Weltenbrand | 60 | 1113 | 2541 | 1528 | 3456 | 6,9 s | 1,5 min | 1749 | 26 |
+| Gletscherherz | 60 | 843 | 2383 | 1164 | 3040 | 7,8 s | 1,7 min | 1904 | 39 |
+| Weltenweberin | 60 | 688 | 1324 | 941 | 1831 | 13,0 s | 2,8 min | 1289 | 21 |
+
+**Bot-Kämpfe** gegen Gegner gleicher Stufe mit KI (Gruppe = 8 Kerngegner, Elite = `core_husk`):
+
+| Build | Stufe | Gruppe | Elite | niedrigster LP-Stand (Gruppe / Elite) |
+|---|---|---|---|---|
+| Weltenbrand | 20 / 60 | 2,3 s / 1,9 s | 6,9 s / 9,8 s | 93 % / 94 % · 100 % / 95 % |
+| Gletscherherz | 20 / 60 | 3,4 s / 4,4 s | 5,6 s / 7,8 s | 93 % / 100 % · 94 % / 100 % |
+| Weltenweberin | 20 / 60 | 4,2 s / 6,7 s | 9,8 s / 16,3 s | 100 % / 100 % · 100 % / 100 % |
+
+In keiner Messung war eine bereite Fähigkeit wegen Manamangel gesperrt.
+
+**Angepasst** (Ausgangslage: Weltenbrand 1,1 min, Gletscherherz 1,4 min je Boss auf Stufe 60, also bis Faktor 2,3 zu
+schnell; „vorher" = Entwurfswerte):
+
+| Wert | vorher | jetzt |
+|---|---|---|
+| Zauberstab / Runenbuch / Magierstab (Schritt 1, 3) | 70, 55 / 85, 140 / 115, 190 % | 55, 42 / 75, 125 / 85, 140 % (bei kürzeren Zeiten) |
+| Meteor: Einschlag, Feuerfeld | 400 %, 25 % | 300 %, 20 % |
+| Flammenwand: Impuls, Brandchance | 45 %, 50 % | 28 %, 35 % |
+| Inferno je Meteor · Eislanze | 260 % · 220 % | 160 % · 160 % |
+| Verbrannte Erde je Impuls | 25 % | 15 % |
+| Kettenfunke · Weißglut je Stapel | 50 % · 45 % | 35 % · 30 % |
+| Gletscherspeer · Weltenbrand (Zusatzschaden) | 40 % · 15 % | 15 % · 10 % |
+
+**Verbleibende Bedenken**
+
+1. Weltenbrand und Gletscherherz liegen an der Puppe weiter um Faktor 1,5–1,8 unter der Zielzeit. Gletscherherz tötet auf
+   Stufe 20 eine einzelne Elite im Bot-Kampf in 5,6 s (Faktor 2,1): Eröffnung mit allen Fähigkeiten auf ein
+   eingefrorenes Ziel. Weitere Kürzungen würden die Eislanze schwächer als den Feuerball machen.
+2. Weltenweberin verursacht auf Stufe 60 gut die Hälfte des Schadens von Weltenbrand. Gewollt (Schutz und Tempo), im
+   Solospiel zu beobachten.
+3. Ultimative Fähigkeiten sind auf Stufe 60 an der Puppe alle 12–20 s bereit statt der vorgesehenen 45–60 s: Die Ladung
+   je Treffer (Kernregel) ist an der Obergrenze, und Einschläge der Ultimate laden sie selbst wieder auf. Das betrifft
+   vermutlich alle Klassen und gehört in den Kern.
+4. Der Bot weicht `core_husk` mühelos aus; die LP-Verluste sagen wenig über das Überleben gegen echte Gebietsgegner.
+   Ein Husk-Treffer kostet mit der angenommenen Ausrüstung 2,5–4,8 % LP (Vorgabe ohne Ausrüstung: 7–12 %).

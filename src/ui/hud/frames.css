@@ -1,0 +1,297 @@
+/* HUD, bars and the player / partner frames (tokens: hud.css). */
+/* ── bars: a dark hairline groove with a clean light in it ───────────────── */
+.rdh-bar {
+  position: relative;
+  flex: none;
+  height: calc(6 * var(--u));
+  width: calc(132 * var(--u));
+  background: rgba(8, 7, 12, 0.62);
+  box-shadow:
+    0 0 0 1px rgba(8, 7, 12, 0.5),
+    0 1px 0 1px rgba(138, 106, 58, 0.55);
+  overflow: hidden;
+}
+.rdh-bar__fill,
+.rdh-bar__lag,
+.rdh-bar__shield {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  will-change: transform;
+}
+.rdh-bar--hp .rdh-bar__fill {
+  background: linear-gradient(90deg, #8f2731, #d9505a);
+}
+.rdh-bar__lag {
+  background: rgba(243, 219, 166, 0.8);
+  transition: transform 480ms cubic-bezier(0.3, 0, 0.3, 1) 140ms;
+}
+/* the shield is a bright line on top of the health, never a second colour block */
+.rdh-bar__shield {
+  bottom: auto;
+  height: 40%;
+  background: linear-gradient(90deg, rgba(150, 225, 245, 0.75), #dff8ff);
+}
+.rdh-bar__text {
+  font-size: var(--rdh-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone);
+  white-space: nowrap;
+}
+.rdh-bar__text > i,
+.rdh-bar__text > i + span {
+  font-style: normal;
+  font-weight: 500;
+  opacity: 0.6;
+}
+.rdh-bar--res {
+  height: calc(3 * var(--u));
+  width: calc(96 * var(--u));
+}
+.rdh-bar--res .rdh-bar__fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rdh-res) 60%, #000), var(--rdh-res));
+  transition: transform 90ms linear;
+}
+.rdh-bar--sm {
+  height: calc(3.5 * var(--u));
+  width: calc(88 * var(--u));
+}
+.rdh-bar--prompt,
+.rdh-bar--revive,
+.rdh-bar--challenge,
+.rdh-bar--special {
+  height: calc(2.5 * var(--u));
+  width: 100%;
+}
+.rdh-bar--prompt .rdh-bar__fill,
+.rdh-bar--challenge .rdh-bar__fill {
+  background: linear-gradient(90deg, var(--rd-bronze-hi), var(--rd-gold-hi));
+}
+.rdh-bar--revive .rdh-bar__fill {
+  background: linear-gradient(90deg, #3aa6a4, var(--rd-soul));
+}
+
+/* ── player / partner frame ─────────────────────────────────────────────── */
+.rdh-frame {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(7 * var(--u));
+}
+.rdh-frame__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: calc(3 * var(--u));
+}
+.rdh-frame__row {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  height: 13px;
+}
+/* class sigil: a hairline octagon in the class colour */
+.rdh-crest {
+  position: relative;
+  flex: none;
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  display: grid;
+  place-items: center;
+  color: var(--rdh-class);
+  --cut: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+.rdh-crest::before,
+.rdh-crest::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--cut);
+}
+.rdh-crest::before {
+  inset: 0;
+  background: linear-gradient(160deg, var(--rdh-class), color-mix(in srgb, var(--rdh-class) 40%, #000));
+}
+.rdh-crest::after {
+  inset: 1px;
+  background: radial-gradient(circle at 50% 30%, #262033, #100d17 80%);
+}
+.rdh-crest__icon {
+  position: relative;
+  z-index: 1;
+}
+.rdh-crest__icon svg {
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+}
+.rdh-crest__level {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: calc(100% + 3px);
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-gold);
+}
+.rdh-crest--sm {
+  width: calc(22 * var(--u));
+  height: calc(22 * var(--u));
+}
+.rdh-crest--sm .rdh-crest__icon svg {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+}
+.rdh-frame.is-low .rdh-bar--hp {
+  animation: rdh-low 0.8s ease-in-out infinite;
+}
+@keyframes rdh-low {
+  50% {
+    filter: brightness(1.7);
+  }
+}
+.rdh-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--rdh-xs);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone);
+}
+.rdh-stat.is-empty {
+  opacity: 0.45;
+}
+.rdh-stat--soul {
+  color: var(--rd-soul);
+}
+
+.rdh-buffs {
+  display: flex;
+  gap: calc(6 * var(--u));
+  margin-top: calc(2 * var(--u));
+}
+.rdh-buff {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--rd-gold-hi);
+}
+.rdh-buff__icon svg {
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+  filter: drop-shadow(0 0 2px #000);
+}
+.rdh-buff.is-debuff {
+  color: #ff9aa0;
+}
+.rdh-buff__stacks,
+.rdh-buff__time {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.rdh-buff__stacks {
+  color: #fff;
+}
+.rdh-buff__stacks::before {
+  content: '×';
+  opacity: 0.6;
+}
+.rdh-buff__time {
+  font-weight: 500;
+  color: var(--rd-bone-dim);
+}
+/* one number per effect is enough: stacks win over seconds */
+.rdh-buff__stacks:not([hidden]) + .rdh-buff__time {
+  display: none;
+}
+.rdh-buff.is-expiring .rdh-buff__icon {
+  animation: rdh-blink 0.5s steps(2, jump-none) infinite;
+}
+@keyframes rdh-blink {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.rdh-frame--partner {
+  align-items: center;
+  margin-left: calc(4 * var(--u));
+}
+.rdh-partner__head {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  max-width: calc(120 * var(--u));
+  font-size: var(--rdh-xs);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--rd-bone);
+}
+.rdh-partner__dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--rd-bone-faint);
+}
+.rdh-partner__dot.is-q4,
+.rdh-partner__dot.is-q3 {
+  background: var(--rd-soul);
+}
+.rdh-partner__dot.is-q2 {
+  background: var(--rd-gold);
+}
+.rdh-partner__dot.is-q1 {
+  background: var(--rd-ember);
+}
+.rdh-partner__dot.is-q0 {
+  background: var(--rd-blood-hi);
+  animation: rdh-blink 0.8s steps(2, jump-none) infinite;
+}
+.rdh-partner__ult {
+  flex: none;
+  width: calc(5 * var(--u));
+  height: calc(5 * var(--u));
+  transform: rotate(45deg);
+  border: 1px solid var(--rd-bronze);
+  opacity: 0.5;
+}
+.rdh-partner__ult.is-on {
+  opacity: 1;
+  background: var(--rd-gold-hi);
+  border-color: var(--rd-gold-hi);
+}
+.rdh-frame--partner.is-offline {
+  opacity: 0.55;
+  filter: grayscale(0.8);
+}
+.rdh-partner__down {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 4px;
+  width: calc(100 * var(--u));
+  font-size: var(--rdh-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--rd-blood-hi);
+}
+.rdh-partner__down .rd-num {
+  margin-left: auto;
+  color: #fff;
+}
+.rdh-frame--partner.is-downed .rdh-crest {
+  --rdh-class: var(--rd-blood-hi);
+  animation: rdh-low 0.8s ease-in-out infinite;
+}
+.rdh-frame--partner.is-downed .rdh-bar--hp {
+  display: none;
+}
+.rdh-frame--partner:not(.is-reviving) .rdh-bar--revive {
+  opacity: 0.35;
+}

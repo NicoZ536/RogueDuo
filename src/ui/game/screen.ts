@@ -23,7 +23,8 @@ import { hasPanel } from '../core/registry';
 import { Screen } from '../core/view';
 import { Hud } from '../hud/hud';
 import { findEntity } from '../hud/world';
-import { CutsceneController, CutscenePlayer } from './cutscene';
+import { CutsceneController } from './cutscene';
+import { CutscenePlayer } from './cutsceneView';
 import { DialogBox, DialogController, openChoices } from './dialog';
 import { HintMachine, Hints, type HintId, type HintSituation } from './hints';
 import { BoonChoice, EventRoom, ResultsOverlay } from './overlays';
@@ -162,6 +163,7 @@ export class GameScreen extends Screen {
         world: (e) => ctx.renderer.handleEvent(e),
         openChoices: (def) => openChoices(def, profile.profile.campaign.flags),
       }),
+      () => this.dialog.ctl.tap(),
     );
     this.boons = new BoonChoice(send);
     this.eventRoom = new EventRoom({ send, flags: () => profile.profile.campaign.flags, gold: () => profile.profile.gold });

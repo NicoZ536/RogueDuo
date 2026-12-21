@@ -29,13 +29,13 @@ describe('basic attacks and dash', () => {
     const front = bag(l, 9.8, 5);
     const side = bag(l, 8.5, 7.3); // ~80° off: only the 180° finisher reaches it
     setInput(l.sim, 0, 0, 0, Btn.Attack, 1, 0);
-    stepN(l.sim, 24);
-    expect([Math.round(lost(front)), lost(side), hasStatus(front, 'bleed')]).toEqual([100, 0, false]);
-    stepN(l.sim, 14);
+    stepN(l.sim, 26);
+    expect([Math.round(lost(front)), lost(side), hasStatus(front, 'bleed')]).toEqual([76, 0, false]);
+    stepN(l.sim, 16);
     setInput(l.sim, 0);
     const ev = drain(l.sim);
-    expect(hitsOn(ev, front).map((h) => Math.round(h.amount))).toEqual([50, 50, 95]);
-    expect(hitsOn(ev, side).map((h) => Math.round(h.amount))).toEqual([95]);
+    expect(hitsOn(ev, front).map((h) => Math.round(h.amount))).toEqual([38, 38, 75]);
+    expect(hitsOn(ev, side).map((h) => Math.round(h.amount))).toEqual([75]);
     expect([statusStacks(front, 'bleed'), statusStacks(side, 'bleed')]).toEqual([1, 1]);
     expect(vfx(ev)).toContain('slash_nature_big');
   });
@@ -47,7 +47,7 @@ describe('basic attacks and dash', () => {
     setInput(l.sim, 0, 0, 0, Btn.Attack);
     stepSec(l.sim, 5);
     const ev = drain(l.sim);
-    expect(hitsOn(ev, e)[0]!.amount).toBeCloseTo(40, 0);
+    expect(hitsOn(ev, e)[0]!.amount).toBeCloseTo(30, 0);
     expect(hitsOn(ev, behind).length).toBeGreaterThan(5);
     expect(hasStatus(e, 'poison')).toBe(true);
   });
@@ -90,7 +90,7 @@ describe('starter skills', () => {
     stepSec(l.sim, 1.6);
     const ticks = hitsOn(drain(l.sim), e);
     expect(ticks.length).toBeGreaterThanOrEqual(3);
-    expect(ticks[0]!.amount).toBeCloseTo(18, 0);
+    expect(ticks[0]!.amount).toBeCloseTo(14, 0);
     expect(hasStatus(e, 'slow')).toBe(true);
     expect(buff(l.a, 'dr_lebenstau')).toBeGreaterThanOrEqual(2);
     expect(zones(l, 'dr_dornenfeld')[0]!.tags).toContain('thorns');
@@ -171,7 +171,7 @@ describe('dr_natur', () => {
     stepSec(l.sim, 5);
     const spears = hitsOn(drain(l.sim), e);
     expect(spears.length).toBeGreaterThanOrEqual(5);
-    expect(spears[0]!.amount).toBeCloseTo(90, 0);
+    expect(spears[0]!.amount).toBeCloseTo(75, 0);
     expect(hasStatus(l.a, 'fortify')).toBe(true);
     stepSec(l.sim, 7);
     expect(l.w.zones.length).toBe(0);

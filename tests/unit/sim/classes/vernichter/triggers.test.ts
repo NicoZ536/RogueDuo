@@ -6,6 +6,7 @@ import { HF } from '../../../../../src/sim/combat/flags';
 import { applyStatusId, hasStatus, statusStacks } from '../../../../../src/sim/combat/status';
 import { TE, fireTriggers, fireTriggersAll } from '../../../../../src/sim/combat/triggers';
 import { S } from '../../../../../src/sim/core/stats';
+import { synergyOnAbilityAt } from '../../../../../src/sim/coop/synergy';
 import { reviveBy } from '../../../../../src/sim/coop/revive';
 import { usePotion } from '../../../../../src/sim/players/control';
 import type { Actor } from '../../../../../src/sim/core/entities';
@@ -292,6 +293,12 @@ describe('co-op synergies with a partner class', () => {
     stepSec(l.sim, 1.2);
     expect(synergies(drain(l.sim))).toContain('feuersturm');
     expect(hasStatus(e, 'burn')).toBe(true);
+  });
+  it('Gewittersturm: a lightning ability of the partner inside the Wirbelsturm', () => {
+    const l = duo(['vn_wirbelsturm', 'vn_zerschmetterer', 'vn_kriegsschrei']);
+    cast(l, Slot.Skill1, 0.3);
+    synergyOnAbilityAt(l.w, 1, l.pa, ['lightning'], l.a.x, l.a.y, 1);
+    expect(synergies(drain(l.sim))).toContain('gewittersturm');
   });
   it('Eisbrecher: a melee hit on a target the partner froze', () => {
     const l = duo(['vn_zerschmetterer', 'vn_wirbelsturm', 'vn_kriegsschrei']);

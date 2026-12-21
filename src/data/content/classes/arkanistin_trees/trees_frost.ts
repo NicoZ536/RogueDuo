@@ -96,12 +96,12 @@ const nodes: TalentNode[] = [
       requires: ['arfr_geschliffenes_eis'],
       exclusiveGroup: 'arfr_lanze_form',
       previewAbility: 'ar_eislanze',
-      v: { v: [1.5], v2: [40], v3: [3], v4: [10] },
+      v: { v: [1.5], v2: [15], v3: [3], v4: [10] },
       atRank1: {
         abilityMods: [
           pmod('ar_eislanze', 'st_freeze', 'add', 1),
           pmod('ar_eislanze', 'st_freeze_dur', 'add', 1.5),
-          pmod('ar_eislanze', 'coeff', 'inc', 0.4),
+          pmod('ar_eislanze', 'coeff', 'inc', 0.15),
           pmod('ar_eislanze', 'cooldown', 'add', 3),
           pmod('ar_eislanze', 'cost', 'add', 10),
         ],

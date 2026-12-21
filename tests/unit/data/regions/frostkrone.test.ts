@@ -365,7 +365,7 @@ describe('frostkrone: seal wardens and boss', () => {
       expect(w.attacks.filter((a) => a.minDifficulty === undefined && !a.ngPlus && a.pattern !== 'enrage').length, w.id).toBeGreaterThanOrEqual(5);
       expect(w.attacks.some((a) => (a.minDifficulty ?? 0) >= 2), `${w.id} minDifficulty`).toBe(true);
       expect(w.attacks.some((a) => a.ngPlus), `${w.id} ngPlus`).toBe(true);
-      expect(w.introCutscene).toBeUndefined();
+      expect(w.introCutscene).toBe(`cs_${w.id}_intro`);
     }
     const [wyrm, tjark] = FK_WARDENS;
     expect(wyrm?.phases.map((p) => p.hpBelow)).toEqual([1, 0.5]);

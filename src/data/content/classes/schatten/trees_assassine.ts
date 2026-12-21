@@ -373,7 +373,7 @@ const NODES: TalentNode[] = [
     desc:
       'Hinterhalte verursachen {v} % mehr Schaden, und jeder Hinterhalt verkürzt die Abklingzeiten deiner ' +
       'Fähigkeiten um {v3} s. Dafür verursachen deine Grundangriffe {v2} % weniger Schaden.',
-    descValues: { v: [60], v2: [25], v3: [1] },
+    descValues: { v: [45], v2: [25], v3: [1] },
     icon: 'katana:blood',
     kind: 'keystone',
     maxRank: 1,
@@ -382,7 +382,7 @@ const NODES: TalentNode[] = [
     requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
       stats: [more('dmgBasic', -0.25)],
-      abilityMods: [amod('sc_dash', 'ambushBonus', 'add', 0.6)],
+      abilityMods: [amod('sc_dash', 'ambushBonus', 'add', 0.45)],
       triggers: [
         trig('sca_klinge_der_geduld', 'onHit', [{ op: 'cooldown', seconds: 1 }], {
           cond: { abilityTag: AMBUSH_TAG },

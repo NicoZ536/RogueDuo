@@ -22,7 +22,7 @@ export function starter(classId: ClassId, level: number, family?: WeaponFamilyId
   const ch = ensureCharacter(p, classId, new Rng(7));
   ch.level = level;
   const cur = ch.equipment.weapon;
-  const base = family ? DB.itemBases.all().find((b) => b.kind === 'weapon' && b.family === family && (b.minIlvl ?? 1) <= level) : cur ? DB.itemBases.find(cur.base) : undefined;
+  const base = family ? DB.itemBases.all().find((b) => b.kind === 'weapon' && b.weaponFamily === family && (b.minIlvl ?? 1) <= level) : cur ? DB.itemBases.find(cur.base) : undefined;
   if (base) ch.equipment.weapon = generateItem(new Rng(11), { classId, ilvl: level, rarity: 'common', base: base.id });
   return buildLoadout(p, classId);
 }

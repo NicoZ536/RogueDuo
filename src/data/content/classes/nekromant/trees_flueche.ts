@@ -19,8 +19,8 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
   nodes: [
     // ── Tier 0 ────────────────────────────────────────────────────────────────
     n('nef_bosheit', 'Bosheit', 'passive', 3, 3, 0, 'poison:shadow', '+{v} % Schaden über Zeit.', {
-      dv: { v: ranks(3, 5) },
-      perRank: { stats: [add('dmgDot', 0.05)] },
+      dv: { v: ranks(3, 3) },
+      perRank: { stats: [add('dmgDot', 0.03)] },
     }),
     n('nef_lange_schatten', 'Lange Schatten', 'passive', 3, 5, 0, 'hourglass:shadow', 'Deine Statuseffekte halten {v} % länger an.', {
       dv: { v: ranks(3, 6) },
@@ -67,14 +67,14 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       6,
       1,
       'drop:shadow',
-      'Grundangriffe gegen verfluchte Ziele verursachen {v} Stapel Seelenfäule für {v2} s.',
+      'Grundangriffe gegen verfluchte Ziele verursachen {v} Stapel Seelenfäule für {v2} s (höchstens einmal pro Sekunde).',
       {
-        dv: { v: [1], v2: [4] },
+        dv: { v: [1], v2: [3] },
         atRank1: {
           triggers: [
-            trig('nef_verderbnis', 'onBasicHit', [{ op: 'status', status: 'soulrot', stacks: 1, duration: 4, target: 'target' }], {
+            trig('nef_verderbnis', 'onBasicHit', [{ op: 'status', status: 'soulrot', stacks: 1, duration: 3, target: 'target' }], {
               cond: { targetStatus: 'curse' },
-              icd: 0.3,
+              icd: 1,
             }),
           ],
         },
@@ -143,9 +143,9 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       'blood:shadow',
       '+{v} % Schaden über Zeit, und deine Schaden-über-Zeit-Effekte können kritisch treffen.',
       {
-        dv: { v: [15] },
+        dv: { v: [10] },
         group: 'nef_lehre',
-        atRank1: { stats: [add('dmgDot', 0.15)], flags: ['ne_dot_crit'] },
+        atRank1: { stats: [add('dmgDot', 0.1)], flags: ['ne_dot_crit'] },
       },
     ),
     n(
@@ -274,13 +274,13 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       'explosion:shadow',
       'Jede {v}. Seelenfäule, die du verursachst, entlädt sich: {v2} % Waffenschaden als Seelenschaden im Umkreis von 3 m (höchstens alle 0,5 s).',
       {
-        dv: { v: [6], v2: [110] },
+        dv: { v: [6], v2: [80] },
         atRank1: {
           triggers: [
             trig(
               'nef_seelenpein',
               'onStatusApplied',
-              [{ op: 'damage', coeff: 1.1, dtype: 'soul', target: 'aoeTarget', radius: 3, tags: ['explosive', 'curse', 'soul', 'aoe'], vfx: 'burst_soul' }],
+              [{ op: 'damage', coeff: 0.8, dtype: 'soul', target: 'aoeTarget', radius: 3, tags: ['explosive', 'curse', 'soul', 'aoe'], vfx: 'burst_soul' }],
               { cond: { status: 'soulrot', everyNth: 6 }, icd: 0.5 },
             ),
           ],
@@ -323,17 +323,17 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       'hourglass:shadow',
       'Fähigkeitstreffer gegen verfluchte Ziele erneuern den Fluch für {v2} s und fügen einen Stapel Seelenfäule hinzu. +{v} % Schaden gegen Bosse.',
       {
-        dv: { v: [8], v2: [5] },
+        dv: { v: [5], v2: [4] },
         group: 'nef_ende',
         atRank1: {
-          stats: [add('dmgVsBoss', 0.08)],
+          stats: [add('dmgVsBoss', 0.05)],
           triggers: [
             trig(
               'nef_ewiges_leiden',
               'onSkillHit',
               [
-                { op: 'status', status: 'curse', duration: 5, target: 'target' },
-                { op: 'status', status: 'soulrot', stacks: 1, duration: 5, target: 'target' },
+                { op: 'status', status: 'curse', duration: 4, target: 'target' },
+                { op: 'status', status: 'soulrot', stacks: 1, duration: 3, target: 'target' },
               ],
               { cond: { targetStatus: 'curse' }, icd: 1 },
             ),
@@ -353,10 +353,10 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       'crown:shadow',
       '+{v} % Schaden über Zeit, +40 % Statusdauer, und alle 3 s wird ein zufälliger Gegner in 10 m verflucht. Der Preis: Der Fluch frisst auch an dir – du erleidest {v2} % mehr Schaden und erhältst 25 % weniger Heilung.',
       {
-        dv: { v: [35], v2: [12] },
+        dv: { v: [15], v2: [12] },
         level: 30,
         atRank1: {
-          stats: [add('dmgDot', 0.35), add('statusDuration', 0.4), more('damageTaken', 0.12), add('healTaken', -0.25)],
+          stats: [add('dmgDot', 0.15), add('statusDuration', 0.4), more('damageTaken', 0.12), add('healTaken', -0.25)],
           triggers: [trig('nef_fluchfuerst', 'onInterval', [{ op: 'status', status: 'curse', duration: 4, target: 'random', radius: 10 }], { interval: 3 })],
         },
       },
@@ -369,10 +369,10 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       4,
       8,
       'curse:legendary',
-      '+{v} % Schaden über Zeit und +{v} % Statusdauer. Auf Rang 5 springt Todesfluch auf {v2} zusätzlichen Gegner über.',
+      '+{v} % Schaden über Zeit und Statusdauer. Auf Rang 5 springt Todesfluch auf {v2} zusätzlichen Gegner über.',
       {
-        dv: { v: ranks(5, 3), v2: flat(5, 1) },
-        perRank: { stats: [add('dmgDot', 0.03), add('statusDuration', 0.03)] },
+        dv: { v: ranks(5, 2), v2: flat(5, 1) },
+        perRank: { stats: [add('dmgDot', 0.02), add('statusDuration', 0.02)] },
         atMax: { abilityMods: [pm('ne_todesfluch', 'jumps', 1)] },
       },
     ),

@@ -358,7 +358,7 @@ export function dealDamage(
       const wd = src.stats[S.weaponDamage];
       let g = amount / (wd > 1 ? wd : 1);
       if (g > 3) g = 3;
-      sp.ultCharge += g * 0.8 * (1 + src.stats[S.ultCharge]);
+      if ((hf & HF.NoCharge) === 0) sp.ultCharge += g * 0.8 * (1 + src.stats[S.ultCharge]);
       if (sp.ultCharge > 100) sp.ultCharge = 100;
       if ((hf & HF.Proc) === 0) {
         // resource per hit: once per ability and tick (a swing through five enemies pays once)

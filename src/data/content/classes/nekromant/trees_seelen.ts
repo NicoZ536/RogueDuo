@@ -19,8 +19,8 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
   nodes: [
     // ── Tier 0 ────────────────────────────────────────────────────────────────
     n('nese_seelenfeuer', 'Seelenfeuer', 'passive', 3, 3, 0, 'flame:soul', '+{v} % Seelenschaden.', {
-      dv: { v: ranks(3, 5) },
-      perRank: { stats: [add('dmg_soul', 0.05)] },
+      dv: { v: ranks(3, 4) },
+      perRank: { stats: [add('dmg_soul', 0.04)] },
     }),
     n('nese_weites_gefaess', 'Weites Gefäß', 'passive', 3, 5, 0, 'chalice:soul', '+{v} maximale Seelenkraft und +{v2} Seelenkraft pro Sekunde.', {
       dv: { v: ranks(3, 10), v2: ranks(3, 0.5) },
@@ -38,12 +38,12 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       'drop:soul',
       'Dein Seelenschaden verursacht mit {v} % Wahrscheinlichkeit {v2} s Seelenfäule.',
       {
-        dv: { v: [30], v2: [4] },
+        dv: { v: [20], v2: [3] },
         atRank1: {
           triggers: [
-            trig('nese_zehrende_seelen', 'onHit', [{ op: 'status', status: 'soulrot', stacks: 1, duration: 4, target: 'target' }], {
+            trig('nese_zehrende_seelen', 'onHit', [{ op: 'status', status: 'soulrot', stacks: 1, duration: 3, target: 'target' }], {
               cond: { dtype: 'soul' },
-              chance: 0.3,
+              chance: 0.2,
             }),
           ],
         },
@@ -155,7 +155,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       'orb:soul',
       'Horten: Solange du über 60 % Seelenkraft hältst, verursachst du +{v} % Seelenschaden und erleidest {v2} % weniger Schaden.',
       {
-        dv: { v: [15], v2: [10] },
+        dv: { v: [12], v2: [10] },
         group: 'nese_quelle',
         atRank1: {
           triggers: [
@@ -167,7 +167,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
                   op: 'buff',
                   id: 'nese_seelenhort',
                   name: 'Seelenhort',
-                  stats: [add('dmg_soul', 0.15), more('damageTaken', -0.1)],
+                  stats: [add('dmg_soul', 0.12), more('damageTaken', -0.1)],
                   duration: 1.5,
                   target: 'self',
                   icon: 'orb:soul',
@@ -322,14 +322,14 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       'music:soul',
       'Jeder deiner aktiven Geister erhöht deinen Schaden um {v} % (höchstens {v2} Geister zählen).',
       {
-        dv: { v: [3], v2: [6] },
+        dv: { v: [2], v2: [6] },
         group: 'nese_geister',
         atRank1: {
           triggers: [
             trig(
               'nese_seelenchor',
               'onInterval',
-              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nese_seelenchor', name: 'Seelenchor', icon: 'music:soul', stat: 'power', op: 'add', perMinion: 0.03, max: 6, tag: 'spirit' } }],
+              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nese_seelenchor', name: 'Seelenchor', icon: 'music:soul', stat: 'power', op: 'add', perMinion: 0.02, max: 6, tag: 'spirit' } }],
               { interval: 1 },
             ),
           ],
@@ -368,8 +368,8 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       'soul:legendary',
       '+{v} % Seelenschaden und +{v2} maximale Seelenkraft. Auf Rang 5 erhebt sich aus jedem 8. Tod in deiner Nähe ein Geist.',
       {
-        dv: { v: ranks(5, 3), v2: ranks(5, 4) },
-        perRank: { stats: [add('dmg_soul', 0.03), add('resourceMax', 4)] },
+        dv: { v: ranks(5, 2), v2: ranks(5, 4) },
+        perRank: { stats: [add('dmg_soul', 0.02), add('resourceMax', 4)] },
         atMax: {
           triggers: [
             trig('nese_meister_der_seelen', 'onKill', [{ op: 'summon', summon: 'summon_geist', count: 1, duration: 8, at: 'target' }], {

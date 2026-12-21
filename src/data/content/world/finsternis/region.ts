@@ -46,6 +46,13 @@ export const FI_EXPEDITIONS: StoryExpeditionDef[] = [
     completeFlag: 'exp_fi_exp3_done',
     introCutscene: 'cs_fi_exp3_intro',
     outroCutscene: 'cs_fi_exp3_outro',
+    outroVariants: [
+      { flag: 'ending_siegel', cutscene: 'cs_ending_siegel' },
+      { flag: 'ending_morgengrauen', cutscene: 'cs_ending_morgengrauen' },
+      { flag: 'ending_durchlass', cutscene: 'cs_ending_durchlass' },
+      { flag: 'ending_eins', cutscene: 'cs_ending_eins' },
+    ],
+    epilogueCutscene: 'cs_epilog',
     storyBeats: ['sb_fi_5', 'sb_fi_6'],
     mainQuest: 'mq_fi_3',
     enemyLevel: 60,

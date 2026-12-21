@@ -57,15 +57,15 @@ interface DefaultSpec {
  */
 export const DEFAULT_LAYOUT: Record<ControlId, DefaultSpec> = {
   stick: { side: 'l', dx: 92, dy: 88, size: 100 },
-  attack: { side: 'r', dx: 56, dy: 54, size: 70 },
-  dash: { side: 'r', dx: 155.8, dy: 47, size: 48 },
-  skill1: { side: 'r', dx: 142.6, dy: 104, size: 48 },
-  skill2: { side: 'r', dx: 99.8, dy: 143.9, size: 48 },
-  skill3: { side: 'r', dx: 42.1, dy: 153, size: 48 },
-  ultimate: { side: 'r', dx: 79.8, dy: 204, size: 52 },
-  soul: { side: 'r', dx: 258, dy: 42, size: 42 },
-  potion: { side: 'r', dx: 208.5, dy: 42, size: 38 },
-  interact: { side: 'r', dx: 162, dy: 164, size: 50 },
+  attack: { side: 'r', dx: 54, dy: 54, size: 70 },
+  dash: { side: 'r', dx: 153.8, dy: 47, size: 48 },
+  skill1: { side: 'r', dx: 140.6, dy: 104, size: 48 },
+  skill2: { side: 'r', dx: 97.8, dy: 143.9, size: 48 },
+  skill3: { side: 'r', dx: 40.1, dy: 153, size: 48 },
+  ultimate: { side: 'r', dx: 77.8, dy: 204, size: 52 },
+  soul: { side: 'r', dx: 256, dy: 42, size: 42 },
+  potion: { side: 'r', dx: 206.5, dy: 42, size: 38 },
+  interact: { side: 'r', dx: 160, dy: 164, size: 50 },
 };
 
 export function createLayoutMap(): LayoutMap {

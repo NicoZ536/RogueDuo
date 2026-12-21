@@ -1,0 +1,459 @@
+/* In-game overlays: boon choice, event room, expedition results (tokens: game.css). */
+/* ── boon choice ────────────────────────────────────────────────────────── */
+.rdg-boons {
+  gap: var(--rd-s2);
+}
+.rdg-boons__head {
+  text-align: center;
+}
+.rdg-boons__cards {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--rd-s3);
+  width: min(100%, calc(720 * var(--u)));
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: calc(250 * var(--u));
+}
+.rdg-boon {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: calc(235 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  overflow: hidden;
+  padding: var(--rd-s3) var(--rd-s3) var(--rd-s3);
+  font: inherit;
+  text-align: center;
+  color: var(--rd-bone);
+  --rdg-rarity: var(--rd-rarity-common);
+  background:
+    radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--rdg-rarity) 20%, transparent), transparent 58%),
+    linear-gradient(rgba(32, 28, 44, 0.92), rgba(15, 13, 21, 0.94));
+  border: 1px solid color-mix(in srgb, var(--rdg-rarity) 38%, transparent);
+  border-top-color: var(--rdg-rarity);
+  cursor: pointer;
+  transition:
+    transform var(--rd-t) var(--rd-ease),
+    opacity var(--rd-t-slow) var(--rd-ease),
+    filter var(--rd-t-slow) var(--rd-ease);
+}
+.rdg-boon:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.rdg-boon.is-picked {
+  transform: translateY(-6px);
+  filter: brightness(1.2);
+}
+.rdg-boon.is-lost {
+  opacity: 0.32;
+  filter: grayscale(0.7);
+}
+.rdg-boon__top {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  align-self: stretch;
+  text-align: left;
+}
+.rdg-boon__head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rdg-boon__rarity {
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rdg-rarity);
+}
+.rdg-boon__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rdg-rarity) 60%, transparent));
+}
+.rdg-boon__name {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-md);
+  letter-spacing: 0.04em;
+  color: var(--rd-gold-hi);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.rdg-boon__desc {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-self: stretch;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--rdg-rarity) 30%, transparent);
+  font-size: var(--rd-fs-sm);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--rd-bone);
+}
+.rdg-boon__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  align-self: stretch;
+  padding-top: 4px;
+}
+.rdg-boon__stacks {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+}
+.rdg-boon__duo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-soul);
+  border: 1px solid color-mix(in srgb, var(--rd-soul) 40%, transparent);
+  border-radius: var(--rd-round);
+  min-width: 0;
+}
+.rdg-boon__duo.is-on {
+  background: color-mix(in srgb, var(--rd-soul) 18%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--rd-soul) 45%, transparent);
+}
+.rdg-boons__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  min-height: 32px;
+}
+.rdg-boons__status {
+  margin: 0;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+.rdg-boons.is-picked .rdg-boons__status {
+  color: var(--rd-soul);
+}
+
+/* ── event room ─────────────────────────────────────────────────────────── */
+.rdg-event__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+  width: min(100%, calc(600 * var(--u)));
+  max-height: 100%;
+  overflow: hidden;
+}
+.rdg-event__text {
+  margin: 0;
+  font-size: var(--rd-fs-md);
+  line-height: 1.4;
+  color: var(--rd-bone);
+}
+.rdg-event__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+  margin-top: var(--rd-s1);
+}
+.rdg-event__options[hidden],
+.rdg-event__result[hidden] {
+  display: none;
+}
+.rdg-event__result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--rd-s3);
+}
+.rdg-event__result .rdg-event__text {
+  align-self: stretch;
+  font-style: italic;
+  color: var(--rd-gold-hi);
+}
+
+/* ── results / failure ──────────────────────────────────────────────────── */
+.rdg-res {
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: var(--rd-s2);
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(217, 179, 106, 0.2), transparent 55%),
+    linear-gradient(rgba(16, 13, 22, 0.96), rgba(6, 5, 10, 0.98));
+}
+.rdg-res.is-failed {
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(179, 55, 63, 0.26), transparent 55%),
+    linear-gradient(rgba(18, 10, 14, 0.96), rgba(6, 5, 10, 0.98));
+}
+.rdg-res__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  padding-bottom: var(--rd-s2);
+  border-bottom: 1px solid var(--rd-line);
+}
+.rdg-res__sigil {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  color: var(--rd-gold);
+  border: 1px solid var(--rd-line);
+  border-radius: 50%;
+  box-shadow: 0 0 22px var(--rd-gold-glow);
+  background: radial-gradient(circle, rgba(11, 10, 16, 0.9) 55%, rgba(217, 179, 106, 0.2));
+}
+.rdg-res.is-failed .rdg-res__sigil {
+  color: var(--rd-blood-hi);
+  box-shadow: 0 0 22px rgba(179, 55, 63, 0.5);
+}
+.rdg-res__headline {
+  flex: 1;
+  min-width: 0;
+}
+.rdg-res__title {
+  margin: 0;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--rd-gold-hi);
+  line-height: 1.15;
+}
+.rdg-res.is-failed .rdg-res__title {
+  color: var(--rd-blood-hi);
+}
+.rdg-res__sub {
+  margin: 0;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+.rdg-res__stats {
+  flex: none;
+  display: flex;
+  gap: var(--rd-s3);
+}
+.rdg-stat {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 5px;
+  color: var(--rd-bone-dim);
+}
+.rdg-stat__value {
+  font-size: var(--rd-fs-lg);
+  font-weight: 700;
+  color: var(--rd-bone);
+}
+.rdg-stat__label {
+  grid-column: 1 / -1;
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rdg-res__body {
+  flex: 1;
+  min-height: 0;
+}
+.rdg-res__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--rd-s4);
+}
+.rdg-res__col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s3);
+  min-width: 0;
+}
+.rdg-res__h {
+  margin: 0 0 6px;
+  font-family: var(--rd-font-display);
+  font-size: var(--rd-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--rd-bronze-hi);
+}
+.rdg-res__players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--rd-s2);
+}
+.rdg-res__player {
+  padding: var(--rd-s2) var(--rd-s3);
+  background: linear-gradient(rgba(40, 35, 55, 0.7), rgba(18, 15, 26, 0.7));
+  border: 1px solid var(--rd-line-soft);
+  border-top: 2px solid var(--rdh-class, var(--rd-gold));
+  min-width: 0;
+}
+.rdg-res__phead {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  margin-bottom: 4px;
+  min-width: 0;
+}
+.rdg-res__phead > div {
+  flex: 1;
+  min-width: 0;
+}
+.rdg-res__crest {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  color: var(--rdh-class, var(--rd-gold));
+  border: 1px solid color-mix(in srgb, var(--rdh-class, var(--rd-gold)) 60%, #000);
+  transform: rotate(45deg);
+}
+.rdg-res__crest > svg {
+  transform: rotate(-45deg);
+}
+.rdg-res__pname {
+  font-family: var(--rd-font-display);
+  font-size: var(--rd-fs-md);
+  color: var(--rd-bone);
+}
+.rdg-res__pclass {
+  font-size: var(--rd-fs-xs);
+  color: var(--rdh-class, var(--rd-bone-dim));
+}
+.rdg-res__prow {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+  line-height: 1.45;
+}
+.rdg-res__prow b {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--rd-bone);
+  font-weight: 700;
+  min-width: 0;
+}
+.rdg-res__prow.is-best b {
+  color: var(--rd-gold-hi);
+}
+.rdg-res__rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--rd-s3);
+}
+.rdg-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rdg-reward--mul {
+  color: var(--rd-gold);
+  font-style: italic;
+}
+.rdg-res__loot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rdg-lootrow {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: 3px 8px 3px 4px;
+  --rdg-rarity: var(--rd-rarity-common);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--rdg-rarity) 14%, transparent), transparent 70%);
+  border-left: 2px solid var(--rdg-rarity);
+  min-width: 0;
+}
+.rdg-lootrow__text {
+  flex: 1;
+  min-width: 0;
+}
+.rdg-lootrow__name {
+  font-size: var(--rd-fs-sm);
+  font-weight: 700;
+  color: var(--rdg-rarity);
+}
+.rdg-lootrow__sub {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+}
+.rdg-res__empty,
+.rdg-res__note {
+  margin: 0;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+  font-style: italic;
+}
+.rdg-res__note {
+  margin-top: 6px;
+}
+.rdg-res__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--rd-fs-sm);
+}
+.rdg-res__list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rdg-res__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--rd-s3);
+  padding-top: var(--rd-s2);
+  border-top: 1px solid var(--rd-line-soft);
+}
+.rdg-res__partner {
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+.rdg-res__partner.is-ready {
+  color: var(--rd-soul);
+}
+.rdg-res__partner[hidden] {
+  display: none;
+}
+
+/* ── short phones ───────────────────────────────────────────────────────── */
+@media (max-width: 720px), (max-height: 380px) {
+  .rdg-res__sub {
+    display: none;
+  }
+  .rdg-res__sigil {
+    width: 38px;
+    height: 38px;
+  }
+}
+/* (last stylesheet of the package: wins over the animations above) */
+@media (prefers-reduced-motion: reduce) {
+  .rdg-overlay,
+  .rdg-dialog__box,
+  .rdg-cut__title,
+  .rdg-coach,
+  .rdg-coach__ring,
+  .rdg-coach::before {
+    animation: none;
+  }
+}

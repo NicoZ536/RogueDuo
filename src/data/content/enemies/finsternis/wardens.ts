@@ -8,6 +8,7 @@ import type { BossDef } from '../../../types';
 
 export const FI_MB_SEELENRICHTER: BossDef = {
   id: 'fi_mb_seelenrichter',
+  introCutscene: 'cs_fi_mb_seelenrichter_intro',
   name: 'Der Seelenrichter',
   title: 'Hochrichter Aldous Kren',
   region: 'finsternis',
@@ -277,6 +278,7 @@ export const FI_MB_SEELENRICHTER: BossDef = {
 
 export const FI_MB_KNOCHENKOLOSS: BossDef = {
   id: 'fi_mb_knochenkoloss',
+  introCutscene: 'cs_fi_mb_knochenkoloss_intro',
   name: 'Der Knochenkoloss',
   title: 'Die Stadt, die aufsteht',
   region: 'finsternis',

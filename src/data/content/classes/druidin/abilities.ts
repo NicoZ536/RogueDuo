@@ -81,7 +81,7 @@ const BASICS: AbilityDef[] = [
     dtype: 'nature',
     tags: ['ranged', 'projectile', 'spell', 'nature', 'poison'],
     anim: 'cast1',
-    params: { coeff: 0.34, count: 3, spreadDeg: 22 },
+    params: { coeff: 0.3, count: 3, spreadDeg: 22 },
     script: 'dr_basic_dornenzepter',
     unlockLevel: 1,
     vfx: { cast: 'cast_nature', impact: 'hit_nature_thorns' },
@@ -282,7 +282,7 @@ const NATUR: AbilityDef[] = [
       radius: 3.5,
       duration: 6,
       tickInterval: 1,
-      tickCoeff: 0.2,
+      tickCoeff: 0.16,
       // talent hook (inactive at 0)
       poisonStacks: 0,
     },

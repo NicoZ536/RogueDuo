@@ -1,13 +1,15 @@
 /**
- * Panels of the game screen that go through the UI core's panel stack: the pause menu ('pause') and the
- * merchant ('shop'). Both read everything from `ctx.game` and re-render on the client's 'run' event.
+ * Panels of the game screen that go through the UI core's panel stack: the pause menu ('pause'), the merchant
+ * ('shop') and the display options ('hud_options'). The first two read everything from `ctx.game` and re-render on
+ * the client's 'run' event.
  */
 import type { GameClient } from '@/app/api';
+import { HUD_USER_MAX, HUD_USER_MIN, userHudScale } from '@/input/scale';
 import { RARITY_NAMES } from '@/shared/ids';
 import type { RunState, ShopOffer } from '@/sim/api';
-import { button, scrollArea } from '../core/components';
+import { button, field, scrollArea, slider, toggle } from '../core/components';
 import { h } from '../core/dom';
-import { fmtInt } from '../core/format';
+import { fmtInt, fmtPercent } from '../core/format';
 import { icon } from '../core/icon';
 import { hasPanel } from '../core/registry';
 import { Panel } from '../core/view';
@@ -37,7 +39,7 @@ export class PausePanel extends Panel {
     const coop = !!client && client.role !== 'solo';
     const open = (id: string) => (): void => void this.ui.openPanel(id);
 
-    const main = h('div.rdg-pause__col', button({ label: 'Fortsetzen', icon: 'play', variant: 'primary', block: true, left: true, onClick: () => this.close() }), button({ label: 'Einstellungen', icon: 'gear', block: true, left: true, onClick: open('settings') }));
+    const main = h('div.rdg-pause__col', button({ label: 'Fortsetzen', icon: 'play', variant: 'primary', block: true, left: true, onClick: () => this.close() }), button({ label: 'Einstellungen', icon: 'gear', block: true, left: true, onClick: open('settings') }), button({ label: 'Anzeige und Tipps', icon: 'eye', block: true, left: true, onClick: open('hud_options') }));
     if (hasPanel('character')) main.appendChild(button({ label: 'Charakter', icon: 'user', block: true, left: true, onClick: open('character') }));
     if (hasPanel('inventory')) main.appendChild(button({ label: 'Inventar', icon: 'backpack', block: true, left: true, onClick: open('inventory') }));
     if (hasPanel('map') && client?.run.expedition) main.appendChild(button({ label: 'Karte', icon: 'map', block: true, left: true, onClick: open('map') }));
@@ -109,6 +111,42 @@ export class PausePanel extends Panel {
     this.client = null; // do not un-pause a session that is being closed
     if (client) client.leave('menu');
     else this.ctx.navigate('main');
+  }
+}
+
+/** Display options reachable in the middle of a run: size of the HUD, opacity of the controls, coach marks. */
+export class HudOptionsPanel extends Panel {
+  override title = 'Anzeige und Tipps';
+  override layout = 'window' as const;
+
+  mount(): void {
+    const { profile } = this.ctx;
+    const s = profile.profile.settings;
+    this.el.classList.add('rdg-hudopts');
+    const size = slider({
+      label: 'HUD-Größe',
+      min: HUD_USER_MIN,
+      max: HUD_USER_MAX,
+      step: 0.05,
+      value: userHudScale(s.controls),
+      format: fmtPercent,
+      onInput: (v) => profile.updateSettings((st) => void (st.controls.hudScale = v)),
+    });
+    const opacity = slider({
+      label: 'Deckkraft der Tasten',
+      min: 0.3,
+      max: 1,
+      step: 0.05,
+      value: s.controls.buttonOpacity,
+      format: fmtPercent,
+      onInput: (v) => profile.updateSettings((st) => void (st.controls.buttonOpacity = v)),
+    });
+    const tips = toggle({ label: 'Tipps anzeigen', value: s.gameplay.hintsOff !== true, onChange: (on) => profile.updateSettings((st) => void (st.gameplay.hintsOff = !on)) });
+    this.el.append(
+      field({ label: 'HUD-Größe', hint: 'Anzeigen und Tasten gemeinsam.' }, size.el),
+      field({ label: 'Deckkraft der Tasten', hint: 'Im Ruhezustand; beim Berühren sind sie voll sichtbar.' }, opacity.el),
+      field({ label: 'Tipps', hint: 'Kurze Hinweise direkt an den Tasten.' }, tips.el),
+    );
   }
 }
 

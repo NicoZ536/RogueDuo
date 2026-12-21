@@ -22,7 +22,7 @@ describe('Hinterhalt (class passive)', () => {
     expect(h!.crit).toBe(true);
     expect(h!.amount).toBeCloseTo(50 * AMBUSH, 0);
     expect(buff(l.a, 'sc_hinterhalt')).toBe(0);
-    expect(l.pl.resource).toBeCloseTo(12 + 4, 0);
+    expect(l.pl.resource).toBeCloseTo(12 + 2, 0);
     castRaw(l, Slot.Basic, 0.25);
     expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(50, 0);
   });

@@ -9,6 +9,8 @@
  *   const frame = client.update(dt); renderer.render(frame, dt); gameUi.update(dt, client, frame);
  */
 import './game.css';
+import './dialog.css';
+import './results.css';
 import '../hud';
 import type { GameClient } from '@/app/api';
 import { setLayoutEditorHost } from '@/input/layoutEditor';
@@ -16,13 +18,14 @@ import type { FrameView } from '@/render/api';
 import type { SimEvent } from '@/sim/api';
 import { registerPanel } from '../core/registry';
 import type { UiRoot } from '../core/types';
-import { PausePanel, ShopPanel } from './panels';
+import { HudOptionsPanel, PausePanel, ShopPanel } from './panels';
 import { GameScreen } from './screen';
 
 export { GameScreen } from './screen';
-export { PausePanel, ShopPanel } from './panels';
-export { DialogBox, DialogController, TYPE_SPEED, AUTO_DELAY, lineSeconds, type DialogDeps, type DialogMode } from './dialog';
-export { CutsceneController, CutscenePlayer, SKIP_HOLD, type CutsceneDeps, type CutsceneMode } from './cutscene';
+export { HudOptionsPanel, PausePanel, ShopPanel } from './panels';
+export { DialogBox, DialogController, TYPE_SPEED, AUTO_DELAY, VOTE_SECONDS, VOTE_WARNING, lineSeconds, openChoices, type DialogDeps, type DialogMode } from './dialog';
+export { CutsceneController, SKIP_HOLD, HOLD_LIMIT, HOLD_LIMIT_BRANCH, type CutsceneDeps, type CutsceneMode } from './cutscene';
+export { CutscenePlayer } from './cutsceneView';
 export { BoonChoice, EventRoom, ResultsOverlay } from './overlays';
 export { HINTS, HINT_TIMEOUT, HintMachine, Hints, type HintDef, type HintId, type HintSituation } from './hints';
 
@@ -44,6 +47,7 @@ export function installGameUi(ui: UiRoot): GameUi {
   let screen: GameScreen | null = null;
   registerPanel('pause', (ctx, params) => new PausePanel(ctx, params));
   registerPanel('shop', (ctx, params) => new ShopPanel(ctx, params));
+  registerPanel('hud_options', (ctx, params) => new HudOptionsPanel(ctx, params));
   // the layout editor joins the modal stack, so Android back / Escape close it like any other dialog
   setLayoutEditorHost({
     open(el, requestClose) {

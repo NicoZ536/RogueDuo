@@ -87,7 +87,8 @@ function phantomPartner(c: CastCtx, p: PlayerState, range: number): Actor | null
   const b = other.actor;
   const d = Math.sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
   if (d > range || d < 1.5 || !reachable(c.w, p, b.x, b.y, range)) return null;
-  if (c.manual && Math.sqrt((b.x - c.tx) * (b.x - c.tx) + (b.y - c.ty) * (b.y - c.ty)) <= AIM_SNAP) return b;
+  // a manual aim names a point: the partner is only meant when it stands there
+  if (c.manual) return Math.sqrt((b.x - c.tx) * (b.x - c.tx) + (b.y - c.ty) * (b.y - c.ty)) <= AIM_SNAP ? b : null;
   return Math.abs(angleDiff(c.dir, Math.atan2(b.y - a.y, b.x - a.x))) <= AIM_CONE ? b : null;
 }
 

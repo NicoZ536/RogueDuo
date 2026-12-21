@@ -1,16 +1,23 @@
 # Druidin — Hüterin des Flüsterwalds
 
 Klassen-id `druidin`, Kürzel `dr`. Rolle: Heilung · Naturmagie · Beschwörung. Ressource: **Essenz** (max. 100,
-+4/s, +4 pro Grundangriffstreffer, Raumstart 60 %, kein Verfall). Waffen: Naturstab, Sichel, Dornenzepter.
++4/s, +2 pro Grundangriffstreffer, Raumstart 60 %, kein Verfall). Waffen: Naturstab, Sichel, Dornenzepter.
 
 Dateien: `src/data/content/classes/druidin/` — `class.ts`, `abilities.ts`, `defs.ts`, `trees_class.ts`,
 `trees_natur.ts`, `trees_bestien.ts`, `trees_heilung.ts`, `trees_mods.ts`, `trees_passives.ts`, `builds.ts`,
 `engine.ts` (maschinenlesbares Manifest der Engine-Anforderungen), `helpers.ts`, `index.ts` (registriert alles beim
 Import). Selbsttest: `tests/unit/data/classes/druidin.test.ts` (Hilfsmodul `druidin.testkit.ts`).
 
-> **Status:** Dies sind ausschließlich Daten. Keine der unten beschriebenen Skripte, Flags und Hooks ist in der
-> Simulation implementiert oder getestet — der Abschnitt „Engine-Anforderungen" ist die Arbeitsliste dafür.
-> Der Selbsttest prüft nur die Konsistenz der Daten, nicht das Spielgefühl oder die Balance.
+> **Status:** In der Simulation verdrahtet (`src/sim/scripts/druidin/`) und getestet
+> (`tests/unit/sim/classes/druidin/`: `abilities`, `variants`, `builds`). Umsetzungsstand je Anforderung und alle
+> Abweichungen: § 5.6, Messwerte: § 6. Für Spieler gesperrt, bis der Lead die Klasse in `src/data/playable.ts`
+> freigibt. **Nicht** geprüft: Darstellung im Renderer, Klang, Gefühl auf dem Gerät.
+
+Skript-Dateien: `basics.ts` (Grundangriffe, Dash) · `natur.ts` (Heilkreis, Dornenwuchs, Natur-Baum) · `beasts.ts`
+(Verhalten der Begleiter) · `bestien.ts` (Bestienruf, Bestien-Baum) · `heilung.ts` (Heilung-Baum) · `passive.ts`
+(Klassenpassiv, Effekt-Skripte, Bundle-Flags) · `common.ts` (Helfer).
+
+**Grundwerte:** 175 LP (+17,5 je Stufe), 16 Rüstung (+1,4), 12 Angriffskraft (+1,2), 0,8 LP/s (+0,1), 5 % Krit.
 
 ---
 
@@ -46,29 +53,29 @@ AD = Angriffsschaden des Besitzers (`weaponDamage × …`). Heilungen: `healCoef
 
 | id | Name | Slot | CD / Kosten | Windup / Recover | Reichw. | Skript | Kurz |
 |---|---|---|---|---|---|---|---|
-| `dr_basic_naturstab` | Samenschuss | Basic (Naturstab) | – / 0 | 0,20 / 0,30 | 11 m | `projectile` | 0,8× Natur; Treffer heilt den schwächsten Verbündeten (0,06×) |
-| `dr_basic_sichel` | Mondsichel | Basic (Sichel) | – / 0 | 0,12 / 0,20 | 2,4 m | `dr_basic_sichel` | 0,5× im 110°-Bogen; jeder 3. Hieb 0,95× in 180° + Blutung |
-| `dr_basic_dornenzepter` | Dornensalve | Basic (Dornenzepter) | – / 0 | 0,30 / 0,40 | 8 m | `projectile_fan` | 3 Dornen je 0,45×, Durchschlag 1, 30 % Gift |
-| `dr_dash` | Blätterwirbel | Dash | 6 s, 2 Ladungen | 0 / 0,05 | 5,5 m | `dash` | 0,25 s unverwundbar |
-| `dr_heilkreis` | Heilkreis | Skill (Start) | 14 s / 30 | 0,35 / 0,20 | selbst | `dr_heilkreis` | 4,5 m, 8 s, pro Sekunde 0,2× + 1,2 % max. LP |
-| `dr_dornenwuchs` | Dornenwuchs | Skill (Start) | 7 s / 20 | 0,30 / 0,25 | 10 m | `dr_dornenwuchs` | Ausbruch 1,1× (3,2 m), danach 5 s Dornenfeld 0,18×/0,5 s + Verlangsamung |
-| `dr_bestienruf` | Bestienruf | Skill (Start) | 16 s / 35 | 0,40 / 0,20 | – | `dr_bestienruf` | Geisterwolf 30 s (max. 2), Ansprung 0,9× |
-| `dr_wurzelgefaengnis` | Wurzelgefängnis | Skill (Natur) | 13 s / 30 | 0,40 / 0,25 | 10 m | `dr_wurzelgefaengnis` | 0,8× + 2,5 s Verwurzelung (3,5 m), am Ende 0,9× Zerquetschen |
-| `dr_sturmboee` | Sturmböe | Skill (Natur) | 11 s / 25 | 0,30 / 0,25 | 7 m | `dr_sturmboee` | Kegel 0,9× + Rückstoß, 6 s Windzone (`wind`) |
-| `dr_zorn_des_waldes` | Zorn des Waldes | Ultimate (Natur) | 100 Ult | 0,70 / 0,40 | selbst | `dr_zorn_des_waldes` | 9 m: 2,2× + 2 s Verwurzelung, 10 s Urwald mit Dornenspeeren |
-| `dr_naturgeist` | Naturgeist | Skill (Bestien) | 24 s / 40 | 0,45 / 0,20 | – | `dr_naturgeist` | Geist 25 s, schießt und heilt alle 4 s um 0,35× |
-| `dr_jagdbefehl` | Jagdbefehl | Skill (Bestien) | 10 s / 20 | 0,25 / 0,20 | 12 m | `dr_jagdbefehl` | Biss 1,4× + Markierung, Bestien springen an (0,8×) und rasen 6 s |
-| `dr_wilde_jagd` | Wilde Jagd | Ultimate (Bestien) | 100 Ult | 0,60 / 0,30 | selbst | `dr_wilde_jagd` | Heulen 1,2× + Furcht, 14 s: +2 Wölfe, +1 Bär, +2 Raben, Rudel gestärkt |
-| `dr_lebensbluete` | Lebensblüte | Skill (Heilung) | 9 s / 25 | 0,20 / 0,20 | 12 m | `dr_lebensbluete` | HoT 0,12×/s für 6 s, dann Erblühen 0,9× in 4 m |
-| `dr_rindenhaut` | Rindenhaut | Skill (Heilung) | 15 s / 30 | 0,20 / 0,20 | 12 m | `dr_rindenhaut` | Schild 1,0× + 10 % max. LP für 6 s, Dornen; Hälfte für die Druidin |
-| `dr_weltenbaum` | Segen des Weltenbaums | Ultimate (Heilung) | 100 Ult | 0,60 / 0,30 | selbst | `dr_weltenbaum` | 7 m: 30 % LP + Reinigung, 8 s lang 4 % LP/s, Schutz, doppeltes Wiederbeleben |
+| `dr_basic_naturstab` | Samenschuss | Basic (Naturstab) | – / 0 | 0,16 / 0,19 | 11 m | `dr_basic_naturstab` | 0,7× Natur; Treffer heilt den schwächsten Verbündeten (0,06×) |
+| `dr_basic_sichel` | Mondsichel | Basic (Sichel) | – / 0 | 0,12 / 0,14 | 2,4 m | `dr_basic_sichel` | 0,38× im 110°-Bogen; jeder 3. Hieb 0,75× in 180° + Blutung |
+| `dr_basic_dornenzepter` | Dornensalve | Basic (Dornenzepter) | – / 0 | 0,20 / 0,24 | 8 m | `dr_basic_dornenzepter` | 3 Dornen je 0,3×, Durchschlag 1, 20 % Gift |
+| `dr_dash` | Blätterwirbel | Dash | 6 s, 2 Ladungen | 0 / 0,05 | 5,5 m | `dr_dash` | 0,25 s unverwundbar |
+| `dr_heilkreis` | Heilkreis | Skill (Start) | 14 s / 30 | 0,18 / 0,12 | selbst | `dr_heilkreis` | 4,5 m, 8 s, pro Sekunde 0,2× + 1,2 % max. LP |
+| `dr_dornenwuchs` | Dornenwuchs | Skill (Start) | 7 s / 20 | 0,16 / 0,14 | 10 m | `dr_dornenwuchs` | Ausbruch 1,1× (3,2 m), danach 5 s Dornenfeld 0,14×/0,5 s + Verlangsamung |
+| `dr_bestienruf` | Bestienruf | Skill (Start) | 16 s / 35 | 0,22 / 0,14 | – | `dr_bestienruf` | Geisterwolf 30 s (max. 2), Ansprung 0,9× |
+| `dr_wurzelgefaengnis` | Wurzelgefängnis | Skill (Natur) | 13 s / 30 | 0,18 / 0,14 | 10 m | `dr_wurzelgefaengnis` | 0,8× + 2,5 s Verwurzelung (3,5 m), am Ende 0,9× Zerquetschen |
+| `dr_sturmboee` | Sturmböe | Skill (Natur) | 11 s / 25 | 0,16 / 0,16 | 7 m | `dr_sturmboee` | Kegel 0,9× + Rückstoß, 6 s Windzone (`wind`) |
+| `dr_zorn_des_waldes` | Zorn des Waldes | Ultimate (Natur) | 100 Ult | 0,45 / 0,25 | selbst | `dr_zorn_des_waldes` | 9 m: 2,2× + 2 s Verwurzelung, 10 s Urwald mit Dornenspeeren |
+| `dr_naturgeist` | Naturgeist | Skill (Bestien) | 24 s / 40 | 0,22 / 0,14 | – | `dr_naturgeist` | Geist 25 s, schießt und heilt alle 4 s um 0,35× |
+| `dr_jagdbefehl` | Jagdbefehl | Skill (Bestien) | 10 s / 20 | 0,12 / 0,12 | 12 m | `dr_jagdbefehl` | Biss 1,4× + Markierung, Bestien springen an (0,8×) und rasen 6 s |
+| `dr_wilde_jagd` | Wilde Jagd | Ultimate (Bestien) | 100 Ult | 0,40 / 0,20 | selbst | `dr_wilde_jagd` | Heulen 1,2× + Furcht, 14 s: +2 Wölfe, +1 Bär, +2 Raben, Rudel gestärkt |
+| `dr_lebensbluete` | Lebensblüte | Skill (Heilung) | 9 s / 25 | 0,14 / 0,12 | 12 m | `dr_lebensbluete` | HoT 0,12×/s für 6 s, dann Erblühen 0,9× in 4 m |
+| `dr_rindenhaut` | Rindenhaut | Skill (Heilung) | 15 s / 30 | 0,14 / 0,12 | 12 m | `dr_rindenhaut` | Schild 1,0× + 10 % max. LP für 6 s, Dornen; Hälfte für die Druidin |
+| `dr_weltenbaum` | Segen des Weltenbaums | Ultimate (Heilung) | 100 Ult | 0,40 / 0,20 | selbst | `dr_weltenbaum` | 7 m: 30 % LP + Reinigung, 8 s lang 4 % LP/s, Schutz, doppeltes Wiederbeleben |
 
 Start-Fähigkeiten haben `unlockLevel: 1`. Spezialisierungs-Fähigkeiten und Ultimates werden ausschließlich durch die
-`active`-/`ultimate`-Knoten ihres Baums freigeschaltet (Level 5 / 12 / 20).
+`active`-/`ultimate`-Knoten ihres Baums freigeschaltet (Level 4 / 8 / 12).
 
 Projektile: `dr_samenschuss`, `dr_dorn`, `dr_geistfunke`, `dr_rabenfeder`, `dr_ranken_dorn`.
 Zonen: `dr_heilkreis_zone`, `dr_heilkreis_wanderhain`, `dr_heilkreis_dornenring`, `dr_dornenfeld`, `dr_dornenwall`,
-`dr_giftsporen`, `dr_sturmboee_zone`, `dr_urwald`, `dr_weltenbaum_zone`, `dr_bluetenspur`, `dr_dornenspur`.
+`dr_giftsporen`, `dr_sturmboee_zone`, `dr_sturmboee_sog`, `dr_lebensbluete_zone`, `dr_lebensbluete_ewig`, `dr_urwald`, `dr_weltenbaum_zone`, `dr_bluetenspur`, `dr_dornenspur`.
 Beschwörungen: `summon_wolf`, `summon_baer`, `summon_rabe`, `summon_naturgeist`, `summon_dornenranke`.
 Die Zuordnung Fähigkeit → Defs (auch je Flag) steht maschinenlesbar in `engine.ts` (`DRUIDIN_WIRING`).
 
@@ -91,8 +98,8 @@ Wegen der exklusiven Zweige sind in einem Durchgang höchstens 180 der 195 Räng
 
 - **Klassenbaum:** Tier y verlangt 3·y Punkte. Links Dornen/Schaden, Mitte Rudel/Kreislauf, rechts Heilung.
   Exklusiv: `drc_spur` (Blütenspur ↔ Dornenspur am Dash) und `drc_pfad` (Pfad der Dornen ↔ des Rudels ↔ der Blüte).
-- **Spezialisierungsbäume:** Tier y verlangt 2·y Punkte. Je zwei `active`-Knoten (Level 5, 12), ein `ultimate`-Knoten
-  (Level 20), zwei exklusive Zweig-Paare (Tier 3 und 6), ein `synergy`- und ein `coop`-Knoten, auf Tier 9 ein
+- **Spezialisierungsbäume:** Tier y verlangt 2·y Punkte. Je zwei `active`-Knoten (Level 4, 8), ein `ultimate`-Knoten
+  (Level 12; Punktgrenzen 7 bzw. 11, damit die Stufen auch erreichbar sind), zwei exklusive Zweig-Paare (Tier 3 und 6), ein `synergy`- und ein `coop`-Knoten, auf Tier 9 ein
   Keystone (Level 30, mit Malus) und eine 5-Rang-Meisterschaft.
 - **Modifikationsbaum:** je Start-Fähigkeit eine 3-Rang-Ausbaurichtung (Tier 0) und drei sich ausschließende
   Verhaltensvarianten (Tier 1, ab Level 8):
@@ -119,7 +126,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 - **Warum es sich anders spielt:** Die Druidin legt Schichten aus Zonen übereinander (Giftsporen, Sturmböe-Sog mit
   Pollen, Dornenring, Urwald) und hält Gegner mit Wurzelgefängnis darin fest. Jede Verlangsamung/Verwurzelung blutet
   („Dornen im Fleisch"), Flächentreffer bluten zusätzlich („Dornenherz"), tote verwurzelte Gegner verwurzeln ihre
-  Nachbarn. Der Keystone macht Zonen 40 % länger, 20 % größer und 20 % schneller, halbiert aber den
+  Nachbarn. Der Keystone macht Zonen 30 % länger, 20 % größer und 15 % schneller, halbiert aber den
   Grundangriffsschaden: Grundangriffe sind nur noch Essenz-Generator und Gift-Auftrag. Stehen in eigenen Zonen
   (Fotosynthese) finanziert die hohe Zauberfrequenz.
 
@@ -147,7 +154,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 - **Heilung:** Doppelblüte, **Ewige Blüte**, Eisenrinde 3, **Lebensspenderin** (kritische Heilungen), Seelenpflege,
   Letzter Frühling, Ewiger Frühling 2, Keystone **Hüterin des Lebens**, Meisterschaft 5.
 - **Mods:** Heilkreis → **Blütenregen** (Tiefe Wurzeln 3), Bestienruf → **Höhlenbär** (Tank), Dornenwuchs → **Dornenwall**.
-- **Warum es sich anders spielt:** Die Druidin verursacht 41 % weniger Schaden und gibt ihn stattdessen dem Partner:
+- **Warum es sich anders spielt:** Die Druidin verursacht 31 % weniger Schaden und gibt ihn stattdessen dem Partner:
   jede Heilung verleiht Macht (Keystone), Überheilung wird Schild, die Ewige Blüte läuft dauerhaft, solange weiter
   geheilt wird (Samenschuss-Treffer heilen und setzen sie zurück). Blütenregen ist eine Notfall-Sofortheilung statt
   einer Zone, Bär und Dornenwall halten Gegner vom Duo fern. Der Kreislauf bleibt trotzdem wichtig: ohne
@@ -157,7 +164,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 
 ## 5. Engine-Anforderungen
 
-**Alles in diesem Abschnitt muss implementiert werden; was hier nicht steht, existiert nicht.** Die Listen sind in
+**Spezifikation der Klasse; umgesetzt, wo § 5.6 nichts anderes sagt (§ 5.6 geht vor).** Die Listen sind in
 `engine.ts` gespiegelt (`DRUIDIN_ABILITY_SCRIPTS`, `DRUIDIN_WIRING`, `DRUIDIN_BUNDLE_FLAGS`, `DRUIDIN_EFFECT_SCRIPTS`,
 `DRUIDIN_BUFF_IDS`); der Selbsttest stellt sicher, dass Daten und Manifest übereinstimmen.
 
@@ -180,7 +187,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 
 ### 5.1 (a) Fähigkeits-Skripte
 
-**Unverändert genutzte Primitive (3)**
+**Dünne Hüllen um Primitive (3)** — eigene Skript-ids `dr_basic_naturstab`, `dr_basic_dornenzepter`, `dr_dash`
 
 | Skript | Fähigkeit | Erwartetes Verhalten |
 |---|---|---|
@@ -312,7 +319,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 Außerdem nutzt der Keystone `drn_herrin_des_dickichts` die Tag-Form `tag:zone` auf `tickInterval` (alle Fähigkeiten
 mit Tag `zone` haben diesen Param: Heilkreis, Dornenwuchs, Sturmböe, Zorn des Waldes, Weltenbaum).
 
-### 5.3 (c) ModBundle-Flags (5), Effekt-Skripte (3) und Trigger-Annahmen
+### 5.3 (c) ModBundle-Flags (4), Effekt-Skripte (4) und Trigger-Annahmen
 
 **`ModBundle.flags`**
 
@@ -320,7 +327,6 @@ mit Tag `zone` haben diesen Param: Heilkreis, Dornenwuchs, Sturmböe, Zorn des W
 |---|---|---|
 | `dr_overheal_shield` | `drc_pfad_der_bluete` | Übersteigt eine Heilung der Druidin die fehlenden LP des Ziels, werden 30 % des Überschusses zu einem Schild auf dem Ziel. Der Schild aus dieser Quelle ist auf 15 % der maximalen LP des Ziels begrenzt, hält 6 s und wird bei jeder weiteren Überheilung aufgefrischt. |
 | `dr_alpha` | `drb_alpha` | Nahkampfangriffe der `beast`-Beschwörungen der Druidin treffen alle Gegner im Umkreis von 1,5 m um das Primärziel mit vollem Schaden. Bestien-Modelle ×1,2. |
-| `dr_minion_ghost` | `drb_geisterbund` | Stirbt eine `beast`-Beschwörung durch Schaden (nicht durch Ablauf/Ersetzen), erscheint an ihrer Stelle 6 s lang eine Geisterkopie: unverwundbar, nicht anvisierbar, 50 % Schaden, zählt nicht gegen Obergrenzen, erzeugt selbst keinen Geist und beim Verschwinden kein `onMinionDeath`. Das `onMinionDeath` des Originals feuert normal. |
 | `dr_pack_shares_damage` | `drb_eins_mit_dem_rudel` | 20 % des Schadens, den die Druidin nach Abzügen erleidet, werden gleichmäßig auf ihre lebenden `beast`-Beschwörungen in 15 m verteilt (als nicht reduzierbarer Schaden) und ihr selbst erspart. Ohne Bestien keine Umleitung. |
 | `dr_heal_crit` | `drh_lebensspenderin` | Heilungen der Druidin (direkt und Zonenticks) können mit ihrer `critChance` kritisch wirken: ×1,5 (kein `critDamage`). Löst kein `onCrit` aus. |
 
@@ -330,13 +336,14 @@ mit Tag `zone` haben diesen Param: Heilkreis, Dornenwuchs, Sturmböe, Zorn des W
 |---|---|---|---|
 | `dr_einklang` | Klassenpassiv (`onInterval` 1 s) | `buffA`, `buffB`, `stacks`, `resource` | Hat der Besitzer von beiden Buffs mindestens `stacks` Stapel, ist er bis zur nächsten Auswertung **im Einklang**: +`resource` Essenz. HUD-Hinweis (Icon `spiral:nature`), VFX `aura_nature` am Charakter. |
 | `dr_einklang_bonus` | `drc_tiefer_einklang` (`onInterval` 1 s) | `cdr`, `moveSpeed`, `duration` | Ist der Besitzer im Einklang (gleiche Bedingung wie oben), wird der Buff `dr_einklang_bonus` (`cdr` add, `moveSpeed` add) für `duration` Sekunden gesetzt/aufgefrischt. |
+| `dr_geisterbund` | `drb_geisterbund` (`onMinionDeath`, Tag `beast`) | `duration`, `damage` | An der Stelle der toten Bestie kämpft 6 s lang eine Geisterkopie: unverwundbar, nicht anvisierbar, 50 % Schaden, ohne Obergrenze, ohne eigenes `onMinionDeath`. |
 | `dr_fotosynthese` | `drc_fotosynthese` (`onInterval` 1 s) | `resource` | Steht der Besitzer innerhalb mindestens einer Zone, die ihm gehört, erhält er +`resource` Essenz. |
 
 Buff-ids aus `op: 'buff'` (für HUD-Icons): `dr_lebenstau`, `dr_dornensaft`, `dr_einklang_bonus`, `drc_rudelruf`,
 `drc_ueberfluss`, `drn_garten`, `drb_schwarm`, `drb_meutenrausch`, `drh_letzter_fruehling`, `drp_langer_atem`
 (+ intern `dr_schutzhain` aus dem Heilkreis-Skript).
 
-**Annahmen über Trigger-Semantik, auf die sich die Daten verlassen (15)**
+**Ursprüngliche Annahmen über Trigger-Semantik (15)** — verbindlich ist SIM_GUIDE § 14, Unterschiede: § 5.6
 
 1. `perRank`: `stats`- und `abilityMods`-Werte × Rang. (Trigger/Flags stehen nie in `perRank`.)
 2. `onHeal`: jede von der Druidin verursachte Heilung (Fähigkeiten, Zonenticks, Projektil-`onHit`, Naturgeist);
@@ -382,36 +389,91 @@ ignorieren `minionCount`. Stirbt die Druidin (kampfunfähig), bleiben Beschwöru
 | `summon_naturgeist` | Naturgeist | `healer` | 30 % LP, 0,25× pro Funke (1,4 s), Tempo 6,5, 25 s, max. 1 | Folgt seinem Spieler in 3 m, schießt zielsuchende `dr_geistfunke` auf Gegner in 9 m, heilt periodisch (Params von `dr_naturgeist`). Bei Tod **und** Ablauf: heilt beide Spieler um 5 % max. LP (`onDeath`). Für Beschwörungen aus fremden Quellen (Items) gelten die Standardwerte von `dr_naturgeist`. |
 | `summon_dornenranke` | Dornenranke | `turret` | 35 % LP, 0,32× pro Dorn (1,1 s), ortsfest, 12 s, max. 3 | Schießt `dr_ranken_dorn` auf den nächsten Gegner in 7 m, Treffer verursacht `poison`. Kann angegriffen werden, blockiert keine Bewegung. |
 
-### 5.5 (e) Offene Balance-Fragen
+### 5.5 Umsetzungsstand
 
-1. **Platzhalter-Formatierung:** Fähigkeits-`desc` zeigt Koeffizienten als „{coeff}× Waffenschaden". Anteile wie
-   `healPct` oder `burstHealPct` stehen bewusst als feste Prozentzahl im Text, weil unklar ist, ob die UI Brüche als
-   Prozent formatiert. Falls ja, sollten diese Texte auf Platzhalter umgestellt werden.
-2. **Heilung an Waffenschaden gekoppelt:** Heilung skaliert mit `weaponDamage`, aber nicht mit `power`. Ob Heilwerte
-   (0,2×/s Heilkreis, 0,9× Erblühen) gegen den Gegnerschaden der späteren Gebiete tragen, ist ungetestet; die
-   `pctMaxHp`-Anteile sind als Untergrenze gedacht.
-3. **Rudelgröße:** Mit Wolfsrudel + Pfad des Rudels + Schwarmjagd + Eins mit dem Rudel sind 8 Wölfe gleichzeitig
-   möglich (plus Jagd-Einheiten). Performance (Entity-Budget, Pathfinding) und Schaden (8 × 0,4×·0,7/s vor Boni)
-   müssen geprüft werden; ggf. harte Obergrenze von 6.
-4. **Wolf-Blutung:** `summon_wolf` verursacht mit jedem Biss `bleed`. Je nach `StatusDef` (Stapelgrenze, Tick) kann das
-   zu stark sein — Alternative: Blutung nur beim Ansprung.
-5. **Minion-Kills als `onKill`:** Meutenrausch und Saatkapseln setzen voraus, dass Kills der Beschwörungen zählen.
-   Falls die Sim das nicht will, brauchen beide Knoten einen anderen Auslöser.
-6. **Blütenregen:** 60 % von 8 Pulsen sofort + ≈ 4 Pulse Restzone bei −3 s Abklingzeit ist in Summe knapp so viel
-   Heilung wie der Standardkreis (9 Pulse), aber früher. Der Preis ist die kurze Zonendauer (weniger
-   `heal_circle`-Fenster, Fotosynthese, Schützender Hain) — ob das reicht, muss das Spiel zeigen.
-7. **Hüterin des Lebens + Pfad der Blüte:** zusammen −41 % eigener Schaden bei +36 % Heilung und dauerhaftem `might`
-   auf dem Partner. Solo ist dieser Build bewusst schwach; ob er solo überhaupt spielbar bleibt, ist offen.
-8. **Dornenwall** blockiert Gegnerbewegung — Risiko für Pathfinding-Hänger und Boss-Trivialisierung in engen Räumen
-   (deshalb Bosse/`brute` ausgenommen). Falls Blockaden in der Sim nicht vorgesehen sind: starker `slow` + Rückstoß
-   beim Betreten als Ersatz.
-9. **Kreislauf-ICD:** 1 s interne Abklingzeit je Stapelquelle → Einklang frühestens nach ≈ 5 s Kampf und nur bei
-   regelmäßigem Wechsel aus Heilung und Treffern. Mit Naturstab (Treffer heilt) ist er fast geschenkt; evtl. sollte
-   die Samenschuss-Heilung keinen Dornensaft geben.
-10. **Ultimate-Aufladung:** Ultimates haben `cooldown: 0` und `ultCost: 100`; Nachhall der Wildnis (alle
-    Abklingzeiten −30 %, Essenz voll) geht davon aus, dass Ultimates selten sind (≈ 1 pro 60–90 s).
-11. **Zonen-Stapelung:** Herrin des Dickichts (+40 % Dauer, 20 % schnellere Ticks) mit Nährboden (+15 %) und
-    Wucherung (2 Aufladungen) erlaubt 3–4 gleichzeitige Dornenfelder. Tick-Schaden gleicher Zonen sollte pro Gegner
-    nicht mehrfach gelten (nur das stärkste Feld gleicher ZoneDef) — sonst skaliert der Build quadratisch.
-12. **Levelgrenzen:** `requiredLevel` 5 / 12 / 20 für Fähigkeiten und Ultimate, 30 für Keystones, 8 für Mod-Varianten
-    sind Startwerte ohne Abgleich mit den anderen Klassen.
+Alle 16 Fähigkeiten, 13 AbilityMod-Flags, 19 Param-Hooks, 4 Bundle-Flags und 4 Effekt-Skripte sind umgesetzt; der
+generische Wächter `tests/unit/sim/talent-effects.test.ts` ist für alle 111 Knoten grün.
+
+| Anforderung | Umsetzung |
+|---|---|
+| 5.1 Grundangriffe, Dash (+ Spur-Hook) | `basics.ts` |
+| 5.1 Nr. 2, 3, 5, 6, 7 (Heilkreis, Dornenwuchs, Wurzelgefängnis, Sturmböe, Zorn des Waldes) samt Flags | `natur.ts` |
+| 5.1 Nr. 4, 8, 9, 10 (Bestienruf, Naturgeist, Jagdbefehl, Wilde Jagd) samt Flags | `bestien.ts` |
+| 5.1 Nr. 11, 12, 13 (Lebensblüte, Rindenhaut, Weltenbaum) samt Flag | `heilung.ts` |
+| 5.3 Flags `dr_overheal_shield`, `dr_heal_crit`, `dr_pack_shares_damage`; Skripte `dr_einklang`, `dr_einklang_bonus`, `dr_fotosynthese`, `dr_geisterbund` | `passive.ts` |
+| 5.3 Flag `dr_alpha`, 5.4 Wolf, Bär, Rabe, Naturgeist (Ansprung, Fokus, Raserei, Obergrenzen) | `beasts.ts` |
+| 5.4 Dornenranke | generische Turm-KI; Erscheinen und Obergrenze in `natur.ts` |
+
+### 5.6 Abweichungen von der Spezifikation
+
+1. **Heilkreis:** ein neuer Kreis ersetzt den alten (statt „pro Tick heilt nur der stärkste"). Kreise aus Triggern
+   (Seelengarten, Letzter Frühling) sind davon ausgenommen und können zusätzlich heilen.
+2. **Zonenticks** sind nach Regel T9 Opt-in-Treffer; Heilticks lösen `onHeal` höchstens 1×/s je Ziel aus (T7).
+3. **Naturgeist-Heilungen** lösen kein `onHeal` aus (T7) — kein Dornensaft, keine Macht durch „Hüterin des Lebens".
+4. **Geisterbund** ist kein Flag mehr, sondern Trigger `onMinionDeath` + Skript `dr_geisterbund`. Ruf der Gefallenen,
+   Opferbund und Geisterbund gelten nur für Beschwörungen mit Tag `beast`.
+5. **„Eigener Schaden"** (Pfad des Rudels, Pfad der Blüte, Eins mit dem Rudel, Hüterin des Lebens) senkt `dmgBasic`,
+   `dmgSkill`, `dmgUltimate` und `dmgDot` statt `power`: `power` erben die Bestien. Trigger-Schaden ist nicht betroffen.
+6. **Bestien** kritten mit den Werten der Druidin (Engine-Regel) und spüren ihre laufenden Buffs. **Wölfe** verursachen
+   Blutung nur beim Ansprung, nicht mit jedem Biss.
+7. **Trigger-Beschwörungen** (Seelenjagd, Treuer Wächter) haben nach E8 einen eigenen Vorrat in Höhe von
+   `SummonDef.cap`; die Zusatz-Einheiten der Wilden Jagd haben keine Obergrenze und springen beim Erscheinen (0,6×) an.
+8. **Bär:** Bosse lassen sich wie von jedem Diener mit Spott-Gewicht anziehen. **Raben** sind schwer anvisierbar statt
+   ganz ungültig.
+9. **Dash-Spur** ist eine einzige Rechteck-Zone über den Weg (statt überlappender Kreise, die mehrfach wirkten).
+10. **Sturmböe** zielt automatisch auf Gegner (`enemy` statt `dir`); der Sog wirkt gleichmäßig (2,2 m/s) statt je Tick.
+11. **Rindenhaut:** Dornen als Buff `dr_rindenhaut` über den Stat `thorns` — physischer Schaden, je Nahkampftreffer, ohne
+    0,5-s-Sperre; der Engine-Status `thorns` (0,6×) wird nicht zusätzlich gesetzt.
+12. **Lebensblüte** ist technisch eine Zone am Träger; wird er kampfunfähig, verwelkt sie ohne Erblühen.
+13. **Dornenwall** lässt auch Siegelwächter und fliegende Gegner durch.
+14. **Nachhall der Wildnis** verkürzt nur die drei Skill-Slots (E1). Einklang und Fotosynthese wirken nur im Kampf (T19).
+15. **Dornenspeere** laden das Ultimate nicht auf (`HF.NoCharge`), sonst finanziert der Urwald den nächsten.
+
+**Ergänzungen im Sim-Kern** (alle additiv): `combat/hooks.ts` Heil- und Schadenshooks · `summons.ts`
+`registerSummonBrain` · `HF.NoCharge` · `ShieldInst.key` · `Actor.deathStatusMask`: `onKill` / `onEliteKill` mit
+`cond.targetStatus` prüft jetzt die Status zum Todeszeitpunkt. Vorher traf diese Bedingung nie zu — auch nicht bei
+Segen, Artefakten und Unikaten, die sie benutzen.
+
+---
+
+## 6. Messwerte
+
+Skriptkampf in der Trainingshalle, Bot ohne Ausweichlogik für Angriffe, ein Spieler, Schwierigkeit „Wanderer",
+Gegner auf Spielerstufe. Waffe nach BALANCE § 3.2, übrige Ausrüstung linear bis Stufe 60: +30 % Schaden, +8 % Krit,
++30 % Krit-Schaden, +60 % LP, +120 Rüstung, +20 % Resistenzen. Stufe 20 = die ersten 20 Punkte des Builds (Fähigkeiten
+zuerst), Stufe 60 = alle 70. Elite = `core_husk` Elite, Siegelwächter 3000 LP, Boss 8000 LP (Basiswerte).
+
+**Ohne Talente und Ausrüstung** (Puppe, 40 s, Start-Fähigkeiten, ohne Ultimate; SPS auf Stufe 1 / 20 / 60; Referenz
+Vernichter 45 / 212 / 564, Arkanistin 54 / 258 / 687): Naturstab 66 / 313 / 834 · Sichel 77 / 368 / 979 ·
+Dornenzepter 45 / 214 / 570 (auf Abstand; aus der Nähe treffen mehr Dornen).
+
+| Build | Stufe | LP | SPS Puppe | trash | 5er-Gruppe | Elite | Wächter | Boss | min. LP Boss |
+|---|---|---|---|---|---|---|---|---|---|
+| *Ziel (BALANCE § 1)* | | | | *1–3 s* | | *12–20 s* | *60–90 s* | *150–240 s* | |
+| Dornendickicht | 20 | 606 | 343 | 1,7–2,2 s | 2 s | 11 s | 43 s | 96 s | 92 % |
+| | 60 | 2077 | ≈ 1850 | 1,5 s | 1,5 s | 13 s | 50 s | 121 s | 94 % |
+| Rudelmutter | 20 | 606 | 426 | 1–2 s | 5–6 s | 12 s | 55 s | 135 s | < 1 %, 3 Tränke |
+| | 60 | 2125 | 2066 | 2,1–2,5 s | 9–10 s | 17 s | 74 s | 174 s | 84 % |
+| Lebensquell | 20 | 606 | 222 | 2,6–3 s | 10 s | 18 s | 84 s | 220 s | 91 % |
+| | 60 | 2029 | 606 | 5–5,4 s | 22 s | 39 s | 185 s | 500 s | 100 % |
+| Lebensquell solo (Dornenwuchs statt Rindenhaut) | 20 | 606 | 266 | 1,6–2 s | 5–6 s | 16 s | 72 s | 189 s | 91 % |
+| | 60 | 2029 | 1022 | 4,9 s | 10 s | 29 s | 145 s | 363 s | 100 % |
+
+- **Essenz:** eine bereite Fähigkeit ist in 0–7 % der Zeit unbezahlbar.
+- **Ultimate:** alle 40–60 s; auf Stufe 60 im Bosskampf Dornendickicht ≈ 24 s und Lebensquell ≈ 35 s (Ziel 45–60 s).
+
+**Korrekturen aus der Messung:** LP 560 → 175 und eigene Angriffskraft (die Entwurfswerte lagen auf einer anderen
+Skala als die fertigen Klassen) · Essenz je Treffer 4 → 2, Essenzernte 1 → 0,4 je Rang · Sichel 0,5 / 0,95 →
+0,38 / 0,75 · Zepter 0,45 → 0,3 je Dorn · Dornenfeld 0,18 → 0,14 · Windzone 0,2 → 0,16 · Dornenspeer 0,9 → 0,75 · Wilder
+Wuchs höchstens 1×/s · Herrin des Dickichts 40 / 20 % → 30 / 15 % · Hüterin des Lebens −35 % → −25 %.
+
+**Offen**
+
+1. **Dornendickicht** tötet Bosse etwa 1,2–1,6-mal so schnell wie das untere Ziel: Gift (10) und Blutung (5) liegen
+   dauerhaft voll an. Weitere Kürzung am ehesten an Pollensturm oder Dornen im Fleisch.
+2. **Lebensquell** mit reiner Heilbelegung braucht solo auf Stufe 60 gut doppelt so lange wie das obere Ziel. Gewollt
+   (Duo-Build); allein ist die Belegung mit Dornenwuchs vorgesehen.
+3. **Rudelmutter** auf Stufe 20 überlebt den Boss im Nahkampf nur mit allen Tränken — der Bot weicht nicht aus.
+4. **Überlappende Dornenfelder** schaden mehrfach (kein „nur das stärkste Feld"). Bei zwei Aufladungen unauffällig.
+5. **Rudelgröße:** bis 8 Wölfe plus Jagd-Einheiten; im Dauertest unter 60 Akteure, auf dem Zielgerät nicht gemessen.
+6. Zu zweit wurde nur die Heilleistung geprüft (Partner von 15 % auf über 80 % LP in 12 s), nicht die Kampfdauer.

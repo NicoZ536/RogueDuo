@@ -33,8 +33,8 @@ export const PALADIN_CLASS: ClassDef = {
     color: '#ffd97a',
     max: 100,
     regen: 0,
-    startPct: 0.3,
-    onBasicHit: 4,
+    startPct: 0.4,
+    onBasicHit: 3,
     decay: 1.5,
   },
   baseStats: {
@@ -107,7 +107,7 @@ export const PALADIN_CLASS: ClassDef = {
     name: 'Inbrunst',
     desc:
       'Jeder erlittene Treffer gewährt 5 Glaube – auch wenn ein Schild ihn abfängt. Solange dein Glaube bei mindestens 50 % liegt, bist du inbrünstig: ' +
-      'Grundangriffe verursachen zusätzlich 25 % Waffenschaden als Heiligschaden und heilen einmal pro Sekunde den ' +
+      'Grundangriffe verursachen zusätzlich 15 % Waffenschaden als Heiligschaden und heilen einmal pro Sekunde den ' +
       'am schwersten verwundeten Verbündeten um 1 % seiner maximalen LP.',
     bundle: {
       triggers: [
@@ -117,7 +117,7 @@ export const PALADIN_CLASS: ClassDef = {
         trig(
           'pa_passive_fervor_smite',
           'onBasicHit',
-          [{ op: 'damage', coeff: 0.25, dtype: 'holy', target: 'target', tags: ['holy', 'fervor'], canCrit: false, vfx: 'hit_holy_small' }],
+          [{ op: 'damage', coeff: 0.15, dtype: 'holy', target: 'target', tags: ['holy', 'fervor'], canCrit: false, vfx: 'hit_holy_small' }],
           { cond: { resourceAbove: 0.5 } },
         ),
         trig('pa_passive_fervor_heal', 'onBasicHit', [{ op: 'heal', pctMaxHp: 0.01, target: 'lowestAlly', vfx: 'heal_holy_small' }], {

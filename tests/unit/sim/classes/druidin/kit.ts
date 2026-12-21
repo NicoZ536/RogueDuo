@@ -128,12 +128,16 @@ const KIT: Record<string, { skills: [string, string, string]; ult: string }> = {
   dr_build_rudelmutter: { skills: ['dr_bestienruf', 'dr_naturgeist', 'dr_jagdbefehl'], ult: 'dr_wilde_jagd' },
   dr_build_lebensquell: { skills: ['dr_heilkreis', 'dr_lebensbluete', 'dr_rindenhaut'], ult: 'dr_weltenbaum' },
 };
+/** Lebensquell on its own swaps the bark for its thorn wall (documented solo variant). */
+export const soloVariant = (b: DrBuild): DrBuild => ({ ...b, name: `${b.name} (solo)`, skills: ['dr_heilkreis', 'dr_lebensbluete', 'dr_dornenwuchs'] });
 export const BUILDS: DrBuild[] = DRUIDIN_EXAMPLE_BUILDS.map((b) => ({ ...b, ...(KIT[b.id] as (typeof KIT)[string]) }));
 
 /**
  * The part of a 70-point build a level-`level` character owns (1 point per level), bought in the order
- * spec tree → class tree → mods → passives under the rules of the game (gates, prerequisites, levels).
+ * spec tree → class tree → mods → passives under the rules of the game (gates, prerequisites, levels); abilities
+ * are learned as soon as they open.
  */
+const unlocks = (n: TalentNode): number => (n.kind === 'active' || n.kind === 'ultimate' ? 1 : 0);
 export function ranksAtLevel(b: DrBuild, level: number): Record<string, number> {
   if (level >= 60) return { ...b.talents };
   let budget = level;
@@ -141,7 +145,7 @@ export function ranksAtLevel(b: DrBuild, level: number): Record<string, number> 
   for (let progress = true; progress && budget > 0; ) {
     progress = false;
     outer: for (const id of [b.spec, 'druidin_class', 'druidin_mods', 'druidin_passives']) {
-      const nodes: TalentNode[] = [...DB.talentTrees.get(id).nodes].sort((x, y) => x.pos.y - y.pos.y);
+      const nodes: TalentNode[] = [...DB.talentTrees.get(id).nodes].sort((x, y) => unlocks(y) - unlocks(x) || x.pos.y - y.pos.y);
       const spent = nodes.reduce((s, n) => s + (out[n.id] ?? 0), 0);
       for (const n of nodes) {
         if ((b.talents[n.id] ?? 0) <= (out[n.id] ?? 0) || (n.requiredLevel ?? 1) > level || spent < (n.requiredPoints ?? 0)) continue;

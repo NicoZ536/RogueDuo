@@ -125,7 +125,9 @@ describe.each(OWN_CLASSES)('class %s', (classId) => {
     expect(count((a) => a.slot === 'ultimate')).toBe(3);
     for (const a of abilities) {
       expect(getAbilityScript(a.script ?? a.id), `script of ${a.id}`).toBeTruthy();
-      expect(a.unlockLevel, a.id).toBeGreaterThanOrEqual(1);
+      // specialisation abilities come only from their talent nodes (GAME_DESIGN §2)
+      if (a.spec) expect(a.unlockLevel, a.id).toBeUndefined();
+      else expect(a.unlockLevel, a.id).toBeGreaterThanOrEqual(1);
       expect(ANIM_IDS).toContain(a.anim);
       expect(iconOk(a.icon), `${a.id} icon`).toBe(true);
       expect(a.name.length).toBeGreaterThan(2);

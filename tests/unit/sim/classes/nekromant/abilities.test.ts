@@ -20,14 +20,14 @@ describe('Grundangriffe', () => {
     const flank = foe(l, 7.9, 7.6); // ~92° off the swing: only inside the 200° arc
     l.pl.resource = 0;
     swing(l, 0.3);
-    expect(lost(front)).toBeCloseTo(80, 0);
+    expect(lost(front)).toBeCloseTo(50, 0);
     expect(lost(flank)).toBe(0);
     const one = l.pl.resource;
     expect(one).toBeGreaterThanOrEqual(3);
     expect(one).toBeLessThan(3.5);
     swing(l, 0.88);
-    expect(lost(front)).toBeCloseTo(80 + 80 + 135, 0);
-    expect(lost(flank)).toBeCloseTo(135, 0);
+    expect(lost(front)).toBeCloseTo(50 + 50 + 90, 0);
+    expect(lost(flank)).toBeCloseTo(90, 0);
     // three swings × 3 + two enemies × 3 (+ regeneration)
     expect(l.pl.resource).toBeGreaterThanOrEqual(15);
     expect(l.pl.resource).toBeLessThan(16.5);
@@ -41,13 +41,13 @@ describe('Grundangriffe', () => {
     l.pl.resource = 0;
     swing(l, 0.78); // three bolts
     stepSec(l.sim, 0.3);
-    expect(lost(e1)).toBeCloseTo(150, 0);
+    expect(lost(e1)).toBeCloseTo(108, 0);
     expect(lost(e2)).toBe(0);
     const before = l.pl.resource;
     swing(l, 0.2);
     stepSec(l.sim, 2.2);
-    expect(lost(e2)).toBeCloseTo(90, 0); // out and back
-    expect(lost(e1)).toBeCloseTo(150 + 90, 0);
+    expect(lost(e2)).toBeCloseTo(70, 0); // out and back
+    expect(lost(e1)).toBeCloseTo(108 + 70, 0);
     // the hits of the light (out / back) pay like basic hits, the return adds 5 once
     expect(l.pl.resource - before).toBeGreaterThanOrEqual(8);
     expect(l.w.projectiles.length).toBe(0);
@@ -61,8 +61,8 @@ describe('Grundangriffe', () => {
     swing(l, 0.2);
     expect(lost(e1)).toBe(0);
     stepSec(l.sim, 0.3);
-    expect(lost(e1)).toBeCloseTo(80, 0);
-    expect(lost(e2)).toBeCloseTo(80, 0);
+    expect(lost(e1)).toBeCloseTo(52, 0);
+    expect(lost(e2)).toBeCloseTo(52, 0);
     let cursed = 0;
     for (let i = 0; i < 60; i++) {
       swing(l, 0.39);
@@ -100,7 +100,7 @@ describe('Dash und Startfähigkeiten', () => {
     // they fight on their own
     const before = lost(e);
     stepSec(l.sim, 3);
-    expect(lost(e)).toBeGreaterThan(before + 4 * 26);
+    expect(lost(e)).toBeGreaterThan(before + 4 * 20);
     expect(l.pl.abilityDmg.get('summon_skelettkrieger')).toBeGreaterThan(0);
   });
 
@@ -110,7 +110,7 @@ describe('Dash und Startfähigkeiten', () => {
     l.pl.resource = 0;
     l.a.hp = l.a.maxHp / 2;
     castRaw(l, Slot.Skill2, 0.17);
-    expect(lost(e)).toBeCloseTo(170, 0);
+    expect(lost(e)).toBeCloseTo(150, 0);
     expect(statusStacks(e, 'soulrot')).toBe(1);
     expect(l.pl.resource).toBeLessThan(1);
     stepSec(l.sim, 0.5);
@@ -138,7 +138,7 @@ describe('Dash und Startfähigkeiten', () => {
     expect(l.pl.slots[Slot.Skill2].cd).toBeGreaterThan(4);
   });
 
-  it('Todesfluch: 8 ticks of 0.3 on everybody in the circle, +12 % from the curse itself', () => {
+  it('Todesfluch: 8 ticks of 0.24 on everybody in the circle, +12 % from the curse itself', () => {
     const l = lab();
     const e = foe(l, 13, 5);
     const near = foe(l, 14.5, 5);
@@ -147,8 +147,8 @@ describe('Dash und Startfähigkeiten', () => {
     expect([hasStatus(e, 'curse'), hasStatus(near, 'curse'), hasStatus(far, 'curse')]).toEqual([true, true, false]);
     expect(lost(e)).toBe(0);
     stepSec(l.sim, 9.5);
-    expect(lost(e)).toBeGreaterThan(8 * 30 * 1.1);
-    expect(lost(e)).toBeLessThan(8 * 30 * 1.13);
+    expect(lost(e)).toBeGreaterThan(8 * 24 * 1.1);
+    expect(lost(e)).toBeLessThan(8 * 24 * 1.13);
     expect(l.w.delayed.length).toBe(0);
   });
 
@@ -209,7 +209,7 @@ describe('Klassenfähigkeiten', () => {
     expect(minions(l).every((m) => Math.abs(m.stats[S.power] - 0.2) < 1e-6)).toBe(true);
     const before = lost(e);
     castRaw(l, Slot.Skill3, 0.2);
-    expect(lost(e) - before).toBeCloseTo(204, 0);
+    expect(lost(e) - before).toBeCloseTo(180, 0);
     stepSec(l.sim, 6);
     expect(l.a.stats[S.power]).toBeCloseTo(0, 5);
     expect(minions(l).every((m) => Math.abs(m.stats[S.power]) < 1e-6)).toBe(true);
@@ -266,6 +266,7 @@ describe('Skelette', () => {
     expect(golem).toHaveLength(1);
     expect(golem[0]!.taunt).toBeGreaterThan(0);
     expect(l.pl.ultCharge).toBeLessThan(20);
+    stepSec(l.sim, 0.3);
     pacify(l);
     const before = lost(e);
     cast(l, Slot.Ultimate, 0.45);
@@ -308,10 +309,12 @@ describe('Seelen', () => {
     const l = lab(o);
     const es = [foe(l, 14, 3), foe(l, 15, 5), foe(l, 14, 7), foe(l, 16, 4), foe(l, 16, 7)];
     cast(l, Slot.Skill2, 1.6);
-    expect(es.map((e) => hasStatus(e, 'soulrot'))).toEqual([true, true, true, true, true]);
-    const direct = es.map((e) => hitsOn(drain(l.sim), e).filter((h) => !h.dot).length);
-    void direct;
-    for (const e of es) expect(lost(e)).toBeGreaterThanOrEqual(60);
+    const ev = drain(l.sim);
+    const direct = es.map((e) => hitsOn(ev, e).filter((h) => !h.dot).length);
+    expect(direct.reduce((x, y) => x + y, 0)).toBe(5);
+    // a body in the way may catch a soul meant for somebody behind it
+    expect(direct.filter((n) => n > 0).length).toBeGreaterThanOrEqual(4);
+    expect(es.filter((e) => hasStatus(e, 'soulrot')).length).toBe(direct.filter((n) => n > 0).length);
   });
 
   it('Geisterarmee: nova, fear, six untouchable spirits for 12 s', () => {
@@ -347,7 +350,7 @@ describe('Flüche', () => {
     const single = hitsOn(drain(l.sim), e).filter((h) => h.dtype === 'shadow');
     expect(single).toHaveLength(4);
     expect(single.every((h) => h.dot === true && !h.crit)).toBe(true);
-    expect(single[0]!.amount).toBeCloseTo(22, 0);
+    expect(single[0]!.amount).toBeCloseTo(18, 0);
     expect(statusStacks(e, 'soulrot')).toBe(3);
     cast(l, Slot.Skill1, 0.6);
     expect(l.w.zones.length).toBe(2);
@@ -391,7 +394,7 @@ describe('Flüche', () => {
     const l2 = lab(o);
     const e = foe(l2, 11, 5, 1000);
     e.maxHp = 1000;
-    cast(l2, Slot.Skill3, 0.3);
+    cast(l2, Slot.Skill3, 0.4);
     applyStatusId(l2.w, e, 'soulrot', 1, 5, l2.a);
     e.hp = e.maxHp = 1e6;
     e.base.add[S.maxHp] = 1e6;
@@ -399,8 +402,8 @@ describe('Flüche', () => {
     castRaw(l2, Slot.Ultimate, 0.5);
     expect(curseOn(l2.w, 0, e.id)).toBeNull();
     expect([hasStatus(e, 'soulrot'), hasStatus(e, 'curse')]).toEqual([false, true]);
-    // 4 × (1 + 2 × 0.2) × 1.12 curse + at least the 8 × 0.3 of the curse
-    expect(lost(e)).toBeGreaterThan((560 + 240) * 1.12);
+    // 4 × (1 + 2 × 0.2) × 1.12 curse + at least the 8 × 0.24 of the curse
+    expect(lost(e)).toBeGreaterThan((560 + 192) * 1.12);
   });
 
   it('Schwarze Ernte never executes bosses and wardens', () => {

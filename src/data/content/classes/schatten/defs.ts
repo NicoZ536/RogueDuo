@@ -232,7 +232,7 @@ export const SCHATTEN_SUMMONS: SummonDef[] = [
     onDeath: [
       {
         op: 'damage',
-        coeff: 1.4,
+        coeff: 1.8,
         dtype: 'shadow',
         target: 'aoeSelf',
         radius: 3,
@@ -248,7 +248,7 @@ export const SCHATTEN_SUMMONS: SummonDef[] = [
     model: 'summon_doppelgaenger',
     radius: 0.45,
     hpPct: 0.4,
-    damageCoeff: 0.45,
+    damageCoeff: 0.55,
     speed: 7,
     duration: 10,
     cap: 3,
@@ -259,7 +259,7 @@ export const SCHATTEN_SUMMONS: SummonDef[] = [
     onDeath: [
       {
         op: 'damage',
-        coeff: 1.5,
+        coeff: 2,
         dtype: 'shadow',
         target: 'aoeSelf',
         radius: 3,

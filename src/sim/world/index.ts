@@ -1,6 +1,7 @@
 /** World generation entry: importing this module registers the hazard script library, generators and arenas. */
 import './hazards';
 import './hazard_scripts';
+import './hazard_tiles';
 import './gen_generic';
 import './gen_fluesterwald';
 import './arenas';

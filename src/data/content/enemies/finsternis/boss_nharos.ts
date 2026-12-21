@@ -52,6 +52,7 @@ export const BOSS_NHAROS: BossDef = {
       attacks: ['leerenatem', 'chorwelle', 'seelensog', 'tausend_haende', 'aus_der_reihe', 'finsternispuls', 'vielstimmig'],
       mechanics: ['arena_hazard_cycle', 'fi_draengen'],
       onEnter: {
+        cutscene: 'cs_boss_nharos_phase2',
         announce: 'Wir sind es.',
         effects: [
           { op: 'knockback', force: 10, target: 'aoeSelf', radius: 12 },
@@ -84,6 +85,7 @@ export const BOSS_NHAROS: BossDef = {
       ],
       mechanics: ['fi_kettenanker', 'fi_draengen'],
       onEnter: {
+        cutscene: 'cs_boss_nharos_phase3',
         announce: 'Sechs halten uns. Hört sie.',
         effects: [{ op: 'vfx', fx: 'fi_chains_taut', at: 'self' }],
         script: 'fi_nharos_chains_taut',
@@ -100,6 +102,7 @@ export const BOSS_NHAROS: BossDef = {
       attacks: ['zwillingshieb', 'seelensog', 'bandriss', 'vertauschung', 'ueberfuellung', 'falsches_echo', 'bandknoten', 'nachhall_der_vierzehn', 'finsternispuls'],
       mechanics: ['soul_tether', 'fi_geliehener_funke', 'fi_draengen'],
       onEnter: {
+        cutscene: 'cs_boss_nharos_phase4',
         announce: 'Ihr haltet einander. Wir zeigen euch, was Halten ist.',
         effects: [
           { op: 'cleanse', target: 'allies' },

@@ -272,7 +272,7 @@ function urwaldTick(w: World, z: Zone): void {
     d.radius = z.n2;
     d.amount = z.n0;
     d.dtype = ab.dtype;
-    d.hf = ab.hf | HF.Aoe;
+    d.hf = ab.hf | HF.Aoe | HF.NoCharge; // the forest must not pay for the next forest
     d.abilityId = ZW;
     d.tags = ab.tags;
     d.vfx = 'pillar_nature_thorns';

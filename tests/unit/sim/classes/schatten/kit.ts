@@ -223,8 +223,7 @@ export function fight(sim: GameSimImpl, o: FightOpts): FightStats {
   const p = w.players[0]!;
   const a = p.actor;
   const start = w.time;
-  const dist = o.dist ?? 0.7;
-  const ranged = dist > 3;
+  const ranged = (o.dist ?? 0.7) > 3;
   const [dmg0, taken0, downs0, pot0] = [p.dmgDone, p.dmgTaken, p.downs, p.potions];
   const casts: Record<string, number> = {};
   let next = 0;
@@ -251,6 +250,8 @@ export function fight(sim: GameSimImpl, o: FightOpts): FightStats {
     const uy = (near.y - a.y) / d;
     let mx = 0;
     let my = 0;
+    // a ready ultimate is brought to the enemy, also by ranged builds
+    const dist = ranged && p.ultCharge >= 100 ? 2.5 : (o.dist ?? 0.7);
     if (nd > dist + 0.2) [mx, my] = [ux, uy];
     else if (ranged && nd < dist - 2) [mx, my] = [-ux * 0.6 - uy * 0.8, -uy * 0.6 + ux * 0.8]; // back off in an arc
     if (p.slots[Slot.Dash].charges > (nd > 4 ? 0 : 1) && w.time - dashAt > 1.2 && p.dashT <= 0) {
@@ -267,7 +268,7 @@ export function fight(sim: GameSimImpl, o: FightOpts): FightStats {
         for (let k = 0; k < 3; k++) {
           const slot = 1 + ((next + k) % 3);
           const s = p.slots[slot];
-          if (s.charges <= 0 || !s.ab || nd > Math.max(1.5, s.ab.range - 1)) continue;
+          if (s.charges <= 0 || !s.ab || nd > (s.ab.def.targeting === 'self' ? 8 : Math.max(1.5, s.ab.range - 1))) continue;
           if (s.ab.cost > 0 && p.resource < s.ab.cost) {
             dry = true;
             continue;

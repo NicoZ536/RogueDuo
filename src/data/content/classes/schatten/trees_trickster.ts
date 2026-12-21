@@ -394,7 +394,7 @@ const NODES: TalentNode[] = [
     desc:
       'Du kannst {v} zusätzlichen Doppelgänger gleichzeitig halten, deine Beschwörungen verursachen {v2} % mehr ' +
       'Schaden und Doppelgänger lädt {v3} % schneller auf. Dafür verursachen deine eigenen Angriffe und Fähigkeiten {v4} % weniger Schaden.',
-    descValues: { v: [1], v2: [50], v3: [30], v4: [15] },
+    descValues: { v: [1], v2: [50], v3: [30], v4: [10] },
     icon: 'mask:legendary',
     kind: 'keystone',
     maxRank: 1,
@@ -406,9 +406,9 @@ const NODES: TalentNode[] = [
       stats: [
         add('minionCount', 1),
         add('minionDamage', 0.5),
-        more('dmgBasic', -0.15),
-        more('dmgSkill', -0.15),
-        more('dmgUltimate', -0.15),
+        more('dmgBasic', -0.1),
+        more('dmgSkill', -0.1),
+        more('dmgUltimate', -0.1),
       ],
       abilityMods: [amod('sc_doppelgaenger', 'cooldown', 'more', -0.3)],
     },

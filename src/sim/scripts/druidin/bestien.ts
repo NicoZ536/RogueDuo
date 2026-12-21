@@ -137,7 +137,7 @@ registerAbilityScript('dr_jagdbefehl', {
   },
 });
 
-/** Coefficient of the leap with which the beasts of the Wild Hunt enter the fight. */
+/** Units of the Wild Hunt: SummonDef and the param with their number. */
 const HUNT_KINDS = [
   ['summon_wolf', 'wolves'],
   ['summon_baer', 'bears'],

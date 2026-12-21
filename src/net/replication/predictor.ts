@@ -6,7 +6,7 @@
  * the last input the host has processed (`Snapshot.ackSeq`):
  *
  *   error  < 2 cm    nothing to do
- *   error  < 0.25 m  the predicted path is nudged towards the host (15 % per snapshot) — absorbs the unavoidable
+ *   error  < 0.25 m  the predicted path is nudged towards the host (25 % per snapshot) — absorbs the unavoidable
  *                    ±1 tick ambiguity of "which input was active for how many host ticks"
  *   larger           rewind to the authoritative position and replay the still unacknowledged inputs; the visual
  *                    position blends over ~100 ms, or snaps when it is further than `snapDistance` away
@@ -257,7 +257,7 @@ export class MovePredictor {
     const beforeY = this.state.y;
     if (err < this.softTolerance) {
       // gentle convergence: shift the whole predicted path a little
-      const k = 0.15;
+      const k = 0.25;
       const sx = ex * k;
       const sy = ey * k;
       // never nudge into a wall (the host position is valid, but the blend of two valid positions may not be)

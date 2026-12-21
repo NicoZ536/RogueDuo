@@ -135,7 +135,8 @@ export const BUILDS: VnBuild[] = [
 
 /**
  * The part of a 70-point build a level-`level` character owns (1 point per level), bought in the order
- * spec tree → class tree → mods → passives under the rules of the game (gates, prerequisites, levels).
+ * spec tree → class tree → mods → passives under the rules of the game (gates, prerequisites, levels). Within a
+ * tree the ability nodes and the shortest path to them come first, then tier by tier.
  */
 export function ranksAtLevel(b: VnBuild, level: number): Record<string, number> {
   const order = [b.spec, 'vernichter_class', 'vernichter_mods', 'vernichter_passives'];
@@ -144,7 +145,15 @@ export function ranksAtLevel(b: VnBuild, level: number): Record<string, number> 
   for (let progress = true; progress && budget > 0; ) {
     progress = false;
     outer: for (const id of order) {
-      const nodes: TalentNode[] = [...DB.talentTrees.get(id).nodes].sort((x, y) => x.pos.y - y.pos.y);
+      const all = DB.talentTrees.get(id).nodes;
+      const path = new Set<string>();
+      const mark = (n: TalentNode): void => {
+        path.add(n.id);
+        for (const r of n.requires ?? []) if (b.ranks[r]) mark(all.find((m) => m.id === r)!);
+      };
+      for (const n of all) if (n.kind === 'active' || n.kind === 'ultimate') mark(n);
+      const first = (n: TalentNode): number => (path.has(n.id) && !out[n.id] ? 0 : 100) + n.pos.y;
+      const nodes: TalentNode[] = [...all].sort((x, y) => first(x) - first(y));
       for (const n of nodes) {
         if ((b.ranks[n.id] ?? 0) <= (out[n.id] ?? 0) || (n.requiredLevel ?? 1) > level) continue;
         const below = nodes.filter((m) => m.pos.y < n.pos.y).reduce((s, m) => s + (out[m.id] ?? 0), 0);

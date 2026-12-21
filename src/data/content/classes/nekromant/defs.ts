@@ -178,7 +178,7 @@ export const NE_SUMMONS: SummonDef[] = [
     model: 'summon_skelettkrieger',
     radius: 0.4,
     hpPct: 0.35,
-    damageCoeff: 0.26,
+    damageCoeff: 0.2,
     speed: 5.6,
     duration: 40,
     cap: 4,
@@ -192,7 +192,7 @@ export const NE_SUMMONS: SummonDef[] = [
     model: 'summon_skelettmagier',
     radius: 0.4,
     hpPct: 0.22,
-    damageCoeff: 0.5,
+    damageCoeff: 0.42,
     speed: 4.6,
     duration: 40,
     cap: 2,
@@ -226,7 +226,7 @@ export const NE_SUMMONS: SummonDef[] = [
     model: 'summon_geist',
     radius: 0.35,
     hpPct: 0.2,
-    damageCoeff: 0.28,
+    damageCoeff: 0.24,
     speed: 8,
     duration: 10,
     cap: 6,
@@ -288,6 +288,11 @@ export const NE_TUNING = {
   /** Hungrige Geister: Seelenkraft per spirit hit and the limit per second. */
   ghostHitResource: 1,
   ghostHitCapPerSec: 6,
+  /**
+   * Threat weight of skeleton warriors (golem: 4, decoys: 6): enough to hold an enemy that is about equally close to
+   * the Nekromant although all minion damage counts as his threat (src/sim/ai/brain.ts, threatPick).
+   */
+  warriorTaunt: 2,
   /** Golemherz rank 3: taunt duration, damage reduction and its duration. */
   golemTaunt: 3,
   golemGuard: 0.3,

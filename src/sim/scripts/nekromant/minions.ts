@@ -242,6 +242,7 @@ const warrior: SummonHooks = {
     undeadSpawn(w, a);
     const d = a.summonDef as SummonDef;
     a.extra = (d.ai === 'ranged' ? MINION_LOOK.archer : 0) | (hasTag(a, 'spirit') ? MINION_LOOK.soulbound : 0) | (d.name === 'Grabwächter' ? MINION_LOOK.elite : 0);
+    if (d.ai === 'melee') a.taunt = NE_TUNING.warriorTaunt;
     if (d.attack.radius) a.areaVfx = `slash_${d.attack.dtype}`;
   },
   tick: undeadTick,

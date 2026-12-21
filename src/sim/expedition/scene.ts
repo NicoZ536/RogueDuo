@@ -10,14 +10,14 @@ import { DB, isBossDef } from '../../data/registry';
 import type { BossDef, DifficultyDef, EnemyDef, EventRoomDef, RegionDef, RewardDef, StoryExpeditionDef } from '../../data/types';
 import { ROOM_TYPE_NAMES, type RoomType } from '../../shared/ids';
 import { Rng } from '../../shared/rng';
-import { Slot, Tile, type ExpeditionSetup, type MapNode, type PlayerCommand, type RoomLayout } from '../api';
+import { PickupKind, Slot, Tile, type ExpeditionSetup, type MapNode, type PlayerCommand, type RoomLayout } from '../api';
 import { CAST_IDLE } from '../abilities/types';
 import { TE, fireTriggersAll } from '../combat/triggers';
 import type { Actor, Interactable, PropEnt } from '../core/entities';
 import type { World } from '../core/world';
 import { START_REVIVE_TOKENS, revivePlayer } from '../coop/revive';
 import { convertibleShards, ensureRunInit, rerollBoonChoice } from '../coop/runflags';
-import { lootLog, spawnInteractable } from '../interact';
+import { dropPickup, lootLog, spawnInteractable } from '../interact';
 import type { PlayerState } from '../players/player';
 import { beginScene, buildSummary, loadRoom, resetPlayersForRun, rewardMultiplier, setModifiers } from '../scenes/common';
 import type { Scene, SceneHost } from '../scenes/scene';
@@ -26,9 +26,10 @@ import { Encounter, buildEnemyPool, encounterBudget, type EncounterKind, type En
 import { dropLoot, enemyLootTable, grantReward, lootWarnings, type LootCtx } from './loot';
 import { FREE_EXPEDITION_LAYERS, generateExpeditionMap, type GeneratedMap, type NodeInfo } from './map';
 import { modNumber, modProduct, modSum, onEnemyKilled } from './modifiers';
-import { ROOM_LOGIC, type RoomLogic } from './rooms';
+import { ROOM_LOGIC, readLore, type RoomLogic } from './rooms';
 import { pickBoonWithDuo } from './services';
 import { StoryRunner, type StoryHost } from './story';
+import { consume } from './util';
 
 export const INTRO_TIME = 1.2;
 export const CLEAR_DELAY = 0.8;
@@ -456,10 +457,43 @@ export class ExpeditionScene implements Scene, StoryHost {
       choices.push(id);
     }
     map.choices = choices;
+    this.enableFinds();
     this.stage = 'choice';
     w.setPhase('choice');
     w.setObjective('Wählt euren Weg');
     w.touchRun();
+  }
+
+  /** The finds in the nooks (tags 'nook_*') wake up once the room is quiet. */
+  private enableFinds(): void {
+    for (const it of this.rt.its.values()) {
+      if (!it.tag.startsWith('nook_') || it.on || !it.active) continue;
+      it.usable = true;
+      it.highlight = it.def.kind !== 'lore';
+    }
+  }
+  private useFind(it: Interactable): void {
+    const w = this.w;
+    if (it.def.kind === 'lore') {
+      readLore(this, it, null);
+      return;
+    }
+    consume(it);
+    if (it.def.kind === 'cage') {
+      // the freed soul shares its strength: soul energy, a breath of life, a few shards
+      w.vfx('burst_soul', it.x, it.y);
+      w.emit({ t: 'sfx', id: 'sfx_cage_open', x: it.x, y: it.y });
+      w.emit({ t: 'float', text: 'Seele befreit', x: it.x, y: it.y - 1, style: 'synergy' });
+      for (let i = 0; i < 3; i++) dropPickup(w, PickupKind.SoulOrb, 0, it.x, it.y);
+      dropPickup(w, PickupKind.HealthOrb, 0, it.x, it.y);
+      dropPickup(w, PickupKind.Shards, 6 + this.layer, it.x, it.y);
+      return;
+    }
+    w.vfx('chest_open', it.x, it.y);
+    w.emit({ t: 'sfx', id: 'sfx_chest_open', x: it.x, y: it.y });
+    // small caches: mostly gold and shards, every third one holds equipment
+    if (w.rng.loot.next() < 0.33) this.dropLoot('loot_chest', it.x, it.y, { items: 1, shards: 6 });
+    else this.dropLoot('loot_prop', it.x, it.y, { shards: 10 + this.layer });
   }
 
   private spawnExit(nodeId: number, x: number, y: number): void {
@@ -777,6 +811,10 @@ export class ExpeditionScene implements Scene, StoryHost {
       it.usable = false;
       it.on = true;
       this.dropLoot('loot_secret', it.x, it.y, { items: 1, shards: 20 });
+      return;
+    }
+    if (it.tag.startsWith('nook_')) {
+      this.useFind(it);
       return;
     }
     if (this.logic.interact) this.logic.interact(this, it, player);

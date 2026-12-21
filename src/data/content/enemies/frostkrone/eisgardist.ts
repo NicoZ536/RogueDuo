@@ -10,6 +10,7 @@ import type { BossDef } from '../../../types';
 
 export const FK_MB_EISGARDIST: BossDef = {
   id: 'fk_mb_eisgardist',
+  introCutscene: 'cs_fk_mb_eisgardist_intro',
   name: 'Hauptmann Tjark',
   title: 'Eisgardist der Königin',
   region: 'frostkrone',

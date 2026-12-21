@@ -99,7 +99,7 @@ describe('Dornenwuchs variants', () => {
     drain(l.sim);
     stepSec(l.sim, 1);
     const tick = hitsOn(drain(l.sim), e)[0]!;
-    expect([Math.round(tick.amount * 10), tick.dtype]).toEqual([144, 'poison']);
+    expect([Math.round(tick.amount * 10), tick.dtype]).toEqual([112, 'poison']);
     expect(zones(l, 'dr_giftsporen')[0]!.tags).toContain('poison_cloud');
     expect(hasStatus(e, 'slow')).toBe(false);
   });
@@ -111,7 +111,7 @@ describe('Dornenwuchs variants', () => {
     expect(e.st[7]!.active || hasStatus(e, 'slow')).toBe(true);
     expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(143, 0);
     stepSec(l.sim, 0.6);
-    expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(18 * 1.4, 0);
+    expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(14 * 1.4, 0);
     expect(zones(l, 'dr_dornenfeld')[0]!.statuses?.[0]?.duration).toBeCloseTo(2.5);
   });
 });
@@ -288,7 +288,7 @@ describe('dr_natur talents', () => {
     const e = bag(l, 13, 5);
     cast(l, Slot.Skill3, 0.6);
     const z = zones(l, 'dr_dornenfeld')[0]!;
-    expect([z.dur, z.radius, z.tickInterval].map((x) => Math.round(x * 100) / 100)).toEqual([7, 3.84, 0.4]);
+    expect([z.dur, z.radius, z.tickInterval].map((x) => Math.round(x * 100) / 100)).toEqual([6.5, 3.84, 0.43]);
     l.pl.slots[Slot.Basic].cd = 0;
     drain(l.sim);
     z.active = false;
@@ -359,14 +359,14 @@ describe('dr_heilung talents', () => {
     rebase(c.a, S.critChance, 1);
     expect(healActor(c.w, c.a, c.a, 100)).toBeCloseTo(100 * 1.1 * 1.5, 0);
   });
-  it('Hüterin des Lebens: heals give might, own damage −35 %, beasts are untouched', () => {
+  it('Hüterin des Lebens: heals give might, own damage −25 %, beasts are untouched', () => {
     const l = lab({ talents: { drh_hueterin_des_lebens: 1 } });
     const e = bag(l, 13, 5);
     healActor(l.w, l.a, l.a, 10);
     expect(hasStatus(l.a, 'might')).toBe(true);
     applyStatusId(l.w, e, 'poison', 1, 6, l.a);
     cast(l, Slot.Skill2, 0.5);
-    expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(110 * (1 + l.a.statAdd[S.power] - 0.35), 0);
+    expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(110 * (1 + l.a.statAdd[S.power] - 0.25), 0);
     expect(l.a.statAdd[S.power]).toBeGreaterThan(0);
   });
 });

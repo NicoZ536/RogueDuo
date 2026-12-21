@@ -1,0 +1,211 @@
+/* HUD, anchored in the world: door labels, partner arrow, manual-aim indicator (tokens: hud.css). */
+/* ── world anchored: doors, partner arrow, aim ──────────────────────────── */
+.rdh-doors {
+  position: absolute;
+  inset: 0;
+}
+.rdh-door {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.rdh-door__card {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--u));
+  padding: calc(5 * var(--u)) calc(18 * var(--u));
+  white-space: nowrap;
+  background: linear-gradient(90deg, transparent, rgba(11, 10, 16, 0.7) 20%, rgba(11, 10, 16, 0.7) 80%, transparent);
+  --line: var(--rd-bronze-hi);
+  animation: rdh-door-in 0.25s var(--rd-ease) 1;
+}
+@keyframes rdh-door-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px);
+  }
+}
+/* hairline with a small pointer to the door below */
+.rdh-door__card::before,
+.rdh-door__card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+}
+.rdh-door__card::before {
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line) 30%, var(--line) 70%, transparent);
+}
+.rdh-door__card::after {
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 -2px -2.5px;
+  transform: rotate(45deg);
+  background: var(--line);
+}
+.rdh-door.is-picked .rdh-door__card {
+  --line: var(--rd-gold-hi);
+  background: linear-gradient(90deg, transparent, rgba(74, 56, 30, 0.8) 20%, rgba(74, 56, 30, 0.8) 80%, transparent);
+}
+.rdh-door__icon {
+  color: var(--rd-gold);
+}
+.rdh-door__icon svg {
+  width: calc(15 * var(--u));
+  height: calc(15 * var(--u));
+}
+.rdh-door__text {
+  line-height: 1.15;
+}
+.rdh-door__name {
+  font-family: var(--rd-font-display);
+  font-size: var(--rdh-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rd-gold-hi);
+}
+.rdh-door[data-room='elite'] .rdh-door__name,
+.rdh-door[data-room='boss'] .rdh-door__name,
+.rdh-door[data-room='miniboss'] .rdh-door__name {
+  color: #ff9aa0;
+}
+.rdh-door__hint {
+  font-size: 12px;
+  color: var(--rd-bone-dim);
+}
+.rdh-door__votes {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.rdh-door__vote {
+  width: calc(6 * var(--u));
+  height: calc(6 * var(--u));
+  transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--rdh-class) 80%, #000);
+  opacity: 0.7;
+}
+.rdh-door__vote.is-on {
+  opacity: 1;
+  background: var(--rdh-class);
+  border-color: #fff;
+}
+.rdh-doors.is-docked {
+  inset: auto;
+  left: 0;
+  right: 0;
+  top: calc(var(--rdh-t) + 74 * var(--u));
+  display: flex;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+}
+.rdh-doors.is-docked .rdh-door {
+  position: static;
+  width: auto;
+  height: auto;
+  transform: none !important;
+}
+.rdh-doors.is-docked .rdh-door__card {
+  position: relative;
+  transform: none;
+  animation: none;
+}
+.rdh-doors.is-docked .rdh-door__card::after {
+  display: none;
+}
+
+.rdh-parrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --rot: 0;
+  --d: calc(24 * var(--u));
+  color: var(--rdh-class);
+  opacity: 0.85;
+  will-change: transform;
+}
+.rdh-parrow__icon {
+  position: absolute;
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(11, 10, 16, 0.6);
+  border: 1px solid var(--rdh-class);
+}
+.rdh-parrow__tip {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-top: 2px solid var(--rdh-class);
+  border-right: 2px solid var(--rdh-class);
+  transform: rotate(calc(var(--rot) * 1rad)) translateX(calc(var(--d) * 0.66)) rotate(45deg);
+}
+.rdh-parrow.is-downed {
+  --rdh-class: var(--rd-blood-hi) !important;
+  animation: rdh-blink 0.6s steps(2, jump-none) infinite;
+}
+
+.rdh-aim {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  --len: 120;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.rdh-aim__shaft {
+  position: absolute;
+  left: 20px;
+  top: -3px;
+  height: 6px;
+  width: max(0px, calc(var(--len) * 1px - 30px));
+  background: linear-gradient(90deg, rgba(111, 227, 225, 0), rgba(111, 227, 225, 0.7));
+  clip-path: polygon(0 40%, 100% 0, 100% 100%, 0 60%);
+}
+.rdh-aim__head {
+  position: absolute;
+  left: calc(var(--len) * 1px - 12px);
+  top: -6px;
+  width: 0;
+  height: 0;
+  border-left: 11px solid var(--rd-soul);
+  border-top: 6px solid transparent;
+  border-bottom: 6px solid transparent;
+}
+.rdh-aim__reticle {
+  display: none;
+  position: absolute;
+  left: calc(var(--len) * 1px - 24px);
+  top: -16px;
+  width: 48px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--rd-soul);
+  background: rgba(111, 227, 225, 0.12);
+}
+.rdh-aim.is-ground .rdh-aim__reticle {
+  display: block;
+}
+.rdh-aim.is-ground .rdh-aim__head {
+  display: none;
+}

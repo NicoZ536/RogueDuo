@@ -9,7 +9,7 @@ import type { BossDef, EnemyAttackDef, EnemyDef } from '../../../../src/data/typ
 import { Tile, type PlayerLoadout, type RoomLayout, type SimEvent, type TelegraphShape } from '../../../../src/sim/api';
 import { GameSimImpl } from '../../../../src/sim';
 import { refreshStats } from '../../../../src/sim/combat/status';
-import { TEAM_PLAYER, type Actor } from '../../../../src/sim/core/entities';
+import { TEAM_ENEMY, TEAM_PLAYER, type Actor } from '../../../../src/sim/core/entities';
 import { S } from '../../../../src/sim/core/stats';
 import type { World } from '../../../../src/sim/core/world';
 import { spawnEnemy, type SpawnOpts } from '../../../../src/sim/enemies/spawn';
@@ -223,6 +223,9 @@ export interface TeleRec {
   t: number;
   follow: number;
   hostile: boolean;
+  style: string;
+  /** Sim time of the telegraphEnd event (Infinity while running). */
+  end: number;
 }
 export interface DamageRec {
   t: number;
@@ -232,6 +235,8 @@ export interface DamageRec {
   x: number;
   y: number;
   dot: boolean;
+  /** Inside a living hostile zone at that moment (its ticks need no telegraph, the zone is visible). */
+  inZone: boolean;
 }
 
 /** Is the point (with padding) inside the telegraph shape anchored at (ox, oy)? */
@@ -276,8 +281,14 @@ export class Recorder {
     const t = this.sim.time;
     for (const ev of this.buf) {
       this.events.push(ev);
-      if (ev.t === 'telegraph') this.teles.push({ id: ev.id, shape: ev.shape, x: ev.x, y: ev.y, dir: ev.dir, dur: ev.dur, t, follow: ev.follow ?? 0, hostile: ev.hostile });
-      else if (ev.t === 'damage') this.damage.push({ t, target: ev.target, source: ev.source, amount: ev.amount, x: ev.x, y: ev.y, dot: !!ev.dot });
+      if (ev.t === 'telegraph') this.teles.push({ id: ev.id, shape: ev.shape, x: ev.x, y: ev.y, dir: ev.dir, dur: ev.dur, t, follow: ev.follow ?? 0, hostile: ev.hostile, style: ev.style ?? 'danger', end: Infinity });
+      else if (ev.t === 'telegraphEnd') {
+        for (let i = this.teles.length - 1; i >= 0; i--) {
+          if (this.teles[i].id !== ev.id) continue;
+          this.teles[i].end = t;
+          break;
+        }
+      }      else if (ev.t === 'damage') this.damage.push({ t, target: ev.target, source: ev.source, amount: ev.amount, x: ev.x, y: ev.y, dot: !!ev.dot, inZone: this.sim.world.zones.some((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - ev.x, z.y - ev.y) <= z.radius + 0.6) });
     }
   }
   run(seconds: number, each?: () => void): void {

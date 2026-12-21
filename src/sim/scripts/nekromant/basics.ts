@@ -2,13 +2,14 @@
 import { castAnim, hitArc, shoot, projDef } from '../../abilities/prims';
 import { dash, isFinisher, lunge } from '../../abilities/lib';
 import { registerAbilityScript } from '../../abilities/registry';
+import { pickEnemy } from '../../abilities/targeting';
 import type { CastCtx } from '../../abilities/types';
 import { dealDamage } from '../../combat/damage';
 import { HF, registerAbilityFlags } from '../../combat/flags';
 import type { Actor, Projectile } from '../../core/entities';
 import { S } from '../../core/stats';
 import { World } from '../../core/world';
-import { distToSegment } from '../../../shared/math';
+import { angleDiff, distToSegment } from '../../../shared/math';
 import { SOUL, gainResource } from './state';
 
 const DEG = Math.PI / 180;
@@ -60,7 +61,12 @@ registerAbilityScript('ne_basic_seelenstab', {
       if (fin) {
         p.n0 = c.p('finisherResource');
         p.onEnd = lightHome;
-      } else if (c.target && c.target.alive) p.homeId = c.target.id;
+      } else {
+        // seek the chosen enemy; a manually aimed bolt only bends towards somebody close to the aim line
+        const t = c.target && c.target.alive ? c.target : pickEnemy(c.w, c.actor, c.ab.range, c.dir, true);
+        if (t && Math.abs(angleDiff(c.dir, Math.atan2(t.y - c.actor.y, t.x - c.actor.x))) < 0.45) p.homeId = t.id;
+        else p.homing = 0;
+      }
     }
   },
 });

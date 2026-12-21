@@ -23,8 +23,8 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       perRank: { stats: [add('minionHp', 0.08)] },
     }),
     n('nesk_scharfe_klingen', 'Rostige Klingen', 'passive', 3, 5, 0, 'sword:bone', 'Deine Diener verursachen +{v} % Schaden.', {
-      dv: { v: ranks(3, 5) },
-      perRank: { stats: [add('minionDamage', 0.05)] },
+      dv: { v: ranks(3, 4) },
+      perRank: { stats: [add('minionDamage', 0.04)] },
     }),
 
     // ── Tier 1 ────────────────────────────────────────────────────────────────
@@ -350,9 +350,9 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       'skeleton:legendary',
       '+{v} % Leben und Schaden deiner Diener. Auf Rang 5 ruft Skelettbeschwörung {v2} Skelett mehr pro Wirkung.',
       {
-        dv: { v: ranks(5, 3), v2: flat(5, 1) },
+        dv: { v: ranks(5, 2), v2: flat(5, 1) },
         preview: 'ne_skelettbeschwoerung',
-        perRank: { stats: [add('minionDamage', 0.03), add('minionHp', 0.03)] },
+        perRank: { stats: [add('minionDamage', 0.02), add('minionHp', 0.02)] },
         atMax: { abilityMods: [pm('ne_skelettbeschwoerung', 'count', 1)] },
       },
     ),

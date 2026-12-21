@@ -532,6 +532,7 @@ export class RoomBuilder {
         bad++;
         const removed = this.clearWay(p.early ? null : open, p);
         if (removed > 0) meta.warnings.push(`repair: removed ${removed} props on the way to ${p.name}`);
+        else if (pass < 2) continue; // an earlier removal of this pass may already have opened the way
         else if (p.name.startsWith('enemy')) meta.enemySpawns.splice(Number(p.name.slice(5)), 1);
         else if (pass === 3) meta.warnings.push(`unreachable: ${p.name}`);
       }

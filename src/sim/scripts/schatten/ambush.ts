@@ -64,10 +64,12 @@ registerHitHook({
       m.keepStealth = true;
       return;
     }
-    if (st.dancing) m.keepStealth = true;
+    // the flag alone is not enough: a scene reset drops the cast without calling the script's `end`
+    const dancing = st.dancing && p.cast.ab !== null && p.cast.ab.id === 'sc_todestanz';
+    if (dancing) m.keepStealth = true;
     if (st.ambushTick !== w.tick || st.ambushAbility !== abilityId) {
       const a = p.actor;
-      const hidden = !st.dancing && (a.cc & CC.Stealth) !== 0;
+      const hidden = !dancing && (a.cc & CC.Stealth) !== 0;
       const ready = removeBuff(a, AMBUSH_BUFF);
       if (hidden) removeBuff(a, VANISH_BUFF);
       if (!hidden && !ready) return;

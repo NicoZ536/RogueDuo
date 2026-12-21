@@ -138,6 +138,8 @@ describe('DialogController', () => {
   });
 });
 
+const PLAIN: DialogDef = { id: 'd_plain', lines: DIALOG.lines };
+
 const CUTSCENE: CutsceneDef = {
   id: 'cs1',
   name: 'Test',
@@ -154,7 +156,7 @@ const CUTSCENE: CutsceneDef = {
     { t: 'vfx', fx: 'fx_y', at: { x: 3, y: 4 }, scale: 2 },
     { t: 'shake', amount: 0.5, dur: 0.3 },
     { t: 'line', speaker: 'p1', text: 'Hörst du das?', dur: 2 },
-    { t: 'dialog', id: 'd1' },
+    { t: 'dialog', id: 'd_plain' },
     { t: 'anim', tag: 'boss', anim: 'idle' as never },
     { t: 'wait', dur: 1 },
     { t: 'camera', to: { tag: 'unknown' }, dur: 0 },
@@ -167,7 +169,7 @@ describe('CutsceneController', () => {
   let sent: PlayerCommand[];
   const deps = (): CutsceneDeps => ({
     find: (id) => (id === 'cs1' ? CUTSCENE : id === 'cs_fixed' ? { ...CUTSCENE, id: 'cs_fixed', skippable: false } : id === 'cs_empty' ? { id: 'cs_empty', name: '', skippable: true, steps: [] } : undefined),
-    findDialog: (id) => (id === 'd1' ? DIALOG : undefined),
+    findDialog: (id) => (id === 'd1' ? DIALOG : id === 'd_plain' ? PLAIN : undefined),
     send: (c) => sent.push(c),
     cameraMove: (x, y, zoom, dur, ease) => log.push(`move:${x},${y},${zoom},${dur},${ease ?? ''}`),
     cameraRelease: () => log.push('release'),
@@ -203,13 +205,15 @@ describe('CutsceneController', () => {
     expect(c.title).toBeNull();
     expect(log.slice(3)).toEqual(['sfx:sfx_x', 'vfx:fx_y@3,4', 'shake:0.5', 'voice:-']);
     expect(c.line).toEqual({ speaker: 'p1', text: 'Hörst du das?' });
-    c.update(2.01); // inline dialog: its lines are shown one after another
-    expect(c.line).toEqual({ speaker: 'narrator', text: DIALOG.lines[0]!.text });
-    expect(log).toContain('voice:voice_a');
-    c.tap(); // tap finishes a spoken line early
-    expect(c.line).toEqual({ speaker: 'p1', text: DIALOG.lines[1]!.text });
-    c.update(lineSeconds(DIALOG.lines[1]!.text) + 0.01);
+    c.update(2.01); // dialog step: its lines go to the dialog box, one after another
     expect(c.line).toBeNull();
+    expect(c.dialog).toEqual({ id: 'd_plain', line: 0, choosing: false });
+    c.tap(); // the subtitle tap does not touch the dialog box
+    expect(c.dialog!.line).toBe(0);
+    c.dialogNext();
+    expect(c.dialog).toEqual({ id: 'd_plain', line: 1, choosing: false });
+    c.update(lineSeconds(PLAIN.lines[1]!.text) + 0.01); // … or by itself after reading time
+    expect(c.dialog).toBeNull();
     expect(done()).toEqual([]);
     c.update(1.01); // wait, camera to an unknown tag (ignored), letterbox off → end
     expect(c.mode).toBe('waiting');
@@ -325,7 +329,7 @@ describe('HintMachine', () => {
     expect(stored).toEqual(['move', 'attack']);
     run(m, s, HINT_GAP + 0.2);
     expect(m.current?.id).toBe('dash');
-    m.command({ c: 'cast', slot: Slot.Skill1 }); // wrong action: hint stays
+    m.command({ c: 'potion' }); // wrong action: hint stays
     run(m, s, 0.2);
     expect(m.current?.id).toBe('dash');
     m.command({ c: 'cast', slot: Slot.Dash });
@@ -352,6 +356,58 @@ describe('HintMachine', () => {
     expect(stored).toEqual(['move', 'attack', 'dash', 'skills', 'revive', 'soul']);
     run(m, s, 5);
     expect(m.current).toBeNull();
+  });
+
+  it('teaches dodging in the quiet of the hub and waits while the player is under pressure', () => {
+    const { m, s, stored } = make(['move']);
+    s.run.scene = 'hub';
+    s.pressure = true;
+    run(m, s, 2);
+    expect(m.current).toBeNull();
+    s.pressure = false;
+    s.busy = true; // an ability name is up
+    run(m, s, 2);
+    expect(m.current).toBeNull();
+    s.busy = false;
+    run(m, s, 1);
+    expect(m.current?.id).toBe('dash');
+    m.command({ c: 'cast', slot: Slot.Dash });
+    run(m, s, 0.2);
+    expect(stored).toEqual(['move', 'dash']);
+  });
+
+  it('ticks off what the player does unasked, so no mark appears for it', () => {
+    const { m, s, stored } = make();
+    s.input.mx = 1;
+    run(m, s, 0.7);
+    s.input.mx = 0;
+    m.command({ c: 'cast', slot: Slot.Dash });
+    m.command({ c: 'cast', slot: Slot.Skill3 });
+    s.input.buttons = Btn.Attack;
+    run(m, s, 0.1);
+    expect(stored).toEqual(['move', 'dash', 'skills', 'attack']);
+    s.run.phase = 'combat';
+    run(m, s, 5);
+    expect(m.current).toBeNull();
+  });
+
+  it('can be switched off, and "Tipps zurücksetzen" brings every mark back in the same session', () => {
+    const stored: string[] = [];
+    let on = true;
+    const m = new HintMachine({ seen: () => stored, markSeen: (id) => void stored.push(id), enabled: () => on });
+    const { s } = make();
+    run(m, s, 1);
+    expect(m.current?.id).toBe('move');
+    on = false;
+    run(m, s, 0.2);
+    expect(m.current).toBeNull();
+    expect(stored).toEqual([]);
+    on = true;
+    run(m, s, HINT_TIMEOUT + 1);
+    expect(stored).toEqual(['move']);
+    stored.length = 0; // the settings screen empties the list
+    run(m, s, HINT_GAP + 0.3);
+    expect(m.current?.id).toBe('move');
   });
 
   it('hints wait while the screen is blocked, time out on their own and can be dismissed', () => {
@@ -634,16 +690,83 @@ describe('game screen', () => {
     ctx.profile.updateSettings((s) => (s.gameplay.hints = []));
     start('hub', 'solo');
     frames(30);
-    const hint = q('.rdg-hint');
-    expect(hint.hidden).toBe(false);
-    expect(hint.textContent).toContain('Bewegen');
+    const mark = q('.rdg-coach');
+    expect(mark.hidden).toBe(false);
+    expect(mark.textContent).toBe('Ziehen zum Bewegen');
     expect(q('.rdi-stick').classList.contains('is-hinted')).toBe(true);
-    hint.click();
-    frames(2);
-    expect(hint.hidden).toBe(true);
-    expect(ctx.profile.profile.settings.gameplay.hints).toEqual(['move']);
+    expect(q('.rdi-root').classList.contains('is-coaching')).toBe(true);
+    // moving completes it at once
+    const zone = q('.rdi-zone');
+    const drag = (type: string, x: number): void => void zone.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientX: x, clientY: 200, pointerType: 'touch' } as PointerEventInit));
+    drag('pointerdown', 100);
+    drag('pointermove', 180);
+    frames(16);
+    drag('pointerup', 180);
+    expect(mark.hidden).toBe(true);
+    expect(ctx.profile.profile.settings.gameplay.hints[0]).toBe('move');
     expect(q('.rdi-stick').classList.contains('is-hinted')).toBe(false);
-    frames(100);
-    expect(hint.hidden).toBe(true); // nothing else to teach in the hub
+    expect(q('.rdi-root').classList.contains('is-coaching')).toBe(false);
+  });
+
+  it('ability names appear once, one at a time, and are remembered', () => {
+    start('fight', 'solo');
+    frames(2);
+    const labels = (): string[] => Array.from(host.querySelectorAll<HTMLElement>('.rdh-act__label:not([hidden])')).map((e) => e.textContent!);
+    expect(labels()).toHaveLength(1);
+    const first = labels()[0];
+    frames(70);
+    const seen = ctx.profile.profile.settings.gameplay.hints.filter((x) => x.startsWith('ability:'));
+    expect(seen.length).toBeGreaterThanOrEqual(2);
+    expect(labels()[0]).not.toBe(first);
+    frames(260);
+    expect(labels()).toEqual([]);
+    const count = ctx.profile.profile.settings.gameplay.hints.length;
+    start('fight', 'solo');
+    frames(5);
+    expect(labels()).toEqual([]);
+    expect(ctx.profile.profile.settings.gameplay.hints).toHaveLength(count);
+  });
+
+  it('"Tipps" off: neither coach marks nor ability names', () => {
+    ctx.profile.updateSettings((s) => {
+      s.gameplay.hints = [];
+      s.gameplay.hintsOff = true;
+    });
+    start('fight', 'solo');
+    frames(80);
+    expect(q('.rdg-coach').hidden).toBe(true);
+    expect(host.querySelectorAll('.rdh-act__label:not([hidden])')).toHaveLength(0);
+    expect(ctx.profile.profile.settings.gameplay.hints).toEqual([]);
+  });
+
+  it('invitations to an expedition disappear when it starts', () => {
+    start('hub', 'host');
+    ui.toast('Tharok schlägt eine Expedition vor.', 'info', { key: 'portal-proposal', sticky: true });
+    ui.toast('Gespeichert.', 'good', { sticky: true });
+    frames(2);
+    expect(host.querySelectorAll('.rd-toast')).toHaveLength(2);
+    game.run.scene = 'expedition' as RunState['scene'];
+    game.run.rev++;
+    frames(1);
+    expect(Array.from(host.querySelectorAll('.rd-toast')).map((t) => t.textContent)).toEqual(['Gespeichert.']);
+  });
+
+  it('publishes the global HUD scale and applies the "HUD-Größe" live', () => {
+    start('fight');
+    const stage = q('.rdg-game');
+    const base = Number(stage.style.getPropertyValue('--rd-hud'));
+    expect(base).toBeGreaterThan(0);
+    const size = (): number => parseFloat(q('.rdi-btn[data-control="attack"]').style.getPropertyValue('--size'));
+    const before = size();
+    ui.openPanel('hud_options');
+    const slider = host.querySelector<HTMLInputElement>('.rdg-hudopts input[type="range"]')!;
+    slider.value = '1.2';
+    slider.dispatchEvent(new Event('input'));
+    expect(ctx.profile.profile.settings.controls.hudScale).toBe(1.2);
+    expect(Number(stage.style.getPropertyValue('--rd-hud'))).toBeCloseTo(base * 1.2, 2);
+    expect(size()).toBeGreaterThan(before);
+    const toggle = host.querySelector<HTMLButtonElement>('.rdg-hudopts [role="switch"]')!;
+    toggle.click();
+    expect(ctx.profile.profile.settings.gameplay.hintsOff).toBe(true);
   });
 });

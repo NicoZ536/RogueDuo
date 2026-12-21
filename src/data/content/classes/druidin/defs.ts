@@ -30,7 +30,7 @@ export const DRUIDIN_PROJECTILES: ProjectileDef[] = [
     pierce: 1,
     visual: 'shard_nature',
     tags: ['nature', 'thorns'],
-    onHit: [{ op: 'status', status: 'poison', stacks: 1, target: 'target', chance: 0.3 }],
+    onHit: [{ op: 'status', status: 'poison', stacks: 1, target: 'target', chance: 0.2 }],
   },
   {
     // Naturgeist attack.
@@ -165,7 +165,7 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 1,
     enemyTick: [
-      { op: 'damage', coeff: 0.2, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'wind'], vfx: 'hit_nature' },
+      { op: 'damage', coeff: 0.16, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'wind'], vfx: 'hit_nature' },
       { op: 'status', status: 'slow', duration: 1.2, target: 'target' },
     ],
     allyTick: [{ op: 'status', status: 'haste', duration: 1.5, target: 'target' }],
@@ -181,7 +181,7 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 1,
     enemyTick: [
-      { op: 'damage', coeff: 0.2, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'wind'], vfx: 'hit_nature' },
+      { op: 'damage', coeff: 0.16, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'wind'], vfx: 'hit_nature' },
       { op: 'status', status: 'slow', duration: 1.2, target: 'target' },
     ],
     allyTick: [{ op: 'status', status: 'haste', duration: 1.5, target: 'target' }],

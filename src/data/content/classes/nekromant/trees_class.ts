@@ -89,9 +89,9 @@ export const NE_TREE_CLASS: TalentTreeDef = {
 
     // ── Tier 2 ────────────────────────────────────────────────────────────────
     n('nec_totenwache', 'Totenwache', 'passive', 3, 0, 2, 'skeleton:bone', 'Deine Diener verursachen +{v} % Schaden.', {
-      dv: { v: ranks(3, 5) },
+      dv: { v: ranks(3, 4) },
       requires: ['nec_knochenmark'],
-      perRank: { stats: [add('minionDamage', 0.05)] },
+      perRank: { stats: [add('minionDamage', 0.04)] },
     }),
     n(
       'nec_opferritual',
@@ -191,7 +191,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       'soul:soul',
       'Bund mit der Seele: Solange du über {v} % Seelenkraft hältst, verursachst du {v2} % mehr Schaden.',
       {
-        dv: { v: [70], v2: [12] },
+        dv: { v: [70], v2: [10] },
         requires: ['nec_nachhall'],
         group: 'nec_bund',
         atRank1: {
@@ -199,7 +199,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
             trig(
               'nec_bund_seele',
               'onInterval',
-              [{ op: 'buff', id: 'nec_bund_seele', name: 'Seelenbund', stats: [add('power', 0.12)], duration: 1.5, target: 'self', icon: 'soul:soul' }],
+              [{ op: 'buff', id: 'nec_bund_seele', name: 'Seelenbund', stats: [add('power', 0.1)], duration: 1.5, target: 'self', icon: 'soul:soul' }],
               { interval: 1, cond: { resourceAbove: 0.7 } },
             ),
           ],
@@ -216,11 +216,11 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       'curse:shadow',
       'Bund mit dem Fluch: +{v} % Schaden gegen geschwächte Ziele. Tötest du einen verfluchten Gegner, springt sein Fluch für {v2} s auf alle Gegner in 4 m über.',
       {
-        dv: { v: [8], v2: [4] },
+        dv: { v: [6], v2: [4] },
         requires: ['nec_nachhall'],
         group: 'nec_bund',
         atRank1: {
-          stats: [add('dmgVsStatus', 0.08)],
+          stats: [add('dmgVsStatus', 0.06)],
           triggers: [
             trig('nec_bund_fluch', 'onKill', [{ op: 'status', status: 'curse', duration: 4, target: 'aoeTarget', radius: 4 }], {
               cond: { targetStatus: 'curse' },

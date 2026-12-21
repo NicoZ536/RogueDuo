@@ -3,7 +3,7 @@
  * work — WebRTC promises that never settle, slow ICE, a partner that is only in the background, a partner whose
  * page was killed. Scaffolding: helpers/sessionWorld.ts.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LobbyPlayer } from '../../src/net/api';
 import type { LinkFactory, LinkLike } from '../../src/net/peerLink';
 import { baseCfg, chat, internals, sessionWorlds, sleep, texts, waitFor } from './helpers/sessionWorld';
@@ -21,7 +21,7 @@ function onLink(n: number, change: (link: LinkLike) => void): (make: LinkFactory
 }
 
 describe('NetSession recovery', () => {
-  const { world, connected, cleanup } = sessionWorlds();
+  const { world, connected, cleanup, skewClocks } = sessionWorlds();
   afterEach(cleanup);
 
   // ───────────────────────────── promises that never settle (specified for closed connections) ─────────────────
@@ -189,5 +189,62 @@ describe('NetSession recovery', () => {
     host.session.send({ m: 'lobby', players: evil });
     await waitFor(() => client.messages.some((m) => m.m === 'lobby' && (m.players as unknown[]).length === 3), 1000);
     expect(client.session.state.players).toEqual([{ name: 'Spieler 1', classId: null, level: 1, ready: false, connected: false, isHost: true }, null]);
+  });
+
+  it('a freeze of the own page neither falsifies the round trip time nor tells the partner anything about the background', async () => {
+    const jump = skewClocks();
+    let frozen = false;
+    const held: ArrayBuffer[] = [];
+    const { host, client } = await connected();
+    // pongs that are already on their way while the page is frozen are processed right after it
+    client.session.debugImpairInbound((data, deliver) => {
+      if (frozen) held.push(data);
+      else deliver(data);
+    });
+    await sleep(3 * baseCfg.heartbeatMs);
+    frozen = true;
+    await sleep(2 * baseCfg.heartbeatMs);
+    jump(19000); // level loading, 19 s of blocked main thread
+    client.session.debugImpairInbound((data, deliver) => {
+      for (const h of held.splice(0)) deliver(h);
+      deliver(data);
+    });
+    await waitFor(() => client.session.state.log.join().includes('angehalten'), 1000, 'freeze noticed');
+    await sleep(4 * baseCfg.heartbeatMs);
+    const stats = await client.session.testConnection();
+    expect(stats.rtt).toBeLessThan(200);
+    expect(stats.quality).toBeGreaterThanOrEqual(2);
+    expect(host.messages.filter((m) => m.m === 'pause')).toEqual([]);
+    expect(client.messages.filter((m) => m.m === 'pause')).toEqual([]);
+    expect(client.session.state.link).toBe('connected');
+  });
+
+  it('coming back while the connection is down: the partner gets the all-clear once it is up again', async () => {
+    const doc = Object.assign(new EventTarget(), { visibilityState: 'visible' });
+    const w = world({ cfg: { reconnectWindowMs: 6000 } });
+    vi.stubGlobal('document', doc); // only the client "has a page": the global exists just while it is constructed
+    const client = w.join();
+    vi.unstubAllGlobals();
+    await waitFor(() => w.host.session.state.link === 'connected' && client.session.state.link === 'connected', 3000);
+    const pauses = (): boolean[] => w.host.messages.filter((m) => m.m === 'pause').map((m) => (m as { on: boolean }).on);
+    const show = (state: string): void => {
+      vi.stubGlobal('document', doc);
+      doc.visibilityState = state;
+      doc.dispatchEvent(new Event('visibilitychange'));
+      vi.unstubAllGlobals();
+    };
+    show('hidden');
+    await waitFor(() => pauses().length === 1, 1000);
+    w.net.blocked = true;
+    w.wire.rule = () => 'drop';
+    await waitFor(() => client.session.state.link === 'reconnecting', 2000);
+    show('visible');
+    await sleep(50);
+    expect(pauses()).toEqual([true]);
+    w.wire.rule = () => 'pass';
+    w.net.blocked = false;
+    await waitFor(() => w.host.session.state.link === 'connected' && client.session.state.link === 'connected', 3000);
+    await waitFor(() => pauses().length === 2, 1000, 'all-clear');
+    expect(pauses()).toEqual([true, false]);
   });
 });

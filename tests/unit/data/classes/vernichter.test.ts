@@ -602,6 +602,8 @@ describe('vernichter trees: structure', () => {
       const nodes = DB.talentTrees.get(spec).nodes;
       expect(nodes.filter((n) => n.kind === 'active').map((n) => n.requiredLevel).sort(), spec).toEqual([4, 8]);
       expect(nodes.filter((n) => n.kind === 'ultimate').map((n) => n.requiredLevel), spec).toEqual([12]);
+      // … and the point gates can be paid at those levels (level N owns at least N − 1 points)
+      for (const n of nodes) if (n.kind === 'active' || n.kind === 'ultimate') expect((n.requiredPoints ?? 0) + 1, `${n.id}: payable at level ${n.requiredLevel}`).toBeLessThanOrEqual((n.requiredLevel ?? 1) - 1);
     }
   });
   it('gives every specialisation tree its required structure', () => {

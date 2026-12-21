@@ -210,7 +210,13 @@ function dressSolids(b: RoomBuilder, look: ThemeLook, calm: boolean, finds: Set<
     const c = pickCluster(b, look.landmarks) as Cluster;
     const mass = b.plan ? b.plan.masses.find((m) => m.landmark) : undefined;
     let at: Point | null = mass ? { x: mass.x, y: mass.y } : null;
-    if (!at) at = pickPoints(l, rng, 1, { keepOut: b.keepOut.map((k) => ({ x: k.x, y: k.y, r: k.r + c.r * 0.75 })), clearance: Math.min(3.6, c.r + 1), mask: b.mask, reserve: false, tries: 160 })[0] ?? null;
+    const court = b.plan ? b.plan.court : undefined;
+    if (!at && court && !hitsAny(b.keepOut, court.x, court.y, 1.5) && isWalkable(l, Math.floor(court.x), Math.floor(court.y))) at = { x: court.x, y: court.y };
+    // otherwise on open ground, with less and less elbow room
+    for (const k of [0.8, 0.5, 0.2]) {
+      if (at) break;
+      at = pickPoints(l, rng, 1, { keepOut: b.keepOut.map((o) => ({ x: o.x, y: o.y, r: o.r + c.r * k })), clearance: 1 + c.r * k, mask: b.mask, reserve: false, tries: 120 })[0] ?? null;
+    }
     if (at) {
       placeCluster(b, c, at.x, at.y, { loose: !!mass });
       setTag(l, 'landmark', at.x, at.y);

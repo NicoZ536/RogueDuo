@@ -141,11 +141,11 @@ const nodes: TalentNode[] = [
     'Hammer: Erdstoß +{v} % Schaden. Schwert und Schild: Der Schildstoß gewährt weitere {v2} % deiner maximalen LP als Schild. Morgenstern: Schwung stapelt {v3}-mal häufiger.',
     {
       requires: ['pap_wucht'],
-      v: { v: rk(10, 2), v2: rk(0.5, 2), v3: rk(1, 2) },
+      v: { v: rk(10, 2), v2: rk(0.3, 2), v3: rk(1, 2) },
       perRank: {
         abilityMods: [
           pmod('pa_basic_hammer', 'finisherCoeff', 'inc', 0.1),
-          pmod('pa_basic_schwert_schild', 'bashShieldPct', 'add', 0.005),
+          pmod('pa_basic_schwert_schild', 'bashShieldPct', 'add', 0.003),
           pmod('pa_basic_morgenstern', 'momentumMax', 'add', 1),
         ],
       },
