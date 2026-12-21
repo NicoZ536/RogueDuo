@@ -27,6 +27,8 @@ export default defineConfig({
       manifest: false, // served from public/manifest.webmanifest
       workbox: {
         globPatterns: ['**/*.{js,css,html,webmanifest,png,svg,json,woff2}'],
+        // the game bundle (engine + all content data) is larger than workbox's 2 MiB default
+        maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/audio/'),
