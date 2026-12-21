@@ -142,23 +142,16 @@
   gap: var(--rd-s2);
   min-height: var(--rd-tap);
 }
-.rd-inv__chips {
+/* horizontal chip strip (kit scroll area, sideways) with a fade at the right edge */
+.rd-root .rd-inv__chips {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--rd-s2);
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  overscroll-behavior: contain;
+  padding-right: 24px;
   -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
   mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  padding-right: 20px;
-}
-.rd-inv__chips::-webkit-scrollbar {
-  display: none;
 }
 .rd-inv__chipsep {
   flex: none;
@@ -225,6 +218,7 @@
 .rd-inv__cap {
   flex: none;
   display: flex;
+  margin-right: var(--rd-s2);
   align-items: center;
   gap: 4px;
   padding: 0 2px;
@@ -590,11 +584,24 @@
   flex: 1;
   min-width: 0;
 }
+.rd-inv-d__info {
+  container-type: inline-size;
+}
 .rd-inv-d__cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--rd-s2) var(--rd-s4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rd-s3) var(--rd-s3);
   padding-bottom: var(--rd-s3);
+}
+/* enough room: item on the left, comparison on the right */
+@container (min-width: 370px) {
+  .rd-inv-d__cols--cmp {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .rd-inv-d__cols--cmp > .rd-inv-cmp {
+    padding-left: var(--rd-s3);
+    border-left: 1px solid var(--rd-line-faint);
+  }
 }
 .rd-inv-d__actions {
   flex: none;

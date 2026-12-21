@@ -1,0 +1,163 @@
+/* Co-op overview: player cards with the soul bond, pact, soul acts, synergy codex. */
+.rdx-duo {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: stretch;
+  gap: var(--rd-s2);
+}
+.rdx-pcard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  padding: 8px var(--rd-s2);
+  text-align: center;
+  border: 1px solid var(--rd-line-soft);
+  border-top: 2px solid var(--rdx-accent, var(--rd-line));
+  background:
+    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--rdx-accent, #8a6a3a) 22%, transparent), transparent 75%),
+    linear-gradient(180deg, rgba(40, 35, 55, 0.7), rgba(20, 17, 28, 0.7));
+}
+.rdx-pcard.is-empty {
+  border-style: dashed;
+  justify-content: center;
+}
+.rdx-pcard.is-offline {
+  filter: saturate(0.4);
+}
+.rdx-pcard__name {
+  max-width: 100%;
+  margin-top: 3px;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-md);
+  letter-spacing: 0.06em;
+  color: var(--rd-bone);
+  line-height: 1.2;
+}
+.rdx-pcard__class {
+  font-size: var(--rd-fs-sm);
+  color: color-mix(in srgb, var(--rdx-accent, #d9b36a) 70%, var(--rd-bone));
+}
+.rdx-bond {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 96px;
+  padding: 0 var(--rd-s1);
+  text-align: center;
+}
+.rdx-bond::before,
+.rdx-bond::after {
+  content: '';
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--rd-soul), transparent);
+  opacity: 0.6;
+}
+.rdx-bond__text {
+  font-size: var(--rd-fs-sm);
+  font-weight: 700;
+  color: var(--rd-soul);
+  line-height: 1.15;
+}
+.rdx-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--rd-s2) var(--rd-s3);
+  border: 1px solid var(--rd-line-faint);
+  border-left: 3px solid var(--rd-soul);
+  background: rgba(11, 10, 16, 0.45);
+}
+.rdx-rules__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+}
+.rdx-rules__head > .rd-h2 {
+  flex: 1;
+  color: var(--rd-soul);
+}
+.rdx-coop .rdx-side {
+  --rdx-accent: var(--rd-soul);
+}
+.rdx-pact__level {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: var(--rd-s2);
+}
+.rdx-pact__n {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-2xl);
+  line-height: 1;
+  color: var(--rd-soul);
+  text-shadow: 0 0 14px rgba(111, 227, 225, 0.45);
+}
+.rdx-energy {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px var(--rd-s3);
+  border: 1px solid color-mix(in srgb, var(--rd-soul) 35%, transparent);
+  background: color-mix(in srgb, var(--rd-soul) 6%, transparent);
+}
+.rdx-energy__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+}
+.rdx-energy__head > .rd-h2 {
+  flex: 1;
+}
+.rdx-resonance {
+  padding: 6px var(--rd-s2);
+  border-left: 3px solid var(--rd-soul);
+  background: color-mix(in srgb, var(--rd-soul) 7%, transparent);
+}
+.rdx-synhead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+}
+.rdx-syn {
+  border-left: 3px solid var(--rdx-accent) !important;
+}
+.rdx-syn.is-none {
+  border-left-color: var(--rd-line-soft) !important;
+}
+.rdx-syn.is-none .rd-listrow__title {
+  color: var(--rd-bone-dim);
+}
+.rdx-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rdx-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--rd-s2);
+  padding: 4px var(--rd-s2);
+  border: 1px solid var(--rd-line-faint);
+  background: rgba(11, 10, 16, 0.45);
+  font-size: var(--rd-fs-sm);
+}
+.rdx-role__who {
+  font-weight: 700;
+  color: var(--rd-soul);
+}
+.rdx-role__half {
+  color: var(--rd-bone);
+}

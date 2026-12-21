@@ -337,13 +337,14 @@ export class TreeCanvas {
   toggleFit(sx?: number, sy?: number): void {
     const fit = fitView(this.worldSize, this.viewport, this.insets);
     if (Math.abs(this.view.z - fit.z) > 0.02 && fit.z < HOME_ZOOM - 0.02) this.glideTo(fit);
-    else {
-      const x = sx ?? this.viewport.width / 2;
-      const y = sy ?? this.viewport.height / 2;
-      const wx = (x - this.view.x) / this.view.z;
-      const wy = (y - this.view.y) / this.view.z;
-      this.glideTo(centerOn(wx, wy, HOME_ZOOM, this.worldSize, this.viewport, this.insets));
-    }
+    else this.zoomHomeAt(sx ?? this.viewport.width / 2, sy ?? this.viewport.height / 2);
+  }
+
+  /** Home zoom with the world point under the screen point (sx, sy) moved to the centre. */
+  zoomHomeAt(sx: number, sy: number): void {
+    const wx = (sx - this.view.x) / this.view.z;
+    const wy = (sy - this.view.y) / this.view.z;
+    this.glideTo(centerOn(wx, wy, HOME_ZOOM, this.worldSize, this.viewport, this.insets));
   }
 
   private setView(v: View): void {
@@ -542,7 +543,7 @@ export class TreeCanvas {
     if (this.far) {
       // overview: nodes are too small to hit — a tap zooms in where the finger is
       this.lastTap.t = 0;
-      this.toggleFit(x, y);
+      this.zoomHomeAt(x, y);
       return;
     }
     if (double) {

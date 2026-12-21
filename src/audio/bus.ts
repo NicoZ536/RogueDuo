@@ -180,6 +180,9 @@ class Bus implements WebAudioBus, EngineEnv {
   clearTimer(handle: TimerHandle): void {
     this.clearTimerFn(handle);
   }
+  wallClock(): number {
+    return this.nowFn();
+  }
   running(): boolean {
     return this.hasCtx && this.ctx.state === 'running';
   }
@@ -254,7 +257,7 @@ class Bus implements WebAudioBus, EngineEnv {
 
   unlock(): Promise<void> {
     try {
-      if (!this.ensureContext()) return Promise.resolve();
+      if (this.disposed || !this.ensureContext()) return Promise.resolve();
       const ctx = this.ctx;
       let pending: Promise<void> | null = null;
       if (this.shouldRun() && ctx.state !== 'running') {

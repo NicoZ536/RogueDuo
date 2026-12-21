@@ -133,7 +133,8 @@ export function aiStop(c: AiCtx): void {
   c.ai.moveX = c.ai.moveY = 0;
 }
 
-function attackAllowed(w: World, def: EnemyDef | BossDef, ai: AiState, atk: EnemyAttackDef): boolean {
+/** Difficulty / New Game Plus / boss phase gate of one attack (EnemyAttackDef.minDifficulty, ngPlus, BossPhaseDef.attacks). */
+export function aiAttackAllowed(w: World, def: EnemyDef | BossDef, ai: AiState, atk: EnemyAttackDef): boolean {
   if (atk.ngPlus && !w.ngPlus) return false;
   if (atk.minDifficulty !== undefined) {
     const d = DB.difficulties.find(w.difficultyId);
@@ -162,7 +163,7 @@ export function aiTryAttack(c: AiCtx): boolean {
     if (ai.cds[i] > 0) continue;
     if (gap < atk.range[0] || gap > atk.range[1]) continue;
     if (atk.range[1] > 4 && !c.los) continue;
-    if (!attackAllowed(c.w, c.def, ai, atk) || !patterns.has(atk.pattern)) continue;
+    if (!aiAttackAllowed(c.w, c.def, ai, atk) || !patterns.has(atk.pattern)) continue;
     total += atk.weight ?? 1;
   }
   if (total <= 0) return false;
@@ -172,7 +173,7 @@ export function aiTryAttack(c: AiCtx): boolean {
     if (ai.cds[i] > 0) continue;
     if (gap < atk.range[0] || gap > atk.range[1]) continue;
     if (atk.range[1] > 4 && !c.los) continue;
-    if (!attackAllowed(c.w, c.def, ai, atk) || !patterns.has(atk.pattern)) continue;
+    if (!aiAttackAllowed(c.w, c.def, ai, atk) || !patterns.has(atk.pattern)) continue;
     r -= atk.weight ?? 1;
     if (r < 0) return aiStartAttack(c, i);
   }
@@ -404,6 +405,15 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
       if (ai.atkT <= 0) {
         ai.state = AI_IDLE;
         ai.pattern = null;
+        // combo chains (EnemyAttackDef.chain): the follow-up starts immediately, ignoring range and cooldown
+        if (atk.chain && target) {
+          const attacks = def.attacks;
+          for (let i = 0; i < attacks.length; i++) {
+            if (attacks[i].id !== atk.chain) continue;
+            if (aiAttackAllowed(w, def, ai, attacks[i])) aiStartAttack(ctx, i);
+            break;
+          }
+        }
       }
     }
   }

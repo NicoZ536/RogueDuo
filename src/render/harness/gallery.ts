@@ -26,6 +26,9 @@ export interface GalleryOptions {
   /** Facing in degrees (sim angle; 90 = towards the camera). */
   facing: number;
   scene: string;
+  /** EntFlag bits / status mask applied to every entity (material state checks). */
+  flags: number;
+  status: number;
 }
 
 const SPACING_X = 3.4;
@@ -92,6 +95,10 @@ export class Gallery {
       ent.hp = ent.maxHp = 100;
       ent.facing = (opts.facing * Math.PI) / 180;
       ent.anim = animIndex;
+      ent.flags = opts.flags;
+      ent.status = opts.status;
+      ent.extra = 1;
+      ent.hp = opts.flags ? 62 : 100;
       ent.isNew = true;
       // clip timing for the loop (resolved through the same registry the renderer uses)
       const tpl = getModel(DB.enemies.byIndex(ent.def)?.model ?? modelId);

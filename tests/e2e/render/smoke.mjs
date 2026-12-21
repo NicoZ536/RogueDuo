@@ -45,19 +45,26 @@ function freePort() {
 
 async function startVite() {
   const port = await freePort();
-  const child = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  // run the Vite binary directly (not through npx) so the child can be stopped by pid
+  const bin = path.join(root, 'node_modules/vite/bin/vite.js');
+  const child = spawn(process.execPath, [bin, '--port', String(port), '--strictPort'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
   const url = `http://localhost:${port}`;
+  let output = '';
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('vite did not start within 60 s')), 60000);
+    const timer = setTimeout(() => reject(new Error('vite did not start within 60 s\n' + output)), 60000);
     const onData = (d) => {
-      if (String(d).includes('Local:') || String(d).includes('ready in')) {
+      output += String(d);
+      if (output.includes('Local:') || output.includes('ready in')) {
         clearTimeout(timer);
         resolve();
       }
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('exit', (code) => reject(new Error('vite exited early with code ' + code)));
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`vite exited early with code ${code}\n${output}`));
+    });
   });
   return { url, stop: () => child.kill('SIGTERM') };
 }

@@ -20,6 +20,7 @@ import {
 import { tileAt, tileBlocksShot, type PropRadiusFn } from '../movement';
 import { Actor, AiState, Delayed, Interactable, Pickup, Projectile, PropEnt, TEAM_ENEMY, TEAM_PLAYER, Zone, type DelayedFn } from './entities';
 import { SpatialHash } from './spatial';
+import { S } from './stats';
 import { Nav } from './nav';
 import type { PlayerState } from '../players/player';
 import type { Scene } from '../scenes/scene';
@@ -29,6 +30,8 @@ import type { ExpeditionModifierDef } from '../../data/types';
 
 export const MAX_ENTITY_ID = 65535;
 export const SOUL_ENERGY_MAX = 100;
+/** `soul_overflow_to_ult`: share of the soul energy overflow that becomes ultimate charge. */
+export const SOUL_OVERFLOW_RATIO = 0.5;
 /** Cosmetic events are dropped while the undrained queue is longer than this. */
 const EVENT_SOFT_CAP = 4096;
 
@@ -159,9 +162,19 @@ export class World {
     castIdx: 0,
     zoneT: 0,
   };
+  /** Current maximum of the shared soul energy (100 + 25 per `soul_energy_max_+25`; see coop/teamflags). */
+  soulEnergyMax = SOUL_ENERGY_MAX;
   reviveTokens = 0;
-  /** Solo self-rescue already used this run. */
-  lastSparkUsed = false;
+  /** Solo self-rescues ("Letzter Funke") used this run; the allowance is 1 + `revive_token_+1` counts. */
+  lastSparksUsed = 0;
+  /** Run shards granted at the start by `start_shards_+25` — excluded from the end-of-run conversion. */
+  startShards = 0;
+  /** True once coop/runflags.initRunState ran for the current expedition (GameSim.startExpedition resets it). */
+  runInit = false;
+  /** Sim time from which the shared life pledge (`coop_life_pledge`) is ready again. */
+  pledgeReadyAt = 0;
+  /** Per-room state, reset by setLayout. */
+  readonly room = { eliteRefillUsed: false };
   /** Entity ids of destroyed destructible props (for movement collision). */
   readonly deadProps = new Set<number>();
   /** Enemy-team actors that count for "enemies left". */
@@ -256,14 +269,56 @@ export class World {
     this.run.summary = summary;
     this.run.rev++;
   }
+  /**
+   * Solo self-rescue already used this run (legacy boolean view of `lastSparksUsed`; assigning false resets the
+   * counter — scenes/common.beginScene does that at every scene start).
+   */
+  get lastSparkUsed(): boolean {
+    return this.lastSparksUsed > 0;
+  }
+  set lastSparkUsed(v: boolean) {
+    if (!v) this.lastSparksUsed = 0;
+    else if (this.lastSparksUsed < 1) this.lastSparksUsed = 1;
+  }
+  /**
+   * Change the shared soul energy by a raw amount (costs, refunds): clamped to [0, soulEnergyMax].
+   * A positive overflow is converted into ultimate charge for players with `soul_overflow_to_ult` (50 %).
+   */
   addSoulEnergy(amount: number): void {
     if (amount === 0) return;
     let v = this.soulEnergy + amount;
+    const max = this.soulEnergyMax;
     if (v < 0) v = 0;
-    else if (v > SOUL_ENERGY_MAX) v = SOUL_ENERGY_MAX;
+    else if (v > max) {
+      const over = v - max;
+      v = max;
+      for (let i = 0; i < 2; i++) {
+        const p = this.players[i];
+        if (!p || !p.up || !p.build.hasFlag('soul_overflow_to_ult')) continue;
+        p.ultCharge += over * SOUL_OVERFLOW_RATIO;
+        if (p.ultCharge > 100) p.ultCharge = 100;
+      }
+    }
     this.soulEnergy = v;
   }
-  /** Highest soulGain multiplier among the present players. */
+  /**
+   * Soul energy *gain* (kills, synergies, proximity, orbs, `soulEnergy` effects): scaled by the team's soulGain —
+   * the higher `soulGain` stat of the present players applies (it does not add up in co-op).
+   */
+  gainSoulEnergy(amount: number): void {
+    if (!(amount > 0)) {
+      this.addSoulEnergy(amount);
+      return;
+    }
+    let m = 0;
+    for (let i = 0; i < 2; i++) {
+      const p = this.players[i];
+      if (!p) continue;
+      const g = p.actor.stats[S_SOUL_GAIN];
+      if (g > m) m = g;
+    }
+    this.addSoulEnergy(amount * (1 + m));
+  }
   playerCount(): number {
     return (this.players[0] ? 1 : 0) + (this.players[1] ? 1 : 0);
   }
@@ -458,6 +513,7 @@ export class World {
     this.clearEntities();
     this.layout = layout;
     this.roomSerial++;
+    this.room.eliteRefillUsed = false;
     this.hash.resize(layout.w, layout.h);
     this.rebuildShotGrid();
     for (let i = 0; i < layout.props.length; i++) {
@@ -581,6 +637,7 @@ export class World {
 }
 
 const scratchNearest: Actor[] = [];
+const S_SOUL_GAIN = S.soulGain;
 
 function sweep<T extends { active: boolean; id: number }>(list: T[], pool: T[], idUsed: Uint8Array): void {
   for (let i = list.length - 1; i >= 0; i--) {

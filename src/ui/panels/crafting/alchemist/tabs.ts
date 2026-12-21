@@ -15,11 +15,6 @@ import { craftRecipe, recipeBlockers } from '../shared/recipesTab';
 import { costList, detailHead, detailPane, emptyState, label, note, para, row } from '../shared/widgets';
 import { elixirModel, potionViews, type ElixirView, type PotionView } from './model';
 
-interface Entry {
-  def: ConsumableDef;
-  recipe: RecipeView | null;
-}
-
 /** Row state of a consumable whose recipe is not available yet. */
 function lockBadge(recipe: RecipeView | null): HTMLElement | null {
   if (!recipe) return null;

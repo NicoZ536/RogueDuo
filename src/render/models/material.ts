@@ -90,7 +90,7 @@ const FRAG_ALBEDO = /* glsl */ `
 	// status tint: wash the albedo towards the tint colour, keeping value contrast
 	{
 		float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-		diffuseColor.rgb = mix( diffuseColor.rgb, uFxC.rgb * ( 0.18 + lum * 1.9 ), uFxC.a );
+		diffuseColor.rgb = mix( diffuseColor.rgb, uFxC.rgb * ( 0.18 + lum * 1.9 ), uFxC.a * 0.7 );
 		// frost: pale, desaturated
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.66, 0.9 ) * ( 0.16 + lum * 1.3 ), uFxD.a * 0.75 );
 	}
@@ -107,7 +107,7 @@ const FRAG_SURFACE = /* glsl */ `
 const FRAG_EMISSIVE = /* glsl */ `
 	// emissive parts keep a hint of facet shading so crystals do not turn into flat white shapes
 	totalEmissiveRadiance += uFxA.rgb * ( uFxA.a * vFx.x * ( 0.55 + 0.45 * saturate( dot( normal, normalize( vViewPosition ) ) ) ) );
-	totalEmissiveRadiance += uFxC.rgb * ( uFxC.a * 0.22 );
+	totalEmissiveRadiance += uFxC.rgb * ( uFxC.a * 0.1 );
 `;
 
 const FRAG_FINAL = /* glsl */ `
@@ -120,10 +120,10 @@ const FRAG_FINAL = /* glsl */ `
 		// characters never sink into the dark ground: a little self-illumination of their own colours
 		outgoingLight += diffuseColor.rgb * 0.11;
 		// elite outline glow
-		outgoingLight += uFxD.rgb * ( uFxB.w * ( 0.12 + fres * 2.2 ) );
+		outgoingLight += uFxD.rgb * ( uFxB.w * ( 0.03 + fres * 1.7 ) );
 		// dissolve edge burns in the accent colour
 		float edge = ( 1.0 - smoothstep( uFxB.y, uFxB.y + 0.12, rdeNoise ) ) * step( 0.001, uFxB.y );
-		outgoingLight += uFxA.rgb * ( edge * 5.0 );
+		outgoingLight += uFxA.rgb * ( edge * 2.5 );
 		// hit flash
 		outgoingLight = mix( outgoingLight, vec3( 1.7 ), uFxB.x * 0.9 );
 	}

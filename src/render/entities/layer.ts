@@ -9,30 +9,28 @@
  * Handles isNew / removed (plus a stale-stamp sweep in case a removal was missed), death ghosts, room changes.
  * No allocations in update() once the pools are warm.
  */
-import { Group, Mesh } from 'three';
-import type { BufferGeometry, Object3D } from 'three';
+import { Group } from 'three';
+import type { Object3D } from 'three';
 import { DB, isBossDef } from '../../data/registry';
 import { CLASS_IDS } from '../../shared/ids';
 import type { WeaponFamilyId } from '../../shared/ids';
 import { EntFlag, EntKind } from '../../sim/api';
 import type { FrameView, QualitySettings, ViewEntity } from '../api';
 import type { CameraRig } from '../camera/cameraRig';
-import { interactableVisuals, propVisuals } from '../env/props';
-import type { StaticVisualDef } from '../env/props';
-import type { LightRig, LightSource } from '../lighting/rig';
+import type { LightRig } from '../lighting/rig';
 import { ModelInstance } from '../models/instance';
-import { getPropMaterial } from '../models/material';
 import { getModel } from '../models/registry';
 import type { ModelHint } from '../models/registry';
 import { ART } from '../visualIds';
 import { ActorVisual } from './actors';
 import type { ActorFrameInfo } from './actors';
-import { DecalBatch, DecalShape, GlowBatch, ShapeBatch } from './batches';
+import { DecalBatch, GlowBatch, ShapeBatch } from './batches';
 import './defaults';
 import { drawPickup } from './defaults';
 import { HealthBarBatch, NumberBatch } from './overlays';
 import { projectileVisuals, zoneVisuals } from './registries';
 import type { EntityVisual, VisualContext } from './registries';
+import { StaticEntities } from './statics';
 
 export interface PlayerAppearance {
   weapon?: WeaponFamilyId | null;
@@ -53,16 +51,6 @@ interface SimpleEntry {
   kind: number;
   key: string;
   visual: EntityVisual;
-}
-
-interface StaticEntry {
-  entId: number;
-  slot: number;
-  stamp: number;
-  mesh: Mesh;
-  def: StaticVisualDef;
-  light: LightSource | null;
-  interactable: boolean;
 }
 
 const MAX_POOLED_PER_KEY = 40;
@@ -95,9 +83,7 @@ export class EntityLayer {
   private readonly freeEntries: SimpleEntry[] = [];
   private readonly visualPool = new Map<string, EntityVisual[]>();
   // interactables / props
-  private readonly staticById = new Map<number, StaticEntry>();
-  private readonly statics: StaticEntry[] = [];
-  private readonly staticPool: StaticEntry[] = [];
+  private readonly statics: StaticEntities;
   // pending spawn styles announced by events before the entity shows up
   private readonly pendingSpawnId: number[] = [];
   private readonly pendingSpawnHow: string[] = [];
@@ -111,6 +97,7 @@ export class EntityLayer {
     this.root.name = 'entities';
     this.root.add(this.shadows.mesh, this.decals.mesh, this.glows.mesh, this.bars.mesh, this.numbers.mesh);
     this.shapes.addTo(this.root);
+    this.statics = new StaticEntities(this.root, lights);
     this.ctx = { time: 0, dt: 0, decals: this.decals, shadows: this.shadows, glows: this.glows, shapes: this.shapes, lights, camera, quality, reducedEffects: false, root: this.root };
     this.info = {
       focusX: 0,
@@ -309,7 +296,7 @@ export class EntityLayer {
           break;
         case EntKind.Interactable:
         case EntKind.Prop:
-          this.updateStatic(e, stamp);
+          this.statics.update(e, stamp, ctx);
           break;
         default:
           break;
@@ -328,10 +315,7 @@ export class EntityLayer {
       const s = this.simples[i] as SimpleEntry;
       if (s.stamp !== stamp) this.removeEntity(s.entId);
     }
-    for (let i = this.statics.length - 1; i >= 0; i--) {
-      const s = this.statics[i] as StaticEntry;
-      if (s.stamp !== stamp) this.removeEntity(s.entId);
-    }
+    this.statics.sweep(stamp);
 
     // ghosts (death + dissolve after removal) and outros
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
@@ -471,70 +455,6 @@ export class EntityLayer {
     this.freeEntries.push(s);
   }
 
-  // ── interactables / destructible props ──────────────────────────────────────────────────────────────
-
-  private updateStatic(e: ViewEntity, stamp: number): void {
-    let s = this.staticById.get(e.id);
-    if (!s) {
-      const inter = e.kind === EntKind.Interactable;
-      const visualId = inter ? (DB.interactables.byIndex(e.def)?.visual ?? 'rune_stone') : (DB.props.byIndex(e.def)?.visual ?? 'crate');
-      const reg = inter ? interactableVisuals : propVisuals;
-      const def = reg.resolve(visualId);
-      const geo: BufferGeometry | null = reg.geometry(visualId, e.id);
-      s = this.staticPool.pop() ?? { entId: 0, slot: 0, stamp: 0, mesh: new Mesh(undefined, getPropMaterial()), def, light: null, interactable: inter };
-      s.entId = e.id;
-      s.def = def;
-      s.interactable = inter;
-      if (geo) s.mesh.geometry = geo;
-      s.mesh.material = def.material ?? getPropMaterial();
-      s.mesh.visible = !!geo;
-      s.mesh.userData.hasGeo = !!geo;
-      s.mesh.castShadow = def.castShadow ?? true;
-      s.mesh.receiveShadow = def.receiveShadow ?? true;
-      s.mesh.matrixAutoUpdate = true;
-      this.root.add(s.mesh);
-      if (def.light) {
-        s.light = this.ctx.lights.acquireLight();
-        if (s.light) {
-          s.light.color.setHex(def.light.color);
-          s.light.radius = def.light.radius;
-          s.light.flicker = def.light.flicker ?? 0;
-          s.light.intensity = def.light.intensity;
-        }
-      }
-      s.slot = this.statics.length;
-      this.statics.push(s);
-      this.staticById.set(e.id, s);
-    }
-    s.stamp = stamp;
-    const hidden = (e.flags & (EntFlag.Hidden | EntFlag.Dead)) !== 0;
-    const mesh = s.mesh;
-    mesh.visible = !hidden && mesh.userData.hasGeo === true;
-    const sc = e.scale > 0 ? e.scale : 1;
-    mesh.position.set(e.x, e.z, e.y);
-    mesh.rotation.y = Math.PI / 2 - e.facing;
-    mesh.scale.setScalar(sc);
-    if (s.light) {
-      s.light.x = e.x;
-      s.light.y = e.y;
-      s.light.z = (s.def.light?.z ?? 1) * sc;
-      s.light.intensity = hidden ? 0 : (s.def.light?.intensity ?? 1) * (e.flags & EntFlag.Active ? 1.3 : 1);
-    }
-    if (hidden || !s.interactable) return;
-    // affordances: usable → soft ring, objective → pulsing beacon
-    const glow = s.def.glow ?? ART.coronaGold;
-    const ctx = this.ctx;
-    if (e.flags & EntFlag.Active) {
-      const pulse = 0.7 + 0.3 * Math.sin(ctx.time * 3 + e.id);
-      ctx.decals.push(DecalShape.Ring, e.x, e.y, 1.25, 1.25, 0, glow, 1.2 * pulse, 0.7, 0, 0.86, 0.3);
-    }
-    if (e.flags & EntFlag.Highlight) {
-      const pulse = 0.6 + 0.4 * Math.sin(ctx.time * 4 + e.id);
-      ctx.decals.push(DecalShape.Rune, e.x, e.y, 1.7, 1.7, 0, glow, 1.6, 0.9 * pulse, 1, 0, 0.03);
-      ctx.glows.pushBeam(e.x, e.y, 0, 0.3, 3.2, glow, 0.5 * pulse);
-    }
-  }
-
   // ── removal ─────────────────────────────────────────────────────────────────────────────────────────
 
   private removeEntity(id: number): void {
@@ -563,20 +483,7 @@ export class EntityLayer {
       else this.recycleSimple(s);
       return;
     }
-    const st = this.staticById.get(id);
-    if (st) {
-      this.staticById.delete(id);
-      const last = this.statics[this.statics.length - 1] as StaticEntry;
-      this.statics[st.slot] = last;
-      last.slot = st.slot;
-      this.statics.pop();
-      this.root.remove(st.mesh);
-      if (st.light) {
-        this.ctx.lights.releaseLight(st.light);
-        st.light = null;
-      }
-      this.staticPool.push(st);
-    }
+    this.statics.remove(id);
   }
 
   /** Drop every visual immediately (room change, renderer deactivation). */
@@ -601,23 +508,14 @@ export class EntityLayer {
     this.simpleById.clear();
     for (const s of this.outros) this.recycleSimple(s);
     this.outros.length = 0;
-    for (const st of this.statics) {
-      this.root.remove(st.mesh);
-      if (st.light) {
-        this.ctx.lights.releaseLight(st.light);
-        st.light = null;
-      }
-      this.staticPool.push(st);
-    }
-    this.statics.length = 0;
-    this.staticById.clear();
+    this.statics.clear();
     this.pendingSpawnId.length = 0;
     this.pendingSpawnHow.length = 0;
     this.numbers.clear();
   }
 
   get stats(): { visible: number; total: number } {
-    return { visible: this.visibleActors, total: this.actors.length + this.simples.length + this.statics.length + this.ghosts.length };
+    return { visible: this.visibleActors, total: this.actors.length + this.simples.length + this.statics.count + this.ghosts.length };
   }
 
   dispose(): void {

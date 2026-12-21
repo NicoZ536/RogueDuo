@@ -36,18 +36,28 @@ export function computeStatSheet(loadout: PlayerLoadout, campaign: CampaignView,
   return sheetFromBuild(compileBuild(loadout, campaign, extras));
 }
 
-/** Resolve `{param}` and `{param%}` placeholders of an ability description. */
+const fmtNum = (v: number): string => (Number.isInteger(v) ? String(v) : (Math.round(v * 100) / 100).toString().replace('.', ','));
+
+/**
+ * Resolve the placeholders of an ability description (binding format rules):
+ *  - `{param%}`  fraction shown as a percentage including the sign: 0.25 → "25 %".
+ *  - `{param}`   raw number with a decimal comma — except params whose name ends in `Pct` or `Chance`: those are
+ *                fractions by convention and are shown × 100; the " %" sign is appended unless the text itself
+ *                continues with one ("{healPct} % deiner LP" and "{storePct} deines Schadens" both read correctly).
+ *  - Built-ins: `cooldown`, `cost` (absolute value), `range`, `charges`. Unknown names stay untouched.
+ */
 export function formatAbilityDesc(desc: string, ab: ResolvedAbility): string {
-  return desc.replace(/\{(\w+)(%?)\}/g, (_m, name: string, pct: string) => {
+  return desc.replace(/\{(\w+)(%?)\}(\s*%)?/g, (m: string, name: string, pct: string, sign: string | undefined) => {
     let v: number | undefined;
     if (name === 'cooldown') v = ab.cooldown;
     else if (name === 'cost') v = Math.abs(ab.cost);
     else if (name === 'range') v = ab.range;
     else if (name === 'charges') v = ab.charges;
     else v = ab.params[name];
-    if (v === undefined) return `{${name}}`;
-    if (pct) return `${Math.round(v * 100)} %`;
-    return Number.isInteger(v) ? String(v) : (Math.round(v * 100) / 100).toString().replace('.', ',');
+    if (v === undefined) return m;
+    // a "%" following the placeholder in the text is swallowed for percentage placeholders (never doubled)
+    if (pct || /(Pct|Chance)$/.test(name)) return `${fmtNum(Math.round(v * 1000) / 10)} %`;
+    return fmtNum(v) + (sign ?? '');
   });
 }
 

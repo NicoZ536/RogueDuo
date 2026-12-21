@@ -16,6 +16,8 @@ import { S, StatBlock, statIndex } from '../core/stats';
 import { resolveAbility, type AbilityModEntry, type ResolvedAbility } from './ability';
 
 export const UPGRADE_IMPLICIT_SCALE = 0.08;
+/** Potion charges every class has before talents / items (ClassDef.baseStats.potionCharges overrides it upwards only). */
+export const DEFAULT_POTION_CHARGES = 3;
 
 export interface CompiledTrigger {
   def: TriggerDef;
@@ -37,6 +39,8 @@ export interface BuildExtras {
 export class CompiledBuild {
   readonly stats = new StatBlock();
   readonly flags = new Map<string, number>();
+  /** Share of `flags` that comes from the shared co-op tree (it sits in both players' builds — team sums count it once). */
+  readonly coopFlags = new Map<string, number>();
   readonly triggers: CompiledTrigger[] = [];
   readonly abilityMods: AbilityModEntry[] = [];
   readonly granted = new Set<string>();
@@ -77,8 +81,9 @@ export class CompiledBuild {
     if (this.warnings.length < 64) this.warnings.push(msg);
   }
 
-  addBundle(bundle: ModBundle | undefined, mult: number, source: string): void {
+  addBundle(bundle: ModBundle | undefined, mult: number, source: string, shared = false): void {
     if (!bundle || mult <= 0) return;
+    if (shared && bundle.flags) for (const f of bundle.flags) this.coopFlags.set(f, (this.coopFlags.get(f) ?? 0) + mult);
     this.stats.applyMods(bundle.stats, mult);
     if (bundle.stats) {
       for (const m of bundle.stats) if (statIndex(m.stat) < 0) this.warn(`${source}: unknown stat "${m.stat}"`);
@@ -126,9 +131,9 @@ function addTalent(b: CompiledBuild, nodeId: string, rank: number, coop: boolean
   }
   const r = Math.min(Math.floor(rank), node.maxRank);
   const src = `talent:${nodeId}`;
-  b.addBundle(node.perRank, r, src);
-  b.addBundle(node.atRank1, 1, `${src}:r1`);
-  if (r >= node.maxRank) b.addBundle(node.atMax, 1, `${src}:max`);
+  b.addBundle(node.perRank, r, src, coop);
+  b.addBundle(node.atRank1, 1, `${src}:r1`, coop);
+  if (r >= node.maxRank) b.addBundle(node.atMax, 1, `${src}:max`, coop);
 }
 
 function addItems(b: CompiledBuild, loadout: PlayerLoadout): void {
@@ -231,6 +236,8 @@ export function compileBuild(loadout: PlayerLoadout, campaign: CampaignView, ext
     const i = statIndex(k);
     if (i >= 0) b.stats.base(i, (cls.perLevel[k] as number) * (level - 1));
   }
+  // engine baseline: no class starts below the default potion charges
+  if (b.stats.add[S.potionCharges] < DEFAULT_POTION_CHARGES) b.stats.add[S.potionCharges] = DEFAULT_POTION_CHARGES;
   b.stats.base(S.resourceMax, cls.resource.max);
   b.stats.base(S.resourceRegen, cls.resource.regen);
   b.addBundle(cls.passive.bundle, 1, `passive:${cls.id}`);

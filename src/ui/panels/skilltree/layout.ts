@@ -10,7 +10,7 @@ import type { TalentNode, TalentTreeDef } from '@/data/types';
 export const NODE = 64;
 /** Node button box (frame + rank pips + two-line name). */
 export const NODE_BOX_W = 100;
-export const NODE_BOX_H = 112;
+export const NODE_BOX_H = 116;
 export const CELL_W = 108;
 export const CELL_H = 124;
 /** Left gutter that holds the tier labels. */

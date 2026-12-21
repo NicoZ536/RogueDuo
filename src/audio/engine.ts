@@ -25,13 +25,13 @@ export interface EngineEnv {
 const lastVariant = new WeakMap<ManifestEvent, number>();
 
 /** Pick a random file of the event (avoids repeating the previous variation when there are several). */
-export function pickFile(def: ManifestEvent, random: () => number): string {
+export function pickFile(def: ManifestEvent, rng: { random(): number }): string {
   const n = def.files.length;
   if (n <= 1) return def.files[0] ?? '';
   const last = lastVariant.get(def);
-  let i = Math.floor(random() * n);
+  let i = Math.floor(rng.random() * n);
   if (i >= n) i = n - 1;
-  if (i === last) i = (i + 1 + Math.floor(random() * (n - 1))) % n;
+  if (i === last) i = (i + 1 + Math.floor(rng.random() * (n - 1))) % n;
   lastVariant.set(def, i);
   return def.files[i] as string;
 }

@@ -13,6 +13,7 @@ import {
   inferArchetype,
   listModelIds,
   mirrorBoneName,
+  radial,
   resolveRecipe,
 } from '../../../src/render/models';
 import type { ModelTemplate, Palette } from '../../../src/render/models';
@@ -94,6 +95,32 @@ describe('ModelKit builder', () => {
 
   it('builds a valid stand-in for every archetype', () => {
     for (const a of ARCHETYPES) checkTemplate(buildTemplate('fallback_' + a, fallbackRecipe(a, NEUTRAL)));
+  });
+
+  it('builds the worked example from docs/RENDER_GUIDE.md', () => {
+    const t = buildTemplate('fw_borkenwaechter_doc', {
+      archetype: 'heavy',
+      proportions: { shoulderW: 0.56 },
+      palette: { base: 0x4a3a2a, secondary: 0x4c6b34, metal: 0x77705e, skin: 0x8b7450, accent: 0x35e8cc },
+      scale: 1.1,
+      anim: { tempo: 0.85, walkSpeed: 1.2, runSpeed: 3 },
+      chains: [{ name: 'moss', bone: 'chest', pos: [0, 0.2, -0.3], dir: [0, -1, -0.2], segments: 2, segLen: 0.3 }],
+      parts: [
+        { shape: 'box', bone: 'chest', size: [0.8, 0.6, 0.5], pos: [0, 0.1, 0], taper: 1.2, bevel: 0.2 },
+        { shape: 'crystal', bone: 'chest', r: 0.1, h: 0.24, pos: [0, 0.1, 0.27], color: 'accent', emissive: 1 },
+        { shape: 'box', bone: 'head', size: [0.3, 0.28, 0.3], pos: [0, 0.1, 0], color: 'skin', bevel: 0.2 },
+        { shape: 'box', bone: 'upperarm_L', size: [0.24, 0.46, 0.26], pos: [0, -0.2, 0], mirror: true },
+        { shape: 'box', bone: 'forearm_L', size: [0.28, 0.46, 0.3], pos: [0, -0.2, 0], color: 'secondary', mirror: true },
+        { shape: 'box', bone: 'thigh_L', size: [0.26, 0.4, 0.28], pos: [0, -0.19, 0], mirror: true },
+        { shape: 'box', bone: 'shin_L', size: [0.24, 0.34, 0.26], pos: [0, -0.17, 0], color: 'dark', mirror: true },
+        ...radial({ shape: 'horn', bone: 'chest', r: 0.06, len: 0.4, curve: 40, color: 'dark' }, 5, 0.3, { y: 0.38, startDeg: 110, arcDeg: 140, tiltDeg: -50 }),
+        { shape: 'ribbon', bone: '', chain: 'moss', width: 0.7, width2: 0.5, color: 'secondary', jag: 0.5 },
+      ],
+    });
+    checkTemplate(t);
+    expect(t.rig.chains.some((c) => c.name === 'moss')).toBe(true);
+    // mirrored parts land on both sides
+    expect(t.min[0]).toBeCloseTo(-t.max[0], 2);
   });
 
   it('caches templates and shares geometry between lookups', () => {

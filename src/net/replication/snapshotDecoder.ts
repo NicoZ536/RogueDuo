@@ -1,15 +1,16 @@
 /** Snapshot decoder — wire format and loss model are documented in snapshotFormat.ts. */
 import { BinTag } from '../api';
 import { copySnapEntity, createSnapEntity, type SnapEntity, type Snapshot } from '../../sim/api';
-import { F_ANIM, F_EXTRA, F_FACING, F_FLAGS, F_HP, F_MAXHP, F_OWNER, F_SCALE, F_SHIELD, F_SLEEP, F_STATUS, F_Z, HEADER, KIND_MASK, MAX_DATAGRAM, POS_SCALE, SNAPSHOT_VERSION, TAU, UNKNOWN_MAX_HP, type SnapshotPart } from './snapshotFormat';
+import { F_ANIM, F_EXTRA, F_FACING, F_FLAGS, F_HP, F_MAXHP, F_OWNER, F_SCALE, F_SHIELD, F_SLEEP, F_STATUS, F_Z, HEADER, KIND_MASK, KIND_MAX, MAX_DATAGRAM, POS_SCALE, SNAPSHOT_VERSION, TAU, UNKNOWN_MAX_HP, type SnapshotPart } from './snapshotFormat';
 
 export class SnapshotDecoder {
   /** Counters (diagnostics / tests). */
-  readonly stats = { datagrams: 0, malformed: 0, unknownSleepers: 0 };
+  readonly stats = { datagrams: 0, malformed: 0, unknownSleepers: 0, stale: 0 };
 
   private buf = new Uint8Array(MAX_DATAGRAM + 64);
   private dv = new DataView(this.buf.buffer);
-  private readonly info: SnapshotPart = { tick: 0, part: 0, parts: 1, idLo: 1, idHi: 65535 };
+  private readonly keep = new Uint16Array(256);
+  private readonly info: SnapshotPart = { tick: 0, part: 0, parts: 1, idLo: 1, idHi: 65535, keep: this.keep, keepCount: 0 };
   // last known state per id (for sleep markers)
   private readonly known: SnapEntity[] = [];
   private knownCount = 0;
@@ -54,7 +55,9 @@ export class SnapshotDecoder {
   /**
    * Decode one datagram. `out` receives the header fields and — in ents[0..count) — the entities listed in this
    * datagram (full state, also for sleeping entities). Returns the part description (object reused between
-   * calls) or null when the datagram is not a valid snapshot.
+   * calls) or null when the datagram is not a valid snapshot or is older than one that was already applied
+   * (the channel is unordered: a late datagram must not overwrite newer state or resurrect removed entities).
+   * Never throws, whatever the input.
    */
   decode(data: ArrayBuffer | Uint8Array, out: Snapshot): SnapshotPart | null {
     const src = data instanceof Uint8Array ? data : new Uint8Array(data);
@@ -73,19 +76,29 @@ export class SnapshotDecoder {
 
     const tick = dv.getUint32(2, true);
     const roomId = b[12]!;
-    if (roomId !== this.roomId || tick + 600 < this.lastTick) {
+    const parts = b[11]!;
+    if (parts === 0 || b[10]! >= parts) return this.bad(out);
+    if (tick < this.lastTick && this.lastTick - tick < 600) {
+      // out of order: something newer (possibly of the next room) is already applied
+      this.stats.stale++;
+      out.count = 0;
+      return null;
+    }
+    if (roomId !== this.roomId || tick < this.lastTick) {
       // new room / restarted simulation: nothing we remember applies any more
       this.reset();
       this.roomId = roomId;
     }
-    if (tick > this.lastTick) this.lastTick = tick;
+    this.lastTick = tick;
 
     const info = this.info;
     info.tick = tick;
     info.part = b[10]!;
-    info.parts = b[11]!;
+    info.parts = parts;
     info.idLo = dv.getUint16(27, true);
     info.idHi = dv.getUint16(29, true);
+    info.keepCount = 0;
+    if (info.idLo < 1 || info.idHi < info.idLo) return this.bad(out);
     const count = dv.getUint16(31, true);
 
     out.tick = tick;
@@ -120,12 +133,15 @@ export class SnapshotDecoder {
       this.touched[id] = stamp;
       const lo = b[o++]!;
       const kind = lo & 15;
+      if (kind > KIND_MAX || id > info.idHi) return this.bad(out);
       if (written >= ents.length) ents.push(createSnapEntity());
       const e = ents[written]!;
       if (lo & F_SLEEP) {
         const i = this.slot[id]!;
         if (i < 0) {
-          this.stats.unknownSleepers++; // its full state was lost; the periodic refresh brings it back
+          // its full state was lost; the periodic refresh brings it back — until then: alive, state unknown
+          this.stats.unknownSleepers++;
+          if (info.keepCount! < this.keep.length) this.keep[info.keepCount!++] = id;
           continue;
         }
         copySnapEntity(e, this.known[i]!);
@@ -208,11 +224,14 @@ export class SnapshotDecoder {
         }
         e.extra = v >>> 0;
       } else e.extra = 0;
+      let newMaxHp = -1;
       if (bits & F_MAXHP) {
-        this.maxHp[id] = dv.getFloat32(o, true);
+        newMaxHp = dv.getFloat32(o, true);
         o += 4;
       }
-      if (o > len) return this.bad(out);
+      if (o > len) return this.bad(out); // truncated: the body above was read from stale buffer bytes
+      // NaN / infinite / absurd values never reach hp maths
+      if (newMaxHp >= 0 && newMaxHp < 1e9) this.maxHp[id] = newMaxHp;
       if (KIND_MASK[kind]! & F_HP) {
         const known = this.maxHp[id]!;
         const maxHp = known === known ? known : UNKNOWN_MAX_HP;

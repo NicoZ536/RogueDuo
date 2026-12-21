@@ -120,7 +120,7 @@ describe('snapshot codec', () => {
     expect(d).toHaveLength(1);
     expect(d[0]![0]).toBe(BinTag.Snapshot);
     const info = w.apply(d[0]!)!;
-    expect(info).toEqual({ tick: 123456, part: 0, parts: 1, idLo: 1, idHi: 65535 });
+    expect(info).toMatchObject({ tick: 123456, part: 0, parts: 1, idLo: 1, idHi: 65535, keepCount: 0 });
     expect(w.header.tick).toBe(123456);
     expect(w.header.time).toBeCloseTo(2057.6, 4);
     expect(w.header.roomId).toBe(7);

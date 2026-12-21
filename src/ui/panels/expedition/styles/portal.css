@@ -1,0 +1,375 @@
+/* Expedition portal: stepper, region carousel, expedition / difficulty / modifier rows, summary, upgrade view. */
+
+/* ── stepper ────────────────────────────────────────────────────────────── */
+.rdx-steps {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rd-root .rdx-step {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: var(--rd-tap);
+  height: var(--rd-tap);
+  padding: 0 7px;
+  color: var(--rd-bone-dim);
+  transition: color var(--rd-t) var(--rd-ease);
+}
+/* connector between steps */
+.rdx-step + .rdx-step::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  width: 8px;
+  height: 1px;
+  background: var(--rd-line);
+}
+.rdx-step__n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-xs);
+  border: 1px solid var(--rd-line);
+  background: rgba(11, 10, 16, 0.6);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transition:
+    background var(--rd-t) var(--rd-ease),
+    color var(--rd-t) var(--rd-ease);
+}
+.rdx-step__label {
+  display: none;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-sm);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.rdx-step.is-done .rdx-step__n {
+  color: var(--rd-gold);
+  background: rgba(217, 179, 106, 0.22);
+}
+.rdx-step.is-active {
+  color: var(--rd-gold-hi);
+}
+.rdx-step.is-active .rdx-step__n {
+  color: #1c1408;
+  background: linear-gradient(180deg, var(--rd-gold-hi), var(--rd-gold) 55%, #a8823f);
+  filter: drop-shadow(0 0 6px var(--rd-gold-glow));
+}
+.rdx-step.is-active .rdx-step__label {
+  display: inline;
+}
+.rdx-step:disabled {
+  opacity: 0.4;
+}
+
+/* ── region carousel ────────────────────────────────────────────────────── */
+.rdx-regions {
+  flex: 1 1 0;
+  display: flex;
+  align-items: stretch;
+  gap: var(--rd-s2);
+  padding: 3px 3px 6px;
+  scroll-snap-type: x proximity;
+}
+.rd-root .rdx-region {
+  position: relative;
+  flex: 0 0 142px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 6px 8px;
+  text-align: center;
+  scroll-snap-align: center;
+  border: 1px solid var(--rd-line-soft);
+  background:
+    radial-gradient(130% 55% at 50% 0%, color-mix(in srgb, var(--rdx-accent) 26%, transparent), transparent 72%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rdx-ground) 42%, #17141f) 0%, #110e18 88%);
+  transition:
+    transform var(--rd-t-fast) var(--rd-ease),
+    border-color var(--rd-t) var(--rd-ease),
+    box-shadow var(--rd-t) var(--rd-ease);
+}
+.rd-root .rdx-region:active {
+  transform: scale(0.975);
+}
+.rd-root .rdx-region.is-active {
+  border-color: var(--rdx-accent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--rdx-accent) 70%, transparent),
+    0 0 18px color-mix(in srgb, var(--rdx-accent) 32%, transparent);
+}
+.rdx-region.is-active::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: -1px;
+  height: 3px;
+  background: var(--rdx-accent);
+  box-shadow: 0 0 10px var(--rdx-accent);
+}
+.rdx-region.is-locked {
+  --rdx-accent: var(--rd-bone-faint) !important;
+}
+.rdx-region.is-locked > * {
+  opacity: 0.62;
+}
+.rdx-region__chapter {
+  font-family: var(--rd-font-display);
+  font-weight: 600;
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-bronze-hi);
+}
+.rdx-region__name {
+  margin-top: 2px;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-sm);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.12;
+  color: var(--rd-bone);
+}
+.rdx-region__sub {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.15;
+  color: color-mix(in srgb, var(--rdx-accent) 75%, var(--rd-bone));
+}
+.rdx-region__lvl {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+}
+.rdx-region__seal {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--rd-fs-xs);
+  line-height: 1.1;
+  color: var(--rd-bone-dim);
+}
+.rdx-region.is-restored .rdx-region__seal {
+  color: var(--rd-gold);
+}
+
+/* ── expedition / difficulty / modifier rows ────────────────────────────── */
+.rdx-exp.is-done .rdx-numeral {
+  color: var(--rd-good);
+}
+.rdx-diff {
+  border-left: 3px solid var(--rdx-accent) !important;
+}
+.rdx-diff__name {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rdx-accent);
+}
+.rdx-diff.is-locked .rdx-diff__name {
+  color: var(--rd-bone-faint);
+}
+.rdx-mod .rd-listrow__right {
+  gap: var(--rd-s3);
+}
+.rdx-mod.is-blocked {
+  opacity: 0.55;
+}
+.rdx-slots {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+}
+.rdx-focus__name {
+  font-weight: 700;
+  color: var(--rd-bone);
+}
+.rdx-forced,
+.rdx-portalnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rdx-forced > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--rd-ember);
+}
+.rdx-portalnote > svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* ── summary ────────────────────────────────────────────────────────────── */
+.rdx-sum__title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  min-width: 0;
+}
+.rdx-sum__name {
+  font-size: var(--rd-fs-lg);
+  color: var(--rd-bone);
+}
+.rdx-diffbadge {
+  flex: none;
+}
+.rdx-sum__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.rdx-sum__scroll > * {
+  flex: none;
+}
+.rdx-sum__scroll > .rd-section {
+  margin-top: 6px;
+}
+.rdx-prows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 6px;
+}
+.rdx-prow {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-width: 0;
+  padding: 5px var(--rd-s2);
+  border: 1px solid var(--rd-line-faint);
+  background: rgba(11, 10, 16, 0.45);
+}
+.rdx-prow__name {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rdx-seed {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+}
+.rdx-seed > .rd-input {
+  flex: 0 0 150px;
+}
+.rdx-startstate {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+}
+.rdx-ready {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-height: 30px;
+  padding: 2px var(--rd-s2);
+  border: 1px solid var(--rd-line-faint);
+  background: rgba(11, 10, 16, 0.45);
+  font-size: var(--rd-fs-sm);
+}
+.rdx-ready.is-ready {
+  border-color: color-mix(in srgb, var(--rd-soul) 55%, transparent);
+  background: color-mix(in srgb, var(--rd-soul) 9%, transparent);
+}
+.rdx-ready .rd-spinner {
+  width: 16px;
+  height: 16px;
+}
+.rdx-departing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rd-s3);
+  text-align: center;
+}
+
+/* ── upgrade view ───────────────────────────────────────────────────────── */
+.rdx-upg {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: var(--rd-s3);
+}
+.rdx-upg__left {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+}
+.rdx-upg__intro {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+}
+.rdx-upg__ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: 6px;
+}
+.rdx-upg__level {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  padding: 5px var(--rd-s2);
+  border: 1px solid var(--rd-line-faint);
+  background: rgba(11, 10, 16, 0.4);
+}
+.rdx-upg__leveltext {
+  flex: 1;
+  min-width: 0;
+}
+.rdx-upg__levelname {
+  font-weight: 700;
+  line-height: 1.2;
+}
+.rdx-upg__level.is-future {
+  opacity: 0.55;
+}
+.rdx-upg__level.is-current {
+  border-color: var(--rd-gold);
+  background: linear-gradient(90deg, rgba(217, 179, 106, 0.16), rgba(217, 179, 106, 0.03));
+}
+.rdx-upg__level.is-next {
+  border-color: var(--rd-line);
+}
+.rdx-costs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rdx-cost {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rdx-cost.is-missing {
+  color: var(--rd-blood-hi);
+}

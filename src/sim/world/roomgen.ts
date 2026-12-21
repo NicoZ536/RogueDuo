@@ -1,0 +1,481 @@
+/**
+ * Room generation framework.
+ *
+ *   registerRoomGen(id, gen)   generators keyed by RegionDef.roomGen ('gen_fluesterwald', 'gen_generic', …)
+ *   registerArena(id, gen)     boss / seal-warden arenas keyed by BossDef.arena ('arena_waldhueter', …)
+ *   generateRoom(req)          resolves generator / arena (with fallbacks) and returns a valid RoomLayout
+ *
+ * A generator receives a RoomRequest and returns a RoomLayout; structured staging data (exits, enemy spawn
+ * points, interactables to spawn, gates, secret walls) travels in a RoomMeta attached to the layout
+ * (`roomMeta(layout)`), the important points are mirrored into RoomLayout.tags for cutscene cameras.
+ *
+ * RoomBuilder drives the shared pipeline: shape → secrets → spawns + exits → staging anchors → enemy spawn
+ * points → dressing → finish (validation + repair). Region generators only provide shapes and dressing
+ * (see ./regiongen.ts and docs/WORLD_GUIDE.md).
+ */
+import type { RegionDef } from '../../data/types';
+import type { RoomType, SceneId } from '../../shared/ids';
+import { Rng } from '../../shared/rng';
+import { Tile, type RoomLayout } from '../api';
+import { tileBlocksMove } from '../movement';
+import { addProp, createLayout, floodFill, type Point } from './grid';
+import { clearOfWalls, clampRoomSize, hitsAny, isWalkable, nearestWalkable, pickPoints, walkableArea, type Circle } from './toolkit';
+import { cellOf, keyPoints, propRadius, reach, validateRoom, walkMask } from './validate';
+
+export type PuzzleVariant = 'plates' | 'barrier' | 'crystals';
+export type ChallengeVariant = 'timed' | 'survive' | 'nohit';
+
+export interface RoomRequest {
+  /** RoomLayout.scene (region id). */
+  scene: SceneId;
+  region: RegionDef | null;
+  roomType: RoomType;
+  seed: number;
+  roomId: number;
+  /** Theme to use (RegionDef.themes entry); omitted = the generator picks one from the seed. */
+  theme?: string;
+  /** Number of exit doors to prepare (0..3). */
+  exits: number;
+  /** Additionally prepare a hidden exit behind a secret wall (map nodes with `hidden`). */
+  secretExit?: boolean;
+  /** Story / event staging hint (StoryBeatDef.staging, EventRoomDef.staging). */
+  staging?: string;
+  /** Arena id (BossDef.arena) for boss / miniboss rooms. */
+  arena?: string;
+  /** Puzzle / challenge / treasure variant ('plates' | 'barrier' | 'crystals', 'cursed' …); omitted = seeded pick. */
+  variant?: string;
+  /** Hub only. */
+  hubLevels?: Record<string, number>;
+}
+
+export interface MetaInteractable {
+  def: string;
+  x: number;
+  y: number;
+  /** Role within the room ('chest', 'plate1', 'altar', …). */
+  tag: string;
+  /** Reachable before gates / secret walls open. */
+  early: boolean;
+}
+
+export interface MetaGate {
+  tag: string;
+  x: number;
+  y: number;
+  /** Wall cells that turn into floor when the gate opens. */
+  cells: number[];
+}
+
+export interface MetaSecret {
+  kind: 'alcove' | 'exit';
+  /** Centre of the wall plug (where the secret_wall interactable stands). */
+  x: number;
+  y: number;
+  cells: number[];
+  /** Centre of the hidden area. */
+  inside: Point;
+}
+
+export interface RoomMeta {
+  exits: Point[];
+  secretExit: Point | null;
+  enemySpawns: Point[];
+  anchors: Record<string, Point>;
+  interactables: MetaInteractable[];
+  gates: MetaGate[];
+  secretWalls: MetaSecret[];
+  /** Variant actually built (puzzle / challenge / treasure). */
+  variant: string;
+  /** Problems the repair pass had to fix or could not fix (empty for a clean room). */
+  warnings: string[];
+}
+
+export type RoomGen = (req: RoomRequest) => RoomLayout;
+
+const gens = new Map<string, RoomGen>();
+const arenas = new Map<string, RoomGen>();
+const metas = new WeakMap<RoomLayout, RoomMeta>();
+
+/** Register (or replace) a room generator for RegionDef.roomGen. */
+export function registerRoomGen(id: string, gen: RoomGen): void {
+  gens.set(id, gen);
+}
+export function getRoomGen(id: string): RoomGen | undefined {
+  return gens.get(id);
+}
+/** Register (or replace) an arena generator for BossDef.arena. */
+export function registerArena(id: string, gen: RoomGen): void {
+  arenas.set(id, gen);
+}
+export function getArena(id: string): RoomGen | undefined {
+  return arenas.get(id);
+}
+
+export function emptyMeta(): RoomMeta {
+  return { exits: [], secretExit: null, enemySpawns: [], anchors: {}, interactables: [], gates: [], secretWalls: [], variant: '', warnings: [] };
+}
+/** Staging data of a generated layout (an empty meta for layouts built by hand). */
+export function roomMeta(l: RoomLayout): RoomMeta {
+  let m = metas.get(l);
+  if (!m) {
+    m = emptyMeta();
+    metas.set(l, m);
+  }
+  return m;
+}
+
+export const GENERIC_GEN = 'gen_generic';
+export const GENERIC_ARENA = 'arena_generic';
+
+/**
+ * Build a room: boss / miniboss rooms use the arena registered for `req.arena` (fallback: the generic circular
+ * arena), everything else the region's generator (fallback: 'gen_generic').
+ */
+export function generateRoom(req: RoomRequest): RoomLayout {
+  if (req.roomType === 'boss' || req.roomType === 'miniboss') {
+    const arena = (req.arena ? arenas.get(req.arena) : undefined) ?? (req.roomType === 'boss' ? arenas.get(GENERIC_ARENA) : undefined);
+    if (arena) return arena(req);
+  }
+  const gen = (req.region ? gens.get(req.region.roomGen) : undefined) ?? gens.get(GENERIC_GEN);
+  if (!gen) throw new Error('[world] no room generator registered (gen_generic missing)');
+  return gen(req);
+}
+
+/** Room size range per room type: [wMin, wMax, hMin, hMax]. */
+export const ROOM_SIZES: Record<RoomType, readonly [number, number, number, number]> = {
+  start: [24, 28, 16, 20],
+  combat: [30, 44, 22, 32],
+  elite: [34, 46, 24, 34],
+  treasure: [24, 30, 18, 22],
+  merchant: [24, 30, 18, 22],
+  event: [26, 32, 18, 24],
+  shrine: [24, 30, 18, 22],
+  secret: [24, 28, 16, 20],
+  challenge: [32, 40, 24, 30],
+  rest: [24, 30, 18, 22],
+  puzzle: [30, 36, 24, 28],
+  story: [26, 32, 18, 24],
+  miniboss: [38, 46, 30, 36],
+  boss: [46, 52, 36, 40],
+};
+
+const COMBAT_TYPES: readonly RoomType[] = ['combat', 'elite', 'treasure', 'event', 'challenge', 'miniboss', 'boss'];
+
+export class RoomBuilder {
+  readonly l: RoomLayout;
+  readonly rng: Rng;
+  readonly meta: RoomMeta;
+  /** Circles later placements must stay out of (spawns, exits, anchors, blocking props). */
+  readonly keepOut: Circle[] = [];
+  /** Cells later carving must not touch (secret alcoves and their wall plugs). */
+  readonly protect: Uint8Array;
+  /** Reach mask of the main area (valid after spawnsAndExits). */
+  mask: Uint8Array;
+  /** Walkable area in m² (valid after spawnsAndExits). */
+  area = 0;
+  readonly cx: number;
+  readonly cy: number;
+
+  constructor(
+    readonly req: RoomRequest,
+    w: number,
+    h: number,
+    opts?: { theme?: string; darkness?: number; weather?: string },
+  ) {
+    const s = clampRoomSize(w, h);
+    this.rng = new Rng(req.seed ^ 0x51ab3c);
+    this.l = createLayout(s.w, s.h, req.scene, req.roomType, { roomId: req.roomId, seed: req.seed, theme: opts?.theme ?? req.theme ?? 'default', fill: Tile.Wall, weather: opts?.weather, darkness: opts?.darkness });
+    this.l.spawns = [];
+    this.meta = roomMeta(this.l);
+    this.protect = new Uint8Array(s.w * s.h);
+    this.mask = new Uint8Array(s.w * s.h);
+    this.cx = s.w / 2;
+    this.cy = s.h / 2;
+  }
+
+  /** Seeded size for a room type. */
+  static size(req: RoomRequest): { w: number; h: number } {
+    const r = ROOM_SIZES[req.roomType] ?? ROOM_SIZES.combat;
+    const rng = new Rng(req.seed ^ 0x2f6e2b1);
+    return { w: rng.int(r[0], r[1]), h: rng.int(r[2], r[3]) };
+  }
+
+  // ── carving that respects protected cells ────────────────────────────────
+  private setCell(cx: number, cy: number, tile: number): void {
+    const l = this.l;
+    if (cx < 1 || cy < 1 || cx >= l.w - 1 || cy >= l.h - 1) return;
+    const i = cy * l.w + cx;
+    if (!this.protect[i]) l.tiles[i] = tile;
+  }
+  /** Open a disc of plain floor. */
+  pad(x: number, y: number, r: number, tile: number = Tile.Floor): void {
+    for (let cy = Math.floor(y - r); cy <= Math.ceil(y + r); cy++) {
+      for (let cx = Math.floor(x - r); cx <= Math.ceil(x + r); cx++) {
+        const dx = cx + 0.5 - x;
+        const dy = cy + 0.5 - y;
+        if (dx * dx + dy * dy <= r * r) this.setCell(cx, cy, tile);
+      }
+    }
+  }
+  /** Make `b` reachable from `a` (L corridor through walls; pits become bridges). */
+  connect(a: Point, b: Point, width = 3): void {
+    const l = this.l;
+    const { mask } = floodFill(l, a.x, a.y);
+    if (mask[cellOf(l, b)]) return;
+    const hw = width / 2;
+    this.cut(Math.min(a.x, b.x) - hw, a.y - hw, Math.abs(b.x - a.x) + width, width);
+    this.cut(b.x - hw, Math.min(a.y, b.y) - hw, width, Math.abs(b.y - a.y) + width);
+  }
+  private cut(x0: number, y0: number, w: number, h: number): void {
+    const l = this.l;
+    for (let y = Math.floor(y0); y < Math.floor(y0 + h); y++) {
+      for (let x = Math.floor(x0); x < Math.floor(x0 + w); x++) {
+        if (x < 1 || y < 1 || x >= l.w - 1 || y >= l.h - 1) continue;
+        const t = l.tiles[y * l.w + x];
+        if (t === Tile.Wall) this.setCell(x, y, Tile.Floor);
+        else if (t === Tile.Pit || t === Tile.Void) this.setCell(x, y, Tile.Bridge);
+      }
+    }
+  }
+
+  // ── secrets ──────────────────────────────────────────────────────────────
+  /**
+   * Hidden pocket in the left / right wall, sealed by a two-cell wall plug (the secret wall). Call after the
+   * shape was carved and before spawnsAndExits. kind 'exit' prepares the hidden exit, 'alcove' a bonus chest.
+   */
+  secret(kind: 'alcove' | 'exit', side: 'left' | 'right'): void {
+    const l = this.l;
+    const ym = Math.max(8, Math.min(l.h - 10, Math.floor(l.h / 2) + this.rng.int(-2, 1)));
+    const left = side === 'left';
+    const col = (k: number): number => (left ? 1 + k : l.w - 2 - k); // k = distance from the outer wall
+    // solid block: 7 columns × 7 rows
+    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 6; k++) l.tiles[y * l.w + col(k)] = Tile.Wall;
+    const cells: number[] = [];
+    for (let y = ym - 1; y <= ym + 1; y++) {
+      for (let k = 0; k <= 2; k++) l.tiles[y * l.w + col(k)] = Tile.Floor; // pocket 3×3
+      for (let k = 3; k <= 4; k++) cells.push(y * l.w + col(k)); // plug 2×3
+    }
+    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 5; k++) this.protect[y * l.w + col(k)] = 1;
+    const inside = { x: col(1) + 0.5, y: ym + 0.5 };
+    const door = { x: col(6) + 0.5, y: ym + 0.5 };
+    // approach cell in front of the plug (connected to the main area later)
+    l.tiles[ym * l.w + col(6)] = Tile.Floor;
+    this.meta.secretWalls.push({ kind, x: (col(3) + col(4)) / 2 + 0.5, y: ym + 0.5, cells, inside });
+    this.meta.anchors[kind === 'exit' ? 'secret_door' : 'secret_approach'] = door;
+    if (kind === 'exit') this.meta.secretExit = inside;
+    else this.meta.interactables.push({ def: 'chest', x: inside.x, y: inside.y, tag: 'secret_chest', early: false });
+    this.meta.interactables.push({ def: 'secret_wall', x: door.x + (left ? -0.6 : 0.6), y: door.y, tag: `secret_wall${this.meta.secretWalls.length - 1}`, early: true });
+    this.keepOut.push({ x: door.x, y: door.y, r: 2.2 });
+  }
+
+  // ── spawns & exits ───────────────────────────────────────────────────────
+  /**
+   * Player spawns at the south end, `req.exits` doors on the north side, everything connected to the main
+   * area; unreachable pockets are filled. Sets `mask` and `area`.
+   */
+  spawnsAndExits(): void {
+    const l = this.l;
+    const main = nearestWalkable(l, this.cx, this.cy, 30) ?? { x: this.cx, y: this.cy };
+    this.pad(main.x, main.y, 1.5);
+    const sp = { x: Math.floor(this.cx) + 0.5, y: l.h - 3.5 };
+    this.pad(sp.x, sp.y, 2.4);
+    this.connect(sp, main);
+    l.spawns = [
+      { x: sp.x - 0.9, y: sp.y },
+      { x: sp.x + 0.9, y: sp.y },
+    ];
+    this.keepOut.push({ x: sp.x, y: sp.y, r: 3.4 });
+    const n = Math.max(0, Math.min(3, this.req.exits | 0));
+    const fr = n === 1 ? [0.5] : n === 2 ? [0.3, 0.7] : [0.2, 0.5, 0.8];
+    for (let i = 0; i < n; i++) {
+      const ex = { x: Math.floor(l.w * fr[i]) + 0.5, y: 2.5 };
+      // door alcove 3×3 right under the north wall
+      for (let y = 1; y <= 3; y++) for (let x = -1; x <= 1; x++) this.setCell(Math.floor(ex.x) + x, y, Tile.Floor);
+      this.connect(ex, main);
+      this.meta.exits.push(ex);
+      this.keepOut.push({ x: ex.x, y: ex.y, r: 3 });
+    }
+    for (const s of this.meta.secretWalls) this.connect({ x: this.meta.anchors[s.kind === 'exit' ? 'secret_door' : 'secret_approach'].x, y: s.y }, main);
+    this.refreshMask();
+    // fill unreachable pockets (hidden pockets are protected)
+    for (let i = 0; i < l.tiles.length; i++) if (!this.mask[i] && !this.protect[i] && !tileBlocksMove(l.tiles[i], false)) l.tiles[i] = Tile.Wall;
+    this.area = walkableArea(l);
+    l.tags.center = { x: main.x, y: main.y };
+  }
+
+  refreshMask(): void {
+    this.mask = floodFill(this.l, this.l.spawns[0].x, this.l.spawns[0].y).mask;
+  }
+
+  // ── anchors / interactables ──────────────────────────────────────────────
+  /** Reserve a staging point near (x, y): snapped to the main area, with a cleared floor pad around it. */
+  anchor(tag: string, x: number, y: number, pad = 1.6, tile: number = Tile.Floor): Point {
+    const l = this.l;
+    let p: Point | null = null;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (cx >= 2 && cy >= 2 && cx < l.w - 2 && cy < l.h - 2 && this.mask[cy * l.w + cx]) p = { x: cx + 0.5, y: cy + 0.5 };
+    if (!p) {
+      // nearest cell of the main area
+      let bd = Infinity;
+      for (let yy = 2; yy < l.h - 2; yy++) {
+        for (let xx = 2; xx < l.w - 2; xx++) {
+          if (!this.mask[yy * l.w + xx]) continue;
+          const d = (xx + 0.5 - x) * (xx + 0.5 - x) + (yy + 0.5 - y) * (yy + 0.5 - y);
+          if (d < bd) {
+            bd = d;
+            p = { x: xx + 0.5, y: yy + 0.5 };
+          }
+        }
+      }
+    }
+    if (!p) p = { x: this.cx, y: this.cy };
+    if (pad > 0) {
+      this.pad(p.x, p.y, pad, tile);
+      this.refreshMask();
+    }
+    this.meta.anchors[tag] = p;
+    this.keepOut.push({ x: p.x, y: p.y, r: pad + 0.4 });
+    return p;
+  }
+  /** Declare an interactable the scene should spawn. */
+  interact(def: string, tag: string, p: Point, early = true): void {
+    this.meta.interactables.push({ def, x: p.x, y: p.y, tag, early });
+  }
+  /** Anchor + interactable in one call. */
+  station(def: string, tag: string, x: number, y: number, pad = 1.8, early = true): Point {
+    const p = this.anchor(tag, x, y, pad);
+    this.interact(def, tag, p, early);
+    return p;
+  }
+
+  /** Place a single prop when the spot is free (walkable, clear of walls and keep-out circles). */
+  prop(def: string, x: number, y: number, opts?: { rot?: number; scale?: number; force?: boolean }): boolean {
+    const l = this.l;
+    const r = propRadius(def) * (opts?.scale ?? 1);
+    if (!opts?.force) {
+      if (!isWalkable(l, Math.floor(x), Math.floor(y))) return false;
+      if (r > 0 && (!clearOfWalls(l, x, y, r + 1.1) || hitsAny(this.keepOut, x, y, r + 0.2))) return false;
+    }
+    addProp(l, def, x, y, { rot: opts?.rot ?? this.rng.range(0, Math.PI * 2), scale: opts?.scale ?? 1, variant: this.rng.int(0, 255) });
+    if (r > 0) this.keepOut.push({ x, y, r: r + 1.3 });
+    return true;
+  }
+
+  /** Enemy spawn points: spread over the main area, ≥ 6 m from the player spawns, off the anchors. */
+  enemySpawns(count: number): void {
+    const l = this.l;
+    const sp = { x: (l.spawns[0].x + l.spawns[1].x) / 2, y: l.spawns[0].y };
+    const avoid: Circle[] = [{ x: sp.x, y: sp.y, r: 7.2 }];
+    for (const c of this.keepOut) avoid.push({ x: c.x, y: c.y, r: Math.min(c.r, 2) });
+    const pts = pickPoints(l, this.rng, count, { keepOut: avoid, spacing: 3, clearance: 0.9, mask: this.mask, reserve: false, tries: 40, tiles: [Tile.Floor, Tile.FloorAlt, Tile.Bridge, Tile.Water] });
+    for (const p of pts) {
+      this.meta.enemySpawns.push(p);
+      this.keepOut.push({ x: p.x, y: p.y, r: 1 });
+    }
+  }
+  wantsEnemies(): boolean {
+    return COMBAT_TYPES.includes(this.req.roomType);
+  }
+
+  // ── finish ───────────────────────────────────────────────────────────────
+  /** Validate, repair (remove blocking props / carve), write tags. Always returns a valid layout. */
+  finish(): RoomLayout {
+    const l = this.l;
+    const meta = this.meta;
+    this.repair();
+    meta.exits.forEach((e, i) => (l.tags[`exit${i}`] = { x: e.x, y: e.y }));
+    if (meta.secretExit) l.tags.exit_secret = { x: meta.secretExit.x, y: meta.secretExit.y };
+    meta.enemySpawns.forEach((e, i) => (l.tags[`enemy${i}`] = { x: e.x, y: e.y }));
+    for (const k of Object.keys(meta.anchors)) l.tags[k] = { x: meta.anchors[k].x, y: meta.anchors[k].y };
+    for (const it of meta.interactables) if (!l.tags[it.tag]) l.tags[it.tag] = { x: it.x, y: it.y };
+    return l;
+  }
+
+  private repair(): void {
+    const l = this.l;
+    const meta = this.meta;
+    const open: number[] = [];
+    for (const g of meta.gates) for (const c of g.cells) open.push(c);
+    for (const s of meta.secretWalls) for (const c of s.cells) open.push(c);
+    // 1) props must not block exits
+    const exits = meta.secretExit ? meta.exits.concat([meta.secretExit]) : meta.exits;
+    for (let i = l.props.length - 1; i >= 0; i--) {
+      const p = l.props[i];
+      const pr = propRadius(p.def) * p.scale;
+      if (pr <= 0) continue;
+      for (const e of exits) {
+        const min = pr + 1.5;
+        if ((p.x - e.x) * (p.x - e.x) + (p.y - e.y) * (p.y - e.y) < min * min) {
+          l.props.splice(i, 1);
+          break;
+        }
+      }
+    }
+    // 2) enemy spawns too close to the players are dropped
+    for (let i = meta.enemySpawns.length - 1; i >= 0; i--) {
+      const e = meta.enemySpawns[i];
+      for (const s of l.spawns) {
+        if ((e.x - s.x) * (e.x - s.x) + (e.y - s.y) * (e.y - s.y) < 36.5) {
+          meta.enemySpawns.splice(i, 1);
+          break;
+        }
+      }
+    }
+    // 3) hazards covering a spawn are dropped
+    for (let i = l.hazards.length - 1; i >= 0; i--) {
+      const hz = l.hazards[i];
+      const r = (hz.shape === 'circle' ? hz.r : Math.max(hz.r, hz.h ?? hz.r)) + 1.05;
+      for (const s of l.spawns) {
+        if ((hz.x - s.x) * (hz.x - s.x) + (hz.y - s.y) * (hz.y - s.y) < r * r) {
+          l.hazards.splice(i, 1);
+          break;
+        }
+      }
+    }
+    // 4) reachability for a 0.45 m circle: remove blocking props around unreachable key points
+    for (let pass = 0; pass < 8; pass++) {
+      const pts = keyPoints(l, meta);
+      const full = reach(l, walkMask(l, open), l.spawns[0]);
+      const early = open.length > 0 ? reach(l, walkMask(l), l.spawns[0]) : full;
+      let bad = 0;
+      for (const p of pts) {
+        const c = cellOf(l, p);
+        if (full[c] && (!p.early || early[c])) continue;
+        bad++;
+        if (pass < 6) {
+          // drop blocking props near the point; growing radius each pass
+          const rr = 2.5 + pass * 2.5;
+          let removed = 0;
+          for (let i = l.props.length - 1; i >= 0; i--) {
+            const pr = propRadius(l.props[i].def) * l.props[i].scale;
+            if (pr <= 0) continue;
+            const dx = l.props[i].x - p.x;
+            const dy = l.props[i].y - p.y;
+            if (dx * dx + dy * dy < (rr + pr) * (rr + pr)) {
+              l.props.splice(i, 1);
+              removed++;
+            }
+          }
+          if (removed > 0) meta.warnings.push(`repair: removed ${removed} props near ${p.name}`);
+        } else if (pass === 6) {
+          // last resort: drop every blocking prop
+          for (let i = l.props.length - 1; i >= 0; i--) if (propRadius(l.props[i].def) > 0) l.props.splice(i, 1);
+          meta.warnings.push(`repair: removed all blocking props (${p.name})`);
+          break;
+        } else {
+          // enemy spawn points may simply be dropped; anything else is reported
+          if (p.name.startsWith('enemy')) {
+            const idx = Number(p.name.slice(5));
+            meta.enemySpawns.splice(idx, 1);
+            break;
+          }
+          meta.warnings.push(`unreachable: ${p.name}`);
+        }
+      }
+      if (bad === 0) break;
+    }
+    const left = validateRoom(l, meta);
+    for (const e of left) meta.warnings.push(e);
+  }
+}

@@ -91,7 +91,10 @@ export class DetailView {
     const stats = h('div', linesEl(vm.lines, vm.rarity));
     if (vm.set) stats.firstElementChild?.insertBefore(setEl(vm.set), stats.firstElementChild.querySelector('.rd-inv-line--lore'));
     cols.appendChild(stats);
-    if (vm.comparisons.length) cols.appendChild(this.comparison(vm, cmp));
+    if (vm.comparisons.length) {
+      cols.classList.add('rd-inv-d__cols--cmp');
+      cols.appendChild(this.comparison(vm, cmp));
+    }
     const info = scrollArea(this.scope, { class: 'rd-inv-d__info' }, cols);
     this.infoScroll = info;
 
@@ -214,6 +217,5 @@ export class DetailView {
       }),
     );
     el.appendChild(actionButton({ label: 'Verkaufen', sub: `${fmtInt(vm.sellGold)} Gold`, icon: 'coins', disabled: !!item.locked, onClick: () => this.handlers.sell(uid) }));
-    if (item.locked) el.appendChild(h('div.rd-inv-d__note', 'Gesperrt: vor Zerlegen und Verkauf geschützt.'));
   }
 }

@@ -180,6 +180,9 @@ export class Zone {
   n3 = 0;
   /** Zone-zone synergy check timer. */
   synT = 0;
+  /** Overrides for the `pctMaxHp` / `coeff` of heal ops in allyTick (ability params healPct / healCoeff); -1 = def values. */
+  healPct = -1;
+  healCoeff = -1;
 
   reset(): void {
     this.id = 0;
@@ -211,6 +214,8 @@ export class Zone {
     this.onEnd = null;
     this.n0 = this.n1 = this.n2 = this.n3 = 0;
     this.synT = 0;
+    this.healPct = -1;
+    this.healCoeff = -1;
   }
 }
 

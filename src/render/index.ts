@@ -48,8 +48,8 @@ export type { VfxHandler, VfxLayer, VfxLayerFactory, VfxEvent, VfxSystem } from 
 // environment + lighting
 export { registerEnvironmentKit, getDefaultEnvironmentKit, hasEnvironmentKit } from './env/environment';
 export type { EnvironmentKit, EnvironmentInstance, EnvContext } from './env/environment';
-export { registerTilePalette } from './env/defaultKit';
-export type { TilePalette } from './env/defaultKit';
+export { registerTilePalette } from './env/tilePalettes';
+export type { TilePalette } from './env/tilePalettes';
 export { registerLightProfile, deriveLightProfile, getLightProfile, hasLightProfile, baseLightProfile } from './lighting/profile';
 export type { LightProfile, LightProfilePatch } from './lighting/profile';
 export type { LightRig, LightSource } from './lighting/rig';

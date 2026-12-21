@@ -1,0 +1,242 @@
+/* Expedition map: layered node graph, legend, modifiers. */
+.rdx-map {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rd-line-soft);
+  background:
+    radial-gradient(70% 90% at 50% 50%, rgba(122, 79, 208, 0.1), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(232, 223, 200, 0.022) 0 1px, transparent 1px 76px),
+    linear-gradient(180deg, rgba(13, 11, 19, 0.85), rgba(18, 15, 26, 0.9));
+  box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.6);
+}
+.rd-scroll.rdx-map__scroll {
+  flex: 1 1 0;
+  display: flex;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+.rdx-map__canvas {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+.rdx-map__edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.rdx-edge {
+  stroke: rgba(232, 223, 200, 0.2);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.rdx-edge--missed {
+  stroke: rgba(232, 223, 200, 0.07);
+}
+.rdx-edge--walked {
+  stroke: var(--rd-gold);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 3px var(--rd-gold-glow));
+}
+.rdx-edge--choice {
+  stroke: var(--rd-soul);
+  stroke-width: 3;
+  stroke-dasharray: 7 6;
+  animation: rdx-dash 1.1s linear infinite;
+}
+.rdx-edge--dashed {
+  stroke-dasharray: 2 7;
+}
+@keyframes rdx-dash {
+  to {
+    stroke-dashoffset: -13;
+  }
+}
+.rd-root .rdx-node {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--rd-tap);
+  height: var(--rd-tap);
+  border-radius: 50%;
+  color: var(--rd-bone);
+  background: radial-gradient(circle at 50% 35%, #342d47, #17131f 72%);
+  box-shadow:
+    inset 0 0 0 1px var(--rd-bronze),
+    inset 0 0 0 3px rgba(11, 10, 16, 0.85),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+  transition:
+    transform var(--rd-t-fast) var(--rd-ease),
+    box-shadow var(--rd-t) var(--rd-ease);
+}
+.rd-root .rdx-node:active {
+  transform: scale(0.92);
+}
+.rdx-node.is-visited {
+  box-shadow:
+    inset 0 0 0 2px var(--rd-bronze-hi),
+    inset 0 0 0 4px rgba(11, 10, 16, 0.85),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.rdx-node.is-visited > svg {
+  opacity: 0.6;
+}
+.rdx-node.is-current {
+  box-shadow:
+    inset 0 0 0 2px var(--rd-gold-hi),
+    inset 0 0 0 4px rgba(11, 10, 16, 0.85),
+    0 0 0 4px rgba(217, 179, 106, 0.22),
+    0 0 20px var(--rd-gold-glow);
+  animation: rdx-here 2.2s ease-in-out infinite;
+}
+.rdx-node.is-choice {
+  box-shadow:
+    inset 0 0 0 2px var(--rd-soul),
+    inset 0 0 0 4px rgba(11, 10, 16, 0.85),
+    0 0 14px rgba(111, 227, 225, 0.5);
+}
+.rdx-node.is-missed {
+  opacity: 0.4;
+}
+.rdx-node.is-concealed {
+  background: radial-gradient(circle at 50% 35%, #2a2140, #120f1a 72%);
+}
+/* finale rooms sit in a diamond frame */
+.rdx-node.is-finale::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 1px solid var(--rd-blood-hi);
+  transform: rotate(45deg) scale(0.86);
+  box-shadow: 0 0 10px rgba(224, 82, 91, 0.35);
+  pointer-events: none;
+}
+@keyframes rdx-here {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.25);
+  }
+}
+.rdx-node__hint {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--rd-ink);
+  background: var(--rd-void);
+}
+.rdx-node__hint.is-elite,
+.rdx-node__hint.is-danger {
+  background: var(--rd-blood-hi);
+}
+.rdx-node__hint.is-rich {
+  background: var(--rd-gold);
+}
+.rdx-node__hint.is-safe {
+  background: var(--rd-good);
+}
+.rdx-node__check {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: #1c1408;
+  background: var(--rd-gold);
+  border: 1px solid var(--rd-ink);
+}
+.rdx-node__vote {
+  position: absolute;
+  top: -9px;
+  left: -5px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 700;
+  font-size: var(--rd-fs-xs);
+  color: #06201f;
+  background: var(--rd-soul);
+  border: 1px solid var(--rd-ink);
+}
+.rdx-node__vote.is-p2 {
+  left: auto;
+  right: -5px;
+  background: var(--rd-gold);
+  color: #1c1408;
+}
+.rdx-map__objective {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px var(--rd-s3);
+  border-top: 1px solid var(--rd-line-faint);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+.rdx-side.rdx-map__side {
+  flex-basis: clamp(200px, 30%, 250px);
+  padding: 6px var(--rd-s2) 6px var(--rd-s3);
+}
+.rdx-modrow {
+  min-height: var(--rd-tap);
+}
+.rdx-legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+  padding-bottom: 6px;
+}
+.rdx-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--rd-fs-xs);
+  line-height: 1.15;
+  color: var(--rd-bone);
+}
+.rdx-legend__dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 4px;
+  border-radius: 50%;
+  border: 2px solid var(--rd-bronze-hi);
+}
+.rdx-legend__dot.is-current {
+  border-color: var(--rd-gold-hi);
+  box-shadow: 0 0 8px var(--rd-gold-glow);
+}
+.rdx-legend__dot.is-choice {
+  border-color: var(--rd-soul);
+  box-shadow: 0 0 8px rgba(111, 227, 225, 0.5);
+}
+.rdx-legend__dot.is-visited {
+  background: var(--rd-gold);
+  border-color: var(--rd-gold);
+}
+@media (max-width: 720px) {
+  .rdx-mappanel .rdx-tiles--row .rdx-stat {
+    min-width: 50px;
+    padding: 3px 6px;
+  }
+}

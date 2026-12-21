@@ -6,7 +6,7 @@ import type { AppContext } from '@/app/api';
 import { DB } from '@/data/registry';
 import type { HubBuildingId } from '@/shared/ids';
 import { iconButton, pips, tabs, type TabItem } from '../../../core/components';
-import { h } from '../../../core/dom';
+import { h, setChildren } from '../../../core/dom';
 import type { Scope } from '../../../core/lifecycle';
 import type { UiRoot } from '../../../core/types';
 import { Panel } from '../../../core/view';
@@ -164,7 +164,7 @@ export abstract class BuildingPanel extends Panel {
       return;
     }
     const label = vm.level > 0 ? `Stufe ${vm.level}` : 'Nicht errichtet';
-    this.chipEl.replaceChildren(pips(vm.level, vm.maxLevel, `Ausbaustufe ${vm.level} von ${vm.maxLevel}`), h('span.rd-cx-levelchip__text', label), vm.canUpgrade ? h('span.rd-cx-levelchip__dot', { title: 'Ausbau möglich' }) : null);
+    setChildren(this.chipEl, pips(vm.level, vm.maxLevel, `Ausbaustufe ${vm.level} von ${vm.maxLevel}`), h('span.rd-cx-levelchip__text', label), vm.canUpgrade ? h('span.rd-cx-levelchip__dot', { title: 'Ausbau möglich' }) : null);
     this.chipEl.setAttribute('aria-label', `${label} – Ausbau anzeigen${vm.canUpgrade ? ' (Ausbau möglich)' : ''}`);
     this.chipEl.classList.toggle('can-upgrade', vm.canUpgrade);
   }

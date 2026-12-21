@@ -47,13 +47,8 @@ export class LightRig {
   readonly rim = new DirectionalLight(0xffffff, 1);
   readonly hemi = new HemisphereLight(0xffffff, 0x000000, 1);
   readonly fog = new FogExp2(0x000000, 0.02);
-  /** Blended state of the current frame (read by the composite pass and the character material). */
+  /** Blended state of the current frame (the renderer feeds it to the composite pass and the rim uniforms). */
   readonly state: LightState = createLightState();
-  /** Shared uniform objects referenced by character / prop materials. */
-  readonly uniforms = {
-    uRimColor: { value: new Color() },
-    uRimStrength: { value: 0.5 },
-  };
   /** Half extent of the shadow frustum in metres (set by the renderer from the camera's view size). */
   shadowExtent = 16;
 
@@ -230,8 +225,6 @@ export class LightRig {
     this.fog.color.copy(st.fogColor);
     this.fog.density = st.fogDensity;
     this.key.shadow.intensity = st.shadowStrength;
-    this.uniforms.uRimColor.value.copy(st.charRimColor);
-    this.uniforms.uRimStrength.value = st.charRimStrength;
 
     this.fitShadow(focusX, focusY);
     this.rimTarget.position.set(focusX, 0, focusY);

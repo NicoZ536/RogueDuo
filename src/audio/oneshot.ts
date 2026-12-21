@@ -119,7 +119,7 @@ export class OneShotEngine {
 
     const pitchVar = opts?.pitchVar ?? def.pitchVar ?? (def.category === 'sfx' ? 0.04 : 0);
     const rate = pitchVar > 0 ? 1 + (env.random() * 2 - 1) * pitchVar : 1;
-    const url = env.url(pickFile(def, env.random));
+    const url = env.url(pickFile(def, env));
     this.lastStart.set(def.id, now);
 
     const cached = env.cache.get(url);

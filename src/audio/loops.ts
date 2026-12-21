@@ -64,7 +64,7 @@ export class LoopChannel {
     }
     if (this.current && this.current.id === id) return;
     const env = this.env;
-    const url = env.url(pickFile(def, env.random));
+    const url = env.url(pickFile(def, env));
     const cached = env.cache.get(url);
     if (cached) {
       this.begin(id, def, url, cached, fade);

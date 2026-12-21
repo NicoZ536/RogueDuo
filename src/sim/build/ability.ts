@@ -1,10 +1,15 @@
 /**
  * Ability resolution: AbilityDef + all AbilityMods of a build → ResolvedAbility (final numbers, flags, tags).
  *
- * Param rules
+ * Param rules (binding — docs/SIM_GUIDE.md "Verbindliche Semantik")
  *  - Core params `cooldown`, `cost`, `windup`, `recover`, `range`, `charges` live on the AbilityDef itself;
  *    everything else is read from `AbilityDef.params` (missing entries start at 0, so mods can introduce params).
- *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more); `more: -1` yields 0. Costs and cooldowns never drop below 0.
+ *  - value = (base + Σadd) × (1 + Σinc) × Π(1 + more); `more: -1` yields 0. Built-in fields never drop below 0
+ *    (`charges` never below 1); param-specific minimums are the reading script's business.
+ *  - Counting params (see `isIntegerParam`) and `charges` are rounded to the nearest integer after the formula.
+ *  - Cost: a negative base cost is resource *generation*. Mods that reach the ability through a group selector
+ *    (`slot:` / `tag:`) never touch generation; mods addressed to the ability id apply and the result stays <= 0.
+ *    Positive costs take every mod and never drop below 0.
  *  - `st_<statusId>` (chance 0..1), `st_<statusId>_dur` (seconds, 0 = default) and `st_<statusId>_stacks`
  *    describe statuses applied by every hit of the ability — talents can add them to any ability.
  *  - `self_<statusId>` (duration in seconds) applies a status to the caster when the ability fires,
@@ -51,6 +56,27 @@ export interface ResolvedAbility {
 
 const CORE = ['cooldown', 'cost', 'windup', 'recover', 'range', 'charges'] as const;
 
+const INT_NAMES = new Set(['count', 'charges', 'chains', 'jumps', 'hits', 'cap', 'pierce', 'bounces', 'everyNth', 'nth', 'comboHits', 'stacks', 'maxStacks', 'maxTraps', 'maxMinions', 'maxDebuffs']);
+const INT_SUFFIX = /(Count|Stacks|_stacks|Hits|Ticks|Targets|Jumps|Charges)$/;
+const intCache = new Map<string, boolean>();
+/**
+ * Counting params are integers: `count`, `charges`, `chains`, `jumps`, `hits`, `cap`, `pierce`, `bounces`,
+ * `everyNth`, `nth`, `comboHits`, `stacks`, `maxStacks`, `maxTraps`, `maxMinions`, `maxDebuffs` and every name
+ * ending in `Count`, `Stacks`, `_stacks`, `Hits`, `Ticks`, `Targets`, `Jumps` or `Charges`.
+ */
+export function isIntegerParam(name: string): boolean {
+  let v = intCache.get(name);
+  if (v === undefined) {
+    v = INT_NAMES.has(name) || INT_SUFFIX.test(name);
+    intCache.set(name, v);
+  }
+  return v;
+}
+/** Round half up with a small epsilon so 2.9999999 becomes 3. */
+function roundCount(v: number): number {
+  return Math.floor(v + 0.5 + 1e-9);
+}
+
 export function abilityModMatches(mod: AbilityMod, def: AbilityDef): boolean {
   const sel = mod.ability;
   if (sel === def.id) return true;
@@ -68,12 +94,15 @@ interface Acc {
 export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]): ResolvedAbility {
   const acc = new Map<string, Acc>();
   const flags = new Set<string>();
+  const generates = def.cost < 0;
   for (let i = 0; i < mods.length; i++) {
     const e = mods[i];
     const m = e.mod;
     if (!abilityModMatches(m, def)) continue;
     if (m.flag && e.mult > 0) flags.add(m.flag);
     if (m.param) {
+      // resource generation is not a cost: group selectors (slot:/tag:) leave it alone
+      if (generates && m.param === 'cost' && m.ability !== def.id) continue;
       let a = acc.get(m.param);
       if (!a) {
         a = { add: 0, inc: 0, more: 1 };
@@ -88,7 +117,8 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
   }
   const val = (name: string, base: number): number => {
     const a = acc.get(name);
-    return a ? (base + a.add) * (1 + a.inc) * a.more : base;
+    const v = a ? (base + a.add) * (1 + a.inc) * a.more : base;
+    return isIntegerParam(name) ? roundCount(v) : v;
   };
   const params: Record<string, number> = {};
   for (const k of Object.keys(def.params)) params[k] = val(k, def.params[k]);
@@ -131,11 +161,11 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
     def,
     id: def.id,
     cooldown: Math.max(0, val('cooldown', def.cooldown)),
-    cost: def.cost >= 0 ? Math.max(0, val('cost', def.cost)) : val('cost', def.cost),
+    cost: generates ? Math.min(0, val('cost', def.cost)) : Math.max(0, val('cost', def.cost)),
     windup: Math.max(0, val('windup', def.windup)),
     recover: Math.max(0, val('recover', def.recover)),
     range: Math.max(0, val('range', def.range)),
-    charges: Math.max(1, Math.round(val('charges', def.charges ?? 1))),
+    charges: Math.max(1, val('charges', def.charges ?? 1)),
     moveFactor: def.moveFactor,
     ultCost: def.ultCost ?? 100,
     dtype,

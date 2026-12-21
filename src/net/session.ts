@@ -1,86 +1,27 @@
 /**
- * NetSession base: everything host and client share — lobby state, link ownership, the reliable layer,
- * heartbeats on both channels, loss detection, the reconnect window, the serverless (manual) handshake and the
- * connection test. Role specific signaling logic lives in sessionHost.ts / sessionClient.ts.
- *
- * Internal phases:
- *   lobby      no partner yet (host: waiting; client: join sent, no offer yet)
- *   handshake  a link to a NEW partner is being established
- *   up         partner connected ('hello'/'welcome' done)
- *   down       partner was connected and is currently unreachable → reconnecting until the window elapses
- *   closed     session finished
+ * NetSession liveness layer on top of SessionCore: heartbeats on both channels, loss detection, the reconnect
+ * window, page lifecycle handling (frozen timers on iOS, visibility, pagehide), the liveness probe, the
+ * connection test and the serverless (manual) handshake wiring.
+ * Role specific signaling logic lives in sessionHost.ts / sessionClient.ts.
  */
-import { Emitter, type Unsubscribe } from '../shared/emitter';
-import {
-  BinTag,
-  type LinkStats,
-  type LobbyError,
-  type LobbyPlayer,
-  type LobbyState,
-  type ManualHandshake,
-  type NetConfig,
-  type NetMessage,
-  type NetSession,
-  type NetSessionEvents,
-  type SignalMsg,
-  type SignalingKind,
-} from './api';
-import type { NetTuning } from './config';
-import { LinkMonitor } from './monitor';
-import type { LinkFactory, LinkHandlers, LinkLike, PcStats } from './peerLink';
-import { ReliableLayer } from './reliable';
+import { BinTag, type LinkStats, type ManualHandshake, type NetConfig, type NetMessage, type SignalingKind } from './api';
 import { createManualDriver } from './manualDriver';
+import { SessionCore, type Phase, type SessionDeps } from './sessionCore';
 import { monoNow, routeText } from './util/clock';
-import type { SignalMeta, SignalingEx } from './signaling/types';
 
-/** Wire protocol version (hello.proto). Bump on incompatible changes of framing / codecs. */
-export const NET_PROTO = 1;
+export { NET_PROTO } from './sessionCore';
+export type { Phase, SessionDeps } from './sessionCore';
 
-export type Phase = 'lobby' | 'handshake' | 'up' | 'down' | 'closed';
-
-export interface SessionDeps {
-  build: string;
-  content: string;
-  tuning: NetTuning;
-  createLink: LinkFactory;
-}
-
-const LOG_LIMIT = 80;
 const PING_BYTES = 11;
 
-export abstract class SessionBase implements NetSession {
-  abstract readonly role: 'host' | 'client';
-  readonly state: LobbyState;
-
-  protected readonly emitter = new Emitter<NetSessionEvents>();
-  protected readonly reliable = new ReliableLayer();
-  protected readonly monitor = new LinkMonitor();
-  protected link: LinkLike | null = null;
-  /** Generation of the current link; a new RTCPeerConnection gets a new generation. */
-  protected linkGen = 0;
-  /** Channels of the current link are open. */
-  protected linkOpen = false;
-  /** hello/welcome completed on the current link. */
-  protected linkReady = false;
-  protected phase: Phase = 'lobby';
-  protected signaling: SignalingEx | null = null;
-  protected lossAt = 0;
-  protected partnerHidden = false;
-  /** True once this session was connected at least once. */
-  protected everConnected = false;
-
+export abstract class SessionBase extends SessionCore {
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private pingSeq = 0;
   private readonly pingBuf = new ArrayBuffer(PING_BYTES);
   private readonly pingView = new DataView(this.pingBuf);
   private lastStatsAt = 0;
-  private pcStats: PcStats | null = null;
-  private iceTimer: ReturnType<typeof setTimeout> | null = null;
-  private helloTimer: ReturnType<typeof setTimeout> | null = null;
   private testPongsR = 0;
   private testPongsU = 0;
-  private offSignal: Unsubscribe | null = null;
-  private offStatus: Unsubscribe | null = null;
   /** Wall clock of the previous heartbeat tick: a large gap means the page was frozen (background, locked phone). */
   private lastTickWall = Date.now();
   /** Counts every inbound frame / datagram of the current session (liveness probes compare it). */
@@ -99,28 +40,8 @@ export abstract class SessionBase implements NetSession {
     this.close('pagehide');
   };
 
-  constructor(
-    protected readonly cfg: NetConfig,
-    protected readonly deps: SessionDeps,
-    role: 'host' | 'client',
-    signalingKind: SignalingKind,
-    protected readonly name: string,
-  ) {
-    this.state = {
-      role,
-      link: 'idle',
-      signaling: signalingKind,
-      ticket: null,
-      joinUrl: null,
-      players: [null, null],
-      pendingJoin: null,
-      error: null,
-      stats: null,
-      log: [],
-    };
-    const me: LobbyPlayer = { name, classId: null, level: 1, ready: false, connected: true, isHost: role === 'host' };
-    this.state.players[role === 'host' ? 0 : 1] = me;
-    this.monitor.reset(monoNow());
+  constructor(cfg: NetConfig, deps: SessionDeps, role: 'host' | 'client', signalingKind: SignalingKind, name: string) {
+    super(cfg, deps, role, signalingKind, name);
     this.heartbeat = setInterval(() => this.tick(), cfg.heartbeatMs);
     if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
       document.addEventListener('visibilitychange', this.onVisibility);
@@ -131,48 +52,24 @@ export abstract class SessionBase implements NetSession {
     }
   }
 
+  protected stopLiveness(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    this.heartbeat = null;
+    this.clearProbe();
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('visibilitychange', this.onVisibility);
+    }
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('online', this.onOnline);
+      window.removeEventListener('pagehide', this.onPageHide);
+    }
+  }
+
+  protected onLinkState(state: RTCPeerConnectionState): void {
+    if (state === 'disconnected' && this.phase === 'up') this.checkSilence(true);
+  }
+
   // ───────────────────────────── public API ─────────────────────────────
-
-  on<K extends keyof NetSessionEvents>(event: K, fn: (payload: NetSessionEvents[K]) => void): Unsubscribe {
-    return this.emitter.on(event, fn);
-  }
-
-  send(msg: NetMessage): void {
-    if (this.phase === 'closed') return;
-    let out: NetMessage = msg;
-    if (msg.m === 'lobbySet') {
-      const idx = this.role === 'host' ? 0 : 1;
-      const me = this.state.players[idx];
-      if (me) {
-        me.classId = msg.classId;
-        me.level = msg.level;
-        me.ready = msg.ready;
-        me.name = msg.name || me.name;
-      }
-      this.emitState();
-      // the host is the authority for the lobby: it broadcasts the whole player list instead
-      if (this.role === 'host') out = { m: 'lobby', players: this.state.players };
-    }
-    // Nothing is queued while there is no partner: the lobby state is exchanged when the handshake completes.
-    if (this.phase !== 'up' && this.phase !== 'down') return;
-    const n = this.reliable.push(JSON.stringify(out));
-    if (this.reliable.overflow) {
-      this.log('Zu viele unbestätigte Nachrichten – die Sitzung wird beendet.');
-      this.endSession('timeout', 'Warteschlange übergelaufen', 'queue_overflow');
-      return;
-    }
-    if (this.phase === 'up' && this.link && this.linkOpen) this.reliable.framesFor(n, this.sendFrame);
-  }
-
-  sendBinary(data: ArrayBuffer | ArrayBufferView): void {
-    if (this.phase === 'up' && this.link && this.linkOpen) this.link.sendBinary(data);
-  }
-
-  canSendBinary(): boolean {
-    return this.phase === 'up' && !!this.link && this.linkOpen && this.link.canSendBinary();
-  }
-
-  abstract confirmJoin(accept: boolean): void;
 
   async testConnection(): Promise<LinkStats> {
     const stats = this.ensureStats();
@@ -202,220 +99,6 @@ export abstract class SessionBase implements NetSession {
     );
     this.emitState();
     return { ...stats };
-  }
-
-  close(reason = 'leave'): void {
-    if (this.phase === 'closed') return;
-    if (this.link && this.linkOpen) this.link.sendReliable(this.reliable.control(JSON.stringify({ m: 'bye', reason })));
-    this.sendSignalBye();
-    this.log('Sitzung beendet.');
-    this.shutdown('closed');
-    this.emitState();
-  }
-
-  // ───────────────────────────── hooks for the roles ─────────────────────────────
-
-  /** Channels of the current link opened. */
-  protected abstract onLinkOpen(): void;
-  /** Control message that the base class does not handle itself (hello / welcome / reject). */
-  protected abstract onControl(msg: NetMessage): void;
-  /** Signaling message from the partner. */
-  protected abstract onSignal(msg: SignalMsg, meta: SignalMeta): void;
-  /** Phase just became 'down': start whatever gets the link back. */
-  protected abstract beginReconnect(): void;
-  /** Something suggests trying again right now (page visible again, network back). */
-  protected abstract nudgeReconnect(): void;
-  /** The link of a handshake (new partner) failed. */
-  protected abstract handshakeFailed(code: LobbyError, detail: string): void;
-  /** Partner is gone for good (bye, window elapsed, queue overflow). */
-  protected abstract endSession(code: LobbyError, detail: string, reason: string): void;
-  protected abstract sendSignalBye(): void;
-  /** Peer id used in signaling messages for the current link. */
-  protected abstract signalPeer(): string;
-
-  // ───────────────────────────── helpers ─────────────────────────────
-
-  protected isUp(): boolean {
-    return this.phase === 'up';
-  }
-
-  /** Method form so TypeScript does not narrow `phase` across calls that change it. */
-  protected isClosed(): boolean {
-    return this.phase === 'closed';
-  }
-
-  protected log(line: string): void {
-    const log = this.state.log;
-    if (log.length > 0 && log[log.length - 1] === line) return;
-    log.push(line);
-    if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT);
-  }
-
-  protected emitState(): void {
-    this.emitter.emit('state', this.state);
-  }
-
-  protected ensureStats(): LinkStats {
-    if (!this.state.stats) this.state.stats = { rtt: 0, jitter: 0, loss: 0, route: 'unknown', bytesIn: 0, bytesOut: 0, quality: 0 };
-    return this.state.stats;
-  }
-
-  protected attachSignaling(signaling: SignalingEx): void {
-    this.signaling = signaling;
-    this.offSignal = signaling.onMessage((msg, meta) => {
-      if (this.phase !== 'closed') this.onSignal(msg, meta);
-    });
-    let lastStatus = '';
-    this.offStatus = signaling.onStatus((status, detail) => {
-      if (this.phase === 'closed' || status === lastStatus) return;
-      lastStatus = status;
-      if (status === 'open') this.log(`Signalisierung: ${detail ?? signaling.describe()}.`);
-      else if (status === 'error') this.log(`Signalisierung nicht erreichbar${detail ? ` (${detail})` : ''} – neuer Versuch läuft.`);
-      this.emitState();
-    });
-  }
-
-  protected readonly sendFrame = (frame: string): void => {
-    this.link?.sendReliable(frame);
-  };
-
-  protected sendControl(msg: NetMessage): boolean {
-    if (!this.link || !this.linkOpen) return false;
-    return this.link.sendReliable(this.reliable.control(JSON.stringify(msg)));
-  }
-
-  /** Replace the current link with a fresh one. */
-  protected newLink(gen: number): LinkLike {
-    this.dropLink();
-    this.linkGen = gen;
-    this.linkOpen = false;
-    this.linkReady = false;
-    const handlers: LinkHandlers = {
-      onIce: (cand) => {
-        if (this.link === link && this.signaling) this.signaling.send({ s: 'ice', peer: this.signalPeer(), cand });
-      },
-      onOpen: () => {
-        if (this.link !== link || this.phase === 'closed') return;
-        this.linkOpen = true;
-        this.clearIceTimer();
-        this.monitor.heard(monoNow());
-        this.onLinkOpen();
-      },
-      onLost: (reason) => {
-        if (this.link === link) this.linkLost(reason);
-      },
-      onState: (state) => {
-        if (this.link !== link) return;
-        if (state === 'disconnected' && this.phase === 'up') this.checkSilence(true);
-      },
-      onReliable: (text) => {
-        if (this.link === link) this.handleReliable(text);
-      },
-      onBinary: (data) => {
-        if (this.link === link) this.handleBinary(data);
-      },
-      onLog: (line) => {
-        if (this.link === link && this.phase !== 'closed') {
-          this.log(line);
-          this.emitState();
-        }
-      },
-    };
-    const link = this.deps.createLink(this.cfg.iceServers, handlers);
-    this.link = link;
-    return link;
-  }
-
-  protected dropLink(): void {
-    const old = this.link;
-    this.link = null;
-    this.linkOpen = false;
-    this.linkReady = false;
-    this.clearIceTimer();
-    this.clearHelloTimer();
-    if (old) old.close();
-  }
-
-  protected startIceTimer(onTimeout: () => void, ms = this.deps.tuning.iceTimeoutMs): void {
-    this.clearIceTimer();
-    this.iceTimer = setTimeout(() => {
-      this.iceTimer = null;
-      if (this.phase !== 'closed' && !this.linkOpen) onTimeout();
-    }, ms);
-  }
-
-  protected clearIceTimer(): void {
-    if (this.iceTimer) clearTimeout(this.iceTimer);
-    this.iceTimer = null;
-  }
-
-  protected startHelloTimer(onTimeout: () => void): void {
-    this.clearHelloTimer();
-    this.helloTimer = setTimeout(() => {
-      this.helloTimer = null;
-      if (this.phase !== 'closed') onTimeout();
-    }, this.deps.tuning.helloTimeoutMs);
-  }
-
-  protected clearHelloTimer(): void {
-    if (this.helloTimer) clearTimeout(this.helloTimer);
-    this.helloTimer = null;
-  }
-
-  /** Partner handshake finished for a new partner. */
-  protected established(): void {
-    this.clearHelloTimer();
-    this.clearProbe();
-    this.phase = 'up';
-    this.linkReady = true;
-    this.everConnected = true;
-    this.partnerHidden = false;
-    this.state.link = 'connected';
-    this.state.error = null;
-    this.state.errorDetail = undefined;
-    this.monitor.reset(monoNow());
-    this.ensureStats();
-    this.log('Verbindung steht.');
-    this.emitState();
-    this.emitter.emit('connected', { resumed: false });
-    this.reportRouteSoon();
-  }
-
-  /** The partner is reachable again (same session): flush what was queued meanwhile. */
-  protected restored(): void {
-    if (this.phase !== 'down') return;
-    this.clearHelloTimer();
-    this.clearProbe();
-    this.phase = 'up';
-    this.linkReady = true;
-    this.partnerHidden = false;
-    this.state.link = 'connected';
-    this.setPartnerConnected(true);
-    this.monitor.heard(monoNow());
-    this.log(`Verbindung wiederhergestellt${this.reliable.pending > 0 ? ` – ${this.reliable.pending} Nachricht(en) werden nachgereicht` : ''}.`);
-    this.reliable.resend(this.sendFrame);
-    this.emitState();
-    this.emitter.emit('connected', { resumed: true });
-    this.reportRouteSoon();
-  }
-
-  protected setPartnerConnected(connected: boolean): void {
-    const p = this.state.players[this.role === 'host' ? 1 : 0];
-    if (p) p.connected = connected;
-  }
-
-  private reportRouteSoon(): void {
-    const link = this.link;
-    setTimeout(() => {
-      if (this.link !== link || !link || this.phase !== 'up') return;
-      void link.stats().then((s) => {
-        if (!s || this.link !== link || this.phase !== 'up') return;
-        this.pcStats = s;
-        this.monitor.fill(this.ensureStats(), s, true, monoNow());
-        this.log(`Verbindungsweg: ${routeText(s.route)}${s.localType ? ` (${s.localType} ↔ ${s.remoteType})` : ''}.`);
-        this.emitState();
-      });
-    }, 400);
   }
 
   /** The current link became unusable. */
@@ -458,7 +141,7 @@ export abstract class SessionBase implements NetSession {
     }, this.deps.tuning.probeMs);
   }
 
-  private clearProbe(): void {
+  protected clearProbe(): void {
     if (this.probeTimer) clearTimeout(this.probeTimer);
     this.probeTimer = null;
   }
@@ -561,7 +244,7 @@ export abstract class SessionBase implements NetSession {
     if (this.phase === 'down' && this.linkOpen && this.linkReady) this.restored();
   }
 
-  private handleReliable(text: string): void {
+  protected handleReliable(text: string): void {
     if (this.phase === 'closed' || typeof text !== 'string' || text.length === 0) return;
     this.rxCount++;
     // Sequenced frames are only consumed once hello/welcome completed on this link: consuming one earlier would
@@ -614,12 +297,7 @@ export abstract class SessionBase implements NetSession {
     this.handleMessage(msg);
   }
 
-  /** Sequenced application message. */
-  protected handleMessage(msg: NetMessage): void {
-    this.emitter.emit('message', msg);
-  }
-
-  private handleBinary(data: ArrayBuffer): void {
+  protected handleBinary(data: ArrayBuffer): void {
     if (this.phase === 'closed' || data.byteLength < 1) return;
     this.rxCount++;
     const now = monoNow();
@@ -656,37 +334,6 @@ export abstract class SessionBase implements NetSession {
     }
     // back in the foreground: timers were frozen, so do not judge the silence of the past
     this.resumed();
-  }
-
-  /** Stop everything. `linkState` is the final LobbyState.link. */
-  protected shutdown(linkState: 'closed' | 'failed'): void {
-    this.phase = 'closed';
-    this.state.link = linkState;
-    this.state.pendingJoin = null;
-    if (this.heartbeat) clearInterval(this.heartbeat);
-    this.heartbeat = null;
-    this.clearIceTimer();
-    this.clearHelloTimer();
-    this.clearProbe();
-    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-      document.removeEventListener('visibilitychange', this.onVisibility);
-    }
-    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
-      window.removeEventListener('online', this.onOnline);
-      window.removeEventListener('pagehide', this.onPageHide);
-    }
-    this.offSignal?.();
-    this.offStatus?.();
-    this.offSignal = this.offStatus = null;
-    const signaling = this.signaling;
-    this.signaling = null;
-    signaling?.close();
-    // give the final 'bye' a moment to leave before the transport is torn down
-    const link = this.link;
-    this.link = null;
-    this.linkOpen = false;
-    if (link) setTimeout(() => link.close(), 250);
-    if (this.state.stats) this.state.stats.quality = 0;
   }
 
   // ───────────────────────────── serverless handshake ─────────────────────────────

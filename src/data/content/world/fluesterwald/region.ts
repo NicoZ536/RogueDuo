@@ -1,0 +1,95 @@
+/**
+ * Flüsterwald — RegionDef (chapter I, Siegel der Wurzel) with its three story expeditions.
+ * Story ids (cutscenes, beats, quests, flags) follow docs/STORY_BIBLE.md §5 / §16.3; the simulation tolerates
+ * story definitions that are not registered (yet).
+ */
+import type { RegionDef, StoryExpeditionDef } from '../../../types';
+
+export const FW_EXPEDITIONS: StoryExpeditionDef[] = [
+  {
+    id: 'fw_exp1',
+    name: 'Der Saum des Waldes',
+    desc: 'Erreicht den Äußeren Hain und findet heraus, warum das erste Siegel nachgibt. Zwischen den Stämmen wartet ein kleines Licht.',
+    layers: 8,
+    finale: 'miniboss',
+    finaleEnemy: 'fw_mb_dornenkoenigin',
+    completeFlag: 'exp_fw_exp1_done',
+    introCutscene: 'cs_fw_exp1_intro',
+    outroCutscene: 'cs_fw_exp1_outro',
+    storyBeats: ['sb_fw_1', 'sb_fw_2'],
+    mainQuest: 'mq_fw_1',
+    enemyLevel: 1,
+  },
+  {
+    id: 'fw_exp2',
+    name: 'Unter den Wurzeln',
+    desc: 'Durch die Ruine von Lindholm hinab in den Wurzelgrund. Ein Ritter der Kronwache hält dort noch immer Wache.',
+    layers: 9,
+    finale: 'miniboss',
+    finaleEnemy: 'fw_mb_hohler_ritter',
+    requiresFlag: 'exp_fw_exp1_done',
+    completeFlag: 'exp_fw_exp2_done',
+    introCutscene: 'cs_fw_exp2_intro',
+    outroCutscene: 'cs_fw_exp2_outro',
+    storyBeats: ['sb_fw_3', 'sb_fw_4'],
+    mainQuest: 'mq_fw_2',
+    enemyLevel: 4,
+  },
+  {
+    id: 'fw_exp3',
+    name: 'Das Siegel der Wurzel',
+    desc: 'Der Herzbaum: ein Stamm wie eine Burg, Wurzeln, die in einen Spalt hinabreichen. Der uralte Waldhüter hält ihn zu.',
+    layers: 10,
+    finale: 'boss',
+    finaleEnemy: 'boss_waldhueter',
+    requiresFlag: 'exp_fw_exp2_done',
+    completeFlag: 'exp_fw_exp3_done',
+    introCutscene: 'cs_fw_exp3_intro',
+    outroCutscene: 'cs_fw_exp3_outro',
+    storyBeats: ['sb_fw_5', 'sb_fw_6'],
+    mainQuest: 'mq_fw_3',
+    enemyLevel: 7,
+  },
+];
+
+export const FW_REGION: RegionDef = {
+  id: 'fluesterwald',
+  order: 1,
+  name: 'Flüsterwald',
+  subtitle: 'Siegel der Wurzel',
+  desc: 'Der Hain der Altwesen, einst königlicher Bannwald. Unter der schwarzen Sonne fault nichts ganz und stirbt nichts ganz – es wächst nach. Und es flüstert.',
+  levels: [1, 9],
+  roomGen: 'gen_fluesterwald',
+  themes: ['lichtung', 'tempelruine', 'dunkelhain', 'wurzelpfad', 'sumpf'],
+  enemies: [
+    { id: 'fw_dornling', weight: 22 },
+    { id: 'fw_moderwolf', weight: 16 },
+    { id: 'fw_sporenschuetze', weight: 14 },
+    { id: 'fw_borkenwaechter', weight: 9 },
+    { id: 'fw_nebelhexe', weight: 8 },
+    { id: 'fw_irrlicht', weight: 8 },
+    { id: 'fw_schattenpirscher', weight: 7 },
+    { id: 'fw_wurzelmutter', weight: 6 },
+    { id: 'fw_alter_hirsch', weight: 4 },
+  ],
+  minibosses: ['fw_mb_dornenkoenigin', 'fw_mb_hohler_ritter'],
+  boss: 'boss_waldhueter',
+  hazards: ['hz_poison_plant', 'hz_grasping_roots', 'hz_dark_zone', 'hz_spore_cloud'],
+  weather: ['mist', 'fireflies', 'drizzle', 'spore_drift'],
+  mechanics: [
+    'Giftblüten: Aufgedunsene Blüten stoßen in festem Takt Sporen aus. Der Kreis am Boden warnt – wer stehen bleibt, wird vergiftet.',
+    'Greifwurzeln: Zuckender Boden verrät sie. Wer nicht beiseitetritt, wird kurz festgehalten.',
+    'Tiefer Schatten: Im Dunkelhain schluckt die Finsternis das Licht. Fernangriffe reichen dort kürzer, und manche Wand ist nur Gestrüpp, das nachgibt.',
+    'Sporenwolken und Sumpf: Träge Wolken vergiften, flaches Wasser durchnässt – Nässe und Blitz vertragen sich schlecht.',
+  ],
+  music: { explore: 'music_fw_explore', combat: 'music_fw_combat', elite: 'music_fw_elite' },
+  ambience: 'ambient_fw',
+  materials: ['mat_fw_fluesterholz', 'mat_fw_gluehspore'],
+  enemyMods: [
+    { stat: 'res_nature', op: 'add', value: 0.25 },
+    { stat: 'res_fire', op: 'add', value: -0.2 },
+  ],
+  expeditions: FW_EXPEDITIONS,
+  color: '#1f3a2a',
+  icon: 'tree:nature',
+};

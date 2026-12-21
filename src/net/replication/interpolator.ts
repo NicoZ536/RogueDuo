@@ -363,6 +363,19 @@ export class SnapshotInterpolator {
       }
     }
 
+    // alive, but the decoder could not reconstruct them (their full state was lost): keep what is shown
+    if (part && part.keep && part.keepCount) {
+      const keep = part.keep;
+      for (let i = 0; i < part.keepCount; i++) {
+        const idx = this.slot[keep[i]!]!;
+        if (idx >= 0) {
+          const t = this.tracks[idx]!;
+          t.touch = stamp;
+          if (t.removeAt >= 0) t.removeAt = -1;
+        }
+      }
+    }
+
     // ids in the covered range that were not listed do not exist any more (at this snapshot's time)
     const lo = part ? part.idLo : 0;
     const hi = part ? part.idHi : 65535;
@@ -513,7 +526,8 @@ export class SnapshotInterpolator {
           const ext = ahead > this.maxExtrap ? this.maxExtrap : ahead;
           v.x = a.x + (dx / span) * ext;
           v.y = a.y + (dy / span) * ext;
-          if (ahead <= this.maxExtrap) {
+          if (ahead < this.maxExtrap - 1e-6) {
+            // only while it is actually still moving on screen (a held picture must report zero velocity)
             svx = dx / span;
             svy = dy / span;
           }

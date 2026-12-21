@@ -10,7 +10,7 @@ import type { BuildingView } from '@/meta';
 import type { Profile } from '@/save/schema';
 import type { HubBuildingId } from '@/shared/ids';
 import { badge, button, scrollArea } from '../../../core/components';
-import { clear, h } from '../../../core/dom';
+import { append, clear, h } from '../../../core/dom';
 import { fmtInt } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
@@ -123,13 +123,13 @@ export function buildingUpgradeView(ctx: AppContext, scope: Scope, id: HubBuildi
       if (lines.length === 0) costs.appendChild(h('div.rd-note', 'Kostenlos'));
       const btn = button({ label: 'Ausbauen', variant: 'primary', block: true, icon: 'upgrade', disabled: !view.canUpgrade, onClick: () => void runUpgrade(ctx, id) });
       btn.dataset.role = 'upgrade';
-      right.append(
+      append(right, [
         h('div.rd-eyebrow', `Nächste Stufe ${roman(next.level)}`),
         h('div.rd-h2', next.name),
         scrollArea(inner, { class: 'rd-grow rdx-side__scroll' }, h('p.rd-text-sm', next.desc), h('div.rd-eyebrow.rdx-gap-top', 'Kosten (Besitz / Bedarf)'), costs),
         !view.canUpgrade && view.blocked ? h('p.rd-note.rd-bad.rdx-blocked', view.blocked) : null,
         btn,
-      );
+      ]);
     }
     el.append(left, right);
   };

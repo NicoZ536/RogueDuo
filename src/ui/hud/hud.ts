@@ -1,0 +1,310 @@
+/**
+ * HUD root: owns every HUD widget and patches them from PlayerHud / RunState / FrameView once per frame.
+ *
+ * Performance contract (see docs/UI_GUIDE.md §13):
+ *  - update() only compares numbers / strings against per-widget caches and writes changed nodes;
+ *  - everything derived from RunState runs only when `run.rev` changed (setRun on the widgets);
+ *  - no layout reads (viewport size is cached by setViewport), no innerHTML, no allocations;
+ *  - cooldown sweeps refresh at 20 Hz, link statistics at 2 Hz.
+ */
+import type { AppContext, GameClient } from '@/app/api';
+import type { AimSpec, InputContext, InputSystem } from '@/input/types';
+import type { LinkStats } from '@/net/api';
+import type { FrameView } from '@/render/api';
+import { SLOT_COUNT, type PlayerHud, type RunState, type SimEvent } from '@/sim/api';
+import { iconButton } from '../core/components';
+import { h } from '../core/dom';
+import { hasPanel } from '../core/registry';
+import { ActionBar, type InteractView } from './actions';
+import { aimSpecFor, soulActName } from './content';
+import { Announcer, Callouts, LootFeed } from './feed';
+import { PartnerFrame, PlayerFrame } from './frames';
+import { ConnectionIndicator, RunChips, TopInfo } from './info';
+import { BossBar, SoulMeter } from './meters';
+import { ClassCell } from './patch';
+import { DownedOverlay, Prompt, ReconnectOverlay, Vignette } from './states';
+import { AimIndicator, DoorLabels, PartnerArrow } from './world';
+
+export interface HudOptions {
+  ctx: AppContext;
+  input: InputSystem;
+  onPause(): void;
+  onOpenPanel(id: string): void;
+  onLeave(): void;
+  /** Seconds a dropped partner may reconnect (NetConfig.reconnectWindowMs / 1000; default 60). */
+  reconnectWindow?: number;
+}
+
+interface LinkInfo {
+  connected: boolean;
+  reconnecting: boolean;
+  stats: LinkStats | null;
+}
+
+export class Hud {
+  /** Layer above the touch controls: frames, bars, feeds, buttons. */
+  readonly el: HTMLElement;
+  /** Layer below the touch controls: vignette and world-anchored labels. */
+  readonly worldEl: HTMLElement;
+
+  readonly player = new PlayerFrame();
+  readonly partner = new PartnerFrame();
+  readonly soul = new SoulMeter();
+  readonly boss = new BossBar();
+  readonly info = new TopInfo();
+  readonly chips = new RunChips();
+  readonly conn = new ConnectionIndicator();
+  readonly announcer = new Announcer();
+  readonly callouts = new Callouts();
+  readonly loot = new LootFeed();
+  readonly vignette = new Vignette();
+  readonly prompt = new Prompt();
+  readonly downed = new DownedOverlay();
+  readonly reconnect: ReconnectOverlay;
+  readonly arrow = new PartnerArrow();
+  readonly doors = new DoorLabels();
+  readonly aim = new AimIndicator();
+  readonly actions: ActionBar;
+
+  private readonly cCinematic: ClassCell;
+  private readonly cBossMode: ClassCell;
+  private readonly cPhaseFlashA: ClassCell;
+  private readonly cPhaseFlashB: ClassCell;
+  private readonly inputCtx: InputContext;
+  private readonly aimSpecs: (AimSpec | null)[] = [];
+  private readonly aimKeys: string[] = [];
+  private readonly interactView: InteractView = { prompt: null, hold: 0, progress: 0, blocked: false, revive: false };
+  private readonly link: LinkInfo = { connected: true, reconnecting: false, stats: null };
+  private client: GameClient | null = null;
+  private unbind: (() => void) | null = null;
+  private runRef: RunState | null = null;
+  private rev = -1;
+  private vw = 0;
+  private vh = 0;
+  private linkAcc = 1;
+  private alone = false;
+  private phaseFlip = false;
+  private wasDowned = false;
+
+  constructor(private readonly o: HudOptions) {
+    const buttons = h('div.rdh-buttons');
+    if (hasPanel('map')) buttons.appendChild(iconButton({ icon: 'map', label: 'Karte', onClick: () => o.onOpenPanel('map') }));
+    if (hasPanel('inventory')) buttons.appendChild(iconButton({ icon: 'backpack', label: 'Inventar', onClick: () => o.onOpenPanel('inventory') }));
+    buttons.appendChild(iconButton({ icon: 'pause', label: 'Pause', onClick: () => o.onPause() }));
+
+    this.reconnect = new ReconnectOverlay({
+      continueAlone: () => {
+        this.alone = true;
+        this.client?.setPaused(false);
+      },
+      leave: () => o.onLeave(),
+    });
+    this.actions = new ActionBar(o.input);
+
+    this.el = h(
+      'div.rdh',
+      h('div.rdh-tl', this.player.el, this.partner.el, this.loot.el),
+      h('div.rdh-tc', this.boss.el, this.info.el),
+      h('div.rdh-tr', h('div.rdh-tr__row', this.conn.el, buttons), this.chips.el),
+      h('div.rdh-bc', this.prompt.el, this.soul.el),
+      this.announcer.el,
+      this.callouts.el,
+      this.downed.el,
+      this.reconnect.el,
+    );
+    this.worldEl = h('div.rdh-world', this.vignette.el, this.doors.el, this.arrow.el, this.aim.el);
+    this.cCinematic = new ClassCell(this.el, 'is-cinematic');
+    this.cBossMode = new ClassCell(this.el, 'is-boss');
+    this.cPhaseFlashA = new ClassCell(this.boss.el, 'is-shift-a');
+    this.cPhaseFlashB = new ClassCell(this.boss.el, 'is-shift-b');
+    for (let i = 0; i < SLOT_COUNT; i++) {
+      this.aimSpecs.push(null);
+      this.aimKeys.push('');
+    }
+    this.inputCtx = { interactPrompt: null, slots: [], interactHold: 0, aim: this.aimSpecs, downed: false, soulHidden: false, potionHidden: false };
+    // audio for drops is played by the app's event → audio mapping; the HUD only adds the haptic sting
+    this.loot.onRare = () => o.input.haptic([14, 40, 30]);
+  }
+
+  /** Cached viewport size in CSS px (call on mount and on resize; update() never reads layout). */
+  setViewport(w: number, h: number): void {
+    this.vw = w;
+    this.vh = h;
+  }
+
+  /** Hide the HUD chrome during cutscenes / dialogs (the overlays draw above it). */
+  setCinematic(on: boolean): void {
+    this.cCinematic.set(on);
+  }
+
+  private bind(client: GameClient): void {
+    this.unbind?.();
+    this.client = client;
+    this.rev = -1;
+    this.runRef = null;
+    this.alone = false;
+    const session = client.session;
+    this.link.connected = session ? session.state.link === 'connected' : true;
+    this.link.reconnecting = session ? session.state.link === 'reconnecting' : false;
+    this.link.stats = session ? session.state.stats : null;
+    this.linkAcc = 1;
+    this.unbind = client.on('link', (l) => {
+      this.link.connected = l.connected;
+      this.link.reconnecting = l.reconnecting;
+      this.link.stats = l.stats;
+      if (l.connected) this.alone = false;
+      this.linkAcc = 1; // refresh the indicator on the next frame
+    });
+  }
+
+  /** Everything that only changes with RunState.rev. */
+  private slow(client: GameClient, run: RunState): void {
+    const local = client.localPlayer;
+    const me = run.players[local] ?? null;
+    this.player.setIdentity(me ? me.classId : null, me ? me.level : 1);
+    const other = client.role === 'solo' ? null : (run.players[local === 0 ? 1 : 0] ?? null);
+    this.partner.setIdentity(other);
+    this.arrow.setClass(other ? other.classId : null);
+    this.boss.setBoss(run.boss);
+    this.cBossMode.set(run.boss !== null);
+    this.info.setRun(run);
+    this.doors.setRun(run);
+    this.inputCtx.soulHidden = !!me && me.soulAct === '';
+  }
+
+  update(dt: number, client: GameClient, frame: FrameView | null): void {
+    if (client !== this.client) this.bind(client);
+    const hud: PlayerHud = client.hud;
+    const run = client.run;
+    if (run.rev !== this.rev || run !== this.runRef) {
+      this.rev = run.rev;
+      this.runRef = run;
+      this.slow(client, run);
+    }
+    const partnerHud = client.partnerHud;
+    const camera = this.o.ctx.renderer.camera;
+    const downed = hud.downedT >= 0;
+    const partnerDowned = partnerHud !== null && partnerHud.downedT >= 0;
+
+    this.player.update(hud);
+    this.partner.update(partnerHud);
+    this.soul.update(dt, frame ? frame.soulEnergy : run.soulEnergy, run.soulEnergyMax, hud);
+    this.boss.update(run, frame ? frame.bossHp : -1);
+    this.info.update(run);
+    this.chips.update(dt, run);
+
+    // interact button + prompt
+    const it = hud.interact;
+    const iv = this.interactView;
+    const revive = it !== null && partnerDowned && it.hold > 0 && (frame ? it.ent === frame.partnerEnt : true);
+    iv.prompt = it ? it.prompt : null;
+    iv.hold = it ? it.hold : 0;
+    iv.progress = it ? it.progress : 0;
+    iv.blocked = it ? !!it.blocked : false;
+    iv.revive = revive;
+    this.actions.update(dt, hud, iv);
+    this.prompt.update(hud, revive, this.o.input.device === 'keyboard');
+
+    // input context (aim specs are resolved only when a slot's ability changed)
+    const slots = hud.slots;
+    for (let i = 0; i < SLOT_COUNT && i < slots.length; i++) {
+      const id = (slots[i] as (typeof slots)[number]).ability;
+      if (id !== this.aimKeys[i]) {
+        this.aimKeys[i] = id;
+        this.aimSpecs[i] = id ? aimSpecFor(id) : null;
+      }
+    }
+    const ic = this.inputCtx;
+    ic.interactPrompt = iv.prompt;
+    ic.interactHold = iv.hold;
+    ic.slots = slots;
+    ic.downed = downed;
+    ic.potionHidden = hud.potionsMax <= 0;
+    this.o.input.setContext(ic);
+
+    this.vignette.update(dt, hud);
+    this.downed.update(hud, client.role === 'solo', partnerDowned);
+    if (downed && !this.wasDowned) this.o.input.haptic([60, 60, 120]);
+    this.wasDowned = downed;
+
+    this.arrow.update(frame, camera, this.vw, this.vh, partnerDowned);
+    this.doors.update(frame, camera, this.vw, this.vh);
+    this.aim.update(this.o.input.aim, frame, camera, this.vw, this.vh);
+
+    this.announcer.update(dt);
+    this.callouts.update(dt);
+    this.loot.update(dt);
+
+    // link: 2 Hz
+    this.linkAcc += dt;
+    if (this.linkAcc >= 0.5) {
+      this.linkAcc = 0;
+      const coop = client.role !== 'solo';
+      const session = client.session;
+      const stats = session ? (session.state.stats ?? this.link.stats) : this.link.stats;
+      this.conn.set(coop, this.link.connected, stats);
+      this.partner.setQuality(!coop ? -1 : !this.link.connected ? 0 : stats ? Math.max(0, Math.min(4, Math.round(stats.quality))) : -1);
+    }
+    const lost = client.role !== 'solo' && !this.alone && (this.link.reconnecting || run.pauseReason === 'partner_disconnected');
+    this.reconnect.set(lost, client.role, this.o.reconnectWindow ?? 60);
+    this.reconnect.update(dt);
+  }
+
+  /** True while an overlay of the HUD itself must block gameplay input. */
+  get blocking(): boolean {
+    return this.reconnect.visible;
+  }
+
+  handleEvent(e: SimEvent, client: GameClient): void {
+    switch (e.t) {
+      case 'announce':
+        this.announcer.push(e.text, e.sub, e.style);
+        break;
+      case 'bossPhase':
+        this.phaseFlip = !this.phaseFlip;
+        this.cPhaseFlashA.set(this.phaseFlip);
+        this.cPhaseFlashB.set(!this.phaseFlip);
+        break;
+      case 'synergy':
+        this.callouts.synergy(e.id, e.players === 3);
+        break;
+      case 'soulAct':
+        if (e.resonance) {
+          this.soul.closeResonance();
+          this.callouts.show('Resonanz!', '#6fe3e1', soulActName(e.id));
+          this.o.input.haptic([20, 30, 40]);
+        } else if (e.player !== client.localPlayer) {
+          this.soul.openResonance();
+        } else {
+          this.callouts.show(soulActName(e.id), '#6fe3e1', 'Seelenakt');
+        }
+        break;
+      case 'damage':
+        if (e.target === client.hud.ent && e.amount > 0 && !e.dot) {
+          this.vignette.hit();
+          this.o.input.haptic(24);
+        }
+        break;
+      case 'grant':
+        this.loot.grant(e, client.localPlayer);
+        break;
+      case 'pickup':
+        if (e.player === client.localPlayer || e.player < 0) this.loot.pickup(e.kind, e.amount);
+        break;
+      case 'revived':
+        if (e.player === client.localPlayer) this.callouts.show('Zurück im Kampf', '#6fe3e1');
+        break;
+      case 'room':
+        this.announcer.clear();
+        break;
+      default:
+        break;
+    }
+  }
+
+  dispose(): void {
+    this.unbind?.();
+    this.unbind = null;
+    this.client = null;
+  }
+}

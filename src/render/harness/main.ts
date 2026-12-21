@@ -11,6 +11,7 @@
  *   spin     gallery: 1 = turntable                      facing sim facing in degrees (default 90 = to camera)
  *   zoom     camera zoom override                        dynres 1 = enable dynamic resolution (60 fps target)
  *   ui       0 = hide the panel                          env    environment change event to fire after 1 s
+ *   flags    gallery: EntFlag bits for every entity       status gallery: status bit mask
  *   speed    time scale of the fake sim (default 1)      lose   1 = simulate a context loss / restore after 2 s
  *
  * Automation hooks: window.__harness = { ready, errors, stats(), frames, renderer }.
@@ -115,6 +116,8 @@ async function start(): Promise<void> {
       spin: params.get('spin') === '1',
       facing: params.has('facing') ? Number(params.get('facing')) : 90,
       scene: params.get('region') ?? 'training',
+      flags: params.has('flags') ? Number(params.get('flags')) : 0,
+      status: params.has('status') ? Number(params.get('status')) : 0,
     });
     await renderer.setLayout(gallery.layout);
     frame = gallery.frame;

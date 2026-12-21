@@ -13,7 +13,7 @@ import type { Scope } from '../../../core/lifecycle';
 import { Panel } from '../../../core/view';
 import { scrollArea } from '../../../core/components';
 import { emptyState, headerRow, sessionInfo, statTile } from '../shared';
-import { NODE_SIZE, NODE_STATE_TEXT, ROOM_DESCRIPTIONS, ROOM_ICONS, activeModifiers, layoutMap, legendTypes, mapKey, type MapLayout, type MapNodeView } from './model';
+import { NODE_SIZE, NODE_STATE_TEXT, ROOM_ICONS, activeModifiers, layoutMap, legendTypes, mapKey, type MapLayout, type MapNodeView } from './model';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -82,7 +82,6 @@ export class MapPanel extends Panel {
     const region = DB.regions.find(ex.setup.regionId);
     const diff = DB.difficulties.find(ex.setup.difficulty);
     const sub = [region?.name, diff?.name, `Raum ${fmtInt(ex.roomIndex + 1)} · ${ROOM_TYPE_NAMES[ex.roomType]}`].filter(Boolean).join(' · ');
-    this.setTitle(`Karte · ${ex.name}`);
     const time = statTile('Zeit', fmtClock(ex.time));
     const shards = statTile('Scherben', fmtInt(ex.shards), 'soul');
     const keys = statTile('Schlüssel', fmtInt(ex.keys));
@@ -188,5 +187,3 @@ export class MapPanel extends Panel {
     });
   }
 }
-
-export { ROOM_DESCRIPTIONS };

@@ -69,7 +69,8 @@ export class InventoryPanel extends Panel {
     value: this.tab,
     onChange: (id) => this.setTab(id as InventoryTab),
   });
-  override headerActions: Node[] = [this.tabsCtl.el];
+  private readonly capEl = h('span.rd-inv__cap');
+  override headerActions: Node[] = [this.capEl, this.tabsCtl.el];
 
   private readonly dollEl = h('div.rd-inv__slots');
   private readonly noticeEl = h('div.rd-inv__notice', { hidden: true });
@@ -236,6 +237,10 @@ export class InventoryPanel extends Panel {
     const mailTab = this.tabsCtl.el.querySelector<HTMLElement>('[data-tab="mailbox"]');
     if (mailTab) mailTab.hidden = cap.mailbox === 0;
     if (this.mailCount) this.mailCount.textContent = String(cap.mailbox);
+    clear(this.capEl);
+    this.capEl.classList.toggle('is-full', cap.full);
+    this.capEl.setAttribute('aria-label', `Lager: ${cap.used} von ${cap.capacity} Plätzen belegt`);
+    this.capEl.append(icon('backpack', 16), `${fmtInt(cap.used)} / ${fmtInt(cap.capacity)}`);
 
     this.selection = pruneSelection(profile, this.selection);
     this.el.classList.toggle('rd-inv--multi', this.multi);
@@ -348,7 +353,7 @@ export class InventoryPanel extends Panel {
     el.className = 'rd-inv__bar';
     const mode = this.multi ? 'multi' : 'filter';
     el.dataset.mode = mode;
-    const chips = h('div.rd-inv__chips', { data: { allowTouch: '' } });
+    const chips = h('div.rd-scroll.rd-scroll--x.rd-inv__chips');
     const f = this.filter;
     const classId = this.actions.classId;
 
@@ -398,7 +403,7 @@ export class InventoryPanel extends Panel {
       chips.append(
         (() => {
           const b = chipButton({ label: '', icon: 'sort', class: 'rd-inv-chip--sort', ariaLabel: `Sortierung: ${SORT_LABELS[f.sort]}`, onClick: () => this.openSort() });
-          (b.querySelector('span') as HTMLElement).append('Sortierung: ', h('b', SORT_LABELS[f.sort]));
+          (b.querySelector('span') as HTMLElement).append(h('b', SORT_LABELS[f.sort]));
           b.removeAttribute('aria-pressed');
           return b;
         })(),
@@ -416,7 +421,6 @@ export class InventoryPanel extends Panel {
       }
       el.append(
         chips,
-        h('span.rd-inv__cap', { class: cap.full ? 'is-full' : undefined, title: 'Belegte Lagerplätze', aria: { label: `Lager: ${cap.used} von ${cap.capacity} Plätzen belegt` } }, icon('backpack', 16), `${fmtInt(cap.used)} / ${fmtInt(cap.capacity)}`),
         button({ label: 'Auswahl', size: 'sm', icon: 'check', disabled: profile.inventory.length === 0, onClick: () => this.setMulti(true) }),
       );
     }

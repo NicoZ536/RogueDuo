@@ -6,6 +6,7 @@
  * feature key is not unlocked yet show which building level unlocks them.
  */
 import type { AppContext } from '@/app/api';
+import type { Profile } from '@/save/schema';
 import { hasFeature } from '@/meta';
 import { iconButton } from '../../../core/components';
 import { clear, h, setText } from '../../../core/dom';
@@ -44,10 +45,17 @@ export interface TabSpec {
   what?: string;
   /** Extra line under the locked sentence. */
   lockedHint?: string;
+  /** The tab stays usable without the feature when this returns true (e.g. owned scrolls work without the building). */
+  bypass?(profile: Profile): boolean;
   build(host: TabHost): TabView;
 }
 
 export const UPGRADE_TAB = 'ausbau';
+
+/** A tab is locked while its feature key is missing (and no bypass applies). */
+export function tabLocked(spec: TabSpec, profile: Profile): boolean {
+  return !!spec.feature && !hasFeature(profile.campaign, spec.feature) && !spec.bypass?.(profile);
+}
 
 const lastTab = new Map<string, string>();
 const opened = new Map<string, number>();
@@ -78,6 +86,8 @@ export abstract class CraftingPanel extends Panel {
   mount(): void {
     const id = this.building;
     this.el.classList.add('cr', `cr--${id}`);
+    // the framed window around this.el: lets the stylesheet turn the head into the NPC plate
+    this.el.parentElement?.classList.add('cr-window');
     this.specs = this.tabSpecs();
     const model = buildingModel(this.ctx.profile.profile, id);
     const n = (opened.get(id) ?? 0) + 1;
@@ -121,7 +131,7 @@ export abstract class CraftingPanel extends Panel {
     clear(this.main);
     this.main.dataset.tab = spec.id;
     const profile = this.ctx.profile.profile;
-    this.activeLocked = !!spec.feature && !hasFeature(profile.campaign, spec.feature);
+    this.activeLocked = tabLocked(spec, profile);
     if (this.activeLocked && spec.feature) {
       const lock = featureLock(profile, this.building, spec.feature, spec.what ?? spec.label);
       this.active = { el: lockedState(lock, spec.lockedHint ?? 'Baut das Gebäude aus, um diese Arbeit freizuschalten.', () => this.show(UPGRADE_TAB)), refresh: () => undefined };
@@ -143,7 +153,7 @@ export abstract class CraftingPanel extends Panel {
     this.paintHead(model);
     this.buildRail(model);
     const spec = this.specs.find((s) => s.id === this.activeId);
-    const locked = !!spec?.feature && !hasFeature(profile.campaign, spec.feature);
+    const locked = !!spec && tabLocked(spec, profile);
     if (locked !== this.activeLocked) this.show(this.activeId);
     else this.active?.refresh();
   }
@@ -184,17 +194,16 @@ export abstract class CraftingPanel extends Panel {
     const profile = this.ctx.profile.profile;
     clear(this.rail);
     for (const spec of this.specs) {
-      const locked = !!spec.feature && !hasFeature(profile.campaign, spec.feature);
+      const locked = tabLocked(spec, profile);
       const lock = locked && spec.feature ? featureLock(profile, this.building, spec.feature, spec.what ?? spec.label) : null;
-      let extra: HTMLElement | null = null;
-      if (spec.id === UPGRADE_TAB) extra = h('span.cr-tab__extra', { class: model.canUpgrade ? 'is-ready' : undefined }, `${model.level}/${model.maxLevel}`);
-      else if (lock) extra = h('span.cr-tab__extra.cr-tab__extra--lock', icon('lock', 12), lock.level > 0 ? `St. ${lock.level}` : '');
+      let sub: HTMLElement | null = null;
+      if (spec.id === UPGRADE_TAB) sub = h('span.cr-tab__sub', { class: model.canUpgrade ? 'is-ready' : undefined }, model.canUpgrade ? 'Ausbau möglich' : model.next ? `Stufe ${model.level} von ${model.maxLevel}` : 'Voll ausgebaut');
+      else if (lock) sub = h('span.cr-tab__sub.cr-tab__sub--lock', icon('lock', 12), lock.level > 0 ? `ab Stufe ${lock.level}` : 'gesperrt');
       const b = h(
         'button.rd-tab.cr-tab',
         { type: 'button', role: 'tab', class: locked ? 'is-locked' : undefined, data: { tab: spec.id }, aria: { label: lock ? `${spec.label}, gesperrt bis Stufe ${lock.level}` : spec.label } },
         icon(spec.icon, 20),
-        h('span.cr-tab__label', spec.label),
-        extra,
+        h('span.cr-tab__text', h('span.cr-tab__label', spec.label), sub),
       );
       b.addEventListener('click', () => {
         if (this.activeId !== spec.id) this.show(spec.id);

@@ -43,6 +43,16 @@ export function registerBossPhaseScript(id: string, fn: BossPhaseScript): void {
   phaseScripts.set(id, fn);
 }
 
+/**
+ * Extension point for the boss framework (src/sim/bosses): called once per tick for the active boss after phase
+ * handling and mechanic ticks. `entered` is true on the tick a new phase started.
+ */
+export type BossStepHook = (w: World, boss: Actor, def: BossDef, phaseIndex: number, entered: boolean, dt: number) => void;
+const stepHooks: BossStepHook[] = [];
+export function registerBossStepHook(fn: BossStepHook): void {
+  if (!stepHooks.includes(fn)) stepHooks.push(fn);
+}
+
 const ctx: BossMechanicCtx = { w: null as unknown as World, boss: null as unknown as Actor, def: null as unknown as BossDef, phase: null as unknown as BossPhaseDef, phaseIndex: 0, dt: 0 };
 const phaseStatCache = new Map<BossPhaseDef, StatMod[]>();
 
@@ -120,6 +130,7 @@ export function stepBosses(w: World, dt: number): void {
   let phase = 0;
   for (let i = 0; i < def.phases.length; i++) if (frac <= def.phases[i].hpBelow) phase = i;
   if (phase < ai.phase) phase = ai.phase; // phases never go back (heals)
+  const prevPhase = ai.phase;
   if (phase !== ai.phase) {
     const prev = ai.phase;
     if (prev >= 0) runMechanics(w, boss, def, prev, 'onLeave', dt);
@@ -151,5 +162,7 @@ export function stepBosses(w: World, dt: number): void {
     }
     runMechanics(w, boss, def, phase, 'onEnter', dt);
   } else if (!w.run.boss) setBossBar(w, boss, def, phase);
+  const entered = phase !== prevPhase;
   runMechanics(w, boss, def, phase, 'tick', dt);
+  for (let i = 0; i < stepHooks.length; i++) stepHooks[i](w, boss, def, phase, entered, dt);
 }

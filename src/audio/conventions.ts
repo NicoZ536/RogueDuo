@@ -74,6 +74,7 @@ export interface RegionAudioIds {
 /**
  * Region chains. Data wins (RegionDef.music / RegionDef.ambience); the conventions `music_<regionId>`,
  * `music_combat_<regionId>` and `ambient_<regionId>` cover regions without a definition and act as fallbacks.
+ * The elite chain ends with the combat chain (an elite room without elite music still gets combat intensity).
  */
 export function regionAudioIds(regionId: string, def?: RegionDef): RegionAudioIds {
   const explore: string[] = [];
@@ -87,6 +88,7 @@ export function regionAudioIds(regionId: string, def?: RegionDef): RegionAudioId
   pushUnique(combat, MUSIC.combat);
   pushUnique(elite, def?.music?.elite);
   pushUnique(elite, MUSIC.elite);
+  for (const id of combat) pushUnique(elite, id);
   pushUnique(ambient, def?.ambience);
   pushUnique(ambient, `ambient_${regionId}`);
   return { explore, combat, elite, ambient };

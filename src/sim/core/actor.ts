@@ -81,7 +81,7 @@ export class AiState {
   atkT = 0;
   atkDur = 0;
   /** Remaining cooldown per attack index. */
-  cds = new Float32Array(12);
+  cds = new Float32Array(24);
   /** Global delay before the next attack may start. */
   gcd = 0;
   aimX = 0;
@@ -239,6 +239,15 @@ export class Actor {
   immortal = false;
   /** Enemy damage dealt / hp multipliers already folded into stats; kept for scripts. */
   spawnedBy = 0;
+  /** Summons: multiplier on SummonDef.damageCoeff (ability param override), 1 = def value. */
+  dmgCoeffMul = 1;
+  /** coop_sync_kill bookkeeping: player index / time / ability of the last direct player hit, detonation cooldown. */
+  syncBy = -1;
+  syncT = -100;
+  syncAbility: string | null = null;
+  syncReadyAt = 0;
+  /** coop_tether_root: sim time from which the tether may root this actor again. */
+  tetherRootAt = 0;
 
   constructor() {
     for (let i = 0; i < STATUS_SLOTS; i++) this.st.push(new StatusInst());
@@ -321,5 +330,11 @@ export class Actor {
     this.noAi = false;
     this.immortal = false;
     this.spawnedBy = 0;
+    this.dmgCoeffMul = 1;
+    this.syncBy = -1;
+    this.syncT = -100;
+    this.syncAbility = null;
+    this.syncReadyAt = 0;
+    this.tetherRootAt = 0;
   }
 }

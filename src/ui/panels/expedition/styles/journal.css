@@ -1,0 +1,163 @@
+/* Journal: quest rows, current objective banner, objectives, archive toggle. */
+.rdx-journal__tabs .rd-tab {
+  gap: 6px;
+}
+.rdx-main--journal > .rdx-listcol {
+  flex: 0 0 43%;
+}
+.rd-root .rdx-current {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  min-height: var(--rd-tap);
+  padding: 7px var(--rd-s3) 8px;
+  text-align: left;
+  border: 1px solid var(--rd-gold);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(217, 179, 106, 0.2), transparent 70%),
+    linear-gradient(180deg, rgba(40, 35, 55, 0.85), rgba(24, 20, 33, 0.85));
+  box-shadow: 0 0 16px rgba(217, 179, 106, 0.14);
+  transition: transform var(--rd-t-fast) var(--rd-ease);
+}
+.rd-root .rdx-current:active {
+  transform: scale(0.985);
+}
+.rdx-current__text {
+  font-size: var(--rd-fs-md);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--rd-gold-hi);
+}
+.rdx-current__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+  min-width: 0;
+}
+.rdx-quest__mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--rd-bone-dim);
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.5);
+  transform: rotate(45deg);
+}
+.rdx-quest__mark > svg {
+  transform: rotate(-45deg);
+}
+.rdx-quest.is-claim .rdx-quest__mark {
+  border-color: var(--rd-gold);
+  box-shadow: 0 0 10px var(--rd-gold-glow);
+}
+.rdx-quest.is-done .rd-listrow__title {
+  color: var(--rd-bone-dim);
+}
+.rdx-quest .rd-listrow__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rdx-quest__new {
+  flex: none;
+  padding: 0 5px;
+  font-size: var(--rd-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #06201f;
+  background: var(--rd-soul);
+}
+.rdx-quest__pct {
+  color: var(--rd-bone-dim);
+}
+.rd-root .rdx-archive {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  width: 100%;
+  min-height: var(--rd-tap);
+  padding: 0 var(--rd-s2);
+  font-family: var(--rd-font-display);
+  font-weight: 600;
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rd-bronze-hi);
+}
+.rdx-archive::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--rd-line-soft), transparent);
+}
+.rdx-detail__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-width: 0;
+}
+.rdx-detail__head > .rd-badge {
+  flex: none;
+}
+.rdx-detail__desc {
+  color: var(--rd-bone);
+  line-height: 1.35;
+}
+.rdx-giver {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+.rdx-objs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rdx-obj {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rd-s3);
+  padding-left: 3px;
+}
+.rdx-obj > .rd-pip {
+  flex: none;
+  margin-top: 5px;
+}
+.rdx-obj__text {
+  font-size: var(--rd-fs-sm);
+  line-height: 1.25;
+}
+.rdx-obj.is-done .rdx-obj__text {
+  color: var(--rd-bone-dim);
+  text-decoration: line-through;
+  text-decoration-color: rgba(167, 159, 140, 0.5);
+}
+.rdx-obj__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  margin-top: 3px;
+}
+.rdx-obj__bar > .rd-progress {
+  flex: 1;
+}
+.rdx-achsum {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+}
+.rdx-achsum > .rd-progress {
+  flex: 1;
+}
+.rdx-side__scroll > .rd-section {
+  margin-top: 6px;
+}

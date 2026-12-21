@@ -13,7 +13,12 @@ import type { ManifestEvent } from './manifest';
 export interface SpeechTimers {
   setTimer(fn: () => void, ms: number): TimerHandle;
   clearTimer(handle: TimerHandle): void;
+  /** Wall clock in seconds. */
+  wallClock(): number;
 }
+
+/** A voice file that is not decoded yet gets at least this long to arrive before the line is skipped. */
+const LOAD_GRACE_MS = 1200;
 
 export class SpeechPlayer {
   private token = 0;
@@ -42,24 +47,44 @@ export class SpeechPlayer {
     const fallbackMs = Math.max(0, Number.isFinite(fallbackSeconds) ? fallbackSeconds : 0) * 1000;
     return new Promise<void>((resolve) => {
       this.resolve = resolve;
-      // pacing timer: also covers a hanging network request for the file
-      this.timer = this.timers.setTimer(() => this.finish(token), fallbackMs);
-      if (!env || !def || def.files.length === 0 || !env.running()) return;
-      const url = env.url(pickFile(def, env.random));
+      if (!env || !def || def.files.length === 0 || !env.running()) {
+        // no audio for this line: pure pacing
+        this.pace(token, fallbackMs);
+        return;
+      }
+      const url = env.url(pickFile(def, env));
       const cached = env.cache.get(url);
       if (cached) {
         this.begin(token, env, def, cached);
         return;
       }
+      // decode on demand: give the file a moment to arrive even if the fallback time is shorter
+      const startedAt = this.timers.wallClock();
+      this.timer = this.timers.setTimer(() => this.finish(token), Math.max(fallbackMs, LOAD_GRACE_MS));
       void env.cache.load(url, 'other').then((buffer) => {
-        if (token !== this.token || !buffer || !env.running()) return;
+        if (token !== this.token) return;
         try {
-          this.begin(token, env, def, buffer);
+          if (buffer && env.running()) {
+            this.begin(token, env, def, buffer);
+            return;
+          }
         } catch (err) {
           env.warn(`voice ${def.id}`, err);
         }
+        // the file cannot be played: fall back to the pacing time, counted from the start of the line
+        this.pace(token, fallbackMs - (this.timers.wallClock() - startedAt) * 1000);
       });
     });
+  }
+
+  /** Resolve after `ms` (immediately when it is not positive). */
+  private pace(token: number, ms: number): void {
+    if (this.timer !== null) {
+      this.timers.clearTimer(this.timer);
+      this.timer = null;
+    }
+    if (ms <= 0) this.finish(token);
+    else this.timer = this.timers.setTimer(() => this.finish(token), ms);
   }
 
   private begin(token: number, env: EngineEnv, def: ManifestEvent, buffer: AudioBuffer): void {

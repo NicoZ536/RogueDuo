@@ -18,7 +18,7 @@ function levelCard(l: BuildingLevelView): HTMLElement {
   return h(
     'div.cr-level',
     { class: `cr-level--${l.state}`, data: { level: l.def.level } },
-    h('div.cr-level__num', l.state === 'done' ? icon('check', 16) : String(l.def.level)),
+    h('div.cr-level__num', h('span', l.state === 'done' ? icon('check', 16) : String(l.def.level))),
     h(
       'div.cr-level__text',
       h('div.cr-level__head', h('span.cr-level__name', l.def.name), l.state === 'current' ? badge(STATE_TEXT.current, { tone: 'gold' }) : l.state === 'next' ? badge(STATE_TEXT.next, { tone: 'soul' }) : null),

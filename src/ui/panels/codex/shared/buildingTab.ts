@@ -1,6 +1,6 @@
 /** "Ausbau" tab: NPC portrait, building description, level ladder, costs and the upgrade button. */
 import { button } from '../../../core/components';
-import { h } from '../../../core/dom';
+import { h, setChildren } from '../../../core/dom';
 import { fmtInt } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
@@ -49,7 +49,7 @@ export class BuildingTab extends TabView {
     }
     this.figure = portrait(this.ctx, this.scope, 'npc', npc.id, 104, 'user', npc.color);
     const bark = npc.barks && npc.barks.length > 0 ? npc.barks[vm.level % npc.barks.length] : null;
-    this.npcEl.append(this.figure.el, h('div.rd-cx-build__name', npc.name), h('div.rd-cx-build__title', npc.title), bark ? h('p.rd-cx-build__bark', `„${bark.replace(/^[„"]|[“"]$/g, '')}“`) : null);
+    setChildren(this.npcEl, this.figure.el, h('div.rd-cx-build__name', npc.name), h('div.rd-cx-build__title', npc.title), bark ? h('p.rd-cx-build__bark', `„${bark.replace(/^[„"]|[“"]$/g, '')}“`) : null);
   }
 
   private levelRow(vm: BuildingVm, l: BuildingVm['levels'][number]): HTMLElement {

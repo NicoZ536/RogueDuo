@@ -123,4 +123,50 @@ describe('MqttClient against an in-process aedes broker (ws)', () => {
     expect(c.state).toBe('up');
     expect(downs).toBe(0);
   });
+  it('kick(): a socket that died silently (frozen page, network change) is replaced within the probe time', async () => {
+    // A "zombie" socket: send() succeeds, nothing ever comes back and no close event fires — what a WebSocket
+    // looks like after iOS froze the page for a while.
+    class ZombieSocket extends WebSocket {
+      static dead = false;
+      override send(data: Parameters<WebSocket['send']>[0]): void {
+        if (!ZombieSocket.dead) super.send(data);
+      }
+    }
+    const c = make({ WebSocketCtor: ZombieSocket as unknown as typeof WebSocket });
+    const downs: string[] = [];
+    c.onDown = (r) => downs.push(r);
+    await up(c);
+    // healthy connection: the probe is answered, nothing happens
+    c.kick(300);
+    await new Promise((r) => setTimeout(r, 450));
+    expect(c.state).toBe('up');
+    expect(downs).toEqual([]);
+
+    ZombieSocket.dead = true;
+    expect(c.publish('lost/forever', utf8('x'))).toBe(true); // looks fine from the outside
+    const t0 = Date.now();
+    c.kick(300);
+    await waitFor(() => downs.length === 1, 2000, 'zombie detected');
+    expect(downs[0]).toBe('no answer to ping');
+    expect(Date.now() - t0).toBeLessThan(800); // not the 60–90 s a keep-alive timeout would take
+    ZombieSocket.dead = false;
+    await waitFor(() => c.state === 'up', 4000, 'reconnected with a fresh socket');
+    expect(c.connects).toBe(2);
+  });
+
+  it('kick() while waiting for a retry reconnects immediately instead of sitting out the back-off', async () => {
+    const c = make();
+    await up(c);
+    // several failures in a row would push the back-off to many seconds
+    (c as unknown as { attempts: number }).attempts = 4;
+    broker.kick();
+    await waitFor(() => c.state === 'down', 3000, 'down');
+    const t0 = Date.now();
+    c.kick();
+    await waitFor(() => c.state === 'up', 3000, 'up again');
+    expect(Date.now() - t0).toBeLessThan(1500); // back-off would have been 15 s
+    c.kick(); // no-op on closed / idle clients as well
+    c.close();
+    expect(() => c.kick()).not.toThrow();
+  });
 });

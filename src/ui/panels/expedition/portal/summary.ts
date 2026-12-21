@@ -7,7 +7,7 @@ import { FEATURE, hasFeature } from '@/meta';
 import type { CampaignState, Profile } from '@/save/schema';
 import type { ExpeditionSetup } from '@/sim/api';
 import { badge, button, scrollArea, spinner, textInput } from '../../../core/components';
-import { h } from '../../../core/dom';
+import { append, h } from '../../../core/dom';
 import { fmtInt, fmtSignedPercent } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
@@ -174,12 +174,12 @@ export function renderSummaryStep(host: SummaryHost): void {
     return;
   }
   if (proposal.mode === 'theirs') {
-    status.append(
+    append(status, [
       h('div.rd-eyebrow', `Vorschlag von ${partnerName}`),
       readyRow(partnerName, true, !!info.partner?.connected),
       readyRow(info.local?.name ?? 'Du', proposal.localReady, true),
       proposal.localReady ? h('p.rd-note', 'Beide bereit – das Portal öffnet sich …') : null,
-    );
+    ]);
     if (!proposal.localReady) side.append(h('div.rdx-btnrow', act('Ablehnen', 'decline', host.withdraw, 'ghost'), act('Bestätigen', 'confirm', host.confirm)));
     else side.appendChild(act('Doch nicht', 'decline', host.withdraw, 'ghost'));
     return;

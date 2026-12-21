@@ -76,5 +76,15 @@ export interface SnapshotPart {
   /** Entity id range this datagram is authoritative for (inclusive). */
   idLo: number;
   idHi: number;
+  /**
+   * Ids (first `keepCount` entries of `keep`) that the datagram lists as alive-but-unchanged while the decoder
+   * has never seen their full state (it was lost). They are not in the decoded entity list, but they must NOT be
+   * treated as removed — the periodic refresh delivers them within a second.
+   */
+  keep?: Uint16Array;
+  keepCount?: number;
 }
+
+/** Highest valid EntKind value on the wire. */
+export const KIND_MAX = EntKind.Npc;
 

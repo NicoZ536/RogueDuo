@@ -257,6 +257,25 @@ export function flagReaders(): FlagUse[] {
   return out;
 }
 
+/** Every RewardDef of the story data with its location. */
+export function allRewards(): { where: string; reward: RewardDef }[] {
+  const out: { where: string; reward: RewardDef }[] = [];
+  for (const d of DB.dialogs.all()) (d.choices ?? []).forEach((c, i) => c.reward && out.push({ where: `dialog ${d.id} choice ${i + 1}`, reward: c.reward }));
+  for (const q of DB.quests.all()) out.push({ where: `quest ${q.id}`, reward: q.rewards });
+  for (const e of DB.events.all())
+    e.options.forEach((o, oi) => o.outcomes.forEach((oc, ci) => oc.reward && out.push({ where: `event ${e.id} option ${oi + 1} outcome ${ci + 1}`, reward: oc.reward })));
+  for (const a of DB.achievements.all()) if (a.reward) out.push({ where: `achievement ${a.id}`, reward: a.reward });
+  return out;
+}
+
+/** Lore ids that a story beat or a reward hands out (everything else is a random find or flag-unlocked). */
+export function handedOutLore(): Set<string> {
+  const out = new Set<string>();
+  for (const b of DB.storyBeats.all()) for (const l of b.lore ?? []) out.add(l);
+  for (const { reward } of allRewards()) for (const l of reward.lore ?? []) out.add(l);
+  return out;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Reachability: what can a campaign actually reach, starting with no flags?
 // ─────────────────────────────────────────────────────────────────────────────
@@ -390,6 +409,7 @@ export function computeReach(): Reach {
     return true;
   };
 
+  const handedOut = handedOutLore();
   let guard = 0;
   while (changed && guard++ < 200) {
     changed = false;
@@ -430,10 +450,13 @@ export function computeReach(): Reach {
       for (const ref of n.dialogs) if (has(ref.requiresFlag)) playDialog(ref.id);
     }
 
-    // Lore: random finds in open regions, flag unlocks, the base chronicle.
+    // Lore: flag unlocks; entries nothing hands out are random finds (lore_tablet / memory_echo) of their region
+    // or, without a region, part of the library from the start.
     for (const l of DB.lore.all()) {
       if (l.unlockFlag) {
         if (r.flags.has(l.unlockFlag)) mark(r.lore, l.id);
+      } else if (handedOut.has(l.id)) {
+        continue;
       } else if (l.ngPlus) {
         if (r.flags.has('ngplus_unlocked') && regionOpen(l.region)) mark(r.lore, l.id);
       } else if (regionOpen(l.region)) mark(r.lore, l.id);

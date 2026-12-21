@@ -1,0 +1,333 @@
+/*
+ * Expedition panels (portal, map, journal, co-op overview) — shared layout pieces.
+ * Prefix `rdx-`; everything derives from the design tokens (src/ui/styles/tokens.css).
+ */
+
+/* panel body: a little tighter than the default window body, the phones are only ~390 px tall */
+.rd-window__body.rdx-body {
+  padding: var(--rd-s2) var(--rd-s3) var(--rd-s3);
+  gap: var(--rd-s2);
+  --rdx-accent: var(--rd-gold);
+}
+
+/* header row: back control top-left, then tabs / steps / title */
+.rdx-headslot {
+  flex: none;
+}
+.rdx-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-height: var(--rd-tap);
+  min-width: 0;
+}
+.rdx-head > .rd-tabs {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.rdx-head > .rd-btn {
+  flex: none;
+  position: relative;
+}
+.rdx-head__text {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.rdx-head__title {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-md);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
+  line-height: 1.2;
+}
+
+/* main area: list column + detail side */
+.rdx-main {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: var(--rd-s3);
+}
+.rdx-listcol {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+}
+.rdx-listcol .rd-list {
+  padding: 1px 1px 6px;
+}
+.rdx-side {
+  position: relative;
+  flex: 0 0 clamp(216px, 36%, 290px);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px var(--rd-s3) var(--rd-s3);
+  border: 1px solid var(--rd-line-soft);
+  border-top: 2px solid var(--rdx-accent);
+  background:
+    radial-gradient(120% 50% at 50% 0%, color-mix(in srgb, var(--rdx-accent) 12%, transparent), transparent 75%),
+    linear-gradient(180deg, rgba(13, 11, 19, 0.82), rgba(18, 15, 26, 0.9));
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.rdx-side--wide {
+  flex: 1 1 56%;
+}
+.rdx-side > .rd-btn {
+  flex: none;
+}
+.rdx-side__title {
+  font-size: var(--rd-fs-md);
+  line-height: 1.15;
+}
+.rdx-side__scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+.rdx-side__scroll > * {
+  flex: none;
+}
+.rdx-gap-top {
+  margin-top: 6px;
+}
+.rdx-kvs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.rdx-chiprow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.rdx-chiprow .rd-chip {
+  white-space: normal;
+}
+.rdx-btnrow {
+  display: flex;
+  gap: var(--rd-s2);
+}
+.rdx-btnrow > .rd-btn {
+  flex: 1 1 0;
+}
+.rdx-clamp2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.rdx-blocked {
+  flex: none;
+}
+.rdx-locknote {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rd-s2);
+  padding: var(--rd-s2);
+  border: 1px solid color-mix(in srgb, var(--rd-blood) 60%, transparent);
+  background: color-mix(in srgb, var(--rd-blood) 12%, transparent);
+  font-size: var(--rd-fs-sm);
+  line-height: 1.25;
+  color: #f1c9c6;
+}
+.rdx-locknote > svg {
+  margin-top: 1px;
+  color: var(--rd-blood-hi);
+}
+.rdx-list__note {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: var(--rd-s2) var(--rd-s1);
+}
+
+/* roman numeral in a small chamfered plate */
+.rdx-numeral {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-gold);
+  background: linear-gradient(180deg, rgba(217, 179, 106, 0.16), rgba(217, 179, 106, 0.03));
+  border: 1px solid var(--rd-line);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+
+/* small stat tiles */
+.rdx-tiles {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.rdx-tiles--row {
+  display: flex;
+  gap: 4px;
+}
+.rdx-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 58px;
+  padding: 3px var(--rd-s2);
+  border: 1px solid var(--rd-line-faint);
+  background: rgba(11, 10, 16, 0.55);
+}
+.rdx-stat__label {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.rdx-stat__value {
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-md);
+  color: var(--rd-bone);
+  line-height: 1.2;
+}
+.rdx-stat--gold .rdx-stat__value {
+  color: var(--rd-gold-hi);
+}
+.rdx-stat--soul .rdx-stat__value {
+  color: var(--rd-soul);
+}
+.rdx-stat--good .rdx-stat__value {
+  color: var(--rd-good);
+}
+.rdx-stat--bad .rdx-stat__value {
+  color: var(--rd-blood-hi);
+}
+
+/* friendly empty state */
+.rdx-empty {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rd-s2);
+  padding: var(--rd-s3) var(--rd-s5);
+  text-align: center;
+}
+.rdx-empty > p {
+  max-width: 520px;
+}
+
+/* reward chips */
+.rdx-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rdx-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px var(--rd-s2);
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(217, 179, 106, 0.06);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rdx-reward[class*='rd-rarity-'] {
+  color: inherit;
+}
+.rdx-reward.rd-rarity-uncommon {
+  color: var(--rd-rarity-uncommon);
+}
+.rdx-reward.rd-rarity-rare {
+  color: var(--rd-rarity-rare);
+}
+.rdx-reward.rd-rarity-epic {
+  color: var(--rd-rarity-epic);
+}
+.rdx-reward.rd-rarity-legendary {
+  color: var(--rd-rarity-legendary);
+}
+.rdx-reward.rd-rarity-mythic {
+  color: var(--rd-rarity-mythic);
+}
+
+/* counter dot on tabs / buttons */
+.rdx-tabdot {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--rd-round);
+  font-family: var(--rd-font-body);
+  font-style: normal;
+  font-weight: 700;
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0;
+  line-height: 1;
+  color: #1c1408;
+  background: var(--rd-gold);
+  box-shadow: 0 0 8px var(--rd-gold-glow);
+}
+.rdx-tabdot.is-new {
+  background: var(--rd-soul);
+  box-shadow: 0 0 8px rgba(111, 227, 225, 0.5);
+}
+
+/* eclipse disc: black moon with a corona in the accent colour (region emblem) */
+.rdx-region__disc {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  color: var(--rdx-accent);
+  background: radial-gradient(
+    circle,
+    var(--rd-ink) 0 60%,
+    color-mix(in srgb, var(--rdx-accent) 80%, #fff) 62%,
+    color-mix(in srgb, var(--rdx-accent) 40%, transparent) 70%,
+    transparent 76%
+  );
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--rdx-accent) 50%, transparent));
+}
+.rdx-region__disc--sm {
+  width: 44px;
+  height: 44px;
+}
+
+/* locked rows */
+.rd-listrow.is-locked .rd-listrow__title,
+.rd-listrow.is-locked .rdx-numeral {
+  color: var(--rd-bone-faint);
+}
+.rd-listrow.is-locked {
+  filter: saturate(0.5);
+}
+
+@media (max-width: 720px) {
+  .rdx-side {
+    flex-basis: clamp(200px, 36%, 250px);
+  }
+  .rdx-side--wide {
+    flex: 1 1 56%;
+  }
+}

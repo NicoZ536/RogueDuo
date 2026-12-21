@@ -1,6 +1,6 @@
 /** Library tab "Statistik": how complete the collection is. */
 import { sectionTitle } from '../../../core/components';
-import { h } from '../../../core/dom';
+import { h, setChildren } from '../../../core/dom';
 import { fmtInt, fmtPercent } from '../../../core/format';
 import type { Scope } from '../../../core/lifecycle';
 import { TabView, type BuildingPanel } from '../shared/base';
@@ -20,7 +20,8 @@ export class LibraryStatsTab extends TabView {
   render(): void {
     const s = libraryStats(this.ctx.profile.profile);
     const top = this.box.scrollTop;
-    this.box.replaceChildren(
+    setChildren(
+      this.box,
       h(
         'div.rd-cx-statshead',
         emblemRing(s.overall, fmtPercent(s.overall), 'Wissen'),
