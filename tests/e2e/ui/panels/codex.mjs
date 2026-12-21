@@ -53,10 +53,10 @@ const SCENES = [
   { name: 'lib-chronik-world', q: 'panel=library&tab=chronik', steps: ['.rd-cx-acc__head[data-group="welt"]'], expect: ['.rd-cx-acc__head[data-group="welt"].is-open'] },
   { name: 'lib-chronik-ngplus', q: 'panel=library&tab=chronik&state=ngplus', steps: ['.rd-cx-acc__head[data-group="welt"]'], expect: ['.rd-cx-row .rd-badge:has-text("NG+")'] },
   { name: 'lib-bestiary', q: 'panel=library&tab=bestiarium', expect: ['.rd-cx-beast__head', '.rd-cx-attack', '.rd-cx-portrait'] },
-  { name: 'lib-bestiary-unknown', q: 'panel=library&tab=bestiarium&state=mid', steps: [`${ROW}.is-dim`], expect: ['.rd-cx-locked .rd-h2:has-text("???")'] },
-  { name: 'lib-bestiary-boss', q: 'panel=library&tab=bestiarium', steps: [`${ROW}[data-row="boss_malgrath"]`], expect: ['.rd-cx-beast__title'] },
-  { name: 'lib-bestiary-boss-gated', q: 'panel=library&tab=bestiarium', steps: [`${ROW}[data-row="boss_malgrath"]`], scroll: ['.rd-cx-split__detail', 99999], expect: ['.rd-cx-beast__gate'] },
-  { name: 'lib-bestiary-boss-files', q: 'panel=library&tab=bestiarium&state=ngplus', steps: [`${ROW}[data-row="boss_malgrath"]`], scroll: ['.rd-cx-split__detail', 99999], expect: ['.rd-cx-phase'] },
+  { name: 'lib-bestiary-unknown', q: 'panel=library&tab=bestiarium&state=mid', group: '*dim', steps: [`${ROW}.is-dim`], expect: ['.rd-cx-locked .rd-h2:has-text("???")'] },
+  { name: 'lib-bestiary-boss', group: 'aschelande', q: 'panel=library&tab=bestiarium', steps: [`${ROW}[data-row="boss_malgrath"]`], expect: ['.rd-cx-beast__title'] },
+  { name: 'lib-bestiary-boss-gated', group: 'aschelande', q: 'panel=library&tab=bestiarium', steps: [`${ROW}[data-row="boss_malgrath"]`], scroll: ['.rd-cx-split__detail', 99999], expect: ['.rd-cx-beast__gate'] },
+  { name: 'lib-bestiary-boss-files', group: 'aschelande', q: 'panel=library&tab=bestiarium&state=ngplus', steps: [`${ROW}[data-row="boss_malgrath"]`], scroll: ['.rd-cx-split__detail', 99999], expect: ['.rd-cx-phase'] },
   { name: 'lib-bestiary-mid-gated', q: 'panel=library&tab=bestiarium&state=mid', expect: ['.rd-cx-beast__gate'] },
   { name: 'lib-regions', q: 'panel=library&tab=gebiete', expect: ['.rd-cx-split__detail .rd-cx-reader__title'] },
   { name: 'lib-regions-scrolled', q: 'panel=library&tab=gebiete', scroll: ['.rd-cx-split__detail', 500], expect: ['.rd-cx-split__detail'] },
@@ -105,7 +105,7 @@ const SCENES = [
   { name: 'train-nogame', q: 'panel=training&tab=halle&scene=none', expect: ['.rd-cx-train__place'] },
   { name: 'train-spawn', q: 'panel=training&tab=gegner', expect: ['[data-action="summon"]'] },
   { name: 'train-spawn-do', q: 'panel=training&tab=gegner', steps: ['[data-action="summon"]'], expect: ['.rd-toast'], check: () => (window.__game.calls.some((c) => c.startsWith('command:training:spawn:') && !c.endsWith(':dummy')) ? '' : 'spawn command missing') },
-  { name: 'train-spawn-locked', q: 'panel=training&tab=gegner&state=mid', steps: [`${ROW}.is-dim`], expect: ['.rd-cx-beast__gate'] },
+  { name: 'train-spawn-locked', q: 'panel=training&tab=gegner&state=mid', group: '*dim', steps: [`${ROW}.is-dim`], expect: ['.rd-cx-beast__gate'] },
   { name: 'train-spawn-hub', q: 'panel=training&tab=gegner&scene=hub', expect: ['.rd-cx-beast__gate'] },
   { name: 'train-build', q: 'panel=training&tab=ausbau', expect: ['.rd-cx-build__btn'] },
   { name: 'train-fresh', q: 'panel=training&state=fresh&tab=ausbau', expect: ['.rd-cx-build__btn'] },
@@ -170,6 +170,20 @@ async function main() {
           await page.waitForSelector('html[data-ready="1"] .rd-window', { timeout: 45000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(500);
+          if (scene.group) {
+            // open the region group in the page (no-op when it is already open) so the steps do not depend on content order
+            await page.evaluate((g) => {
+              const head = document.querySelector(g === '*dim' ? '.rd-cx-acc__head' : `.rd-cx-acc__head[data-group="${g}"]`);
+              if (g !== '*dim') return void (head && !head.classList.contains('is-open') && head.click());
+              for (const h of document.querySelectorAll('.rd-cx-acc__head')) {
+                if (document.querySelector('.rd-cx-split__list .rd-cx-row.is-dim')) return;
+                const key = h.dataset.group;
+                const cur = document.querySelector(`.rd-cx-acc__head[data-group="${key}"]`);
+                if (cur && !cur.classList.contains('is-open')) cur.click();
+              }
+            }, scene.group);
+            await page.waitForTimeout(300);
+          }
           for (const step of scene.steps ?? []) {
             const target = page.locator(step).first();
             await target.scrollIntoViewIfNeeded({ timeout: 5000 });

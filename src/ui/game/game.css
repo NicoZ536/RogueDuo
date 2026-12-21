@@ -387,7 +387,7 @@
 }
 .rdg-game.is-left .rdh-tr {
   right: auto;
-  left: calc(var(--rdh-l) - 10px);
+  left: max(0px, calc(var(--rdh-l) - 10px));
   align-items: flex-start;
 }
 .rdg-game.is-left .rdh-tr__row {

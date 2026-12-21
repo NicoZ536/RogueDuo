@@ -54,6 +54,7 @@ export class TopInfo {
   private titleT = 0;
   private objectiveT = 0;
   private readonly cBadgeFade: ClassCell;
+  private readonly cHasChallenge: ClassCell;
   private readonly cObjectiveFade: ClassCell;
   private chProgress = -1;
   private chGoal = -1;
@@ -68,6 +69,7 @@ export class TopInfo {
     );
     this.el = h('div.rdh-info', this.badge, this.objectiveEl, h('div.rdh-info__row', this.waveEl, this.leftEl), this.challengeEl);
     this.cBadgeShow = new ShowCell(this.badge);
+    this.cHasChallenge = new ClassCell(this.el, 'has-challenge');
     this.cBadgeFade = new ClassCell(this.badge, 'is-faded');
     this.cObjectiveFade = new ClassCell(this.objectiveEl, 'is-faded');
     this.cBadgeName = new TextCell(this.badgeName);
@@ -118,6 +120,7 @@ export class TopInfo {
     if (left) this.cLeft.set(run.enemiesLeft);
     const ch = run.challenge;
     this.cChShow.set(ch !== null);
+    this.cHasChallenge.set(ch !== null);
     if (ch) this.cChText.set(ch.text);
   }
 

@@ -116,6 +116,8 @@ registerHazardScript('current', {
 //   with sinkTime:    whoever stays that long sinks in — one hit + HazardDef.status for rootMax seconds; a dash
 //                     or leaving the sand starts over. lightThreatMax: enemies up to this threat walk on top
 const SLOW = STATUS_IDS.indexOf('slow');
+/** Seconds after the root of a swallowed actor during which the sand lets go. */
+const SINK_GRACE = 2.5;
 registerHazardScript('quicksand', {
   init(_w, h) {
     h.data = new Map<number, number>(); // actor id → seconds in the sand
@@ -142,14 +144,16 @@ registerHazardScript('quicksand', {
         sink.delete(a.id);
         continue;
       }
-      pullTowards(w, a, h.inst.x, h.inst.y, pull * dt);
+      // whoever has just been swallowed gets a grace period to wade out (no pull, no slow)
+      const depth = sink.get(a.id) ?? 0;
+      if (depth >= 0) pullTowards(w, a, h.inst.x, h.inst.y, pull * dt);
       if (!pulse) continue;
-      applyStatus(w, a, SLOW, 1, slow, null);
+      if (depth >= 0) applyStatus(w, a, SLOW, 1, slow, null);
       if (p.sinkTime) {
-        const t = (sink.get(a.id) ?? 0) + tick;
+        const t = depth + tick;
         if (t >= p.sinkTime) {
           hazardStrike(w, h, a);
-          sink.set(a.id, -(p.rootMax ?? 2) - 1);
+          sink.set(a.id, -(p.rootMax ?? 2) - SINK_GRACE);
         } else sink.set(a.id, t);
         continue;
       }

@@ -208,7 +208,7 @@ Fehlerzuordnung (`LobbyError`):
   dieses Ereignis an der Lücke zwischen zwei Heartbeat-Ticks (Wanduhr). Danach gilt: Die Funkstille der
   Pausenzeit wird nicht gewertet; die Verbindung bekommt 2 s (`probeMs`), um sich mit irgendeinem Paket als
   lebendig zu erweisen, erst dann beginnt der Reconnect; das Reconnect-Fenster läuft auf dem eingefrorenen Gerät
-  nicht ab; die Broker-Sockets werden sofort mit einem Ping geprüft (2,5 s) und ersetzt. Laufzeiten, die eine
+  nicht ab; die Broker-Sockets werden sofort mit einem Ping geprüft (nur die Ping-Antwort binnen 2,5 s zählt, nicht noch gepufferte Nachrichten) und ersetzt. Laufzeiten, die eine
   eigene Pause enthalten (auch lange Ladevorgänge), fließen nicht in die Anzeige ein. Das *aktive* Gerät zählt sein
   Fenster dagegen weiter: bleibt der Partner länger als `reconnectWindowMs` weg, endet die Sitzung.
 - **Partner im Hintergrund:** Hat sich der Partner abgemeldet (`pause`), reißt der Host nichts ab, solange ICE die
@@ -458,7 +458,7 @@ Verbindungsweg gefunden" → `ice_failed`.
 
 ```bash
 npx tsc --noEmit -p tsconfig.net.json           # Typprüfung des Bereichs
-npx vitest run tests/unit/net tests/multiplayer  # 25 Dateien, 268 Tests (Node), ~25–60 s
+npx vitest run tests/unit/net tests/multiplayer  # 25 Dateien, 269 Tests (Node), ~25–60 s
 node tests/e2e/net/run.mjs                       # 50 Schritte mit echtem WebRTC in Chromium, ~2,5 min
 node tests/e2e/net/run.mjs --no-mdns             # dasselbe mit echten statt mDNS-Adressen
 npx vitest run tests/unit/net/measure.test.ts tests/unit/net/interpolator.adversarial.test.ts --reporter verbose   # Messwerte ausgeben

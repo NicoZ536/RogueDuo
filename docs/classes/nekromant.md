@@ -463,12 +463,12 @@ Bot-Kämpfe solo gegen gleichstufige Gegner mit KI; der Bot weicht Angriffen nic
 
 | Build | Stufe | SPS ein Ziel (×) | SPS drei Ziele | Gruppe (6 Gegner), je Gegner | Elite (Ziel 12–20 s) | Boss (Ziel 2,5–4 min) | niedrigster LP-Stand Gruppe / Elite / Boss | wartet auf Seelenkraft | Diener max. |
 |---|---|---|---|---|---|---|---|---|---|
-| Knochenfürst | 20 | 482 (1,45×) | 1146 | 1,1 s | 12,1 s | 2,1 min | 100 / 87 / 21 % (3 Tränke) | 3 % | 10 |
-| Knochenfürst | 60 | 2632 (1,83×) | 5196 | 1,4 s | 17,0 s | 2,5 min | 95 / 100 / 50 % | 2 % | 16 |
+| Knochenfürst | 20 | 482 (1,45×) | 1125 | 0,8 s | 12,1 s | 2,0 min | 100 / 87 / 33 % (1 Trank) | 3 % | 10 |
+| Knochenfürst | 60 | 2632 (1,83×) | 5286 | 1,1 s | 16,7 s | 2,6 min | 98 / 100 / 74 % | 2 % | 16 |
 | Seelenbrenner | 20 | 530 (1,59×) | 624 | 0,4 s | 9,2 s | 1,7 min | 88 / 88 / 87 % | 0 % | 7 |
 | Seelenbrenner | 60 | 3316 (2,30×) | 4271 | 0,6 s | 10,6 s | 1,6 min | 89 / 92 / 90 % | 0 % | 9 |
-| Seuchenprediger | 20 | 477 (1,43×) | 1488 | 0,9 s | 10,5 s | 1,6 min | 100 / 100 / 88 % | 9 % | 0 |
-| Seuchenprediger | 60 | 3494 (2,43×) | 12621 | 0,9 s | 9,8 s | 1,4 min | 100 / 100 / 95 % | 3 % | 0 |
+| Seuchenprediger | 20 | 477 (1,43×) | 1488 | 0,7 s | 10,5 s | 1,6 min | 100 / 100 / 88 % | 9 % | 0 |
+| Seuchenprediger | 60 | 3494 (2,43×) | 12621 | 0,8 s | 9,8 s | 1,4 min | 100 / 100 / 95 % | 3 % | 0 |
 
 **Startfähigkeiten ohne Talente und Ausrüstung** (Vorgabe Arkanistin 54 / 258 / 687), SPS auf Stufe 1 / 20 / 60:
 Knochensense 66 / 322 / 1002 · Seelenstab 65 / 317 / 987 · Ritualbuch 60 / 295 / 930.
@@ -487,6 +487,6 @@ Skelettkrieger 0,26 → 0,2 · Skelettmagier 0,5 → 0,42 · Geist 0,28 → 0,24
    Vorschlag: Prozentanteile nicht mit Schadensboni verrechnen. Danach neu messen.
 2. Alle Builds liegen an der Boss-Zielzeit (2,5–4 min) um höchstens Faktor 1,8 daneben, Seuchenprediger auf drei Zielen am
    stärksten.
-3. Knochenfürst ist als Nahkämpfer auf Stufe 20 gegen einen Boss gefährdet (drei Tränke, 21 % LP), wenn man Schläge
+3. Knochenfürst ist als Nahkämpfer auf Stufe 20 gegen einen Boss gefährdet (33 % LP trotz Trank), wenn man Schläge
    stehend nimmt.
 4. Bis zu 16 Diener gleichzeitig auf Stufe 60: Leistung auf dem Gerät prüfen.

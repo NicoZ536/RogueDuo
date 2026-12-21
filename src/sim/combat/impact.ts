@@ -162,6 +162,7 @@ export function stepReaction(w: World, e: Actor, dt: number): boolean {
       e.animDur = 0;
       e.animT = 0;
     }
+    if (e.ai && e.ai.gcd < 0.35) e.ai.gcd = 0.35; // gets its bearings first
     w.emit({ t: 'stagger', ent: e.id, state: 'end', value: 0 });
     bossBar(w, e, 0, false);
     return false;

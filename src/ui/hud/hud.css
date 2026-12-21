@@ -77,7 +77,7 @@
 .rdh-tr {
   position: absolute;
   /* the outermost glyph lines up with the margin although its touch target is wider */
-  right: calc(var(--rdh-r) - 10px);
+  right: max(0px, calc(var(--rdh-r) - 10px));
   top: max(0px, calc(var(--rdh-t) - 8px));
   display: flex;
   flex-direction: column;
@@ -100,6 +100,9 @@
   box-shadow: none;
   color: var(--rd-gold-hi);
   opacity: 0.62;
+}
+.rdh-buttons .rd-iconbtn.rd-iconbtn:first-child {
+  margin-left: 0;
 }
 .rdh-buttons .rd-iconbtn.rd-iconbtn svg {
   width: calc(19 * var(--u));
@@ -260,6 +263,7 @@
 .rdh-room__index:empty {
   display: none;
 }
+.rdh-info.has-challenge .rdh-room,
 .rdh.is-boss .rdh-room,
 .rdh.is-boss .rdh-objective {
   display: none;

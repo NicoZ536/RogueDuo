@@ -126,6 +126,11 @@ export function keyPoints(l: RoomLayout, meta: RoomMeta): KeyPoint[] {
   meta.exits.forEach((e, i) => out.push({ name: `exit${i}`, x: e.x, y: e.y, early: meta.gates.length === 0 }));
   if (meta.secretExit) out.push({ name: 'exit_secret', x: meta.secretExit.x, y: meta.secretExit.y, early: false });
   meta.enemySpawns.forEach((e, i) => out.push({ name: `enemy${i}`, x: e.x, y: e.y, early: true }));
+  // a closed gate is only useful when its front can be reached
+  for (const g of meta.gates) {
+    const door = meta.anchors[`${g.tag}_door`];
+    if (door) out.push({ name: `door:${g.tag}`, x: door.x, y: door.y, early: true });
+  }
   for (const it of meta.interactables) out.push({ name: `it:${it.tag}`, x: it.x, y: it.y, early: it.early });
   return out;
 }

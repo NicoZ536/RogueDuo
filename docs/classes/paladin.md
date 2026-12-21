@@ -667,7 +667,7 @@ langsames Angriffsmuster, kein echter Boss); Schwarm = 8 Nahkämpfer mit 5-fache
 
 Glaube im Bosskampf: 0–3 % der Zeit war eine bereite Fähigkeit zu teuer.
 
-**Vorgenommene Anpassungen:** Grundangriffe um rund ein Viertel gesenkt und beschleunigt, Inbrunst-Zusatzschaden 25 → 15 %
+**Vorgenommene Anpassungen:** Koeffizienten der Grundangriffe um 30–45 % gesenkt (bei kürzerem Vor- und Nachlauf), Inbrunst-Zusatzschaden 25 → 15 %
 (Eid des Richters ebenso), Glaube je Schwung 6 → 3, Glaubenskraft 1 → 0,5 je Rang, Schildstoß 2 → 1 % LP (Obergrenze
 10 → 5 %), Waffenmeister entsprechend. Vorher lag der Grundschaden rund 30 % über den anderen Klassen, und der
 Schildstoß allein hob den Schaden eines einzelnen Angreifers dauerhaft auf.
@@ -681,6 +681,6 @@ Schildstoß allein hob den Schaden eines einzelnen Angreifers dauerhaft auf.
    vor allem am Kampfbeginn. Mit 2 statt 3 Glaube je Schwung kippt es ins Gegenteil (0 % Inbrunst ohne Talente).
 3. **Überleben ist kaum gefordert:** Die Kerngegner werden durch das Zurückzucken oft unterbrochen. Erst echte Regionen
    und Bosse zeigen, ob die Schildmenge des Bollwerks passt.
-4. **Ultimate-Takt** 28–42 s im Bosskampf (Ziel 45–60 s). Ursache ist die gemeinsame Ladeformel, die mit dem Schaden
+4. **Ultimate-Takt** 18–44 s im Bosskampf (Ziel 45–60 s). Ursache ist die gemeinsame Ladeformel, die mit dem Schaden
    wächst – nicht klassenspezifisch.
 

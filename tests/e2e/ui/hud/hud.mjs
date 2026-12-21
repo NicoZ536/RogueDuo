@@ -85,7 +85,7 @@ function auditControls(min) {
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     const r = el.getBoundingClientRect();
-    const slop = Math.max(0, -parseFloat(getComputedStyle(el, '::before').left) || 0);
+    const slop = Math.max(0, -parseFloat(getComputedStyle(el, el.classList.contains('rdi-btn') ? '::before' : '::after').left) || 0);
     if (r.width + 2 * slop + 0.5 < min || r.height + 2 * slop + 0.5 < min) out.push({ control: el.dataset.control, w: r.width, h: r.height, slop });
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push({ control: el.dataset.control, offscreen: [r.left, r.top, r.right, r.bottom].map(Math.round) });
   }

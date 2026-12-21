@@ -402,7 +402,7 @@
   border: 1px solid var(--rdi-bronze);
   will-change: transform;
 }
-.rdi-edit__ctl::before {
+.rdi-edit__ctl::after {
   content: '';
   position: absolute;
   inset: min(-5px, calc((var(--size) - 44px) / 2));
