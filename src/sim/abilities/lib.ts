@@ -35,6 +35,7 @@ import { World } from '../core/world';
 import { removeZone, spawnZone } from './zones';
 import { applySelfStatuses, applyZoneParams, blastNow, hit, hitOptExtra, hitArc, hitCircle, hitLine, projDef, rayLength, scheduleBlast, shoot, zoneAt, zoneDef } from './prims';
 import { registerAbilityScript } from './registry';
+import { standGap } from './magnet';
 import { notifySummoned, spawnSummon } from './summons';
 import { pickEnemy } from './targeting';
 import type { AbilityScript, CastCtx } from './types';
@@ -104,8 +105,11 @@ export function lunge(c: CastCtx): void {
   if (d <= 0) return;
   const a = c.actor;
   const t = c.target;
+  // the target magnet already brought the player into position during the windup (abilities/magnet)
+  const glided = c.cast !== null && c.cast.glided;
+  if (glided && !t) return;
   if (t && t.alive) {
-    const gap = Math.sqrt((t.x - a.x) * (t.x - a.x) + (t.y - a.y) * (t.y - a.y)) - a.radius - t.radius;
+    const gap = Math.sqrt((t.x - a.x) * (t.x - a.x) + (t.y - a.y) * (t.y - a.y)) - a.radius - t.radius - (glided ? standGap(c.ab) : 0);
     if (gap < d) d = gap > 0 ? gap : 0;
   }
   if (d > 0) moveActor(c.w, a, Math.cos(c.dir) * d, Math.sin(c.dir) * d);
@@ -337,6 +341,7 @@ export function startDash(c: CastCtx, dist: number, dur: number, leap: boolean):
   p.dashVx = (ex - a.x) / dur;
   p.dashVy = (ey - a.y) / dur;
   p.dashLeap = leap;
+  p.dashSlot = c.slot;
 }
 
 /**

@@ -3,7 +3,7 @@
  * High single-target damage: ambush bursts, Todeszeichen (mark), Hinrichtung (execute), ultimate Todestanz.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { AMBUSH_TAG, add, ambushBuff, amod, trig } from './helpers';
+import { AMBUSH_TAG, LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, add, ambushBuff, amod, more, trig } from './helpers';
 
 const RP = [0, 2, 4, 7, 9, 12, 15, 18] as const;
 const HUNT_STYLE = 'sca_jagdstil';
@@ -49,14 +49,15 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 1, y: 1 },
     requiredPoints: RP[1],
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['sc_todeszeichen'] },
     previewAbility: 'sc_todeszeichen',
   },
   {
     id: 'sca_kehlenschnitt',
     name: 'Kehlenschnitt',
-    desc: 'Hinterhalte lassen das Ziel bluten ({v} Stapel) und bringen es {v2} s lang zum Schweigen.',
-    descValues: { v: [2], v2: [1.5] },
+    desc: 'Hinterhalte lassen das Ziel bluten ({v} Stapel) und schwächen es {v2} s lang (25 % weniger Schaden).',
+    descValues: { v: [2], v2: [4] },
     icon: 'slash:blood',
     kind: 'mechanic',
     maxRank: 1,
@@ -70,7 +71,7 @@ const NODES: TalentNode[] = [
           'onHit',
           [
             { op: 'status', status: 'bleed', stacks: 2, target: 'target' },
-            { op: 'status', status: 'silence', duration: 1.5, target: 'target' },
+            { op: 'status', status: 'weaken', duration: 4, target: 'target' },
           ],
           { cond: { abilityTag: AMBUSH_TAG } },
         ),
@@ -104,6 +105,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 2 },
     requiredPoints: RP[2],
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['sc_hinrichtung'] },
     previewAbility: 'sc_hinrichtung',
   },
@@ -253,8 +255,8 @@ const NODES: TalentNode[] = [
     id: 'sca_zeichen_des_todes',
     name: 'Zeichen des Todes',
     desc:
-      'Zeichen (nur eines wählbar). Triffst du ein markiertes Ziel, dessen Leben unter {v} % liegt, stirbt es ' +
-      'sofort. Wirkt nicht auf Bosse.',
+      'Zeichen (nur eines wählbar). Liegt das Leben eines Ziels mit deinem Todeszeichen nach deinem Treffer unter {v} %, ' +
+      'stirbt es sofort. Wirkt nicht auf Bosse und Siegelwächter.',
     descValues: { v: [12] },
     icon: 'skull:shadow',
     kind: 'branch',
@@ -314,7 +316,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 6 },
     requiredPoints: RP[6],
-    requiredLevel: 15,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['sc_todestanz'] },
     previewAbility: 'sc_todestanz',
   },
@@ -377,9 +379,9 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 5, y: 7 },
     requiredPoints: RP[7],
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('dmgBasic', -0.25)],
+      stats: [more('dmgBasic', -0.25)],
       abilityMods: [amod('sc_dash', 'ambushBonus', 'add', 0.6)],
       triggers: [
         trig('sca_klinge_der_geduld', 'onHit', [{ op: 'cooldown', seconds: 1 }], {

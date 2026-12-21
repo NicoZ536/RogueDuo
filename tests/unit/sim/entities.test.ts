@@ -235,7 +235,7 @@ describe('zones', () => {
 });
 
 describe('summons', () => {
-  const ids = { melee: 'summon_skelettkrieger', ranged: 'summon_skelettmagier', tank: 'summon_knochengolem', kamikaze: 'summon_geist', healer: 'summon_naturgeist', turret: 'summon_dornenranke', decoy: 'summon_doppelgaenger' };
+  const ids = { melee: 'summon_skelettkrieger', ranged: 'summon_skelettmagier', tank: 'summon_knochengolem', kamikaze: 'summon_knochenlaeufer', healer: 'summon_naturgeist', turret: 'summon_dornenranke', decoy: 'summon_doppelgaenger' };
   const def = (k: keyof typeof ids): SummonDef => DB.summons.get(ids[k]);
 
   it('inherit owner stats via hpPct / damageCoeff and minionHp / minionDamage', () => {
@@ -289,7 +289,7 @@ describe('summons', () => {
     const boom = spawnSummon(w, def('kamikaze'), p, 8, 9);
     stepSec(sim, 2);
     expect(boom.alive).toBe(false);
-    expect(dmg(e)).toBeGreaterThanOrEqual(afterRanged + 100); // 1.6 × 100
+    expect(dmg(e)).toBeGreaterThanOrEqual(afterRanged + 90); // 1.0 × 100 before the target's mitigation
     expect(hasStatus(e, 'soulrot') || dmg(e) > afterRanged).toBe(true);
     // healer
     p.hp = p.maxHp * 0.5;

@@ -8,7 +8,14 @@ import { CC, type Actor } from './entities';
 import type { World } from './world';
 
 const scratch: Actor[] = [];
-const KB_DECAY = 9; // 1/s
+/**
+ * Knockback forces are authored so that `force / 9` is the distance in metres. The push itself is a short ease-out:
+ * 90 % of the way within 0.13 s, at rest after about 0.25 s.
+ */
+export const KB_FORCE_PER_METRE = 9;
+export const KB_DECAY = 17; // 1/s
+/** Below this speed (m/s) a push has ended. */
+const KB_REST = 0.35;
 
 /** Move an actor by a displacement with wall sliding and prop collision. */
 export function moveActor(w: World, a: Actor, dx: number, dy: number): void {
@@ -20,9 +27,22 @@ export function moveActor(w: World, a: Actor, dx: number, dy: number): void {
   }
 }
 
-/** Push an actor away from a point. `force` is the initial speed in m/s (≈ force / 9 metres travelled). */
+/**
+ * Push an actor along a unit direction; `force / 9` = metres. Elites, wardens and bosses stand their ground unless
+ * their stagger bar is broken. A push never weakens a stronger one that is already running in the same direction.
+ */
+export function pushDir(a: Actor, dx: number, dy: number, force: number): void {
+  if (!a.alive || a.kbFactor <= 0 || force === 0 || (a.cc & CC.Unstoppable) !== 0) return;
+  if ((a.elite || a.miniboss) && a.staggerT <= 0) return;
+  let v = (force * a.kbFactor * KB_DECAY) / KB_FORCE_PER_METRE;
+  const cur = a.kx * dx + a.ky * dy;
+  if (v > 0 && cur > v) v = cur;
+  a.kx = dx * v;
+  a.ky = dy * v;
+}
+
+/** Push an actor away from a point (`force / 9` metres, see pushDir). */
 export function knockback(a: Actor, fromX: number, fromY: number, force: number): void {
-  if (!a.alive || a.kbFactor <= 0 || (a.cc & CC.Unstoppable) !== 0) return;
   let dx = a.x - fromX;
   let dy = a.y - fromY;
   const d = Math.sqrt(dx * dx + dy * dy);
@@ -33,9 +53,7 @@ export function knockback(a: Actor, fromX: number, fromY: number, force: number)
     dx /= d;
     dy /= d;
   }
-  const f = force * a.kbFactor;
-  a.kx = dx * f;
-  a.ky = dy * f;
+  pushDir(a, dx, dy, force);
 }
 
 /** Pull an actor towards a point (never past it). */
@@ -52,11 +70,16 @@ export function pullTowards(w: World, a: Actor, x: number, y: number, dist: numb
 /** Integrate and decay the knockback velocity. */
 export function stepKnockback(w: World, a: Actor, dt: number): void {
   if (a.kx === 0 && a.ky === 0) return;
+  const x0 = a.x;
+  const y0 = a.y;
+  const want = Math.sqrt(a.kx * a.kx + a.ky * a.ky) * dt;
   moveActor(w, a, a.kx * dt, a.ky * dt);
   const k = Math.max(0, 1 - KB_DECAY * dt);
   a.kx *= k;
   a.ky *= k;
-  if (a.kx * a.kx + a.ky * a.ky < 0.04) {
+  // ran into a wall, a pit edge or a prop: the push ends there instead of grinding along
+  const moved = Math.sqrt((a.x - x0) * (a.x - x0) + (a.y - y0) * (a.y - y0));
+  if (a.kx * a.kx + a.ky * a.ky < KB_REST * KB_REST || moved < want * 0.3) {
     a.kx = 0;
     a.ky = 0;
   }

@@ -444,8 +444,9 @@
 }
 .st-node__name {
   margin-top: 3px;
-  max-width: 100%;
-  padding: 1px 4px;
+  width: max-content;
+  max-width: 108px;
+  padding: 1px 3px;
   border-radius: 3px;
   font-size: 13.4px;
   font-weight: 500;
@@ -458,6 +459,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .st-node[data-state='locked'] .st-node__name {
   color: #8f8878;
@@ -542,7 +544,9 @@
 .st-filterchip[hidden] {
   display: none;
 }
-/* an open side sheet explains the read-only state in its footer: no second banner next to it */
+/* An open side sheet leaves a narrow strip of the tree: the zoom / filter buttons give way to the nodes (pinch
+   and double tap keep working), and the read-only state is explained in the sheet's footer. */
+.st-main:has(.st-sheet.is-open) .st-zoom,
 .st-main:has(.st-sheet.is-open) .st-banner {
   display: none;
 }
@@ -628,4 +632,9 @@
   fill: rgba(217, 179, 106, 0.12);
   stroke: var(--rd-gold-hi);
 }
-
+.st-main:has(.st-sheet.is-open) .st-canvas .st-filterbtn.st-filterbtn {
+  display: none;
+}
+.st-main:has(.st-sheet.is-open) .st-canvas .st-filterchip.st-filterchip {
+  right: calc(var(--rd-s2) + var(--st-inset-r));
+}

@@ -1,4 +1,4 @@
-/** Enemies in the real, generated Flüsterwald rooms: nobody gets stuck on the way to the players. */
+/** Enemies in the real, generated Flüsterwald rooms: nobody waits forever or gets stuck on the way to the players. */
 import { describe, expect, it } from 'vitest';
 import '../../../../src/data/content/world';
 import { DB, finalizeRegistry } from '../../../../src/data/registry';
@@ -9,41 +9,35 @@ import type { Actor } from '../../../../src/sim/core/entities';
 import { loadout, mkRoom, put, spawn, sturdy } from './kit';
 
 finalizeRegistry();
-const FW = DB.regions.get('fluesterwald');
+const SEEDS = 40;
 
 describe('hunting in generated rooms', () => {
-  it('explore', () => {
+  it(`every roster enemy finds and attacks the player from any spawn point (${SEEDS} rooms)`, () => {
+    const region = DB.regions.get('fluesterwald');
     const late: string[] = [];
-    for (let seed = 1; seed <= 120; seed++) {
-      const layout = generateRoom({ scene: 'fluesterwald', region: FW, roomType: seed % 4 === 0 ? 'elite' : 'combat', seed, roomId: 1, exits: 2 });
-      const meta = roomMeta(layout);
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const layout = generateRoom({ scene: 'fluesterwald', region, roomType: seed % 4 === 0 ? 'elite' : 'combat', seed, roomId: 1, exits: 2 });
+      const points = roomMeta(layout).enemySpawns;
       layout.hazards.length = 0;
       const sim = mkRoom([loadout('vernichter')], layout, { seed });
-      const w = sim.world;
       sturdy(sim, 0);
       const s = layout.spawns[0];
       put(sim, 0, s.x, s.y);
-      const es: Actor[] = [];
-      FW_ENEMIES.forEach((d, i) => {
-        const p = meta.enemySpawns[(i * 3 + seed) % meta.enemySpawns.length];
-        es.push(spawn(w, d.id, p.x, p.y, { hpMul: 1e5 }));
+      const pack: Actor[] = FW_ENEMIES.map((d, i) => {
+        const p = points[(i * 3 + seed) % points.length];
+        return spawn(sim.world, d.id, p.x, p.y, { hpMul: 1e5 });
       });
-      const from = es.map((e) => `${e.x.toFixed(0)},${e.y.toFixed(0)}`);
-      const first = es.map(() => -1);
-      const near = es.map(() => 1e9);
-      for (let t = 0; t < 60 * 25; t++) {
+      // the first attack within reach of the player; the slowest walker needs ≈ 15 s for the longest way
+      const first = pack.map(() => -1);
+      for (let t = 0; t < 60 * 20; t++) {
         sim.step();
-        es.forEach((e, i) => {
-          const b = brainOf(e.ai!)!;
-          near[i] = Math.min(near[i], Math.hypot(e.x - s.x, e.y - s.y));
-          if (first[i] < 0 && b.attacks > 0 && near[i] < 13) first[i] = sim.time;
-        });
+        for (let i = 0; i < pack.length; i++) {
+          if (first[i] < 0 && brainOf(pack[i].ai!)!.attacks > 0 && Math.hypot(pack[i].x - s.x, pack[i].y - s.y) < 13) first[i] = sim.time;
+        }
       }
-      es.forEach((e, i) => {
-        if (first[i] < 0 || first[i] > 14) late.push(JSON.stringify(layout.props.filter((q) => Math.hypot(q.x - e.x, q.y - e.y) < 3).map((q) => [q.def, +q.x.toFixed(1), +q.y.toFixed(1), +(w.propRadius(q.def) * q.scale).toFixed(2)])) + `seed ${seed} ${layout.theme} ${e.enemyDef?.id} from ${from[i]} now ${e.x.toFixed(1)},${e.y.toFixed(1)} player ${s.x},${s.y} near ${near[i].toFixed(1)} first ${first[i].toFixed(1)}`);
-      });
+      for (let i = 0; i < pack.length; i++) if (first[i] < 0) late.push(`seed ${seed} ${layout.theme}: ${pack[i].enemyDef!.id} at ${pack[i].x.toFixed(1)},${pack[i].y.toFixed(1)}`);
     }
-    console.log(late.length + '\n' + late.join('\n'));
-    expect(1).toBe(1);
-  }, 120000);
+    // the generators evolve independently of the AI: one straggler in a hundred is tolerated, a pattern is not
+    expect(late.length, late.join('\n')).toBeLessThanOrEqual(Math.floor((SEEDS * FW_ENEMIES.length) / 100));
+  }, 90000);
 });

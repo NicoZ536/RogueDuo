@@ -32,6 +32,12 @@ import type { QualitySettings, ShadowQuality } from '../render/api';
 export type LadderStep = 'scale' | 'particles' | 'shadows' | 'bloom' | 'envDetail' | 'fog';
 /** Order in which quality is given up (first = least visible). Stepping back up runs in reverse. */
 export const LADDER_ORDER: readonly LadderStep[] = ['scale', 'particles', 'shadows', 'bloom', 'envDetail', 'fog'];
+/**
+ * Steps an environment kit without `setQuality` can only apply by rebuilding the room (Renderer.setQuality falls
+ * back to setLayout, which drops the floor, all entity visuals and active telegraphs for a moment). They are the tail of
+ * LADDER_ORDER, so a controller can hold them back until the next room change.
+ */
+export const ROOM_STEPS: readonly LadderStep[] = ['envDetail', 'fog'];
 /** German short names for the overlay. */
 export const LADDER_LABELS: Readonly<Record<LadderStep, string>> = { scale: 'Auflösung', particles: 'Partikel', shadows: 'Schatten', bloom: 'Bloom', envDetail: 'Details', fog: 'Nebel' };
 
@@ -99,10 +105,11 @@ export function buildLadder(base: QualitySettings, scaleMode: ScaleMode = 'ladde
 }
 
 /**
- * Quality for a ladder level: `out` = base with the first `level` steps applied. Returns whether dynamic
- * resolution should be enabled at this level.
+ * Quality for a ladder level: `out` = base with the first `level` steps applied, plus `extra` steps starting at
+ * index `extraFrom` (the room steps, which are applied independently). Returns whether dynamic resolution should be
+ * enabled at this level.
  */
-export function ladderQuality(base: QualitySettings, steps: readonly LadderStep[], level: number, scaleMode: ScaleMode, out: QualitySettings): boolean {
+export function ladderQuality(base: QualitySettings, steps: readonly LadderStep[], level: number, scaleMode: ScaleMode, out: QualitySettings, extraFrom = steps.length, extra = 0): boolean {
   Object.assign(out, base);
   let dynres = scaleMode === 'always';
   const n = Math.max(0, Math.min(steps.length, level));
@@ -111,6 +118,7 @@ export function ladderQuality(base: QualitySettings, steps: readonly LadderStep[
     if (step === 'scale') dynres = true;
     else applyStep(step, out);
   }
+  for (let i = Math.max(n, extraFrom); i < Math.min(steps.length, extraFrom + extra); i++) applyStep(steps[i] as LadderStep, out);
   return dynres;
 }
 
@@ -252,6 +260,15 @@ export class QualityGovernor {
     this.underT = 0;
   }
 
+  /** Something outside the ladder changed the load (new room): forget the average and wait out the settle time. */
+  disturb(): void {
+    this.ema = 0;
+    this.overT = 0;
+    this.underT = 0;
+    this.evalPending = false;
+    this.settleT = this.cfg.settle;
+  }
+
   /** Known display refresh rate (0 = unknown): the governor never aims above it. */
   setDisplayHz(hz: number): void {
     this.displayMs = hz > 0 ? 1000 / hz : 0;
@@ -280,6 +297,10 @@ export class QualityGovernor {
   get averageMs(): number {
     return this.ema;
   }
+  /** True while the average is above the tolerated range of the effective target. */
+  get missing(): boolean {
+    return this.ema > this.effectiveTargetMs * this.cfg.missRatio;
+  }
   /** Seconds until stepping up is allowed again after failed probes (0 = not locked). */
   get upLock(): number {
     return this.lockT > 0 ? this.lockT : 0;
@@ -292,9 +313,10 @@ export class QualityGovernor {
    * @param canStepDown  false while a faster mechanism still has room (renderer dynamic resolution not at its minimum)
    * @param busyMs       CPU+GPU time of the frame in ms, or -1 when unknown (no GPU timer)
    * @param cpuMs        CPU time of the frame in ms, or -1 when unknown (used by the futility guard only)
+   * @param canStepUp    false while that faster mechanism has not recovered yet (stepping up could only fail)
    * @returns the (possibly changed) level; `lastChange` tells what happened
    */
-  update(frameMs: number, dt: number, canStepDown = true, busyMs = -1, cpuMs = -1): number {
+  update(frameMs: number, dt: number, canStepDown = true, busyMs = -1, cpuMs = -1, canStepUp = true): number {
     const c = this.cfg;
     this.lastChange = 'none';
     if (!(frameMs > 0) || !(dt > 0)) return this.level;
@@ -368,7 +390,7 @@ export class QualityGovernor {
       this.evalPending = true;
       this.level++;
       this.changed('down');
-    } else if (this.level > 0 && this.lockT <= 0 && this.sinceChange >= c.upDwell && this.underT >= (ratio < c.headroomRatio ? c.upHoldHeadroom : c.upHold) && (busyMs < 0 || busyMs <= target * c.busyUpRatio)) {
+    } else if (canStepUp && this.level > 0 && this.lockT <= 0 && this.sinceChange >= c.upDwell && this.underT >= (ratio < c.headroomRatio ? c.upHoldHeadroom : c.upHold) && (busyMs < 0 || busyMs <= target * c.busyUpRatio)) {
       this.level--;
       this.probationT = c.probation;
       this.evalPending = false;

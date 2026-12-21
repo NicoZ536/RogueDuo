@@ -5,7 +5,7 @@
  * complete clean-up. Real RTCPeerConnection behaviour is covered by tests/e2e/net in Chromium.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PeerLink, ufragOf, type LinkHandlers } from '../../../src/net/peerLink';
+import { LinkClosedError, PeerLink, ufragOf, type LinkHandlers } from '../../../src/net/peerLink';
 
 class FakeChannel {
   readyState = 'connecting';
@@ -242,6 +242,31 @@ describe('PeerLink (scripted RTCPeerConnection)', () => {
     const answer = await link.acceptOffer(sdp('H1'));
     expect(pc.calls).toEqual(['local:offer', 'local:rollback', 'remote:offer', 'local:answer']);
     expect(ufragOf(answer)).toBe('L1');
+  });
+
+  it('close() settles descriptions that are still being created — browsers leave those promises pending forever', async () => {
+    const hang = (): Promise<never> => new Promise<never>(() => undefined);
+    const steps: [string, (pc: FakePC) => void, (l: PeerLink) => Promise<unknown>][] = [
+      ['createOffer', (pc) => (pc.createOffer = hang), (l) => l.createOffer()],
+      ['setLocalDescription', (pc) => (pc.setLocalDescription = hang), (l) => l.createOffer()],
+      ['setRemoteDescription', (pc) => (pc.setRemoteDescription = hang), (l) => l.acceptOffer(sdp('H1'))],
+      ['createAnswer', (pc) => (pc.createAnswer = hang), (l) => l.acceptOffer(sdp('H1'))],
+    ];
+    for (const [name, breakIt, run] of steps) {
+      const { link, pc } = harness();
+      breakIt(pc);
+      let outcome: unknown = 'pending';
+      run(link).then(
+        () => (outcome = 'resolved'),
+        (err: unknown) => (outcome = err),
+      );
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(outcome, name).toBe('pending');
+      link.close();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outcome, name).toBeInstanceOf(LinkClosedError);
+      await expect(link.createOffer(), 'after close').rejects.toBeInstanceOf(LinkClosedError);
+    }
   });
 
   it('ignores duplicate / stale answers', async () => {

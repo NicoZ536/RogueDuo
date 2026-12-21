@@ -21,9 +21,10 @@ import { TouchControls } from './touch';
 import type { ButtonId, ControlId, InputContext, InputDevice, InputSystem, UiAction } from './types';
 
 export * from './types';
-export { ActionCore, ATTACK_LATCH_MS, AIM_THRESHOLD_PX, AIM_FULL_PX, BUTTON_SLOT } from './core';
+export { ActionCore, ATTACK_HOLD_MS, ATTACK_LATCH_MS, AIM_THRESHOLD_PX, AIM_FULL_PX, BUTTON_SLOT } from './core';
 export { applyDeadzone, createStick, screenToWorld, stickEnd, stickMove, stickStart, type StickConfig, type StickState } from './stick';
-export { DEFAULT_LAYOUT, MIN_SIZE, SCALE_MAX, SCALE_MIN, createLayoutMap, defaultEntry, defaultPlacement, fitFactor, resolveLayout, resolvePlacement, sanitizeEntry, toEntry, type LayoutEntry, type LayoutMap, type Placement, type Rect } from './layout';
+export { DEFAULT_LAYOUT, MIN_SIZE, MIN_TOUCH, SCALE_MAX, SCALE_MIN, createLayoutMap, defaultEntry, defaultPlacement, resolveLayout, resolvePlacement, sanitizeEntry, toEntry, type LayoutEntry, type LayoutMap, type Placement, type Rect } from './layout';
+export { HUD_REF_HEIGHT, HUD_SCALE_MAX, HUD_SCALE_MIN, HUD_USER_MAX, HUD_USER_MIN, hudScale, userHudScale, viewportScale } from './scale';
 export { KEY_ACTIONS, KEY_BUTTONS, buttonForKey } from './keyboard';
 export { PAD_ACTIONS, PAD_BUTTONS } from './gamepad';
 export { HAPTIC, hapticsSupported, vibrate } from './haptics';
@@ -77,12 +78,14 @@ class InputImpl implements InputSystem {
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('resize', relayout);
     window.addEventListener('orientationchange', relayout);
+    window.visualViewport?.addEventListener('resize', relayout);
     this.cleanup.push(() => {
       window.removeEventListener('blur', reset);
       window.removeEventListener('pagehide', reset);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', relayout);
       window.removeEventListener('orientationchange', relayout);
+      window.visualViewport?.removeEventListener('resize', relayout);
     });
     this.cleanup.push(
       ctx.profile.on('change', (c) => {

@@ -2,7 +2,7 @@
  * Room validity rules (used by the generators' repair pass and by the tests):
  *  - room size within 24×16 … 52×40
  *  - every spawn, exit, interactable anchor and enemy spawn point is mutually reachable for a 0.45 m circle
- *    (gates and secret walls are considered open; with gates closed the pre-gate anchors must be reachable)
+ *    (points marked `early` without opening a gate / secret wall or smashing a destructible prop)
  *  - no blocking prop near an exit
  *  - enemy spawn points keep ≥ 6 m from the player spawns
  *
@@ -22,6 +22,11 @@ const PROP_MARGIN = PLAYER_R + 0.25;
 export const ENEMY_SPAWN_MIN_DIST = 6;
 export const EXIT_CLEAR = 1.5;
 
+/** Props that players can smash out of the way. */
+export function isBreakable(def: string): boolean {
+  return !!DB.props.find(def)?.destructible;
+}
+
 const radiusCache = new Map<string, number>();
 export function propRadius(def: string): number {
   let r = radiusCache.get(def);
@@ -36,9 +41,9 @@ export function propRadius(def: string): number {
 
 /**
  * Conservative walk mask for a 0.45 m circle (1 = the circle may stand on the cell centre).
- * `open` lists cells treated as floor (gates / secret walls considered open).
+ * `open` lists cells treated as floor (gates / secret walls considered open); `smash` ignores destructible props.
  */
-export function walkMask(l: RoomLayout, open?: readonly number[]): Uint8Array {
+export function walkMask(l: RoomLayout, open?: readonly number[], smash = false): Uint8Array {
   const n = l.w * l.h;
   const mask = new Uint8Array(n);
   for (let i = 0; i < n; i++) mask[i] = tileBlocksMove(l.tiles[i], false) ? 0 : 1;
@@ -46,7 +51,7 @@ export function walkMask(l: RoomLayout, open?: readonly number[]): Uint8Array {
   for (let k = 0; k < l.props.length; k++) {
     const p = l.props[k];
     const pr = propRadius(p.def) * p.scale;
-    if (pr <= 0) continue;
+    if (pr <= 0 || (smash && isBreakable(p.def))) continue;
     const r = pr + PROP_MARGIN;
     const x0 = Math.max(0, Math.floor(p.x - r));
     const x1 = Math.min(l.w - 1, Math.floor(p.x + r));
@@ -105,7 +110,7 @@ export interface KeyPoint {
   name: string;
   x: number;
   y: number;
-  /** Must be reachable while gates / secret walls are still closed. */
+  /** Must be reachable while gates / secret walls are still closed and no prop has been destroyed. */
   early: boolean;
 }
 
@@ -131,12 +136,12 @@ export function validateRoom(l: RoomLayout, meta: RoomMeta): string[] {
   for (const s of meta.secretWalls) for (const c of s.cells) open.push(c);
   const pts = keyPoints(l, meta);
   const spawn = l.spawns[0];
-  const full = reach(l, walkMask(l, open), spawn);
-  const early = open.length > 0 ? reach(l, walkMask(l), spawn) : full;
+  const full = reach(l, walkMask(l, open, true), spawn);
+  const early = reach(l, walkMask(l), spawn);
   for (const p of pts) {
     const c = cellOf(l, p);
     if (!full[c]) errs.push(`${p.name} unreachable`);
-    else if (p.early && !early[c]) errs.push(`${p.name} unreachable while gates are closed`);
+    else if (p.early && !early[c]) errs.push(`${p.name} only reachable through gates or breakables`);
   }
   // closed gates / secret walls must really be closed
   for (const g of meta.gates) for (const c of g.cells) if (l.tiles[c] !== Tile.Wall) errs.push(`gate ${g.tag} cell not solid`);

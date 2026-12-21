@@ -145,7 +145,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
       4,
       1,
       'link:soul',
-      'Seelenraub wird zu einem {v} s langen Kanal: Alle 0,25 s {v2} % Waffenschaden, 4 Seelenkraft und eine starke Verlangsamung des Ziels. Du bewegst dich dabei nur langsam.',
+      'Seelenraub wird zu einem {v} s langen Kanal: Alle 0,25 s {v2} % Waffenschaden und 4 Seelenkraft, dazu wird das Ziel verlangsamt. Du bewegst dich dabei nur langsam.',
       {
         dv: { v: [2], v2: [45] },
         requires: ['nem_sr_tiefer_zug'],
@@ -155,10 +155,9 @@ export const NE_TREE_MODS: TalentTreeDef = {
         atRank1: {
           abilityMods: [
             fl(SR, 'sr_channel'),
-            pm(SR, 'channelDuration', 2),
+            pm(SR, 'channel', 2),
             pm(SR, 'tickCoeff', 0.45),
             pm(SR, 'tickResource', 4),
-            pm(SR, 'slowPct', 0.35),
           ],
         },
       },
@@ -179,7 +178,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
         group: 'nem_seelenraub',
         preview: SR,
         atRank1: {
-          abilityMods: [fl(SR, 'sr_lifedrain'), pm(SR, 'healPct', 0.06), pm(SR, 'partnerHealPct', 0.05), pm(SR, 'resourceGain', -1, 'more')],
+          abilityMods: [fl(SR, 'sr_lifedrain'), fl(SR, 'dtype:shadow'), pm(SR, 'healPct', 0.06), pm(SR, 'partnerHealPct', 0.05), pm(SR, 'resourceGain', -1, 'more')],
         },
       },
     ),
@@ -216,7 +215,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
         level: 8,
         group: 'nem_todesfluch',
         preview: TF,
-        atRank1: { abilityMods: [fl(TF, 'tf_plague'), pm(TF, 'spreadInterval', 2), pm(TF, 'spreadRadius', 2.5), pm(TF, 'jumps', -1, 'more')] },
+        atRank1: { abilityMods: [fl(TF, 'tf_plague'), fl(TF, 'dtype:poison'), fl(TF, 'tag:poison'), pm(TF, 'spreadInterval', 2), pm(TF, 'spreadRadius', 2.5), pm(TF, 'jumps', -1, 'more')] },
       },
     ),
     n(

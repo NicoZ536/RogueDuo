@@ -4,5 +4,9 @@
  */
 import './vernichter';
 import './arkanistin';
+import './paladin';
+import './nekromant';
+import './druidin';
+import './schatten';
 import './soulacts';
 import './progression';

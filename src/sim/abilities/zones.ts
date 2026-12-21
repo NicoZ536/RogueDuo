@@ -159,6 +159,11 @@ export function stepZones(w: World, dt: number): void {
         const n = actorsInZone(w, z, World.enemyTeam(z.team), inside);
         if (n > 0) {
           z.triggered = true;
+          if (z.onTrigger) {
+            z.onTrigger(w, z);
+            removeZone(w, z);
+            continue;
+          }
           const owner = z.ownerId ? w.getAlive(z.ownerId) : null;
           w.vfx(`explosion_${z.dtype}`, z.x, z.y, 0, z.radius);
           // no target actor: area ops ('aoeTarget') and `at: 'target'` are centred on the trap

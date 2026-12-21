@@ -146,7 +146,7 @@ function condOk(
     const max = a.stats[S.resourceMax];
     const cur = (ev === TE.onCast || ev === TE.onUltimate) && p.castResource >= 0 ? p.castResource : p.resource;
     const frac = max > 0 ? cur / max : 0;
-    if (c.resourceAbove !== undefined && !(frac >= c.resourceAbove - 1e-9)) return false;
+    if (c.resourceAbove !== undefined && !p.resourceAlways && !(frac >= c.resourceAbove - 1e-9)) return false;
     if (c.resourceBelow !== undefined && !(frac < c.resourceBelow)) return false;
   }
   if (c.partnerWithin !== undefined || c.partnerBeyond !== undefined || c.partnerDowned !== undefined) {
@@ -223,25 +223,6 @@ export function fireTriggers(
   depth++;
   try {
     for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp, px, py);
-  } finally {
-    depth--;
-  }
-}
-
-/**
- * Fire only those triggers of event `ev` that explicitly ask for `tag` (`cond.abilityTag === tag`). For class events
- * without a TriggerEvent of their own (e.g. "an enemy died near the Nekromant"): the ordinary triggers of the same
- * event stay silent, and the tagged ones never react to the ordinary event unless a hit carries the tag.
- */
-export function fireTaggedTriggers(w: World, p: PlayerState, ev: number, tag: string, tgt: Actor | null, tags: readonly string[], dtype = -1): void {
-  const list = p.trigByEvent[ev];
-  if (!list || list.length === 0 || depth >= 3) return;
-  depth++;
-  try {
-    for (let i = 0; i < list.length; i++) {
-      const c = list[i].def.cond;
-      if (c && c.abilityTag === tag) tryFire(w, p, list[i], ev, tgt, null, tags, dtype, -1, null, 1, NaN, NaN);
-    }
   } finally {
     depth--;
   }

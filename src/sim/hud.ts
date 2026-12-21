@@ -1,7 +1,7 @@
 /** PlayerHud maintenance. The hud object and its nested objects are reused between calls (no per-frame garbage). */
 import { STATUS_IDS } from '../shared/ids';
 import { SLOT_COUNT, type BuffHud, type PlayerHud } from './api';
-import { castBlockReason, slotActive } from './abilities/cast';
+import { canRecast, castBlockReason, slotActive } from './abilities/cast';
 import { statusInfo } from './combat/status';
 import { CC } from './core/entities';
 import { S } from './core/stats';
@@ -85,8 +85,9 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
     h.cdMax = s.cdMax;
     h.charges = s.charges;
     h.maxCharges = s.maxCharges;
-    h.usable = castBlockReason(w, p, i) === '';
-    h.active = slotActive(p, i);
+    const recast = canRecast(w, p, i);
+    h.usable = recast || castBlockReason(w, p, i) === '';
+    h.active = recast || slotActive(p, i) || (p.guard !== null && p.guard.slotActive !== undefined && p.guard.slotActive(p, i));
   }
   hud.ultCharge = p.ultCharge / 100;
   hud.potions = p.potions;

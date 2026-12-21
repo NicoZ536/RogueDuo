@@ -13,6 +13,16 @@ import { abilityIcon, abilityName } from './content';
 import { ClassCell, IntCell, ShowCell, VarCell, domStats } from './patch';
 
 const CD_INTERVAL = 0.05; // 20 Hz
+/** Seconds a button stays at full opacity after its cooldown ended. */
+const FRESH_SECONDS = 0.9;
+/** Seconds an ability name stays next to its button the first time the ability is ready. */
+export const LABEL_SECONDS = 3.2;
+
+/** Remembers which ability names were already introduced (settings.gameplay.hints, entries `ability:<id>`). */
+export interface TipStore {
+  seen(key: string): boolean;
+  mark(key: string): void;
+}
 
 class ActView {
   readonly el = h('div.rdh-act');
@@ -22,6 +32,7 @@ class ActView {
   private readonly pipsEl = h('div.rdh-act__pips', { hidden: true });
   private readonly countEl = h('span.rdh-act__count.rd-num', { hidden: true });
   readonly ring = h('div.rdh-act__ring');
+  private readonly labelEl = h('span.rdh-act__label', { hidden: true });
 
   private readonly cCd: VarCell;
   private readonly cNum: IntCell;
@@ -33,7 +44,12 @@ class ActView {
   private readonly cFlashB: ClassCell;
   readonly cRing: VarCell;
   readonly cRingOn: ClassCell;
-  readonly cGlow: ClassCell;
+  private readonly cGlow: ClassCell;
+  private readonly cLit: ClassCell;
+  private readonly cFresh: ClassCell;
+  private readonly cLabelShow: ShowCell;
+  private freshT = 0;
+  private glowing = false;
   private readonly cCountShow: ShowCell;
   private readonly cCount: IntCell;
   private readonly cPipsShow: ShowCell;
@@ -48,7 +64,7 @@ class ActView {
     readonly host: HTMLElement,
     readonly control: HTMLElement | null,
   ) {
-    this.el.append(this.iconHost, this.sweep, this.ring, this.numEl, this.pipsEl, this.countEl);
+    this.el.append(this.iconHost, this.sweep, this.ring, this.numEl, this.pipsEl, this.countEl, this.labelEl);
     host.appendChild(this.el);
     this.cCd = new VarCell(this.el, '--cd', 100);
     this.cNum = new IntCell(this.numEl, String);
@@ -61,6 +77,9 @@ class ActView {
     this.cRing = new VarCell(this.el, '--ring', 100);
     this.cRingOn = new ClassCell(this.el, 'has-ring');
     this.cGlow = new ClassCell(this.el, 'is-glow');
+    this.cLit = new ClassCell(control ?? host, 'is-lit');
+    this.cFresh = new ClassCell(control ?? host, 'is-fresh');
+    this.cLabelShow = new ShowCell(this.labelEl);
     this.cCountShow = new ShowCell(this.countEl);
     this.cCount = new IntCell(this.countEl, String);
     this.cPipsShow = new ShowCell(this.pipsEl);
@@ -84,8 +103,30 @@ class ActView {
       this.flip = !this.flip;
       this.cFlashA.set(this.flip);
       this.cFlashB.set(!this.flip);
+      this.freshT = FRESH_SECONDS;
     }
     this.wasOnCd = onCd;
+  }
+
+  /** Every frame: the short full-opacity moment after a cooldown. */
+  tick(dt: number): void {
+    if (this.freshT > 0) this.freshT -= dt;
+    this.cFresh.set(this.freshT > 0);
+  }
+
+  /** Ultimate charged / soul act affordable: the button asks for attention. */
+  setGlow(on: boolean): void {
+    this.glowing = on;
+    this.cGlow.set(on);
+    this.cLit.set(on || this.cLabelShow.visible);
+  }
+
+  /** Name next to the button ('' hides it). */
+  setLabel(text: string): void {
+    if (text !== '') this.labelEl.textContent = text;
+    this.cLabelShow.set(text !== '');
+    this.cLit.set(this.glowing || text !== '');
+    domStats.writes++;
   }
 
   /** ≤ 20 Hz: sweep fraction and seconds. `max` <= 0 = unknown total (tracked from the largest value seen). */
@@ -151,15 +192,27 @@ export class ActionBar {
   private readonly soul: ActView | null;
   private readonly interact: ActView | null;
   private acc = CD_INTERVAL;
+  /** Ability-name introduction: one label at a time, only while `labelsOn` (GameScreen: no coach mark, no overlay). */
+  labelsOn = false;
+  private labelT = 0;
+  private labelView: ActView | null = null;
+  /** Per slot entry: ability whose name was already handled (avoids building keys every frame). */
+  private readonly named: string[] = [];
 
-  constructor(input: InputSystem) {
+  constructor(
+    input: InputSystem,
+    private readonly tips: TipStore | null = null,
+  ) {
     const make = (id: ControlId): ActView | null => {
       const face = input.face(id);
       return face ? new ActView(face, input.control(id)) : null;
     };
     for (const [id, slot] of SLOT_CONTROLS) {
       const view = make(id);
-      if (view) this.slots.push({ view, slot });
+      if (view) {
+        this.slots.push({ view, slot });
+        this.named.push('');
+      }
     }
     this.potion = make('potion');
     this.soul = make('soul');
@@ -169,7 +222,46 @@ export class ActionBar {
     this.interact?.setIcon('hand:gold', 'Interagieren');
   }
 
+  /** True while an ability name is shown (coach marks wait). */
+  get labelling(): boolean {
+    return this.labelT > 0;
+  }
+
+  /** Tips were reset: names may be introduced again. */
+  forgetLabels(): void {
+    for (let i = 0; i < this.named.length; i++) this.named[i] = '';
+  }
+
+  /** Introduce ability names once: the first time a skill is ready, its name shows next to the button. */
+  private updateLabels(dt: number, hud: PlayerHud): void {
+    if (this.labelT > 0) {
+      this.labelT = this.labelsOn ? this.labelT - dt : 0;
+      if (this.labelT <= 0) {
+        this.labelView?.setLabel('');
+        this.labelView = null;
+      }
+      return;
+    }
+    const tips = this.tips;
+    if (!tips || !this.labelsOn || hud.downedT >= 0) return;
+    for (let i = 0; i < this.slots.length; i++) {
+      const entry = this.slots[i] as { view: ActView; slot: number };
+      if (entry.slot === Slot.Basic || entry.slot === Slot.Dash) continue;
+      const s = hud.slots[entry.slot] as SlotHud | undefined;
+      if (!s || s.ability === '' || !s.usable || s.cd > 0 || s.ability === this.named[i]) continue;
+      this.named[i] = s.ability;
+      const key = `ability:${s.ability}`;
+      if (tips.seen(key)) continue;
+      tips.mark(key);
+      this.labelView = entry.view;
+      this.labelT = LABEL_SECONDS;
+      entry.view.setLabel(abilityName(s.ability));
+      return;
+    }
+  }
+
   update(dt: number, hud: PlayerHud, interact: InteractView): void {
+    this.updateLabels(dt, hud);
     this.acc += dt;
     const tick = this.acc >= CD_INTERVAL;
     if (tick) this.acc = 0;
@@ -185,11 +277,12 @@ export class ActionBar {
       const recharging = s.cd > 0;
       const onCd = recharging && !(s.maxCharges > 1 && s.charges > 0);
       v.setState(s.usable, s.active, onCd);
+      v.tick(dt);
       v.setCharges(s.charges, s.maxCharges);
       if (entry.slot === Slot.Ultimate) {
         v.cRingOn.set(true);
         v.cRing.set(hud.ultCharge);
-        v.cGlow.set(hud.ultCharge >= 1 && s.usable);
+        v.setGlow(hud.ultCharge >= 1 && s.usable);
       }
       if (tick) v.setCooldown(s.cd, s.cdMax, onCd);
     }
@@ -204,7 +297,7 @@ export class ActionBar {
     const soul = this.soul;
     if (soul) {
       soul.setState(hud.soulActUsable, false, hud.soulActCd > 0);
-      soul.cGlow.set(hud.soulActUsable);
+      soul.setGlow(hud.soulActUsable);
       if (tick) soul.setCooldown(hud.soulActCd, 0);
     }
     const it = this.interact;

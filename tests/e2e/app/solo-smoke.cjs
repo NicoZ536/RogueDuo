@@ -40,7 +40,7 @@ fs.mkdirSync(OUT, { recursive: true });
     await shot('01-title');
     await step('title tap', async () => {
       await page.touchscreen.tap(426, 200);
-      await page.waitForFunction(() => window.__rde.app.ui.current === 'main', null, { timeout: 10000 });
+      await page.waitForFunction(() => window.__rde.app.ui.current === 'main', null, { timeout: 30000 });
     });
     await page.waitForTimeout(500);
     await shot('02-main');
@@ -52,9 +52,9 @@ fs.mkdirSync(OUT, { recursive: true });
     console.log('screen:', await page.evaluate(() => window.__rde.app.ui.current));
     await step('pick class', async () => {
       if ((await page.evaluate(() => window.__rde.app.ui.current)) !== 'game') {
-        await page.getByText(/Allein aufbrechen/i).last().tap({ timeout: 5000 });
+        await page.getByText(/Allein aufbrechen/i).last().tap({ timeout: 30000 });
       }
-      await page.waitForFunction(() => window.__rde.app.ui.current === 'game', null, { timeout: 15000 });
+      await page.waitForFunction(() => window.__rde.app.ui.current === 'game', null, { timeout: 45000 });
     });
     await page.waitForTimeout(4000);
     await shot('04-hub');

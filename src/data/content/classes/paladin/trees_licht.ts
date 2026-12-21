@@ -4,7 +4,7 @@
  * Exclusive choices: Weihe form (Sonnenfeuer / Zuflucht) and path (Gnade / Lichtzorn).
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { SPEC_TIERS, add, aflag, ck, node, pmod, rk, tree, trig } from './helpers';
+import { LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SPEC_TIERS, add, aflag, ck, node, pmod, rk, tree, trig } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const nodes: TalentNode[] = [
     [2, 1],
     'sun:holy',
     'Schaltet die Fähigkeit Weihe frei: ein Heilkreis unter dir, der Verbündete heilt und Gegnern Heiligschaden zufügt.',
-    { requires: ['pal_lichtbringer'], requiredLevel: 6, previewAbility: 'pa_weihe', atRank1: { grantAbilities: ['pa_weihe'] } },
+    { requires: ['pal_lichtbringer'], requiredLevel: LEVEL_SKILL_1, previewAbility: 'pa_weihe', atRank1: { grantAbilities: ['pa_weihe'] } },
   ),
   node(
     'pal_strahlende_schlaege',
@@ -57,7 +57,7 @@ const nodes: TalentNode[] = [
     [4, 2],
     'heal:holy',
     'Schaltet die Fähigkeit Lichtsegen frei: heilt den am schwersten verwundeten Verbündeten aus der Ferne und löst an ihm eine Lichtexplosion aus.',
-    { requires: ['pal_lichtbringer'], requiredLevel: 12, previewAbility: 'pa_lichtsegen', atRank1: { grantAbilities: ['pa_lichtsegen'] } },
+    { requires: ['pal_lichtbringer'], requiredLevel: LEVEL_SKILL_2, previewAbility: 'pa_lichtsegen', atRank1: { grantAbilities: ['pa_lichtsegen'] } },
   ),
   node(
     'pal_sengendes_licht',
@@ -176,7 +176,7 @@ const nodes: TalentNode[] = [
     1,
     [3, 4],
     'heart:holy',
-    'Deine Heilung ist {v} % stärker. Überheilung wird zu einem Schild (bis zu 10 % der maximalen LP des Ziels, 6 s). Schließt den Pfad des Lichtzorns aus.',
+    'Deine Heilung ist {v} % stärker. Überheilung durch deine Fähigkeiten wird zu einem Schild (bis zu 10 % der maximalen LP des Ziels, 6 s). Schließt den Pfad des Lichtzorns aus.',
     {
       requires: ['pal_segensfluss'],
       exclusiveGroup: 'pal_pfad',
@@ -191,7 +191,7 @@ const nodes: TalentNode[] = [
     1,
     [5, 4],
     'explosion:holy',
-    'Jede deiner Heilungen versengt Gegner im Umkreis von 3 m um das geheilte Ziel für {v} % Waffenschaden als Heiligschaden (höchstens alle 0,5 s). Schließt den Pfad der Gnade aus.',
+    'Heilst du mit einer Fähigkeit, versengst du Gegner im Umkreis von 3 m um das geheilte Ziel für {v} % Waffenschaden als Heiligschaden (höchstens alle 0,5 s). Schließt den Pfad der Gnade aus.',
     {
       requires: ['pal_segensfluss'],
       exclusiveGroup: 'pal_pfad',
@@ -237,7 +237,7 @@ const nodes: TalentNode[] = [
     2,
     [1, 5],
     'regen:holy',
-    'Heilung +{v} %. Deine Heilungen gewähren dem Ziel {v2} s lang Regeneration (höchstens alle 3 s).',
+    'Heilung +{v} %. Heilungen durch deine Fähigkeiten gewähren dem Ziel {v2} s lang Regeneration (höchstens alle 3 s).',
     {
       requires: ['pal_goettliche_resonanz'],
       v: { v: rk(4, 2), v2: ck(4, 2) },
@@ -256,7 +256,7 @@ const nodes: TalentNode[] = [
     {
       requires: ['pal_pfad_der_gnade', 'pal_pfad_des_lichtzorns'],
       requiresAny: true,
-      requiredLevel: 20,
+      requiredLevel: LEVEL_ULTIMATE,
       previewAbility: 'pa_erloesung',
       atRank1: { grantAbilities: ['pa_erloesung'] },
     },

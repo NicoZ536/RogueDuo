@@ -29,6 +29,25 @@ describe('link monitor', () => {
     expect(Number.isFinite(m.rtt)).toBe(true);
   });
 
+  it('a slow first round trip (connection still settling) is forgotten within a few heartbeats', () => {
+    const m = new LinkMonitor();
+    m.reset(0);
+    m.noteRtt(400);
+    for (let i = 0; i < 7; i++) m.noteRtt(20);
+    expect(m.rtt).toBeLessThan(70); // 3–4 heartbeats (two pongs each); plain 1/8 smoothing would still show ~170 ms
+  });
+
+  it('resetLoss(): an outage that is over no longer counts', () => {
+    const m = new LinkMonitor();
+    m.reset(0);
+    for (let s = 0; s < 20; s++) m.notePeerPing(s);
+    m.resetLoss();
+    for (let s = 35; s < 38; s++) m.notePeerPing(s); // 15 pings went into the void
+    expect(m.loss).toBe(0);
+    m.notePeerPing(39);
+    expect(m.loss).toBeCloseTo(0.2, 5); // real loss after the return is measured as usual
+  });
+
   it('estimates loss from the peer ping sequence, including wrap-around and reordering', () => {
     const m = new LinkMonitor();
     m.reset(0);

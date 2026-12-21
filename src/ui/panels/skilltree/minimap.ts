@@ -4,8 +4,8 @@ import type { TreeLayout } from './layout';
 import type { NodeVisual } from './model';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const MAX_W = 132;
-const MAX_H = 92;
+const MAX_W = 104;
+const MAX_H = 84;
 
 export class Minimap {
   readonly el: HTMLElement;

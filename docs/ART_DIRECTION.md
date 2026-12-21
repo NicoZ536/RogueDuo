@@ -1,10 +1,11 @@
 # Art Direction – „Die verfinsterte Welt"
 
-> **Stand 21.12.2026 – Grafik in Überarbeitung (Lookdev A/B).** Der bisherige facettierte Low-Poly-Stil der Figuren
-> und die Platzhalter-Umgebung wurden vom Auftraggeber als zu billig abgelehnt. Die Abschnitte „Figuren", „Umgebung"
-> und „Effektsprache" unten gelten nur noch für Lesbarkeit, Farbcodes und Silhouetten-Briefs; Formensprache, Shading
-> und Materialien werden durch das Ergebnis der Look-Entwicklung (`docs/lookdev/`) ersetzt. Leitmotiv, Palette und UI
-> bleiben verbindlich.
+> **Entscheidung des Auftraggebers (21.12.2026): Stil A „Kupferstich" gilt für das gesamte Spiel.** Tuschekonturen,
+> gestuftes Shading, schraffierte Schatten, gedämpfte Papier- und Tintentöne, wenige leuchtende Akzentfarben und ein
+> fahlgoldener Korona-Rand an jeder Figur. Die technische Umsetzung und die Rezeptregeln stehen nach der Übernahme in
+> `docs/lookdev/A/LOOK.md`. Der frühere facettierte Low-Poly-Stil und die Variante B sind verworfen. Wo die Abschnitte
+> „Figuren", „Umgebung" und „Effektsprache" unten Formen, Shading oder Materialien beschreiben, geht `LOOK.md` vor;
+> Silhouetten-Briefs, Farbcodes, Lesbarkeitsregeln, Leitmotiv und UI bleiben verbindlich.
 
 Verbindliche visuelle Leitlinie für Renderer, VFX und UI. Ziel: eigenständige, düstere 2.5D-Fantasy, die auf
 einem Smartphone bei hoher Bildrate lesbar bleibt.

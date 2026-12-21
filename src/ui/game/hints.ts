@@ -1,48 +1,51 @@
 /**
- * First-minutes onboarding: short contextual hints (move, attack, dash, skills, soul act, revive). Each hint is
- * shown once when its situation first occurs, highlights the control it talks about, disappears as soon as the
- * player has done the thing (or after a while) and is then stored in `settings.gameplay.hints`.
+ * Coach marks: the first time a control matters, one short line appears at that control together with a soft
+ * pulse. At most one at a time; it vanishes the moment the player does the thing (or after a few seconds), never
+ * takes a touch, never covers the middle of the picture and never comes back (`settings.gameplay.hints`).
+ * Things the player does on their own are ticked off silently, so experienced players see none of this.
  *
  * HintMachine is DOM-free (unit-tested); Hints renders it.
  */
 import type { ControlId } from '@/input/types';
 import { Btn, Slot, type PlayerCommand, type PlayerHud, type PlayerInput, type RunState } from '@/sim/api';
 import { h } from '../core/dom';
-import { icon } from '../core/icon';
 
 export type HintId = 'move' | 'attack' | 'dash' | 'skills' | 'soul' | 'revive';
 
 export interface HintDef {
   id: HintId;
-  title: string;
   text: string;
-  /** Text variant for keyboard players. */
+  /** Text for keyboard players. */
   keys: string;
-  icon: string;
-  /** Controls highlighted while the hint is visible. */
-  controls: ControlId[];
-  /** Where the card sits: next to the joystick, next to the action cluster or in the centre. */
-  anchor: 'move' | 'action' | 'center';
+  /** The control the mark is attached to. */
+  control: ControlId;
 }
 
 export const HINTS: readonly HintDef[] = [
-  { id: 'move', title: 'Bewegen', text: 'Links ziehen zum Bewegen', keys: 'Bewege dich mit W A S D oder den Pfeiltasten.', icon: 'footsteps', controls: ['stick'], anchor: 'move' },
-  { id: 'attack', title: 'Angreifen', text: 'Große Taste halten zum Angreifen', keys: 'Halte J oder die Leertaste, um anzugreifen.', icon: 'slash', controls: ['attack'], anchor: 'action' },
-  { id: 'dash', title: 'Ausweichen', text: 'Rote Flächen meiden – ausweichen!', keys: 'Rote Flächen kündigen Treffer an. Weiche mit Umschalt aus.', icon: 'dash', controls: ['dash'], anchor: 'action' },
-  { id: 'skills', title: 'Fähigkeiten', text: 'Fähigkeit tippen – ziehen zum Zielen', keys: 'Fähigkeiten liegen auf 1, 2 und 3, die ultimative Fähigkeit auf R.', icon: 'rune1', controls: ['skill1', 'skill2', 'skill3'], anchor: 'action' },
-  { id: 'soul', title: 'Seelenakt', text: 'Seelenakt bereit – zu zweit auslösen für Resonanz', keys: 'Die Seelenenergie reicht für einen Seelenakt (G). Zu zweit innerhalb von 2 Sekunden: Resonanz.', icon: 'eclipse:soul', controls: ['soul'], anchor: 'action' },
-  { id: 'revive', title: 'Wiederbeleben', text: 'Zum Partner gehen und Aktionstaste halten', keys: 'Dein Partner ist kampfunfähig. Geh zu ihm und halte F.', icon: 'revive:soul', controls: ['interact'], anchor: 'center' },
+  { id: 'move', text: 'Ziehen zum Bewegen', keys: 'W A S D zum Bewegen', control: 'stick' },
+  { id: 'attack', text: 'Halten zum Angreifen', keys: 'J halten zum Angreifen', control: 'attack' },
+  { id: 'dash', text: 'Tippen zum Ausweichen', keys: 'Umschalt zum Ausweichen', control: 'dash' },
+  { id: 'skills', text: 'Tippen – ziehen zum Zielen', keys: 'Fähigkeiten: 1, 2, 3', control: 'skill1' },
+  { id: 'soul', text: 'Seelenakt: gemeinsam auslösen', keys: 'G: Seelenakt gemeinsam auslösen', control: 'soul' },
+  { id: 'revive', text: 'Beim Partner halten', keys: 'Beim Partner F halten', control: 'interact' },
 ];
 
-/** Longest time a hint stays up when the player does not react. */
-export const HINT_TIMEOUT = 5;
-/** Quiet time between two hints. */
+/** Longest time a mark stays up when the player does not react. */
+export const HINT_TIMEOUT = 4;
+/** Quiet time between two marks. */
 export const HINT_GAP = 1.2;
+/** Seconds of movement after which moving counts as understood. */
+const MOVE_LEARNT = 0.6;
+
+/** Urgent situations first, then the basics in teaching order. */
+const ORDER: readonly HintId[] = ['revive', 'move', 'attack', 'dash', 'skills', 'soul'];
 
 export interface HintDeps {
   seen(): readonly string[];
   /** Persist a finished hint (settings.gameplay.hints). */
   markSeen(id: HintId): void;
+  /** Setting "Tipps" (missing = on). */
+  enabled?(): boolean;
 }
 
 export interface HintSituation {
@@ -52,6 +55,10 @@ export interface HintSituation {
   partnerDowned: boolean;
   /** Something else owns the screen (dialog, cutscene, panel, results): hints wait. */
   blocked: boolean;
+  /** The player is being hit right now: everything that can wait does. */
+  pressure?: boolean;
+  /** Another label is up (ability name): wait for it. */
+  busy?: boolean;
 }
 
 export class HintMachine {
@@ -61,83 +68,100 @@ export class HintMachine {
   private gap = 0.8;
   private moved = 0;
   private done = false;
-  /** Hints finished in this session (covers the delay until the profile store reports the change). */
+  /** Finished in this session but not reported back by the profile store yet. */
   private readonly local = new Set<string>();
 
   constructor(private readonly d: HintDeps) {}
 
-  private isSeen(id: string): boolean {
-    return this.local.has(id) || this.d.seen().indexOf(id) >= 0;
+  /** The store is the truth: "Tipps zurücksetzen" empties it and every mark may appear again. */
+  isSeen(id: string): boolean {
+    if (this.d.seen().indexOf(id) >= 0) {
+      this.local.delete(id);
+      return true;
+    }
+    return this.local.has(id);
+  }
+
+  private learn(id: HintId): void {
+    if (this.isSeen(id)) return;
+    this.local.add(id);
+    this.d.markSeen(id);
   }
 
   private wants(id: HintId, s: HintSituation): boolean {
+    if (s.hud.downedT >= 0) return false;
     const combat = s.run.phase === 'combat' || s.run.enemiesLeft > 0 || s.run.boss !== null;
-    const alive = s.hud.downedT < 0;
+    const calm = s.pressure !== true;
     switch (id) {
       case 'move':
-        return alive;
+        return true;
       case 'attack':
-        return alive && combat;
+        // taught in the quiet first room if possible, otherwise as soon as something attacks
+        return combat || !!s.run.expedition;
       case 'dash':
-        return alive && combat && this.isSeen('attack');
+        return calm && (s.run.scene === 'hub' || (combat && this.isSeen('attack')));
       case 'skills':
-        return alive && combat && this.isSeen('attack') && (s.hud.slots[Slot.Skill1]?.ability ?? '') !== '';
+        return calm && combat && this.isSeen('attack') && (s.hud.slots[Slot.Skill1]?.ability ?? '') !== '';
       case 'soul':
-        return alive && s.hud.soulActUsable;
+        return calm && s.hud.soulActUsable;
       case 'revive':
-        return alive && s.partnerDowned;
+        return s.partnerDowned;
       default:
         return false;
     }
   }
 
-  /** The player did something: completes the matching hint. */
+  /** The player did something: completes the matching hint, or ticks it off before it was ever shown. */
   command(cmd: PlayerCommand): void {
-    const cur = this.current;
-    if (!cur) return;
+    let id: HintId | null = null;
     if (cmd.c === 'cast') {
-      if (cur.id === 'dash' && cmd.slot === Slot.Dash) this.done = true;
-      if (cur.id === 'skills' && (cmd.slot === Slot.Skill1 || cmd.slot === Slot.Skill2 || cmd.slot === Slot.Skill3)) this.done = true;
-    } else if (cmd.c === 'soulAct' && cur.id === 'soul') this.done = true;
+      if (cmd.slot === Slot.Dash) id = 'dash';
+      else if (cmd.slot === Slot.Skill1 || cmd.slot === Slot.Skill2 || cmd.slot === Slot.Skill3) id = 'skills';
+    } else if (cmd.c === 'soulAct') id = 'soul';
+    if (!id) return;
+    if (this.current?.id === id) this.done = true;
+    else this.learn(id);
   }
 
   update(dt: number, s: HintSituation): void {
     const cur = this.current;
+    const moving = s.input.mx * s.input.mx + s.input.my * s.input.my > 0.2;
+    if (moving) this.moved += dt;
+    const attacking = (s.input.buttons & Btn.Attack) !== 0;
     if (cur) {
       this.age += dt;
       if (cur.id === 'move') {
-        if (s.input.mx * s.input.mx + s.input.my * s.input.my > 0.2) this.moved += dt;
-        if (this.moved > 0.7) this.done = true;
+        if (this.moved > MOVE_LEARNT) this.done = true;
       } else if (cur.id === 'attack') {
-        if ((s.input.buttons & Btn.Attack) !== 0 && this.age > 0.4) this.done = true;
+        if (attacking && this.age > 0.3) this.done = true;
       } else if (cur.id === 'revive') {
         if (!s.partnerDowned) this.done = true;
       } else if (cur.id === 'soul') {
         if (!s.hud.soulActUsable && this.age > 1) this.done = true;
       }
       // a blocked screen hides the hint without consuming it (it comes back afterwards)
-      if (s.blocked && !this.done) {
+      if (!this.done && (s.blocked || this.d.enabled?.() === false)) {
         this.current = null;
         this.rev++;
         return;
       }
       if (this.done || this.age >= HINT_TIMEOUT) {
-        this.local.add(cur.id);
-        this.d.markSeen(cur.id);
+        this.learn(cur.id);
         this.current = null;
         this.gap = HINT_GAP;
         this.rev++;
       }
       return;
     }
-    if (s.blocked) return;
+    if (this.moved > MOVE_LEARNT) this.learn('move');
+    if (attacking) this.learn('attack');
+    if (s.blocked || s.busy || this.d.enabled?.() === false) return;
     if (this.gap > 0) {
       this.gap -= dt;
       return;
     }
-    // urgent situations first, then the basics in teaching order
-    const order: HintId[] = ['revive', 'move', 'attack', 'dash', 'skills', 'soul'];
-    for (const id of order) {
+    for (let i = 0; i < ORDER.length; i++) {
+      const id = ORDER[i] as HintId;
       if (this.isSeen(id) || !this.wants(id, s)) continue;
       this.current = HINTS.find((x) => x.id === id) ?? null;
       this.age = 0;
@@ -148,27 +172,29 @@ export class HintMachine {
     }
   }
 
-  /** Dismiss by tapping the card. */
   dismiss(): void {
     if (this.current) this.done = true;
   }
 }
 
+export interface HintViewDeps {
+  /** Root of the touch controls (gets `is-coaching` so the neighbours step back). */
+  readonly controls: HTMLElement;
+  control(id: ControlId): HTMLElement | null;
+  keyboard(): boolean;
+}
+
 export class Hints {
   readonly el: HTMLElement;
-  private readonly iconHost = h('span.rdg-hint__icon');
-  private readonly titleEl = h('span.rdg-hint__title');
-  private readonly textEl = h('span.rdg-hint__text');
+  private readonly textEl = h('span.rdg-coach__text');
   private paintedRev = -1;
-  private marked: HTMLElement[] = [];
+  private marked: HTMLElement | null = null;
 
   constructor(
     readonly machine: HintMachine,
-    private readonly control: (id: ControlId) => HTMLElement | null,
-    private readonly keyboard: () => boolean,
+    private readonly d: HintViewDeps,
   ) {
-    this.el = h('button.rdg-hint', { type: 'button', hidden: true, data: { sfx: 'none' }, aria: { live: 'polite' } }, this.iconHost, h('span.rdg-hint__body', this.titleEl, this.textEl), h('span.rdg-hint__ok', 'Verstanden'));
-    this.el.addEventListener('click', () => this.machine.dismiss());
+    this.el = h('div.rdg-coach', { hidden: true, role: 'status' }, h('i.rdg-coach__ring'), this.textEl);
   }
 
   update(dt: number, s: HintSituation): void {
@@ -176,26 +202,47 @@ export class Hints {
     m.update(dt, s);
     if (m.rev === this.paintedRev) return;
     this.paintedRev = m.rev;
-    for (const el of this.marked) el.classList.remove('is-hinted');
-    this.marked = [];
+    this.unmark();
     const cur = m.current;
     this.el.hidden = cur === null;
     if (!cur) return;
-    this.el.dataset.anchor = cur.anchor;
-    this.iconHost.replaceChildren(icon(cur.icon, 26));
-    this.titleEl.textContent = cur.title;
-    this.textEl.textContent = this.keyboard() ? cur.keys : cur.text;
-    for (const id of cur.controls) {
-      const el = this.control(id);
-      if (el) {
-        el.classList.add('is-hinted');
-        this.marked.push(el);
-      }
-    }
+    this.textEl.textContent = this.d.keyboard() ? cur.keys : cur.text;
+    this.el.dataset.hint = cur.id;
+    this.place();
+  }
+
+  private unmark(): void {
+    this.marked?.classList.remove('is-hinted');
+    this.marked = null;
+    this.d.controls.classList.remove('is-coaching');
+  }
+
+  /** Attach to the control. Reads layout once per mark (and again after a resize), never per frame. */
+  place(): void {
+    const cur = this.machine.current;
+    if (!cur) return;
+    this.unmark();
+    const control = this.d.control(cur.control);
+    const host = this.el.parentElement;
+    const usable = control && !control.classList.contains('is-hidden');
+    this.el.classList.toggle('is-free', !usable);
+    if (!usable || !host) return;
+    control.classList.add('is-hinted');
+    this.marked = control;
+    this.d.controls.classList.add('is-coaching');
+    const box = host.getBoundingClientRect();
+    const r = control.getBoundingClientRect();
+    const size = r.width > 0 ? r.width : parseFloat(control.style.getPropertyValue('--size')) || 0;
+    const x = r.left + r.width / 2 - box.left;
+    const st = this.el.style;
+    st.setProperty('--x', `${x.toFixed(1)}px`);
+    st.setProperty('--y', `${(r.top + r.height / 2 - box.top).toFixed(1)}px`);
+    st.setProperty('--size', `${size.toFixed(1)}px`);
+    // the line of text runs from the control towards the middle of the screen
+    this.el.classList.toggle('is-right', x > box.width / 2);
   }
 
   dispose(): void {
-    for (const el of this.marked) el.classList.remove('is-hinted');
-    this.marked = [];
+    this.unmark();
   }
 }

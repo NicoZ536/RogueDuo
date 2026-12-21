@@ -49,6 +49,10 @@ const EMPTY = new Uint8Array(0);
 /** Host: delay before a wiped presence is published again (also limits the rate if something keeps wiping it). */
 const PRESENCE_HEAL_MS = 250;
 
+function reportFault(what: string, err: unknown): void {
+  if (typeof console !== 'undefined') console.error(`[net] ${what} failed`, err);
+}
+
 export class MqttSignaling implements SignalingEx {
   readonly kind = 'mqtt' as const;
   remoteExpiry = 0;
@@ -169,6 +173,8 @@ export class MqttSignaling implements SignalingEx {
         (err: Error) => {
           broker.error = err.message;
           broker.settled = true;
+          // connected but deaf: without a subscription this broker is useless → reconnect and try again
+          if (!this.closed) client.restart(err.message);
           this.refreshStatus();
         },
       );
@@ -230,20 +236,29 @@ export class MqttSignaling implements SignalingEx {
     const keys = this.keys;
     if (!keys) return;
     // decrypt strictly in arrival order
-    this.rxChain = this.rxChain.then(async () => {
-      const opened = await openSealed(keys, payload);
-      if (!opened || this.closed) return;
-      let msg: unknown;
-      try {
-        msg = JSON.parse(fromUtf8(opened.plain));
-      } catch {
-        return;
-      }
-      if (!isSignalMsg(msg)) return;
-      if (this.role === 'host') this.peerKeys.set(peerBase(msg.peer), opened.keyId);
-      const meta: SignalMeta = { verified: opened.keyId === KEY_SECRET };
-      for (const fn of Array.from(this.msgListeners)) fn(msg, meta);
-    });
+    this.rxChain = this.rxChain
+      .then(async () => {
+        const opened = await openSealed(keys, payload);
+        if (!opened || this.closed) return;
+        let msg: unknown;
+        try {
+          msg = JSON.parse(fromUtf8(opened.plain));
+        } catch {
+          return;
+        }
+        if (!isSignalMsg(msg)) return;
+        if (this.role === 'host') {
+          // A peer that proved knowledge of the secret never falls back to the weaker code-only key: whoever
+          // guessed the 6 character code must not be able to speak in its name.
+          const base = peerBase(msg.peer);
+          if (opened.keyId === KEY_CODE && this.peerKeys.get(base) === KEY_SECRET) return;
+          this.peerKeys.set(base, opened.keyId);
+        }
+        const meta: SignalMeta = { verified: opened.keyId === KEY_SECRET };
+        for (const fn of Array.from(this.msgListeners)) fn(msg, meta);
+      })
+      // one bad message must not poison the chain: a rejected promise would swallow every later message
+      .catch((err: unknown) => reportFault('incoming signaling message', err));
   }
 
   send(msg: SignalMsg): void {
@@ -255,14 +270,16 @@ export class MqttSignaling implements SignalingEx {
     const key = keyId === KEY_SECRET ? keys.secretKey : keys.codeKey;
     if (!key) return;
     const plain = utf8(JSON.stringify(msg));
-    this.txChain = this.txChain.then(async () => {
-      const bytes = await seal(key, keyId, plain);
-      if (this.tornDown) return;
-      if (!this.publishAll(bytes)) {
-        this.outbox.push({ bytes, at: Date.now() });
-        if (this.outbox.length > 32) this.outbox.shift();
-      }
-    });
+    this.txChain = this.txChain
+      .then(async () => {
+        const bytes = await seal(key, keyId, plain);
+        if (this.tornDown) return;
+        if (!this.publishAll(bytes)) {
+          this.outbox.push({ bytes, at: Date.now() });
+          if (this.outbox.length > 32) this.outbox.shift();
+        }
+      })
+      .catch((err: unknown) => reportFault('outgoing signaling message', err));
   }
 
   private publishAll(bytes: Uint8Array): boolean {

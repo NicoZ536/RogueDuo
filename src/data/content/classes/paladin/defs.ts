@@ -22,6 +22,17 @@ export const PALADIN_PROJECTILES: ProjectileDef[] = [
     tags: ['holy', 'holy_lance'],
   },
   {
+    // Sonnenspeer (mod): heavy spear, detonates at the first enemy, a wall or the end of its path (script).
+    id: 'pa_lichtlanze_sonnenspeer',
+    speed: 28,
+    radius: 0.6,
+    lifetime: 0.5,
+    pierce: 0,
+    hitsWalls: true,
+    visual: 'spear_holy_big',
+    tags: ['holy', 'holy_lance'],
+  },
+  {
     // Prismenlanze (mod): small split lances spawned behind the first target. Range 9.1 m.
     id: 'pa_lichtlanze_splitter',
     speed: 26,
@@ -33,16 +44,27 @@ export const PALADIN_PROJECTILES: ProjectileDef[] = [
     tags: ['holy'],
   },
   {
-    // Schildwurf: bounces between enemies, then flies back to the paladin.
+    // Schildwurf: bounces between enemies, then flies back to the paladin (steered by the script).
     id: 'pa_schildwurf_proj',
     speed: 20,
     radius: 0.55,
     lifetime: 1.6,
-    pierce: 0,
-    bounces: 4,
+    pierce: -1,
     returns: true,
     hitsWalls: true,
     visual: 'blade_holy_shield',
+    tags: ['holy', 'shield'],
+  },
+  {
+    // Schild des Richters (talent): pierces in a straight line and returns, hitting again.
+    id: 'pa_schildwurf_richter',
+    speed: 22,
+    radius: 0.75,
+    lifetime: 0.55,
+    pierce: -1,
+    returns: true,
+    hitsWalls: true,
+    visual: 'blade_holy_big',
     tags: ['holy', 'shield'],
   },
   {
@@ -70,20 +92,25 @@ export const PALADIN_PROJECTILES: ProjectileDef[] = [
   },
 ];
 
+/** Weihe: the paladin's heal circle. Tag 'heal_circle' is the zone half of the Lichtlanze synergy. */
+const WEIHE: ZoneDef = {
+  id: 'pa_weihe_zone',
+  name: 'Weihe',
+  shape: 'circle',
+  radius: 4,
+  duration: 8,
+  tickInterval: 1,
+  allyTick: [{ op: 'heal', pctMaxHp: 0.025, target: 'target', vfx: 'heal_holy_small' }],
+  enemyTick: [{ op: 'damage', coeff: 0.3, dtype: 'holy', target: 'target', tags: ['holy', 'aoe', 'dot'], canCrit: false }],
+  tags: ['heal_circle', 'holy'],
+  visual: 'circle_holy',
+};
+
 export const PALADIN_ZONES: ZoneDef[] = [
-  {
-    // Weihe: the paladin's heal circle. Tag 'heal_circle' is the zone half of the Lichtlanze synergy.
-    id: 'pa_weihe_zone',
-    name: 'Weihe',
-    shape: 'circle',
-    radius: 4,
-    duration: 8,
-    tickInterval: 1,
-    allyTick: [{ op: 'heal', pctMaxHp: 0.025, target: 'target', vfx: 'heal_holy_small' }],
-    enemyTick: [{ op: 'damage', coeff: 0.3, dtype: 'holy', target: 'target', tags: ['holy', 'aoe', 'dot'], canCrit: false }],
-    tags: ['heal_circle', 'holy'],
-    visual: 'circle_holy',
-  },
+  WEIHE,
+  // talent forms: same zone, other look (their extra effects run in the ability script)
+  { ...WEIHE, id: 'pa_weihe_sonnenfeuer_zone', name: 'Sonnenfeuer', visual: 'circle_holy_fire' },
+  { ...WEIHE, id: 'pa_weihe_zuflucht_zone', name: 'Zuflucht', visual: 'circle_holy_sanctuary' },
   {
     // Geweihter Boden: small short-lived heal circle left behind by talents and ability variants.
     id: 'pa_geweihter_boden',
@@ -99,6 +126,7 @@ export const PALADIN_ZONES: ZoneDef[] = [
   },
   {
     // Göttlicher Schutz: stationary dome. The buff is refreshed every tick and drops 0.5 s after leaving.
+    // Shattering hostile projectiles at the rim: guard step of the class script.
     id: 'pa_goettlicher_schutz_zone',
     name: 'Göttlicher Schutz',
     shape: 'circle',
@@ -124,7 +152,7 @@ export const PALADIN_ZONES: ZoneDef[] = [
 
 export const PALADIN_SUMMONS: SummonDef[] = [
   {
-    // Lichtwächter: taunting guardian of light. Behaviour details: docs/classes/paladin.md (d).
+    // Lichtwächter: taunting guardian of light. Behaviour (three forms): src/sim/scripts/paladin/guardian.ts.
     id: 'summon_lichtwaechter',
     name: 'Lichtwächter',
     model: 'summon_lichtwaechter',

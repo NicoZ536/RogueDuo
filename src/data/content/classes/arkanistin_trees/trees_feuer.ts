@@ -235,11 +235,11 @@ const nodes: TalentNode[] = [
       requires: WAND_FORM,
       requiresAny: true,
       exclusiveGroup: 'arf_pfad',
-      v: { v: [10], v2: [45], v3: [2.5], v4: [0.5] },
+      v: { v: [10], v2: [30], v3: [2.5], v4: [0.5] },
       atRank1: {
         abilityMods: [pmod('tag:fire', 'critBonus', 'add', 0.1)],
         triggers: [
-          trig('arf_pfad_weissglut', 'onCrit', [{ op: 'script', id: 'ar_burn_detonate', args: { coeffPerStack: 0.45, radius: 2.5 } }], {
+          trig('arf_pfad_weissglut', 'onCrit', [{ op: 'script', id: 'ar_burn_detonate', args: { coeffPerStack: 0.3, radius: 2.5 } }], {
             cond: { dtype: 'fire', targetStatus: 'burn' },
             icd: 0.5,
           }),
@@ -327,10 +327,10 @@ const nodes: TalentNode[] = [
     {
       requires: ['arf_inferno'],
       requiredLevel: 30,
-      v: { v: [15], v2: [15] },
+      v: { v: [10], v2: [15] },
       atRank1: {
         abilityMods: [aflag('tag:spell', 'dtype:fire'), aflag('tag:spell', 'tag:fire')],
-        stats: [add('dmg_fire', 0.15), more('damageTaken', 0.15)],
+        stats: [add('dmg_fire', 0.1), more('damageTaken', 0.15)],
       },
     },
   ),

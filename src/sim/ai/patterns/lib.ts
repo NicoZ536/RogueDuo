@@ -633,3 +633,33 @@ export function hitRect(c: AttackCtx, x: number, y: number, dir: number, len: nu
   }
   return k;
 }
+
+/** Adds never appear closer than this to a player. */
+export const ADD_CLEARANCE = 2.5;
+/** Result of `addSpot`. */
+export const spot = { x: 0, y: 0 };
+/**
+ * Spawn point for an add `radius` metres around (x, y), starting at angle `a`: turns on in 45° steps until the
+ * point keeps ADD_CLEARANCE to every player, otherwise takes the farthest candidate. Writes `spot`.
+ */
+export function addSpot(w: World, x: number, y: number, a: number, radius: number): void {
+  let best = -1;
+  for (let k = 0; k < 8; k++) {
+    const ang = a + (k * Math.PI) / 4;
+    const px = clampX(w, x + Math.cos(ang) * radius);
+    const py = clampY(w, y + Math.sin(ang) * radius);
+    let near = Infinity;
+    for (let i = 0; i < 2; i++) {
+      const p = w.players[i];
+      if (!p || !p.actor.alive) continue;
+      const d = (p.actor.x - px) * (p.actor.x - px) + (p.actor.y - py) * (p.actor.y - py);
+      if (d < near) near = d;
+    }
+    if (near > best) {
+      best = near;
+      spot.x = px;
+      spot.y = py;
+    }
+    if (near >= ADD_CLEARANCE * ADD_CLEARANCE) return;
+  }
+}

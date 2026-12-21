@@ -6,12 +6,15 @@
  * the class data is listed here (and vice versa), so the manifest cannot silently drift from the data.
  */
 
-/** Script primitives from the shared palette used unchanged by this class. */
-export const DRUIDIN_PRIMITIVE_SCRIPTS = ['projectile', 'projectile_fan', 'dash'] as const;
+/** Script primitives from the shared palette used unchanged by this class (none: basics and dash wrap a primitive). */
+export const DRUIDIN_PRIMITIVE_SCRIPTS = [] as const;
 
 /** Custom ability script ids (bespoke logic; spec in docs/classes/druidin.md § Engine-Anforderungen a). */
 export const DRUIDIN_ABILITY_SCRIPTS = [
+  'dr_basic_naturstab',
   'dr_basic_sichel',
+  'dr_basic_dornenzepter',
+  'dr_dash',
   'dr_heilkreis',
   'dr_dornenwuchs',
   'dr_bestienruf',
@@ -82,14 +85,15 @@ export const DRUIDIN_WIRING: Record<string, AbilityWiring> = {
   dr_wurzelgefaengnis: {},
   dr_sturmboee: {
     zone: 'dr_sturmboee_zone',
-    flags: { sog: { zone: 'dr_sturmboee_zone', vfx: { zone: 'storm_nature_vortex' } } },
+    flags: { sog: { zone: 'dr_sturmboee_sog', vfx: { zone: 'storm_nature_vortex' } } },
   },
   dr_zorn_des_waldes: { zone: 'dr_urwald' },
   dr_naturgeist: { summon: ['summon_naturgeist'] },
   dr_jagdbefehl: {},
   dr_wilde_jagd: { summon: ['summon_wolf', 'summon_baer', 'summon_rabe'] },
   dr_lebensbluete: {
-    flags: { ewige_bluete: { vfx: { trail: 'aura_nature_bloom_big' } } },
+    zone: 'dr_lebensbluete_zone',
+    flags: { ewige_bluete: { zone: 'dr_lebensbluete_ewig', vfx: { trail: 'aura_nature_bloom_big' } } },
   },
   dr_rindenhaut: {},
   dr_weltenbaum: { zone: 'dr_weltenbaum_zone' },
@@ -99,13 +103,12 @@ export const DRUIDIN_WIRING: Record<string, AbilityWiring> = {
 export const DRUIDIN_BUNDLE_FLAGS = [
   'dr_overheal_shield',
   'dr_alpha',
-  'dr_minion_ghost',
   'dr_pack_shares_damage',
   'dr_heal_crit',
 ] as const;
 
 /** EffectOp { op: 'script' } ids used by the class (spec in the doc § Engine-Anforderungen c). */
-export const DRUIDIN_EFFECT_SCRIPTS = ['dr_einklang', 'dr_einklang_bonus', 'dr_fotosynthese'] as const;
+export const DRUIDIN_EFFECT_SCRIPTS = ['dr_einklang', 'dr_einklang_bonus', 'dr_fotosynthese', 'dr_geisterbund'] as const;
 
 /** Buff ids applied through EffectOp 'buff' (for HUD icons / the dr_einklang script). */
 export const DRUIDIN_BUFF_IDS = [

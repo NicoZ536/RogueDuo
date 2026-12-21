@@ -47,6 +47,14 @@ export interface NetTuning {
   clockSkewMs: number;
   /** Interval between getStats() polls. */
   statsMs: number;
+  /** Reconnect, host: how long an ICE restart may take before a brand-new connection is built. */
+  iceRestartGraceMs: number;
+  /** Reconnect, host: time a brand-new connection gets before the next one replaces it. */
+  freshLinkMs: number;
+  /** Reconnect, host: minimum distance between two offers triggered from outside (client requests, page events). */
+  offerSpacingMs: number;
+  /** Reconnect, client: interval of the resume requests. */
+  resumeRepeatMs: number;
   /** PBKDF2 iterations for the code-only key. */
   pbkdf2Iterations: number;
 }
@@ -64,6 +72,10 @@ export const DEFAULT_TUNING: Readonly<NetTuning> = Object.freeze({
   probeMs: 2000,
   clockSkewMs: 120000,
   statsMs: 2000,
+  iceRestartGraceMs: 5000,
+  freshLinkMs: 12000,
+  offerSpacingMs: 4000,
+  resumeRepeatMs: 4000,
   pbkdf2Iterations: 100000,
 });
 

@@ -18,13 +18,15 @@ export const DRUIDIN_CLASS: ClassDef = {
     max: 100,
     regen: 4,
     startPct: 0.6,
-    onBasicHit: 4,
+    onBasicHit: 2,
     decay: 0,
   },
   baseStats: {
-    maxHp: 560,
-    hpRegen: 3,
-    armor: 18,
+    maxHp: 175,
+    hpRegen: 0.8,
+    armor: 16,
+    weaponDamage: 12,
+    potionCharges: 3,
     critChance: 0.05,
     critDamage: 0,
     moveSpeed: 0,
@@ -35,9 +37,10 @@ export const DRUIDIN_CLASS: ClassDef = {
     res_poison: 0.1,
   },
   perLevel: {
-    maxHp: 40,
-    hpRegen: 0.15,
-    armor: 1.2,
+    maxHp: 17.5,
+    hpRegen: 0.1,
+    armor: 1.4,
+    weaponDamage: 1.2,
   },
   weapons: ['naturstab', 'sichel', 'dornenzepter'],
   basicAttacks: {
@@ -81,7 +84,7 @@ export const DRUIDIN_CLASS: ClassDef = {
   passivesTree: 'druidin_passives',
   passive: {
     name: 'Kreislauf des Lebens',
-    desc: 'Treffer mit Fähigkeiten gewähren Lebenstau (+3 % Heilung, bis zu 5 Stapel, 8 s). Heilungen gewähren Dornensaft (+3 % Schaden, bis zu 5 Stapel, 8 s). Hältst du beide auf 5 Stapeln, bist du im Einklang und regenerierst 3 Essenz pro Sekunde zusätzlich.',
+    desc: 'Treffer mit Fähigkeiten gewähren Lebenstau (+3 % Heilung, bis zu 5 Stapel, 8 s). Heilungen gewähren Dornensaft (+3 % Schaden, bis zu 5 Stapel, 8 s). Hältst du beide auf 5 Stapeln, bist du im Einklang und regenerierst im Kampf 3 Essenz pro Sekunde zusätzlich.',
     bundle: {
       triggers: [
         {

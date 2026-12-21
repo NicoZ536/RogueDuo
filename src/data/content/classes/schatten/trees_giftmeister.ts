@@ -3,7 +3,7 @@
  * Poison stacks, damage over time and debuffs: Giftklingen, Giftwolke, ultimate Seuchensturm.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { ZONE_POISON_CLOUD, add, amod, trig } from './helpers';
+import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, ZONE_POISON_CLOUD, add, amod, trig } from './helpers';
 
 const RP = [0, 2, 4, 7, 9, 12, 15, 18] as const;
 const POISON_KIND = 'scg_giftart';
@@ -26,7 +26,8 @@ const NODES: TalentNode[] = [
     id: 'scg_kontaktgift',
     name: 'Kontaktgift',
     desc:
-      'Deine Grundangriffe vergiften das Ziel mit {v2} % Chance. Außerdem steigt dein Schaden über Zeit um {v} %.',
+      'Deine Grundangriffe vergiften das Ziel mit {v2} % Chance. Außerdem steigt dein Schaden über Zeit (Gift, ' +
+      'Blutung, Brennen) um {v} %.',
     descValues: { v: [3, 6, 9], v2: [25, 25, 25] },
     icon: 'drop:poison',
     kind: 'mechanic',
@@ -54,6 +55,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 1, y: 1 },
     requiredPoints: RP[1],
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['sc_giftklingen'] },
     previewAbility: 'sc_giftklingen',
   },
@@ -108,6 +110,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 2 },
     requiredPoints: RP[2],
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['sc_giftwolke'] },
     previewAbility: 'sc_giftwolke',
   },
@@ -397,7 +400,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 6 },
     requiredPoints: RP[6],
-    requiredLevel: 15,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['sc_seuchensturm'] },
     previewAbility: 'sc_seuchensturm',
   },
@@ -408,7 +411,7 @@ const NODES: TalentNode[] = [
     name: 'Seuchenfürst',
     desc:
       'Erhöht deinen Schaden über Zeit um {v} %. Auf Rang 5: Jede {v2}. Vergiftung hinterlässt am Ziel 3 s lang ' +
-      'eine kleine Giftwolke.',
+      'eine kleine Giftwolke (höchstens alle 2 s).',
     descValues: { v: [2.5, 5, 7.5, 10, 12.5], v2: [10, 10, 10, 10, 10] },
     icon: 'crown:poison',
     kind: 'mastery',
@@ -422,7 +425,7 @@ const NODES: TalentNode[] = [
           'scg_seuchenfuerst',
           'onStatusApplied',
           [{ op: 'zone', zone: ZONE_POISON_CLOUD, at: 'target', duration: 3, radius: 2 }],
-          { cond: { status: 'poison', everyNth: 10 } },
+          { cond: { status: 'poison', everyNth: 10 }, icd: 2 },
         ),
       ],
     },
@@ -439,13 +442,11 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 5, y: 7 },
     requiredPoints: RP[7],
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
       stats: [add('dmgDot', 0.3), add('critDamage', -0.5)],
       triggers: [
-        trig('scg_pesttraeger', 'onHit', [{ op: 'status', status: 'poison', stacks: 1, target: 'target' }], {
-          icd: 0.2,
-        }),
+        trig('scg_pesttraeger', 'onHit', [{ op: 'status', status: 'poison', stacks: 1, target: 'target' }]),
       ],
     },
   },

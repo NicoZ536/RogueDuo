@@ -155,7 +155,7 @@ const NODES: TalentNode[] = [
     id: 'scp_seelenband',
     name: 'Gestähltes Seelenband',
     desc:
-      'Du erzeugst {v} % mehr Seelenenergie. Nach einer Wiederbelebung bewegt ihr euch beide 5 s lang {v2} % ' +
+      'Ihr gewinnt {v} % mehr Seelenenergie (der höhere Bonus von euch beiden zählt). Nach einer Wiederbelebung bewegt ihr euch beide 5 s lang {v2} % ' +
       'schneller.',
     descValues: { v: [4, 8, 12], v2: [20, 20, 20] },
     icon: 'link:soul',

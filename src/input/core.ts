@@ -7,6 +7,11 @@ import { BUTTON_IDS, type AimSpec, type AimState, type ButtonId, type InputConte
 
 /** A press of the attack button is reported as held for at least this long, so a very short tap is never lost. */
 export const ATTACK_LATCH_MS = 100;
+/**
+ * Holding the attack button always keeps attacking. With `autoAttack` off a short press stays exactly one attack:
+ * the hold only counts after this time.
+ */
+export const ATTACK_HOLD_MS = 240;
 /** Drag distance in px after which a skill press becomes a manual aim. */
 export const AIM_THRESHOLD_PX = 14;
 /** Drag distance in px that means "full range" for ground-targeted abilities. */
@@ -43,6 +48,7 @@ export class ActionCore {
   /** Buttons whose cast is deferred to the release (manual aim candidates). */
   private readonly pending: Record<ButtonId, boolean>;
   private attackLatchUntil = 0;
+  private attackHoldFrom = 0;
   private slots: SlotHud[] = NO_SLOTS;
   private aimSpecs: (AimSpec | null)[] | undefined;
   private interactHold = 0;
@@ -103,6 +109,7 @@ export class ActionCore {
     switch (id) {
       case 'attack':
         this.attackLatchUntil = now + ATTACK_LATCH_MS;
+        this.attackHoldFrom = now + ATTACK_HOLD_MS;
         fb?.('press', id);
         return 'held';
       case 'interact':
@@ -211,7 +218,7 @@ export class ActionCore {
   buttons(now: number): number {
     if (!this.enabled) return 0;
     let b = 0;
-    if (now < this.attackLatchUntil || (this.autoAttack && this.holds.attack > 0)) b |= Btn.Attack;
+    if (now < this.attackLatchUntil || (this.holds.attack > 0 && (this.autoAttack || now >= this.attackHoldFrom))) b |= Btn.Attack;
     if (this.holds.interact > 0 && this.interactHold > 0) b |= Btn.Interact;
     return b;
   }

@@ -45,7 +45,7 @@ const nodes: TalentNode[] = [
     3,
     [1, 3],
     'halo:holy',
-    'Ultimate-Aufladung +{v} %. Solange dein Glaube bei mindestens 80 % liegt, laufen deine Abklingzeiten {v2} % schneller ab.',
+    'Ultimate-Aufladung +{v} %. Solange dein Glaube bei mindestens 80 % liegt, sind die Abklingzeiten eingesetzter Fähigkeiten um {v2} % kürzer.',
     {
       requires: ['pap_opfergabe'],
       v: { v: rk(3, 3), v2: ck(8, 3) },

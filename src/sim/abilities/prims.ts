@@ -47,6 +47,11 @@ export function hitOptExtra(critBonus: number): void {
   extraCrit = critBonus;
 }
 
+/** Weight class of the running cast (includes the combo finisher), -1 when the ability is not being cast right now. */
+function castWeight(c: CastCtx): number {
+  return c.cast !== null && c.cast.ab === c.ab ? c.cast.weight : -1;
+}
+
 /** One direct hit of the cast's ability on `t` with `coeff` × attack damage. Returns the damage dealt. */
 export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
   const ab = c.ab;
@@ -55,6 +60,7 @@ export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
   extraCrit = 0;
   hitOpt.critDmgBonus = pr.critDmgBonus ?? 0;
   hitOpt.armorPen = pr.armorPen ?? 0;
+  hitOpt.weight = castWeight(c);
   const dmg = dealDamage(c.w, c.actor, t, c.wd * coeff, DTYPE_INDEX[ab.dtype], ab.hf | extraHf, ab.id, ab.tags);
   if (t.alive) {
     if (ab.statuses.length > 0) applyHitStatuses(c.w, c.actor, t, ab.statuses);
@@ -64,7 +70,8 @@ export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
   return dmg;
 }
 
-function hitProps(c: CastCtx, x: number, y: number, r: number, coeff: number): void {
+/** Damage destructible props inside a circle (for scripts that hit actors one by one). */
+export function hitProps(c: CastCtx, x: number, y: number, r: number, coeff: number): void {
   const w = c.w;
   if (w.props.length === 0) return;
   for (let i = 0; i < w.props.length; i++) {
@@ -77,7 +84,8 @@ function hitProps(c: CastCtx, x: number, y: number, r: number, coeff: number): v
   }
 }
 
-function reactAt(c: CastCtx, x: number, y: number, r: number): void {
+/** The ability takes effect at (x, y): check zone synergies (for scripts that hit actors one by one). */
+export function reactAt(c: CastCtx, x: number, y: number, r: number): void {
   if (c.player && c.w.zones.length > 0) synergyOnAbilityAt(c.w, c.player.index, c.actor, c.ab.tags, x, y, r, null, c.ab.id);
 }
 
@@ -182,6 +190,7 @@ export function shoot(c: CastCtx, def: ProjectileDef, dir: number, coeff: number
   p.critBonus = ab.params.critBonus ?? 0;
   p.critDmgBonus = ab.params.critDmgBonus ?? 0;
   p.knockback = ab.params.knockback ?? 0;
+  p.weight = castWeight(c);
   p.vfxImpact = ab.def.vfx?.impact ?? null;
   p.scale = c.scale;
   return p;
@@ -263,6 +272,9 @@ export function blastNow(w: World, d: Delayed): void {
     const a = list[i];
     hitOpt.critBonus = d.n0;
     hitOpt.critDmgBonus = d.n1;
+    hitOpt.weight = d.weight;
+    hitOpt.dirX = a.x - d.x; // away from the centre of the blast
+    hitOpt.dirY = a.y - d.y;
     dealDamage(w, src, a, d.amount, dt, d.hf, d.abilityId, d.tags);
     if (!a.alive) continue;
     if (d.statuses) applyHitStatuses(w, src, a, d.statuses);
@@ -305,6 +317,7 @@ export function scheduleBlast(c: CastCtx, delay: number, x: number, y: number, r
   d.tags = ab.tags;
   d.statuses = ab.statuses.length > 0 ? ab.statuses : null;
   d.knockback = ab.params.knockback ?? 0;
+  d.weight = castWeight(c);
   d.n0 = ab.params.critBonus ?? 0;
   d.n1 = ab.params.critDmgBonus ?? 0;
   d.scale = c.scale;

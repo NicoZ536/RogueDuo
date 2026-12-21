@@ -1,6 +1,6 @@
 // (a) LOCAL signaling (BroadcastChannel): one browser context, two pages, real RTCPeerConnection.
 // Usage: node tests/e2e/net/local.mjs [--no-mdns]
-import { assert, createReport, launchBrowser, openHarness, sleep, startVite, waitState } from './lib.mjs';
+import { assert, createReport, launchBrowser, openHarness, settledQuality, sleep, startVite, waitState } from './lib.mjs';
 
 export async function runLocal({ baseUrl, browser }) {
   const report = createReport('local signaling');
@@ -75,14 +75,13 @@ export async function runLocal({ baseUrl, browser }) {
   });
 
   await report.step('measured RTT, route and quality (testConnection + heartbeats)', async () => {
-    const stats = await guest.evaluate(() => window.__net.testConnection());
+    const stats = await settledQuality(guest);
     assert(stats.rtt >= 0 && stats.rtt < 200, 'rtt ' + stats.rtt);
-    assert(stats.quality >= 3, 'quality ' + stats.quality);
     assert(['host', 'prflx', 'srflx'].includes(stats.route), 'route ' + stats.route);
     assert(stats.bytesIn > 0 && stats.bytesOut > 0, 'byte counters');
-    await sleep(2500);
+    // the host never asked for a test: its display is fed by the heartbeats alone
+    await waitState(host, (s) => s.stats && s.stats.rtt > 0 && s.stats.quality >= 3);
     const hs = await host.evaluate(() => window.__net.state());
-    assert(hs.stats && hs.stats.rtt >= 0 && hs.stats.quality >= 3, 'host stats ' + JSON.stringify(hs.stats));
     const log = await guest.evaluate(() => window.__net.state().log.join(' | '));
     assert(/Verbindungstest: zuverlässiger Kanal 5\/5, Echtzeitkanal 5\/5/.test(log), 'test log line');
     return `guest rtt ${stats.rtt} ms, route ${stats.route}, quality ${stats.quality}/4; host rtt ${hs.stats.rtt} ms`;
@@ -103,6 +102,30 @@ export async function runLocal({ baseUrl, browser }) {
     await waitState(host, (s, r) => s.link === 'signaling' && r.disconnected.some((d) => d.final && d.reason === 'bye'));
     const hs = await host.evaluate(() => window.__net.state());
     assert(hs.players[1] === null, 'slot free');
+  });
+
+  await report.step('guests that leave in the middle of the handshake never block the lobby for the next one', async () => {
+    // closing a connection while its offer / answer is being created leaves WebRTC promises pending forever
+    const g = await openHarness(context, baseUrl);
+    const delays = [0, 5, 15, 40, 90];
+    for (const ms of delays) {
+      const r = await g.evaluate(
+        async ([url, wait]) => {
+          const joined = await window.__net.join({ name: 'Eilig', text: url, signaling: 'local' });
+          await new Promise((res) => setTimeout(res, wait));
+          window.__net.close();
+          return joined;
+        },
+        [lobby.joinUrl, ms],
+      );
+      assert(r.ok, JSON.stringify(r));
+      await waitState(host, (s) => s.link === 'signaling', 5000);
+    }
+    const res = await g.evaluate((url) => window.__net.join({ name: 'Bleibt', text: url, signaling: 'local' }), lobby.joinUrl);
+    assert(res.ok, JSON.stringify(res));
+    await Promise.all([waitState(g, (s) => s.link === 'connected'), waitState(host, (s) => s.link === 'connected' && s.players[1]?.name === 'Bleibt')]);
+    await g.close();
+    return `${delays.length} aborted handshakes, then connected`;
   });
 
   await report.step('unusable ICE server entries (TURN without credentials, typo) are ignored: connection still works', async () => {

@@ -10,6 +10,7 @@ import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { AI_IDLE, aiAttackAllowed, aiStartAttack, getAttackPattern } from '../enemies/ai';
 import type { AiCtx } from '../enemies/types';
 import { brainOf } from './brain';
+import { maySwing, noteSwing } from './director';
 
 export type AttackFilter = (atk: EnemyAttackDef, c: AiCtx) => boolean;
 export type PatternCondition = (c: AiCtx, atk: EnemyAttackDef) => boolean;
@@ -46,6 +47,7 @@ export function attackUsable(c: AiCtx, idx: number, filter?: AttackFilter): bool
   if (needsLos && !c.los) return false;
   if (!aiAttackAllowed(c.w, c.def, ai, atk) || !getAttackPattern(atk.pattern)) return false;
   if (filter && !filter(atk, c)) return false;
+  if (!maySwing(c.w, c.e, t, atk)) return false;
   if (p.hpBelow !== undefined && c.e.hp > c.e.maxHp * p.hpBelow) return false;
   if (p.hpAbove !== undefined && c.e.hp < c.e.maxHp * p.hpAbove) return false;
   if (p.targetHpBelow !== undefined && t.hp > t.maxHp * p.targetHpBelow) return false;
@@ -117,6 +119,7 @@ export function findAttackWhere(c: AiCtx, filter: AttackFilter): number {
 /** Start an attack by index and remember it for the anti-repeat weighting. */
 export function startAttack(c: AiCtx, idx: number): boolean {
   if (!aiStartAttack(c, idx)) return false;
+  noteSwing(c.w, c.e, c.target, c.def.attacks[idx]);
   const b = brainOf(c.ai);
   if (b) {
     b.lastAtk = idx;

@@ -86,7 +86,7 @@ const nodes: TalentNode[] = [
       atRank1: {
         abilityMods: [
           aflag(LANZE, 'strahl'),
-          pmod(LANZE, 'beamDuration', 'add', 1.2),
+          pmod(LANZE, 'channel', 'add', 1.2),
           pmod(LANZE, 'beamTicks', 'add', 6),
           pmod(LANZE, 'beamTickCoeff', 'add', 0.45),
           pmod(LANZE, 'allyHealPct', 'more', -0.6),

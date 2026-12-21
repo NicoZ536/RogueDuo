@@ -6,9 +6,9 @@ import type { BossDef, ClassDef, EnemyDef, StatMod, SummonDef } from '../../data
 import { EntKind, type EntKindId } from '../api';
 import { STAT_COUNT, StatBlock } from './stats';
 import type { PlayerState } from '../players/player';
+import type { World } from './world';
 import type { AiArchetypeImpl, AttackPatternImpl } from '../enemies/types';
 import type { EliteAffixImpl } from '../enemies/elite';
-import type { SummonHooks } from '../abilities/summons';
 import type { SummonHooks } from '../abilities/summons';
 
 export const TEAM_PLAYER = 0;
@@ -73,6 +73,10 @@ export class ShieldInst {
   t = 0;
   /** Set by scripts that need to find "their" shield again ('' = anonymous); reset when the slot is reused. */
   key = '';
+  /** Player index that granted a keyed shield (-1 = nobody). */
+  by = -1;
+  /** Used up by damage in the running hit; consumed by combat/guards.reportBrokenShields. */
+  broke = false;
 }
 
 /** Scratch state of an enemy brain (see src/sim/enemies). */
@@ -186,10 +190,28 @@ export class Actor {
   /** Mass factor for knockbacks (0 = immovable). */
   kbFactor = 1;
 
+  // ── game feel (combat/impact) ──────────────────────────────────────────────
+  /** Enemies: seconds left of the running flinch, sim times from which it may flinch / lose a windup again. */
+  flinchT = 0;
+  flinchReadyAt = 0;
+  interruptReadyAt = 0;
+  /** Stagger bar of elites, wardens, bosses and guarding enemies; `staggerT` > 0 = broken open (seconds left). */
+  stagger = 0;
+  staggerHitT = -100;
+  staggerT = 0;
+  staggerCount = 0;
+  /** Last announced fill in 1/20 (stagger events are only sent when it changes). */
+  staggerShown = 0;
+  /** Last direct hit: tick, unit direction of the blow, weight class (death throw). */
+  hitTick = -1;
+  hitDirX = 0;
+  hitDirY = 0;
+  hitWeight = 0;
+
   hp = 0;
   maxHp = 1;
   shield = 0;
-  readonly shields: ShieldInst[] = [new ShieldInst(), new ShieldInst(), new ShieldInst(), new ShieldInst()];
+  readonly shields: ShieldInst[] = [new ShieldInst(), new ShieldInst(), new ShieldInst(), new ShieldInst(), new ShieldInst(), new ShieldInst()];
 
   /** Persistent EntFlag bits (Elite, Boss, Miniboss, Hidden, Burrowed, Spawning …). Dynamic bits are added in the snapshot. */
   flags = 0;
@@ -212,8 +234,6 @@ export class Actor {
 
   statusMask = 0;
   /** Status mask at the moment of death (statuses are cleared before the kill triggers run): `targetStatus` on kills. */
-  deathStatusMask = 0;
-  /** Statuses at the moment of death (statusMask is cleared by killActor). */
   deathStatusMask = 0;
   /** Bit mask of active statuses that are debuffs (kind != 'buff'). */
   debuffMask = 0;
@@ -279,19 +299,10 @@ export class Actor {
   syncReadyAt = 0;
   /** coop_tether_root: sim time from which the tether may root this actor again. */
   tetherRootAt = 0;
+  /** Summons: replaces SummonDef.onDeath for this unit (death and expiry). Module-level function, no closures. */
+  onGone: ((w: World, a: Actor) => void) | null = null;
   /** Summons: created by a `summon` EffectOp (own pool per SummonDef, never displaces ability summons). */
   extraSummon = false;
-  /** Summons: behaviour hooks registered for the SummonDef id (abilities/summons.registerSummonHooks). */
-  summonHooks: SummonHooks | null = null;
-  /** Summons with live stats: `statsRev` of the owner their stats were derived from. */
-  ownerRev = -1;
-  /** Summons: vfx id of area attacks (null = `explosion_<dtype>`). */
-  areaVfx: string | null = null;
-  /** Summons: free scratch numbers for hooks. */
-  s0 = 0;
-  s1 = 0;
-  s2 = 0;
-  s3 = 0;
   /** Summons: behaviour hooks registered for the SummonDef id (abilities/summons.registerSummonHooks). */
   summonHooks: SummonHooks | null = null;
   /** Summons with live stats: `statsRev` of the owner their stats were derived from. */
@@ -327,6 +338,17 @@ export class Actor {
     this.kx = this.ky = 0;
     this.baseSpeed = 6;
     this.kbFactor = 1;
+    this.flinchT = 0;
+    this.flinchReadyAt = 0;
+    this.interruptReadyAt = 0;
+    this.stagger = 0;
+    this.staggerHitT = -100;
+    this.staggerT = 0;
+    this.staggerCount = 0;
+    this.staggerShown = 0;
+    this.hitTick = -1;
+    this.hitDirX = this.hitDirY = 0;
+    this.hitWeight = 0;
     this.hp = 0;
     this.maxHp = 1;
     this.shield = 0;
@@ -334,6 +356,8 @@ export class Actor {
       this.shields[i].amount = 0;
       this.shields[i].t = 0;
       this.shields[i].key = '';
+      this.shields[i].by = -1;
+      this.shields[i].broke = false;
     }
     this.flags = 0;
     this.anim = 0;
@@ -396,13 +420,8 @@ export class Actor {
     this.syncAbility = null;
     this.syncReadyAt = 0;
     this.tetherRootAt = 0;
+    this.onGone = null;
     this.extraSummon = false;
-    this.deathStatusMask = 0;
-    this.summonHooks = null;
-    this.ownerRev = -1;
-    this.areaVfx = null;
-    this.s0 = this.s1 = this.s2 = this.s3 = 0;
-    this.deathStatusMask = 0;
     this.summonHooks = null;
     this.ownerRev = -1;
     this.areaVfx = null;

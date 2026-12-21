@@ -3,7 +3,7 @@
  * Deception, teleportation and control: Doppelgänger variants, Rauchbombe, traps, ultimate Maskenball.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { SUMMON_DECOY, add, aflag, amod, trig } from './helpers';
+import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SUMMON_DECOY, add, aflag, amod, more, trig } from './helpers';
 
 const RP = [0, 2, 4, 7, 9, 12, 15, 18] as const;
 const DECEPTION = 'sct_taeuschung';
@@ -48,6 +48,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 1, y: 1 },
     requiredPoints: RP[1],
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['sc_doppelgaenger'] },
     previewAbility: 'sc_doppelgaenger',
   },
@@ -116,6 +117,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 2 },
     requiredPoints: RP[2],
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['sc_rauchbombe'] },
     previewAbility: 'sc_rauchbombe',
   },
@@ -332,7 +334,7 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 6 },
     requiredPoints: RP[6],
-    requiredLevel: 15,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['sc_maskenball'] },
     previewAbility: 'sc_maskenball',
   },
@@ -391,16 +393,23 @@ const NODES: TalentNode[] = [
     name: 'Herr der Masken',
     desc:
       'Du kannst {v} zusätzlichen Doppelgänger gleichzeitig halten, deine Beschwörungen verursachen {v2} % mehr ' +
-      'Schaden und Doppelgänger lädt {v3} % schneller auf. Dafür verursachst du selbst {v4} % weniger Schaden.',
+      'Schaden und Doppelgänger lädt {v3} % schneller auf. Dafür verursachen deine eigenen Angriffe und Fähigkeiten {v4} % weniger Schaden.',
     descValues: { v: [1], v2: [50], v3: [30], v4: [15] },
     icon: 'mask:legendary',
     kind: 'keystone',
     maxRank: 1,
     pos: { x: 5, y: 7 },
     requiredPoints: RP[7],
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('minionCount', 1), add('minionDamage', 0.5), add('power', -0.15)],
+      // own attacks only: a `power` penalty would be inherited by the summons and eat a part of their bonus
+      stats: [
+        add('minionCount', 1),
+        add('minionDamage', 0.5),
+        more('dmgBasic', -0.15),
+        more('dmgSkill', -0.15),
+        more('dmgUltimate', -0.15),
+      ],
       abilityMods: [amod('sc_doppelgaenger', 'cooldown', 'more', -0.3)],
     },
     previewAbility: 'sc_doppelgaenger',

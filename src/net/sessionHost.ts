@@ -3,20 +3,22 @@
  * 'hello' of the partner and drives the reconnect ladder:
  *
  *   loss detected ─► ICE restart on the existing connection (offer through signaling)
- *                └─► after 5 s (then every 12 s, or immediately when the client asks with its resume token):
+ *                └─► after 5 s (then every 12 s, or immediately when the client says its connection is gone):
  *                    brand-new RTCPeerConnection, hello{resume} → welcome → 'connected' {resumed:true}
  *                └─► reconnect window elapsed: 'disconnected' {final:true}, the lobby is open again
+ *
+ * While the partner is known to be in the background nothing is torn down: its page is frozen and cannot answer
+ * an offer, but the existing connection often survives and is usable the moment the page runs again.
  */
+import type { LinkLike } from './peerLink';
 import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
 import { LOBBY_ERROR_TEXT } from './api';
 import { NET_PROTO, SessionBase, type SessionDeps } from './session';
 import { makePeer, peerBase, peerGen, resumeGen, resumeToken, type SignalMeta, type SignalingEx } from './signaling/types';
 import { buildJoinUrl, formatCode } from './ticket';
 import { randomId } from './util/bytes';
+import { monoNow } from './util/clock';
 
-const ICE_RESTART_GRACE_MS = 5000;
-const FRESH_LINK_INTERVAL_MS = 12000;
-const MIN_OFFER_SPACING_MS = 4000;
 /** How long an expired, still open lobby keeps answering joins with 'expired' before it shuts down by itself. */
 const EXPIRED_LINGER_MS = 5 * 60 * 1000;
 /** Lower bound for the silence after which an unconfirmed code-only join request is dropped. */
@@ -35,7 +37,8 @@ export class HostSession extends SessionBase {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
   private lastOfferAt = 0;
-  private offerBusy = false;
+  /** Link whose offer is being created right now. Not a plain flag, see sendOffer(). */
+  private offering: LinkLike | null = null;
   private skipRestart = false;
   private lastOfferWasRestart = false;
   /** An answer to the newest offer arrived (tells "partner never answered" from "ICE found no route"). */
@@ -154,7 +157,12 @@ export class HostSession extends SessionBase {
         void this.reconnectStep();
         return;
       }
-      if (Date.now() - this.lastOfferAt >= MIN_OFFER_SPACING_MS) void this.reconnectStep();
+      // The client repeats its request while the new connection is still being negotiated. ICE may well need
+      // longer than the repeat interval (TURN, mobile network): replacing the link on every request would never
+      // let it finish. The reconnect timer replaces it if it really leads nowhere.
+      if (clientHasLink && this.answerSeen && !this.lastOfferWasRestart && !this.linkOpen && this.link?.connectionState !== 'failed') return;
+      this.partnerHidden = false; // it is obviously running again
+      if (Date.now() - this.lastOfferAt >= this.deps.tuning.offerSpacingMs) void this.reconnectStep();
       return;
     }
     if (msg.resume) {
@@ -166,7 +174,16 @@ export class HostSession extends SessionBase {
     // A repeated first 'join' of the partner we already have (the client re-sends it until the offer arrives;
     // a copy may surface late): a reloaded page would come with a new peer id, so this is never a new player.
     if (known && base === this.partnerPeer) return;
-    if (this.phase === 'up') return this.reject(msg.peer, 'lobby_full', msg.name);
+    if (this.phase === 'up') {
+      // The partner may just have been killed without a goodbye (iOS discarded the page, app swiped away) and is
+      // already back with a new page, before the heartbeat timeout: do not turn it away with "lobby full". Its
+      // join is repeated; by then the old connection either proved to be alive or is recognised as lost.
+      if (monoNow() - this.monitor.lastHeard > 2 * this.cfg.heartbeatMs) {
+        this.probeLink('keine Antwort vom Partner');
+        return;
+      }
+      return this.reject(msg.peer, 'lobby_full', msg.name);
+    }
     if (this.phase === 'handshake') {
       if (base === this.partnerPeer) return; // repeated join while the offer is on its way
       return this.reject(msg.peer, 'lobby_full', msg.name);
@@ -207,33 +224,50 @@ export class HostSession extends SessionBase {
     this.state.error = null;
     this.state.errorDetail = undefined;
     this.emitState();
-    await this.sendOffer(false);
-    if (this.isClosed()) return;
-    this.startIceTimer(() => {
-      if (this.answerSeen) this.handshakeFailed('ice_failed', 'Zeitüberschreitung beim Verbindungsaufbau');
-      else this.handshakeFailed('timeout', 'Der Partner hat auf das Verbindungsangebot nicht geantwortet.');
-    });
+    const offered = this.sendOffer(false);
+    // Armed right away, not after the offer went out: creating it must not be able to block the lobby either.
+    if (this.isHandshaking()) {
+      this.startIceTimer(() => {
+        if (this.answerSeen) this.handshakeFailed('ice_failed', 'Zeitüberschreitung beim Verbindungsaufbau');
+        else this.handshakeFailed('timeout', 'Der Partner hat auf das Verbindungsangebot nicht geantwortet.');
+      });
+    }
+    await offered;
   }
 
-  /** Create an offer (fresh link or ICE restart on the current one) and send it through signaling. */
+  /** Method form so TypeScript does not narrow `phase` across calls that change it. */
+  private isHandshaking(): boolean {
+    return this.phase === 'handshake';
+  }
+
+  /**
+   * Create an offer (fresh link or ICE restart on the current one) and send it through signaling.
+   *
+   * WebRTC promises of a connection that gets closed meanwhile are never settled (that is what the
+   * specification demands), so "an offer is being created" must be tied to the link it is created on: a plain
+   * busy flag would stay set forever and the host could never offer anything again.
+   */
   private async sendOffer(iceRestart: boolean): Promise<void> {
-    if (this.offerBusy || !this.signaling) return;
-    this.offerBusy = true;
+    if (!this.signaling) return;
+    if (this.offering && this.offering === this.link && Date.now() - this.lastOfferAt < this.deps.tuning.offerSpacingMs) return;
+    let link: LinkLike | null = null;
     try {
-      const link = iceRestart && this.link ? this.link : this.newLink(this.linkGen + 1);
+      link = iceRestart && this.link ? this.link : this.newLink(this.linkGen + 1);
       const gen = this.linkGen;
+      this.offering = link;
       this.answerSeen = false;
-      const sdp = await link.createOffer(iceRestart);
-      if (this.link !== link || this.linkGen !== gen || this.phase === 'closed') return;
       this.lastOfferAt = Date.now();
       this.lastOfferWasRestart = iceRestart;
+      const sdp = await link.createOffer(iceRestart);
+      if (this.link !== link || this.linkGen !== gen || this.isClosed()) return;
       this.signaling?.send({ s: 'offer', peer: makePeer(this.partnerPeer, gen), sdp });
     } catch (err) {
+      if (link && this.link !== link) return; // that link was replaced or dropped meanwhile: nobody waits for it
       this.log(`WebRTC-Angebot konnte nicht erstellt werden: ${err instanceof Error ? err.message : String(err)}`);
       this.emitState();
       if (this.phase === 'handshake') this.handshakeFailed('ice_failed', 'WebRTC-Angebot fehlgeschlagen');
     } finally {
-      this.offerBusy = false;
+      if (this.offering === link) this.offering = null;
     }
   }
 
@@ -366,17 +400,26 @@ export class HostSession extends SessionBase {
   }
 
   protected nudgeReconnect(): void {
-    if (this.phase === 'down' && Date.now() - this.lastOfferAt >= MIN_OFFER_SPACING_MS) void this.reconnectStep();
+    if (this.phase === 'down' && Date.now() - this.lastOfferAt >= this.deps.tuning.offerSpacingMs) void this.reconnectStep();
   }
 
   private async reconnectStep(): Promise<void> {
     if (this.phase !== 'down' || !this.signaling) return; // manual mode: the players repeat the QR handshake
     this.stopReconnect();
+    const link = this.link;
+    if (this.partnerHidden && link && this.linkReady && link.alive && link.connectionState !== 'failed') {
+      // The partner announced that its app went into the background: nobody can answer an offer there, but as
+      // long as ICE has not given up, its first packet after the return heals this very connection at once.
+      this.log('Der Partner ist im Hintergrund – die Verbindung wird für seine Rückkehr offen gehalten.');
+      this.emitState();
+      this.reconnectTimer = setTimeout(() => void this.reconnectStep(), this.deps.tuning.offerSpacingMs);
+      return;
+    }
     const restart = this.reconnectAttempt === 0 && !!this.link && this.link.alive;
     this.reconnectAttempt++;
     this.log(restart ? 'Wiederverbindung: ICE-Neustart …' : 'Wiederverbindung: neue WebRTC-Verbindung wird aufgebaut …');
     this.emitState();
-    this.reconnectTimer = setTimeout(() => void this.reconnectStep(), restart ? ICE_RESTART_GRACE_MS : FRESH_LINK_INTERVAL_MS);
+    this.reconnectTimer = setTimeout(() => void this.reconnectStep(), restart ? this.deps.tuning.iceRestartGraceMs : this.deps.tuning.freshLinkMs);
     await this.sendOffer(restart);
   }
 

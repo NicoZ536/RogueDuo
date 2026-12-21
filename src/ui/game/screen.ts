@@ -13,8 +13,9 @@
  */
 import type { GameClient } from '@/app/api';
 import { DB } from '@/data/registry';
-import { createInput, type InputSystem } from '@/input';
+import { createInput, hudScale, type InputSystem } from '@/input';
 import type { FrameView } from '@/render/api';
+import type { GameplaySettings } from '@/save/schema';
 import type { PlayerCommand, PlayerInput, RunState, SimEvent } from '@/sim/api';
 import { button } from '../core/components';
 import { h } from '../core/dom';
@@ -23,12 +24,33 @@ import { Screen } from '../core/view';
 import { Hud } from '../hud/hud';
 import { findEntity } from '../hud/world';
 import { CutsceneController, CutscenePlayer } from './cutscene';
-import { DialogBox, DialogController } from './dialog';
+import { DialogBox, DialogController, openChoices } from './dialog';
 import { HintMachine, Hints, type HintId, type HintSituation } from './hints';
 import { BoonChoice, EventRoom, ResultsOverlay } from './overlays';
 
 /** Interactable kinds that open the merchant panel when used. */
 const SHOP_KINDS = new Set(['merchant', 'shop']);
+/** Toasts that only make sense in the hub (portal panel / app). */
+const HUB_TOASTS = ['portal-proposal', 'portal-ready'] as const;
+/** Seconds after a hit during which coach marks and ability names stay away. */
+const PRESSURE_SECONDS = 3;
+/** Moments after a viewport change at which it is measured again: iOS reports the final size late. */
+const SETTLE_MS = [80, 250, 600] as const;
+
+/**
+ * Px at the top / bottom of `el` that are covered by browser chrome (visual viewport smaller than the layout
+ * viewport). An on-screen keyboard or a zoomed page is not chrome: those are ignored.
+ */
+export function visibleCut(el: HTMLElement): { top: number; bottom: number } {
+  const vv = window.visualViewport;
+  const none = { top: 0, bottom: 0 };
+  if (!vv || Math.abs(vv.scale - 1) > 0.02) return none;
+  const full = el.clientHeight;
+  if (full <= 0 || vv.height <= 0) return none;
+  const top = Math.max(0, Math.round(vv.offsetTop));
+  const bottom = Math.max(0, Math.round(full - vv.offsetTop - vv.height));
+  return top + bottom > full * 0.35 ? none : { top, bottom };
+}
 
 export class GameScreen extends Screen {
   override backTarget = null;
@@ -61,6 +83,16 @@ export class GameScreen extends Screen {
   private inputOn = true;
   private cinematic = false;
   private boonRev = -1;
+  private cutRev = -1;
+  private scene = '';
+  private vw = 0;
+  private vh = 0;
+  private scale = 0;
+  private room = -1;
+  private lastHp = -1;
+  private pressureT = 0;
+  private voteAge = 0;
+  private readonly settle: ReturnType<typeof setTimeout>[] = [];
   private left = false;
   private canvasParent: Node | null = null;
   private canvasNext: Node | null = null;
@@ -84,9 +116,15 @@ export class GameScreen extends Screen {
     this.stage.appendChild(this.canvasHost);
 
     this.input = createInput({ root: this.stage, ctx });
+    const gameplay = (): GameplaySettings => ctx.profile.profile.settings.gameplay;
+    const markSeen = (id: string): void =>
+      ctx.profile.updateSettings((s) => {
+        if (s.gameplay.hints.indexOf(id) < 0) s.gameplay.hints.push(id);
+      });
     this.hud = new Hud({
       ctx,
       input: this.input,
+      tips: { seen: (key) => gameplay().hints.indexOf(key) >= 0, mark: markSeen },
       onPause: () => this.openPause(),
       onOpenPanel: (id) => void this.ui.openPanel(id),
       onLeave: () => this.leave(),
@@ -98,7 +136,8 @@ export class GameScreen extends Screen {
     this.dialog = new DialogBox(
       new DialogController({
         find: (id) => DB.dialogs.find(id),
-        send,
+        // lines of a cutscene are advanced by the cutscene, everything else by the host
+        send: (cmd) => (cmd.c === 'dialogNext' && this.cutscene.playing ? this.cutscene.ctl.dialogNext() : send(cmd)),
         voice: (id, s) => ctx.audio.voice(id, s),
         stopVoice: () => ctx.audio.stopVoice(),
         textSpeed: () => profile.profile.settings.gameplay.textSpeed,
@@ -121,27 +160,21 @@ export class GameScreen extends Screen {
         voice: (id, s) => void ctx.audio.voice(id, s).catch(() => undefined),
         stopVoice: () => ctx.audio.stopVoice(),
         world: (e) => ctx.renderer.handleEvent(e),
+        openChoices: (def) => openChoices(def, profile.profile.campaign.flags),
       }),
     );
     this.boons = new BoonChoice(send);
     this.eventRoom = new EventRoom({ send, flags: () => profile.profile.campaign.flags, gold: () => profile.profile.gold });
     this.results = new ResultsOverlay(send, this.scope);
     this.hints = new Hints(
-      new HintMachine({
-        seen: () => profile.profile.settings.gameplay.hints,
-        markSeen: (id: HintId) =>
-          profile.updateSettings((s) => {
-            if (s.gameplay.hints.indexOf(id) < 0) s.gameplay.hints.push(id);
-          }),
-      }),
-      (id) => this.input.control(id),
-      () => this.input.device === 'keyboard',
+      new HintMachine({ seen: () => gameplay().hints, markSeen, enabled: () => gameplay().hintsOff !== true }),
+      { controls: this.input.el, control: (id) => this.input.control(id), keyboard: () => this.input.device === 'keyboard' },
     );
     this.shopBtn = button({ label: 'Händler', icon: 'coins:gold', size: 'sm', onClick: () => this.openShop() });
     this.shopBtn.classList.add('rdg-shopbtn');
     this.shopBtn.hidden = true;
 
-    this.stage.append(this.hud.worldEl, this.hud.el, h('div.rdg-overlays', this.shopBtn, this.hints.el, this.boons.el, this.eventRoom.el, this.dialog.el, this.cutscene.el, this.results.el));
+    this.stage.append(this.hud.worldEl, this.hud.el, h('div.rdg-overlays', this.shopBtn, this.hints.el, this.boons.el, this.eventRoom.el, this.cutscene.el, this.dialog.el, this.results.el));
 
     this.sub(
       this.input.onCommand((cmd) => {
@@ -156,16 +189,35 @@ export class GameScreen extends Screen {
       }),
     );
     this.sub(this.ui.on('panel', (p) => (this.panelDepth = p.depth)));
-    this.listen(window, 'resize', () => this.measure());
-    this.listen(window, 'orientationchange' as keyof HTMLElementEventMap, () => this.measure());
+    const refit = (): void => this.refit();
+    this.listen(window, 'resize', refit);
+    this.listen(window, 'orientationchange' as keyof HTMLElementEventMap, refit);
+    const vv = window.visualViewport;
+    if (vv) {
+      this.listen(vv, 'resize', refit);
+      this.listen(vv, 'scroll', refit);
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => this.measure());
+      ro.observe(this.el);
+      this.scope.add(() => ro.disconnect());
+    }
+    this.sub(
+      profile.on('change', (c) => {
+        if (c.what !== 'settings' && c.what !== 'all') return;
+        if (gameplay().hints.length === 0) this.hud.actions.forgetLabels();
+        this.measure();
+      }),
+    );
     this.listen(window, 'keydown', (e) => this.onKey(e as KeyboardEvent));
     this.mounted = true;
-    this.measure();
+    this.refit();
     if (ctx.game) this.bind(ctx.game);
   }
 
   override unmount(): void {
     this.mounted = false;
+    for (const t of this.settle) clearTimeout(t);
     this.unbind?.();
     this.unbind = null;
     this.cutscene.ctl.dispose();
@@ -182,13 +234,37 @@ export class GameScreen extends Screen {
     this.onUnmount?.();
   }
 
-  /** Cache the viewport (the per-frame path never reads layout) and size the renderer. */
+  /** The viewport changed: measure now and again while it settles (rotation, browser toolbar animation). */
+  private refit(): void {
+    this.measure();
+    for (const t of this.settle) clearTimeout(t);
+    this.settle.length = 0;
+    for (const ms of SETTLE_MS) this.settle.push(setTimeout(() => this.measure(), ms));
+  }
+
+  /**
+   * Fit the stage into the VISIBLE part of the page (browser chrome may cover the layout viewport), publish the
+   * global HUD scale and cache the viewport — the per-frame path never reads layout.
+   */
   private measure(): void {
     if (!this.mounted) return;
-    const r = this.stage.getBoundingClientRect();
-    const w = r.width || window.innerWidth;
-    const hgt = r.height || window.innerHeight;
-    this.hud.setViewport(w, hgt);
+    // a rotated Safari sometimes leaves the page scrolled although nothing is scrollable
+    if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0);
+    const { stage, el } = this;
+    const cut = visibleCut(el);
+    stage.style.inset = `${cut.top}px 0 ${cut.bottom}px 0`;
+    // layout sizes, not getBoundingClientRect(): the screen may still be scaled by its enter transition
+    const w = stage.clientWidth || el.clientWidth || window.innerWidth;
+    const hgt = stage.clientHeight || el.clientHeight || window.innerHeight;
+    const scale = hudScale(w, hgt, this.ctx.profile.profile.settings.controls);
+    if (w === this.vw && hgt === this.vh && scale === this.scale) return;
+    this.vw = w;
+    this.vh = hgt;
+    this.scale = scale;
+    stage.style.setProperty('--rd-hud', String(scale));
+    this.hud.setViewport(w, hgt, scale);
+    this.input.relayout();
+    this.hints.place();
     this.ctx.renderer.resize(w, hgt, window.devicePixelRatio || 1);
   }
 
@@ -197,7 +273,19 @@ export class GameScreen extends Screen {
     this.client = client;
     this.rev = -1;
     this.runRef = null;
-    this.unbind = client.on('closed', () => this.ctx.navigate('main'));
+    const offClosed = client.on('closed', () => this.ctx.navigate('main'));
+    const offProposal = client.on('proposal', (p) => {
+      if (p === null) this.dropHubToasts();
+    });
+    this.unbind = () => {
+      offClosed();
+      offProposal();
+    };
+  }
+
+  /** Invitations to an expedition are void once it starts or is withdrawn. */
+  private dropHubToasts(): void {
+    for (const key of HUB_TOASTS) this.ui.dismissToast(key);
   }
 
   private resolveTag(name: string): { x: number; y: number } | null {
@@ -224,11 +312,20 @@ export class GameScreen extends Screen {
   private slow(client: GameClient, run: RunState): void {
     const local = client.localPlayer;
     const coop = client.role !== 'solo';
-    this.dialog.sync(run);
+    const room = run.expedition ? run.expedition.roomIndex : -1;
+    if (run.scene !== this.scene || room !== this.room) {
+      if (run.scene !== 'hub') this.dropHubToasts();
+      // another place: the rest of a detached cutscene has nothing left to show
+      if (this.cutscene.ctl.detached) this.cutscene.ctl.finish();
+      this.scene = run.scene;
+      this.room = room;
+    }
     this.cutscene.sync(run);
+    this.dialog.sync(run, this.cutscene.dialogOf(run));
     this.boons.sync(run, local, client.hud, coop);
     this.eventRoom.sync(run);
-    this.results.sync(run, local, coop);
+    // the last steps of a closing cutscene finish before the summary comes up
+    if (!this.cutscene.active || this.results.visible) this.results.sync(run, local, coop);
     const cinematic = this.overlayOpen();
     if (cinematic !== this.cinematic) {
       this.cinematic = cinematic;
@@ -244,11 +341,13 @@ export class GameScreen extends Screen {
     this.frame = frame;
     const run = client.run;
     const hud = client.hud;
-    if (run.rev !== this.rev || run !== this.runRef || hud.rev !== this.boonRev) {
+    const cutRev = this.cutscene.ctl.rev;
+    if (run.rev !== this.rev || run !== this.runRef || hud.rev !== this.boonRev || cutRev !== this.cutRev) {
       this.rev = run.rev;
       this.runRef = run;
       this.boonRev = hud.rev;
       this.slow(client, run);
+      this.cutRev = this.cutscene.ctl.rev;
     }
 
     // left-handed layout: the HUD corners swap sides with the controls
@@ -267,7 +366,16 @@ export class GameScreen extends Screen {
     this.input.sample(this.pi);
     client.setInput(this.pi);
 
+    if (hud.hp < this.lastHp - 0.5) this.pressureT = PRESSURE_SECONDS;
+    else if (this.pressureT > 0) this.pressureT -= dt;
+    this.lastHp = hud.hp;
+    const pressure = this.pressureT > 0 || run.boss !== null;
+    const actions = this.hud.actions;
+    actions.labelsOn = !blocked && !pressure && this.hints.machine.current === null && this.hints.machine.isSeen('move') && this.ctx.profile.profile.settings.gameplay.hintsOff !== true;
+
     this.hud.update(dt, client, frame);
+    this.voteAge = run.dialog !== null && run.dialog.choosing ? this.voteAge + dt : 0;
+    this.dialog.ctl.voteAge = this.voteAge;
     this.dialog.update(dt);
     this.cutscene.update(dt);
 
@@ -277,6 +385,8 @@ export class GameScreen extends Screen {
     const partner = client.partnerHud;
     s.partnerDowned = partner !== null && partner.downedT >= 0;
     s.blocked = blocked;
+    s.pressure = pressure;
+    s.busy = actions.labelling;
     this.hints.update(dt, s);
   }
 
@@ -286,8 +396,10 @@ export class GameScreen extends Screen {
     this.hud.handleEvent(e, client);
     switch (e.t) {
       case 'cutscene':
-        // the event may arrive a moment before RunState carries the id
-        this.cutscene.ctl.sync(e.id);
+        // story cutscenes come with RunState.cutscene (on a client the event may be a moment earlier: wait for
+        // it). A boss phase only sends the event – its scene plays beside the fight.
+        if (client.run.cutscene === e.id) this.cutscene.sync(client.run);
+        else if (client.run.boss !== null && client.run.phase === 'combat' && this.cutscene.ctl.mode === 'idle') this.cutscene.ctl.start(e.id, true);
         break;
       case 'interact':
         if (e.player === client.localPlayer && SHOP_KINDS.has(e.kind)) this.openShop();

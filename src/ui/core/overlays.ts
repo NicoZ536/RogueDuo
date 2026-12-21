@@ -76,6 +76,12 @@ export class ToastStack {
     return this.items.length;
   }
 
+  /** Take back a keyed toast (its subject is gone). */
+  dismiss(key: string): void {
+    const item = this.items.find((i) => i.key === key);
+    if (item) this.remove(item, true);
+  }
+
   private remove(item: (typeof this.items)[number], animated: boolean): void {
     const i = this.items.indexOf(item);
     if (i < 0) return;

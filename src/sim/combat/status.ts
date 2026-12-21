@@ -148,7 +148,6 @@ const dyn = new StatBlock();
 export function refreshStats(a: Actor): void {
   a.statsDirty = false;
   a.statsRev++;
-  a.statsRev++;
   let any = false;
   if (a.statusMask !== 0 || a.buffCount > 0) {
     dyn.clear();

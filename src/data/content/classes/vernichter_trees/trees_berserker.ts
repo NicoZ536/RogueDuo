@@ -45,8 +45,8 @@ const nodes: TalentNode[] = [
   node('vnb_blutgier', 'Blutgier', 'mod', 3, [1, 2], 'drop:blood', 'Blutrausch: Lebensraub +{v} %, Abklingzeit −{v2} %.', {
     requires: ['vnb_blutrausch'],
     previewAbility: 'vn_blutrausch',
-    v: { v: rk(2, 3), v2: rk(6, 3) },
-    perRank: { abilityMods: [pmod('vn_blutrausch', 'lifesteal', 'add', 0.02), pmod('vn_blutrausch', 'cooldown', 'inc', -0.06)] },
+    v: { v: rk(1, 3), v2: rk(6, 3) },
+    perRank: { abilityMods: [pmod('vn_blutrausch', 'lifesteal', 'add', 0.01), pmod('vn_blutrausch', 'cooldown', 'inc', -0.06)] },
   }),
   node(
     'vnb_rasende_klinge',
@@ -68,14 +68,14 @@ const nodes: TalentNode[] = [
     'Bewegungstempo +{v} %. Grundangriffstreffer gegen blutende Ziele erhöhen dein Angriffstempo {v2} s lang um {v3} % (stapelt bis zu {v4}-mal).',
     {
       requires: ['vnb_offene_wunden'],
-      v: { v: rk(3, 2), v2: ck(4, 2), v3: ck(4, 2), v4: ck(5, 2) },
+      v: { v: rk(3, 2), v2: ck(4, 2), v3: ck(3, 2), v4: ck(5, 2) },
       perRank: { stats: [add('moveSpeed', 0.03)] },
       atRank1: {
         triggers: [
           trig(
             'vnb_blutgeruch',
             'onBasicHit',
-            [{ op: 'buff', id: 'vnb_blutgeruch', name: 'Blutgeruch', stats: [add('attackSpeed', 0.04)], duration: 4, maxStacks: 5, target: 'self', icon: 'wolf:blood' }],
+            [{ op: 'buff', id: 'vnb_blutgeruch', name: 'Blutgeruch', stats: [add('attackSpeed', 0.03)], duration: 4, maxStacks: 5, target: 'self', icon: 'wolf:blood' }],
             { cond: { targetStatus: 'bleed' }, icd: 0.3 },
           ),
         ],
@@ -207,14 +207,14 @@ const nodes: TalentNode[] = [
     'Löst du mit deinem Partner eine Synergie aus, erhaltet ihr beide {v} s lang +{v2} % Angriffstempo und +{v3} % Lebensraub, und Rasende Klinge erhält sofort eine Aufladung zurück (höchstens alle {v4} s).',
     {
       requires: ['vnb_blutgeruch'],
-      v: { v: [6], v2: [15], v3: [4], v4: [4] },
+      v: { v: [6], v2: [15], v3: [3], v4: [4] },
       atRank1: {
         triggers: [
           trig(
             'vnb_schlachtfieber',
             'onSynergy',
             [
-              { op: 'buff', id: 'vnb_schlachtfieber', name: 'Schlachtfieber', stats: [add('attackSpeed', 0.15), add('lifesteal', 0.04)], duration: 6, target: 'allies', icon: 'bolt:blood' },
+              { op: 'buff', id: 'vnb_schlachtfieber', name: 'Schlachtfieber', stats: [add('attackSpeed', 0.15), add('lifesteal', 0.03)], duration: 6, target: 'allies', icon: 'bolt:blood' },
               { op: 'cooldown', ability: 'vn_rasende_klinge', pct: 1 },
             ],
             { icd: 4 },
@@ -323,8 +323,8 @@ const nodes: TalentNode[] = [
     {
       requires: ['vnb_weltenspalter'],
       requiredLevel: LEVEL_KEYSTONE,
-      v: { v: [20], v2: [15], v3: [5] },
-      atRank1: { stats: [more('power', 0.2), add('attackSpeed', 0.15), add('lifesteal', 0.05)], flags: ['vn_heal_cap'] },
+      v: { v: [15], v2: [10], v3: [3] },
+      atRank1: { stats: [more('power', 0.15), add('attackSpeed', 0.1), add('lifesteal', 0.03)], flags: ['vn_heal_cap'] },
     },
   ),
   node('vnb_meister_des_gemetzels', 'Meister des Gemetzels', 'mastery', 5, [5, 7], 'double_axe:blood', 'Nahkampfschaden +{v} %, Angriffstempo +{v2} %.', {

@@ -3,7 +3,7 @@
  * DOM tests for the 'skilltree' panel on the real UI root + real ProfileStore: rail, node selection, detail sheet,
  * learn / unlearn, respec confirmation, read-only mode, loadout picker, builds and the filter.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DB } from '@/data/registry';
 import { treeView, treesOfPool } from '@/meta';
 import { registerScreen } from '@/ui/core/registry';
@@ -12,6 +12,7 @@ import { createUi } from '@/ui/core/ui';
 import { Screen } from '@/ui/core/view';
 import '@/ui/panels/skilltree';
 import type { MockScene } from '@/ui/harness/panels/inventorySeed';
+import { holdRepeat } from '@/ui/panels/skilltree/detail';
 import { makeCtx, type TestCtx } from './fixtures';
 
 class Backdrop extends Screen {
@@ -179,5 +180,29 @@ describe('skilltree panel', () => {
     expect($(el, '.st-treelist__note').textContent).toContain('Charakter');
     $<HTMLButtonElement>(el, '.st-pooltab[data-pool="class"]').click();
     expect(ctx.toasts.at(-1)?.text).toContain('Charakter');
+  });
+});
+
+describe('holdRepeat', () => {
+  it('steps once per tap, repeats while held, stops when the step refuses and swallows the final click', () => {
+    vi.useFakeTimers();
+    try {
+      const btn = document.createElement('button');
+      let n = 0;
+      const off = holdRepeat(btn, () => ++n < 4, 450, 170);
+      btn.click();
+      expect(n).toBe(1);
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+      vi.advanceTimersByTime(449);
+      expect(n).toBe(1);
+      vi.advanceTimersByTime(3000);
+      expect(n).toBe(4);
+      btn.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      btn.click();
+      expect(n).toBe(4);
+      off();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

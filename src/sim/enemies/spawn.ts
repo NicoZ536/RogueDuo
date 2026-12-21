@@ -18,7 +18,7 @@ export interface SpawnOpts {
   elite?: boolean;
   /** EliteAffixDef ids (implies elite). */
   affixes?: string[];
-  /** Seconds the enemy is untargetable and passive after spawning (default 0.5). */
+  /** Seconds the enemy is untargetable and passive after spawning (default 0.4, docs/GAME_FEEL.md §3). */
   spawnDelay?: number;
   how?: 'fade' | 'burrow' | 'portal' | 'drop' | 'summon' | 'instant';
   /** Does not count as an enemy to clear (dummies, decorative critters). */
@@ -125,7 +125,7 @@ export function spawnEnemy(w: World, defId: string, x: number, y: number, opts?:
     }
     ai.arch = getAiArchetype('chaser') ?? null;
   }
-  ai.spawnT = opts?.spawnDelay ?? 0.5;
+  ai.spawnT = opts?.spawnDelay ?? 0.4;
   if (ai.spawnT > 0) e.targetable = false;
   ai.gcd = 0.3 + w.rng.ai.next() * 0.6;
   ai.strafe = w.rng.ai.next() < 0.5 ? -1 : 1;

@@ -120,7 +120,7 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     duration: 5,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', coeff: 0.18, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'thorns'], vfx: 'hit_nature' },
+      { op: 'damage', coeff: 0.14, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'thorns'], vfx: 'hit_nature' },
       { op: 'status', status: 'slow', duration: 1.5, target: 'target' },
     ],
     tags: ['thorns', 'nature'],
@@ -136,8 +136,7 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', coeff: 0.18, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'thorns'], vfx: 'hit_nature' },
-      { op: 'status', status: 'bleed', stacks: 1, target: 'target' },
+      { op: 'damage', coeff: 0.14, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'thorns'], vfx: 'hit_nature' },
     ],
     tags: ['thorns', 'nature', 'wall'],
     visual: 'wall_nature',
@@ -151,7 +150,7 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     duration: 6,
     tickInterval: 0.5,
     enemyTick: [
-      { op: 'damage', coeff: 0.144, dtype: 'poison', target: 'target', tags: ['aoe', 'poison'], vfx: 'hit_poison' },
+      { op: 'damage', coeff: 0.112, dtype: 'poison', target: 'target', tags: ['aoe', 'poison'], vfx: 'hit_poison' },
       { op: 'status', status: 'poison', stacks: 1, target: 'target', chance: 0.5 },
     ],
     tags: ['poison_cloud', 'poison', 'nature'],
@@ -172,6 +171,22 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     allyTick: [{ op: 'status', status: 'haste', duration: 1.5, target: 'target' }],
     tags: ['wind', 'nature'],
     visual: 'storm_nature',
+  },
+  {
+    // Sturmböe variant 'sog': the wind drags enemies to its centre (z.pull is set by the script).
+    id: 'dr_sturmboee_sog',
+    name: 'Auge des Orkans',
+    shape: 'circle',
+    radius: 3.5,
+    duration: 6,
+    tickInterval: 1,
+    enemyTick: [
+      { op: 'damage', coeff: 0.2, dtype: 'nature', target: 'target', tags: ['aoe', 'nature', 'wind'], vfx: 'hit_nature' },
+      { op: 'status', status: 'slow', duration: 1.2, target: 'target' },
+    ],
+    allyTick: [{ op: 'status', status: 'haste', duration: 1.5, target: 'target' }],
+    tags: ['wind', 'nature'],
+    visual: 'storm_nature_vortex',
   },
   {
     // Zorn des Waldes: the primeval forest (thorn spears are driven by the ability script).
@@ -202,11 +217,12 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     visual: 'circle_nature_big',
   },
   {
-    // Dash variant 'bluetenspur': healing trail segment.
+    // Dash variant 'bluetenspur': healing strip along the dashed path (the script sets length and width).
     id: 'dr_bluetenspur',
     name: 'Blütenspur',
-    shape: 'circle',
-    radius: 1.4,
+    shape: 'rect',
+    radius: 3.3,
+    width: 1.1,
     duration: 3,
     tickInterval: 0.5,
     allyTick: [{ op: 'heal', coeff: 0.1, target: 'target', vfx: 'heal_nature' }],
@@ -214,11 +230,12 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     visual: 'field_nature_bloom',
   },
   {
-    // Dash variant 'dornenspur': damaging trail segment.
+    // Dash variant 'dornenspur': damaging strip along the dashed path.
     id: 'dr_dornenspur',
     name: 'Dornenspur',
-    shape: 'circle',
-    radius: 1.4,
+    shape: 'rect',
+    radius: 3.3,
+    width: 1.1,
     duration: 3,
     tickInterval: 0.5,
     enemyTick: [
@@ -227,6 +244,28 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     ],
     tags: ['thorns', 'nature'],
     visual: 'field_nature_thorns',
+  },
+  {
+    // Lebensblüte: aura on the bearer. Pulses, early bloom and blooming are driven by the ability script.
+    id: 'dr_lebensbluete_zone',
+    name: 'Lebensblüte',
+    shape: 'circle',
+    radius: 0.9,
+    duration: 6,
+    tickInterval: 1,
+    tags: ['heal', 'nature'],
+    visual: 'aura_nature_bloom',
+  },
+  {
+    // Lebensblüte variant 'ewige_bluete': never blooms.
+    id: 'dr_lebensbluete_ewig',
+    name: 'Ewige Blüte',
+    shape: 'circle',
+    radius: 0.9,
+    duration: 12,
+    tickInterval: 1,
+    tags: ['heal', 'nature'],
+    visual: 'aura_nature_bloom_big',
   },
 ];
 
@@ -247,7 +286,7 @@ export const DRUIDIN_SUMMONS: SummonDef[] = [
     duration: 30,
     cap: 2,
     ai: 'melee',
-    attack: { range: 1.6, cooldown: 1, windup: 0.25, dtype: 'physical', status: 'bleed' },
+    attack: { range: 1.6, cooldown: 1, windup: 0.25, dtype: 'physical' },
     tags: ['beast', 'wolf', 'nature'],
   },
   {

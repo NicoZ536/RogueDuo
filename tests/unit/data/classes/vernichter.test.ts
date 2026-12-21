@@ -390,7 +390,7 @@ describe('vernichter trees: mod bundles (stats, ability mods, triggers, effects)
     expect(at('vn_blutrausch', 'self_enrage', 'vnb_rausch_todesrausch')).toBeCloseTo(5);
     expect(at('vn_blutrausch', 'self_might', 'vnb_rausch_todesrausch')).toBeCloseTo(at('vn_blutrausch', 'self_enrage', 'vnb_rausch_todesrausch'));
     expect(at('vn_blutrausch', 'cooldown', 'vnb_blutgier', 'vnb_rausch_todesrausch')).toBeCloseTo(15 * 0.82);
-    expect(at('vn_blutrausch', 'lifesteal', 'vnb_blutgier')).toBeCloseTo(0.14);
+    expect(at('vn_blutrausch', 'lifesteal', 'vnb_blutgier')).toBeCloseTo(0.08);
     expect(at('vn_rasende_klinge', 'charges', 'vnb_klinge_zerfleischen')).toBe(3);
     expect(at('vn_rasende_klinge', 'charges', 'vnb_klinge_wiederkehr')).toBe(1);
     expect(at('vn_rasende_klinge', 'cost', 'vnb_klingentanz')).toBeCloseTo(14);

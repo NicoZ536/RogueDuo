@@ -91,6 +91,8 @@ export interface ControlSettings {
   autoAttack: boolean;
   leftHanded: boolean;
   showPotionButton: boolean;
+  /** Size of the whole in-game HUD incl. touch controls, 0.8..1.25 (missing = 1). Multiplies the viewport scale. */
+  hudScale?: number;
 }
 
 export type GraphicsPreset = 'low' | 'medium' | 'high' | 'ultra' | 'auto';
@@ -132,6 +134,8 @@ export interface GameplaySettings {
   autoAdvanceDialog: boolean;
   /** Seen hint ids. */
   hints: string[];
+  /** Coach marks and ability names are switched off (missing = on). */
+  hintsOff?: boolean;
   lastClass: ClassId | null;
   /** STUN/TURN overrides entered by the user (see docs/NETWORKING.md). */
   network: { turnUrl: string; turnUser: string; turnCredential: string; signaling: 'auto' | 'mqtt' | 'manual' };

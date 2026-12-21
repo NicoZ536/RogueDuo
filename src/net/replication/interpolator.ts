@@ -268,6 +268,13 @@ export class SnapshotInterpolator {
         this.clearTracks();
         this.offsetKnown = false;
         this.resync = true;
+      } else if (snap.time < this.newestTime) {
+        // The tick counter runs on but the scene clock started over: a new scene whose room index equals the old
+        // one, with a datagram of the old scene still in here. Its samples lie in the "future" of everything that
+        // follows and would freeze every entity whose id is reused.
+        this.clearTracks();
+        this.offsetKnown = false;
+        this.resync = true;
       }
     }
 

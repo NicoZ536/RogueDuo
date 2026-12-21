@@ -57,7 +57,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       1,
       'cloud:shadow',
       'Schaltet die Fähigkeit Siechtum frei: verrottender Boden, der Gegner verlangsamt und mit Seelenfäule überzieht.',
-      { atRank1: { grantAbilities: ['ne_siechtum'] }, preview: 'ne_siechtum' },
+      { level: 4, atRank1: { grantAbilities: ['ne_siechtum'] }, preview: 'ne_siechtum' },
     ),
     n(
       'nef_verderbnis',
@@ -107,7 +107,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       2,
       'hand:shadow',
       'Schaltet die Fähigkeit Grabesgriff frei: Totenhände verwurzeln und schwächen alle Gegner im Zielbereich.',
-      { requires: ['nef_siechtum'], atRank1: { grantAbilities: ['ne_grabesgriff'] }, preview: 'ne_grabesgriff' },
+      { requires: ['nef_siechtum'], level: 8, atRank1: { grantAbilities: ['ne_grabesgriff'] }, preview: 'ne_grabesgriff' },
     ),
     n(
       'nef_todesangst',
@@ -221,7 +221,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       4,
       'scythe:shadow',
       'Schaltet die ultimative Fähigkeit Schwarze Ernte frei: Eine Schattensense erntet alles Leid im weiten Umkreis auf einmal.',
-      { requires: ['nef_grabesgriff'], level: 15, atRank1: { grantAbilities: ['ne_schwarze_ernte'] }, preview: 'ne_schwarze_ernte' },
+      { requires: ['nef_grabesgriff'], level: 12, atRank1: { grantAbilities: ['ne_schwarze_ernte'] }, preview: 'ne_schwarze_ernte' },
     ),
 
     // ── Tier 5 ────────────────────────────────────────────────────────────────
@@ -272,7 +272,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
       6,
       5,
       'explosion:shadow',
-      'Jede {v}. Seelenfäule, die du verursachst, entlädt sich: {v2} % Waffenschaden als Seelenschaden im Umkreis von 3 m.',
+      'Jede {v}. Seelenfäule, die du verursachst, entlädt sich: {v2} % Waffenschaden als Seelenschaden im Umkreis von 3 m (höchstens alle 0,5 s).',
       {
         dv: { v: [6], v2: [110] },
         atRank1: {
@@ -281,7 +281,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
               'nef_seelenpein',
               'onStatusApplied',
               [{ op: 'damage', coeff: 1.1, dtype: 'soul', target: 'aoeTarget', radius: 3, tags: ['explosive', 'curse', 'soul', 'aoe'], vfx: 'burst_soul' }],
-              { cond: { status: 'soulrot', everyNth: 6 } },
+              { cond: { status: 'soulrot', everyNth: 6 }, icd: 0.5 },
             ),
           ],
         },

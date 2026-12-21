@@ -40,6 +40,6 @@ export { benchContentFromRegistry } from './benchContent';
 export type { BenchContentOptions } from './benchContent';
 
 export { createDynamicQuality } from './dynamicQuality';
-export type { DynamicQuality, DynamicQualityOptions } from './dynamicQuality';
-export { QualityGovernor, buildLadder, ladderQuality, DEFAULT_GOVERNOR, LADDER_ORDER, LADDER_LABELS } from './governor';
+export type { DynamicQuality, DynamicQualityListener, DynamicQualityOptions } from './dynamicQuality';
+export { QualityGovernor, buildLadder, ladderQuality, DEFAULT_GOVERNOR, LADDER_ORDER, LADDER_LABELS, ROOM_STEPS } from './governor';
 export type { GovernorConfig, GovernorChange, LadderStep, ScaleMode } from './governor';

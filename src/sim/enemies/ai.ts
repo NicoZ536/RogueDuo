@@ -12,6 +12,7 @@ import { CC, CC_NO_ACT, CC_NO_MOVE, TEAM_PLAYER, type Actor, type AiState } from
 import { walkable } from '../core/nav';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
+import { stepReaction } from '../combat/impact';
 import type { AiArchetypeImpl, AiCtx, AttackCtx, AttackPatternImpl } from './types';
 
 export const AI_IDLE = 0;
@@ -342,6 +343,11 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
   for (let i = 0; i < e.affixes.length; i++) e.affixes[i].tick?.(w, e, dt);
   if (!e.alive) return;
 
+  // flinch / broken stagger bar (combat/impact): no thinking, no attacks, only the push plays out
+  if ((e.staggerT > 0 || e.stagger > 0 || e.flinchT > 0) && stepReaction(w, e, dt)) {
+    stepKnockback(w, e, dt);
+    return;
+  }
   if (e.noAi || !w.rules.aiEnabled || !ai.arch) {
     stepKnockback(w, e, dt);
     return;

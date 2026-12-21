@@ -58,7 +58,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       1,
       'explosion:soul',
       'Schaltet die Fähigkeit Seelenexplosion frei: eine verzögerte Detonation, die deine Seelenfragmente verbraucht.',
-      { atRank1: { grantAbilities: ['ne_seelenexplosion'] }, preview: 'ne_seelenexplosion' },
+      { level: 4, atRank1: { grantAbilities: ['ne_seelenexplosion'] }, preview: 'ne_seelenexplosion' },
     ),
     n(
       'nese_geisterecho',
@@ -109,7 +109,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       2,
       'ghost:soul',
       'Schaltet die Fähigkeit Seelenschwarm frei: suchende Seelen, die sich ihre Ziele selbst wählen und Seelenfäule hinterlassen.',
-      { requires: ['nese_seelenexplosion'], atRank1: { grantAbilities: ['ne_seelenschwarm'] }, preview: 'ne_seelenschwarm' },
+      { requires: ['nese_seelenexplosion'], level: 8, atRank1: { grantAbilities: ['ne_seelenschwarm'] }, preview: 'ne_seelenschwarm' },
     ),
     n(
       'nese_hungrige_geister',
@@ -119,7 +119,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       6,
       2,
       'fang:soul',
-      'Jeder Treffer eines deiner Geister gewährt dir 1 Seelenkraft.',
+      'Jeder Treffer eines deiner Geister gewährt dir 1 Seelenkraft (höchstens 6 pro Sekunde).',
       { requires: ['nese_geisterecho'], atRank1: { flags: ['ne_ghost_hits_grant_resource'] } },
     ),
 
@@ -233,7 +233,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
       4,
       'summon:soul',
       'Schaltet die ultimative Fähigkeit Geisterarmee frei: Du öffnest die Schwelle und ein Schwarm Geister jagt alles Lebende.',
-      { requires: ['nese_seelenschwarm'], level: 15, atRank1: { grantAbilities: ['ne_geisterarmee'] }, preview: 'ne_geisterarmee' },
+      { requires: ['nese_seelenschwarm'], level: 12, atRank1: { grantAbilities: ['ne_geisterarmee'] }, preview: 'ne_geisterarmee' },
     ),
 
     // ── Tier 5 ────────────────────────────────────────────────────────────────
@@ -329,7 +329,7 @@ export const NE_TREE_SEELEN: TalentTreeDef = {
             trig(
               'nese_seelenchor',
               'onInterval',
-              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nese_seelenchor', stat: 'power', op: 'add', perMinion: 0.03, max: 6, tag: 'spirit' } }],
+              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nese_seelenchor', name: 'Seelenchor', icon: 'music:soul', stat: 'power', op: 'add', perMinion: 0.03, max: 6, tag: 'spirit' } }],
               { interval: 1 },
             ),
           ],

@@ -14,6 +14,7 @@ import {
   NE_TREES,
   NE_ZONES,
 } from '../../../../src/data/content/classes/nekromant';
+import { EXAMPLE_BUILDS } from './nekromant.testkit';
 import { DB } from '../../../../src/data/registry';
 import { ANIM_IDS } from '../../../../src/data/types';
 import type {
@@ -203,11 +204,14 @@ describe('nekromant: class definition', () => {
 
   it('has base stats in the agreed ballpark and a real signature passive', () => {
     const hp = NEKROMANT.baseStats.maxHp ?? 0;
-    expect(hp).toBeGreaterThanOrEqual(500);
-    expect(hp).toBeLessThanOrEqual(700);
+    // docs/BALANCE.md §3.1: between Arkanistin (150) and Vernichter (220)
+    expect(hp).toBeGreaterThanOrEqual(150);
+    expect(hp).toBeLessThanOrEqual(220);
     const hpPerLevel = NEKROMANT.perLevel.maxHp ?? 0;
-    expect(hpPerLevel).toBeGreaterThanOrEqual(35);
-    expect(hpPerLevel).toBeLessThanOrEqual(50);
+    expect(hpPerLevel).toBeGreaterThanOrEqual(15);
+    expect(hpPerLevel).toBeLessThanOrEqual(22);
+    expect(NEKROMANT.baseStats.weaponDamage).toBe(12);
+    expect(NEKROMANT.perLevel.weaponDamage).toBe(1.2);
     expect(NEKROMANT.baseStats.moveSpeed ?? 0).toBe(0);
     for (const k of [...Object.keys(NEKROMANT.baseStats), ...Object.keys(NEKROMANT.perLevel)]) expect(STAT_IDS.has(k), k).toBe(true);
     expect(NEKROMANT.complexity).toBeGreaterThanOrEqual(1);
@@ -272,9 +276,9 @@ describe('nekromant: abilities and definitions', () => {
       expect(a.script, a.id).toBeDefined();
       expect(PALETTE_SCRIPTS.has(a.script ?? '') || /^ne_[a-z0-9_]+$/.test(a.script ?? ''), `${a.id} script ${a.script}`).toBe(true);
       // description placeholders resolve from params
-      const placeholders = [...a.desc.matchAll(/\{(\w+)\}/g)].map((m) => m[1] ?? '');
+      const placeholders = [...a.desc.matchAll(/\{(\w+)%?\}/g)].map((m) => m[1] ?? '');
       expect(placeholders.length, `${a.id} desc uses params`).toBeGreaterThan(0);
-      for (const p of placeholders) expect(p in a.params, `${a.id} desc placeholder {${p}}`).toBe(true);
+      for (const p of placeholders) expect(p in a.params || BUILTIN_PARAMS.has(p), `${a.id} desc placeholder {${p}}`).toBe(true);
       for (const [k, v] of Object.entries(a.params)) expect(Number.isFinite(v), `${a.id}.${k}`).toBe(true);
       // vfx / audio
       expect(a.vfx, a.id).toBeDefined();
@@ -338,6 +342,7 @@ describe('nekromant: abilities and definitions', () => {
       if (effect.op === 'projectile') used.add(effect.proj);
       if (effect.op === 'zone') used.add(effect.zone);
       if (effect.op === 'summon') used.add(effect.summon);
+      if (effect.op === 'script' && typeof effect.args?.proj === 'string') used.add(effect.args.proj);
     }
     for (const d of [...NE_PROJECTILES, ...NE_ZONES, ...NE_SUMMONS]) expect(used.has(d.id), `unused definition ${d.id}`).toBe(true);
     // abilities whose script needs a definition have one
@@ -699,36 +704,6 @@ describe('nekromant: talent trees — content', () => {
     }
   });
 });
-
-// Example builds from docs/classes/nekromant.md (section 2). Kept here so the documented allocations stay legal.
-const allOf = (treeId: string, except: string[]): Record<string, number> =>
-  Object.fromEntries((treeById.get(treeId)?.nodes ?? []).filter((n) => !except.includes(n.id)).map((n) => [n.id, n.maxRank]));
-const EXAMPLE_BUILDS: Record<string, Record<string, number>> = {
-  knochenfuerst: {
-    ...allOf('ne_skelette', ['nesk_elitegarde', 'nesk_knochensturm']),
-    nec_knochenmark: 3, nec_knochenpanzer: 1, nec_totenwache: 3, nec_knochensplitter: 1, nec_splitterpanzer: 2,
-    nec_totenpakt: 1, nec_meister_des_grabes: 1, nec_seelenhunger: 3, nec_nachhall: 1, nec_bund_knochen: 1,
-    nec_opferritual: 1, nec_blutzoll: 2, nec_wandel_gebein: 1,
-    nem_sk_verstaerkung: 3, nem_sk_schuetzen: 1, nem_sr_tiefer_zug: 1, nem_sr_seelenkette: 1,
-    nep_zaehigkeit: 5, nep_knochenhaut: 3, nep_seelenwaechter: 1, nep_totenruhe: 1, nep_dunkle_macht: 3,
-  },
-  seelenbrenner: {
-    ...allOf('ne_seelen', ['nese_seelenbrand', 'nese_rachegeister']),
-    nec_seelenhunger: 3, nec_nachhall: 1, nec_seelenfluss: 3, nec_bund_seele: 1, nec_splitterseele: 1,
-    nec_gemeinsame_ernte: 1, nec_grabeskaelte: 3, nec_fluchzunge: 1, nec_lebensentzug: 3, nec_opferritual: 1,
-    nec_blutzoll: 2, nec_wandel_seelenriss: 1, nec_seelenresonanz: 1, nec_seelenueberladung: 1,
-    nem_sr_tiefer_zug: 3, nem_sr_seelenfessel: 1, nem_sk_verstaerkung: 1, nem_sk_seelengebunden: 1,
-    nep_dunkle_macht: 5, nep_todesnaehe: 1, nep_ernteglueck: 1, nep_seelenfokus: 4,
-  },
-  seuchenprediger: {
-    ...allOf('ne_flueche', ['nef_lehre_ohnmacht', 'nef_vollstreckung']),
-    nec_grabeskaelte: 3, nec_fluchzunge: 1, nec_schwaechende_praesenz: 1, nec_lebensentzug: 3, nec_dunkle_vitalitaet: 3,
-    nec_fluchsynergie: 1, nec_seelenhunger: 3, nec_nachhall: 1, nec_seelenfluss: 1, nec_bund_fluch: 1,
-    nec_wandel_schrecken: 1, nec_seelenresonanz: 1,
-    nem_tf_langes_leiden: 3, nem_tf_seuche: 1, nem_sr_tiefer_zug: 1, nem_sr_lebensraub: 1,
-    nep_zaehigkeit: 5, nep_knochenhaut: 3, nep_seelenfokus: 5, nep_grabesstille: 1,
-  },
-};
 
 describe('nekromant: example builds from the documentation', () => {
   const nodeById = new Map(allNodes.map((n) => [n.node.id, n]));

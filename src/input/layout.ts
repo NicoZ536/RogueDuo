@@ -4,8 +4,8 @@
  *
  * Stored entries are normalised to the SAFE AREA (0..1 of its width / height, centre of the control) and always
  * describe the right-handed layout; the left-handed mode mirrors x at resolve time. A control without an entry
- * uses the default, which is defined in px from the bottom corner so the cluster keeps its ergonomic size on
- * every phone.
+ * uses the default, which is defined in px (at HUD scale 1) from the bottom corner, so the cluster stays under the
+ * thumb on every phone. Sizes and default offsets are multiplied by the global HUD scale (scale.ts).
  */
 import type { ControlSettings } from '../save/schema';
 import { CONTROL_IDS, type ControlId } from './types';
@@ -34,8 +34,10 @@ export type LayoutMap = Record<ControlId, Placement>;
 
 export const SCALE_MIN = 0.6;
 export const SCALE_MAX = 1.6;
-/** Smallest diameter a control may shrink to (touch target rule). */
-export const MIN_SIZE = 44;
+/** Smallest visible diameter of a control. */
+export const MIN_SIZE = 34;
+/** Smallest touch target: smaller controls get invisible hit slop up to this diameter (input.css). */
+export const MIN_TOUCH = 44;
 
 interface DefaultSpec {
   /** Anchor corner of the safe area: bottom-left or bottom-right. */
@@ -48,21 +50,22 @@ interface DefaultSpec {
 }
 
 /**
- * Ergonomic arc: the large attack button sits under the resting thumb; dash and the three skills lie on a
- * 114 px ring around it (33° apart, ≥ 8 px gaps), ultimate / soul act / potion on a second ring that needs a
- * deliberate reach, the contextual interact button above the cluster.
+ * Ergonomic arc: the attack button sits under the resting thumb; dash and the three skills lie on a 100 px ring
+ * around it (34° apart, 10 px gaps). Everything that needs a deliberate reach is kept at the screen edge so the
+ * middle of the picture stays free: the ultimate above the skills, potion and soul act in the bottom row. The
+ * contextual interact button takes the free spot between skills and picture, where the eyes are.
  */
 export const DEFAULT_LAYOUT: Record<ControlId, DefaultSpec> = {
-  stick: { side: 'l', dx: 112, dy: 104, size: 112 },
-  attack: { side: 'r', dx: 64, dy: 66, size: 88 },
-  dash: { side: 'r', dx: 177.7, dy: 58, size: 56 },
-  skill1: { side: 'r', dx: 163.7, dy: 121.3, size: 56 },
-  skill2: { side: 'r', dx: 117.5, dy: 166.7, size: 56 },
-  skill3: { side: 'r', dx: 54.1, dy: 179.6, size: 56 },
-  ultimate: { side: 'r', dx: 197.4, dy: 204.1, size: 60 },
-  soul: { side: 'r', dx: 246, dy: 112, size: 52 },
-  potion: { side: 'r', dx: 246, dy: 50, size: 48 },
-  interact: { side: 'r', dx: 56, dy: 250, size: 58 },
+  stick: { side: 'l', dx: 92, dy: 88, size: 100 },
+  attack: { side: 'r', dx: 56, dy: 54, size: 70 },
+  dash: { side: 'r', dx: 155.8, dy: 47, size: 48 },
+  skill1: { side: 'r', dx: 142.6, dy: 104, size: 48 },
+  skill2: { side: 'r', dx: 99.8, dy: 143.9, size: 48 },
+  skill3: { side: 'r', dx: 42.1, dy: 153, size: 48 },
+  ultimate: { side: 'r', dx: 79.8, dy: 204, size: 52 },
+  soul: { side: 'r', dx: 258, dy: 42, size: 42 },
+  potion: { side: 'r', dx: 208.5, dy: 42, size: 38 },
+  interact: { side: 'r', dx: 162, dy: 164, size: 50 },
 };
 
 export function createLayoutMap(): LayoutMap {
@@ -73,11 +76,6 @@ export function createLayoutMap(): LayoutMap {
 
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
-}
-
-/** Shrinks the default cluster a little on very small screens so it never collides with the top HUD. */
-export function fitFactor(safe: Rect): number {
-  return clamp(Math.min(safe.h / 350, safe.w / 600), 0.75, 1);
 }
 
 function groupScale(id: ControlId, c: ControlSettings): number {
@@ -97,9 +95,9 @@ export function sanitizeEntry(e: unknown): LayoutEntry | null {
 }
 
 /** Default placement of one control in px (right-handed unless `c.leftHanded`). */
-export function defaultPlacement(id: ControlId, c: ControlSettings, safe: Rect, out: Placement): Placement {
+export function defaultPlacement(id: ControlId, c: ControlSettings, safe: Rect, out: Placement, hud = 1): Placement {
   const d = DEFAULT_LAYOUT[id];
-  const k = groupScale(id, c) * fitFactor(safe);
+  const k = groupScale(id, c) * hud;
   const right = (d.side === 'r') !== c.leftHanded;
   out.size = Math.max(MIN_SIZE, d.size * k);
   out.x = right ? safe.x + safe.w - d.dx * k : safe.x + d.dx * k;
@@ -108,13 +106,13 @@ export function defaultPlacement(id: ControlId, c: ControlSettings, safe: Rect, 
 }
 
 /** Resolve one control: custom entry if present, default otherwise. The control always stays inside the safe area. */
-export function resolvePlacement(id: ControlId, c: ControlSettings, safe: Rect, out: Placement): Placement {
+export function resolvePlacement(id: ControlId, c: ControlSettings, safe: Rect, out: Placement, hud = 1): Placement {
   const entry = sanitizeEntry(c.layout ? c.layout[id] : undefined);
   if (!entry) {
-    defaultPlacement(id, c, safe, out);
+    defaultPlacement(id, c, safe, out, hud);
   } else {
     const nx = c.leftHanded ? 1 - entry.x : entry.x;
-    out.size = Math.max(MIN_SIZE, DEFAULT_LAYOUT[id].size * groupScale(id, c) * entry.scale);
+    out.size = Math.max(MIN_SIZE, DEFAULT_LAYOUT[id].size * groupScale(id, c) * hud * entry.scale);
     out.x = safe.x + nx * safe.w;
     out.y = safe.y + entry.y * safe.h;
   }
@@ -124,10 +122,10 @@ export function resolvePlacement(id: ControlId, c: ControlSettings, safe: Rect, 
   return out;
 }
 
-export function resolveLayout(c: ControlSettings, safe: Rect, out: LayoutMap): LayoutMap {
+export function resolveLayout(c: ControlSettings, safe: Rect, out: LayoutMap, hud = 1): LayoutMap {
   for (let i = 0; i < CONTROL_IDS.length; i++) {
     const id = CONTROL_IDS[i] as ControlId;
-    resolvePlacement(id, c, safe, out[id]);
+    resolvePlacement(id, c, safe, out[id], hud);
   }
   return out;
 }
@@ -141,7 +139,7 @@ export function toEntry(px: number, py: number, scale: number, safe: Rect, leftH
 }
 
 /** The entry that reproduces the default placement on the given screen (starting point in the layout editor). */
-export function defaultEntry(id: ControlId, c: ControlSettings, safe: Rect): LayoutEntry {
-  const p = defaultPlacement(id, c, safe, { x: 0, y: 0, size: 0 });
-  return toEntry(p.x, p.y, fitFactor(safe), safe, c.leftHanded);
+export function defaultEntry(id: ControlId, c: ControlSettings, safe: Rect, hud = 1): LayoutEntry {
+  const p = defaultPlacement(id, c, safe, { x: 0, y: 0, size: 0 }, hud);
+  return toEntry(p.x, p.y, 1, safe, c.leftHanded);
 }

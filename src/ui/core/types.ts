@@ -95,6 +95,8 @@ export interface UiRoot {
   closePanel(panel?: Panel): void;
   closeAllPanels(): void;
   toast(text: string, style?: ToastStyle, opts?: ToastOptions): void;
+  /** Take back a toast shown with `key` (no-op when it is gone). */
+  dismissToast(key: string): void;
   confirm(opts: ConfirmOptions): Promise<boolean>;
   modal(opts: ModalOptions): ModalHandle;
   /** Bottom-sheet tooltip; returns a close function. */

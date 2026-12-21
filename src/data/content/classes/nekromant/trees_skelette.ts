@@ -52,7 +52,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       1,
       'skeleton:shadow',
       'Schaltet die Fähigkeit Skelettmagier frei: ein Fernkämpfer aus Gebein, der Gegner mit Schattenbolzen beschießt.',
-      { atRank1: { grantAbilities: ['ne_skelettmagier'] }, preview: 'ne_skelettmagier' },
+      { level: 4, atRank1: { grantAbilities: ['ne_skelettmagier'] }, preview: 'ne_skelettmagier' },
     ),
     n(
       'nesk_angriffsbefehl',
@@ -110,7 +110,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       2,
       'explosion:shadow',
       'Schaltet die Fähigkeit Leichenexplosion frei: Du sprengst deine eigenen Skelette – sie erheben sich kurz darauf erneut.',
-      { requires: ['nesk_skelettmagier'], atRank1: { grantAbilities: ['ne_leichenexplosion'] }, preview: 'ne_leichenexplosion' },
+      { requires: ['nesk_skelettmagier'], level: 8, atRank1: { grantAbilities: ['ne_leichenexplosion'] }, preview: 'ne_leichenexplosion' },
     ),
     n(
       'nesk_magierzirkel',
@@ -209,7 +209,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       4,
       'golem:bone',
       'Schaltet die ultimative Fähigkeit Knochengolem frei: ein Koloss aus Gebein, der beim Auftauchen alles betäubt und danach die Front hält.',
-      { requires: ['nesk_leichenexplosion'], level: 15, atRank1: { grantAbilities: ['ne_knochengolem'] }, preview: 'ne_knochengolem' },
+      { requires: ['nesk_leichenexplosion'], level: 12, atRank1: { grantAbilities: ['ne_knochengolem'] }, preview: 'ne_knochengolem' },
     ),
     n(
       'nesk_knochenwache',
@@ -228,7 +228,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
               'nesk_knochenwache',
               'onInterval',
               [
-                { op: 'script', id: 'ne_guard_partner', args: { guards: 1, leash: 3, taunt: 2 } },
+                { op: 'script', id: 'ne_guard_partner', args: { guards: 1, taunt: 2 } },
                 { op: 'buff', id: 'nesk_knochenwache', name: 'Knochenwache', stats: [more('damageTaken', -0.06)], duration: 2.5, target: 'partner', icon: 'shield:bone' },
               ],
               { interval: 2, cond: { partnerWithin: 12 } },
@@ -313,7 +313,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
             trig(
               'nesk_knochensturm',
               'onMinionDeath',
-              [{ op: 'projectile', proj: 'ne_proj_knochensplitter', count: 8, coeff: 0.45, dtype: 'physical', aim: 'ring', tags: ['projectile', 'explosive', 'summon'] }],
+              [{ op: 'script', id: 'ne_bone_storm', args: { proj: 'ne_proj_knochensplitter', count: 8, coeff: 0.45 } }],
               { cond: { abilityTag: 'undead' } },
             ),
           ],
@@ -330,7 +330,7 @@ export const NE_TREE_SKELETTE: TalentTreeDef = {
       4,
       7,
       'crown:bone',
-      '+1 maximaler Diener jeder Art und +{v} % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine untoten Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen {v2} % weniger Schaden.',
+      '+1 maximaler Skelettkrieger, +1 maximaler Skelettmagier und +{v} % Dienerschaden. Ein Viertel des Schadens, den du erleidest, tragen deine untoten Diener für dich. Der Preis: Deine eigenen Grundangriffe und Fähigkeiten verursachen {v2} % weniger Schaden.',
       {
         dv: { v: [20], v2: [25] },
         level: 30,

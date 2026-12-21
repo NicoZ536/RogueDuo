@@ -10,6 +10,12 @@ export interface EncoderOptions {
   repeat?: number;
   /** Every entity is sent in full at least every `refresh` snapshots (default 20 = 1 s at 20 Hz). */
   refresh?: number;
+  /**
+   * After reset() (new room, reconnect) nothing goes to sleep for this many snapshots (default 12 = 0.6 s). The
+   * client drops datagrams until the reliable layout message of the room arrived; without this the props of a
+   * room could stay invisible until their periodic refresh.
+   */
+  warmup?: number;
   /** Max entities per snapshot (default 4096). */
   maxEntities?: number;
 }
@@ -21,6 +27,7 @@ export class SnapshotEncoder {
   private readonly maxDatagram: number;
   private readonly repeat: number;
   private readonly refresh: number;
+  private readonly warmup: number;
   private readonly maxEntities: number;
   // all entries of one snapshot, back to back
   private readonly scratch: Uint8Array;
@@ -46,6 +53,7 @@ export class SnapshotEncoder {
     this.maxDatagram = Math.max(HEADER + 40, opts.maxDatagram ?? MAX_DATAGRAM);
     this.repeat = Math.max(1, opts.repeat ?? 3);
     this.refresh = Math.max(1, opts.refresh ?? 20);
+    this.warmup = Math.max(0, opts.warmup ?? 12);
     this.maxEntities = opts.maxEntities ?? 4096;
     this.scratch = new Uint8Array(this.maxEntities * 40 + 64);
     this.sv = new DataView(this.scratch.buffer);
@@ -248,7 +256,7 @@ export class SnapshotEncoder {
           sendMaxHp = true;
         }
       }
-      if (this.same[id]! >= this.repeat && !refresh && !sendMaxHp) {
+      if (this.same[id]! >= this.repeat && counter > this.warmup && !refresh && !sendMaxHp) {
         // sleep marker instead of the body
         o = start;
         s[o++] = kind | F_SLEEP;

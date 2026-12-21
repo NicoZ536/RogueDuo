@@ -360,6 +360,8 @@ export abstract class SessionCore implements NetSession {
     this.state.link = 'connected';
     this.setPartnerConnected(true);
     this.monitor.heard(monoNow());
+    // the outage itself is over: its lost heartbeats must not depress the quality bars for the next half minute
+    this.monitor.resetLoss();
     this.log(`Verbindung wiederhergestellt${this.reliable.pending > 0 ? ` – ${this.reliable.pending} Nachricht(en) werden nachgereicht` : ''}.`);
     this.txStalled = false;
     this.reliable.resend(this.sendFrame);

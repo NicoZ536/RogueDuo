@@ -304,9 +304,9 @@ Todesverachtung unter 50 % noch einmal Schaden und Tempo gibt. Ein Treffer zu vi
   `vnw_letzte_bastion` 2, `vnw_ehernes_herz` 2, `vnw_wacht_am_gefallenen` 1, `vnw_koloss` 1,
   `vnw_meister_der_wacht` 4
 - `vernichter_class` (21): `vnc_eisenwacht` 3, `vnc_aufgestaute_wut` 1, `vnc_hallender_schrei` 3,
-  `vnc_narbengewebe` 3, `vnc_ansturm_eisenschritt` 1, `vnc_zertruemmern` 3, `vnc_schmerz_zu_zorn` 1,
+  `vnc_narbengewebe` 3, `vnc_ansturm_eisenschritt` 1, `vnc_schmerz_zu_zorn` 1, `vnc_waffenmeister` 3,
   `vnc_lodernder_zorn` 1, `vnc_waffenbrueder` 1, `vnc_unbeugsam` 2, `vnc_blutsbande` 1, `vnc_letztes_gefecht` 1
-- `vernichter_mods` (5): `vnm_schrei_furcht` 1, `vnm_zs_krater` 3, `vnm_wirbel_sog` 1
+- `vernichter_mods` (5): `vnm_dash_schaden` 1, `vnm_dash_ladung` 1, `vnm_basic_wucht` 3
 - `vernichter_passives` (12): `vnp_eisenkonstitution` 5, `vnp_dickes_fell` 5, `vnp_zweiter_atem` 1,
   `vnp_zornesader` 1
 
@@ -323,10 +323,10 @@ Zerschmetterer betäuben — der Partner darf in Ruhe Schaden machen. Wenig eige
   `vns_urteil_henker` 1, `vns_seelenecho` 1, `vns_seelenernte` 1, `vns_seelenfresser` 1,
   `vns_wucht_des_richters` 2, `vns_grosse_ernte` 2, `vns_totenwache` 1, `vns_seelenzehrer` 1,
   `vns_meister_der_seelen` 4
-- `vernichter_class` (20): `vnc_eisenwacht` 3, `vnc_aufgestaute_wut` 3, `vnc_hallender_schrei` 3,
-  `vnc_ansturm_wutsprung` 1, `vnc_zertruemmern` 3, `vnc_waffenmeister` 1, `vnc_klingensturm` 1,
-  `vnc_wut_entfesselt` 1, `vnc_schlagfolge` 1, `vnc_markerschuetternd` 1, `vnc_zermalmer` 2
-- `vernichter_mods` (8): `vnm_zs_sprung` 1, `vnm_zs_krater` 3, `vnm_wirbel_sog` 1, `vnm_melee_tempo` 3
+- `vernichter_class` (20): `vnc_eisenwacht` 3, `vnc_aufgestaute_wut` 3, `vnc_hallender_schrei` 1,
+  `vnc_ansturm_wutsprung` 1, `vnc_zertruemmern` 3, `vnc_waffenmeister` 3, `vnc_klingensturm` 1,
+  `vnc_wut_entfesselt` 1, `vnc_schlagfolge` 1, `vnc_blutzoll` 1, `vnc_zermalmer` 2
+- `vernichter_mods` (8): `vnm_zs_sprung` 1, `vnm_zs_krater` 3, `vnm_zs_blutung` 1, `vnm_melee_tempo` 3
 - `vernichter_passives` (11): `vnp_scharfe_schneide` 5, `vnp_schwere_waffen` 3, `vnp_waffenkunde` 1,
   `vnp_eisenkonstitution` 2
 

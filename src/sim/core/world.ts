@@ -19,9 +19,12 @@ import {
 } from '../api';
 import { tileAt, tileBlocksShot, type PropRadiusFn } from '../movement';
 import { Actor, AiState, Delayed, Interactable, Pickup, Projectile, PropEnt, TEAM_ENEMY, TEAM_PLAYER, Zone, type DelayedFn } from './entities';
+import { stepKnockback } from './collision';
+import { FeelState } from './feel';
 import { SpatialHash } from './spatial';
 import { S } from './stats';
 import { Nav } from './nav';
+import type { DamageWatcher } from '../combat/hitHooks';
 import type { PlayerState } from '../players/player';
 import type { Scene } from '../scenes/scene';
 import type { HazardRuntime } from '../world/hazards';
@@ -146,6 +149,8 @@ export class World {
   readonly events: SimEvent[] = [];
   readonly run: RunState = createRunState();
   readonly rules: SimRules = { downed: 'auto', aiEnabled: true, combat: true, godmode: false, loadoutChange: true };
+  /** Hits of the running tick, turned into presentation events by combat/impact.flushFeel. */
+  readonly feel = new FeelState();
   readonly counters: RunCounters = { kills: 0, elites: 0, synergies: 0, rooms: 0, gold: 0, xp: 0, soulShards: 0, materials: {}, bossKilled: null };
   /** Active expedition modifiers (defs + optional scripts). */
   modifiers: { def: ExpeditionModifierDef; script: ModifierScript | null }[] = [];
@@ -223,6 +228,7 @@ export class World {
 
   // ── events ────────────────────────────────────────────────────────────────
   emit(ev: SimEvent): void {
+    if (ev.t === 'shake') this.feel.shakeTick = this.tick;
     this.events.push(ev);
   }
   /** True when cosmetic high-volume events should be skipped (nobody drains the queue). */
@@ -397,6 +403,7 @@ export class World {
         continue;
       }
       if (a.kind === EntKind.Player) continue;
+      if (a.kx !== 0 || a.ky !== 0) stepKnockback(this, a, dt); // the corpse is thrown in hit direction
       a.removeT -= dt;
       if (a.removeT <= 0) this.releaseActorAt(i);
     }
@@ -450,6 +457,8 @@ export class World {
     this.props.push(p);
     return p;
   }
+  /** Scripts that currently watch damage instances (combat/hitHooks.DamageWatcher). Emptied on room changes. */
+  readonly damageWatchers: DamageWatcher[] = [];
   schedule(delay: number, fn: DelayedFn): Delayed {
     const d = this.delayedPool.pop() ?? new Delayed();
     d.reset();
@@ -506,6 +515,7 @@ export class World {
       this.delayedPool.push(d);
     }
     this.delayed.length = 0;
+    this.damageWatchers.length = 0;
     this.hazards.length = 0;
     this.deadProps.clear();
     this.enemiesAlive = 0;

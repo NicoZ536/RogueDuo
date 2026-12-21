@@ -50,6 +50,7 @@ export function spawnInteractable(w: World, defId: string, x: number, y: number,
   it.y = y;
   it.onUse = onUse;
   it.tag = tag;
+  it.facing = Math.PI / 2; // front towards the camera (south); scenes may turn it
   return it;
 }
 

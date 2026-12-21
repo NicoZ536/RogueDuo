@@ -108,8 +108,9 @@ describe('cast state machine', () => {
   it('buffers a request made during another cast and fires it afterwards', () => {
     const sim = vern();
     const pl = sim.world.players[0]!;
-    sim.command(0, { c: 'cast', slot: Slot.Skill1 }); // windup 0.45 + recover 0.35
-    stepSec(sim, 0.6);
+    const ab = pl.slots[Slot.Skill1].ab!;
+    sim.command(0, { c: 'cast', slot: Slot.Skill1 });
+    stepSec(sim, ab.windup + ab.recover * 0.4);
     drain(sim);
     sim.command(0, { c: 'cast', slot: Slot.Skill3 }); // during recover → buffered
     expect(pl.cast.ab?.id).toBe('vn_zerschmetterer');

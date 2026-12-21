@@ -18,6 +18,7 @@ import { refreshQuests, setActiveClass } from '../meta';
 import { createUi, getLobbySession, hasPanel, setClassSelector, type UiRoot } from '../ui';
 import { installGameUi, type GameUi } from '../ui/game';
 import { initPwa } from '../pwa';
+import { createDynamicQuality, createPerfMonitor, presetFromReport, runBenchmark, type DynamicQuality, type PerfMonitor } from '../perf';
 import type { AppContext, GameClient, ProfileStore, ScreenId } from './api';
 import { GameLoop } from './loop';
 import { HostGame } from './session/hostGame';
@@ -25,7 +26,6 @@ import { ClientGame } from './session/clientGame';
 
 // Optional packages: bundled when present (panels register themselves on import).
 const panelModules = import.meta.glob('../ui/panels/*/index.ts', { eager: true }) as Record<string, Record<string, unknown>>;
-const perfModules = import.meta.glob('../perf/index.ts') as Record<string, () => Promise<Record<string, unknown>>>;
 
 type SessionGame = (HostGame | ClientGame) & GameClient;
 
@@ -56,8 +56,9 @@ class App {
   private netConfig!: NetConfig;
   private lastFrame: FrameView | null = null;
   private sessionUnsubs: (() => void)[] = [];
-  private perfOverlay: { setOverlay(mode: 'off' | 'fps' | 'detail'): void; sample(dt: number): void } | null = null;
-  private lastSettingsJson = '';
+  private readonly monitor: PerfMonitor;
+  private readonly quality: DynamicQuality;
+  private lastGraphicsJson = '';
   /** Seconds until the hub is checked for a portal object (-1 = no check pending). */
   private portalCheck = -1;
 
@@ -67,7 +68,10 @@ class App {
     readonly audio: ReturnType<typeof createAudioBus>,
     readonly net: NetFactoryEx,
     readonly canvasPark: HTMLElement,
-  ) {}
+  ) {
+    this.monitor = createPerfMonitor(renderer);
+    this.quality = createDynamicQuality(renderer, this.monitor, { targetFps: 0, preset: qualityFor(profile.profile.settings) });
+  }
 
   // ── session lifecycle ──────────────────────────────────────────────────────
 
@@ -117,11 +121,14 @@ class App {
       if (typeof watch === 'function') this.sessionUnsubs.push((watch as (g: GameClient, u: UiRoot) => () => void)(game, ui));
     }
     renderer.setActive(true);
+    this.monitor.reset();
     this.loop.notifySession(game);
     ui.show('game', { reconnectWindow: this.netConfig.reconnectWindowMs / 1000 });
   }
 
   private onLayout(layout: RoomLayout): void {
+    // steps that would rebuild the environment are only applied here, right before the new room is built
+    this.quality.roomChanged();
     void this.renderer.setLayout(layout).catch((err) => console.error('[app] setLayout failed', err));
     this.portalCheck = layout.scene === 'hub' ? 1.5 : -1;
   }
@@ -213,57 +220,43 @@ class App {
   }
 
   onIdle(dt: number): void {
-    this.perfOverlay?.sample(dt);
+    // menus do not render the scene: only frames of a running session may steer the quality
+    if (!this.game) return;
+    this.monitor.sample(dt);
+    this.quality.update(dt);
   }
 
   // ── settings ───────────────────────────────────────────────────────────────
 
   applySettings(force = false): void {
     const s = this.profile.profile.settings;
-    const json = JSON.stringify(s.graphics) + JSON.stringify(s.audio);
-    if (!force && json === this.lastSettingsJson) return;
-    this.lastSettingsJson = json;
     const g = s.graphics;
     const { renderer } = this;
-    renderer.setQuality(qualityFor(s));
-    renderer.setDynamicResolution(g.dynamicResolution, g.fpsCap > 0 ? g.fpsCap : 60);
+    this.audio.setVolumes(s.audio);
+    const json = JSON.stringify(g);
+    if (!force && json === this.lastGraphicsJson) return;
+    this.lastGraphicsJson = json;
+    // all quality changes go through the controller, otherwise it and the settings would overwrite each other
+    this.quality.setPreset(qualityFor(s), g.dynamicResolution ? 'always' : 'never');
+    this.quality.setTargetFps(g.fpsCap);
+    this.quality.setEnabled(g.dynamicResolution || g.preset === 'auto');
+    this.monitor.setTargetFps(g.fpsCap > 0 ? g.fpsCap : 60);
     renderer.setOptions({ damageNumbers: g.damageNumbers, screenShake: g.screenShake, reducedEffects: g.reducedEffects, showHealthBars: true });
     renderer.camera.setZoom(g.cameraZoom);
     this.loop.setFpsCap(g.fpsCap);
-    this.audio.setVolumes(s.audio);
-    const mode = g.showPerfOverlay ? 'detail' : g.showFps ? 'fps' : 'off';
-    if (mode !== 'off' && !this.perfOverlay) void this.loadPerfOverlay(mode);
-    else this.perfOverlay?.setOverlay(mode);
-  }
-
-  private async loadPerfOverlay(mode: 'fps' | 'detail'): Promise<void> {
-    const load = perfModules['../perf/index.ts'];
-    if (!load) return;
-    try {
-      const perf = await load();
-      const create = perf['createPerfMonitor'] as ((r: GameRenderer) => { setOverlay(m: 'off' | 'fps' | 'detail'): void; sample(dt: number): void }) | undefined;
-      if (!create || this.perfOverlay) return;
-      this.perfOverlay = create(this.renderer);
-      this.perfOverlay.setOverlay(mode);
-    } catch (err) {
-      console.warn('[app] perf overlay unavailable', err);
-    }
+    this.monitor.setOverlay(g.showPerfOverlay ? 'detail' : g.showFps ? 'fps' : 'off');
   }
 
   async runBenchmark(): Promise<{ score: number; preset: string }> {
-    const load = perfModules['../perf/index.ts'];
-    if (!load) throw new Error('Der Leistungstest ist in diesem Build nicht enthalten.');
-    const perf = await load();
-    const run = perf['runBenchmark'] as
-      | ((r: GameRenderer, o: { onProgress(fraction: number, label: string): void }) => Promise<{ score: number; preset?: string; recommendedPreset?: string; valid?: boolean }>)
-      | undefined;
-    if (!run) throw new Error('Der Leistungstest ist in diesem Build nicht enthalten.');
     if (this.game) throw new Error('Der Leistungstest kann nur außerhalb einer Sitzung gestartet werden.');
     this.loop.stop();
+    this.quality.setEnabled(false);
     try {
-      const report = await run(this.renderer, { onProgress: () => undefined });
-      const preset = (report.recommendedPreset ?? report.preset ?? 'medium') as 'low' | 'medium' | 'high' | 'ultra';
-      if (report.valid === false) throw new Error('Der Leistungstest wurde unterbrochen (App im Hintergrund?). Bitte erneut starten.');
+      const report = await runBenchmark(this.renderer, {
+        onProgress: (fraction, label) => this.ui.toast(`Leistungstest: ${label} (${Math.round(fraction * 100)} %)`, 'info', { key: 'benchmark' }),
+      });
+      const preset = presetFromReport(report);
+      if (!preset) throw new Error('Der Leistungstest wurde unterbrochen (App im Hintergrund?). Bitte erneut starten.');
       this.profile.updateSettings((s) => {
         s.graphics.autoPreset = preset;
         s.graphics.benchmarkScore = report.score;

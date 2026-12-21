@@ -7,7 +7,11 @@ import type { GameSimImpl } from '../../../../../src/sim';
 import type { Actor } from '../../../../../src/sim/core/entities';
 import { S } from '../../../../../src/sim/core/stats';
 import type { World } from '../../../../../src/sim/core/world';
+import { spawnZone } from '../../../../../src/sim/abilities/zones';
+import { dealDamage } from '../../../../../src/sim/combat/damage';
+import { HF } from '../../../../../src/sim/combat/flags';
 import { refreshStats } from '../../../../../src/sim/combat/status';
+import { playerDowned } from '../../../../../src/sim/coop/revive';
 import type { PlayerState } from '../../../../../src/sim/players/player';
 import { exampleBuilds } from '../../../data/classes/arkanistin.testkit';
 
@@ -162,22 +166,33 @@ function gear(level: number): ItemInstance {
     ilvl: level,
     implicit: [],
     affixes: [
-      { id: 't', stat: 'power', op: 'add', value: 0.3 * f, tier: 1 },
-      { id: 't', stat: 'critChance', op: 'add', value: 0.08 * f, tier: 1 },
-      { id: 't', stat: 'critDamage', op: 'add', value: 0.3 * f, tier: 1 },
-      { id: 't', stat: 'maxHp', op: 'inc', value: 0.6 * f, tier: 1 },
-      { id: 't', stat: 'armor', op: 'add', value: 120 * f, tier: 1 },
-      { id: 't', stat: 'resAll', op: 'add', value: 0.2 * f, tier: 1 },
+      { id: 't', stat: 'power', op: 'add', value: 0.3 * f },
+      { id: 't', stat: 'critChance', op: 'add', value: 0.08 * f },
+      { id: 't', stat: 'critDamage', op: 'add', value: 0.3 * f },
+      { id: 't', stat: 'maxHp', op: 'inc', value: 0.6 * f },
+      { id: 't', stat: 'armor', op: 'add', value: 120 * f },
+      { id: 't', stat: 'resAll', op: 'add', value: 0.2 * f },
     ] as ItemInstance['affixes'],
     upgrade: 0,
   };
 }
+const STARTER = DB.classes.get('arkanistin').starterSkills as readonly string[];
+const ABILITY_NODES: [string, string][] = DB.talentTrees
+  .all()
+  .filter((t) => t.classId === 'arkanistin')
+  .flatMap((t) => t.nodes.flatMap((n) => (n.atRank1?.grantAbilities ?? []).map((id): [string, string] => [n.id, id])));
 export const weaponDamageAt = (level: number): number => 8 + 2.75 * (level - 1);
 
 export function buildLoadout(b: ArBuild, level: number, withTalents = true, withGear = true): PlayerLoadout {
   const items = [weaponItem(b.weapon, weaponDamageAt(level))];
   if (withGear) items.push(gear(level));
-  return loadout('arkanistin', { level, talents: withTalents ? ranksAtLevel(b, level) : {}, skills: b.skills, ultimate: b.ult, items });
+  const owned = ranksAtLevel(b, level);
+  const granted = new Set(ABILITY_NODES.filter(([node]) => owned[node]).map(([, id]) => id));
+  // like the game: only granted abilities can be equipped, open slots keep an unused starter skill
+  const skills = [...b.skills] as [string, string, string];
+  const spare = STARTER.filter((s) => !b.skills.includes(s));
+  for (let i = 0; i < 3; i++) if (!STARTER.includes(skills[i]!) && !granted.has(skills[i]!)) skills[i] = spare.shift()!;
+  return loadout('arkanistin', { level, talents: withTalents ? owned : {}, skills, ultimate: granted.has(b.ult) ? b.ult : null, items });
 }
 
 // ── bot ────────────────────────────────────────────────────────────────────────
@@ -260,7 +275,7 @@ export function fight(sim: GameSimImpl, o: FightOpts): FightStats {
     setInput(sim, 0, mx, my, btn);
     let dry = false;
     if (p.cast.state === 0 || p.cast.state === 3) {
-      if (!o.noUlt && p.ultCharge >= 100 && nd < 9) sim.command(0, { c: 'cast', slot: Slot.Ultimate });
+      if (!o.noUlt && p.slots[Slot.Ultimate].ab && p.ultCharge >= 100 && nd < 9) sim.command(0, { c: 'cast', slot: Slot.Ultimate });
       else {
         for (let k = 0; k < 3; k++) {
           const slot = 1 + ((next + k) % 3);
@@ -310,4 +325,22 @@ export function arena(players: PlayerLoadout[], seed = 77): GameSimImpl {
   if (players[1]) place(sim, 1, 8, 11, 0);
   drain(sim);
   return sim;
+}
+
+// ── event helpers ──────────────────────────────────────────────────────────────
+/** A direct enemy hit on player 0 worth `amount` before mitigation. */
+export function enemyHit(l: Lab, amount: number, src: Actor | null = null, unavoidable = false): number {
+  return dealDamage(l.w, src, l.a, amount, 0, HF.NoCrit | (unavoidable ? HF.Unavoidable : 0), null, null);
+}
+/** Solo Elementarreaktion: own fire field + own ice field → Dampfexplosion at (x, y). */
+export function steam(l: Lab, x: number, y: number): void {
+  l.w.coop.synReady.length = 0;
+  spawnZone(l.w, DB.zones.get('fire_field'), l.a, x, y);
+  spawnZone(l.w, DB.zones.get('ice_field'), l.a, x, y);
+}
+/** Player 1 goes down under co-op rules. */
+export function downPartner(l: Lab): void {
+  l.w.rules.downed = 'coop';
+  l.w.reviveTokens = 2;
+  playerDowned(l.w, l.w.players[1]!);
 }

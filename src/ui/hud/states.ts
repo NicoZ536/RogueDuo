@@ -69,7 +69,7 @@ export class Prompt {
   private setIcon(id: string): void {
     if (id === this.iconKey) return;
     this.iconKey = id;
-    this.iconHost.replaceChildren(icon(id, 20));
+    this.iconHost.replaceChildren(icon(id, 14));
     domStats.writes++;
   }
 
@@ -126,7 +126,7 @@ export class DownedOverlay {
     this.el = h(
       'div.rdh-downed',
       { hidden: true, role: 'alert' },
-      h('div.rdh-downed__ring', icon('heart_broken:blood', 30), this.timeEl),
+      h('div.rdh-downed__ring', icon('heart_broken:blood', 22), this.timeEl),
       h('h2.rdh-downed__title', 'Kampfunfähig'),
       this.textEl,
       this.reviveEl,

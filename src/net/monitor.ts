@@ -46,6 +46,11 @@ export class LinkMonitor {
     this.arrivalMean = 0;
     this.lastArrival = 0;
     this.arrivals = 0;
+    this.resetLoss();
+  }
+
+  /** Start the loss estimate over (the link was interrupted and is back, possibly as a new connection). */
+  resetLoss(): void {
     this.slots.fill(0);
     this.highest = -1;
     this.seen = 0;
@@ -61,8 +66,11 @@ export class LinkMonitor {
     if (this.rttSamples === 0) {
       this.rtt = sample;
     } else {
-      this.rttJitter += (Math.abs(sample - this.lastRtt) / 2 - this.rttJitter) / 8;
-      this.rtt += (sample - this.rtt) / 8;
+      // Plain average over the first samples, then exponential smoothing: the very first round trip happens while
+      // the connection is still settling and would otherwise dominate the display for many seconds.
+      const weight = 1 / Math.min(8, this.rttSamples + 1);
+      this.rttJitter += (Math.abs(sample - this.lastRtt) / 2 - this.rttJitter) * weight;
+      this.rtt += (sample - this.rtt) * weight;
     }
     this.lastRtt = sample;
     this.rttSamples++;

@@ -33,6 +33,8 @@ export const HF = {
    * so ticks count as direct hits of the creating ability (onHit / onSkillHit, resource per hit, ultimate charge).
    */
   TickHit: 262144,
+  /** The amount already contains the source's bonuses (stored / echoed damage): skip power, dmg_* and co. */
+  NoScale: 524288,
 } as const;
 
 export function hitFlagsOf(tags: readonly string[], slot?: AbilitySlotKind): number {

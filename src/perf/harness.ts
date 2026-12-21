@@ -8,6 +8,7 @@
  *   actors   characters in the idle scene (default 30)   burst    extra effect events per second (default 0)
  *   dq       1 = dynamic quality on                       target   target fps for dq (default 0 = display rate)
  *   scale    ladder (default) | always | never            auto     1 = start the benchmark right away
+ *   rooms    change (default) | live: when dq may touch environment detail / fog
  *   quick    stage time scale for automated runs (e.g. 0.3)
  *   content  real (default; falls back to fixtures when the content modules fail to load) | fixtures
  *   anchor   top-left (default) | top-right | bottom-left | bottom-right
@@ -35,6 +36,8 @@ interface PerfHarnessApi {
   errors: string[];
   frames: number;
   contentSource: string;
+  /** Why the real content modules could not be loaded ('' = they were). */
+  contentError: string;
   renderer: GameRenderer | null;
   monitor: PerfMonitor | null;
   dq: DynamicQuality | null;
@@ -68,6 +71,7 @@ const api: PerfHarnessApi = {
   errors,
   frames: 0,
   contentSource: '',
+  contentError: '',
   renderer: null,
   monitor: null,
   dq: null,
@@ -85,6 +89,7 @@ async function loadContent(): Promise<string> {
       await import('../data/index');
       return 'real';
     } catch (err) {
+      api.contentError = String(err instanceof Error ? err.stack ?? err.message : err);
       console.warn('[perf-harness] content modules failed to load, using fixtures', err);
     }
   }
@@ -123,7 +128,7 @@ async function start(): Promise<void> {
   const targetFps = Number(params.get('target')) || 0;
   let dq: DynamicQuality | null = null;
   const setDq = (on: boolean): void => {
-    if (on && !dq) dq = createDynamicQuality(renderer, monitor, { targetFps, preset: base, scale: scaleParam });
+    if (on && !dq) dq = createDynamicQuality(renderer, monitor, { targetFps, preset: base, scale: scaleParam, roomSteps: params.get('rooms') === 'live' ? 'live' : 'onRoomChange' });
     else if (!on && dq) {
       dq.dispose();
       dq = null;

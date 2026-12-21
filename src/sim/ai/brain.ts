@@ -1,8 +1,8 @@
 /**
  * Shared per-enemy brain state and the building blocks every library archetype uses:
- *   - Brain: threat table, aggro / leash state, stagger (poise), stuck detection, plan timers
+ *   - Brain: threat table, aggro / leash state, stagger, stuck detection, plan timers
  *   - aiBegin(): per-think prelude (cooldown pace, stagger, aggro, leash, stuck detection)
- *   - aiDamaged(): threat bookkeeping and stagger on heavy hits where ccResist allows
+ *   - aiDamaged(): threat bookkeeping and poise (stagger on heavy damage where ccResist allows)
  *   - threatPick(): target selection (proximity, taunt, damage dealt, assassin preferences, stealth / confusion)
  *
  * Common EnemyDef.ai.params understood by all library archetypes:
@@ -12,7 +12,7 @@
  *                   (RunState.phase 'combat' / boss fights); waves never wait at the far end of a large room.
  *                   < 0 = never. Ignored with a leash and for `aggroNgPlus` creatures in New Game Plus
  *   leash (0)       > 0: never strays further than this from its spawn point
- *   poise (0.2)     fraction of max hp that must be dealt within 1.5 s to stagger; 0 disables staggering
+ *   poise (0.2)     normal enemies: fraction of max hp that must be dealt within 1.5 s to stagger; 0 = never
  *   alert (8)       radius in which allies are woken up when this enemy aggroes
  * Common EnemyAttackDef.params read by the engine side (see select.ts): initialCd | firstDelay, priority, needsLos,
  * hpBelow, hpAbove, targetHpBelow, minAllies.
@@ -201,10 +201,11 @@ function alertAllies(w: World, e: Actor, targetId: number, radius: number): void
   }
 }
 
-const SQUEEZE_RADIUS = 0.5;
+/** Fits through every one-cell gap; bodies above it may need the squeeze. */
+const SQUEEZE_RADIUS = 0.42;
 /**
  * Large bodies can end up in a pocket between trunks that a normal-sized creature walks out of. One that got
- * nowhere for 3 s although it has a far target squeezes through: its collision radius shrinks until it
+ * nowhere for 1.5 s although it has a far target squeezes through: its collision radius shrinks until it
  * stands free again.
  */
 function unwedge(c: AiCtx, b: Brain): void {
@@ -219,10 +220,10 @@ function unwedge(c: AiCtx, b: Brain): void {
     b.anchorY = e.y;
     return;
   }
-  if (time - b.anchorT < 3) return;
+  if (time - b.anchorT < 1.5) return;
   const dx = e.x - b.anchorX;
   const dy = e.y - b.anchorY;
-  const wedged = dx * dx + dy * dy < 1 && b.attacks === b.anchorAtk && c.target !== null && c.dist > e.radius + 3 && (e.cc & CC.Root) === 0 && e.baseSpeed > 0;
+  const wedged = dx * dx + dy * dy < 0.36 && b.attacks === b.anchorAtk && c.target !== null && c.dist > e.radius + 3 && (e.cc & CC.Root) === 0 && e.baseSpeed > 0;
   b.anchorT = time;
   b.anchorX = e.x;
   b.anchorY = e.y;
@@ -255,8 +256,9 @@ export function aiBegin(c: AiCtx): Brain | null {
   if (time - b.sampleT >= 0.5) {
     const dx = e.x - b.sampleX;
     const dy = e.y - b.sampleY;
-    if (b.wantMove && dx * dx + dy * dy < 0.04 && (e.cc & CC.Root) === 0 && e.baseSpeed > 0) {
-      b.sideUntil = time + 0.6;
+    // after a side-step the enemy gets a second to follow its path again before the next one
+    if (b.wantMove && time >= b.sideUntil + 1 && dx * dx + dy * dy < 0.04 && (e.cc & CC.Root) === 0 && e.baseSpeed > 0) {
+      b.sideUntil = time + 0.45;
       b.side = -b.side;
     }
     b.sampleX = e.x;
@@ -264,7 +266,7 @@ export function aiBegin(c: AiCtx): Brain | null {
     b.sampleT = time;
     b.wantMove = false;
   }
-  if (e.radius > SQUEEZE_RADIUS || b.fullRadius > 0) unwedge(c, b);
+  if (e.radius > 0.46 || b.fullRadius > 0) unwedge(c, b);
   const t = c.target;
   if (!t) {
     // nothing to fight: drift back to the spawn point
@@ -304,8 +306,9 @@ export function aiBegin(c: AiCtx): Brain | null {
 }
 
 /**
- * Shared onDamaged handler: threat from damage, instant aggro on the attacker and stagger on heavy hits.
- * Staggering needs ccResist < 0.5 (so bosses and wardens shrug it off) and is disabled by `poise: 0`.
+ * Shared onDamaged handler: threat from damage, instant aggro on the attacker and poise: heavy damage within a
+ * short window (from everybody together, DoTs included) staggers a normal enemy with ccResist < 0.5 and breaks its
+ * windup. Per-hit knockback, flinches and the stagger bar of elites, wardens and bosses live in combat/impact.ts.
  */
 export function aiDamaged(c: AiCtx, src: Actor | null, amount: number): void {
   const b = brainOf(c.ai);
@@ -323,7 +326,7 @@ export function aiDamaged(c: AiCtx, src: Actor | null, amount: number): void {
       }
     } else if (ai.retargetT > 0.15) ai.retargetT = 0.15;
   }
-  if (e.boss || !e.alive) return;
+  if (e.elite || e.boss || e.miniboss || !e.alive || e.hp <= 0) return;
   const poise = c.p('poise', 0.2);
   if (poise <= 0 || (e.cc & CC.Unstoppable) !== 0) return;
   const res = e.stats[S.ccResist];
@@ -337,10 +340,12 @@ export function aiDamaged(c: AiCtx, src: Actor | null, amount: number): void {
   b.staggerUntil = time + STAGGER_TIME * (1 - res);
   b.staggerReadyAt = time + STAGGER_ICD;
   // interrupt a windup (never the hit moment itself and never a committed active phase)
-  if (ai.state === AI_WINDUP && ai.atkT > 0.05) {
+  if (ai.state === AI_WINDUP && ai.atkT > 0.05 && time >= e.interruptReadyAt) {
     const atk = c.def.attacks[ai.atkIdx];
     if (!atk || !atk.params.unstoppable) {
       aiCancelAttack(w, e);
+      // shares its recovery time with the flinch interrupts, so nobody is interrupted twice in a row
+      e.interruptReadyAt = time + STAGGER_ICD;
       e.anim = ANIM_HIT;
       e.animSeq = (e.animSeq + 1) & 0xffff;
       e.animDur = 0.3;

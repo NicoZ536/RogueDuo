@@ -65,6 +65,50 @@ export const NE_PROJECTILES: ProjectileDef[] = [
     tags: ['physical', 'summon'],
   },
   {
+    // Archers of the Elitegarde ('sk_archers' + 'sk_elite'): the arrow pierces one enemy.
+    id: 'ne_proj_grabpfeil',
+    speed: 22,
+    radius: 0.28,
+    lifetime: 0.6,
+    pierce: 1,
+    visual: 'spear_physical',
+    tags: ['physical', 'summon'],
+  },
+  {
+    // Attack of summon_skelettmagier with 'sm_curse_bolts' (Magierzirkel rank 2).
+    id: 'ne_proj_fluchbolzen',
+    speed: 14,
+    radius: 0.35,
+    lifetime: 1.0,
+    pierce: 0,
+    visual: 'skull_shadow',
+    tags: ['shadow', 'summon', 'curse'],
+  },
+  {
+    // The stolen soul of Seelenraub flying back to the caster (deals no damage, carries the loot).
+    id: 'ne_proj_seelenkugel',
+    speed: 18,
+    radius: 0.2,
+    lifetime: 3,
+    pierce: -1,
+    returns: true,
+    hitsWalls: false,
+    visual: 'orb_soul',
+    tags: ['soul'],
+  },
+  {
+    // Seelenraub variant 'sr_lifedrain'.
+    id: 'ne_proj_blutkugel',
+    speed: 18,
+    radius: 0.2,
+    lifetime: 3,
+    pierce: -1,
+    returns: true,
+    hitsWalls: false,
+    visual: 'orb_blood',
+    tags: ['blood'],
+  },
+  {
     // Bone shards flung in a ring by the talent 'nesk_knochensturm'.
     id: 'ne_proj_knochensplitter',
     speed: 16,
@@ -82,18 +126,14 @@ export const NE_PROJECTILES: ProjectileDef[] = [
 
 export const NE_ZONES: ZoneDef[] = [
   {
-    // Siechtum: rotting ground. Radius / duration / tick damage are overridden by the ability params.
+    // Siechtum: rotting ground. The ticks run in the ability script (src/sim/scripts/nekromant/curses.ts): they are
+    // damage over time and an enemy standing in several fields of one Nekromant is only hit by the oldest one.
     id: 'ne_zone_siechtum',
     name: 'Siechtum',
     shape: 'circle',
     radius: 4,
     duration: 8,
     tickInterval: 0.5,
-    enemyTick: [
-      { op: 'damage', coeff: 0.22, dtype: 'shadow', target: 'target', tags: ['dot', 'curse', 'aoe'], canCrit: false },
-      { op: 'status', status: 'soulrot', stacks: 1, duration: 3, target: 'target' },
-      { op: 'status', status: 'slow', duration: 1, target: 'target' },
-    ],
     tags: ['curse_field', 'shadow'],
     visual: 'cloud_shadow',
   },
@@ -121,12 +161,8 @@ export const NE_ZONES: ZoneDef[] = [
     visual: 'trap_shadow',
     trap: {
       armTime: 0.6,
-      // Fallback effect list; the ability script replaces the plain curse by a full Todesfluch instance.
-      trigger: [
-        { op: 'status', status: 'curse', duration: 8, target: 'aoeTarget', radius: 3 },
-        { op: 'status', status: 'root', duration: 1.2, target: 'aoeTarget', radius: 3 },
-        { op: 'vfx', fx: 'burst_shadow', at: 'target' },
-      ],
+      // The ability script replaces this list (Zone.onTrigger): a full Todesfluch instance and the root.
+      trigger: [{ op: 'vfx', fx: 'burst_shadow', at: 'target' }],
     },
   },
 ];
@@ -222,12 +258,17 @@ export const NE_SUMMONS: SummonDef[] = [
  * projectiles / zones / summons with this table instead of hard-coding ids in scripts.
  */
 export const NE_ABILITY_DEFS: Record<string, { proj?: string; zone?: string; summon?: string; variants?: Record<string, { proj?: string; zone?: string; summon?: string }> }> = {
-  ne_basic_seelenstab: { proj: 'ne_proj_seelenbolzen', variants: { nth: { proj: 'ne_proj_seelenlicht' } } },
+  ne_basic_seelenstab: { proj: 'ne_proj_seelenbolzen', variants: { finisher: { proj: 'ne_proj_seelenlicht' } } },
   ne_skelettbeschwoerung: {
     summon: 'summon_skelettkrieger',
-    variants: { sk_archers: { proj: 'ne_proj_knochenpfeil' }, sk_kamikaze: { summon: 'summon_knochenlaeufer' } },
+    variants: {
+      sk_archers: { proj: 'ne_proj_knochenpfeil' },
+      sk_elite: { proj: 'ne_proj_grabpfeil' },
+      sk_kamikaze: { summon: 'summon_knochenlaeufer' },
+    },
   },
-  ne_skelettmagier: { summon: 'summon_skelettmagier' },
+  ne_seelenraub: { proj: 'ne_proj_seelenkugel', variants: { sr_lifedrain: { proj: 'ne_proj_blutkugel' } } },
+  ne_skelettmagier: { summon: 'summon_skelettmagier', variants: { sm_curse_bolts: { proj: 'ne_proj_fluchbolzen' } } },
   ne_knochengolem: { summon: 'summon_knochengolem' },
   ne_seelenschwarm: { proj: 'ne_proj_seelenschwarm' },
   ne_geisterarmee: { summon: 'summon_geist' },
@@ -235,3 +276,19 @@ export const NE_ABILITY_DEFS: Record<string, { proj?: string; zone?: string; sum
   ne_grabesgriff: { zone: 'ne_zone_grabesgriff' },
   ne_todesfluch: { variants: { tf_sigil: { zone: 'ne_zone_fluchsiegel' } } },
 };
+
+/** Fixed numbers of the class mechanics that no talent changes (read by src/sim/scripts/nekromant). */
+export const NE_TUNING = {
+  /** Seelenernte: enemies dying within this distance (m) of the Nekromant count as harvested. */
+  harvestRadius: 8,
+  /** Herr der Legion: share of the damage taken that the undead minions carry. */
+  legionShare: 0.25,
+  /** Ätherhaut: share of the damage taken that Seelenkraft carries, 1 point per 1 % max hp. */
+  soulShieldShare: 0.2,
+  /** Hungrige Geister: Seelenkraft per spirit hit and the limit per second. */
+  ghostHitResource: 1,
+  ghostHitCapPerSec: 6,
+  /** Golemherz rank 3: taunt duration, damage reduction and its duration. */
+  golemTaunt: 3,
+  golemGuard: 0.3,
+} as const;

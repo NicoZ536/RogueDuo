@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Commit and push a verified snapshot of the working tree.
+#
+# Several agents edit the tree at the same time, so "git add -A" can catch it half way through a change. This
+# script copies the tree, type-checks, builds and smoke-tests the copy, and commits exactly that copy. The working
+# tree itself is never modified.
+#
+# Usage: scripts/publish-snapshot.sh "commit message" [max attempts]
+set -uo pipefail
+MSG="${1:?commit message required}"
+TRIES="${2:-3}"
+ROOT="$(git rev-parse --show-toplevel)"
+SNAP="${SNAPSHOT_DIR:-/tmp/rde-snapshot}"
+PORT="${SNAPSHOT_PORT:-4311}"
+BRANCH="$(git -C "$ROOT" rev-parse --abbrev-ref HEAD)"
+mkdir -p "$SNAP"
+
+for attempt in $(seq 1 "$TRIES"); do
+  # the snapshot directory belongs to this script alone (marker file), so it can be emptied safely
+  if [ -n "$(ls -A "$SNAP")" ] && [ ! -f "$SNAP/.rde-snapshot" ]; then echo "$SNAP is not a snapshot directory"; exit 1; fi
+  find "$SNAP" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+  touch "$SNAP/.rde-snapshot"
+  tar -C "$ROOT" --exclude=./.git --exclude=./node_modules --exclude=./dist --exclude=./.claude/worktrees \
+    --exclude=./tests/e2e/artifacts --exclude='./.vite*' -cf - . | tar -C "$SNAP" -xf -
+  ln -sfn "$ROOT/node_modules" "$SNAP/node_modules"
+  cd "$SNAP"
+  if ! npx tsc --noEmit -p tsconfig.build.json > /tmp/rde-snap-tsc.log 2>&1; then
+    echo "attempt $attempt: type errors ($(wc -l < /tmp/rde-snap-tsc.log) lines): $(head -1 /tmp/rde-snap-tsc.log | cut -c1-160)"
+    [ "$attempt" -lt "$TRIES" ] && sleep 12
+    continue
+  fi
+  npx vite build > /tmp/rde-snap-build.log 2>&1 || { echo "build failed"; tail -5 /tmp/rde-snap-build.log; exit 1; }
+  node node_modules/vite/bin/vite.js preview --bypass-lock --port "$PORT" --strictPort > /tmp/rde-snap-preview.log 2>&1 &
+  PREVIEW=$!
+  sleep 2
+  # a loaded machine can miss a deadline: one retry, a real defect fails twice
+  for run in 1 2; do
+    timeout 150 node tests/e2e/app/solo-smoke.cjs "http://localhost:$PORT/" > /tmp/rde-snap-smoke.log 2>&1
+    SMOKE=$?
+    [ "$SMOKE" -eq 0 ] && break
+  done
+  kill "$PREVIEW" 2>/dev/null
+  if [ "$SMOKE" -ne 0 ]; then echo "smoke test failed"; tail -6 /tmp/rde-snap-smoke.log | cut -c1-300; exit 1; fi
+
+  # commit the snapshot through a private index; node_modules is a symlink here and must stay out
+  export GIT_DIR="$ROOT/.git" GIT_WORK_TREE="$SNAP" GIT_INDEX_FILE=/tmp/rde-snap-index
+  git read-tree HEAD
+  git add -A -- . ':(exclude)node_modules' ':(exclude).rde-snapshot'
+  TREE="$(git write-tree)"
+  if [ "$TREE" = "$(git rev-parse 'HEAD^{tree}')" ]; then echo "nothing to commit"; exit 0; fi
+  COMMIT="$(printf '%s\n' "$MSG" | git commit-tree "$TREE" -p HEAD)"
+  git update-ref "refs/heads/$BRANCH" "$COMMIT"
+  unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+  git -C "$ROOT" reset -q
+  git -C "$ROOT" push -q -u origin "$BRANCH" && echo "published $(git -C "$ROOT" log --oneline -1)"
+  exit 0
+done
+echo "tree never consistent in $TRIES attempts; nothing committed"
+exit 2

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SignalMsg } from '../../../src/net/api';
 import { DEFAULT_TUNING, type NetTuning } from '../../../src/net/config';
 import { LobbyFailure } from '../../../src/net/errors';
@@ -269,5 +269,58 @@ describe('MQTT signaling (local aedes brokers)', () => {
     const client = make([a.url], SECRET);
     await client.open('ABCDEF', 'client');
     expect(client.remoteExpiry).toBeGreaterThan(Date.now());
+  });
+
+  it('a message handler that throws does not silence signaling for the rest of the session', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const client = make([a.url], SECRET);
+    const got: string[] = [];
+    host.onMessage((m) => {
+      got.push(m.peer);
+      if (got.length === 1) throw new Error('Fehler im Empfänger');
+    });
+    await host.open('ABCDEF', 'host');
+    await client.open('ABCDEF', 'client');
+    client.send({ s: 'bye', peer: 'a.1' });
+    client.send({ s: 'bye', peer: 'a.2' });
+    await waitFor(() => got.length === 2, 2000, 'second message still arrives');
+    expect(got).toEqual(['a.1', 'a.2']);
+    expect(errors).toHaveBeenCalledTimes(1);
+    errors.mockRestore();
+  });
+
+  it('a peer that proved the secret cannot be impersonated with the guessable code-only key', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    const partner = make([a.url], SECRET);
+    const intruder = make([a.url], undefined); // knows the 6 character code only
+    const got: { peer: string; kind: string; verified: boolean }[] = [];
+    host.onMessage((m, meta) => got.push({ peer: m.peer, kind: m.s, verified: meta.verified }));
+    await host.open('ABCDEF', 'host');
+    await Promise.all([partner.open('ABCDEF', 'client'), intruder.open('ABCDEF', 'client')]);
+    partner.send({ s: 'join', peer: 'mira.0', name: 'Mira', build: 'b' });
+    await waitFor(() => got.length === 1);
+    intruder.send({ s: 'bye', peer: 'mira.1' });
+    intruder.send({ s: 'join', peer: 'fremd.0', name: 'F', build: 'b' }); // its own identity is fine
+    await waitFor(() => got.length === 2);
+    partner.send({ s: 'bye', peer: 'mira.1' });
+    await waitFor(() => got.length === 3);
+    expect(got).toEqual([
+      { peer: 'mira.0', kind: 'join', verified: true },
+      { peer: 'fremd.0', kind: 'join', verified: false },
+      { peer: 'mira.1', kind: 'bye', verified: true },
+    ]);
+  });
+
+  it('a broker that refuses the subscription is retried and used once it accepts', async () => {
+    let refuse = true;
+    a.aedes.authorizeSubscribe = (_client, sub, done) => done(null, refuse ? null : sub);
+    const host = make([a.url, b.url], SECRET, Date.now() + 60000);
+    await host.open('ABCDEF', 'host');
+    await waitFor(() => host.readyCount === 1, 2000);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(host.readyCount).toBe(1); // only the healthy broker counts as usable
+    refuse = false;
+    await waitFor(() => host.readyCount === 2, 6000, 'second broker joined later');
   });
 });

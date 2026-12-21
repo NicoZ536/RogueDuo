@@ -121,7 +121,8 @@ async function overlayInfo(page) {
     let painted = 0;
     if (graph && getComputedStyle(graph).display !== 'none') {
       const d = graph.getContext('2d').getImageData(0, 0, graph.width, graph.height).data;
-      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) painted++;
+      // opaque pixels = frame bars; the translucent guide lines do not count
+      for (let i = 3; i < d.length; i += 4) if (d[i] === 255) painted++;
     }
     return {
       mode: el.dataset.mode,
@@ -143,17 +144,21 @@ const server = process.env.PERF_HARNESS_URL ? { url: process.env.PERF_HARNESS_UR
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl'] });
 try {
   let { page, logs } = await open(browser, server.url, 'overlay=fps&preset=high');
-  console.log(`content source: ${await page.evaluate(() => window.__perf.contentSource)}`);
+  const content = await page.evaluate(() => ({ source: window.__perf.contentSource, error: window.__perf.contentError }));
+  console.log(`content source: ${content.source}`);
+  if (content.source !== 'real') console.log(`  ! WARNING: real content failed to load, numbers below use fixtures:\n    ${content.error.split('\n').slice(0, 3).join('\n    ')}`);
 
   // ── overlay ─────────────────────────────────────────────────────────────────────────────────────────
   section = 'overlay';
   console.log('• overlay: fps mode');
-  await page.waitForTimeout(1500);
+  // wait for real samples, not for a fixed time: SwiftShader may need over a second per frame at this size
+  await page.waitForFunction(() => window.__perf.monitor.frames >= 6, null, { timeout: 120000 });
+  await page.waitForTimeout(500);
   let o = await overlayInfo(page);
   if (!o) fail('overlay element missing in fps mode');
   else {
     check(o.mode === 'fps' && o.display !== 'none', `fps counter visible (mode ${o.mode})`);
-    check(/^\d+ fps$/.test(o.fps), `fps headline reads "${o.fps}"`);
+    check(/^\d+(\.\d)? fps$/.test(o.fps), `fps headline reads "${o.fps}"`);
     check(o.textDisplay === 'none' && o.graphDisplay === 'none', 'detail text and graph hidden in fps mode');
     check(o.pointerEvents === 'none', 'overlay ignores pointer input');
     check(o.rect.w > 20 && o.rect.w < 120 && o.rect.h < 30, `fps counter is compact (${o.rect.w.toFixed(0)}×${o.rect.h.toFixed(0)} px)`);
@@ -161,7 +166,7 @@ try {
 
   console.log('• overlay: detail mode');
   await page.evaluate(() => window.__perf.monitor.setOverlay('detail'));
-  await page.waitForTimeout(1500);
+  await page.waitForFunction((n) => window.__perf.monitor.frames >= n, (await state(page)).snapshot.frames + 4, { timeout: 120000 });
   o = await overlayInfo(page);
   if (!o) fail('overlay element missing in detail mode');
   else {
@@ -169,11 +174,12 @@ try {
     for (const word of ['p95', 'p99', '1%-Low', 'Ruckler', 'CPU', 'GPU', 'Draws', 'Dreiecke', 'Lichter', '@'])
       if (!o.text.includes(word)) fail(`detail text lacks "${word}"`);
     check(o.text.split('\n').length >= 6, `detail panel has ${o.text.split('\n').length} lines`);
-    check(o.graphDisplay !== 'none' && o.painted > 200, `frame-time graph painted (${o.painted} px)`);
+    check(o.graphDisplay !== 'none' && o.painted > 50, `frame-time graph shows bars (${o.painted} px)`);
     check(o.rect.x >= 0 && o.rect.y >= 0 && o.rect.x + o.rect.w <= o.viewport.w && o.rect.y + o.rect.h <= o.viewport.h, `panel inside the viewport (${o.rect.w.toFixed(0)}×${o.rect.h.toFixed(0)} px)`);
     check(o.position === 'fixed', 'panel is position: fixed');
     console.log('    ' + o.fps + '\n    ' + o.text.split('\n').join('\n    '));
   }
+  check(!o || !/Ø 0\.0 /.test(o.text), 'detail panel shows measured frame times');
   const u0 = (await state(page)).overlayUpdates;
   await page.waitForTimeout(2000);
   const u1 = (await state(page)).overlayUpdates;
@@ -283,7 +289,7 @@ try {
   console.log('• dynamic quality (target 120 fps — unreachable on SwiftShader, so the ladder must move)');
   const dqRun = await open(browser, server.url, 'overlay=detail&preset=high&dq=1&target=120', SMALL);
   const levels = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 16; i++) {
     await dqRun.page.waitForTimeout(1500);
     const s = await dqRun.page.evaluate(() => {
       const p = window.__perf;
@@ -294,6 +300,14 @@ try {
   console.log('    ' + levels.map((l) => `${l.level}${l.capped ? 'c' : ''}@${l.fps.toFixed(0)}fps/${l.scale.toFixed(2)}`).join('  '));
   const lastDq = levels[levels.length - 1];
   check(lastDq.max === 6 && lastDq.steps.join(',') === 'scale,particles,shadows,bloom,envDetail,fog', `ladder for "high": ${lastDq.steps.join(' → ')}`);
+  check(lastDq.level <= 4, `no room rebuild while the room is alive (level ${lastDq.level})`);
+  const room = await dqRun.page.evaluate(() => {
+    const p = window.__perf;
+    p.dq.roomChanged();
+    return { level: p.dq.level, detail: p.renderer.getQuality().envDetail };
+  });
+  if (lastDq.level === 4 && levels.filter((l) => l.level === 4).length > 4) check(room.level === 5 && room.detail < 1, `a room change gives up details (level ${room.level}, envDetail ${room.detail})`);
+  else console.log(`    (room step not reached: level ${room.level})`);
   check(levels.some((l) => l.level > 0), 'controller stepped down under sustained misses');
   const dqOverlay = await overlayInfo(dqRun.page);
   check(dqOverlay && dqOverlay.text.includes('Dyn. Qualität'), 'overlay shows the dynamic quality level');

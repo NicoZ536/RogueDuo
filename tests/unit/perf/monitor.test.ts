@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createPerfMonitor } from '../../../src/perf/monitor';
 import type { PerfMonitor } from '../../../src/perf/monitor';
 import { formatDetail, formatFps } from '../../../src/perf/overlay';
+import { GameLoop } from '../../../src/app/loop';
+import type { FrameListener } from '../../../src/app/loop';
 import { ManualClock, createFakeRenderer } from './helpers';
 
 let monitor: PerfMonitor | null = null;
@@ -99,6 +101,36 @@ describe('PerfMonitor sampling', () => {
     expect(s.frameMsMax).toBeLessThan(20);
   });
 
+  it('gaps above one second in a row are the real frame rate, not pauses', () => {
+    const clock = new ManualClock();
+    monitor = createPerfMonitor(createFakeRenderer(), { now: clock.now });
+    monitor.sample(1 / 60);
+    run(monitor, clock, 12, 1250);
+    const s = monitor.snapshot();
+    expect(s.pauses).toBe(2);
+    expect(s.frames).toBe(11);
+    expect(monitor.lastFrameMs).toBe(1250);
+    expect(s.fps).toBeLessThan(1);
+    expect(s.fps).toBeGreaterThan(0.5);
+  });
+
+  it('plugs into the app loop: one sample per loop step, with and without a session', () => {
+    const clock = new ManualClock();
+    const renderer = createFakeRenderer();
+    monitor = createPerfMonitor(renderer, { now: clock.now });
+    const listener: FrameListener = monitor.frameListener();
+    const loop = new GameLoop({ renderer, getGame: () => null, now: clock.now });
+    const remove = loop.add(listener);
+    for (let i = 0; i < 10; i++) {
+      clock.advance(8);
+      loop.step(0.008);
+    }
+    expect(monitor.frames).toBe(10);
+    remove();
+    loop.step(0.008);
+    expect(monitor.frames).toBe(10);
+  });
+
   it('estimates the refresh rate from a vsync-locked window and keeps the highest one seen', () => {
     const clock = new ManualClock();
     monitor = createPerfMonitor(createFakeRenderer(), { now: clock.now, window: 60 });
@@ -182,7 +214,7 @@ describe('PerfMonitor overlay', () => {
     expect(el).not.toBeNull();
     expect(monitor.overlayElement).toBe(el);
     expect(el.dataset.mode).toBe('fps');
-    expect(el.dataset.anchor).toBe('top-left');
+    expect(el.dataset.anchor).toBe('bottom-left'); // clear of the health bars and the objective
     expect(el.dataset.state).toBe('ok');
     expect(el.getAttribute('aria-hidden')).toBe('true');
     expect(el.querySelector('.rd-perf-fps')!.textContent).toBe('60 fps');
@@ -304,6 +336,9 @@ describe('overlay text', () => {
 
   it('formats the headline', () => {
     expect(formatFps(base)).toBe('118 fps');
+    expect(formatFps({ ...base, fps: 9.7 })).toBe('9.7 fps');
+    expect(formatFps({ ...base, fps: 9.96 })).toBe('10 fps');
+    expect(formatFps({ ...base, fps: 0 })).toBe('– fps');
   });
 
   it('formats the detail block and omits what is unavailable', () => {

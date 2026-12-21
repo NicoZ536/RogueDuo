@@ -30,6 +30,7 @@ export {
   type AttackFilter,
   type PatternCondition,
 } from './select';
+export { maySwing, noteSwing, BASE_TOKENS, START_GAP } from './director';
 export { steerTo, steerApproach, steerSurround, steerAway, steerOrbit, steerBand, steerHide, allyCentroid, packCentroid } from './steer';
 export { BASE as ARCHETYPE_BASE, meleeMove } from './archetypes/basic';
 export { isBurrowed } from './archetypes/special';

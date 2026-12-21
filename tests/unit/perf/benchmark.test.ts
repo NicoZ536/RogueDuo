@@ -176,9 +176,10 @@ describe('runBenchmark', () => {
     // restore: quality, dynamic resolution, layout — in that order, after the benchmark layout
     expect(renderer.getQuality()).toEqual(before);
     expect(renderer.dynres).toEqual({ enabled: true, targetFps: 120 });
-    expect(renderer.layouts.length).toBe(2);
-    expect(renderer.layouts[0]!.roomId).toBe(9000);
-    expect(renderer.layouts[1]).toBe(previousLayout);
+    // one load plus one awaited rebuild for each of the five changes of detail / fog / liquids / weather
+    expect(renderer.layouts.length).toBe(7);
+    for (const l of renderer.layouts.slice(0, 6)) expect(l.roomId).toBe(9000);
+    expect(renderer.layouts[6]).toBe(previousLayout);
     expect(renderer.log.slice(0, 3)).toEqual(['active:true', 'dynres:false:60', 'quality:high:1:high:bloom:1:1:volumetric']);
     expect(renderer.log.slice(-3)).toEqual(['quality:medium:0.8:low:bloom:0.55:0.65:simple', 'dynres:true:120', 'layout:77']);
     // setQuality only when the settings actually change between stages
@@ -349,6 +350,31 @@ describe('runBenchmark', () => {
     // several of them invalidate the run
     const bad = await runBenchmark(createFakeRenderer(), { env: fakeEnv((f) => (f % 400 === 399 ? 1500 : 8.33)), content: TEST_CONTENT });
     expect(bad).toMatchObject({ valid: false, invalidReason: 'suspended', score: 0 });
+  });
+
+  it('a device that needs more than a second for every frame ends as invalid instead of running forever', async () => {
+    const env = fakeEnv(() => 1300);
+    const report = await runBenchmark(createFakeRenderer(), { env, content: TEST_CONTENT });
+    expect(report).toMatchObject({ valid: false, invalidReason: 'suspended', score: 0 });
+    expect(report.durationMs).toBeLessThan(20000);
+    expect(env.timers).toBe(0);
+  });
+
+  it('no frame is measured while a stage change rebuilds the room', async () => {
+    const renderer = createFakeRenderer();
+    let loading = false;
+    let renderedWhileLoading = 0;
+    renderer.setLayout = async () => {
+      loading = true;
+      await new Promise((r) => setTimeout(r, 5));
+      loading = false;
+    };
+    renderer.onRender = () => {
+      if (loading) renderedWhileLoading++;
+    };
+    const report = await runBenchmark(renderer, { env: fakeEnv(() => 8.33), content: TEST_CONTENT, timeScale: 0.2 });
+    expect(report.stages.length).toBe(STAGE_IDS.length);
+    expect(renderedWhileLoading).toBe(0);
   });
 
   it('a renderer error is reported after restoring the state', async () => {

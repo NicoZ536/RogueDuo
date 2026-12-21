@@ -19,15 +19,15 @@ const BASICS: AbilityDef[] = [
     owner: OWNER,
     name: 'Zwillingsstiche',
     desc:
-      'Blitzschnelle Dreierkombo auf kurze Distanz: zwei Stiche für je {coeff} Waffenschaden, dann ein Doppelstich ' +
-      'für {finisherCoeff}, der das Ziel {bleedDuration} s bluten lässt.',
+      'Blitzschnelle Dreierkombo auf kurze Distanz: zwei Stiche für je {coeff%} Waffenschaden, dann ein Doppelstich ' +
+      'für {finisherCoeff%}, der das Ziel {bleedDuration} s bluten lässt.',
     icon: 'daggers:physical',
     slot: 'basic',
     weapon: 'dolche',
     cooldown: 0,
     cost: 0,
-    windup: 0.07,
-    recover: 0.16,
+    windup: 0.11,
+    recover: 0.12,
     moveFactor: 0.85,
     range: 1.9,
     targeting: 'enemy',
@@ -44,7 +44,7 @@ const BASICS: AbilityDef[] = [
       bleedDuration: 4,
       lunge: 0.4,
     },
-    script: 'melee_arc',
+    script: 'sc_basic_dolche',
     unlockLevel: 1,
     vfx: { cast: 'slash_physical_small', impact: 'hit_physical' },
     audio: { cast: 'sfx_dagger_swing', impact: 'sfx_dagger_hit' },
@@ -54,22 +54,22 @@ const BASICS: AbilityDef[] = [
     owner: OWNER,
     name: 'Mondsichel',
     desc:
-      'Weite Hiebe in einem Bogen von {arcDeg}°, die alle Getroffenen für {coeff} Waffenschaden schneiden. Der ' +
-      'dritte Hieb ist ein Rundumschnitt für {finisherCoeff} mit {finisherCritBonus} zusätzlicher kritischer ' +
+      'Weite Hiebe in einem Bogen von {arcDeg}°, die alle Getroffenen für {coeff%} Waffenschaden schneiden. Der ' +
+      'dritte Hieb ist ein Rundumschnitt für {finisherCoeff%} mit {finisherCritBonus%} zusätzlicher kritischer ' +
       'Trefferchance.',
     icon: 'katana:physical',
     slot: 'basic',
     weapon: 'katanas',
     cooldown: 0,
     cost: 0,
-    windup: 0.13,
-    recover: 0.25,
-    moveFactor: 0.7,
+    windup: 0.18,
+    recover: 0.2,
+    moveFactor: 0.75,
     range: 2.7,
     targeting: 'enemy',
     dtype: 'physical',
     tags: ['basic', 'melee', 'physical', 'katanas', 'cleave'],
-    anim: 'attack2',
+    anim: 'attack1',
     params: {
       coeff: 0.8,
       arcDeg: 150,
@@ -80,7 +80,7 @@ const BASICS: AbilityDef[] = [
       finisherCritBonus: 0.15,
       lunge: 0.6,
     },
-    script: 'melee_arc',
+    script: 'sc_basic_katanas',
     unlockLevel: 1,
     vfx: { cast: 'slash_physical_wide', impact: 'hit_physical' },
     audio: { cast: 'sfx_katana_swing', impact: 'sfx_katana_hit' },
@@ -90,16 +90,16 @@ const BASICS: AbilityDef[] = [
     owner: OWNER,
     name: 'Bolzenschuss',
     desc:
-      'Verschießt einen Bolzen für {coeff} Waffenschaden, der einen Gegner durchschlägt. Jeder {everyNth}. Schuss ' +
-      'ist ein Explosionsbolzen: {explosiveCoeff} Schattenschaden an allen Gegnern in {explosiveRadius} m.',
+      'Verschießt einen Bolzen für {coeff%} Waffenschaden, der einen Gegner durchschlägt. Jeder {everyNth}. Schuss ' +
+      'ist ein Explosionsbolzen: {explosiveCoeff%} Waffenschaden als Schattenschaden an allen Gegnern in {explosiveRadius} m.',
     icon: 'crossbow:physical',
     slot: 'basic',
     weapon: 'armbrust',
     cooldown: 0,
     cost: 0,
-    windup: 0.1,
-    recover: 0.36,
-    moveFactor: 0.6,
+    windup: 0.2,
+    recover: 0.24,
+    moveFactor: 0.65,
     range: 13,
     targeting: 'enemy',
     dtype: 'physical',
@@ -123,7 +123,7 @@ const DASH: AbilityDef = {
   desc:
     'Huscht {distance} m in Bewegungsrichtung, gleitet durch Gegner hindurch und ist dabei {iframes} s ' +
     'unverwundbar. Bereitet einen Hinterhalt vor: Dein nächster Treffer innerhalb von {ambushWindow} s trifft ' +
-    'kritisch und verursacht {ambushBonus} mehr Schaden.',
+    'kritisch und verursacht {ambushBonus%} mehr Schaden.',
   icon: 'dash:shadow',
   slot: 'dash',
   cooldown: 5,
@@ -152,7 +152,7 @@ const STARTERS: AbilityDef[] = [
     owner: OWNER,
     name: 'Schattenschritt',
     desc:
-      'Teleportiert dich hinter einen Gegner und schlägt sofort für {coeff} Schattenschaden zu. Der Schlag ist ' +
+      'Teleportiert dich hinter einen Gegner und schlägt sofort für {coeff%} Waffenschaden als Schattenschaden zu. Der Schlag ist ' +
       'immer ein Hinterhalt. Ohne Ziel teleportierst du dich {fallbackDist} m nach vorn.',
     icon: 'teleport:shadow',
     slot: 'skill',
@@ -192,8 +192,8 @@ const STARTERS: AbilityDef[] = [
     owner: OWNER,
     name: 'Sprengbolzen',
     desc:
-      'Feuert einen Explosionsbolzen aus der Handarmbrust: {directCoeff} Waffenschaden am getroffenen Gegner, ' +
-      'dann eine Schattenexplosion für {coeff} an allen Gegnern in {radius} m.',
+      'Feuert einen Explosionsbolzen aus der Handarmbrust: {directCoeff%} Waffenschaden am getroffenen Gegner, ' +
+      'dann eine Schattenexplosion für {coeff%} an allen Gegnern in {radius} m.',
     icon: 'bomb:shadow',
     slot: 'skill',
     cooldown: 6,
@@ -228,7 +228,7 @@ const STARTERS: AbilityDef[] = [
     name: 'Schattenfalle',
     desc:
       'Legt eine verborgene Falle (höchstens {maxTraps} gleichzeitig), die nach {armTime} s scharf ist. Betritt ' +
-      'ein Gegner sie, erleiden alle Gegner in {radius} m {coeff} Schattenschaden und werden {rootDuration} s ' +
+      'ein Gegner sie, erleiden alle Gegner in {radius} m {coeff%} Waffenschaden als Schattenschaden und werden {rootDuration} s ' +
       'verwurzelt. Danach bleibt {fieldDuration} s lang ein verlangsamendes Schattenfeld zurück.',
     icon: 'trap:shadow',
     slot: 'skill',
@@ -272,8 +272,8 @@ const CLASS_SKILLS: AbilityDef[] = [
     owner: OWNER,
     name: 'Klingenfächer',
     desc:
-      'Schleudert {count} Wurfmesser im Fächer. Jedes verursacht {coeff} Waffenschaden und durchschlägt einen ' +
-      'Gegner. Treffen mehrere Messer dasselbe Ziel, verursacht jedes weitere nur {multiHitMul} des Schadens.',
+      'Schleudert {count} Wurfmesser im Fächer. Jedes verursacht {coeff%} Waffenschaden und durchschlägt einen ' +
+      'Gegner. Treffen mehrere Messer dasselbe Ziel, verursacht jedes weitere nur {multiHitMul%} des Schadens.',
     icon: 'daggers:shadow',
     slot: 'skill',
     cooldown: 5,
@@ -287,7 +287,7 @@ const CLASS_SKILLS: AbilityDef[] = [
     tags: ['skill', 'ranged', 'projectile', 'physical'],
     anim: 'attack3',
     params: { coeff: 0.6, count: 5, spreadDeg: 50, multiHitMul: 0.5 },
-    script: 'projectile_fan',
+    script: 'sc_klingenfaecher',
     vfx: { cast: 'slash_physical_wide', impact: 'hit_physical' },
     audio: { cast: 'sfx_knives_throw', impact: 'sfx_dagger_hit' },
   },
@@ -296,7 +296,7 @@ const CLASS_SKILLS: AbilityDef[] = [
     owner: OWNER,
     name: 'Verschwinden',
     desc:
-      'Du verschwindest {duration} s lang in den Schatten: getarnt, {moveSpeed} schneller, und bis zu {cleanse} ' +
+      'Du verschwindest {duration} s lang in den Schatten: getarnt, {moveSpeed%} schneller, und bis zu {cleanse} ' +
       'Beeinträchtigungen werden entfernt. Dein erster Treffer aus der Tarnung ist ein Hinterhalt.',
     icon: 'stealth:shadow',
     slot: 'skill',
@@ -334,7 +334,7 @@ export const SCHATTEN_ABILITY_DEFS: Record<string, { proj?: string[]; zone?: str
   sc_basic_armbrust: { proj: ['sc_bolzen', 'sc_bolzen_explosiv'] },
   sc_sprengbolzen: { proj: ['sc_sprengbolzen'] },
   sc_schattenschritt: { zone: ['sc_schattenfeld'] },
-  sc_schattenfalle: { zone: ['sc_schattenfalle', 'sc_schattenfeld', 'sc_giftwolke'] },
+  sc_schattenfalle: { zone: ['sc_schattenfalle', 'sc_giftfalle', 'sc_schattenfeld', 'sc_giftwolke'] },
   sc_klingenfaecher: { proj: ['sc_wurfmesser'] },
   sc_doppelgaenger: { summon: ['summon_sc_doppelgaenger'] },
   sc_rauchbombe: { proj: ['sc_rauchbombe'], zone: ['sc_rauchwolke'] },

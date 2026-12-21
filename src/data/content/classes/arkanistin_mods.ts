@@ -166,7 +166,7 @@ const TREE: TalentTreeDef = {
     {
       id: 'arm_nova_tiefkuehl',
       name: 'Tiefkühlung',
-      desc: 'Frostnova verursacht {v} zusätzliche(n) Stapel Unterkühlung und hat einen um 10 % größeren Radius pro Rang.',
+      desc: 'Frostnova verursacht {v} zusätzliche(n) Stapel Unterkühlung und hat einen um 10 % größeren Radius pro Rang. Auf höchstem Rang friert sie Getroffene sofort ein.',
       descValues: { v: [1, 2] },
       icon: 'frost_nova:frost',
       kind: 'mod',
@@ -179,6 +179,8 @@ const TREE: TalentTreeDef = {
           { ability: 'ar_frostnova', param: 'radius', op: 'inc', value: 0.1 },
         ],
       },
+      // five stacks at once do not freeze by themselves (the interaction needs a target that is already chilled)
+      atMax: { abilityMods: [{ ability: 'ar_frostnova', param: 'st_freeze', op: 'add', value: 1 }] },
     },
     {
       id: 'arm_strahl_fokus',

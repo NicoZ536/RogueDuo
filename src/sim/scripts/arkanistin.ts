@@ -50,7 +50,7 @@ registerAbilityScript('ar_basic_zauberstab', {
     const def = projDef('ar_basic_zauberstab');
     if (!def) return;
     const n = (c.step === 2 ? Math.round(c.p('count3', 2)) : 1) + Math.round(c.actor.stats[S.projCount]);
-    const coeff = c.step === 2 ? c.p('coeff3', 0.55) : c.step === 1 ? c.p('coeff2', 0.7) : c.p('coeff', 0.7);
+    const coeff = c.step === 2 ? c.p('coeff3', 0.42) : c.step === 1 ? c.p('coeff2', 0.55) : c.p('coeff', 0.55);
     const spread = n > 1 ? 7 * (n - 1) * DEG : 0;
     for (let i = 0; i < n; i++) shoot(c, def, n === 1 ? c.dir : c.dir - spread / 2 + (spread * i) / (n - 1), coeff);
     c.w.vfx('cast_arcane', c.actor.x, c.actor.y, c.dir, 1, c.actor.id);
@@ -112,7 +112,7 @@ function feuerballGround(w: World, owner: Actor, ab: ResolvedAbility, x: number,
     const def = DB.zones.find('fire_field');
     if (def) {
       const z = spawnZone(w, def, owner, x, y, ab.params.explodeRadius ?? 2.2, ab.params.fieldDuration ?? 4);
-      z.amount = wd * (ab.params.fieldTickCoeff ?? 0.25);
+      z.amount = wd * (ab.params.fieldTickCoeff ?? 0.15);
       z.dtype = 'fire';
       z.hf = HF.Spell | HF.Aoe | HF.Skill | HF.Proc;
       z.abilityId = FEUERBALL;
@@ -208,7 +208,7 @@ registerAbilityScript('ar_flammenwand', {
     const def = zoneDef(ring ? 'ar_flammenwand_ring' : 'ar_flammenwand');
     if (!def) return;
     if (ring) aimAtSelf(c);
-    const z = zoneAt(c, def, c.tx, c.ty, c.p('radius', 4), c.p('duration', 6), c.p('tickCoeff', 0.45));
+    const z = zoneAt(c, def, c.tx, c.ty, c.p('radius', 4), c.p('duration', 6), c.p('tickCoeff', 0.28));
     if (ring) z.width = Math.max(0, z.radius - RING_BAND);
     else z.dir = c.dir + Math.PI / 2; // the wall stands across the aim direction
     if (c.ab.statuses.length > 0) z.statuses = c.ab.statuses;
@@ -230,7 +230,7 @@ registerAbilityScript('ar_inferno', {
       const delay = 0.5 + i * c.p('interval', 0.35);
       const x = c.tx + Math.cos(ang) * dist;
       const y = c.ty + Math.sin(ang) * dist;
-      scheduleBlast(c, delay, x, y, r, c.p('coeff', 2.6), 'explosion_fire_big');
+      scheduleBlast(c, delay, x, y, r, c.p('coeff', 1.6), 'explosion_fire_big');
       if (!c.w.eventsSaturated) c.w.emit({ t: 'vfx', fx: 'meteor_fire', x, y, scale: r, dur: delay });
     }
     c.w.vfx('cast_fire', c.actor.x, c.actor.y, c.dir, 2, c.actor.id);
@@ -362,7 +362,7 @@ registerKnownFlags({
 });
 
 // ── Weißglut (effect script ar_burn_detonate) ──────────────────────────────────
-const DETONATE: EffectOp & { op: 'damage' } = { op: 'damage', coeff: 0.45, dtype: 'fire', target: 'aoeTarget', radius: 2.5, canCrit: false, tags: ['fire', 'aoe', 'spell'] };
+const DETONATE: EffectOp & { op: 'damage' } = { op: 'damage', coeff: 0.3, dtype: 'fire', target: 'aoeTarget', radius: 2.5, canCrit: false, tags: ['fire', 'aoe', 'spell'] };
 const DETONATE_OPS: EffectOp[] = [DETONATE];
 
 registerEffectScript('ar_burn_detonate', (c, args) => {
@@ -371,7 +371,7 @@ registerEffectScript('ar_burn_detonate', (c, args) => {
   const stacks = t.st[BURN].stacks;
   const radius = Number(args.radius ?? 2.5);
   removeStatus(c.w, t, BURN, false);
-  DETONATE.coeff = Number(args.coeffPerStack ?? 0.45) * stacks;
+  DETONATE.coeff = Number(args.coeffPerStack ?? 0.3) * stacks;
   DETONATE.radius = radius;
   c.w.vfx('explosion_fire_small', t.x, t.y, 0, radius);
   runEffects(c.w, DETONATE_OPS, c.src, t, t.x, t.y, c.scale, c.hf, c.abilityId);

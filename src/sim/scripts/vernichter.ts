@@ -368,7 +368,7 @@ registerAbilityScript('vn_todesurteil', {
   },
 });
 
-// Ehernes Bollwerk: big shield for both players, ally buffs, stuns nearby enemies.
+// Ehernes Bollwerk: big shield for both players, ally buffs, a shock wave that stuns nearby enemies.
 registerAbilityScript('vn_bollwerk', {
   fire(c) {
     const a = c.actor;
@@ -386,9 +386,9 @@ registerAbilityScript('vn_bollwerk', {
     }
     applySelfStatuses(c);
     const r = c.area(c.p('radius', 6));
-    const n = c.w.queryTargets(a.x, a.y, r, World.enemyTeam(a.team), scratch);
-    for (let i = 0; i < n; i++) applyHitStatuses(c.w, a, scratch[i], c.ab.statuses);
+    hitCircle(c, a.x, a.y, r, c.p('coeff', 3)); // the shock wave carries the stun (st_stun)
     c.w.vfx('nova_physical', a.x, a.y, 0, r, a.id);
+    c.w.emit({ t: 'shake', amount: 0.4, dur: 0.25 });
   },
 });
 

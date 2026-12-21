@@ -15,7 +15,7 @@ import { SLOT_COUNT, type PlayerHud, type RunState, type SimEvent } from '@/sim/
 import { iconButton } from '../core/components';
 import { h } from '../core/dom';
 import { hasPanel } from '../core/registry';
-import { ActionBar, type InteractView } from './actions';
+import { ActionBar, type InteractView, type TipStore } from './actions';
 import { aimSpecFor, soulActName } from './content';
 import { Announcer, Callouts, LootFeed } from './feed';
 import { PartnerFrame, PlayerFrame } from './frames';
@@ -33,6 +33,8 @@ export interface HudOptions {
   onLeave(): void;
   /** Seconds a dropped partner may reconnect (NetConfig.reconnectWindowMs / 1000; default 60). */
   reconnectWindow?: number;
+  /** Remembers introduced ability names; missing = names are never shown. */
+  tips?: TipStore;
 }
 
 interface LinkInfo {
@@ -68,6 +70,7 @@ export class Hud {
 
   private readonly cCinematic: ClassCell;
   private readonly cBossMode: ClassCell;
+  private readonly cHub: ClassCell;
   private readonly cPhaseFlashA: ClassCell;
   private readonly cPhaseFlashB: ClassCell;
   private readonly inputCtx: InputContext;
@@ -81,6 +84,7 @@ export class Hud {
   private rev = -1;
   private vw = 0;
   private vh = 0;
+  private scale = 1;
   private linkAcc = 1;
   private alone = false;
   private phaseFlip = false;
@@ -99,7 +103,7 @@ export class Hud {
       },
       leave: () => o.onLeave(),
     });
-    this.actions = new ActionBar(o.input);
+    this.actions = new ActionBar(o.input, o.tips ?? null);
 
     this.el = h(
       'div.rdh',
@@ -117,6 +121,7 @@ export class Hud {
     this.worldEl = h('div.rdh-world', this.vignette.el, this.arrow.el, this.aim.el);
     this.cCinematic = new ClassCell(this.el, 'is-cinematic');
     this.cBossMode = new ClassCell(this.el, 'is-boss');
+    this.cHub = new ClassCell(this.el, 'is-hub');
     this.cPhaseFlashA = new ClassCell(this.boss.el, 'is-shift-a');
     this.cPhaseFlashB = new ClassCell(this.boss.el, 'is-shift-b');
     for (let i = 0; i < SLOT_COUNT; i++) {
@@ -128,10 +133,11 @@ export class Hud {
     this.loot.onRare = () => o.input.haptic([14, 40, 30]);
   }
 
-  /** Cached viewport size in CSS px (call on mount and on resize; update() never reads layout). */
-  setViewport(w: number, h: number): void {
+  /** Cached viewport size in CSS px and the global HUD scale (on mount / resize; update() never reads layout). */
+  setViewport(w: number, h: number, scale = 1): void {
     this.vw = w;
     this.vh = h;
+    this.scale = scale;
   }
 
   /** Hide the HUD chrome during cutscenes / dialogs (the overlays draw above it). */
@@ -169,6 +175,7 @@ export class Hud {
     this.arrow.setClass(other ? other.classId : null);
     this.boss.setBoss(run.boss);
     this.cBossMode.set(run.boss !== null);
+    this.cHub.set(run.scene === 'hub');
     this.info.setRun(run);
     this.doors.setRun(run);
     this.inputCtx.soulHidden = !!me && me.soulAct === '';
@@ -188,11 +195,11 @@ export class Hud {
     const downed = hud.downedT >= 0;
     const partnerDowned = partnerHud !== null && partnerHud.downedT >= 0;
 
-    this.player.update(hud);
+    this.player.update(hud, !this.o.ctx.profile.profile.settings.controls.showPotionButton);
     this.partner.update(partnerHud);
     this.soul.update(dt, frame ? frame.soulEnergy : run.soulEnergy, run.soulEnergyMax, hud);
-    this.boss.update(run, frame ? frame.bossHp : -1);
-    this.info.update(run);
+    this.boss.update(dt, run, frame ? frame.bossHp : -1);
+    this.info.update(dt, run);
     this.chips.update(dt, run);
 
     // interact button + prompt
@@ -229,8 +236,8 @@ export class Hud {
     if (downed && !this.wasDowned) this.o.input.haptic([60, 60, 120]);
     this.wasDowned = downed;
 
-    this.arrow.update(frame, camera, this.vw, this.vh, partnerDowned);
-    this.doors.update(frame, camera, this.vw, this.vh);
+    this.arrow.update(frame, camera, this.vw, this.vh, partnerDowned, this.scale);
+    this.doors.update(frame, camera, this.vw, this.vh, this.scale);
     this.aim.update(this.o.input.aim, frame, camera, this.vw, this.vh);
 
     this.announcer.update(dt);

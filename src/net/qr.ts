@@ -90,6 +90,8 @@ interface DetectorLike {
 type JsQrFn = (data: Uint8ClampedArray, width: number, height: number, opts?: { inversionAttempts?: string }) => { data: string } | null;
 
 const SCAN_INTERVAL_MS = 120;
+/** Longest time to wait for video.play() before scanning starts anyway. */
+const PLAY_WAIT_MS = 1500;
 /** Longest side of the canvas handed to jsQR for the whole-frame pass. */
 const SCAN_MAX_SIDE = 480;
 /** Side of the canvas for the centre-square pass. */
@@ -190,11 +192,10 @@ export class QrScanner {
     video.muted = true;
     video.autoplay = true;
     video.srcObject = stream;
-    try {
-      await video.play();
-    } catch {
-      // autoplay may still start once metadata arrived; the scan loop checks readyState
-    }
+    // Autoplay may still start once metadata arrived, and WebKit may leave the promise pending for as long as it
+    // likes (low power mode, element not visible yet): never wait for it alone, the scan loop checks readyState.
+    const playing = (async () => video.play())().catch(() => undefined);
+    await Promise.race([playing, new Promise<void>((r) => setTimeout(r, PLAY_WAIT_MS))]);
     if (epoch !== this.epoch) return;
     for (const track of stream.getVideoTracks()) {
       track.addEventListener('ended', () => {

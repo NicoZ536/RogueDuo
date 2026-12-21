@@ -46,32 +46,32 @@ export function trig(id: string, on: TriggerEvent, effects: EffectOp[], opts: Tr
   return t;
 }
 
-/** Buff id of the class mechanic "Hinterhalt" (consumed by the engine flag `sc_ambush`). */
+/** Buff id of the class mechanic "Hinterhalt" (consumed by the flag `sc_ambush`) and id of the script granting it. */
 export const AMBUSH_BUFF_ID = 'sc_hinterhalt';
 /** Hit tag the engine adds to ambush hits; talents react to it via `TriggerCond.abilityTag`. */
 export const AMBUSH_TAG = 'ambush';
-/** Default seconds an ambush stays ready (mirrors `sc_dash.params.ambushWindow`). */
-export const AMBUSH_WINDOW = 3;
 
-/** "Prepare an ambush": the next direct hit is a guaranteed critical ambush hit. */
+/**
+ * "Prepare an ambush": the next direct hit is a guaranteed critical ambush hit. The effect script grants the buff
+ * for `sc_dash.params.ambushWindow` seconds; crit and bonus damage are applied by the hit itself, not by a stat, so
+ * procs, zones and summons never profit from a prepared ambush (src/sim/scripts/schatten/ambush.ts).
+ */
 export function ambushBuff(): EffectOp {
-  return {
-    op: 'buff',
-    id: AMBUSH_BUFF_ID,
-    name: 'Hinterhalt',
-    stats: [add('critChance', 1)],
-    duration: AMBUSH_WINDOW,
-    maxStacks: 1,
-    target: 'self',
-    icon: 'stealth:shadow',
-  };
+  return { op: 'script', id: AMBUSH_BUFF_ID };
 }
+
+/** Class levels of the ability nodes of a specialisation (binding: GAME_DESIGN §2) and of keystones. */
+export const LEVEL_SKILL_1 = 4;
+export const LEVEL_SKILL_2 = 8;
+export const LEVEL_ULTIMATE = 12;
+export const LEVEL_KEYSTONE = 30;
 
 /** Ids referenced across modules. */
 // Class-owned decoy def (the shared core def 'summon_doppelgaenger' is what items summon; ids must be unique).
 export const SUMMON_DECOY = 'summon_sc_doppelgaenger';
 export const SUMMON_CLONE = 'summon_schattenklon';
 export const ZONE_TRAP = 'sc_schattenfalle';
+export const ZONE_POISON_TRAP = 'sc_giftfalle';
 export const ZONE_SHADOW_FIELD = 'sc_schattenfeld';
 export const ZONE_POISON_CLOUD = 'sc_giftwolke';
 export const ZONE_SMOKE = 'sc_rauchwolke';

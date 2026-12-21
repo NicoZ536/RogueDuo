@@ -30,10 +30,7 @@ import { moveActor, separate, teleportActor } from '../core/collision';
 import { CC, CC_NO_ACT, CC_NO_MOVE, type Actor, type Projectile, type StatusOnHit } from '../core/entities';
 import { DTYPE_INDEX, S, S_DMG0 } from '../core/stats';
 import { walkable } from '../core/nav';
-import { walkable } from '../core/nav';
-import type { Projectile } from '../core/entities';
 import { World } from '../core/world';
-import { lastHit } from '../combat/damage';
 import { spawnProjectile } from './projectiles';
 
 const ANIM_ATTACK = ANIM_IDS.indexOf('attack1');
@@ -60,40 +57,6 @@ const brains = new Map<string, SummonBrain>();
 export function registerSummonBrain(defId: string, brain: SummonBrain): void {
   brains.set(defId, brain);
 }
-
-/**
- * Optional behaviour of a SummonDef id, registered by class scripts. Variant defs that share the id (an ability may
- * pass a modified copy of a registered SummonDef to spawnSummon) share the hooks. All functions are module-level and
- * must not allocate per call; per-unit state lives in Actor.s0..s3.
- */
-export interface SummonHooks {
-  /**
-   * The unit follows its owner's current offensive stats (weapon damage, minionDamage, power, dmg_*, crit) for its
-   * whole life instead of keeping the values it was raised with.
-   */
-  live?: boolean;
-  onSpawn?(w: World, a: Actor, owner: Actor): void;
-  tick?(w: World, a: Actor, owner: Actor, dt: number): void;
-  /** Target choice: an enemy, null = none (stay with the anchor), undefined = engine default. Asked every tick. */
-  pickTarget?(w: World, a: Actor, owner: Actor): Actor | null | undefined;
-  /** Actor the unit stays close to (default: the owner). */
-  anchor?(w: World, a: Actor, owner: Actor): Actor;
-  /** One attack of the unit hit `tgt` for `amount`. */
-  onHit?(w: World, a: Actor, tgt: Actor, amount: number): void;
-  /** The lifetime ran out (after SummonDef.onDeath; not: killed or replaced). */
-  onExpire?(w: World, a: Actor, owner: Actor): void;
-  /** Any end: killed, expired or replaced. */
-  onEnd?(w: World, a: Actor): void;
-}
-const hooksById = new Map<string, SummonHooks>();
-export function registerSummonHooks(defId: string, hooks: SummonHooks): void {
-  hooksById.set(defId, hooks);
-}
-
-const projHit = (w: World, p: Projectile, tgt: Actor): void => {
-  const a = w.getAlive(p.ownerId);
-  if (a !== null && a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, lastHit.amount);
-};
 
 /**
  * Optional behaviour of a SummonDef id, registered by class scripts. Variant defs that share the id (an ability may
@@ -255,18 +218,6 @@ function followAnchor(w: World, a: Actor, anchor: Actor, dt: number): void {
   moveTowards(w, a, anchor.x, anchor.y, dt, 2.2);
 }
 
-const navDir = { x: 0, y: 0 };
-/** Walk back to the anchor: straight when the line is walkable, otherwise along the flow field to that player. */
-function followAnchor(w: World, a: Actor, anchor: Actor, dt: number): void {
-  if (!a.flying && anchor.player !== null && !walkable(w.layout, a.x, a.y, anchor.x, anchor.y, false, a.radius + 0.05)) {
-    if (w.nav.toPlayer[anchor.player.index].direction(a.x, a.y, navDir)) {
-      moveTowards(w, a, a.x + navDir.x * 3, a.y + navDir.y * 3, dt, 0);
-      return;
-    }
-  }
-  moveTowards(w, a, anchor.x, anchor.y, dt, 2.2);
-}
-
 function lowestAlly(w: World, a: Actor, r: number): Actor | null {
   const n = w.queryTargets(a.x, a.y, r, a.team, scratch);
   let best: Actor | null = null;
@@ -340,7 +291,8 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
   if (a.life <= 0) {
     // the lifetime ran out: SummonDef.onDeath also fires on expiry (centred on the summon, owner's stats)
     expireSummon(w, a);
-    if (def.onDeath) {
+    if (a.onGone) a.onGone(w, a);
+    else if (def.onDeath) {
       effectOrigin.set = true;
       effectOrigin.x = a.x;
       effectOrigin.y = a.y;

@@ -243,7 +243,8 @@ describe('boss mechanics', () => {
     expect(rec.events.some((e) => e.t === 'announce' && e.text === 'Die Runen erlöschen!')).toBe(true);
     expect(a.hp).toBeCloseTo(hp - a.maxHp * 0.25, -2);
     expect(hurt(sim, a, b, 100)).toBe(100);
-    expect(sim.run.boss!.special).toBe(-1);
+    // the special bar is free again (the stagger bar of combat/impact may use it)
+    expect(sim.run.boss!.specialLabel).not.toBe('Runenschild');
   });
 
   it('soul_tether: together / apart in co-op, a soul anchor replaces the partner in solo', () => {
@@ -362,7 +363,7 @@ describe('boss mechanics', () => {
     const rec = new Recorder(sim);
     rec.run(0.2);
     expect(hurt(sim, p, b, 100)).toBeCloseTo(50);
-    expect(sim.run.boss!.special).toBe(-1);
+    expect(sim.run.boss!.specialLabel).not.toBe('Schwachpunkt');
     // wait for the locked lane, then step aside: he hits the wall
     for (let i = 0; i < 400 && rec.teles.length < 2; i++) rec.run(1 / 60);
     put(sim, 0, 26, 21);

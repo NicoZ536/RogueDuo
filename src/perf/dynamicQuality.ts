@@ -8,10 +8,15 @@
  * Level 0 is the base preset. Each level down applies one more ladder step (render scale through the renderer's
  * own dynamic resolution → particles → shadows → bloom → environment detail → fog); steps that would not change
  * anything for the base preset are skipped. The renderer is only touched when the level changes.
+ *
+ * Room steps: environment detail and fog make the renderer rebuild the room when the environment kit has no
+ * `setQuality` — floor, entities and telegraphs disappear for a moment. By default they are therefore only given
+ * up (or back) at a room change: call `roomChanged()` right before `renderer.setLayout()`, or register
+ * `frameListener()`, which watches FrameView.roomId.
  */
 import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange } from '../render/index';
 import type { GameRenderer, QualitySettings } from '../render/api';
-import { LADDER_LABELS, QualityGovernor, buildLadder, ladderQuality } from './governor';
+import { LADDER_LABELS, ROOM_STEPS, QualityGovernor, buildLadder, ladderQuality } from './governor';
 import type { GovernorConfig, LadderStep, ScaleMode } from './governor';
 import type { PerfMonitor } from './monitor';
 
@@ -22,6 +27,8 @@ export interface DynamicQualityOptions {
   preset: QualitySettings['preset'] | QualitySettings;
   /** How the resolution step is used (default 'ladder'); pass 'always' when the user enabled dynamic resolution. */
   scale?: ScaleMode;
+  /** When environment detail / fog may change: only between rooms (default) or at any time like the other steps. */
+  roomSteps?: 'onRoomChange' | 'live';
   /** Governor tuning overrides. */
   config?: Partial<GovernorConfig>;
   /** Start disabled (default enabled). */
@@ -50,11 +57,24 @@ export interface DynamicQuality {
   /** Disabling restores the base quality and stops adapting. */
   setEnabled(enabled: boolean): void;
   readonly enabled: boolean;
-  /** Adapter for the app loop (add it AFTER the monitor's listener): `idle(dt)` → update(dt). */
-  frameListener(): { idle(dt: number): void };
+  /** A new room is about to be shown: the moment to change room steps; the load hitch is not judged. */
+  roomChanged(): void;
+  /** Adapter for the app loop (add it AFTER the monitor's listener): `idle(dt)` → update(dt), new roomId → roomChanged(). */
+  frameListener(): DynamicQualityListener;
   /** Restores the base quality, switches the ladder's dynamic resolution off and detaches from the monitor. */
   dispose(): void;
 }
+
+/** Structurally compatible with the app's FrameListener (src/app/loop.ts). */
+export interface DynamicQualityListener {
+  frame(dt: number, frame: { roomId: number }): void;
+  idle(dt: number): void;
+}
+
+/** Tolerance when comparing the render scale with its limits (half a quantisation step of the renderer). */
+const SCALE_EPS = 0.026;
+/** Time a room must have missed the target with every live step used before a room step is given up. */
+const ROOM_MISS_S = 3;
 
 function resolveBase(preset: QualitySettings['preset'] | QualitySettings): QualitySettings {
   return cloneQuality(typeof preset === 'string' ? QUALITY_PRESETS[preset] : preset);
@@ -78,8 +98,15 @@ class Controller implements DynamicQuality {
   private dynresKnown = false;
   private shownCapped = false;
   private frameCpu = -1;
-  private listener: { idle(dt: number): void } | null = null;
-  private appliedLevel = 0;
+  private listener: DynamicQualityListener | null = null;
+  /** Number of ladder steps the governor moves through; the rest are room steps. */
+  private live = 0;
+  private readonly roomLive: boolean;
+  /** Room steps currently given up, and how long this room missed the target with all live steps used. */
+  private room = 0;
+  private roomMissT = 0;
+  private lastRoom = -1;
+  private appliedSettings = 0;
   private lastFrames = -1;
   private sinceInfo = 0;
   private disposed = false;
@@ -92,7 +119,9 @@ class Controller implements DynamicQuality {
     this.scaleMode = opts.scale ?? 'ladder';
     this.requestedFps = opts.targetFps > 0 ? opts.targetFps : 0;
     this.steps = buildLadder(this.base, this.scaleMode);
-    this.governor = new QualityGovernor(this.requestedFps || 60, this.steps.length, opts.config);
+    this.roomLive = opts.roomSteps === 'live';
+    this.live = this.countLive();
+    this.governor = new QualityGovernor(this.requestedFps || 60, this.live, opts.config);
     this.enabled = opts.enabled !== false;
     this.scaleMin = dynamicScaleRange(this.base).min;
     this.syncDynres();
@@ -100,7 +129,7 @@ class Controller implements DynamicQuality {
   }
 
   get level(): number {
-    return this.governor.level;
+    return this.governor.level + this.room;
   }
   get maxLevel(): number {
     return this.steps.length;
@@ -142,30 +171,72 @@ class Controller implements DynamicQuality {
     // CPU and GPU overlap in time, so their sum is a conservative "busy" estimate; without a GPU timer it is unknown
     if (stats.gpuMs >= 0) busy = stats.cpuMs + stats.gpuMs;
     // while the renderer's dynamic resolution still has room, let it work before giving up features
-    const canStepDown = !this.dynres || stats.scale <= this.scaleMin + 0.026;
+    const canStepDown = !this.dynres || stats.scale <= this.scaleMin + SCALE_EPS;
 
     const before = this.governor.level;
     const cpu = this.frameCpu > stats.cpuMs ? this.frameCpu : stats.cpuMs;
-    const level = this.governor.update(frameMs, frameMs / 1000, canStepDown, busy, cpu);
+    const level = this.governor.update(frameMs, frameMs / 1000, canStepDown, busy, cpu, this.canStepUp(stats.scale));
     if (level !== before) this.apply();
+    else if (level >= this.live && canStepDown && this.governor.missing) this.roomMissT += frameMs / 1000;
   }
 
-  /** Push the governor's level to the renderer. */
+  /**
+   * While dynamic resolution is held down there is no headroom: giving a feature back could only fail. Features
+   * return once the resolution has left its minimum, dynamic resolution itself is switched off once it is back at
+   * the maximum.
+   */
+  private canStepUp(scale: number): boolean {
+    if (!this.dynres || this.governor.level <= 0) return true;
+    const max = this.base.renderScale;
+    if (max - this.scaleMin <= 2 * SCALE_EPS) return true; // no usable range
+    if (this.steps[this.governor.level - 1] === 'scale') return scale >= max - SCALE_EPS;
+    return scale > this.scaleMin + SCALE_EPS;
+  }
+
+  roomChanged(): void {
+    if (!this.enabled || this.disposed) return;
+    const missed = this.roomMissT;
+    this.roomMissT = 0;
+    const before = this.room;
+    if (missed >= ROOM_MISS_S && this.live + this.room < this.steps.length) this.room++;
+    // give a room step back only after the governor proved headroom by returning at least one live step
+    else if (missed === 0 && this.room > 0 && this.governor.level < this.live) this.room--;
+    this.governor.disturb();
+    if (this.room !== before) this.apply();
+  }
+
+  private countLive(): number {
+    if (this.roomLive) return this.steps.length;
+    let n = 0;
+    for (let i = 0; i < this.steps.length; i++) if (!ROOM_STEPS.includes(this.steps[i] as LadderStep)) n++;
+    return n;
+  }
+
+  /** Push the current level to the renderer. */
   private apply(): void {
-    const level = this.governor.level;
-    ladderQuality(this.base, this.steps, level, this.scaleMode, this.current);
+    ladderQuality(this.base, this.steps, this.governor.level, this.scaleMode, this.current, this.live, this.room);
     // setQuality only when a QualitySettings field differs (the scale step lives in setDynamicResolution)
-    if (this.settingsLevel(level) !== this.settingsLevel(this.appliedLevel)) this.renderer.setQuality(this.current);
-    this.appliedLevel = level;
+    const settings = this.settingsCount();
+    if (settings !== this.appliedSettings) this.renderer.setQuality(this.current);
+    this.appliedSettings = settings;
     this.syncDynres();
     this.publish();
   }
 
   /** Number of applied ladder steps that live in QualitySettings (everything except 'scale'). */
-  private settingsLevel(level: number): number {
-    let n = 0;
-    for (let i = 0; i < level && i < this.steps.length; i++) if (this.steps[i] !== 'scale') n++;
+  private settingsCount(): number {
+    let n = this.room;
+    for (let i = 0; i < this.governor.level && i < this.steps.length; i++) if (this.steps[i] !== 'scale') n++;
     return n;
+  }
+
+  /** Back to the base quality (bookkeeping only). */
+  private resetLevels(): void {
+    this.governor.reset();
+    this.room = 0;
+    this.roomMissT = 0;
+    this.appliedSettings = 0;
+    ladderQuality(this.base, this.steps, 0, this.scaleMode, this.current);
   }
 
   /** Keep the renderer's dynamic resolution in line with the level and the effective target (calls it only on change). */
@@ -182,9 +253,10 @@ class Controller implements DynamicQuality {
   }
 
   private publish(): void {
-    const level = this.governor.level;
+    const level = this.level;
     this.shownCapped = this.governor.capped;
-    this.label = level > 0 ? LADDER_LABELS[this.steps[level - 1] as LadderStep] : '';
+    const last = this.room > 0 ? this.live + this.room : level;
+    this.label = last > 0 ? LADDER_LABELS[this.steps[last - 1] as LadderStep] : '';
     this.monitor.setQualityInfo(this.enabled ? level : -1, this.steps.length, this.governor.capped ? (this.label ? this.label + ' · Limit' : 'Limit') : this.label);
   }
 
@@ -199,10 +271,9 @@ class Controller implements DynamicQuality {
     if (scale) this.scaleMode = scale;
     this.steps = buildLadder(this.base, this.scaleMode);
     this.scaleMin = dynamicScaleRange(this.base).min;
-    this.governor.reset();
-    this.governor.setMaxLevel(this.steps.length);
-    this.appliedLevel = 0;
-    ladderQuality(this.base, this.steps, 0, this.scaleMode, this.current);
+    this.live = this.countLive();
+    this.resetLevels();
+    this.governor.setMaxLevel(this.live);
     this.renderer.setQuality(this.current);
     this.syncDynres();
     this.publish();
@@ -212,10 +283,8 @@ class Controller implements DynamicQuality {
     if (enabled === this.enabled) return;
     this.enabled = enabled;
     if (!enabled) {
-      const reduced = this.settingsLevel(this.appliedLevel) > 0;
-      this.governor.reset();
-      this.appliedLevel = 0;
-      ladderQuality(this.base, this.steps, 0, this.scaleMode, this.current);
+      const reduced = this.appliedSettings > 0;
+      this.resetLevels();
       if (reduced) this.renderer.setQuality(this.current);
     }
     this.lastFrames = -1;
@@ -223,8 +292,18 @@ class Controller implements DynamicQuality {
     this.publish();
   }
 
-  frameListener(): { idle(dt: number): void } {
-    if (!this.listener) this.listener = { idle: (dt: number) => this.update(dt) };
+  frameListener(): DynamicQualityListener {
+    if (!this.listener) {
+      this.listener = {
+        frame: (_dt, frame) => {
+          if (frame.roomId === this.lastRoom) return;
+          const first = this.lastRoom < 0;
+          this.lastRoom = frame.roomId;
+          if (!first) this.roomChanged();
+        },
+        idle: (dt) => this.update(dt),
+      };
+    }
     return this.listener;
   }
 

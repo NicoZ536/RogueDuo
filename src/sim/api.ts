@@ -645,7 +645,7 @@ export type ProgressEvent =
 
 export type SimEvent =
   // combat feedback (cosmetic, high volume)
-  | { t: 'damage'; target: number; source: number; amount: number; dtype: DamageType; crit: boolean; kill: boolean; x: number; y: number; dot?: boolean; shielded?: boolean }
+  | { t: 'damage'; target: number; source: number; amount: number; dtype: DamageType; crit: boolean; kill: boolean; x: number; y: number; dot?: boolean; shielded?: boolean; /** Direct hits: direction of the blow (radians). */ dir?: number; /** Direct player hits: 0 light, 1 medium, 2 heavy. */ weight?: 0 | 1 | 2 }
   | { t: 'heal'; target: number; amount: number; x: number; y: number }
   | { t: 'miss'; target: number; x: number; y: number; reason: 'dodge' | 'immune' | 'block' }
   | { t: 'status'; target: number; status: StatusId; stacks: number; on: boolean }
@@ -654,11 +654,40 @@ export type SimEvent =
   | { t: 'telegraphEnd'; id: number }
   | { t: 'vfx'; fx: string; x: number; y: number; dir?: number; scale?: number; ent?: number; dur?: number; x2?: number; y2?: number; color?: number }
   | { t: 'sfx'; id: string; x?: number; y?: number; vol?: number }
-  | { t: 'shake'; amount: number; dur: number }
-  | { t: 'hitstop'; ms: number }
+  /**
+   * Camera shake. Optional, additive: `player` = only that player's device plays it in full (the partner's ignores it),
+   * `dir` = kick along this direction first (radians), `x`/`y` = origin for distance falloff, `hurt` = the player was hit.
+   */
+  | { t: 'shake'; amount: number; dur: number; player?: number; dir?: number; x?: number; y?: number; hurt?: boolean }
+  /**
+   * Freeze the animation of the attacker `ent` (0 = nobody, ranged hit) and the `targets` for `ms`. Presentation only:
+   * entity positions keep following the snapshots. `player` = whose hit it was; the partner's device ignores it.
+   * Without `ent` / `targets` (older emitters) the whole scene's animations pause.
+   */
+  | { t: 'hitstop'; ms: number; ent?: number; targets?: number[]; player?: number }
+  /** One per player and tick: the swing / shot / blast connected. Contact point and direction of the heaviest hit. */
+  | {
+      t: 'impact';
+      ent: number;
+      player: number;
+      ability: string;
+      weight: 0 | 1 | 2;
+      dir: number;
+      x: number;
+      y: number;
+      dtype: DamageType;
+      crit: boolean;
+      hits: number;
+      kills: number;
+      melee: boolean;
+    }
+  /** Stagger bar of elites, wardens, bosses and guarding enemies: filling (0..1), broken open for `dur` seconds, over. */
+  | { t: 'stagger'; ent: number; state: 'fill' | 'break' | 'end'; value: number; dur?: number }
+  /** Presentation-only slow motion on both devices: play effects and animations at `scale` for `dur` real seconds. */
+  | { t: 'slowmo'; dur: number; scale: number; reason: 'lastEnemy' | 'elite' | 'boss'; ent: number; x: number; y: number }
   | { t: 'float'; text: string; x: number; y: number; style: 'info' | 'good' | 'bad' | 'synergy' | 'gold' | 'xp' }
   | { t: 'spawn'; ent: number; how: 'fade' | 'burrow' | 'portal' | 'drop' | 'summon' | 'instant' }
-  | { t: 'death'; ent: number; kind: number; def: number; x: number; y: number; elite: boolean; boss: boolean }
+  | { t: 'death'; ent: number; kind: number; def: number; x: number; y: number; elite: boolean; boss: boolean; /** Throw direction (radians) and distance in metres; absent = collapse on the spot. */ dir?: number; force?: number }
   // co-op
   | { t: 'synergy'; id: string; x: number; y: number; players: number }
   | { t: 'soulAct'; id: string; player: number; resonance: boolean; x: number; y: number }

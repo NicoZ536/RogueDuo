@@ -65,6 +65,7 @@ export interface WorldOptions {
   tuning?: Partial<NetTuning>;
   hostBuild?: string;
   wrapClientLink?: (make: LinkFactory) => LinkFactory;
+  wrapHostLink?: (make: LinkFactory) => LinkFactory;
 }
 
 /** Call once per describe block; register `cleanup` with afterEach. */
@@ -102,10 +103,11 @@ export function sessionWorlds() {
       return p;
     };
     const ticket = generateTicket(cfg.lobbyTtl);
-    const host = mk((deps) => new HostSession(cfg, deps, 'local', 'Brannok'), over.hostBuild ?? 'b1');
+    const host = mk((deps) => new HostSession(cfg, deps, 'local', 'Brannok'), over.hostBuild ?? 'b1', over.wrapHostLink);
     host.session.openLobby(wire.host, ticket, 'https://game.test/');
     const join = (name = 'Mira', withSecret = true): Probe<ClientSession> => {
       wire.verified = withSecret;
+      wire.client.closed = false; // an earlier client session may have closed this end; a new device opens its own
       const client = mk((deps) => new ClientSession(cfg, deps, 'local', name), 'b1', over.wrapClientLink);
       client.session.beginJoin(wire.client, withSecret ? ticket : { code: ticket.code });
       return client;

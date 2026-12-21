@@ -174,7 +174,7 @@ export class LootFeed {
   constructor() {
     const counter = (cls: string, iconId: string, label: string): Counter => {
       const num = h('span.rd-num');
-      const el = h('span.rdh-gain', { class: cls, hidden: true, aria: { label } }, icon(iconId, 14), num);
+      const el = h('span.rdh-gain', { class: cls, hidden: true, aria: { label } }, icon(iconId, 12), num);
       this.gains.appendChild(el);
       return { el, num, value: 0, t: 0 };
     };
@@ -210,7 +210,7 @@ export class LootFeed {
     const el = h(
       'div.rdh-lootrow',
       { class: `rd-rarity-${rarity}`, style: { '--rdh-accent': rarityColor(rarity) } },
-      icon(iconId, 30, frame ? { frame: 'item', rarity } : { frame: 'round' }),
+      icon(iconId, 22, frame ? { frame: 'item', rarity } : { frame: 'round' }),
       h('div.rdh-lootrow__text', h('div.rdh-lootrow__name.rd-ellipsis', name), sub ? h('div.rdh-lootrow__sub', sub) : null),
     );
     const high = rarity === 'legendary' || rarity === 'mythic';

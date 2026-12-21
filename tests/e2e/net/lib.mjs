@@ -139,6 +139,20 @@ export function waitState(page, predicate, timeout = 20000, arg) {
   );
 }
 
+/**
+ * Wait until the link quality shown to the player settles at `min` bars or better (heartbeats every second or
+ * faster keep refreshing it). A single sample would measure how busy this machine is at that very moment.
+ */
+export async function settledQuality(page, min = 3, timeout = 20000) {
+  const t0 = Date.now();
+  for (;;) {
+    const stats = await page.evaluate(() => window.__net.testConnection());
+    if (stats.quality >= min) return { ...stats, settledMs: Date.now() - t0 };
+    if (Date.now() - t0 > timeout) throw new Error(`link quality did not settle within ${timeout} ms: ${JSON.stringify(stats)}`);
+    await sleep(500);
+  }
+}
+
 /** Tiny test runner: sequential steps, summary, exit code. */
 export function createReport(title) {
   const results = [];

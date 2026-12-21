@@ -15,7 +15,7 @@ Leistungs-Werkzeuge (`src/perf`): Messen (PerfMonitor + Overlay), Einstufen (Lei
 | `src/perf/benchmark.ts`, `benchScore.ts`, `benchScene.ts`, `benchContent.ts`, `reportText.ts` | `runBenchmark` — reproduzierbare Testszene, Abschnitte, Punkte, Empfehlung |
 | `src/perf/governor.ts`, `dynamicQuality.ts` | `createDynamicQuality` — Qualitätsleiter mit Hysterese (reine Logik + Renderer-Anbindung) |
 | `src/perf/harness.ts`, `perf-harness.html` | Dev-Harness: echter Renderer + Testszene + Overlay + Leistungstest |
-| `tests/unit/perf/**`, `tests/e2e/perf/benchmark.mjs` | 119 Unit-Tests, End-to-End-Prüfung mit Playwright |
+| `tests/unit/perf/**`, `tests/e2e/perf/benchmark.mjs` | 127 Unit-Tests, End-to-End-Prüfung mit Playwright |
 
 `src/perf` benutzt vom Renderer nur die öffentliche API (`src/render/api.ts`, `QUALITY_PRESETS`, `cloneQuality`,
 `dynamicScaleRange` aus `src/render/index.ts`). Zusätzlich gelesen: Konstanten aus `src/sim/api.ts`, `Rng` aus
@@ -38,9 +38,9 @@ Heap-Wachstum pro Bild (Hot-Path-Regel in `CLAUDE.md`).
 
 Die Budgets für `high` stammen aus `docs/RENDER_GUIDE.md` §7, die übrigen sind daraus abgeleitete **Zielwerte** —
 auf dem Gerät zu bestätigen. Gezählt im Harness (Stufe `high`, Stand dieses Commits, Renderer wird gerade
-überarbeitet): 30 Figuren = 82 Draw Calls / 78 k Dreiecke / 4 Lichter; 60 Figuren = 142 Draw Calls / 120 k Dreiecke.
+überarbeitet, echte Inhalte): 30 Figuren = 81 Draw Calls / 62 k Dreiecke / 4 Lichter; 60 Figuren = 141 Draw Calls / 97 k Dreiecke.
 60 Figuren liegen damit knapp unter dem Draw-Call-Budget — jede Figur kostet einen Draw Call plus einen im
-Schattenpass (ohne Schatten: 50 statt 82).
+Schattenpass (ohne Schatten: 49 statt 81).
 
 ## 3. Leistungstest (`runBenchmark`)
 
@@ -64,8 +64,10 @@ eigene `requestAnimationFrame`-Schleife; **die App-Schleife muss so lange angeha
 
 Jeder Abschnitt rendert zuerst eine Einschwingzeit (nicht gemessen: Shader-Kompilierung, Pools) und misst dann die
 echten Abstände zwischen den Animation-Frames. Geplante Dauer: 20,5 s (im Unit-Test abgesichert: ≤ 22 s) plus
-Laden des Raums; der vollständige Lauf im Harness dauerte hier 25,3 s (auf einem langsamen Software-Renderer, der
-einzelne Abschnitte verlängert).
+Laden des Raums; der vollständige Lauf im Harness dauerte hier 25,1 s (auf einem langsamen Software-Renderer, der
+einzelne Abschnitte verlängert). Ändert sich zwischen zwei Abschnitten eine Einstellung, für die der Renderer den Raum
+neu aufbaut (`envDetail`, `fog`, `liquids`, `weather` — fünfmal pro Lauf), wartet der Test den Aufbau ab, damit kein
+Bild ohne Umgebung gemessen wird.
 
 | # | id | Szene | Einstellung | Einschwingen + Messung | misst |
 |---|---|---|---|---|---|
@@ -126,7 +128,7 @@ nichts, lautet die Empfehlung `low`. `presetFromReport(report)` liefert `null` b
 | `hidden` | Seite war irgendwann nicht sichtbar (`visibilitychange`) — der Lauf endet sofort |
 | `canvas_hidden` | Canvas wird nicht angezeigt (`display: none`, nicht im Dokument, Größe 0) |
 | `throttled` | ≥ 6 s lang keine Animation-Frames (Watchdog; der Lauf endet, statt zu hängen) |
-| `suspended` | ≥ 3 Lücken über 1 s innerhalb von Messungen oder zusammen > 15 % der Laufzeit |
+| `suspended` | ≥ 3 Lücken über 1 s innerhalb von Messungen (der Lauf endet dann sofort — auch wenn das Gerät für jedes Bild über 1 s braucht) oder zusammen > 15 % der Laufzeit |
 | `context_lost` | WebGL-Kontext verloren |
 | `too_few_frames` | Referenzabschnitt ohne verwertbare Bilder |
 | `not_rendering` | Referenzabschnitt ohne Draw Calls |
@@ -152,7 +154,7 @@ den Canvas sichtbar zeigen.
 const monitor = createPerfMonitor(renderer);
 const dq = createDynamicQuality(renderer, monitor, { targetFps: 60, preset: 'high' });
 loop.add(monitor.frameListener());   // idle(dt) → monitor.sample(dt)
-loop.add(dq.frameListener());        // idle(dt) → dq.update(dt)   — NACH dem Monitor
+loop.add(dq.frameListener());        // idle(dt) → dq.update(dt)   — NACH dem Monitor; neue roomId → dq.roomChanged()
 ```
 
 `targetFps: 0` folgt der Bildwiederholrate, die der Monitor beobachtet hat. `preset` ist ein Stufenname oder eine
@@ -171,13 +173,22 @@ Schritte, die an der Basis nichts ändern würden, entfallen (`low` hat nur Aufl
 | 2 | Partikel | `particles` × 0,5 (min. 0,2) |
 | 3 | Schatten | eine Stufe tiefer (`high` → `low` → `blob`), Schattenkarte halbiert (min. 512) |
 | 4 | Bloom | aus |
-| 5 | Details | `envDetail` × 0,6 (min. 0,2) |
-| 6 | Nebel | `volumetric` → `simple` |
+| 5 | Details | `envDetail` × 0,6 (min. 0,2) — **nur beim Raumwechsel** |
+| 6 | Nebel | `volumetric` → `simple` — **nur beim Raumwechsel** |
 
 `scale: 'always'` (Nutzer hat „Dynamische Auflösung" an): Auflösung skaliert schon auf Stufe 0, die Leiter beginnt
 bei Partikel. `scale: 'never'`: Auflösung wird nie angefasst. Solange die dynamische Auflösung des Renderers noch
-nicht an ihrer Untergrenze ist, wird keine weitere Stufe aufgegeben. Der Renderer wird nur bei einem Stufenwechsel
+nicht an ihrer Untergrenze ist, wird keine weitere Stufe aufgegeben. Umgekehrt kommt nichts zurück, solange sie an der
+Untergrenze klebt; ganz abgeschaltet wird sie erst, wenn sie von selbst wieder bei 100 % angekommen ist. Der Renderer wird nur bei einem Stufenwechsel
 angefasst (`setQuality` höchstens einmal je Wechsel).
+
+**Raumstufen (5 und 6):** Kein Umgebungs-Kit hat derzeit ein `setQuality`; der Renderer baut dann bei jeder Änderung
+von Details oder Nebel den Raum neu auf und Boden, Figuren und Telegraphs verschwinden kurz. Mitten im Kampf ist das
+schlimmer als eine niedrige Bildrate. Deshalb bewegt sich der Regler im Raum nur zwischen Stufe 0 und 4. Hat ein Raum das
+Ziel mit allen vier Stufen insgesamt ≥ 3 s verfehlt, wird **beim nächsten Raumwechsel** eine Raumstufe aufgegeben. Eine
+kommt zurück, wenn der Raum nicht verfehlt hat und mindestens eine der Stufen 1–4 schon wieder frei ist. Am besten ruft
+die App `dq.roomChanged()` direkt **vor** `renderer.setLayout()` (dann wird nur einmal gebaut); der Loop-Adapter erkennt
+den Wechsel sonst an `FrameView.roomId`. `roomSteps: 'live'` hebt die Sperre auf, sobald die Kits `setQuality` können.
 
 ### Schwellen (`DEFAULT_GOVERNOR` in `governor.ts`)
 
@@ -204,14 +215,13 @@ Stromsparmodus), dann hilft keine Qualitätsstufe. Normalerweise greift schon di
 erkennt der Regler nach drei wirkungslosen Schritten, dass er nichts ausrichten kann.
 
 **Bekannte Nebenwirkungen:** Schatten- und Bloom-Wechsel kompilieren Shader neu (kurzer Ruckler, deshalb die
-0,75 s Pause). `envDetail` / Nebel können den Raum neu aufbauen, wenn das Umgebungs-Kit kein `setQuality` hat —
-deshalb stehen sie am Ende der Leiter. Laut `docs/RENDER_GUIDE.md` §9 wertet der Renderer-Kern `particles` und
+0,75 s Pause). Laut `docs/RENDER_GUIDE.md` §9 wertet der Renderer-Kern `particles` und
 `fog: 'volumetric'` derzeit nicht selbst aus; diese Stufen wirken erst, sobald VFX/Kits sie umsetzen.
 
 ## 5. Overlay lesen (`createPerfMonitor`)
 
 ```ts
-const monitor = createPerfMonitor(renderer, { anchor: 'top-left', targetFps: 0 });
+const monitor = createPerfMonitor(renderer, { anchor: 'bottom-left', targetFps: 0 });
 monitor.setOverlay('off' | 'fps' | 'detail');   // Einstellungen „FPS anzeigen" / „Leistungs-Overlay"
 monitor.sample(dt);                             // einmal pro Bild nach dem Rendern
 ```
@@ -219,7 +229,9 @@ monitor.sample(dt);                             // einmal pro Bild nach dem Rend
 `sample()` allokiert nichts: echter Abstand zum vorigen Aufruf (Wanduhr, nicht das auf 0,1 s gekappte `dt`) in einen
 Ringpuffer (240 Bilder), Zähler für lange Bilder. Statistik (Sortieren) und DOM höchstens **4×/s**; Textknoten
 werden nur geschrieben, wenn sich der Text ändert. Das Element hat `pointer-events: none`, sitzt innerhalb der
-Safe-Area und entsteht erst, wenn ein Modus eingeschaltet wird.
+Safe-Area und entsteht erst, wenn ein Modus eingeschaltet wird. Standardecke ist **unten links**: Oben stehen im HUD
+Lebensbalken, Ziel und Knöpfe. Der FPS-Zähler liegt dort unter dem Joystick; das Detail-Overlay (rund 241×174 px) liegt
+durchsichtig über ihm, Berührungen gehen hindurch.
 
 ```
 118 fps                                  Kopfzeile: grün ≤ Ziel × 1,15 (p95) · gelb ≤ × 1,6 · rot darüber
@@ -235,7 +247,8 @@ Heap 62 MB                               nur Chrome
 
 Graph: ein Balken je Bild (rechts = neu), Hilfslinien bei Ziel und 2 × Ziel, Farben wie die Kopfzeile.
 „Ruckler" = Bild länger als 1,5 × Ziel; ohne festes Ziel 1,5 × Median (mindestens Median + 4 ms). Lücken über 1 s
-(App im Hintergrund) zählen als Pause, nicht als Bild.
+(App im Hintergrund) zählen als Pause, nicht als Bild; ab der dritten in Folge gelten sie als echte Bildrate. Unter
+10 fps zeigt die Kopfzeile eine Nachkommastelle.
 
 Lesehilfe: **p95 hoch, Ø gut** → einzelne Ruckler (GC, Shader, Laden). **CPU nahe Bildzeit** → JS-begrenzt
 (Sim/Animation/Draw Calls). **Render-Scale klebt bei 0,65** → GPU-Füllrate. **Bildrate exakt 60 oder 30 bei wenig
@@ -245,7 +258,7 @@ CPU** → Grenze von außen (§7).
 
 **Dev-Harness im LAN** (nicht Teil des Produktions-Builds): `npm run dev`, dann am Telefon
 `http://<rechner-ip>:5173/perf-harness.html`. Parameter: `preset=`, `overlay=off|fps|detail`, `actors=`, `burst=`,
-`dq=1`, `target=`, `scale=ladder|always|never`, `auto=1` (Test sofort starten), `content=fixtures`. Der Bericht
+`dq=1`, `target=`, `scale=ladder|always|never`, `rooms=change|live`, `auto=1` (Test sofort starten), `content=fixtures`. Der Bericht
 erscheint als Text und in `window.__perf.report`.
 
 **iPhone / iPad (Safari Web Inspector):** Am Gerät *Einstellungen → Apps → Safari → Erweitert → Web-Inspektor* an.
@@ -260,6 +273,11 @@ in Safari nicht; GPU-Last nur indirekt über den Abschnitt `scale_low` des Leist
 den verwendeten Renderer.
 
 ## 7. 120 Hz in iOS Safari — was wir wissen und was nicht
+
+> **Quellenstand:** Die WebKit-Einträge stammen aus der ersten Fassung dieses Dokuments und konnten bei der Überarbeitung
+> nicht erneut geöffnet werden (bugs.webkit.org ist aus der Entwicklungsumgebung nicht erreichbar). Alles in diesem
+> Abschnitt ist eine Erwartung, die der Gerätetest (§9, Schritte 2, 3 und 9) bestätigen oder widerlegen muss. Der Pfad zu
+> den Safari-Einstellungen heißt seit iOS 18 *Einstellungen → Apps → Safari → Erweitert*.
 
 - **Standard ist 60 fps.** Safari hält `requestAnimationFrame` auf ProMotion-Geräten per Feature-Flag
   „Prefer Page Rendering Updates near 60fps" (standardmäßig **an**) bei etwa 60 fps. Schaltet man das Flag in
@@ -288,34 +306,36 @@ beobachtete Bildschirmrate und erkennt eine später auftretende Grenze.
 ## 8. Messwerte aus dieser Umgebung — Software-Rendering, keine Gerätewerte
 
 Headless-Chromium 158, ANGLE/Vulkan auf **SwiftShader**, 4 CPU-Kerne, die sich die Maschine während der Messung
-mit anderen laufenden Prozessen teilten. Die Werte schwanken von Lauf zu Lauf um ein Mehrfaches (z. B. lagen die
-30 Figuren in zwei Läufen bei 4,5 und 12,6 fps) und taugen nur als Beleg, dass die Werkzeuge funktionieren.
+mit anderen laufenden Prozessen teilten. Die Werte schwanken von Lauf zu Lauf um ein Mehrfaches (die 30 Figuren lagen
+in drei Läufen bei 2,6, 12,5 und 15,4 fps) und taugen nur als Beleg, dass die Werkzeuge funktionieren.
 
-Vollständiger Lauf (`PERF_BENCH_SCALE=1`), Canvas **426×197 bei DPR 1** (ein Sechzehntel der Pixel des Zielgeräts):
-7 Punkte, Empfehlung `low`, 60 Hz erkannt, Engpass „GPU / Füllrate", Dauer 25,3 s.
+Vollständiger Lauf (`PERF_BENCH_SCALE=1`, echte Inhalte), Canvas **426×197 bei DPR 1** (ein Sechzehntel der Pixel, die
+`high` auf dem Zielgerät rendert): 7 Punkte, Empfehlung `low`, Bildwiederholrate nicht erkannt (Untergrenze 50 Hz),
+Engpass „GPU / Füllrate", Dauer 25,1 s.
 
 | Abschnitt | fps | fps p95 | Ø ms | p95 ms | JS ms | Draws | Dreiecke | Auflösung | Bilder |
 |---|---|---|---|---|---|---|---|---|---|
-| Aufwärmen | 8,7 | 6,7 | 115,2 | 150,1 | 15,4 | 82 | 78,0 k | 426×197 | 11 |
-| Bildwiederholrate | 60,0 | 59,9 | 16,7 | 16,7 | 1,6 | 12 | 22,1 k | 256×118 | 49 |
-| 10 Figuren | 7,5 | 5,5 | 133,3 | 183,4 | 9,9 | 42 | 47,7 k | 426×197 | 10 |
-| 60 Figuren | 8,3 | 5,0 | 121,2 | 200,1 | 9,5 | 142 | 120,0 k | 426×197 | 11 |
-| 30 Figuren | 12,6 | 8,6 | 79,2 | 116,7 | 4,5 | 82 | 78,1 k | 426×197 | 16 |
-| Schatten aus | 21,0 | 12,0 | 47,5 | 83,3 | 4,8 | 50 | 44,0 k | 426×197 | 27 |
-| Nachbearbeitung aus | 13,8 | 10,0 | 72,2 | 100,0 | 3,1 | 75 | 77,9 k | 426×197 | 18 |
-| Reduzierte Auflösung | 15,2 | 8,6 | 65,8 | 116,6 | 4,3 | 80 | 78,0 k | 256×118 | 19 |
-| Effektgewitter | 12,5 | 8,6 | 80,2 | 116,5 | 4,4 | 82 | 78,3 k | 426×197 | 16 |
-| Stufe Niedrig | 31,2 | 20,0 | 32,1 | 50,1 | 3,7 | 43 | 44,2 k | 256×118 | 39 |
-| Stufe Mittel | 14,4 | 10,0 | 69,4 | 100,1 | 7,1 | 80 | 77,8 k | 341×158 | 18 |
-| Stufe Hoch | 13,7 | 10,0 | 73,1 | 100,0 | 4,2 | 82 | 77,8 k | 426×197 | 18 |
-| Stufe Ultra | 10,4 | 7,5 | 96,2 | 133,3 | 3,7 | 82 | 77,9 k | 426×197 | 13 |
+| Aufwärmen | 5,7 | 4,3 | 175,0 | 233,3 | 13,9 | 81 | 62,4 k | 426×197 | 8 |
+| Bildwiederholrate | 30,6 | 12,0 | 32,7 | 83,3 | 3,0 | 12 | 17,2 k | 256×118 | 25 |
+| 10 Figuren | 12,8 | 4,3 | 78,4 | 233,3 | 6,2 | 41 | 36,8 k | 426×197 | 17 |
+| 60 Figuren | 5,9 | 4,6 | 168,7 | 216,7 | 15,3 | 141 | 96,7 k | 426×197 | 8 |
+| 30 Figuren | 12,5 | 7,5 | 80,2 | 133,3 | 8,5 | 81 | 62,3 k | 426×197 | 16 |
+| Schatten aus | 25,6 | 15,0 | 39,1 | 66,7 | 3,9 | 49 | 36,7 k | 426×197 | 32 |
+| Nachbearbeitung aus | 23,7 | 20,0 | 42,2 | 50,1 | 2,5 | 74 | 62,3 k | 426×197 | 30 |
+| Reduzierte Auflösung | 21,8 | 15,0 | 45,8 | 66,6 | 3,0 | 78 | 62,2 k | 256×118 | 28 |
+| Effektgewitter | 12,5 | 7,5 | 80,2 | 133,4 | 7,3 | 81 | 62,5 k | 426×197 | 16 |
+| Stufe Niedrig | 49,7 | 30,0 | 20,1 | 33,3 | 2,4 | 42 | 35,6 k | 256×118 | 63 |
+| Stufe Mittel | 22,6 | 12,0 | 44,3 | 83,3 | 3,4 | 79 | 61,6 k | 341×158 | 29 |
+| Stufe Hoch | 12,8 | 8,6 | 78,1 | 116,7 | 5,7 | 81 | 62,2 k | 426×197 | 16 |
+| Stufe Ultra | 14,3 | 10,0 | 70,2 | 100,0 | 4,3 | 81 | 62,3 k | 426×197 | 19 |
 
 In Gerätegröße (852×393 CSS bei DPR 2 = 1704×786 intern, Stufe `high`, 30 Figuren) schaffte SwiftShader rund
-**2 fps** — der Leistungstest wird im e2e deshalb im kleinen Fenster gefahren, das Overlay in Gerätegröße geprüft.
+**3 fps** — der Leistungstest wird im e2e deshalb im kleinen Fenster gefahren, das Overlay in Gerätegröße geprüft.
 Verlässlich übertragbar sind nur die gezählten Größen (Draw Calls, Dreiecke, Auflösungen, Lichter), nicht die Zeiten.
 
-Dynamische Qualität im selben Aufbau (Ziel 120 fps, unerreichbar): Stufe 0 → 6 in etwa 17 s, Render-Scale 0,65,
-Bildrate von 8 auf 11 fps; nach `dispose()` wieder die volle Stufe `high`.
+Dynamische Qualität im selben Aufbau (Ziel 120 fps, unerreichbar): Stufe 0 → 4 in etwa 12 s, Render-Scale 0,65, Bildrate
+von 5 auf 17–20 fps (die übrige Last der Maschine schwankte mit); im Raum bleibt es bei Stufe 4, `roomChanged()` nimmt
+Stufe 5 dazu; nach `dispose()` wieder die volle Stufe `high`.
 
 ## 9. Checkliste für den Gerätetest
 
@@ -345,7 +365,7 @@ Hand ist) den Berichtstext aus dem Dev-Harness.
 ## 10. Tests und Befehle
 
 ```bash
-npx vitest run tests/unit/perf                 # 119 Tests: Ringpuffer, Perzentile, Monitor/Overlay (happy-dom),
+npx vitest run tests/unit/perf                 # 127 Tests: Ringpuffer, Perzentile, Monitor/Overlay (happy-dom),
                                                # Regler-Entscheidungen, Leiter, Punkte/Empfehlung, Szenen-Generator,
                                                # Ablauf des Leistungstests mit virtuellem Browser
 npx tsc --noEmit -p tsconfig.render.json       # Bereichs-Typecheck (enthält src/perf)
@@ -355,8 +375,8 @@ PERF_BENCH_SCALE=1 node tests/e2e/perf/benchmark.mjs    # Abschnitte in voller L
 
 Das e2e prüft gegen den echten Renderer: FPS-Zähler und Detail-Overlay (Inhalt, Graph, Drosselung, klickdurchlässig,
 im Bild), vollständiger Leistungstest mit plausiblem Bericht, Wiederherstellung von Qualität / Layout / Auflösung,
-Abbruch (`AbortError`), versteckter Tab (ungültiger Bericht), Qualitätsregler (Leiter bewegt sich, Overlay zeigt die
-Stufe, `dispose()` stellt die Basis her). Es prüft **keine** Bildraten.
+Abbruch (`AbortError`), versteckter Tab (ungültiger Bericht), Qualitätsregler (Leiter bewegt sich, kein Raumaufbau im
+laufenden Raum, Overlay zeigt die Stufe, `dispose()` stellt die Basis her). Es prüft **keine** Bildraten.
 
 ## 11. Bekannte Grenzen und fehlende Renderer-Hooks
 
@@ -372,6 +392,8 @@ Stufe, `dispose()` stellt die Basis her). Es prüft **keine** Bildraten.
   vergleichbar.
 - **`frameCpuMs`** misst über den Loop-Adapter erst ab dem `frame`-Hook, also ohne `game.update()` (Sim). Für die
   volle JS-Zeit muss die Schleife `monitor.beginFrame()` am Anfang des Animation-Frames rufen.
+- **Umgebungs-Kits ohne `setQuality`:** wichtigster fehlender Hook. Solange kein Kit `EnvironmentInstance.setQuality`
+  umsetzt, kostet jede Änderung von Details / Nebel / Flüssigkeiten / Wetter einen Raumaufbau (siehe §4, Raumstufen).
 - **Fehlende Hooks im Render-Vertrag** (alle umgehbar, siehe `opts.restore`): kein Getter für das aktuelle Layout,
   für den Zustand der dynamischen Auflösung (an/aus, Ziel) und für `setOptions`/`setActive`; `RenderStats` nennt
   weder die Scale-Grenzen der dynamischen Auflösung noch, ob ein GPU-Timer existiert. Wünschenswert für genauere

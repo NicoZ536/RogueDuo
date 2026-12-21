@@ -4,7 +4,7 @@
  * Exclusive choices: Schildwurf form (Richter / Hüter) and Lichtwächter form (Banner / Racheengel).
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { SPEC_TIERS, add, aflag, ck, inc, more, node, pmod, rk, tree, trig } from './helpers';
+import { LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SPEC_TIERS, add, aflag, ck, inc, more, node, pmod, rk, tree, trig } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const nodes: TalentNode[] = [
     [2, 1],
     'shield:legendary',
     'Schaltet die Fähigkeit Schildwurf frei: ein Schild aus Licht, der zwischen Gegnern springt, sie schwächt und dir bei jedem Treffer einen Schild gewährt.',
-    { requires: ['pas_bollwerk'], requiredLevel: 6, previewAbility: 'pa_schildwurf', atRank1: { grantAbilities: ['pa_schildwurf'] } },
+    { requires: ['pas_bollwerk'], requiredLevel: LEVEL_SKILL_1, previewAbility: 'pa_schildwurf', atRank1: { grantAbilities: ['pa_schildwurf'] } },
   ),
   node(
     'pas_eiserner_wille',
@@ -55,7 +55,7 @@ const nodes: TalentNode[] = [
     [4, 2],
     'golem:holy',
     'Schaltet die Fähigkeit Lichtwächter frei: ein Wächter aus Licht, der Gegner verspottet und Verbündeten in seiner Nähe regelmäßig Schilde gewährt.',
-    { requires: ['pas_bollwerk'], requiredLevel: 12, previewAbility: 'pa_lichtwaechter', atRank1: { grantAbilities: ['pa_lichtwaechter'] } },
+    { requires: ['pas_bollwerk'], requiredLevel: LEVEL_SKILL_2, previewAbility: 'pa_lichtwaechter', atRank1: { grantAbilities: ['pa_lichtwaechter'] } },
   ),
   node(
     'pas_schildreflex',
@@ -239,7 +239,7 @@ const nodes: TalentNode[] = [
     {
       requires: ['pas_waechter_banner', 'pas_waechter_racheengel'],
       requiresAny: true,
-      requiredLevel: 20,
+      requiredLevel: LEVEL_ULTIMATE,
       previewAbility: 'pa_goettlicher_schutz',
       atRank1: { grantAbilities: ['pa_goettlicher_schutz'] },
     },

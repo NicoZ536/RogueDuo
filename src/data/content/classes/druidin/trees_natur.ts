@@ -1,9 +1,10 @@
 /**
  * Druidin — specialisation tree 'dr_natur' (node prefix drn_): plants, roots, area control.
- * Tier y needs 2·y points in the tree. Exclusive branches sit side by side on one tier.
+ * Tier y needs 2·y points in the tree; the second skill and the ultimate open one / three points earlier, so that
+ * they can really be learned at their class level (8 / 12, GAME_DESIGN §2). Exclusive branches sit side by side on one tier.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { add, flag, param, ranks } from './helpers';
+import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, add, flag, param, ranks } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -68,7 +69,7 @@ const nodes: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 1 },
     requiredPoints: 2,
-    requiredLevel: 5,
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['dr_wurzelgefaengnis'] },
     previewAbility: 'dr_wurzelgefaengnis',
   },
@@ -94,7 +95,7 @@ const nodes: TalentNode[] = [
     id: 'drn_saatbett',
     name: 'Saatbett',
     desc: 'Stirbt ein verwurzelter Gegner, wächst an seiner Stelle {v} s lang ein Dornenfeld ({v2} m, {v3} % Waffenschaden pro Tick).',
-    descValues: { v: [3], v2: [2.5], v3: [18] },
+    descValues: { v: [3], v2: [2.5], v3: [14] },
     icon: 'flower:poison',
     kind: 'mechanic',
     maxRank: 1,
@@ -107,7 +108,7 @@ const nodes: TalentNode[] = [
           id: 'drn_saatbett',
           on: 'onKill',
           cond: { targetStatus: 'root' },
-          effects: [{ op: 'zone', zone: 'dr_dornenfeld', at: 'target', duration: 3, radius: 2.5, coeff: 0.18, dtype: 'nature' }],
+          effects: [{ op: 'zone', zone: 'dr_dornenfeld', at: 'target', duration: 3, radius: 2.5, coeff: 0.14, dtype: 'nature' }],
         },
       ],
     },
@@ -174,8 +175,8 @@ const nodes: TalentNode[] = [
     kind: 'active',
     maxRank: 1,
     pos: { x: 4, y: 4 },
-    requiredPoints: 8,
-    requiredLevel: 12,
+    requiredPoints: 7,
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['dr_sturmboee'] },
     previewAbility: 'dr_sturmboee',
   },
@@ -246,7 +247,7 @@ const nodes: TalentNode[] = [
     kind: 'branch',
     maxRank: 1,
     pos: { x: 3, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drn_herrschaft',
     atRank1: {
       stats: [add('dmgDot', 0.1)],
@@ -271,7 +272,7 @@ const nodes: TalentNode[] = [
     kind: 'branch',
     maxRank: 1,
     pos: { x: 5, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drn_herrschaft',
     atRank1: {
       stats: [add('statusDuration', 0.1)],
@@ -294,7 +295,7 @@ const nodes: TalentNode[] = [
     kind: 'coop',
     maxRank: 1,
     pos: { x: 7, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     atRank1: {
       triggers: [
         {
@@ -319,8 +320,8 @@ const nodes: TalentNode[] = [
     kind: 'ultimate',
     maxRank: 1,
     pos: { x: 4, y: 7 },
-    requiredPoints: 14,
-    requiredLevel: 20,
+    requiredPoints: 11,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['dr_zorn_des_waldes'] },
     previewAbility: 'dr_zorn_des_waldes',
   },
@@ -346,17 +347,17 @@ const nodes: TalentNode[] = [
     id: 'drn_herrin_des_dickichts',
     name: 'Herrin des Dickichts',
     desc: 'Deine Zonen halten {v} % länger, sind {v2} % größer und pulsieren {v3} % schneller. Dafür verursachen deine Grundangriffe {v4} % weniger Schaden.',
-    descValues: { v: [40], v2: [20], v3: [20], v4: [50] },
+    descValues: { v: [30], v2: [20], v3: [15], v4: [50] },
     icon: 'crown:nature',
     kind: 'keystone',
     maxRank: 1,
     pos: { x: 3, y: 9 },
     requires: ['drn_zorn_des_waldes'],
     requiredPoints: 18,
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('duration', 0.4), add('areaSize', 0.2), add('dmgBasic', -0.5)],
-      abilityMods: [param('tag:zone', 'tickInterval', 'more', -0.2)],
+      stats: [add('duration', 0.3), add('areaSize', 0.2), add('dmgBasic', -0.5)],
+      abilityMods: [param('tag:zone', 'tickInterval', 'more', -0.15)],
     },
   },
   {

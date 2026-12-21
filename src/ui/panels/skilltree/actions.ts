@@ -15,15 +15,16 @@ type What = ProfileStoreEvents['change']['what'];
 export interface SkilltreeHooks {
   /**
    * The shared co-op tree changed on this device (allocate / refund / reset). `rev` is campaign.pact.rev after
-   * the change. The session controller should send the pact to the partner, who adopts it when `rev` is newer
-   * (same rule as mergeCampaigns).
+   * the change. Optional: the running session needs no hook — host and client listen to the profile's
+   * 'campaign' / 'all' change events, push the co-op talents into the simulation and merge the campaigns
+   * (mergeCampaigns keeps the pact with the higher `rev`).
    */
   pactChanged?(pact: { rev: number; talents: Record<string, number> }, ctx: AppContext): void;
 }
 
 let hooks: SkilltreeHooks = {};
 
-/** App wiring for things the GameClient contract has no call for yet (see the panel's report). */
+/** Optional observers for the app or a harness. */
 export function setSkilltreeHooks(next: SkilltreeHooks): void {
   hooks = next;
 }

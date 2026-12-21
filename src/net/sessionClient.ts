@@ -2,7 +2,7 @@
  * Client side of a session: announces itself with 'join' through signaling, answers the host's offers, says
  * 'hello' on the reliable channel and — after a loss — keeps asking for a new connection with its resume token.
  */
-import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
+import type { LobbyError, LobbyPlayer, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
 import { NET_PROTO, SessionBase, type SessionDeps } from './session';
 import { toLobbyError } from './errors';
 import { makePeer, makeResume, peerBase, peerGen, type SignalingEx } from './signaling/types';
@@ -11,9 +11,22 @@ import { randomId } from './util/bytes';
 
 const RESUME_FIRST_MS = 1500;
 const RESUME_DEAD_MS = 200;
-const RESUME_REPEAT_MS = 4000;
 /** ICE candidates that arrived before the offer of their link generation (signaling does not guarantee order). */
 const MAX_EARLY_ICE = 32;
+
+/** Lobby entries come from the other device: keep the state well-typed whatever arrives (the UI renders it). */
+function cleanPlayer(v: unknown, isHost: boolean): LobbyPlayer | null {
+  if (!v || typeof v !== 'object') return null;
+  const p = v as Partial<Record<keyof LobbyPlayer, unknown>>;
+  return {
+    name: typeof p.name === 'string' ? p.name.slice(0, 32) : isHost ? 'Spieler 1' : 'Spieler 2',
+    classId: typeof p.classId === 'string' ? (p.classId as LobbyPlayer['classId']) : null,
+    level: typeof p.level === 'number' && Number.isFinite(p.level) ? Math.max(1, Math.floor(p.level)) : 1,
+    ready: p.ready === true,
+    connected: p.connected === true,
+    isHost,
+  };
+}
 
 export class ClientSession extends SessionBase {
   readonly role = 'client' as const;
@@ -25,6 +38,8 @@ export class ClientSession extends SessionBase {
   private offerTimer: ReturnType<typeof setTimeout> | null = null;
   private resumeTimer: ReturnType<typeof setTimeout> | null = null;
   private offerChain: Promise<void> = Promise.resolve();
+  /** Highest link generation an offer was seen for. */
+  private offerGen = 0;
   private earlyIce: { gen: number; cand: RTCIceCandidateInit | null }[] = [];
 
   constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
@@ -91,7 +106,14 @@ export class ClientSession extends SessionBase {
     const gen = peerGen(msg.peer);
     switch (msg.s) {
       case 'offer':
-        // offers are applied strictly one after the other
+        // Offers for one connection are applied strictly one after the other. An offer for a NEWER connection
+        // makes a running one pointless and must not wait for it: its promises may never settle (connection
+        // closed or suspended half-way), which would block every further reconnect attempt.
+        if (gen > this.offerGen) {
+          this.offerGen = gen;
+          this.offerChain = this.onOffer(gen, msg.sdp).catch(() => undefined);
+          return;
+        }
         this.offerChain = this.offerChain.then(() => this.onOffer(gen, msg.sdp)).catch(() => undefined);
         return;
       case 'ice':
@@ -127,8 +149,8 @@ export class ClientSession extends SessionBase {
   private async onOffer(gen: number, sdp: string): Promise<void> {
     if (this.phase === 'closed' || gen < this.linkGen) return;
     this.stopJoinTimers();
+    let link = this.link;
     try {
-      let link = this.link;
       if (link && gen === this.linkGen && link.alive) {
         // renegotiation of the existing connection (ICE restart)
         this.log('Wiederverbindung: ICE-Neustart vom Host erhalten.');
@@ -157,6 +179,7 @@ export class ClientSession extends SessionBase {
       if (this.link !== link || this.isClosed()) return;
       this.signaling?.send({ s: 'answer', peer: makePeer(this.peerId, gen), sdp: answer });
     } catch (err) {
+      if (this.isClosed() || (link && this.link !== link)) return; // replaced or dropped meanwhile: nobody waits for it
       const detail = err instanceof Error ? err.message : String(err);
       this.log(`Angebot des Hosts konnte nicht verarbeitet werden: ${detail}`);
       if (this.phase === 'handshake') this.fail('ice_failed', detail);
@@ -217,9 +240,7 @@ export class ClientSession extends SessionBase {
 
   protected override handleMessage(msg: NetMessage): void {
     if (msg.m === 'lobby' && Array.isArray(msg.players)) {
-      const p0 = msg.players[0];
-      const p1 = msg.players[1];
-      this.state.players = [p0 && typeof p0 === 'object' ? p0 : null, p1 && typeof p1 === 'object' ? p1 : null];
+      this.state.players = [cleanPlayer(msg.players[0], true), cleanPlayer(msg.players[1], false)];
       this.emitState();
     }
     super.handleMessage(msg);
@@ -235,7 +256,7 @@ export class ClientSession extends SessionBase {
     const again = (): void => {
       if (this.phase !== 'down') return;
       this.sendJoin();
-      this.resumeTimer = setTimeout(again, RESUME_REPEAT_MS);
+      this.resumeTimer = setTimeout(again, this.deps.tuning.resumeRepeatMs);
     };
     // with a dead connection object there is nothing an ICE restart from the host could revive: ask right away
     this.resumeTimer = setTimeout(again, this.link && this.link.alive ? RESUME_FIRST_MS : RESUME_DEAD_MS);

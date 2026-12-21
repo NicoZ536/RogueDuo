@@ -148,4 +148,46 @@ describe('QrScanner error mapping (stubbed getUserMedia)', () => {
     expect(r.stopped).toBe(1);
     r.scanner.stop(); // idempotent
   });
+
+  it('scanning starts although video.play() never settles (WebKit), and stop() during that wait releases the camera', async () => {
+    vi.useFakeTimers();
+    try {
+      let stopped = 0;
+      const tracks = [{ stop: () => stopped++, addEventListener: () => undefined }];
+      vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => tracks, getVideoTracks: () => tracks }) } });
+      vi.stubGlobal('window', { isSecureContext: true, addEventListener: () => undefined, removeEventListener: () => undefined });
+      let frames = 0;
+      class Detector {
+        static async getSupportedFormats(): Promise<string[]> {
+          return ['qr_code'];
+        }
+        async detect(): Promise<{ rawValue: string }[]> {
+          return ++frames >= 2 ? [{ rawValue: 'ABC-DEF' }] : [];
+        }
+      }
+      vi.stubGlobal('BarcodeDetector', Detector);
+      const video = (): HTMLVideoElement =>
+        ({ setAttribute: () => undefined, play: () => new Promise(() => undefined), pause: () => undefined, readyState: 4, videoWidth: 640, videoHeight: 480 }) as unknown as HTMLVideoElement;
+      const results: string[] = [];
+      const errors: string[] = [];
+      const opts = { onResult: (t: string) => results.push(t), onError: (e: string) => errors.push(e) };
+
+      void new QrScanner(video(), opts).start();
+      await vi.advanceTimersByTimeAsync(2500);
+      expect(results).toEqual(['ABC-DEF']);
+      expect(stopped).toBe(1);
+
+      frames = 0;
+      const second = new QrScanner(video(), opts);
+      void second.start();
+      await vi.advanceTimersByTimeAsync(200);
+      second.stop();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(stopped).toBe(2);
+      expect(frames).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

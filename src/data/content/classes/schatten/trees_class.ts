@@ -6,7 +6,7 @@
  * triggers, flags and grants live in `atRank1` / `atMax` with fixed numbers.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { PROJ_KNIFE, add, amod, trig } from './helpers';
+import { LEVEL_KEYSTONE, PROJ_KNIFE, add, amod, more, trig } from './helpers';
 
 /** Points that must be spent in this tree per tier (y). */
 const RP = [0, 3, 6, 10, 14, 18, 22, 27, 32, 38] as const;
@@ -302,8 +302,8 @@ const NODES: TalentNode[] = [
     id: 'scc_gemeinsame_jagd',
     name: 'Gemeinsame Jagd',
     desc:
-      'Ist dein Partner höchstens 8 m entfernt, erhältst du {v2} % kritische Trefferchance. Außerdem erzeugst du ' +
-      '{v} % mehr Seelenenergie.',
+      'Ist dein Partner höchstens 8 m entfernt, erhältst du {v2} % kritische Trefferchance. Außerdem gewinnt ihr ' +
+      '{v} % mehr Seelenenergie (der höhere Bonus von euch beiden zählt).',
     descValues: { v: [3, 6, 9], v2: [5, 5, 5] },
     icon: 'duo:soul',
     kind: 'coop',
@@ -595,9 +595,9 @@ const NODES: TalentNode[] = [
     maxRank: 1,
     pos: { x: 5, y: 9 },
     requiredPoints: RP[9],
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('healTaken', -0.3)],
+      stats: [more('healTaken', -0.3)],
       triggers: [
         trig(
           'scc_messers_schneide',

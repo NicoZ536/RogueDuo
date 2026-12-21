@@ -1,9 +1,10 @@
 /**
  * Druidin — specialisation tree 'dr_bestien' (node prefix drb_): summons and animal companions.
- * Tier y needs 2·y points in the tree. Exclusive branches sit side by side on one tier.
+ * Tier y needs 2·y points in the tree; the second skill and the ultimate open one / three points earlier, so that
+ * they can really be learned at their class level (8 / 12, GAME_DESIGN §2). Exclusive branches sit side by side on one tier.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { add, param, ranks } from './helpers';
+import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, add, ownDamage, param, ranks } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -32,6 +33,7 @@ const nodes: TalentNode[] = [
         {
           id: 'drb_ruf_der_gefallenen',
           on: 'onMinionDeath',
+          cond: { abilityTag: 'beast' },
           effects: [
             { op: 'cooldown', ability: 'dr_bestienruf', seconds: 4 },
             { op: 'resource', amount: 10, target: 'self' },
@@ -63,7 +65,7 @@ const nodes: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 1 },
     requiredPoints: 2,
-    requiredLevel: 5,
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['dr_naturgeist'] },
     previewAbility: 'dr_naturgeist',
   },
@@ -155,8 +157,8 @@ const nodes: TalentNode[] = [
     kind: 'active',
     maxRank: 1,
     pos: { x: 4, y: 4 },
-    requiredPoints: 8,
-    requiredLevel: 12,
+    requiredPoints: 7,
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['dr_jagdbefehl'] },
     previewAbility: 'dr_jagdbefehl',
   },
@@ -236,14 +238,24 @@ const nodes: TalentNode[] = [
   {
     id: 'drb_geisterbund',
     name: 'Geisterbund',
-    desc: 'Stirbt eine deiner Bestien, kämpft sie 6 s lang als unverwundbarer Geist weiter und verursacht dabei 50 % ihres Schadens.',
+    desc: 'Stirbt eine deiner Bestien, kämpft sie {v} s lang als unverwundbarer Geist weiter und verursacht dabei {v2} % ihres Schadens.',
+    descValues: { v: [6], v2: [50] },
     icon: 'ghost:soul',
     kind: 'branch',
     maxRank: 1,
     pos: { x: 3, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drb_bund',
-    atRank1: { flags: ['dr_minion_ghost'] },
+    atRank1: {
+      triggers: [
+        {
+          id: 'drb_geisterbund',
+          on: 'onMinionDeath',
+          cond: { abilityTag: 'beast' },
+          effects: [{ op: 'script', id: 'dr_geisterbund', args: { duration: 6, damage: 0.5 } }],
+        },
+      ],
+    },
   },
   {
     id: 'drb_opferbund',
@@ -254,13 +266,14 @@ const nodes: TalentNode[] = [
     kind: 'branch',
     maxRank: 1,
     pos: { x: 5, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drb_bund',
     atRank1: {
       triggers: [
         {
           id: 'drb_opferbund',
           on: 'onMinionDeath',
+          cond: { abilityTag: 'beast' },
           effects: [
             { op: 'damage', coeff: 1.2, dtype: 'nature', target: 'aoeTarget', radius: 3, tags: ['aoe', 'nature', 'thorns'], vfx: 'burst_nature_thorns' },
             { op: 'heal', pctMaxHp: 0.04, target: 'allies', vfx: 'heal_nature_small' },
@@ -278,7 +291,7 @@ const nodes: TalentNode[] = [
     kind: 'coop',
     maxRank: 1,
     pos: { x: 7, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     atRank1: {
       stats: [add('reviveSpeed', 0.3)],
       triggers: [
@@ -300,8 +313,8 @@ const nodes: TalentNode[] = [
     kind: 'ultimate',
     maxRank: 1,
     pos: { x: 4, y: 7 },
-    requiredPoints: 14,
-    requiredLevel: 20,
+    requiredPoints: 11,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['dr_wilde_jagd'] },
     previewAbility: 'dr_wilde_jagd',
   },
@@ -334,9 +347,9 @@ const nodes: TalentNode[] = [
     pos: { x: 3, y: 9 },
     requires: ['drb_wilde_jagd'],
     requiredPoints: 18,
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('minionCount', 2), add('minionDamage', 0.2), add('power', -0.3)],
+      stats: [add('minionCount', 2), add('minionDamage', 0.2), ...ownDamage(-0.3)],
       flags: ['dr_pack_shares_damage'],
     },
   },

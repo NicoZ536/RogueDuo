@@ -132,12 +132,13 @@ describe('druidin: class definition', () => {
     expect(c.resource.name).toBe('Essenz');
   });
   it('has base stats in the agreed ballpark and a real passive mechanic', () => {
-    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(500);
-    expect(c.baseStats.maxHp).toBeLessThanOrEqual(700);
-    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(35);
-    expect(c.perLevel.maxHp).toBeLessThanOrEqual(50);
+    // docs/BALANCE.md § 3.1: between the Arkanistin (150 / +15) and the Vernichter (220 / +22)
+    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(150);
+    expect(c.baseStats.maxHp).toBeLessThanOrEqual(220);
+    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(15);
+    expect(c.perLevel.maxHp).toBeLessThanOrEqual(22);
     expect(c.baseStats.moveSpeed).toBe(0);
-    expect(c.baseStats.weaponDamage).toBeUndefined();
+    expect([c.baseStats.weaponDamage, c.perLevel.weaponDamage]).toEqual([12, 1.2]);
     for (const k of [...Object.keys(c.baseStats), ...Object.keys(c.perLevel)]) expect(STAT_IDS.has(k), k).toBe(true);
     expect(c.complexity).toBeGreaterThanOrEqual(1);
     expect(c.complexity).toBeLessThanOrEqual(3);
@@ -224,7 +225,7 @@ describe('druidin: abilities', () => {
       const a = abilityById.get(abilityId) as AbilityDef;
       const z = DRUIDIN_ZONES.find((x) => x.id === wiring.zone);
       expect(z, `${abilityId} zone`).toBeDefined();
-      expect(z?.radius, `${abilityId} radius`).toBe(a.params.radius);
+      if (a.params.radius !== undefined) expect(z?.radius, `${abilityId} radius`).toBe(a.params.radius);
       expect(z?.duration, `${abilityId} duration`).toBe(a.params.duration);
       expect(z?.tickInterval, `${abilityId} tickInterval`).toBe(a.params.tickInterval);
     }
@@ -241,7 +242,8 @@ describe('druidin: defs', () => {
       expect(z.radius, z.id).toBeGreaterThan(0);
       expect(z.duration, z.id).toBeGreaterThan(0);
       expect(z.tickInterval, z.id).toBeGreaterThan(0);
-      expect((z.enemyTick?.length ?? 0) + (z.allyTick?.length ?? 0), z.id).toBeGreaterThan(0);
+      // the blossoms on an ally are driven completely by the ability script
+      if (!z.id.startsWith('dr_lebensbluete_')) expect((z.enemyTick?.length ?? 0) + (z.allyTick?.length ?? 0), z.id).toBeGreaterThan(0);
     }
     for (const s of DRUIDIN_SUMMONS) {
       expect(s.hpPct, s.id).toBeGreaterThan(0);
@@ -397,6 +399,14 @@ describe('druidin: effects, triggers, stats', () => {
 });
 
 describe('druidin: talent trees', () => {
+  it('ability nodes open at the binding class levels and are affordable there', () => {
+    for (const t of DRUIDIN_TREES.filter((x) => x.kind === 'spec')) {
+      const level = (kind: string) => t.nodes.filter((n) => n.kind === kind).map((n) => n.requiredLevel);
+      expect(level('active'), t.id).toEqual([4, 8]);
+      expect(level('ultimate'), t.id).toEqual([12]);
+      for (const n of t.nodes) if (n.kind === 'active' || n.kind === 'ultimate') expect(n.requiredPoints ?? 0, n.id).toBeLessThan(n.requiredLevel as number);
+    }
+  });
   it('tree headers are correct', () => {
     for (const t of DRUIDIN_TREES) {
       expect(t.classId, t.id).toBe('druidin');

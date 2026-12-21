@@ -12,6 +12,7 @@ import {
   SCHATTEN_TREES,
   SCHATTEN_ZONES,
 } from '../../../../src/data/content/classes/schatten';
+import { SCHATTEN_BUILDS } from './schatten.testkit';
 import { DB } from '../../../../src/data/registry';
 import { ANIM_IDS } from '../../../../src/data/types';
 import type { AbilityMod, EffectOp, ModBundle, StatMod, TalentNode, TalentTreeDef, TriggerDef } from '../../../../src/data/types';
@@ -164,6 +165,8 @@ function checkStat(s: StatMod, where: string): void {
   expect(Number.isFinite(s.value) && s.value !== 0, `${where}: value of ${s.stat}`).toBe(true);
   if (s.stat === 'damageTaken') expect(s.op, `${where}: damageTaken uses more`).toBe('more');
   else if (BASE_STATS.has(s.stat)) expect(['add', 'inc'], `${where}: ${s.stat}`).toContain(s.op);
+  // real drawbacks of keystones are multiplicative (`more`), every bonus on a fraction stat is `add`
+  else if (s.value < 0) expect(['add', 'more'], `${where}: drawback ${s.stat}`).toContain(s.op);
   else expect(s.op, `${where}: fraction stat ${s.stat} must use add`).toBe('add');
 }
 
@@ -260,12 +263,13 @@ describe('schatten: class definition', () => {
     expect(c.modsTree).toBe('schatten_mods');
     expect(c.passivesTree).toBe('schatten_passives');
     expect(c.resource.name).toBe('Fokus');
-    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(500);
-    expect(c.baseStats.maxHp).toBeLessThanOrEqual(700);
-    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(35);
-    expect(c.perLevel.maxHp).toBeLessThanOrEqual(50);
+    expect(c.baseStats.maxHp).toBeGreaterThanOrEqual(150); // BALANCE §3.1: between Arkanistin and Vernichter
+    expect(c.baseStats.maxHp).toBeLessThanOrEqual(220);
+    expect(c.perLevel.maxHp).toBeGreaterThanOrEqual(15);
+    expect(c.baseStats.weaponDamage).toBe(12);
+    expect(c.perLevel.weaponDamage).toBe(1.2);
+    expect(c.perLevel.maxHp).toBeLessThanOrEqual(22);
     expect(c.baseStats.moveSpeed).toBe(0);
-    expect(c.baseStats.weaponDamage).toBeUndefined();
     expect(c.complexity).toBeGreaterThanOrEqual(1);
     expect(c.complexity).toBeLessThanOrEqual(3);
     for (const k of [...Object.keys(c.baseStats), ...Object.keys(c.perLevel)]) expect(STAT_IDS.has(k), k).toBe(true);
@@ -356,6 +360,12 @@ describe('schatten: abilities', () => {
       expect(Object.keys(a.params).length, w).toBeGreaterThan(0);
       for (const [k, v] of Object.entries(a.params)) expect(Number.isFinite(v), `${w}.${k}`).toBe(true);
       expect(a.script, w).toBeDefined();
+      // fractions are written as {param%}; the names below are formatted as percent by the tooltip itself
+      for (const m of a.desc.matchAll(/\{(\w+)(%?)\}/g)) {
+        const name = m[1] as string;
+        const fraction = /(coeff|Coeff|Bonus|Threshold|Mul|PerStack|moveSpeed|Dodge)$/.test(name);
+        if (fraction) expect(m[2], `${w} {${name}}`).toBe('%');
+      }
       const script = a.script as string;
       expect(SCRIPT_PALETTE.has(script) || script.startsWith('sc_'), `${w} script ${script}`).toBe(true);
       if (a.spec) expect(SPEC_IDS, w).toContain(a.spec);
@@ -385,7 +395,7 @@ describe('schatten: abilities', () => {
 
   it('only uses {param} placeholders that exist in params', () => {
     for (const a of SCHATTEN_ABILITIES) {
-      const used = [...a.desc.matchAll(/\{(\w+)\}/g)].map((m) => m[1] as string);
+      const used = [...a.desc.matchAll(/\{(\w+)%?\}/g)].map((m) => m[1] as string);
       expect(used.length, `${a.id} should explain its numbers`).toBeGreaterThan(0);
       for (const p of used) expect(p in a.params, `${a.id}: {${p}}`).toBe(true);
     }
@@ -547,6 +557,30 @@ describe('schatten: talent trees', () => {
     }
   });
 
+  it('gates the ability nodes by class level 4 / 8 / 12 (GAME_DESIGN §2)', () => {
+    for (const spec of SPEC_IDS) {
+      const nodes = (SCHATTEN_TREES.find((t) => t.id === spec) as TalentTreeDef).nodes;
+      const active = nodes.filter((n) => n.kind === 'active').sort((a, b) => a.pos.y - b.pos.y);
+      expect(active.map((n) => n.requiredLevel), spec).toEqual([4, 8]);
+      expect(nodes.find((n) => n.kind === 'ultimate')?.requiredLevel, spec).toBe(12);
+    }
+    for (const a of SCHATTEN_ABILITIES) if (a.spec) expect(a.unlockLevel, a.id).toBeUndefined();
+  });
+
+  it('keeps the basic attacks inside the timing ranges of docs/GAME_FEEL.md §1', () => {
+    const range: Record<string, [number, number]> = { sc_basic_dolche: [0.08, 0.14], sc_basic_katanas: [0.14, 0.2], sc_basic_armbrust: [0.14, 0.2] };
+    for (const [id, [lo, hi]] of Object.entries(range)) {
+      const a = abilityById.get(id)!;
+      expect(a.windup, id).toBeGreaterThanOrEqual(lo);
+      expect(a.windup, id).toBeLessThanOrEqual(hi);
+      expect(a.recover, id).toBeLessThanOrEqual(a.windup * 1.2 + 1e-9);
+      expect(a.moveFactor, id).toBeGreaterThanOrEqual(0.6);
+    }
+    const dash = abilityById.get('sc_dash')!;
+    expect(dash.params.iframes).toBeGreaterThanOrEqual(0.2);
+    expect(dash.params.iframes).toBeLessThanOrEqual(0.25);
+  });
+
   it('is acyclic and every node is reachable within its requiredPoints', () => {
     for (const tree of SCHATTEN_TREES) {
       const byId = new Map(tree.nodes.map((n) => [n.id, n]));
@@ -667,40 +701,7 @@ describe('schatten: talent trees', () => {
   });
 
   it('accepts the three example builds from docs/classes/schatten.md (70 points each, all gates met)', () => {
-    const builds: Record<string, Record<string, number>> = {
-      nachtklinge: {
-        scc_scharfe_klingen: 5, scc_hinterhaeltig: 3, scc_leichtfuessig: 3, scc_nachsetzen: 1, scc_schattenmantel: 3,
-        scc_praezision: 5, scc_stil_dolche: 1, scc_blutgier: 1, scc_doppelsprung: 1, scc_schwachpunkt: 1,
-        sca_grosswildjaeger: 3, sca_lauern: 3, sca_todeszeichen: 1, sca_kehlenschnitt: 1, sca_gezeichnet: 3,
-        sca_hinrichtung: 1, sca_einzelgaenger: 1, sca_gnadenlos: 3, sca_blutspur: 1, sca_zeichen_des_todes: 1,
-        sca_meuchelmord: 3, sca_todestanz: 1, sca_seelenernte: 1, sca_meisterassassine: 5, sca_klinge_der_geduld: 1,
-        scm_weiter_schritt: 2, scm_kettenschritt: 1, scm_nachhall: 1,
-        scp_klingenhaertung: 5, scp_schattenaffinitaet: 2, scp_reflexe: 3, scp_nachtsicht: 3,
-      },
-      maskenspieler: {
-        scc_leichtfuessig: 3, scc_fokussiert: 3, scc_fokusfluss: 1, scc_nachsetzen: 1, scc_scharfe_klingen: 2,
-        scc_verschwinden: 1, scc_schattenmantel: 3, scc_stil_katanas: 1, scc_schattenschleier: 2,
-        scc_gemeinsame_jagd: 3, scc_doppelsprung: 1, scc_gezinkte_karten: 1, scc_rueckendeckung: 1,
-        scc_fluchtinstinkt: 1,
-        sct_verschlagenheit: 3, sct_fallensteller: 3, sct_doppelgaenger: 1, sct_schattenwechsel: 1,
-        sct_desorientierung: 1, sct_lebensechte_kopie: 3, sct_rauchbombe: 1, sct_lockvogel: 1, sct_nebelwand: 3,
-        sct_komplize: 1, sct_trickreich: 1, sct_puppenspieler: 1, sct_seelentausch: 1, sct_maskenball: 1,
-        sct_fluchtkuenstler: 1, sct_grossmeister: 5, sct_herr_der_masken: 1,
-        scm_fallenkunde: 2, scm_sogfalle: 1, scm_weiter_schritt: 2, scm_phantomschritt: 1, scm_nachhall: 1,
-        scp_ausdauer: 5, scp_narbengewebe: 3, scp_fokusreserve: 2,
-      },
-      seuchenschuetze: {
-        scc_fokussiert: 3, scc_fokusfluss: 1, scc_leichtfuessig: 3, scc_nachsetzen: 1, scc_scharfe_klingen: 2,
-        scc_klingenfaecher: 1, scc_schattenmantel: 3, scc_stil_armbrust: 1, scc_klingenregen: 2,
-        scc_gemeinsame_jagd: 1, scc_gezinkte_karten: 1, scc_doppelsprung: 1,
-        scg_toxikologie: 3, scg_kontaktgift: 3, scg_giftklingen: 1, scg_schwaechendes_gift: 1, scg_tiefe_wunden: 3,
-        scg_giftwolke: 1, scg_ansteckung: 1, scg_nervengift: 1, scg_gegengift: 1, scg_dichte_schwaden: 3,
-        scg_giftbrand: 1, scg_toxische_detonation: 1, scg_miasma: 1, scg_seuchensturm: 1, scg_seuchenfuerst: 5,
-        scg_pesttraeger: 1,
-        scm_sprengladung: 2, scm_streubolzen: 1, scm_kettenreaktion: 1, scm_fallenkunde: 2, scm_giftfalle: 1,
-        scp_ausdauer: 5, scp_fokusreserve: 3, scp_reflexe: 1, scp_schnelle_haende: 3, scp_opportunist: 3,
-      },
-    };
+    const builds = SCHATTEN_BUILDS;
     const nodeById = new Map(allNodes.map(({ node }) => [node.id, node]));
     for (const [name, ranks] of Object.entries(builds)) {
       let total = 0;

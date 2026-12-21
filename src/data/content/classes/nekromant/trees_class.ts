@@ -57,7 +57,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
         requires: ['nec_seelenhunger'],
         atRank1: {
           triggers: [
-            trig('nec_nachhall', 'onKill', [{ op: 'cooldown', seconds: 1 }], {
+            trig('nec_nachhall', 'onKill', [{ op: 'cooldown', seconds: 1 }, { op: 'cooldown', ability: 'ne_dash', seconds: 1 }], {
               cond: { abilityTag: 'soul_harvest', everyNth: 5 },
             }),
           ],
@@ -174,7 +174,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
             trig(
               'nec_bund_knochen',
               'onInterval',
-              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nec_bund_knochen', stat: 'damageTaken', op: 'more', perMinion: -0.03, max: 5 } }],
+              [{ op: 'script', id: 'ne_per_minion_buff', args: { buff: 'nec_bund_knochen', name: 'Knochenbund', icon: 'shield:bone', stat: 'damageTaken', op: 'more', perMinion: -0.03, max: 5 } }],
               { interval: 1 },
             ),
           ],
@@ -330,7 +330,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       4,
       5,
       'duo:soul',
-      'Stirbt ein Gegner in deiner Nähe, während dein Partner höchstens {v} m entfernt ist, erhaltet ihr 1 Seelenenergie und dein Partner wird um {v2} % seiner maximalen LP geheilt.',
+      'Stirbt ein Gegner in deiner Nähe, während dein Partner höchstens {v} m entfernt ist, erhaltet ihr 1 Seelenenergie und dein Partner wird um {v2} % seiner maximalen LP geheilt (höchstens alle 0,5 s).',
       {
         dv: { v: [10], v2: [1] },
         requires: ['nec_nachhall'],
@@ -381,7 +381,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
       1,
       6,
       'crown:bone',
-      '+1 maximaler Skelettkrieger. Jede Beschwörung gewährt dir einen Schild in Höhe von {v} % deiner maximalen LP für {v2} s.',
+      '+1 maximaler Skelettkrieger. Jede Beschwörung gewährt dir einen Schild in Höhe von {v} % deiner maximalen LP für {v2} s (höchstens alle 3 s).',
       {
         dv: { v: [4], v2: [4] },
         requires: ['nec_totenwache'],

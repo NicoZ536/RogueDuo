@@ -39,7 +39,7 @@ class BuffChip {
     this.show.set(true);
     if (b.id !== this.key) {
       this.key = b.id;
-      this.iconHost.replaceChildren(icon(b.icon || 'rune1', 18));
+      this.iconHost.replaceChildren(icon(b.icon || 'rune1', 14));
       this.el.setAttribute('aria-label', b.name);
       domStats.writes++;
     }
@@ -82,6 +82,7 @@ export class PlayerFrame {
   private readonly cShielded: ClassCell;
   private readonly cResShow: ShowCell;
   private readonly cPotionShow: ShowCell;
+  private readonly cSparkShow: ShowCell;
   private readonly cNoPotion: ClassCell;
   private readonly cColor: StyleVarCell;
   private readonly cResColor: StyleVarCell;
@@ -89,10 +90,10 @@ export class PlayerFrame {
   private classId: ClassId | null | undefined = undefined;
 
   constructor() {
-    const hp = h('div.rdh-bar.rdh-bar--hp', this.hpLag, this.hpFill, this.shieldFill, h('div.rdh-bar__text.rd-num', this.hpCur, h('i', '/'), this.hpMax));
+    const hp = h('div.rdh-bar.rdh-bar--hp', this.hpLag, this.hpFill, this.shieldFill);
     const res = h('div.rdh-bar.rdh-bar--res', this.resFill);
-    this.potionEl.append(icon('potion:blood', 16), this.potionNum);
-    this.sparkEl.append(icon('revive:soul', 16), this.sparkNum);
+    this.potionEl.append(icon('potion:blood', 12), this.potionNum);
+    this.sparkEl.append(icon('revive:soul', 12), this.sparkNum);
     for (let i = 0; i < MAX_BUFFS; i++) {
       const chip = new BuffChip();
       this.buffs.push(chip);
@@ -101,7 +102,7 @@ export class PlayerFrame {
     this.el = h(
       'div.rdh-frame.rdh-frame--self',
       h('div.rdh-crest', this.crestIcon, this.levelEl),
-      h('div.rdh-frame__body', hp, h('div.rdh-frame__row', res, this.potionEl, this.sparkEl), this.buffRow),
+      h('div.rdh-frame__body', h('div.rdh-frame__row', hp, h('div.rdh-bar__text.rd-num', this.hpCur, h('i', '/'), this.hpMax)), h('div.rdh-frame__row', res, this.potionEl, this.sparkEl), this.buffRow),
     );
     this.cHp = new BarCell(this.hpFill);
     this.cLag = new BarCell(this.hpLag);
@@ -116,6 +117,7 @@ export class PlayerFrame {
     this.cShielded = new ClassCell(this.el, 'is-shielded');
     this.cResShow = new ShowCell(res);
     this.cPotionShow = new ShowCell(this.potionEl);
+    this.cSparkShow = new ShowCell(this.sparkEl);
     this.cNoPotion = new ClassCell(this.potionEl, 'is-empty');
     this.cColor = new StyleVarCell(this.el, '--rdh-class');
     this.cResColor = new StyleVarCell(this.el, '--rdh-res');
@@ -125,7 +127,7 @@ export class PlayerFrame {
   setIdentity(classId: ClassId | null, level: number): void {
     if (classId !== this.classId) {
       this.classId = classId;
-      this.crestIcon.replaceChildren(icon(classGlyph(classId), 26));
+      this.crestIcon.replaceChildren(icon(classGlyph(classId), 17));
       this.cColor.set(classColor(classId));
       this.cResColor.set(resourceInfo(classId).color);
       domStats.writes++;
@@ -133,7 +135,8 @@ export class PlayerFrame {
     this.cLevel.set(level);
   }
 
-  update(hud: PlayerHud): void {
+  /** `potionStat`: show the potion count here (only needed while the potion button is hidden). */
+  update(hud: PlayerHud, potionStat = false): void {
     const max = hud.maxHp > 0 ? hud.maxHp : 1;
     const f = hud.hp / max;
     this.cHp.set(f);
@@ -146,13 +149,14 @@ export class PlayerFrame {
     const hasRes = hud.resourceMax > 0;
     this.cResShow.set(hasRes);
     if (hasRes) this.cRes.set(hud.resource / hud.resourceMax);
-    const hasPotion = hud.potionsMax > 0;
+    const hasPotion = potionStat && hud.potionsMax > 0;
     this.cPotionShow.set(hasPotion);
     if (hasPotion) {
       this.cPotions.set(hud.potions);
       this.cNoPotion.set(hud.potions <= 0);
     }
-    this.cSparks.set(hud.reviveTokens);
+    this.cSparkShow.set(hud.reviveTokens > 0);
+    if (hud.reviveTokens > 0) this.cSparks.set(hud.reviveTokens);
     const buffs = hud.buffs;
     const n = buffs.length < MAX_BUFFS ? buffs.length : MAX_BUFFS;
     for (let i = 0; i < MAX_BUFFS; i++) (this.buffs[i] as BuffChip).set(i < n ? (buffs[i] as BuffHud) : null);
@@ -193,7 +197,7 @@ export class PartnerFrame {
   constructor() {
     const hp = h('div.rdh-bar.rdh-bar--hp.rdh-bar--sm', this.hpFill, this.shieldFill);
     const revive = h('div.rdh-bar.rdh-bar--revive', this.reviveFill);
-    this.downEl.append(icon('heart_broken:blood', 16), h('span', 'Kampfunfähig'), this.downTime, revive);
+    this.downEl.append(icon('heart_broken:blood', 12), h('span', 'Am Boden'), this.downTime, revive);
     this.el = h(
       'div.rdh-frame.rdh-frame--partner',
       { hidden: true },
@@ -224,7 +228,7 @@ export class PartnerFrame {
     this.cOffline.set(!info.connected);
     if (info.classId !== this.classId) {
       this.classId = info.classId;
-      this.crestIcon.replaceChildren(icon(classGlyph(info.classId), 20));
+      this.crestIcon.replaceChildren(icon(classGlyph(info.classId), 13));
       this.cColor.set(classColor(info.classId));
       domStats.writes++;
     }

@@ -111,4 +111,9 @@ export function tree(def: Omit<TalentTreeDef, 'nodes' | 'pool' | 'classId'>, tie
 export const PALADIN_COLOR = '#e9c46a';
 
 /** Points that must be spent in a specialisation tree before a node of tier y becomes available. */
-export const SPEC_TIERS: readonly number[] = [0, 2, 4, 7, 10, 13, 16, 20];
+export const SPEC_TIERS: readonly number[] = [0, 2, 4, 6, 8, 10, 14, 18];
+
+/** Class levels of the ability nodes (first skill, second skill, ultimate; binding: docs/GAME_DESIGN.md §2). */
+export const LEVEL_SKILL_1 = 4;
+export const LEVEL_SKILL_2 = 8;
+export const LEVEL_ULTIMATE = 12;

@@ -13,7 +13,7 @@
 import { DB } from '../../data/registry';
 import { ANIM_IDS, type ZoneDef } from '../../data/types';
 import { brainOf } from '../ai/brain';
-import { atkStatuses, clampX, clampY, countAdds, livingPlayers, rawBlast } from '../ai/patterns/lib';
+import { addSpot, atkStatuses, clampX, clampY, countAdds, livingPlayers, rawBlast, spot } from '../ai/patterns/lib';
 import { addBuff, removeBuff } from '../combat/buffs';
 import { dealDamage, healActor } from '../combat/damage';
 import { HF } from '../combat/flags';
@@ -432,9 +432,8 @@ registerBossMechanic(ADDS, {
     for (let i = 0; i < count && alive < cap; i++) {
       const tag = tags[ADD_TAGS[(i + s.n[0]) % ADD_TAGS.length]];
       const a = base + (i / count) * Math.PI * 2;
-      const x = tag ? tag.x : clampX(w, boss.x + Math.cos(a) * radius);
-      const y = tag ? tag.y : clampY(w, boss.y + Math.sin(a) * radius);
-      const add = spawnEnemy(w, id, x, y, { level, spawnedBy: boss.id, how: 'summon', spawnDelay: mp(c, ADDS, 'spawnDelay', 0.9), hpMul: mp(c, ADDS, 'hpMul', 1) });
+      if (!tag) addSpot(w, boss.x, boss.y, a, radius);
+      const add = spawnEnemy(w, id, tag ? tag.x : spot.x, tag ? tag.y : spot.y, { level, spawnedBy: boss.id, how: 'summon', spawnDelay: mp(c, ADDS, 'spawnDelay', 0.9), hpMul: mp(c, ADDS, 'hpMul', 1) });
       if (!add) break;
       add.xp = 0;
       alive++;

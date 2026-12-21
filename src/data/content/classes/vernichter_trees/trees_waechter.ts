@@ -69,11 +69,11 @@ const nodes: TalentNode[] = [
     'Nahkampfangreifer erleiden {v} % deiner Angriffskraft als Dornenschaden. Solange du Bollwerk hast, beantwortest du jeden erlittenen Treffer mit einem Gegenschlag für {v2} % Angriffskraft (höchstens alle {v3} s).',
     {
       requires: ['vnw_standfest'],
-      v: { v: rk(15, 2), v2: ck(40, 2), v3: ck(0.5, 2) },
-      perRank: { stats: [add('thorns', 0.15)] },
+      v: { v: rk(25, 2), v2: ck(80, 2), v3: ck(0.5, 2) },
+      perRank: { stats: [add('thorns', 0.25)] },
       atRank1: {
         triggers: [
-          trig('vnw_gegenwehr', 'onDamaged', [{ op: 'damage', coeff: 0.4, dtype: 'physical', target: 'target', canCrit: false, vfx: 'hit_physical' }], {
+          trig('vnw_gegenwehr', 'onDamaged', [{ op: 'damage', coeff: 0.8, dtype: 'physical', target: 'target', canCrit: false, vfx: 'hit_physical' }], {
             cond: { selfStatus: 'fortify' },
             icd: 0.5,
           }),
@@ -356,10 +356,10 @@ const nodes: TalentNode[] = [
       },
     },
   ),
-  node('vnw_meister_der_wacht', 'Meister der Wacht', 'mastery', 5, [5, 7], 'shield:physical', 'Rüstung +{v} %, maximale LP +{v2} %.', {
+  node('vnw_meister_der_wacht', 'Meister der Wacht', 'mastery', 5, [5, 7], 'shield:physical', 'Rüstung +{v} %, maximale LP +{v2} %, Nahkampfschaden +{v3} %.', {
     requires: ['vnw_ehernes_herz'],
-    v: { v: rk(4, 5), v2: rk(2, 5) },
-    perRank: { stats: [inc('armor', 0.04), inc('maxHp', 0.02)] },
+    v: { v: rk(4, 5), v2: rk(2, 5), v3: rk(3, 5) },
+    perRank: { stats: [inc('armor', 0.04), inc('maxHp', 0.02), add('dmgMelee', 0.03)] },
   }),
 ];
 

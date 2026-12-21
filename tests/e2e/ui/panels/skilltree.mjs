@@ -47,7 +47,8 @@ const click = (sel) => ({ click: sel });
 
 /**
  * Scenes: `q` = harness query; `steps` = taps (selector) or { click: selector } (synthetic click, for canvas nodes
- * that may be outside the visible area) / { wait } / { eval: js }; `expect` = selector that must exist afterwards;
+ * that may be outside the visible area) / { wait } / { eval: js } / { touch: frames } / { hold: selector, ms }; `expect` = selector that must exist
+ * afterwards; `check` = [description, (view, rememberedView) => boolean]; `fits` = every node inside the canvas;
  * `all` = also run at the two secondary viewports; `nodeSize` = check the 56 px default node size.
  */
 const SCENES = [
@@ -76,8 +77,27 @@ const SCENES = [
   {
     name: 'pan-drag',
     q: `${P}&tree=character&game=hub`,
-    steps: [{ drag: [420, 260, 240, 120] }, { wait: 400 }],
-    expect: '.st-node',
+    steps: [{ remember: 1 }, { touch: [[[520, 300]], [[470, 250]], [[420, 210]], [[380, 180]]] }, { wait: 700 }],
+    check: ['one-finger drag pans without zooming or selecting', '(v, o) => v.x < o.x - 60 && v.y < o.y - 40 && Math.abs(v.z - o.z) < 0.01 && !document.querySelector(".st-sheet.is-open")'],
+  },
+  {
+    name: 'pinch-zoom',
+    q: `${P}&tree=character&game=hub`,
+    steps: [{ remember: 1 }, { touch: [[[440, 230], [480, 230]], [[420, 230], [500, 230]], [[400, 230], [520, 230]]] }, { wait: 400 }],
+    check: ['pinching out zooms in without selecting', '(v, o) => v.z > o.z * 1.3 && !document.querySelector(".st-sheet.is-open")'],
+  },
+  {
+    name: 'double-tap-fit',
+    q: `${P}&tree=pa_licht&game=hub`,
+    steps: [{ remember: 1 }, { eval: "(() => { const s = document.querySelector('.st-canvas__surface'); const r = s.getBoundingClientRect(); for (let i = 0; i < 2; i++) s.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + 30, clientY: r.top + 120 })); })()" }, { wait: 400 }],
+    check: ['double tap on the background fits the tree', '(v, o) => v.z < o.z * 0.6'],
+    fits: true,
+  },
+  {
+    name: 'learn-hold-repeats',
+    q: `${P}&tree=pa_licht&node=pal_sengendes_licht&game=hub`,
+    steps: [{ hold: '.st-detail__learn', ms: 1300 }, { wait: 300 }],
+    expect: '.st-detail__rank:has-text("Rang 2 von 2")',
   },
   // ── node details ─────────────────────────────────────────────────────────
   { name: 'detail-mod-preview', q: `${P}&tree=paladin_mods&node=pam_lanze_sonnenspeer&game=hub`, expect: '.st-preview .st-preview__table', all: true },
@@ -153,6 +173,26 @@ function auditLayout() {
   return issues;
 }
 
+/** Runs in the browser: current pan / zoom of the tree. */
+function readView() {
+  const m = new DOMMatrix(document.querySelector('.st-world').style.transform);
+  return { x: m.e, y: m.f, z: m.a };
+}
+
+/** Real multi-touch input: `frames` = finger positions over time; the last frame is held for `holdMs`. */
+async function touch(page, frames, holdMs = 0) {
+  const cdp = await page.context().newCDPSession(page);
+  const points = (f) => f.map(([x, y], id) => ({ x, y, id }));
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(frames[0]) });
+  for (const f of frames.slice(1)) {
+    await page.waitForTimeout(30);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(f) });
+  }
+  if (holdMs) await page.waitForTimeout(holdMs);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
 async function waitForServer(url, ms) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
@@ -209,19 +249,25 @@ async function main() {
           await page.waitForSelector('html[data-ready="1"] .st-root', { timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(600);
+          let before = null;
           for (const step of scene.steps ?? []) {
             // force: greyed-out buttons use aria-disabled (they stay tappable and explain themselves)
             if (typeof step === 'string') await page.locator(step).first().tap({ timeout: 5000, force: true });
             else if (step.click) await page.locator(step.click).first().evaluate((el) => el.click());
             else if (step.wait) await page.waitForTimeout(step.wait);
-            else if (step.drag) {
-              const [x0, y0, x1, y1] = step.drag;
-              await page.mouse.move(x0, y0);
-              await page.mouse.down();
-              for (let i = 1; i <= 8; i++) await page.mouse.move(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * i) / 8);
-              await page.mouse.up();
+            else if (step.remember) before = await page.evaluate(readView);
+            else if (step.touch) await touch(page, step.touch);
+            else if (step.hold) {
+              const box = await page.locator(step.hold).boundingBox();
+              const at = [[box.x + box.width / 2, box.y + box.height / 2]];
+              await touch(page, [at], step.ms);
             } else if (step.eval) await page.evaluate(step.eval);
             await page.waitForTimeout(380);
+          }
+          if (scene.check) {
+            const view = await page.evaluate(readView);
+            const ok = await page.evaluate(`(${scene.check[1]})(${JSON.stringify(view)}, ${JSON.stringify(before)})`);
+            if (!ok) failures.push(`${id}: ${scene.check[0]} – ${JSON.stringify(before)} → ${JSON.stringify(view)}`);
           }
           if (scene.expect && (await page.locator(scene.expect).count()) === 0) failures.push(`${id}: expected "${scene.expect}" on screen`);
           const file = resolve(dir, `${scene.name}.png`);

@@ -23,7 +23,7 @@ export interface PerfMonitorOptions {
   longFrameFactor?: number;
   /** Minimum time between statistic / overlay refreshes in ms (default 250). */
   refreshMs?: number;
-  /** Overlay parent (default document.body) and corner (default 'top-left'). */
+  /** Overlay parent (default document.body) and corner (default 'bottom-left': the HUD keeps health and objective in the top corners). */
   parent?: HTMLElement | null;
   anchor?: OverlayAnchor;
   /** Clock in ms (default performance.now) — injectable for tests. */
@@ -47,7 +47,7 @@ export interface PerfSnapshot extends OverlayData {
   /** Long frames (jank) since creation / reset(), and the threshold currently used. */
   longFrames: number;
   longFrameMs: number;
-  /** Gaps above one second (tab in background, debugger) — not counted as frames. */
+  /** Isolated gaps above one second (tab in background, debugger) — not counted as frames. */
   pauses: number;
   /** CPU time inside renderer.render() (smoothed by the renderer). */
   cpuMs: number;
@@ -108,6 +108,8 @@ export interface PerfMonitor {
 }
 
 const PAUSE_MS = 1000;
+/** This many gaps in a row are no longer pauses: the device really needs that long per frame. */
+const PAUSE_RUN = 3;
 const DEFAULT_LONG_MS = 25;
 
 class Monitor implements PerfMonitor {
@@ -129,6 +131,7 @@ class Monitor implements PerfMonitor {
   private longFrames = 0;
   private longMs = DEFAULT_LONG_MS;
   private pauses = 0;
+  private pauseRun = 0;
   private dirty = true;
   private disposed = false;
   private listener: PerfFrameListener | null = null;
@@ -200,7 +203,8 @@ class Monitor implements PerfMonitor {
       this.frameStartAt = 0;
       if (cpu >= 0) this.frameCpu = this.frameCpu < 0 ? cpu : this.frameCpu + (cpu - this.frameCpu) * 0.1;
     }
-    if (ms > PAUSE_MS) {
+    if (ms <= PAUSE_MS) this.pauseRun = 0;
+    if (ms > PAUSE_MS && ++this.pauseRun < PAUSE_RUN) {
       // the loop was suspended (background tab, debugger): not a frame
       this.pauses++;
       this.lastFrameMs = 0;
@@ -291,6 +295,7 @@ class Monitor implements PerfMonitor {
     this.lastSampleAt = 0;
     this.longFrames = 0;
     this.pauses = 0;
+    this.pauseRun = 0;
     this.frameCpu = -1;
     this.frameStartAt = 0;
     this.dirty = true;

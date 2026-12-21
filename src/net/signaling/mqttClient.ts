@@ -22,6 +22,8 @@ export interface MqttClientOptions {
   keepAliveSec?: number;
   /** Max time from socket creation to CONNACK (default 6000 ms). */
   connectTimeoutMs?: number;
+  /** Max time from SUBSCRIBE to SUBACK (default 5000 ms). */
+  subackTimeoutMs?: number;
   will?: ConnectOptions['will'];
   /** Reconnect automatically after failures (default true). */
   reconnect?: boolean;
@@ -46,6 +48,9 @@ export function randomClientId(): string {
   for (let i = 0; i < bytes.length; i++) out += ID_CHARS[bytes[i]! % ID_CHARS.length]!;
   return out; // 19 chars, within the 23 char limit every 3.1.1 broker must accept
 }
+
+/** A SUBSCRIBE that is not acknowledged within this time is treated as failed. */
+const SUBACK_TIMEOUT_MS = 5000;
 
 interface PendingSub {
   resolve(): void;
@@ -150,7 +155,10 @@ export class MqttClient {
               if (pend) {
                 this.pendingSubs.delete(p.packetId);
                 if (p.granted.some((g) => g === 0x80)) pend.reject(new Error('subscription refused by broker'));
-                else pend.resolve();
+                else {
+                  this.attempts = 0; // only a usable connection resets the back-off, not a mere CONNACK
+                  pend.resolve();
+                }
               }
               break;
             }
@@ -176,7 +184,6 @@ export class MqttClient {
     if (this.connectTimer) clearTimeout(this.connectTimer);
     this.connectTimer = null;
     this._state = 'up';
-    this.attempts = 0;
     this.connects++;
     this.lastError = '';
     this.lastRx = Date.now();
@@ -220,7 +227,7 @@ export class MqttClient {
    * minute to notice. A PINGREQ must be answered within `timeoutMs`, otherwise the socket is dropped and
    * re-opened. While waiting for a retry the back-off is skipped.
    */
-  kick(timeoutMs = 4000): void {
+  kick(timeoutMs = 2500): void {
     if (this._state === 'down') {
       if (!this.retryTimer) return;
       clearTimeout(this.retryTimer);
@@ -276,14 +283,32 @@ export class MqttClient {
     }
   }
 
-  /** Subscribe (QoS 0). Resolves on SUBACK; rejects when the connection drops first. */
+  /** The connection is up but unusable (subscription refused / unanswered): replace it, with back-off. */
+  restart(reason: string): void {
+    if (this._state === 'up' && this.ws) this.drop(this.ws, reason);
+  }
+
+  /** Subscribe (QoS 0). Resolves on SUBACK; rejects when it is refused, not answered in time or the connection drops. */
   subscribe(topics: string[]): Promise<void> {
     if (this._state !== 'up') return Promise.reject(new Error('not connected'));
     const id = this.nextPacketId;
     this.nextPacketId = id >= 65535 ? 1 : id + 1;
     return new Promise<void>((resolve, reject) => {
-      this.pendingSubs.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (this.pendingSubs.delete(id)) reject(new Error('no answer to SUBSCRIBE'));
+      }, this.opts.subackTimeoutMs ?? SUBACK_TIMEOUT_MS);
+      this.pendingSubs.set(id, {
+        resolve: () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          reject(err);
+        },
+      });
       if (!this.sendRaw(encodeSubscribe(id, topics))) {
+        clearTimeout(timer);
         this.pendingSubs.delete(id);
         reject(new Error('send failed'));
       }

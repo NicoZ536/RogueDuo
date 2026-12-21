@@ -17,6 +17,7 @@ import {
   SUMMON_DECOY,
   ZONE_PLAGUE_STORM,
   ZONE_POISON_CLOUD,
+  ZONE_POISON_TRAP,
   ZONE_SHADOW_FIELD,
   ZONE_SMOKE,
   ZONE_TRAP,
@@ -103,6 +104,33 @@ export const SCHATTEN_ZONES: ZoneDef[] = [
         },
         { op: 'status', status: 'root', duration: 1.8, target: 'aoeTarget', radius: 2.5 },
         { op: 'zone', zone: ZONE_SHADOW_FIELD, at: 'target', duration: 4 },
+      ],
+    },
+  },
+  // Armed trap of the variant "Giftfalle": still a 'shadow_trap' while armed; leaves a poison cloud when sprung.
+  {
+    id: ZONE_POISON_TRAP,
+    name: 'Giftfalle',
+    shape: 'circle',
+    radius: 2.5,
+    duration: 20,
+    tickInterval: 0.25,
+    tags: ['shadow_trap', 'trap', 'poison'],
+    visual: 'trap_poison',
+    trap: {
+      armTime: 0.6,
+      trigger: [
+        {
+          op: 'damage',
+          coeff: 1.2,
+          dtype: 'poison',
+          target: 'aoeTarget',
+          radius: 2.5,
+          tags: ['trap', 'aoe', 'skill'],
+          vfx: 'explosion_poison',
+        },
+        { op: 'status', status: 'poison', stacks: 3, target: 'aoeTarget', radius: 2.5 },
+        { op: 'zone', zone: ZONE_POISON_CLOUD, at: 'target', duration: 4 },
       ],
     },
   },
@@ -194,7 +222,9 @@ export const SCHATTEN_SUMMONS: SummonDef[] = [
     damageCoeff: 0.15,
     speed: 0,
     duration: 6,
-    cap: 1,
+    // Pool size for decoys raised by talents ("Seelentausch" raises two). The ability pool holds
+    // `sc_doppelgaenger.params.cap` (1) + minionCount.
+    cap: 2,
     ai: 'decoy',
     attack: { range: 1.8, cooldown: 1.4, windup: 0.3, dtype: 'shadow' },
     tags: ['decoy', 'shadow', 'doppelgaenger'],

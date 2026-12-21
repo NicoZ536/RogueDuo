@@ -32,7 +32,7 @@ import type { World } from '../core/world';
 import { aiCancelAttack } from '../enemies/ai';
 import { registerEliteAffixScript } from '../enemies/elite';
 import { spawnEnemy } from '../enemies/spawn';
-import { countAdds, countZones, rawBlast } from './patterns/lib';
+import { addSpot, countAdds, countZones, rawBlast, spot } from './patterns/lib';
 
 const BURN = STATUS_IDS.indexOf('burn');
 const POISON = STATUS_IDS.indexOf('poison');
@@ -218,7 +218,8 @@ registerEliteAffixScript('elite_beschwoerend', {
     const level = baseLevel(w, e);
     for (let i = 0; i < 2 && alive < SUMMONING_CAP; i++) {
       const a = w.rng.ai.next() * Math.PI * 2;
-      const add = spawnEnemy(w, def.id, e.x + Math.cos(a) * 2, e.y + Math.sin(a) * 2, { level, spawnedBy: e.id, hpMul: 0.35, dmgMul: 0.6, how: 'summon', spawnDelay: 0.8 });
+      addSpot(w, e.x, e.y, a, 2);
+      const add = spawnEnemy(w, def.id, spot.x, spot.y, { level, spawnedBy: e.id, hpMul: 0.35, dmgMul: 0.6, how: 'summon', spawnDelay: 0.8 });
       if (!add) break;
       add.xp = 0;
       alive++;

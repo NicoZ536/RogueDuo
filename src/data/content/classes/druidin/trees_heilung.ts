@@ -1,9 +1,10 @@
 /**
  * Druidin — specialisation tree 'dr_heilung' (node prefix drh_): healing, support, protection.
- * Tier y needs 2·y points in the tree. Exclusive branches sit side by side on one tier.
+ * Tier y needs 2·y points in the tree; the second skill and the ultimate open one / three points earlier, so that
+ * they can really be learned at their class level (8 / 12, GAME_DESIGN §2). Exclusive branches sit side by side on one tier.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { add, flag, param, ranks } from './helpers';
+import { LEVEL_KEYSTONE, LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, add, flag, ownDamage, param, ranks } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -56,7 +57,7 @@ const nodes: TalentNode[] = [
     maxRank: 1,
     pos: { x: 4, y: 1 },
     requiredPoints: 2,
-    requiredLevel: 5,
+    requiredLevel: LEVEL_SKILL_1,
     atRank1: { grantAbilities: ['dr_lebensbluete'] },
     previewAbility: 'dr_lebensbluete',
   },
@@ -140,8 +141,8 @@ const nodes: TalentNode[] = [
     kind: 'active',
     maxRank: 1,
     pos: { x: 4, y: 4 },
-    requiredPoints: 8,
-    requiredLevel: 12,
+    requiredPoints: 7,
+    requiredLevel: LEVEL_SKILL_2,
     atRank1: { grantAbilities: ['dr_rindenhaut'] },
     previewAbility: 'dr_rindenhaut',
   },
@@ -211,7 +212,7 @@ const nodes: TalentNode[] = [
     kind: 'branch',
     maxRank: 1,
     pos: { x: 3, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drh_berufung',
     atRank1: {
       stats: [add('shieldPower', 0.15)],
@@ -234,7 +235,7 @@ const nodes: TalentNode[] = [
     kind: 'branch',
     maxRank: 1,
     pos: { x: 5, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     exclusiveGroup: 'drh_berufung',
     atRank1: {
       stats: [add('healPower', 0.1)],
@@ -250,7 +251,7 @@ const nodes: TalentNode[] = [
     kind: 'coop',
     maxRank: 1,
     pos: { x: 7, y: 6 },
-    requiredPoints: 12,
+    requiredPoints: 11,
     atRank1: {
       triggers: [
         {
@@ -279,8 +280,8 @@ const nodes: TalentNode[] = [
     kind: 'ultimate',
     maxRank: 1,
     pos: { x: 4, y: 7 },
-    requiredPoints: 14,
-    requiredLevel: 20,
+    requiredPoints: 11,
+    requiredLevel: LEVEL_ULTIMATE,
     atRank1: { grantAbilities: ['dr_weltenbaum'] },
     previewAbility: 'dr_weltenbaum',
   },
@@ -306,16 +307,16 @@ const nodes: TalentNode[] = [
     id: 'drh_hueterin_des_lebens',
     name: 'Hüterin des Lebens',
     desc: 'Deine Heilung ist um {v} % und deine Schilde sind um {v2} % erhöht. Deine Heilungen gewähren dem Ziel {v3} s lang Macht (höchstens einmal pro {v4} s). Dafür ist dein eigener Schaden um {v5} % verringert.',
-    descValues: { v: [30], v2: [20], v3: [4], v4: [4], v5: [35] },
+    descValues: { v: [30], v2: [20], v3: [4], v4: [4], v5: [25] },
     icon: 'halo:nature',
     kind: 'keystone',
     maxRank: 1,
     pos: { x: 3, y: 9 },
     requires: ['drh_weltenbaum'],
     requiredPoints: 18,
-    requiredLevel: 30,
+    requiredLevel: LEVEL_KEYSTONE,
     atRank1: {
-      stats: [add('healPower', 0.3), add('shieldPower', 0.2), add('power', -0.35)],
+      stats: [add('healPower', 0.3), add('shieldPower', 0.2), ...ownDamage(-0.25)],
       triggers: [
         { id: 'drh_hueterin_des_lebens', on: 'onHeal', icd: 4, effects: [{ op: 'status', status: 'might', duration: 4, target: 'target' }] },
       ],

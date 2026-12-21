@@ -13,6 +13,7 @@ import { hasLos } from '../core/collision';
 import { type Actor } from '../core/entities';
 import { S } from '../core/stats';
 import { World } from '../core/world';
+import { magnetReach } from './magnet';
 
 export interface Aim {
   dir: number;
@@ -139,7 +140,8 @@ export function resolveAim(w: World, a: Actor, ab: ResolvedAbility, prefDir: num
   }
   if (kind === 'enemy') {
     const melee = ab.tags.includes('melee');
-    const e = pickEnemy(w, a, range + (melee ? 1.2 : 1.5), prefDir, !melee);
+    // melee attacks that glide to their target (abilities/magnet) look correspondingly further
+    const e = pickEnemy(w, a, range + (melee ? Math.max(1.2, magnetReach(ab) + 0.3) : 1.5), prefDir, true);
     if (e) {
       out.target = e;
       out.x = e.x;

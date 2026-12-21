@@ -15,7 +15,7 @@ import type { RoomLayout } from '../sim/api';
 import { benchContentFromRegistry } from './benchContent';
 import { BENCH_SEED, BenchScene } from './benchScene';
 import type { BenchContent } from './benchScene';
-import { MIN_STAGE_FRAMES, PRESET_ORDER, analyzeBenchmark, createStageResult, summarizeStage } from './benchScore';
+import { MAX_SUSPENDED_FRAMES, MIN_STAGE_FRAMES, PRESET_ORDER, analyzeBenchmark, createStageResult, summarizeStage } from './benchScore';
 import type { BenchDeviceInfo, BenchmarkReport, PresetName, StageResult } from './benchScore';
 
 /** Everything the runner needs from the browser — injectable so the sequencing is testable without one. */
@@ -137,6 +137,11 @@ function abortError(): Error {
 function sameQuality(a: QualitySettings, b: QualitySettings): boolean {
   for (const key in a) if (a[key as keyof QualitySettings] !== b[key as keyof QualitySettings]) return false;
   return true;
+}
+
+/** Fields the renderer can only apply by rebuilding the room when the environment kit has no `setQuality`. */
+function needsRoomRebuild(a: QualitySettings, b: QualitySettings): boolean {
+  return a.envDetail !== b.envDetail || a.fog !== b.fog || a.liquids !== b.liquids || a.weather !== b.weather;
 }
 
 /** Device description from what the page can see. Uses the renderer's existing WebGL2 context for the GPU strings. */
@@ -269,7 +274,8 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
     if (bail && env.now() - lastTickWall > 2 * WATCHDOG_MS) stalledMs += WATCHDOG_MS;
     if (hidden || stalledMs >= WATCHDOG_LIMIT_MS) stop();
   }, WATCHDOG_MS);
-  const giveUp = (): boolean => aborted || hidden || contextLost || stalledMs >= WATCHDOG_LIMIT_MS;
+  // the third gap above one second makes the report invalid anyway — do not keep a stage running on such frames
+  const giveUp = (): boolean => aborted || hidden || contextLost || suspendedFrames >= MAX_SUSPENDED_FRAMES || stalledMs >= WATCHDOG_LIMIT_MS;
 
   /** Render one stage; resolves when it has enough frames (or the run was stopped). */
   const runStage = (p: BenchStagePlan, doneBeforeMs: number): Promise<StageResult> =>
@@ -320,6 +326,7 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
             // the page did not run at all for a while: not a frame time
             suspendedFrames++;
             suspendedMs += interval;
+            if (giveUp()) return finish();
           } else {
             if (interval > STALL_FRAME_MS) result.stalls++;
             intervals[n++] = interval;
@@ -351,7 +358,10 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
       if (giveUp()) break;
       if (!sameQuality(applied, p.quality)) {
         renderer.setQuality(p.quality);
+        // setQuality may start an un-awaited rebuild; load the room explicitly so no frame is measured without it
+        if (needsRoomRebuild(applied, p.quality)) await renderer.setLayout(scene.layout);
         applied = p.quality;
+        if (giveUp()) break;
       }
       scene.setActors(p.actors);
       scene.setBurst(p.burst);

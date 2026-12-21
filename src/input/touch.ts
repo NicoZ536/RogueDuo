@@ -8,6 +8,7 @@
 import type { ControlSettings } from '../save/schema';
 import type { ActionCore } from './core';
 import { createLayoutMap, resolveLayout, type LayoutMap, type Rect } from './layout';
+import { hudScale } from './scale';
 import { createStick, screenToWorld, stickEnd, stickMove, stickStart, type StickConfig, type StickState } from './stick';
 import { BUTTON_IDS, CONTROL_NAMES, type ButtonId, type ControlId, type InputContext } from './types';
 
@@ -33,8 +34,10 @@ export interface TouchOptions {
 
 /** Fraction of the screen width (from the movement side) in which a touch starts the joystick. */
 export const STICK_ZONE = 0.45;
-/** Knob travel of the joystick at size 1, in px. */
-const STICK_TRAVEL = 46;
+/** Knob travel of the joystick as a fraction of its diameter. */
+const STICK_TRAVEL = 0.42;
+/** Extra reach around a fixed joystick base, in px. */
+const FIXED_REACH = 28;
 
 function div(cls: string): HTMLDivElement {
   const el = document.createElement('div');
@@ -58,13 +61,15 @@ export class TouchControls {
   private readonly knob = div('rdi-stick__knob');
   private readonly stickFace = div('rdi-stick__base');
   private readonly buttons = {} as Record<ButtonId, ButtonView>;
-  private readonly stickCfg: StickConfig = { radius: STICK_TRAVEL, deadzone: 0.12, follow: true };
+  private readonly stickCfg: StickConfig = { radius: STICK_TRAVEL * 100, deadzone: 0.12, follow: true };
   private readonly world = { x: 0, y: 0 };
   private settings: ControlSettings | null = null;
   private ox = 0;
   private oy = 0;
   private width = 0;
   private height = 0;
+  /** Global HUD scale the current layout was resolved with. */
+  hud = 1;
   private fixed = false;
   private mousePointer = -1;
   private mouseButton: ButtonId | null = null;
@@ -130,24 +135,25 @@ export class TouchControls {
   apply(settings: ControlSettings): void {
     if (this.disposed) return;
     this.settings = settings;
-    const box = this.el.getBoundingClientRect();
-    const safe = this.probe.getBoundingClientRect();
-    this.ox = box.left;
-    this.oy = box.top;
-    this.width = box.width;
-    this.height = box.height;
+    // layout boxes, not getBoundingClientRect(): the screen may still be inside its enter transition (transform)
+    const probe = this.probe;
+    this.width = this.el.clientWidth;
+    this.height = this.el.clientHeight;
+    this.measureOrigin();
     const s = this.safe;
-    // jsdom-like environments report empty rects: fall back to the layer box
-    s.x = safe.width > 0 ? safe.left - box.left : 0;
-    s.y = safe.height > 0 ? safe.top - box.top : 0;
-    s.w = safe.width > 0 ? safe.width : box.width;
-    s.h = safe.height > 0 ? safe.height : box.height;
-    resolveLayout(settings, s, this.layout);
+    // environments without layout report empty boxes: fall back to the layer box
+    const has = probe.offsetWidth > 0 && probe.offsetHeight > 0;
+    s.x = has ? probe.offsetLeft : 0;
+    s.y = has ? probe.offsetTop : 0;
+    s.w = has ? probe.offsetWidth : this.width;
+    s.h = has ? probe.offsetHeight : this.height;
+    this.hud = hudScale(this.width, this.height, settings);
+    resolveLayout(settings, s, this.layout, this.hud);
 
     this.fixed = settings.joystickMode === 'fixed';
     const sens = Math.max(0.5, Math.min(1.5, settings.sensitivity || 1));
     const size = this.layout.stick.size;
-    this.stickCfg.radius = Math.max(18, (size * (STICK_TRAVEL / 112)) / sens);
+    this.stickCfg.radius = Math.max(18, (size * STICK_TRAVEL) / sens);
     this.stickCfg.deadzone = settings.joystickDeadzone;
     this.stickCfg.follow = !this.fixed;
 
@@ -164,6 +170,13 @@ export class TouchControls {
       b.style.transform = `translate3d(${(p.x - p.size / 2).toFixed(1)}px,${(p.y - p.size / 2).toFixed(1)}px,0)`;
     }
     this.setVisible('potion', settings.showPotionButton && !this.potionHidden);
+  }
+
+  /** Client position of the layer (pointer events → layer coordinates). */
+  private measureOrigin(): void {
+    const r = this.el.getBoundingClientRect();
+    this.ox = r.left;
+    this.oy = r.top;
   }
 
   private potionHidden = false;
@@ -213,6 +226,7 @@ export class TouchControls {
     const s = this.stick;
     if (s.active || !this.o.core.enabled) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.measureOrigin();
     const x = e.clientX - this.ox;
     const y = e.clientY - this.oy;
     const home = this.layout.stick;
@@ -222,7 +236,7 @@ export class TouchControls {
       // fixed stick: only touches on / near the base take it
       const dx = x - home.x;
       const dy = y - home.y;
-      const reach = home.size * 0.5 + 28;
+      const reach = home.size * 0.5 + FIXED_REACH;
       if (dx * dx + dy * dy > reach * reach) return;
       bx = home.x;
       by = home.y;
@@ -329,6 +343,7 @@ export class TouchControls {
     if (!id) return;
     e.preventDefault();
     if (this.o.core.press(id, this.o.now(), false) === 'ignored') return;
+    this.measureOrigin();
     this.mousePointer = e.pointerId;
     this.mouseButton = id;
     try {

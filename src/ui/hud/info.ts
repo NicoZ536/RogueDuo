@@ -10,6 +10,9 @@ import { AttrCell, BarCell, ClassCell, IntCell, ShowCell, TextCell, domStats } f
 
 const SCENE_NAMES: Record<string, string> = { hub: 'Die Letzte Zuflucht', training: 'Trainingshalle', benchmark: 'Leistungstest' };
 
+/** Seconds the room title / objective stay after they changed; then the top of the picture is free again. */
+export const INFO_SECONDS = 5;
+
 export class TopInfo {
   readonly el: HTMLElement;
   private readonly badgeIcon = h('span.rdh-room__icon');
@@ -46,19 +49,27 @@ export class TopInfo {
   private readonly cRoomType: AttrCell;
   private readonly badge: HTMLElement;
   private roomKey = '';
+  private objective = '';
+  /** Remaining seconds of the title and of the objective line. */
+  private titleT = 0;
+  private objectiveT = 0;
+  private readonly cBadgeFade: ClassCell;
+  private readonly cObjectiveFade: ClassCell;
   private chProgress = -1;
   private chGoal = -1;
 
   constructor() {
     this.badge = h('div.rdh-room', this.badgeIcon, this.badgeName, this.badgeIndex);
     this.waveEl.append('Welle ', this.waveCur, '/', this.waveMax);
-    this.leftEl.append(icon('skull', 14), this.leftNum);
+    this.leftEl.append(icon('skull', 12), this.leftNum);
     this.challengeEl.append(
-      h('div.rdh-challenge__head', icon('hourglass:gold', 16), this.chText, this.chTime),
+      h('div.rdh-challenge__head', icon('hourglass:gold', 13), this.chText, this.chTime),
       h('div.rdh-challenge__row', h('div.rdh-bar.rdh-bar--challenge', this.chFill), this.chCount),
     );
     this.el = h('div.rdh-info', this.badge, this.objectiveEl, h('div.rdh-info__row', this.waveEl, this.leftEl), this.challengeEl);
     this.cBadgeShow = new ShowCell(this.badge);
+    this.cBadgeFade = new ClassCell(this.badge, 'is-faded');
+    this.cObjectiveFade = new ClassCell(this.objectiveEl, 'is-faded');
     this.cBadgeName = new TextCell(this.badgeName);
     this.cBadgeIndex = new TextCell(this.badgeIndex);
     this.cObjective = new TextCell(this.objectiveEl);
@@ -87,8 +98,14 @@ export class TopInfo {
       if (name) this.setBadge('start', name, '');
       else this.cBadgeShow.set(false);
     }
-    this.cObjectiveShow.set(run.objective !== '');
-    this.cObjective.set(run.objective);
+    // in the hub the objective repeats the place name: one line is enough
+    const objective = run.objective.toLowerCase() === this.title.toLowerCase() ? '' : run.objective;
+    if (objective !== this.objective) {
+      this.objective = objective;
+      if (objective !== '') this.objectiveT = INFO_SECONDS;
+    }
+    this.cObjectiveShow.set(objective !== '');
+    this.cObjective.set(objective);
     const waves = run.waves > 1 && (run.phase === 'combat' || run.phase === 'intro');
     this.cWaveShow.set(waves);
     if (waves) {
@@ -103,11 +120,20 @@ export class TopInfo {
     if (ch) this.cChText.set(ch.text);
   }
 
+  /** What the badge currently says; a change shows it again for a few seconds. */
+  private title = '';
+  private index = '';
+
   private setBadge(type: RoomType, name: string, index: string): void {
+    if (name !== this.title || index !== this.index) {
+      this.title = name;
+      this.index = index;
+      this.titleT = INFO_SECONDS;
+    }
     this.cBadgeShow.set(true);
     if (type !== this.roomKey) {
       this.roomKey = type;
-      this.badgeIcon.replaceChildren(icon(ROOM_ICONS[type] ?? 'door', 16));
+      this.badgeIcon.replaceChildren(icon(ROOM_ICONS[type] ?? 'door', 13));
       domStats.writes++;
     }
     this.cRoomType.set(type);
@@ -115,8 +141,12 @@ export class TopInfo {
     this.cBadgeIndex.set(index);
   }
 
-  /** Fast path: the challenge timer runs every frame without a rev bump. */
-  update(run: RunState): void {
+  /** Fast path: title / objective timers and the challenge clock run every frame without a rev bump. */
+  update(dt: number, run: RunState): void {
+    if (this.titleT > 0) this.titleT -= dt;
+    if (this.objectiveT > 0) this.objectiveT -= dt;
+    this.cBadgeFade.set(this.titleT <= 0);
+    this.cObjectiveFade.set(this.objectiveT <= 0);
     const ch = run.challenge;
     if (!ch) return;
     const hasTime = ch.timeLeft >= 0;
@@ -148,12 +178,12 @@ export class RunChips {
   private bumpT = 0;
 
   constructor() {
-    this.keyEl = h('span.rdh-chip', { aria: { label: 'Schlüssel' } }, icon('key:gold', 14), this.keyNum);
+    this.keyEl = h('span.rdh-chip', { aria: { label: 'Schlüssel' } }, icon('key:gold', 12), this.keyNum);
     this.el = h(
       'div.rdh-chips',
       { hidden: true },
-      h('span.rdh-chip', { aria: { label: 'Expeditionszeit' } }, icon('hourglass', 14), this.timeNum),
-      h('span.rdh-chip.rdh-chip--soul', { aria: { label: 'Seelenscherben' } }, icon('shard:soul', 14), this.shardNum),
+      h('span.rdh-chip', { aria: { label: 'Expeditionszeit' } }, icon('hourglass', 12), this.timeNum),
+      h('span.rdh-chip.rdh-chip--soul', { aria: { label: 'Seelenscherben' } }, icon('shard:soul', 12), this.shardNum),
       this.keyEl,
     );
     this.cShow = new ShowCell(this.el);

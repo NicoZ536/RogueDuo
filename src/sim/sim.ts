@@ -23,6 +23,7 @@ import { stepSummon } from './abilities/summons';
 import { stepZones } from './abilities/zones';
 import { tickBuffs } from './combat/buffs';
 import { tickShields } from './combat/damage';
+import { flushFeel } from './combat/impact';
 import { refreshStats, tickStatuses } from './combat/status';
 import { World } from './core/world';
 import { pickBoon, rerollBoonChoice, ensureRunInit } from './coop/runflags';
@@ -122,6 +123,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     for (let i = 0; i < w.modifiers.length; i++) w.modifiers[i].script?.tick?.(w, w.modifiers[i].def, dt);
     w.sweepActors(dt);
     w.sweepEntities();
+    flushFeel(w);
   }
 
   setInput(player: number, input: PlayerInput): void {

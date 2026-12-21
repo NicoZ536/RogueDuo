@@ -5,7 +5,7 @@
 import { ANIM_IDS } from '../../data/types';
 import { clamp, turnTowards } from '../../shared/math';
 import { Btn, Slot } from '../api';
-import { castMoveFactor, interruptCast, requestCast, stepCast } from '../abilities/cast';
+import { castBlockReason, castMoveFactor, interruptCast, requestCast, stepCast } from '../abilities/cast';
 import { CAST_IDLE } from '../abilities/types';
 import { removeSpentBuffs, tickBuffs } from '../combat/buffs';
 import { HF } from '../combat/flags';
@@ -73,6 +73,7 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   if (a.statsDirty) refreshStats(a);
   a.godmode = w.rules.godmode;
   if (a.invulnT > 0) a.invulnT -= dt;
+  if (p.guard && p.guard.step) p.guard.step(w, p, dt);
   if (p.potionCd > 0) p.potionCd -= dt;
   if (p.soulActCd > 0) p.soulActCd -= dt;
   p.dpsT += dt;
@@ -142,7 +143,9 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   if (fighting || w.enemiesAlive > 0) tickIntervalTriggers(w, p, dt);
 
   // actions
-  const reviving = !locked && stepReviveChannel(w, p, dt);
+  // a dash gets the player out of the revive channel, too
+  const escape = (pressed & Btn.Dash) !== 0 && p.reviveTarget >= 0 && castBlockReason(w, p, Slot.Dash) === '';
+  const reviving = !locked && !escape && p.dashT <= 0 && stepReviveChannel(w, p, dt);
   if (reviving) {
     if (p.cast.state !== CAST_IDLE) interruptCast(w, p);
     p.bufSlot = -1;
@@ -162,7 +165,12 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
     stepInteract(w, p, dt, (pressed & Btn.Interact) !== 0 || p.interactPressed, (buttons & Btn.Interact) !== 0);
   }
   p.interactPressed = false;
+  const busy = p.cast.state !== CAST_IDLE;
   stepCast(w, p, dt);
+  if (busy && !locked && !reviving && (buttons & Btn.Attack) !== 0 && p.cast.state === CAST_IDLE && p.dashT <= 0) {
+    // held attack: the next blow follows without an idle frame in between
+    requestCast(w, p, Slot.Basic, inp.ax !== 0 || inp.ay !== 0, inp.ax, inp.ay, false, false);
+  }
 
   // movement
   if (p.dashT > 0) {

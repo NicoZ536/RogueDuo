@@ -3,6 +3,8 @@
  * the engine semantics the trees are checked against (docs/SIM_GUIDE.md), the expected engine requirement list
  * and small tree / ability-mod utilities. Importing it registers the class, the mods tree and the new trees.
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import '../../../../src/data/content/classes/vernichter';
 import '../../../../src/data/content/classes/vernichter_mods';
 import { VERNICHTER_TREES } from '../../../../src/data/content/classes/vernichter_trees';
@@ -227,4 +229,20 @@ export function hasDrawback(n: TalentNode): boolean {
     return value < 0;
   });
   return badStat || badMod || flagsOf(n).some((f) => DRAWBACK_FLAGS.has(f));
+}
+
+/** The three example builds of docs/classes/vernichter.md § 4: title and talent ranks. */
+export function exampleBuilds(): { title: string; ranks: Record<string, number> }[] {
+  const doc = readFileSync(fileURLToPath(new URL('../../../../docs/classes/vernichter.md', import.meta.url)), 'utf8');
+  const section = doc.split('\n## 4. ')[1]?.split('\n## 5. ')[0] ?? '';
+  return section
+    .split('\n### 4.')
+    .slice(1)
+    .map((block) => {
+      const ranks: Record<string, number> = {};
+      for (const m of block.matchAll(/^- `[a-z_]+` \(\d+\): ([^]*?)(?=\n- `|\n\n)/gm)) {
+        for (const e of (m[1] as string).matchAll(/`([a-z0-9_]+)` (\d)/g)) ranks[e[1] as string] = Number(e[2]);
+      }
+      return { title: block.split('\n')[0] as string, ranks };
+    });
 }

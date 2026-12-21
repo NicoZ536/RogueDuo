@@ -2,8 +2,8 @@
  * Shared character movement — used by the authoritative simulation for players AND by the client for
  * prediction of the local player. Keep it free of any simulation state: it only depends on the room layout.
  *
- * Model: velocity approaches the desired velocity with ground-dependent acceleration (snappy on normal ground,
- * sluggish on ice), then the circle is moved with axis-separated collision against blocking tiles and
+ * Model: on normal ground the stick is the velocity (full speed on the first tick, short brake when it is released),
+ * on ice the velocity follows sluggishly; then the circle is moved with axis-separated collision against blocking tiles and
  * blocking props (sliding along walls).
  */
 import type { RoomLayout } from './api';
@@ -29,7 +29,8 @@ export interface MoveParams {
 /** Collision radius per PropDef id, provided by whoever owns the data registry (sim / client). */
 export type PropRadiusFn = (propDef: string) => number;
 
-const ACCEL_GROUND = 60; // m/s² — reaches full speed in ~0.1 s
+/** Braking on normal ground: from a run (6 m/s) to a stand in 0.05 s. Starting and turning are immediate. */
+const BRAKE_GROUND = 125; // m/s²
 const ACCEL_ICE = 7;
 const SAND_FACTOR = 0.55;
 const WATER_FACTOR = 0.82;
@@ -75,21 +76,49 @@ export function circleBlocked(layout: RoomLayout, x: number, y: number, r: numbe
 }
 
 /**
+ * Blocking props of a layout, extracted once: rooms carry a few hundred decorative props without collision and
+ * every moving actor asks every tick. Rebuilt when the prop list grows or shrinks (props never change in place).
+ */
+interface PropBlockers {
+  count: number;
+  radius: PropRadiusFn;
+  /** Indices into layout.props and their collision radii. */
+  idx: number[];
+  r: number[];
+}
+const blockerCache = new WeakMap<RoomLayout, PropBlockers>();
+
+function propBlockers(layout: RoomLayout, propRadius: PropRadiusFn): PropBlockers {
+  let c = blockerCache.get(layout);
+  if (c && c.count === layout.props.length && c.radius === propRadius) return c;
+  c = { count: layout.props.length, radius: propRadius, idx: [], r: [] };
+  for (let i = 0; i < layout.props.length; i++) {
+    const p = layout.props[i]!;
+    const r = propRadius(p.def) * p.scale;
+    if (r <= 0) continue;
+    c.idx.push(i);
+    c.r.push(r);
+  }
+  blockerCache.set(layout, c);
+  return c;
+}
+
+/**
  * Push a circle out of blocking props (static circles). Mutates `s`. Destroyed props (ent != 0 and listed in
  * `deadProps`) are skipped.
  */
 export function resolveProps(layout: RoomLayout, s: MoveState, r: number, propRadius: PropRadiusFn, deadProps?: ReadonlySet<number>): void {
   const props = layout.props;
-  for (let i = 0; i < props.length; i++) {
-    const p = props[i]!;
-    const pr = propRadius(p.def) * p.scale;
-    if (pr <= 0) continue;
-    if (p.ent !== 0 && deadProps && deadProps.has(p.ent)) continue;
+  if (props.length === 0) return;
+  const blockers = propBlockers(layout, propRadius);
+  for (let k = 0; k < blockers.idx.length; k++) {
+    const p = props[blockers.idx[k]!]!;
+    const min = blockers.r[k]! + r;
     const dx = s.x - p.x;
     const dy = s.y - p.y;
-    const min = pr + r;
     const d2 = dx * dx + dy * dy;
     if (d2 >= min * min) continue;
+    if (p.ent !== 0 && deadProps && deadProps.has(p.ent)) continue;
     const d = Math.sqrt(d2);
     if (d < 1e-5) {
       s.x += min;
@@ -129,14 +158,15 @@ export function stepMovement(
     if (ground === Tile.Sand) speed *= SAND_FACTOR;
     else if (ground === Tile.Water) speed *= WATER_FACTOR;
   }
-  const accel = !p.flying && ground === Tile.Ice ? ACCEL_ICE : ACCEL_GROUND;
+  const ice = !p.flying && ground === Tile.Ice;
 
   const tx = ix * speed;
   const ty = iy * speed;
   const dvx = tx - s.vx;
   const dvy = ty - s.vy;
   const dv = Math.sqrt(dvx * dvx + dvy * dvy);
-  const maxDv = accel * dt;
+  // direct control: any stick input is the velocity right away; only letting go brakes over a few frames
+  const maxDv = ice ? ACCEL_ICE * dt : tx !== 0 || ty !== 0 ? Infinity : BRAKE_GROUND * dt;
   if (dv <= maxDv || dv < 1e-6) {
     s.vx = tx;
     s.vy = ty;

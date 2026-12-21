@@ -18,7 +18,9 @@ import type { RoomType, SceneId } from '../../shared/ids';
 import { Rng } from '../../shared/rng';
 import { Tile, type RoomLayout } from '../api';
 import { tileBlocksMove } from '../movement';
+import { carveLink, type RoomPlan } from './compose';
 import { addProp, createLayout, floodFill, type Point } from './grid';
+import { Noise } from './noise';
 import { clearOfWalls, clampRoomSize, hitsAny, isWalkable, nearestWalkable, pickPoints, walkableArea, type Circle } from './toolkit';
 import { cellOf, keyPoints, propRadius, reach, validateRoom, walkMask } from './validate';
 
@@ -143,18 +145,18 @@ export function generateRoom(req: RoomRequest): RoomLayout {
 
 /** Room size range per room type: [wMin, wMax, hMin, hMax]. */
 export const ROOM_SIZES: Record<RoomType, readonly [number, number, number, number]> = {
-  start: [24, 28, 16, 20],
-  combat: [30, 44, 22, 32],
-  elite: [34, 46, 24, 34],
-  treasure: [24, 30, 18, 22],
-  merchant: [24, 30, 18, 22],
-  event: [26, 32, 18, 24],
-  shrine: [24, 30, 18, 22],
-  secret: [24, 28, 16, 20],
-  challenge: [32, 40, 24, 30],
-  rest: [24, 30, 18, 22],
-  puzzle: [30, 36, 24, 28],
-  story: [26, 32, 18, 24],
+  start: [26, 32, 18, 22],
+  combat: [38, 48, 28, 36],
+  elite: [40, 50, 30, 38],
+  treasure: [28, 36, 20, 26],
+  merchant: [28, 34, 20, 24],
+  event: [30, 36, 22, 26],
+  shrine: [28, 34, 20, 26],
+  secret: [24, 28, 18, 20],
+  challenge: [38, 46, 28, 34],
+  rest: [28, 34, 20, 24],
+  puzzle: [34, 40, 26, 30],
+  story: [30, 36, 22, 26],
   miniboss: [38, 46, 30, 36],
   boss: [46, 52, 36, 40],
 };
@@ -177,6 +179,8 @@ export class RoomBuilder {
   area = 0;
   /** Approach points of sealed pockets, connected to the main area by spawnsAndExits. */
   readonly approaches: Point[] = [];
+  /** Composition the room was carved from (null for hand-built shapes such as arenas). */
+  plan: RoomPlan | null = null;
   readonly cx: number;
   readonly cy: number;
 
@@ -221,11 +225,15 @@ export class RoomBuilder {
       }
     }
   }
-  /** Make `b` reachable from `a` (L corridor through walls; pits become bridges). */
+  /** Make `b` reachable from `a`: a winding corridor through rock (holes become bridges), else a straight L. */
   connect(a: Point, b: Point, width = 3): void {
     const l = this.l;
-    const { mask } = floodFill(l, a.x, a.y);
-    if (mask[cellOf(l, b)]) return;
+    const target = cellOf(l, b);
+    if (floodFill(l, a.x, a.y).mask[target]) return;
+    const before = l.tiles.slice();
+    carveLink(l, { a, b, width: width + 0.4, bend: this.rng.range(-0.8, 0.8) }, new Noise(this.req.seed | 0));
+    for (let i = 0; i < before.length; i++) if (this.protect[i]) l.tiles[i] = before[i];
+    if (floodFill(l, a.x, a.y).mask[target]) return;
     const hw = width / 2;
     this.cut(Math.min(a.x, b.x) - hw, a.y - hw, Math.abs(b.x - a.x) + width, width);
     this.cut(b.x - hw, Math.min(a.y, b.y) - hw, width, Math.abs(b.y - a.y) + width);
@@ -303,7 +311,16 @@ export class RoomBuilder {
   northGate(tag = 'gate'): Point {
     const l = this.l;
     const gx = Math.floor(this.cx);
-    for (let y = 1; y <= 4; y++) for (let x = 1; x < l.w - 1; x++) if (!this.protect[y * l.w + x]) l.tiles[y * l.w + x] = Tile.Floor;
+    // corridor behind the gate, just wide enough for the doors and the reward chest
+    let xa = gx - 3;
+    let xb = gx + Math.round(l.w * 0.15) + 2;
+    for (const e of this.meta.exits) {
+      xa = Math.min(xa, Math.floor(e.x) - 2);
+      xb = Math.max(xb, Math.floor(e.x) + 2);
+    }
+    for (let y = 1; y <= 4; y++) {
+      for (let x = 1; x < l.w - 1; x++) if (!this.protect[y * l.w + x]) l.tiles[y * l.w + x] = x >= xa && x <= xb ? Tile.Floor : Tile.Wall;
+    }
     const cells: number[] = [];
     for (let y = 5; y <= 6; y++) {
       for (let x = 0; x < l.w; x++) {
@@ -331,9 +348,10 @@ export class RoomBuilder {
    */
   spawnsAndExits(): void {
     const l = this.l;
+    const plan = this.plan;
     const main = nearestWalkable(l, this.cx, this.cy, 30) ?? { x: this.cx, y: this.cy };
-    this.pad(main.x, main.y, 1.5);
-    const sp = { x: Math.floor(this.cx) + 0.5, y: l.h - 3.5 };
+    if (!plan) this.pad(main.x, main.y, 1.5);
+    const sp = plan ? { x: Math.floor(plan.spawn.x) + 0.5, y: Math.floor(plan.spawn.y) + 0.5 } : { x: Math.floor(this.cx) + 0.5, y: l.h - 3.5 };
     this.pad(sp.x, sp.y, 2.4);
     this.connect(sp, main);
     l.spawns = [
@@ -345,14 +363,17 @@ export class RoomBuilder {
     const n = Math.max(0, Math.min(3, this.req.exits | 0));
     const fr = n === 1 ? [0.5] : n === 2 ? [0.3, 0.7] : [0.2, 0.5, 0.8];
     for (let i = 0; i < n; i++) {
-      const ex = { x: Math.floor(l.w * fr[i]) + 0.5, y: 2.5 };
-      // door alcove 3×3 right under the north wall
-      for (let y = 1; y <= 3; y++) for (let x = -1; x <= 1; x++) this.setCell(Math.floor(ex.x) + x, y, Tile.Floor);
-      this.connect(ex, main);
+      const hint = plan ? plan.exits[i] : undefined;
+      const ex = hint ? { x: Math.floor(hint.x) + 0.5, y: Math.floor(hint.y) + 0.5 } : { x: Math.floor(l.w * fr[i]) + 0.5, y: 2.5 };
+      // the door stands against solid rock; a 3×3 alcove in front of it
+      const row = Math.floor(ex.y);
+      for (let y = 1; y < row - 1; y++) for (let x = -2; x <= 2; x++) this.setCell(Math.floor(ex.x) + x, y, Tile.Wall);
+      for (let y = row - 1; y <= row + 1; y++) for (let x = -1; x <= 1; x++) this.setCell(Math.floor(ex.x) + x, y, Tile.Floor);
       this.meta.exits.push(ex);
       this.keepOut.push({ x: ex.x, y: ex.y, r: 3 });
       this.fair.push({ x: ex.x, y: ex.y, r: 2 });
     }
+    for (const ex of this.meta.exits) this.connect(ex, main);
     for (const a of this.approaches) this.connect(a, main);
     this.refreshMask();
     // fill unreachable pockets (hidden pockets are protected)
@@ -498,49 +519,77 @@ export class RoomBuilder {
         }
       }
     }
-    // 4) reachability for a 0.45 m circle: remove blocking props around unreachable key points
-    for (let pass = 0; pass < 8; pass++) {
-      const pts = keyPoints(l, meta);
-      const full = reach(l, walkMask(l, open), l.spawns[0]);
-      const early = open.length > 0 ? reach(l, walkMask(l), l.spawns[0]) : full;
+    // 4) reachability for a 0.45 m circle: clear the cheapest way through blocking props to unreachable points
+    for (let pass = 0; pass < 4; pass++) {
+      const full = reach(l, walkMask(l, open, true), l.spawns[0]);
+      const early = reach(l, walkMask(l), l.spawns[0]);
       let bad = 0;
-      for (const p of pts) {
+      const pts = keyPoints(l, meta);
+      for (let k = pts.length - 1; k >= 0; k--) {
+        const p = pts[k];
         const c = cellOf(l, p);
         if (full[c] && (!p.early || early[c])) continue;
         bad++;
-        if (pass < 6) {
-          // drop blocking props near the point; growing radius each pass
-          const rr = 2.5 + pass * 2.5;
-          let removed = 0;
-          for (let i = l.props.length - 1; i >= 0; i--) {
-            const pr = propRadius(l.props[i].def) * l.props[i].scale;
-            if (pr <= 0) continue;
-            const dx = l.props[i].x - p.x;
-            const dy = l.props[i].y - p.y;
-            if (dx * dx + dy * dy < (rr + pr) * (rr + pr)) {
-              l.props.splice(i, 1);
-              removed++;
-            }
-          }
-          if (removed > 0) meta.warnings.push(`repair: removed ${removed} props near ${p.name}`);
-        } else if (pass === 6) {
-          // last resort: drop every blocking prop
-          for (let i = l.props.length - 1; i >= 0; i--) if (propRadius(l.props[i].def) > 0) l.props.splice(i, 1);
-          meta.warnings.push(`repair: removed all blocking props (${p.name})`);
-          break;
-        } else {
-          // enemy spawn points may simply be dropped; anything else is reported
-          if (p.name.startsWith('enemy')) {
-            const idx = Number(p.name.slice(5));
-            meta.enemySpawns.splice(idx, 1);
-            break;
-          }
-          meta.warnings.push(`unreachable: ${p.name}`);
-        }
+        const removed = this.clearWay(p.early ? null : open, p);
+        if (removed > 0) meta.warnings.push(`repair: removed ${removed} props on the way to ${p.name}`);
+        else if (p.name.startsWith('enemy')) meta.enemySpawns.splice(Number(p.name.slice(5)), 1);
+        else if (pass === 3) meta.warnings.push(`unreachable: ${p.name}`);
       }
       if (bad === 0) break;
     }
     const left = validateRoom(l, meta);
     for (const e of left) meta.warnings.push(e);
+  }
+  /** Remove the props on the way from the spawn to `p` that crosses the fewest of them. Returns how many. */
+  private clearWay(open: readonly number[] | null, p: Point): number {
+    const l = this.l;
+    const w = l.w;
+    const free = walkMask(l, open ?? undefined);
+    const n = free.length;
+    const ground = new Uint8Array(n);
+    for (let i = 0; i < n; i++) ground[i] = tileBlocksMove(l.tiles[i], false) ? 0 : 1;
+    if (open) for (const c of open) ground[c] = 1;
+    // 0-1 BFS: cells covered by props cost 1
+    const dist = new Int32Array(n).fill(0x7fffffff);
+    const prev = new Int32Array(n).fill(-1);
+    let cur: number[] = [cellOf(l, l.spawns[0])];
+    let next: number[] = [];
+    dist[cur[0]] = 0;
+    const goal = cellOf(l, p);
+    for (let d = 0; cur.length > 0 && dist[goal] > d; d++) {
+      for (let q = 0; q < cur.length; q++) {
+        const c = cur[q];
+        if (dist[c] !== d) continue;
+        for (const o of [-1, 1, -w, w]) {
+          const m = c + o;
+          if (m < 0 || m >= n || !ground[m]) continue;
+          const nd = d + (free[m] ? 0 : 1);
+          if (nd >= dist[m]) continue;
+          dist[m] = nd;
+          prev[m] = c;
+          (nd === d ? cur : next).push(m);
+        }
+      }
+      cur = next;
+      next = [];
+    }
+    if (dist[goal] === 0x7fffffff) return 0;
+    let removed = 0;
+    for (let c = goal; c >= 0; c = prev[c]) {
+      if (free[c]) continue;
+      const cx = (c % w) + 0.5;
+      const cy = ((c / w) | 0) + 0.5;
+      for (let i = l.props.length - 1; i >= 0; i--) {
+        const r = propRadius(l.props[i].def) * l.props[i].scale;
+        if (r <= 0) continue;
+        const dx = l.props[i].x - cx;
+        const dy = l.props[i].y - cy;
+        if (dx * dx + dy * dy < (r + 0.71) * (r + 0.71)) {
+          l.props.splice(i, 1);
+          removed++;
+        }
+      }
+    }
+    return removed;
   }
 }

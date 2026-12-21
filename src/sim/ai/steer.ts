@@ -152,8 +152,9 @@ export function steerOrbit(c: AiCtx, radius: number, speedMul = 0.7): void {
     ai.moveX = ai.moveY = 0;
     return;
   }
-  if (!c.los && c.dist > radius) {
-    steerTo(c, t.x, t.y, speedMul);
+  if (c.dist > radius + 1.5 || (!c.los && c.dist > radius)) {
+    // still far away: walk there first (line of sight across a pit is not a way)
+    steerTo(c, t.x, t.y, speedMul < 1 ? Math.min(1, speedMul + 0.2) : speedMul);
     return;
   }
   if (c.w.rng.ai.next() < c.dt * 0.25) ai.strafe = -ai.strafe;
@@ -180,6 +181,14 @@ export function steerOrbit(c: AiCtx, radius: number, speedMul = 0.7): void {
   mark(c);
 }
 
+/**
+ * Minimum distance a ranged enemy insists on. Behind cover the target is no threat: without line of sight the
+ * enemy comes closer to find a firing position instead of dithering on the far side of a tree.
+ */
+export function minGap(c: AiCtx, min: number): number {
+  return c.los || min < 3.5 ? min : 3.5;
+}
+
 /** Keep between `min` and `max` metres from the target (retreat / approach / strafe). */
 export function steerBand(c: AiCtx, min: number, max: number, speedMul = 1): void {
   const t = c.target;
@@ -187,7 +196,7 @@ export function steerBand(c: AiCtx, min: number, max: number, speedMul = 1): voi
     c.ai.moveX = c.ai.moveY = 0;
     return;
   }
-  if (c.dist < min) {
+  if (c.dist < minGap(c, min)) {
     if (!steerAway(c, t.x, t.y, speedMul)) steerOrbit(c, min, speedMul);
   } else if (c.dist > max || !c.los) steerTo(c, t.x, t.y, speedMul);
   else steerOrbit(c, (min + max) / 2, speedMul * 0.55);
@@ -252,7 +261,7 @@ export function steerHide(c: AiCtx, min: number, max: number, depth = 3, speedMu
     c.ai.moveX = c.ai.moveY = 0;
     return;
   }
-  if (c.dist < min) {
+  if (c.dist < minGap(c, min)) {
     if (!steerAway(c, t.x, t.y, speedMul)) steerOrbit(c, min, speedMul);
     return;
   }
@@ -275,9 +284,11 @@ export function steerHide(c: AiCtx, min: number, max: number, depth = 3, speedMu
   const gy = t.y + (dy / d) * reach;
   const ex = gx - c.e.x;
   const ey = gy - c.e.y;
-  if (ex * ex + ey * ey < 1.2 || circleBlocked(c.w.layout, gx, gy, c.e.radius, c.e.flying)) {
+  if (ex * ex + ey * ey < 1.2) {
     c.ai.moveX = c.ai.moveY = 0;
     return;
   }
-  steerTo(c, gx, gy, speedMul);
+  // no straight way to the hiding place (the flow fields only lead to the players): keep the distance band instead
+  if (clearPath(c.w, c.e.x, c.e.y, gx, gy, c.e.radius, c.e.flying)) steerTo(c, gx, gy, speedMul);
+  else steerBand(c, min, max, speedMul);
 }

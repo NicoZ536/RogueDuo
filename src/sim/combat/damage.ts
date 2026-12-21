@@ -28,7 +28,10 @@ import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
 import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
+import { STAGGER_DAMAGE_MUL, deathThrow, hitInfo, noteKill, onDirectHit } from './impact';
+import { hitHooksAfter, hitHooksBefore, hitMods, notifyDamageWatchers } from './hitHooks';
 import { effectOrigin, runEffects } from './effects';
+import { hitNegated, redirected, reportBrokenShields, type ShieldRequest } from './guards';
 import { damageAfterHooks, healScale, runHealHooks, runPreDeathHooks } from './hooks';
 import { applyStatus, clearStatuses, consumeStack, hitInteractions, interactionReady, refreshStats, removeStatus, type InteractionInfo } from './status';
 import { TE, fireTriggers } from './triggers';
@@ -54,7 +57,16 @@ export const ZONE_HEAL_TRIGGER_INTERVAL = 1;
 export const PROP_HIT = 10;
 
 /** Optional extras for the next dealDamage call (consumed and reset at entry — re-entrancy safe). */
-export const hitOpt = { critBonus: 0, critDmgBonus: 0, armorPen: 0 };
+export const hitOpt = {
+  critBonus: 0,
+  critDmgBonus: 0,
+  armorPen: 0,
+  /** Weight class of the hit (combat/weight), -1 = derive from the ability. */
+  weight: -1,
+  /** Direction of the blow (any length); 0,0 = from the source to the target. */
+  dirX: 0,
+  dirY: 0,
+};
 /** Result details of the most recent dealDamage call. */
 export const lastHit = { crit: false, killed: false, amount: 0, avoided: false };
 /** Result details of the most recent healActor call: scaled heal before clamping, hp actually restored, the excess. */
@@ -89,6 +101,12 @@ export function dealDamage(
   hitOpt.critBonus = 0;
   hitOpt.critDmgBonus = 0;
   hitOpt.armorPen = 0;
+  const hitWeight = hitOpt.weight;
+  const hitDirX = hitOpt.dirX;
+  const hitDirY = hitOpt.dirY;
+  hitOpt.weight = -1;
+  hitOpt.dirX = 0;
+  hitOpt.dirY = 0;
   lastHit.crit = false;
   lastHit.killed = false;
   lastHit.amount = 0;
@@ -105,6 +123,11 @@ export function dealDamage(
   const rng = w.rng.combat;
   const tp = tgt.player;
 
+  // class guards: parries, reflecting shields (combat/guards)
+  if (tp && direct && (hf & HF.Thorns) === 0 && hitNegated(w, tgt, src, base, hf, abilityId)) {
+    lastHit.avoided = true;
+    return 0;
+  }
   if (direct && (hf & HF.Unavoidable) === 0) {
     if (src && (src.cc & CC.Blind) !== 0 && rng.next() < 0.5) {
       miss(w, tgt, 'dodge');
@@ -180,16 +203,25 @@ export function dealDamage(
       mul *= M[S.dmgVsStatus];
     }
     if (add < 0) add = 0;
-    amount *= add * mul;
+    if ((hf & HF.NoScale) === 0) amount *= add * mul;
+    let forceCrit = (hf & HF.ForceCrit) !== 0;
+    let keepStealth = false;
+    if (direct && src.player) {
+      hitHooksBefore(w, src.player, tgt, hf, abilityId, tags);
+      amount *= hitMods.mul;
+      if (hitMods.forceCrit) forceCrit = true;
+      keepStealth = hitMods.keepStealth;
+      tags = hitMods.tags;
+    }
     // DoT ticks only crit for players with PlayerState.dotCrit (bundle flag `ne_dot_crit`)
     if ((hf & (HF.NoCrit | HF.Dot)) === 0 || ((hf & HF.Dot) !== 0 && src.player !== null && src.player.dotCrit)) {
-      const stealth = direct && (src.cc & CC.Stealth) !== 0;
-      if ((hf & HF.ForceCrit) !== 0 || stealth || rng.next() < src.stats[S.critChance] + critBonus) {
+      const stealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0;
+      if (forceCrit || stealth || rng.next() < src.stats[S.critChance] + critBonus) {
         crit = true;
         amount *= 1.5 + src.stats[S.critDamage] + critDmgBonus;
       }
     }
-    if (direct && (src.cc & CC.Stealth) !== 0) removeStatus(w, src, STEALTH_IDX, false);
+    if (direct && !keepStealth && (src.cc & CC.Stealth) !== 0) removeStatus(w, src, STEALTH_IDX, false);
     if (direct && (hf & HF.Proc) === 0) {
       const pl = src.player;
       // coop_double_retaliation: the partner was hit → this player's next direct hit on an enemy is empowered
@@ -234,9 +266,10 @@ export function dealDamage(
   let taken = (1 + tgt.statAdd[S.damageTaken]) * tgt.statMul[S.damageTaken];
   if (taken < 0.05) taken = 0.05;
   amount *= taken;
+  if (tgt.staggerT > 0 && direct) amount *= STAGGER_DAMAGE_MUL; // broken open
   // frontal guard of enemies (AiState.guardHalf / guardMul): direct hits from the front are reduced
   const guard = tgt.ai;
-  if (guard !== null && guard.guardHalf > 0 && src !== null && direct && (hf & HF.True) === 0) {
+  if (guard !== null && guard.guardHalf > 0 && tgt.staggerT <= 0 && src !== null && direct && (hf & HF.True) === 0) {
     let ga = Math.atan2(src.y - tgt.y, src.x - tgt.x) - tgt.facing;
     ga = Math.abs(ga) % (Math.PI * 2);
     if (ga > Math.PI) ga = Math.PI * 2 - ga;
@@ -247,11 +280,12 @@ export function dealDamage(
   }
   if (!(amount > 0)) amount = 0;
   // coop_damage_share_20: after the victim's own mitigation, before shields
-  if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = shareDamage(w, tp, damageAfterHooks(w, tp, amount));
+  if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = redirected(w, tgt, src, shareDamage(w, tp, damageAfterHooks(w, tp, amount)), hf);
 
   // ── shields, hp ────────────────────────────────────────────────────────────
   let absorbed = 0;
   let shieldBroke = false;
+  let keyedBroke = false;
   if (tgt.shield > 0 && amount > 0) {
     let left = amount;
     for (let i = 0; i < tgt.shields.length && left > 0; i++) {
@@ -261,6 +295,7 @@ export function dealDamage(
       sh.amount -= take;
       left -= take;
       absorbed += take;
+      if (sh.amount <= 0 && sh.key !== '') sh.broke = keyedBroke = true;
     }
     tgt.shield -= absorbed;
     if (tgt.shield <= 0.001) {
@@ -273,7 +308,7 @@ export function dealDamage(
   tgt.hp -= hpDmg;
   if (tgt.immortal && tgt.hp < 1) tgt.hp = 1;
   // lethal hit on a player: cheat_death_per_room, then coop_life_pledge (both set the hp themselves)
-  if (tp && tgt.hp <= 0) lethalSave(w, tp);
+  if (tp && tgt.hp <= 0 && !lethalSave(w, tp) && tp.guard && tp.guard.lethal) tp.guard.lethal(w, tp);
   tgt.lastDamagedT = w.time;
   const sp = src && src.ownerPlayer >= 0 ? w.players[src.ownerPlayer] : null;
   if (sp) tgt.lastHitBy = sp.index;
@@ -285,6 +320,9 @@ export function dealDamage(
   lastHit.crit = crit;
   lastHit.amount = amount;
   lastHit.killed = kill;
+  // knockback, flinch, stagger bar and the per-swing presentation (combat/impact)
+  const felt = src !== null && direct && amount > 0 && src !== tgt;
+  if (felt) onDirectHit(w, src, tgt, base, amount, hf, dt, abilityId, hitWeight, hitDirX, hitDirY, crit, kill);
   if (!w.eventsSaturated || kill) {
     w.emit({
       t: 'damage',
@@ -298,6 +336,8 @@ export function dealDamage(
       y: tgt.y,
       dot: direct ? undefined : true,
       shielded: absorbed > 0 ? true : undefined,
+      dir: felt ? hitInfo.dir : undefined,
+      weight: felt && hitInfo.weight >= 0 ? (hitInfo.weight as 0 | 1 | 2) : undefined,
     });
   }
   if (direct && tgt.animT <= 0 && tgt.kind !== EntKind.Player && !kill && amount > tgt.maxHp * 0.04) {
@@ -327,7 +367,6 @@ export function dealDamage(
           sp.resHitAbility = abilityId;
           let res = src.stats[S.resourceOnHit];
           if ((hf & HF.Basic) !== 0 && src.classDef) res += src.classDef.resource.onBasicHit;
-          if ((hf & HF.Basic) !== 0 && sp.noBasicResource) res = 0;
           if ((hf & HF.Basic) !== 0 && sp.noBasicResource) res = 0;
           if (res !== 0) {
             sp.resource += res;
@@ -373,6 +412,7 @@ export function dealDamage(
     tp.combatT = w.time;
     tp.ultCharge += (hpDmg / tgt.maxHp) * 25 * (1 + tgt.stats[S.ultCharge]);
     if (tp.ultCharge > 100) tp.ultCharge = 100;
+    if (tp.guard && tp.guard.taken && amount > 0) tp.guard.taken(w, tp, src, amount, hpDmg, hf);
     if (direct) {
       tp.reviveProgress = 0; // damage interrupts a revive channel
       // exclusive: a hit either cost hp (onDamaged) or was swallowed completely by shields (onBlock)
@@ -381,6 +421,7 @@ export function dealDamage(
       if (src && src.team === TEAM_ENEMY && (hf & HF.Thorns) === 0) noteRetaliation(w, tp);
     }
     if (shieldBroke) fireTriggers(w, tp, TE.onShieldBreak, src);
+    if (keyedBroke) reportBrokenShields(w, tgt);
     if (!kill) fireTriggers(w, tp, TE.onLowHp, src, null, null, -1, -1, null, prevFrac);
   }
   if (tgt.affixes.length > 0) for (let i = 0; i < tgt.affixes.length; i++) tgt.affixes[i].onDamaged?.(w, tgt, src, amount, hf);
@@ -420,6 +461,8 @@ export function dealDamage(
     }
     ixStack.length = ixBase;
   }
+  if (src && src.player && direct && (hf & HF.Proc) === 0 && amount > 0) hitHooksAfter(w, src.player, tgt, hf, abilityId);
+  if (w.damageWatchers.length > 0 && amount > 0) notifyDamageWatchers(w, src, tgt, amount, hf, kill);
   return amount;
 }
 
@@ -477,35 +520,73 @@ export function healActor(w: World, src: Actor | null, tgt: Actor, amount: numbe
   return amount;
 }
 
-/** Add an absorb shield (scaled by the source's shieldPower). */
-export function addShield(w: World, src: Actor | null, tgt: Actor, amount: number, duration: number): number {
+const shieldReq: ShieldRequest = { amount: 0, duration: 0, key: '', cap: 0 };
+
+/**
+ * Add an absorb shield (scaled by the source's shieldPower). Anonymous shields each take a slot. A `key` names the
+ * shield: applying the same key again adds to it (limited by `cap`) or, with `replace`, overwrites it, and refreshes
+ * its time; when damage uses it up the granting player's guard is told (combat/guards.shieldBroken).
+ */
+export function addShield(w: World, src: Actor | null, tgt: Actor, amount: number, duration: number, key = '', cap = 0, replace = false): number {
   if (!tgt.alive || tgt.downed || !(amount > 0)) return 0;
   if (src) {
     if (src.statsDirty) refreshStats(src);
     amount *= 1 + src.stats[S.shieldPower];
   }
+  const rp = tgt.player;
+  if (rp && rp.guard && rp.guard.shieldReceived) {
+    amount = rp.guard.shieldReceived(w, rp, amount);
+    if (!(amount > 0)) return 0;
+  }
+  const gp = src ? src.player : null;
+  if (gp && gp.guard && gp.guard.shieldGiven) {
+    shieldReq.amount = amount;
+    shieldReq.duration = duration;
+    shieldReq.key = key;
+    shieldReq.cap = cap;
+    gp.guard.shieldGiven(w, gp, tgt, shieldReq);
+    amount = shieldReq.amount;
+    duration = shieldReq.duration;
+    key = shieldReq.key;
+    cap = shieldReq.cap;
+    if (!(amount > 0)) return 0;
+  }
   let slot = tgt.shields[0];
-  for (let i = 0; i < tgt.shields.length; i++) {
+  let same = false;
+  for (let i = 0; i < tgt.shields.length && key !== ''; i++) {
     const s = tgt.shields[i];
-    if (s.amount <= 0) {
+    if (s.amount <= 0 || s.key !== key) continue;
+    slot = s;
+    same = true;
+    break;
+  }
+  for (let i = 0; i < tgt.shields.length && !same; i++) {
+    const s = tgt.shields[i];
+    if (s.amount <= 0 && !s.broke) {
       slot = s;
       break;
     }
     if (s.t < slot.t) slot = s;
   }
-  if (slot.amount > 0) {
-    // all slots busy: merge into the one expiring first
+  if (cap > 0 && !replace && same) amount = Math.min(amount, Math.max(0, cap - slot.amount));
+  else if (cap > 0 && amount > cap) amount = cap;
+  if (same && replace) {
+    slot.amount = amount;
+    slot.t = duration;
+  } else if (slot.amount > 0) {
+    // same key, or all slots busy: merge into the one expiring first
     slot.amount += amount;
     if (duration > slot.t) slot.t = duration;
   } else {
     slot.amount = amount;
     slot.t = duration;
-    slot.key = '';
+    slot.key = key;
+    slot.by = src ? src.ownerPlayer : -1;
+    slot.broke = false;
   }
   let total = 0;
   for (let i = 0; i < tgt.shields.length; i++) if (tgt.shields[i].amount > 0) total += tgt.shields[i].amount;
   tgt.shield = total;
-  void w;
   return amount;
 }
 
@@ -537,18 +618,17 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
   a.anim = ANIM_DEATH;
   a.animSeq = (a.animSeq + 1) & 0xffff;
   a.animDur = 0;
-  a.kx = a.ky = 0;
+  const thrown = deathThrow(w, a);
+  noteKill(w, a);
   if (a.ai && a.ai.teleId) {
     w.telegraphEnd(a.ai.teleId);
     a.ai.teleId = 0;
   }
   if (a.kind === EntKind.Enemy) runPreDeathHooks(w, a, killer);
   a.deathStatusMask = a.statusMask; // onKill conditions (`targetStatus`) see the statuses the victim died with
-  a.deathStatusMask = a.statusMask;
-  a.deathStatusMask = a.statusMask;
   clearStatuses(w, a);
   a.shield = 0;
-  w.emit({ t: 'death', ent: a.id, kind: a.kind, def: a.defIndex, x: a.x, y: a.y, elite: a.elite, boss: a.boss });
+  w.emit({ t: 'death', ent: a.id, kind: a.kind, def: a.defIndex, x: a.x, y: a.y, elite: a.elite, boss: a.boss, dir: thrown > 0 ? Math.atan2(a.hitDirY, a.hitDirX) : undefined, force: thrown > 0 ? thrown : undefined });
 
   if (a.kind === EntKind.Enemy) {
     const def = a.enemyDef;
@@ -583,9 +663,9 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
   } else if (a.kind === EntKind.Summon) {
     const def = a.summonDef;
     if (a.summonHooks !== null && a.summonHooks.onEnd) a.summonHooks.onEnd(w, a);
-    if (a.summonHooks !== null && a.summonHooks.onEnd) a.summonHooks.onEnd(w, a);
     const owner = w.getAlive(a.ownerId);
-    if (def && def.onDeath) {
+    if (a.onGone) a.onGone(w, a);
+    else if (def && def.onDeath) {
       // self-centred ops are evaluated at the summon's position, magnitudes use the owner's stats
       effectOrigin.set = true;
       effectOrigin.x = a.x;

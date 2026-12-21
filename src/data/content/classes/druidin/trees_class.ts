@@ -5,7 +5,7 @@
  * live in atRank1 / atMax.
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { add, fixed, flag, inc, param, ranks } from './helpers';
+import { add, fixed, flag, inc, ownDamage, param, ranks } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -71,14 +71,14 @@ const nodes: TalentNode[] = [
   {
     id: 'drc_essenzernte',
     name: 'Essenzernte',
-    desc: 'Grundangriffstreffer erzeugen {v} Essenz zusätzlich. Maximale Essenz +{v2}.',
-    descValues: { v: ranks(3, 1), v2: ranks(3, 5) },
+    desc: 'Deine Treffer erzeugen zusätzlich {v} Essenz (einmal je Hieb, Geschoss oder Zonenpuls). Maximale Essenz +{v2}.',
+    descValues: { v: ranks(3, 0.4), v2: ranks(3, 5) },
     icon: 'essence:nature',
     kind: 'passive',
     maxRank: 3,
     pos: { x: 4, y: 1 },
     requiredPoints: 3,
-    perRank: { stats: [add('resourceOnHit', 1), add('resourceMax', 5)] },
+    perRank: { stats: [add('resourceOnHit', 0.4), add('resourceMax', 5)] },
   },
   {
     id: 'drc_quell_des_lebens',
@@ -199,7 +199,7 @@ const nodes: TalentNode[] = [
   {
     id: 'drc_fotosynthese',
     name: 'Fotosynthese',
-    desc: 'Stehst du in einer deiner eigenen Zonen, regenerierst du {v} Essenz pro Sekunde zusätzlich.',
+    desc: 'Stehst du in einer deiner eigenen Zonen, regenerierst du im Kampf {v} Essenz pro Sekunde zusätzlich.',
     descValues: { v: [3] },
     icon: 'sun:nature',
     kind: 'mechanic',
@@ -276,7 +276,7 @@ const nodes: TalentNode[] = [
     requiredPoints: 12,
     exclusiveGroup: 'drc_pfad',
     atRank1: {
-      stats: [add('minionCount', 1), add('minionHp', 0.15), add('power', -0.06)],
+      stats: [add('minionCount', 1), add('minionHp', 0.15), ...ownDamage(-0.06)],
       triggers: [
         {
           id: 'drc_pfad_des_rudels',
@@ -300,7 +300,7 @@ const nodes: TalentNode[] = [
     requiredPoints: 12,
     exclusiveGroup: 'drc_pfad',
     atRank1: {
-      stats: [add('healPower', 0.06), add('power', -0.06)],
+      stats: [add('healPower', 0.06), ...ownDamage(-0.06)],
       flags: ['dr_overheal_shield'],
     },
   },
@@ -476,7 +476,7 @@ const nodes: TalentNode[] = [
   {
     id: 'drc_nachhall',
     name: 'Nachhall der Wildnis',
-    desc: 'Deine ultimative Fähigkeit füllt {v} % deiner Essenz auf und verkürzt alle laufenden Abklingzeiten um {v2} %.',
+    desc: 'Deine ultimative Fähigkeit füllt {v} % deiner Essenz auf und verkürzt die laufenden Abklingzeiten deiner drei Fähigkeiten um {v2} %.',
     descValues: { v: [100], v2: [30] },
     icon: 'roar:nature',
     kind: 'mechanic',

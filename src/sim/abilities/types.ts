@@ -22,6 +22,14 @@ export class CastState {
   holdBtn = 0;
   /** Multiplier of `costPerSec` for this cast (combat/hooks: cast terms). */
   drainMul = 1;
+  /** Weight class of this cast's hits incl. the combo finisher (combat/weight). */
+  weight = 0;
+  /** Glide towards the target during the windup (abilities/magnet): seconds left, duration, metres. */
+  glideT = 0;
+  glideDur = 0;
+  glideDist = 0;
+  /** The magnet handles the approach of this cast (lib.lunge then only closes what is left). */
+  glided = false;
   /** Free scratch numbers for scripts (reset on every cast start). */
   n0 = 0;
   n1 = 0;
@@ -81,6 +89,11 @@ export class CastCtx {
 }
 
 export interface AbilityScript {
+  /** Pick the implementation for a resolved ability (behaviour variants by flag). Asked once per build application. */
+  select?(ab: ResolvedAbility): AbilityScript;
+  /** Pressing the slot again does something else right now (detonate …): `recast` runs instead of a cast, free of cost and cooldown. */
+  recastReady?(w: World, p: PlayerState): boolean;
+  recast?(w: World, p: PlayerState): void;
   /** Windup starts (telegraphs, pre-cast vfx). */
   begin?(c: CastCtx): void;
   /** The effect moment (end of the windup). */

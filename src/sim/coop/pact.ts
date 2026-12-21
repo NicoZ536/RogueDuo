@@ -11,6 +11,7 @@ import { EntKind } from '../api';
 import { addBuff, removeBuff } from '../combat/buffs';
 import { dealDamage } from '../combat/damage';
 import { HF } from '../combat/flags';
+import { reportBrokenShields } from '../combat/guards';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import type { World } from '../core/world';
@@ -80,6 +81,7 @@ export function shareDamage(w: World, p: PlayerState, amount: number): number {
 export function redirectDamage(w: World, tgt: Actor, amount: number, from: Actor | null): void {
   if (!(amount > 0) || !tgt.alive || tgt.downed) return;
   let left = amount;
+  let keyed = false;
   if (tgt.shield > 0) {
     let absorbed = 0;
     for (let i = 0; i < tgt.shields.length && left > 0; i++) {
@@ -89,6 +91,7 @@ export function redirectDamage(w: World, tgt: Actor, amount: number, from: Actor
       sh.amount -= take;
       left -= take;
       absorbed += take;
+      if (sh.amount <= 0 && sh.key !== '') sh.broke = keyed = true;
     }
     tgt.shield -= absorbed;
     if (tgt.shield < 0.001) tgt.shield = 0;
@@ -100,6 +103,7 @@ export function redirectDamage(w: World, tgt: Actor, amount: number, from: Actor
   }
   if (tgt.player) tgt.player.dmgTaken += amount;
   if (!w.eventsSaturated) w.emit({ t: 'damage', target: tgt.id, source: from ? from.id : 0, amount, dtype: DAMAGE_TYPES[SOUL], crit: false, kill: false, x: tgt.x, y: tgt.y, dot: true });
+  if (keyed) reportBrokenShields(w, tgt);
 }
 
 /**

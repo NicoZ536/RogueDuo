@@ -86,6 +86,9 @@ describe('co-op tree', () => {
     const ctx = await makeCtx({ scene: 'hub', role: 'host' });
     const seen: number[] = [];
     setSkilltreeHooks({ pactChanged: (pact) => void seen.push(pact.rev) });
+    // the session controllers sync the pact on these two change events
+    const changes: string[] = [];
+    ctx.profile.on('change', (c) => void changes.push(c.what));
     const tree = treesOfPool('coop')[0]!;
     const rev = ctx.profile.profile.campaign.pact.rev ?? 0;
     const id = available(ctx, tree.id);
@@ -94,6 +97,11 @@ describe('co-op tree', () => {
     expect(ctx.profile.profile.campaign.pact.talents[id]).toBe(rank + 1);
     expect(ctx.profile.profile.campaign.pact.rev).toBe(rev + 1);
     expect(seen).toEqual([rev + 1]);
+    expect(changes).toContain('campaign');
+    changes.length = 0;
+    expect(resetTree(ctx, tree.id).ok).toBe(true);
+    expect(changes).toContain('all');
+    expect(ctx.profile.profile.campaign.pact.rev).toBeGreaterThan(rev + 1);
   });
 });
 

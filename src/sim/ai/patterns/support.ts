@@ -19,7 +19,7 @@ import { spawnEnemy } from '../../enemies/spawn';
 import type { AiCtx, AttackCtx } from '../../enemies/types';
 import { brainOf } from '../brain';
 import { registerPatternCondition } from '../select';
-import { P, countAdds, pp, teleExtra, telesEnd } from './lib';
+import { P, addSpot, countAdds, pp, spot, teleExtra, telesEnd } from './lib';
 
 const scratch: Actor[] = [];
 
@@ -64,7 +64,8 @@ registerAttackPattern('summon', {
     const base = w.rng.ai.next() * Math.PI * 2;
     for (let i = 0; i < count && alive < cap; i++) {
       const a = base + (i / count) * Math.PI * 2;
-      const add = spawnEnemy(w, id, e.x + Math.cos(a) * radius, e.y + Math.sin(a) * radius, {
+      addSpot(w, e.x, e.y, a, radius);
+      const add = spawnEnemy(w, id, spot.x, spot.y, {
         level,
         spawnedBy: e.id,
         spawnDelay: P(c, 'spawnDelay', 0.6),

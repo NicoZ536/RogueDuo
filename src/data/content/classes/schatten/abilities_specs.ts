@@ -14,8 +14,8 @@ export const ASSASSINE_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Todeszeichen',
     desc:
-      'Zeichnet einen Gegner {duration} s lang (Markiert). {storePct} deines Schadens am Ziel wird gespeichert und ' +
-      'entlädt sich am Ende als Schattenschaden (höchstens {maxCoeff} Waffenschaden). Stirbt das Ziel vorher, ' +
+      'Zeichnet einen Gegner {duration} s lang (Todesmal). {storePct} deines Schadens am Ziel wird gespeichert und ' +
+      'entlädt sich am Ende als Schattenschaden (höchstens {maxCoeff%} Waffenschaden). Stirbt das Ziel vorher, ' +
       'trifft die Entladung alle Gegner in {radius} m.',
     icon: 'target:shadow',
     slot: 'skill',
@@ -48,16 +48,16 @@ export const ASSASSINE_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Hinrichtung',
     desc:
-      'Springt bis zu {lunge} m zum Ziel und führt einen vernichtenden Stoß für {coeff} Waffenschaden aus. Gegen ' +
-      'Ziele unter {executeThreshold} Leben verursacht er {executeBonus} mehr Schaden. Tötet der Stoß, werden ' +
+      'Springt bis zu {lunge} m zum Ziel und führt einen vernichtenden Stoß für {coeff%} Waffenschaden aus. Gegen ' +
+      'Ziele unter {executeThreshold%} Leben verursacht er {executeBonus%} mehr Schaden. Tötet der Stoß, werden ' +
       '{killRefundPct} der Abklingzeit erstattet.',
     icon: 'stab:blood',
     slot: 'skill',
     spec: 'sc_assassine',
     cooldown: 10,
     cost: 35,
-    windup: 0.3,
-    recover: 0.3,
+    windup: 0.22,
+    recover: 0.25,
     moveFactor: 0.3,
     range: 3,
     targeting: 'enemy',
@@ -74,9 +74,9 @@ export const ASSASSINE_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Todestanz',
     desc:
-      'Du löst dich in Schatten auf und triffst {hits}-mal Gegner in {radius} m für je {coeff} Schattenschaden – ' +
+      'Du löst dich in Schatten auf und triffst {hits}-mal Gegner in {radius} m für je {coeff%} Waffenschaden als Schattenschaden – ' +
       'möglichst jedes Mal ein anderes Ziel. Währenddessen bist du unverwundbar. Der letzte Schlag trifft alle ' +
-      'Gegner in {finalRadius} m für {finalCoeff}.',
+      'Gegner in {finalRadius} m für {finalCoeff%}.',
     icon: 'spiral:shadow',
     slot: 'ultimate',
     spec: 'sc_assassine',
@@ -90,7 +90,8 @@ export const ASSASSINE_ABILITIES: AbilityDef[] = [
     dtype: 'shadow',
     tags: ['ultimate', 'melee', 'teleport', 'shadow'],
     anim: 'special3',
-    params: { hits: 8, coeff: 0.9, interval: 0.14, radius: 9, finalCoeff: 2.5, finalRadius: 3 },
+    // the script ends the channel itself after `hits` × `interval`; `channel` only sizes the animation
+    params: { hits: 8, coeff: 0.9, interval: 0.14, radius: 9, finalCoeff: 2.5, finalRadius: 3, channel: 1.12 },
     script: 'sc_todestanz',
     ultCost: 100,
     vfx: { cast: 'burst_shadow_big', impact: 'slash_shadow', trail: 'aura_shadow_trail' },
@@ -107,8 +108,8 @@ export const TRICKSTER_ABILITIES: AbilityDef[] = [
     name: 'Doppelgänger',
     desc:
       'Hinterlässt einen Doppelgänger, der {duration} s lang Gegner in {tauntRadius} m auf sich zieht, und tarnt ' +
-      'dich {stealthDuration} s. Wird er zerstört oder läuft er ab, explodiert er für {explodeCoeff} ' +
-      'Schattenschaden in {explodeRadius} m.',
+      'dich {stealthDuration} s. Wird er zerstört oder läuft er ab, explodiert er für {explodeCoeff%} ' +
+      'Waffenschaden als Schattenschaden in {explodeRadius} m.',
     icon: 'clone:shadow',
     slot: 'skill',
     spec: 'sc_trickster',
@@ -129,6 +130,7 @@ export const TRICKSTER_ABILITIES: AbilityDef[] = [
       explodeRadius: 3,
       tauntRadius: 8,
       hpPct: 0.5,
+      cap: 1,
       // variants
       fuse: 0,
       mirrorCoeff: 0,
@@ -143,7 +145,7 @@ export const TRICKSTER_ABILITIES: AbilityDef[] = [
     name: 'Rauchbombe',
     desc:
       'Wirft eine Rauchbombe: {duration} s lang sind Gegner in {radius} m geblendet und erleiden alle 0,5 s ' +
-      '{tickCoeff} Schattenschaden. Verbündete im Rauch erhalten {allyDodge} Ausweichchance. Du selbst wirst beim ' +
+      '{tickCoeff%} Waffenschaden als Schattenschaden. Verbündete im Rauch erhalten {allyDodge%} Ausweichchance. Du selbst wirst beim ' +
       'Wurf {stealthDuration} s getarnt.',
     icon: 'cloud:shadow',
     slot: 'skill',
@@ -168,9 +170,9 @@ export const TRICKSTER_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Maskenball',
     desc:
-      'Beschwört {count} Schattenklone, die {duration} s lang mit {cloneCoeff} deines Schadens kämpfen, verwirrt ' +
+      'Beschwört {count} Schattenklone, die {duration} s lang mit {cloneCoeff%} deines Schadens kämpfen, verwirrt ' +
       'alle Gegner in {confuseRadius} m für {confuseDuration} s und tarnt dich {stealthDuration} s. Am Ende ' +
-      'explodiert jeder Klon für {explodeCoeff} Schattenschaden in {explodeRadius} m.',
+      'explodiert jeder Klon für {explodeCoeff%} Waffenschaden als Schattenschaden in {explodeRadius} m.',
     icon: 'mask:shadow',
     slot: 'ultimate',
     spec: 'sc_trickster',
@@ -209,7 +211,7 @@ export const GIFTMEISTER_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Giftklingen',
     desc:
-      'Bestreicht deine Waffen {duration} s lang mit Gift: Jeder Treffer verursacht zusätzlich {bonusCoeff} ' +
+      'Bestreicht deine Waffen {duration} s lang mit Gift: Jeder Treffer verursacht zusätzlich {bonusCoeff%} ' +
       'Waffenschaden als Giftschaden und vergiftet das Ziel ({stacksPerHit} Stapel, Fähigkeiten {skillStacks}).',
     icon: 'dagger:poison',
     slot: 'skill',
@@ -234,8 +236,8 @@ export const GIFTMEISTER_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Giftwolke',
     desc:
-      'Wirft eine Giftphiole: {impactCoeff} Giftschaden beim Aufprall, danach bleibt {duration} s lang eine ' +
-      'Giftwolke mit {radius} m Radius. Sie verursacht alle {tickInterval} s {tickCoeff} Giftschaden, vergiftet ' +
+      'Wirft eine Giftphiole: {impactCoeff%} Waffenschaden als Giftschaden beim Aufprall, danach bleibt {duration} s lang eine ' +
+      'Giftwolke mit {radius} m Radius. Sie verursacht alle {tickInterval} s {tickCoeff%} Giftschaden, vergiftet ' +
       'und schwächt Gegner.',
     icon: 'cloud:poison',
     slot: 'skill',
@@ -251,7 +253,7 @@ export const GIFTMEISTER_ABILITIES: AbilityDef[] = [
     tags: ['skill', 'zone', 'aoe', 'dot', 'poison', 'poison_cloud'],
     anim: 'cast2',
     params: { impactCoeff: 0.5, tickCoeff: 0.12, tickInterval: 0.5, radius: 3.2, duration: 6, weakenDuration: 1 },
-    script: 'zone',
+    script: 'sc_giftwolke',
     vfx: { cast: 'cast_poison_small', impact: 'burst_poison', zone: 'cloud_poison' },
     audio: { cast: 'sfx_flask_throw', impact: 'sfx_flask_shatter' },
   },
@@ -260,17 +262,17 @@ export const GIFTMEISTER_ABILITIES: AbilityDef[] = [
     owner: OWNER,
     name: 'Seuchensturm',
     desc:
-      'Ein Seuchensturm umgibt dich {duration} s lang ({radius} m): alle {tickInterval} s {tickCoeff} Giftschaden, ' +
+      'Ein Seuchensturm umgibt dich {duration} s lang ({radius} m): alle {tickInterval} s {tickCoeff%} Waffenschaden als Giftschaden, ' +
       'ein Giftstapel und Schwächung. Am Ende bricht die Seuche aus und jeder Gegner im Sturm erleidet ' +
-      '{burstCoeffPerStack} Waffenschaden pro Giftstapel (höchstens {burstMaxStacks} Stapel).',
+      '{burstCoeffPerStack%} Waffenschaden pro Giftstapel (höchstens {burstMaxStacks} Stapel).',
     icon: 'storm:poison',
     slot: 'ultimate',
     spec: 'sc_giftmeister',
     cooldown: 0,
     cost: 0,
-    windup: 0.4,
-    recover: 0.3,
-    moveFactor: 0.5,
+    windup: 0.3,
+    recover: 0.25,
+    moveFactor: 0.6,
     range: 0,
     targeting: 'self',
     dtype: 'poison',

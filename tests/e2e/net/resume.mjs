@@ -10,7 +10,7 @@
 // data), and at the end each side must have received the other's messages exactly once, in order, no gap.
 //
 // Usage: node tests/e2e/net/resume.mjs [--no-mdns]
-import { assert, createReport, launchBrowser, openHarness, sleep, startBroker, startVite, waitState } from './lib.mjs';
+import { assert, createReport, launchBrowser, openHarness, settledQuality, sleep, startBroker, startVite, waitState } from './lib.mjs';
 
 async function device(browser, baseUrl, broker, config = {}) {
   const context = await browser.newContext();
@@ -115,6 +115,14 @@ export async function runResume({ baseUrl, browser }) {
   });
 
   await report.step('reliable stream: every message exactly once, in order, in both directions', async () => {
+    // timers run late on a busy machine: keep going until there is enough traffic to prove something
+    for (const [page, prefix] of [
+      [guest.page, 'H'],
+      [host.page, 'G'],
+    ]) {
+      const t0 = Date.now();
+      while ((await counters(page, prefix)).length <= 150 && Date.now() - t0 < 20000) await sleep(200);
+    }
     const sentH = await host.page.evaluate(() => window.__net.counterStop());
     const sentG = await guest.page.evaluate(() => window.__net.counterStop());
     // everything queued must drain (acknowledged) on both sides
@@ -149,9 +157,28 @@ export async function runResume({ baseUrl, browser }) {
     assert(hResumed === 3 && gResumed === 3, `exactly three resumes each (${hResumed}/${gResumed})`);
     const gen = await host.page.evaluate(() => window.__net.debug().linkGen);
     assert(gen >= gen0 + 3, `three new RTCPeerConnections (${gen0} → ${gen})`);
-    const stats = await host.page.evaluate(() => window.__net.testConnection());
-    assert(stats.quality >= 3, 'link quality after the last resume: ' + JSON.stringify(stats));
+    const stats = await settledQuality(host.page);
     return `link generation ${gen0} → ${gen}; reasons seen by host: ${hr.disconnected.map((d) => d.reason).join(' | ')}`;
+  });
+
+  await report.step('guest page killed without goodbye (renderer crash) → the same person rejoins at once with the same link', async () => {
+    const url = await host.page.evaluate(() => window.__net.state().joinUrl);
+    // a longer heartbeat timeout would only make the host notice later; the new page must not have to wait for it
+    const again = await device(browser, baseUrl, broker, fast);
+    await guest.page.goto('chrome://crash').catch(() => undefined);
+    await sleep(3 * fast.heartbeatMs);
+    const before = await host.page.evaluate(() => window.__net.state().link);
+    const t0 = Date.now();
+    const res = await again.page.evaluate((u) => window.__net.join({ name: 'Mira', text: u, signaling: 'mqtt' }), url);
+    assert(res.ok, JSON.stringify(res));
+    await waitState(again.page, (s) => s.link === 'connected' || s.link === 'failed', 25000);
+    const st = await again.page.evaluate(() => window.__net.state());
+    assert(st.link === 'connected' && st.error === null, `rejoin: ${st.link} / ${st.error}`);
+    const ms = Date.now() - t0;
+    const hs = await host.page.evaluate(() => window.__net.state());
+    assert(hs.link === 'connected' && hs.players[1]?.name === 'Mira', 'host has the partner back in seat 2');
+    await again.close();
+    return `host state when the new page asked: ${before}; connected after ${ms} ms`;
   });
 
   await host.close();

@@ -1,18 +1,18 @@
 /**
- * Flüsterwald room generator ('gen_fluesterwald'): five themes built from the shared region generator kit.
- *   lichtung     open clearing ringed by trees, poison blossoms
- *   tempelruine  rectangular ruin hall with pillar rows and statues
- *   dunkelhain   darkness 1, dead trees and brambles, deep-shadow zones, hidden side pockets (secret walls)
- *   wurzelpfad   winding root path through clearings, grasping roots
- *   sumpf        shallow water, spore clouds, islands
+ * Flüsterwald room generator ('gen_fluesterwald'): five looks on the shared composition pipeline.
+ *   lichtung     sunken glades around giant stumps and stone circles, poison blossoms
+ *   tempelruine  overgrown courts and halls of the old kings, statues, broken walls
+ *   dunkelhain   darkness 1, dead trees and bramble thickets that can be hacked open, hidden side paths
+ *   wurzelpfad   winding chain of glades with shortcuts, sink holes bridged by roots, grasping roots
+ *   sumpf        shallow lakes and islands, spore clouds
  * Uses exactly the prop / hazard / interactable ids fixed in docs/CONTENT_IDS.md.
  */
 import { Tile } from '../api';
+import { FRONT, circle, type Cluster } from './dressing';
 import { addHazard, addLight, addProp } from './grid';
-import { carveShape, makeRegionGen, type ThemeSpec } from './regiongen';
-import { registerRoomGen, type RoomBuilder } from './roomgen';
+import { makeRegionGen, type ThemeLook } from './regiongen';
+import { registerRoomGen } from './roomgen';
 import type { StageStyle } from './staging';
-import { decorateRim, paintPatches, placeHazards, placeLights, placePillars, scatterByDensity } from './toolkit';
 
 const WARM = 0xffc27a;
 const SOUL = 0x6fe3e1;
@@ -23,162 +23,242 @@ const FOREST_STYLE: StageStyle = { light: WARM, accent: SOUL, pillar: 'fw_ruin_p
 const RUIN_STYLE: StageStyle = { light: WARM, accent: SOUL, pillar: 'fw_ruin_pillar', statue: 'fw_statue', lantern: 'fw_lantern', clutter: ['urn', 'crate'], decor: ['fw_glowflower', 'fw_fern', 'bones'] };
 const DARK_STYLE: StageStyle = { light: SHROOM, accent: 0x9a6be0, pillar: 'fw_tree_dead', statue: 'fw_statue', lantern: 'fw_lantern', clutter: ['urn'], decor: ['fw_glowshroom', 'bones', 'fw_roots'] };
 
-function undergrowth(b: RoomBuilder, density: number, defs: readonly string[]): void {
-  scatterByDensity(b.l, b.rng, { defs, density, spacing: 1.5, scale: [0.8, 1.25], tiles: [Tile.Floor, Tile.FloorAlt, Tile.Water] }, b.keepOut, b.area, b.mask);
-}
-function sporepods(b: RoomBuilder, max: number): void {
-  scatterByDensity(b.l, b.rng, { defs: ['fw_sporepod'], density: 0.6, spacing: 4, radius: 0.45, max }, b.keepOut, b.area, b.mask);
-}
-function lanterns(b: RoomBuilder, count: number): void {
-  placeLights(b.l, b.rng, count, WARM, 1, 7, b.keepOut, { prop: 'fw_lantern', propRadius: 0.25, mask: b.mask, flicker: 0.12, z: 1.8 });
-}
-function exitArches(b: RoomBuilder): void {
-  for (const e of b.meta.exits) addProp(b.l, 'fw_ruin_arch', e.x, e.y + 1.2, { rot: 0 });
-}
+// ── landmarks ────────────────────────────────────────────────────────────────
+/** A stump wide as a hut, mushrooms growing on its roots. */
+const GIANT_STUMP: Cluster = {
+  r: 4,
+  w: 3,
+  light: { color: SHROOM, intensity: 1.2, radius: 8, z: 1.8 },
+  parts: [{ def: 'fw_stump', x: 0, y: 0, scale: 3.4 }, ...circle('fw_roots', 7, 2.2, { scale: 1.5 }), ...circle('fw_glowshroom', 6, 2.7, { from: 0.4, scale: 1.6 }), ...circle('fw_fern', 7, 3.3, { from: 0.2, scale: 1.2 })],
+};
+/** Old standing stones around the statue of a king. */
+const STONE_CIRCLE: Cluster = {
+  r: 4.4,
+  w: 2,
+  light: { color: SOUL, intensity: 1.1, radius: 8, z: 2 },
+  parts: [{ def: 'fw_statue', x: 0, y: 0, scale: 1.4, rot: FRONT }, ...circle('fw_ruin_pillar_broken', 5, 3.5, { from: 0.3, p: 0.85, face: true }), ...circle('fw_glowflower', 7, 1.7, { from: 0.2 })],
+};
+/** A fallen giant: trunk, root plate, saplings growing from the bark. */
+const FALLEN_GIANT: Cluster = {
+  r: 4.2,
+  w: 2,
+  parts: [
+    { def: 'fw_log', x: -2.2, y: 0.5, scale: 1.9, rot: FRONT + 0.2 },
+    { def: 'fw_log', x: 0.8, y: -0.1, scale: 2, rot: FRONT + 0.2 },
+    { def: 'fw_stump', x: 3.4, y: -0.7, scale: 1.9 },
+    { def: 'fw_roots', x: 4.4, y: -0.9, scale: 1.7 },
+    { def: 'fw_glowshroom', x: -0.7, y: 0.9, scale: 1.3 },
+    { def: 'fw_glowshroom', x: 1.8, y: 0.8, scale: 1.1 },
+    { def: 'fw_fern', x: -3.6, y: 1.2, scale: 1.4 },
+    { def: 'fw_bush', x: 2.6, y: 0.9 },
+  ],
+};
+/** A gate that no longer leads anywhere. */
+const LONE_GATE: Cluster = {
+  r: 4,
+  w: 2,
+  floor: { tile: Tile.FloorAlt, r: 2.6 },
+  light: { color: SOUL, intensity: 1, radius: 7, z: 2.4 },
+  parts: [
+    { def: 'fw_ruin_arch', x: 0, y: 0, scale: 1.25, rot: FRONT },
+    { def: 'fw_ruin_wall', x: -3.1, y: 0, rot: FRONT },
+    { def: 'fw_ruin_wall', x: 3.1, y: 0.1, rot: FRONT + 0.1, p: 0.8 },
+    { def: 'fw_ruin_pillar_broken', x: 4.7, y: 0.9, p: 0.6 },
+    { def: 'fw_glowflower', x: -1.9, y: 1 },
+    { def: 'fw_glowflower', x: 2, y: 1.1 },
+  ],
+};
 
-const lichtung: ThemeSpec = {
+// ── cover ────────────────────────────────────────────────────────────────────
+const ROCKS: Cluster = { r: 1.7, w: 3, spin: true, parts: [{ def: 'fw_rock_mossy', x: 0, y: 0, scale: 1.35 }, { def: 'fw_rock', x: 1.25, y: 0.5, scale: 0.75 }, { def: 'fw_fern', x: -1.1, y: 0.7 }, { def: 'fw_fern', x: 0.4, y: 1.2, scale: 0.8 }] };
+const LOGPILE: Cluster = { r: 1.8, w: 2, spin: true, parts: [{ def: 'fw_log', x: 0, y: 0, scale: 1.25, rot: FRONT }, { def: 'fw_stump', x: 1.7, y: 0.5 }, { def: 'fw_glowshroom', x: -0.4, y: 0.8 }, { def: 'fw_roots', x: 2.2, y: -0.4 }] };
+const WALL_CORNER: Cluster = { r: 2.1, w: 3, parts: [{ def: 'fw_ruin_wall', x: 0, y: 0, rot: FRONT }, { def: 'fw_ruin_pillar_broken', x: 1.9, y: 0.2 }, { def: 'fw_ruin_wall', x: 2.1, y: 1.7, rot: 0, scale: 0.85, p: 0.6 }, { def: 'fw_bush', x: -0.7, y: 0.9 }, { def: 'fw_glowflower', x: 0.8, y: 0.9 }] };
+const PILLARS: Cluster = { r: 1.9, w: 2, parts: [{ def: 'fw_ruin_pillar', x: 0, y: 0 }, { def: 'fw_ruin_pillar_broken', x: 2.6, y: 0.5, p: 0.7 }, { def: 'fw_roots', x: 0.7, y: 0.7 }] };
+const THICKET: Cluster = { r: 1.8, w: 3, spin: true, parts: [{ def: 'fw_bramble', x: 0, y: 0, scale: 1.2 }, { def: 'fw_bramble', x: 1.2, y: 0.3 }, { def: 'fw_bramble', x: 0.4, y: -1.1, scale: 0.9, p: 0.7 }, { def: 'fw_roots', x: -0.9, y: 0.6 }] };
+const SNAG: Cluster = { r: 1.6, w: 2, parts: [{ def: 'fw_tree_dead', x: 0, y: 0 }, { def: 'fw_roots', x: 0.7, y: 0.6 }, { def: 'fw_glowshroom', x: -0.7, y: 0.5 }, { def: 'bones', x: 0.4, y: 1.2, p: 0.5 }] };
+
+// ── vignettes ────────────────────────────────────────────────────────────────
+const MUSHROOM_RING: Cluster = { r: 2.2, light: { color: SHROOM, intensity: 1, radius: 6, z: 0.7, flicker: 0.1 }, parts: [...circle('fw_glowshroom', 9, 1.8, { scale: 1.1 }), { def: 'fw_glowflower', x: 0.2, y: -0.2 }] };
+const LOST_CAMP: Cluster = {
+  r: 2.6,
+  light: { color: 0xff9a4a, intensity: 1.1, radius: 7, z: 0.8, flicker: 0.3 },
+  parts: [
+    { def: 'campfire', x: 0, y: 0.4 },
+    { def: 'tent', x: -2.1, y: -1.2, rot: 0.6 },
+    { def: 'crate', x: 1.7, y: -1.1 },
+    { def: 'urn', x: 2.2, y: -0.3 },
+    { def: 'bones', x: 1.1, y: 1.3 },
+    { def: 'fw_log', x: 0.2, y: 2.1, rot: FRONT, scale: 0.8, p: 0.6 },
+  ],
+};
+const GRAVES: Cluster = {
+  r: 2.4,
+  light: { color: SOUL, intensity: 0.9, radius: 5.5, z: 1 },
+  parts: [
+    { def: 'fw_ruin_pillar_broken', x: -1.6, y: -1.5, scale: 0.75 },
+    { def: 'fw_ruin_pillar_broken', x: 0.1, y: -1.8, scale: 0.75 },
+    { def: 'fw_ruin_pillar_broken', x: 1.8, y: -1.4, scale: 0.75 },
+    { def: 'bones', x: -1.4, y: -0.4 },
+    { def: 'bones', x: 1.6, y: -0.3 },
+    { def: 'fw_glowflower', x: 0.1, y: -0.7 },
+    { def: 'fw_glowflower', x: -0.9, y: 0.4 },
+    { def: 'banner', x: 2.6, y: -1.8, rot: FRONT },
+  ],
+};
+const SPORE_GARDEN: Cluster = { r: 2.4, light: { color: SHROOM, intensity: 0.8, radius: 5, z: 0.6 }, parts: [{ def: 'fw_sporepod', x: -1.1, y: -0.8 }, { def: 'fw_sporepod', x: 1, y: -1 }, { def: 'fw_sporepod', x: 0.1, y: 1, p: 0.6 }, ...circle('fw_glowshroom', 6, 2), { def: 'fw_roots', x: 0, y: -0.1 }] };
+const STORES: Cluster = { r: 2.1, parts: [{ def: 'crate', x: -1.1, y: -1 }, { def: 'crate', x: 0, y: -1.3 }, { def: 'crate', x: -0.6, y: -0.1, p: 0.6 }, { def: 'urn', x: 1.1, y: -0.9 }, { def: 'urn', x: 1.6, y: -0.2 }, { def: 'urn', x: 0.9, y: 0.4, p: 0.5 }, { def: 'banner', x: -1.8, y: -1.5, rot: FRONT, p: 0.6 }] };
+const SHRINE_RUIN: Cluster = { r: 2.5, w: 1, light: { color: SOUL, intensity: 0.9, radius: 6, z: 1.8 }, parts: [{ def: 'fw_statue', x: 0, y: -1.7, rot: FRONT }, { def: 'fw_ruin_pillar', x: -2.1, y: -1.2 }, { def: 'fw_ruin_pillar_broken', x: 2.1, y: -1.2 }, { def: 'urn', x: -0.9, y: -1.4 }, { def: 'urn', x: 0.9, y: -1.4 }, { def: 'fw_glowflower', x: 0, y: -0.6 }] };
+const DEAD_GROVE: Cluster = { r: 2.3, light: { color: 0x9a6be0, intensity: 0.8, radius: 5, z: 1 }, parts: [{ def: 'fw_tree_dead', x: -1.6, y: -1.4 }, { def: 'fw_tree_dead', x: 1.7, y: -1.1, scale: 0.9 }, { def: 'bones', x: 0, y: -0.6 }, { def: 'bones', x: 0.8, y: 0.5 }, { def: 'fw_bramble', x: -1.9, y: 0.6 }, { def: 'fw_glowshroom', x: 0.4, y: -1.5, scale: 1.3 }] };
+
+const FOREST_FRINGE = { soft: ['fw_fern', 'fw_fern', 'fw_bush', 'fw_glowflower', 'fw_roots'], solid: ['fw_rock_mossy', 'fw_rock', 'fw_stump', 'fw_log'], density: 1.05, max: 95 } as const;
+const TREES = { tall: ['fw_tree', 'fw_tree', 'fw_tree_giant'], low: ['fw_bush', 'fw_rock_mossy', 'fw_fern', 'fw_stump'], chance: 0.5 } as const;
+
+const lichtung: ThemeLook = {
   id: 'lichtung',
   weather: ['fireflies', 'mist', 'none'],
   style: FOREST_STYLE,
-  shape(b, calm) {
-    carveShape(b, 'blob', { core: calm ? 0.66 : 0.55, fill: calm ? 0.34 : 0.4 });
-  },
-  dress(b, calm) {
-    const l = b.l;
-    const rng = b.rng;
-    decorateRim(l, rng, ['fw_tree', 'fw_tree', 'fw_tree_giant'], 0.4, [0.9, 1.4]);
-    paintPatches(l, rng, rng.int(2, 4), Tile.Floor, Tile.FloorAlt, [2, 4.5], []);
-    scatterByDensity(l, rng, { defs: ['fw_tree', 'fw_stump', 'fw_rock_mossy', 'fw_log'], density: calm ? 0.5 : 1.1, spacing: 5, radius: 0.8 }, b.keepOut, b.area, b.mask);
-    if (!calm) {
-      scatterByDensity(l, rng, { defs: ['fw_rock', 'fw_rock_mossy'], density: 0.5, spacing: 6, radius: 0.8, scale: [1, 1.3] }, b.keepOut, b.area, b.mask);
-      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(2, 3), radius: [1.8, 2.4], margin: 2.5 }, b.fair, b.mask);
-      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
-      sporepods(b, 3);
-    }
-    undergrowth(b, 5, ['fw_fern', 'fw_bush', 'fw_glowflower', 'fw_glowflower']);
-    placeLights(l, rng, Math.max(2, Math.round(b.area / 120)), FIREFLY, 0.7, 6, b.keepOut, { mask: b.mask, flicker: 0.3, z: 1.4 });
+  shapes: [['ring', 4], ['twin', 3], ['crescent', 2], ['ravine', 1]],
+  sea: Tile.Water,
+  patches: 0.3,
+  backdrop: TREES,
+  fringe: FOREST_FRINGE,
+  cover: [ROCKS, LOGPILE, WALL_CORNER],
+  landmarks: [GIANT_STUMP, STONE_CIRCLE, FALLEN_GIANT],
+  vignettes: [MUSHROOM_RING, LOST_CAMP, GRAVES, SPORE_GARDEN, STORES],
+  lamp: 'fw_lantern',
+  lampColor: WARM,
+  glow: 'fw_glowshroom',
+  glowColor: SHROOM,
+  breakables: ['urn', 'crate', 'crate'],
+  explosive: { def: 'fw_sporepod', max: 3 },
+  wallProp: 'fw_ruin_wall',
+  hazards: [
+    { def: 'hz_poison_plant', count: [2, 3], radius: [1.8, 2.4] },
+    { def: 'hz_grasping_roots', count: [1, 2], radius: [1.5, 2], chance: 0.6, where: 'choke' },
+  ],
+  extra(b) {
+    // fireflies: a few soft lights drifting over the glade
+    for (let i = 0; i < 2; i++) addLight(b.l, b.rng.range(b.l.w * 0.3, b.l.w * 0.7), b.rng.range(b.l.h * 0.3, b.l.h * 0.6), FIREFLY, 0.55, 7, 2, 0.35);
   },
 };
 
-const tempelruine: ThemeSpec = {
+const tempelruine: ThemeLook = {
   id: 'tempelruine',
   weather: ['mist', 'none'],
   style: RUIN_STYLE,
-  secretChance: 0.18,
-  shape(b, calm) {
-    carveShape(b, 'hall', { chamfer: b.rng.int(1, 3), alcoves: calm ? 0 : b.rng.int(0, 2) });
-  },
-  dress(b, calm) {
-    const l = b.l;
-    const rng = b.rng;
-    // tiled nave down the middle
-    for (let y = 3; y < l.h - 3; y++) {
-      for (let x = Math.floor(b.cx) - 2; x <= Math.floor(b.cx) + 2; x++) if (l.tiles[y * l.w + x] === Tile.Floor) l.tiles[y * l.w + x] = Tile.FloorAlt;
-    }
-    // two pillar rows; broken stumps where the keep-out forbids a solid pillar
-    const stepY = calm ? 6 : 5;
-    const inset = Math.max(5, Math.round(l.w * 0.22));
-    placePillars(l, inset, 8, 0, l.h - 16, 1000, stepY, b.keepOut, 1, 'fw_ruin_pillar');
-    placePillars(l, l.w - inset - 1, 8, 0, l.h - 16, 1000, stepY, b.keepOut, 1, 'fw_ruin_pillar');
-    b.refreshMask();
-    scatterByDensity(l, rng, { defs: ['fw_ruin_pillar_broken', 'fw_ruin_wall', 'fw_statue'], density: calm ? 0.35 : 0.8, spacing: 6, radius: 1 }, b.keepOut, b.area, b.mask);
-    if (!calm) {
-      scatterByDensity(l, rng, { defs: ['urn', 'urn', 'crate'], density: 1, spacing: 2.2, radius: 0.5, max: 9 }, b.keepOut, b.area, b.mask);
-      if (rng.chance(0.7)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 3), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
-      if (rng.chance(0.35)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.fair, b.mask);
-    }
-    exitArches(b);
-    undergrowth(b, 2.5, ['fw_fern', 'fw_roots', 'bones', 'fw_glowflower']);
-    lanterns(b, Math.max(2, Math.round(b.area / 110)));
-  },
+  secretChance: 0.25,
+  shapes: [['courtyard', 5], ['halls', 3], ['twin', 1]],
+  calm: ['cloister', 'grove'],
+  rough: 1.4,
+  patches: 0.18,
+  backdrop: { tall: ['fw_ruin_pillar', 'fw_tree', 'fw_tree', 'fw_tree_giant'], low: ['fw_bush', 'fw_rock_mossy', 'fw_ruin_pillar_broken', 'fw_fern'], chance: 0.42 },
+  fringe: { soft: ['fw_fern', 'fw_roots', 'fw_glowflower', 'fw_bush', 'bones'], solid: ['fw_ruin_pillar_broken', 'fw_rock_mossy'], density: 0.85, max: 80 },
+  cover: [WALL_CORNER, PILLARS, { ...ROCKS, w: 1 }],
+  landmarks: [STONE_CIRCLE, LONE_GATE],
+  vignettes: [SHRINE_RUIN, GRAVES, STORES, MUSHROOM_RING],
+  lamp: 'fw_lantern',
+  lampColor: WARM,
+  glow: 'fw_glowflower',
+  glowColor: SOUL,
+  breakables: ['urn', 'urn', 'crate'],
+  explosive: { def: 'fw_sporepod', max: 2 },
+  wallProp: 'fw_ruin_wall',
+  doorProp: 'fw_ruin_arch',
+  hazards: [
+    { def: 'hz_grasping_roots', count: [1, 3], radius: [1.5, 2], where: 'choke' },
+    { def: 'hz_poison_plant', count: [1, 2], radius: [1.8, 2.2], chance: 0.6 },
+  ],
 };
 
-const dunkelhain: ThemeSpec = {
+const dunkelhain: ThemeLook = {
   id: 'dunkelhain',
   darkness: 1,
   weather: ['mist', 'spore_drift'],
   style: DARK_STYLE,
-  // hidden paths: most dark rooms hide a pocket behind brambles (a secret wall at the end of a dark approach)
-  secretChance: 0.6,
-  shape(b, calm) {
-    carveShape(b, 'blob', { core: calm ? 0.6 : 0.42, fill: calm ? 0.38 : 0.45 });
-  },
-  dress(b, calm) {
-    const l = b.l;
-    const rng = b.rng;
-    decorateRim(l, rng, ['fw_tree_dead', 'fw_tree_dead', 'fw_tree_giant'], 0.45, [0.9, 1.5]);
+  // hidden paths: most dark rooms hide a pocket (a secret wall at the end of a dark approach)
+  secretChance: 0.65,
+  shapes: [['fork', 3], ['trail', 2], ['ring', 2], ['twin', 1]],
+  rough: 2.1,
+  patches: 0.2,
+  trail: false,
+  backdrop: { tall: ['fw_tree_dead', 'fw_tree_dead', 'fw_tree_giant'], low: ['fw_bramble', 'fw_roots', 'fw_stump', 'fw_rock'], chance: 0.5 },
+  fringe: { soft: ['fw_roots', 'fw_roots', 'fw_fern', 'bones', 'fw_bush'], solid: ['fw_stump', 'fw_rock'], density: 0.95, max: 85 },
+  cover: [THICKET, SNAG, { ...ROCKS, w: 1 }],
+  landmarks: [GIANT_STUMP, { ...STONE_CIRCLE, light: { color: 0x9a6be0, intensity: 1.2, radius: 8, z: 2 } }],
+  vignettes: [DEAD_GROVE, MUSHROOM_RING, GRAVES, SPORE_GARDEN],
+  lamp: undefined,
+  lampColor: SHROOM,
+  glow: 'fw_glowshroom',
+  glowColor: SHROOM,
+  breakables: ['urn', 'fw_bramble', 'fw_bramble'],
+  explosive: { def: 'fw_sporepod', max: 2 },
+  hazards: [
+    { def: 'hz_dark_zone', count: [2, 3], radius: [3, 4.2], margin: 1 },
+    { def: 'hz_spore_cloud', count: [1, 1], radius: [2, 2.6], margin: 4, chance: 0.6 },
+    { def: 'hz_grasping_roots', count: [1, 2], radius: [1.5, 2], chance: 0.6, where: 'choke' },
+  ],
+  extra(b) {
     // the approach to a hidden pocket lies in deep shadow, marked only by glowing mushrooms
     const door = b.meta.anchors.secret_approach ?? b.meta.anchors.secret_door;
-    if (door) {
-      addHazard(l, 'hz_dark_zone', 'circle', door.x, door.y, 3.2);
-      addProp(l, 'fw_glowshroom', door.x, door.y + 1.4, { variant: rng.int(0, 255) });
-      addLight(l, door.x, door.y + 1.4, SHROOM, 0.5, 2.5, 0.5, 0.2);
-    }
-    scatterByDensity(l, rng, { defs: ['fw_tree_dead', 'fw_bramble', 'fw_bramble', 'fw_stump'], density: calm ? 0.6 : 1.3, spacing: 4.5, radius: 0.7 }, b.keepOut, b.area, b.mask);
-    if (!calm) {
-      placeHazards(l, rng, { def: 'hz_dark_zone', count: rng.int(2, 4), radius: [3, 4.5], margin: 1, spacing: 5 }, b.fair, b.mask);
-      if (rng.chance(0.6)) placeHazards(l, rng, { def: 'hz_spore_cloud', count: 1, radius: [2, 2.6], margin: 4 }, b.fair, b.mask);
-      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
-      sporepods(b, 2);
-    }
-    undergrowth(b, 3.5, ['fw_roots', 'fw_fern', 'bones', 'fw_bush']);
-    placeLights(l, rng, Math.max(3, Math.round(b.area / 90)), SHROOM, 0.8, 4.5, b.keepOut, { prop: 'fw_glowshroom', mask: b.mask, flicker: 0.15, z: 0.6 });
+    if (!door) return;
+    addHazard(b.l, 'hz_dark_zone', 'circle', door.x, door.y, 3.2);
+    addProp(b.l, 'fw_glowshroom', door.x, door.y + 1.4, { variant: b.rng.int(0, 255) });
+    addLight(b.l, door.x, door.y + 1.4, SHROOM, 0.5, 2.5, 0.5, 0.2);
   },
 };
 
-const wurzelpfad: ThemeSpec = {
+const wurzelpfad: ThemeLook = {
   id: 'wurzelpfad',
   weather: ['mist', 'fireflies', 'none'],
   style: FOREST_STYLE,
-  shape(b, calm) {
-    if (calm) carveShape(b, 'blob', { core: 0.62, fill: 0.36 });
-    else carveShape(b, 'path', { nodes: b.rng.int(3, 5), width: 6 });
-  },
-  dress(b, calm) {
-    const l = b.l;
-    const rng = b.rng;
-    decorateRim(l, rng, ['fw_tree_giant', 'fw_tree', 'fw_tree'], 0.5, [1, 1.5]);
-    paintPatches(l, rng, rng.int(3, 5), Tile.Floor, Tile.FloorAlt, [1.5, 3], []);
-    scatterByDensity(l, rng, { defs: ['fw_log', 'fw_stump', 'fw_rock_mossy'], density: calm ? 0.4 : 0.9, spacing: 5.5, radius: 0.8 }, b.keepOut, b.area, b.mask);
-    if (!calm) {
-      placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(3, 5), radius: [1.5, 2.1], margin: 2.5 }, b.fair, b.mask);
-      if (rng.chance(0.4)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.fair, b.mask);
-      sporepods(b, 2);
-    }
-    undergrowth(b, 5, ['fw_roots', 'fw_roots', 'fw_fern', 'fw_bush', 'fw_glowshroom']);
-    placeLights(l, rng, Math.max(2, Math.round(b.area / 110)), FIREFLY, 0.7, 6, b.keepOut, { mask: b.mask, flicker: 0.3, z: 1.4 });
-  },
+  shapes: [['trail', 4], ['ravine', 4], ['fork', 2]],
+  sea: Tile.Pit,
+  patches: 0.22,
+  backdrop: { ...TREES, tall: ['fw_tree_giant', 'fw_tree', 'fw_tree'], chance: 0.55 },
+  fringe: { ...FOREST_FRINGE, soft: ['fw_roots', 'fw_roots', 'fw_fern', 'fw_bush', 'fw_glowshroom'], density: 1.15 },
+  cover: [LOGPILE, ROCKS, THICKET],
+  landmarks: [FALLEN_GIANT, GIANT_STUMP],
+  vignettes: [LOST_CAMP, MUSHROOM_RING, STORES, GRAVES],
+  lamp: 'fw_lantern',
+  lampColor: WARM,
+  glow: 'fw_glowshroom',
+  glowColor: SHROOM,
+  breakables: ['crate', 'urn', 'fw_bramble'],
+  explosive: { def: 'fw_sporepod', max: 3 },
+  hazards: [
+    { def: 'hz_grasping_roots', count: [3, 5], radius: [1.5, 2.1], where: 'choke' },
+    { def: 'hz_poison_plant', count: [1, 2], radius: [1.8, 2.2], chance: 0.5 },
+  ],
 };
 
-const sumpf: ThemeSpec = {
+const sumpf: ThemeLook = {
   id: 'sumpf',
-  weather: ['drizzle', 'mist', 'spore_drift'],
-  style: FOREST_STYLE,
-  shape(b, calm) {
-    // islands in shallow (walkable) water, or a wet clearing
-    if (!calm && b.rng.chance(0.4)) carveShape(b, 'islands', { sea: Tile.Water });
-    else carveShape(b, 'blob', { core: calm ? 0.64 : 0.5, fill: calm ? 0.36 : 0.4 });
-  },
-  dress(b, calm) {
-    const l = b.l;
-    const rng = b.rng;
-    decorateRim(l, rng, ['fw_tree_dead', 'fw_tree', 'fw_tree_dead'], 0.35, [0.9, 1.3]);
-    // pools keep clear of spawns, exits and stations (reserved keep-out circles)
-    paintPatches(l, rng, calm ? rng.int(1, 2) : rng.int(4, 7), Tile.Floor, Tile.Water, [2, 4.5], b.keepOut);
-    scatterByDensity(l, rng, { defs: ['fw_tree_dead', 'fw_log', 'fw_stump', 'fw_rock_mossy'], density: calm ? 0.4 : 0.9, spacing: 5, radius: 0.8, tiles: [Tile.Floor, Tile.FloorAlt, Tile.Bridge] }, b.keepOut, b.area, b.mask);
-    if (!calm) {
-      placeHazards(l, rng, { def: 'hz_spore_cloud', count: rng.int(2, 3), radius: [2, 2.8], margin: 4, tiles: [Tile.Floor, Tile.Water, Tile.FloorAlt] }, b.fair, b.mask);
-      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(1, 2), radius: [1.8, 2.3], margin: 2.5 }, b.fair, b.mask);
-      sporepods(b, 3);
-    }
-    undergrowth(b, 4, ['fw_fern', 'fw_bush', 'fw_glowshroom', 'fw_roots']);
-    placeLights(l, rng, Math.max(2, Math.round(b.area / 110)), SHROOM, 0.7, 5.5, b.keepOut, { prop: 'fw_glowshroom', mask: b.mask, flicker: 0.2, z: 0.6 });
-  },
+  weather: ['mist', 'drizzle', 'spore_drift'],
+  style: { ...FOREST_STYLE, light: SHROOM },
+  shapes: [['crescent', 4], ['ravine', 3], ['ring', 2]],
+  sea: Tile.Water,
+  patches: 0.35,
+  pools: { tile: Tile.Water, count: [3, 5], size: [1.8, 3.4] },
+  backdrop: { tall: ['fw_tree_dead', 'fw_tree', 'fw_tree_giant'], low: ['fw_bush', 'fw_roots', 'fw_fern'], chance: 0.5 },
+  fringe: { soft: ['fw_fern', 'fw_fern', 'fw_bush', 'fw_glowshroom', 'fw_roots'], solid: ['fw_log', 'fw_stump', 'fw_rock_mossy'], density: 1.2, max: 100 },
+  cover: [LOGPILE, SNAG, ROCKS],
+  landmarks: [FALLEN_GIANT, GIANT_STUMP, LONE_GATE],
+  vignettes: [SPORE_GARDEN, LOST_CAMP, MUSHROOM_RING, DEAD_GROVE],
+  lamp: 'fw_lantern',
+  lampColor: SHROOM,
+  glow: 'fw_glowshroom',
+  glowColor: SHROOM,
+  breakables: ['urn', 'crate'],
+  explosive: { def: 'fw_sporepod', max: 4 },
+  hazards: [
+    { def: 'hz_spore_cloud', count: [2, 3], radius: [2, 2.8], margin: 4 },
+    { def: 'hz_poison_plant', count: [1, 2], radius: [1.8, 2.3] },
+  ],
 };
 
-export const FW_THEMES: readonly ThemeSpec[] = [lichtung, tempelruine, dunkelhain, wurzelpfad, sumpf];
-
-const byId = (id: string): ThemeSpec | undefined => FW_THEMES.find((t) => t.id === id);
+export const FW_THEMES: readonly ThemeLook[] = [lichtung, tempelruine, dunkelhain, wurzelpfad, sumpf];
+/** Clusters reused by the forest arenas. */
+export const FW_CLUSTERS = { GIANT_STUMP, STONE_CIRCLE, FALLEN_GIANT, LONE_GATE, ROCKS, LOGPILE, WALL_CORNER, PILLARS, THICKET, SNAG, MUSHROOM_RING, GRAVES };
 
 registerRoomGen(
   'gen_fluesterwald',
@@ -189,7 +269,7 @@ registerRoomGen(
     if (hint.includes('vision')) return dunkelhain;
     if (req.roomType === 'puzzle' || req.roomType === 'shrine') return tempelruine;
     if (req.roomType === 'start') return lichtung;
-    if (req.roomType === 'secret') return byId('dunkelhain');
+    if (req.roomType === 'secret') return dunkelhain;
     return undefined;
   }),
 );

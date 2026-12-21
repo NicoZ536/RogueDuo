@@ -9,7 +9,7 @@
  */
 import type { ManualHandshake } from './api';
 import { LobbyFailure } from './errors';
-import type { LinkLike } from './peerLink';
+import { LinkClosedError, type LinkLike } from './peerLink';
 import type { Phase } from './session';
 import { packSdp, unpackSdp } from './signaling/sdpPack';
 
@@ -31,6 +31,8 @@ export function createManualDriver(ctx: ManualContext): ManualHandshake {
   const fail = (err: unknown, what: string): never => {
     const detail = err instanceof Error ? err.message : String(err);
     ctx.log(`${what}: ${detail}`);
+    // superseded by a new attempt (code scanned again) or the session was closed: not the fault of the code
+    if (err instanceof LinkClosedError) throw new LobbyFailure('unknown', detail);
     throw err instanceof LobbyFailure ? err : new LobbyFailure('invalid_code', detail);
   };
   const gather = async (link: LinkLike): Promise<void> => {

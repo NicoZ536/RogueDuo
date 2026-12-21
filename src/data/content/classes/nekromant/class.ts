@@ -66,9 +66,10 @@ export const NEKROMANT: ClassDef = {
     decay: 0,
   },
   baseStats: {
-    maxHp: 540,
-    hpRegen: 2,
-    armor: 18,
+    maxHp: 160,
+    hpRegen: 0.7,
+    armor: 14,
+    weaponDamage: 12,
     res_shadow: 0.15,
     res_soul: 0.15,
     critChance: 0.05,
@@ -76,9 +77,10 @@ export const NEKROMANT: ClassDef = {
     moveSpeed: 0,
   },
   perLevel: {
-    maxHp: 38,
-    hpRegen: 0.1,
-    armor: 1.1,
+    maxHp: 16,
+    hpRegen: 0.08,
+    armor: 1.3,
+    weaponDamage: 1.2,
   },
   weapons: ['knochensense', 'seelenstab', 'ritualbuch'],
   basicAttacks: {
@@ -97,7 +99,8 @@ export const NEKROMANT: ClassDef = {
     desc:
       'Jeder Gegner, der im Umkreis von 8 m um dich stirbt – gleich durch wen –, gewährt dir 6 Seelenkraft (Elite und ' +
       'Bosse zusätzlich 12) und ein Seelenfragment: +3 % Seelen-, Schatten- und Dienerschaden für 10 s, bis zu 5-fach ' +
-      'stapelbar. Fällt einer deiner untoten Diener (Skelette, Golem), erhältst du 4 Seelenkraft.',
+      'stapelbar. Fällt einer deiner untoten Diener (Skelette, Golem), erhältst du 4 Seelenkraft. Untote Diener folgen ' +
+      'dir in den nächsten Raum.',
     bundle: {
       // Engine: turns nearby enemy deaths (any killer) into "harvest" kill events, see docs/classes/nekromant.md.
       flags: ['ne_soul_harvest'],
@@ -126,6 +129,8 @@ export const NEKROMANT: ClassDef = {
         trig('ne_passive_minion_death', 'onMinionDeath', [{ op: 'resource', amount: 4, target: 'self' }], {
           cond: { abilityTag: 'undead' },
         }),
+        // Engine: rooms start without summons; the script raises the undead that were alive when the last room was left.
+        trig('ne_passive_march', 'onRoomStart', [{ op: 'script', id: 'ne_undead_march' }]),
       ],
     },
   },

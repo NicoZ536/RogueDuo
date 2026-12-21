@@ -12,6 +12,12 @@ export const add = (stat: StatId, value: number): StatMod => ({ stat, op: 'add',
 export const inc = (stat: StatId, value: number): StatMod => ({ stat, op: 'inc', value });
 export const more = (stat: StatId, value: number): StatMod => ({ stat, op: 'more', value });
 
+/**
+ * "Your own damage": attacks, abilities and damage over time of the druid herself. `power` would also be inherited
+ * by her companions (binding engine rule: summons copy the owner's power).
+ */
+export const ownDamage = (value: number): StatMod[] => [add('dmgBasic', value), add('dmgSkill', value), add('dmgUltimate', value), add('dmgDot', value)];
+
 /** Numeric ability parameter modification. */
 export const param = (ability: string, name: string, op: StatOp, value: number): AbilityMod => ({
   ability,
@@ -21,6 +27,12 @@ export const param = (ability: string, name: string, op: StatOp, value: number):
 });
 /** Behaviour flag on an ability (see docs/classes/druidin.md, "Engine-Anforderungen"). */
 export const flag = (ability: string, name: string): AbilityMod => ({ ability, flag: name });
+
+/** Class levels of the ability nodes (first skill, second skill, ultimate; binding: GAME_DESIGN §2) and of keystones. */
+export const LEVEL_SKILL_1 = 4;
+export const LEVEL_SKILL_2 = 8;
+export const LEVEL_ULTIMATE = 12;
+export const LEVEL_KEYSTONE = 30;
 
 const round = (n: number): number => Math.round(n * 1000) / 1000;
 /** descValues for a value that grows linearly with the rank: [v, 2v, 3v …]. */

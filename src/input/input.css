@@ -1,6 +1,7 @@
 /*
  * Touch controls (joystick + action cluster). Uses the design tokens of src/ui/styles when present and falls
  * back to the same palette otherwise. The HUD decorates `.rdi-btn__face` (icons, cooldown sweeps, pips).
+ * Every size comes from layout.ts (`--size`, already multiplied by the global HUD scale) or from `--u`.
  */
 .rdi-root {
   position: absolute;
@@ -12,7 +13,10 @@
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  --rdi-opacity: 0.85;
+  --u: calc(var(--rd-hud, 1) * 1px);
+  --rdi-opacity: 0.8;
+  /* resting opacity: the user's "Deckkraft" is the opacity of the picture, not of a pressed button */
+  --rdi-idle: calc(var(--rdi-opacity) * 0.8);
   --rdi-gold: var(--rd-gold, #d9b36a);
   --rdi-bronze: var(--rd-bronze, #8a6a3a);
   --rdi-ink: var(--rd-ink, #0b0a10);
@@ -66,15 +70,19 @@
   top: 0;
   width: 0;
   height: 0;
-  --size: 112px;
+  --size: 100px;
   pointer-events: none;
-  opacity: calc(var(--rdi-opacity) * 0.55);
-  transition: opacity 140ms ease;
+  opacity: 0;
+  transition: opacity 180ms ease;
   will-change: transform;
 }
-.rdi-stick.is-active {
-  opacity: var(--rdi-opacity);
-  transition-duration: 60ms;
+/* fixed mode: just enough to find it; floating mode shows nothing until the thumb lands */
+.rdi-root.is-fixed .rdi-stick {
+  opacity: calc(var(--rdi-opacity) * 0.4);
+}
+.rdi-root .rdi-stick.is-active {
+  opacity: calc(0.35 + var(--rdi-opacity) * 0.6);
+  transition-duration: 50ms;
 }
 .rdi-stick__base {
   position: absolute;
@@ -83,59 +91,30 @@
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 50% 50%, transparent 0 34%, rgba(217, 179, 106, 0.07) 35% 36%, transparent 37%),
-    radial-gradient(circle at 50% 50%, rgba(22, 19, 31, 0.5) 0%, rgba(11, 10, 16, 0.72) 70%, rgba(11, 10, 16, 0.3) 100%);
-  border: 1.5px solid rgba(138, 106, 58, 0.75);
-  box-shadow:
-    inset 0 0 0 4px rgba(11, 10, 16, 0.35),
-    inset 0 0 0 5px rgba(217, 179, 106, 0.16),
-    0 2px 10px rgba(0, 0, 0, 0.5);
+  background: radial-gradient(circle, rgba(11, 10, 16, 0.1) 30%, rgba(11, 10, 16, 0.42) 72%, rgba(11, 10, 16, 0.2) 100%);
+  border: 1px solid rgba(217, 179, 106, 0.42);
 }
-/* four compass diamonds on the rim */
-.rdi-stick__base::before,
+/* four fine ticks on the rim: reads as a compass, costs no weight */
 .rdi-stick__base::after {
   content: '';
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin: -3px;
-  background: var(--rdi-gold);
-  opacity: 0.75;
-  transform: rotate(45deg);
-  box-shadow:
-    calc(var(--size) * 0.3) calc(var(--size) * -0.3) 0 0 var(--rdi-gold),
-    calc(var(--size) * -0.3) calc(var(--size) * 0.3) 0 0 var(--rdi-gold);
-}
-.rdi-stick__base::after {
-  transform: rotate(135deg);
+  inset: 3px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from -1.6deg, rgba(243, 219, 166, 0.75) 0 3.2deg, transparent 3.2deg 90deg);
+  -webkit-mask: radial-gradient(closest-side, transparent 86%, #000 87%);
+  mask: radial-gradient(closest-side, transparent 86%, #000 87%);
 }
 .rdi-stick__knob {
   position: absolute;
-  left: calc(var(--size) * -0.21);
-  top: calc(var(--size) * -0.21);
-  width: calc(var(--size) * 0.42);
-  height: calc(var(--size) * 0.42);
+  left: calc(var(--size) * -0.19);
+  top: calc(var(--size) * -0.19);
+  width: calc(var(--size) * 0.38);
+  height: calc(var(--size) * 0.38);
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, #2c2638 0%, #15121d 62%, #0b0a10 100%);
-  border: 1.5px solid var(--rdi-gold);
-  box-shadow:
-    0 0 12px rgba(217, 179, 106, 0.35),
-    inset 0 1px 0 rgba(243, 219, 166, 0.25),
-    0 3px 8px rgba(0, 0, 0, 0.6);
+  background: radial-gradient(circle at 50% 38%, rgba(243, 219, 166, 0.3), rgba(217, 179, 106, 0.1) 60%, rgba(217, 179, 106, 0.2) 100%);
+  border: 1px solid rgba(243, 219, 166, 0.85);
+  box-shadow: 0 0 12px rgba(217, 179, 106, 0.28);
   will-change: transform;
-}
-.rdi-stick.is-active .rdi-stick__knob {
-  box-shadow:
-    0 0 18px rgba(217, 179, 106, 0.6),
-    inset 0 1px 0 rgba(243, 219, 166, 0.35),
-    0 3px 8px rgba(0, 0, 0, 0.6);
-}
-/* floating mode: the resting joystick is only a hint */
-.rdi-root:not(.is-fixed) .rdi-stick:not(.is-active) {
-  opacity: calc(var(--rdi-opacity) * 0.38);
 }
 
 /* ── buttons ────────────────────────────────────────────────────────────── */
@@ -143,28 +122,36 @@
   position: absolute;
   left: 0;
   top: 0;
-  --size: 56px;
+  --size: 48px;
   width: var(--size);
   height: var(--size);
   border-radius: 50%;
   pointer-events: auto;
   touch-action: none;
   cursor: pointer;
-  opacity: var(--rdi-opacity);
+  opacity: var(--rdi-idle);
   transition:
-    opacity 140ms ease,
+    opacity 260ms ease,
     visibility 0s;
   will-change: transform;
 }
-/* generous invisible hit slop */
+/* invisible hit slop: every control answers on at least 44 px (MIN_TOUCH), however small it is drawn */
 .rdi-btn::before {
   content: '';
   position: absolute;
-  inset: -7px;
+  inset: min(-5px, calc((var(--size) - 44px) / 2));
   border-radius: 50%;
 }
 .rdi-btn[data-control='attack']::before {
-  inset: -14px;
+  inset: -9px;
+}
+/* full presence while touched, right after it became ready and while it asks for attention (ultimate, soul act) */
+.rdi-btn.is-down,
+.rdi-btn.is-fresh,
+.rdi-btn.is-lit,
+.rdi-btn[data-control='interact'] {
+  opacity: 1;
+  transition-duration: 40ms;
 }
 .rdi-btn.is-hidden {
   opacity: 0;
@@ -181,49 +168,40 @@
   display: grid;
   place-items: center;
   color: var(--rd-bone, #e8dfc8);
-  background:
-    radial-gradient(circle at 50% 30%, rgba(243, 219, 166, 0.1), transparent 55%),
-    radial-gradient(circle at 50% 55%, rgba(40, 35, 55, 0.92) 0%, rgba(18, 15, 26, 0.94) 68%, rgba(8, 7, 12, 0.96) 100%);
-  border: 1.5px solid var(--rdi-bronze);
-  box-shadow:
-    inset 0 0 0 3px rgba(11, 10, 16, 0.55),
-    inset 0 0 0 4px rgba(217, 179, 106, 0.16),
-    0 3px 10px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle at 50% 36%, rgba(38, 33, 50, 0.6), rgba(12, 10, 17, 0.72) 78%);
+  border: 1px solid rgba(217, 179, 106, 0.5);
+  /* a dark outer hairline keeps the bronze readable on bright ground */
+  box-shadow: 0 0 0 1px rgba(8, 7, 12, 0.4);
   transition:
     transform 70ms ease-out,
-    box-shadow 120ms ease,
-    border-color 120ms ease,
-    filter 120ms ease;
+    background 120ms ease,
+    border-color 120ms ease;
 }
+/* the attack button carries the corona: a bronze hairline that brightens to gold at the upper left */
 .rdi-btn[data-control='attack'] .rdi-btn__face {
-  border-color: var(--rdi-gold);
-  border-width: 2px;
-  background:
-    radial-gradient(circle at 50% 28%, rgba(243, 219, 166, 0.16), transparent 58%),
-    radial-gradient(circle at 50% 55%, rgba(52, 42, 44, 0.94) 0%, rgba(24, 19, 26, 0.95) 66%, rgba(8, 7, 12, 0.96) 100%);
-  box-shadow:
-    inset 0 0 0 4px rgba(11, 10, 16, 0.55),
-    inset 0 0 0 5px rgba(217, 179, 106, 0.3),
-    0 0 16px rgba(217, 179, 106, 0.18),
-    0 4px 12px rgba(0, 0, 0, 0.6);
+  border-color: rgba(217, 179, 106, 0.28);
+  background: radial-gradient(circle at 50% 34%, rgba(74, 56, 44, 0.55), rgba(14, 11, 17, 0.72) 74%);
+}
+.rdi-btn[data-control='attack'] .rdi-btn__face::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(from -45deg, #f3dba6, rgba(217, 179, 106, 0.55) 22%, rgba(138, 106, 58, 0.25) 50%, rgba(217, 179, 106, 0.55) 78%, #f3dba6);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.25px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 1.75px), #000 calc(100% - 1.25px));
 }
 .rdi-btn.is-down .rdi-btn__face {
-  transform: scale(0.93);
+  transform: scale(0.92);
   border-color: var(--rd-gold-hi, #f3dba6);
-  filter: brightness(1.3);
-  box-shadow:
-    inset 0 0 0 3px rgba(11, 10, 16, 0.55),
-    inset 0 0 14px rgba(217, 179, 106, 0.45),
-    0 0 18px rgba(217, 179, 106, 0.55);
+  background: radial-gradient(circle at 50% 50%, rgba(217, 179, 106, 0.34), rgba(20, 16, 22, 0.78) 80%);
 }
 .rdi-btn.is-aiming .rdi-btn__face {
   border-color: var(--rd-soul, #6fe3e1);
-  box-shadow:
-    inset 0 0 14px rgba(111, 227, 225, 0.35),
-    0 0 18px rgba(111, 227, 225, 0.5);
+  background: radial-gradient(circle at 50% 50%, rgba(111, 227, 225, 0.26), rgba(12, 16, 22, 0.78) 80%);
 }
 .rdi-btn.is-denied .rdi-btn__face {
-  animation: rdi-denied 220ms ease-out 1;
+  animation: rdi-denied 200ms ease-out 1;
 }
 @keyframes rdi-denied {
   0% {
@@ -231,10 +209,10 @@
     border-color: var(--rd-blood-hi, #e0525b);
   }
   25% {
-    transform: translateX(-3px);
+    transform: translateX(-2px);
   }
   60% {
-    transform: translateX(3px);
+    transform: translateX(2px);
   }
   100% {
     transform: translateX(0);
@@ -242,7 +220,7 @@
 }
 /* downed: only the joystick (crawling) and the interact button stay bright */
 .rdi-root.is-downed .rdi-btn:not([data-control='interact']) {
-  opacity: calc(var(--rdi-opacity) * 0.3);
+  opacity: calc(var(--rdi-opacity) * 0.25);
   filter: grayscale(1);
 }
 
@@ -296,10 +274,6 @@
   padding: 6px 8px 6px 14px;
   background: linear-gradient(rgba(29, 25, 40, 0.97), rgba(18, 15, 26, 0.97));
   border: 1px solid var(--rdi-bronze);
-  box-shadow:
-    inset 0 0 0 1px rgba(11, 10, 16, 0.8),
-    inset 0 0 0 2px rgba(217, 179, 106, 0.12),
-    0 6px 18px rgba(0, 0, 0, 0.6);
   clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
 }
 .rdi-edit__title {
@@ -424,20 +398,14 @@
   place-items: center;
   cursor: grab;
   touch-action: none;
-  background:
-    radial-gradient(circle at 50% 30%, rgba(243, 219, 166, 0.1), transparent 55%),
-    radial-gradient(circle at 50% 55%, rgba(40, 35, 55, 0.95) 0%, rgba(18, 15, 26, 0.96) 68%, rgba(8, 7, 12, 0.97) 100%);
-  border: 1.5px solid var(--rdi-bronze);
-  box-shadow:
-    inset 0 0 0 3px rgba(11, 10, 16, 0.55),
-    inset 0 0 0 4px rgba(217, 179, 106, 0.16),
-    0 3px 10px rgba(0, 0, 0, 0.55);
+  background: radial-gradient(circle at 50% 36%, rgba(44, 38, 58, 0.95), rgba(16, 13, 22, 0.96) 78%);
+  border: 1px solid var(--rdi-bronze);
   will-change: transform;
 }
 .rdi-edit__ctl::before {
   content: '';
   position: absolute;
-  inset: -6px;
+  inset: min(-5px, calc((var(--size) - 44px) / 2));
   border-radius: 50%;
 }
 .rdi-edit__ctl--stick {
@@ -447,11 +415,9 @@
 }
 .rdi-edit__ctl[data-control='attack'] {
   border-color: var(--rdi-gold);
-  border-width: 2px;
 }
 .rdi-edit__ctl.is-custom {
-  border-style: double;
-  border-width: 3px;
+  border-style: dashed;
 }
 .rdi-edit__ctl.is-selected {
   border-color: var(--rd-soul, #6fe3e1);
@@ -477,7 +443,7 @@
 }
 .rdi-edit__ctl[data-control='attack'] .rdi-edit__cap {
   font-family: var(--rd-font-display, serif);
-  font-size: 14px;
+  font-size: 13px;
   color: var(--rdi-gold);
 }
 /* small phones: the toolbar wraps its secondary reset into icons-less compact buttons */

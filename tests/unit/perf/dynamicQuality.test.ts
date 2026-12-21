@@ -3,7 +3,8 @@ import { createDynamicQuality } from '../../../src/perf/dynamicQuality';
 import type { DynamicQuality } from '../../../src/perf/dynamicQuality';
 import { createPerfMonitor } from '../../../src/perf/monitor';
 import type { PerfMonitor } from '../../../src/perf/monitor';
-import { QUALITY_PRESETS, dynamicScaleRange } from '../../../src/render/index';
+import { DynamicResolution, QUALITY_PRESETS, dynamicScaleRange } from '../../../src/render/index';
+import type { FrameListener } from '../../../src/app/loop';
 import { ManualClock, createFakeRenderer } from './helpers';
 import type { FakeRenderer } from './helpers';
 
@@ -28,6 +29,10 @@ function rig(opts: Parameters<typeof createDynamicQuality>[2], displayHz = 60, i
   }
   const dq = createDynamicQuality(renderer, monitor, opts);
   renderer.log.length = 0;
+  // the renderer's real dynamic resolution controller, wired the way core/renderer.ts does it
+  const dyn = new DynamicResolution();
+  let seenQuality: unknown = null;
+  let seenDynres: unknown = null;
   return {
     renderer,
     monitor,
@@ -39,8 +44,16 @@ function rig(opts: Parameters<typeof createDynamicQuality>[2], displayHz = 60, i
         const ms = frameMs(dq.level);
         t += ms;
         clock.advance(ms);
-        // the renderer's own dynamic resolution bottoms out quickly once it is enabled
-        renderer.fakeStats.scale = renderer.dynres?.enabled ? dynamicScaleRange(renderer.quality).min : renderer.quality.renderScale;
+        if (seenQuality !== renderer.quality) {
+          seenQuality = renderer.quality;
+          const range = dynamicScaleRange(renderer.quality);
+          dyn.configure(range.min, range.max);
+        }
+        if (seenDynres !== renderer.dynres) {
+          seenDynres = renderer.dynres;
+          dyn.setEnabled(renderer.dynres?.enabled ?? false, renderer.dynres?.targetFps ?? 60);
+        }
+        renderer.fakeStats.scale = dyn.update(ms, ms / 1000);
         monitor.sample(ms / 1000);
         dq.update(ms / 1000);
       }
@@ -75,7 +88,7 @@ describe('createDynamicQuality', () => {
   });
 
   it('walks down the ladder in order: dynamic resolution first, then one setting per level', () => {
-    const r = rig({ targetFps: 60, preset: 'high' });
+    const r = rig({ targetFps: 60, preset: 'high', roomSteps: 'live' });
     r.run(40, (level) => 36 - 3 * level); // level 6 = 18 ms: within tolerance, no probing
     expect(r.dq.level).toBe(6);
     expect(r.renderer.log).toEqual([
@@ -205,7 +218,7 @@ describe('createDynamicQuality', () => {
   });
 
   it('CPU-heavy frames are never mistaken for an external cap (vsync quantisation)', () => {
-    const r = rig({ targetFps: 60, preset: 'high' }, 60);
+    const r = rig({ targetFps: 60, preset: 'high', roomSteps: 'live' }, 60);
     // 60 Hz display, CPU-bound: 20–24 ms of work shows up as steady 33 ms frames until the work fits one vsync
     r.renderer.fakeStats.cpuMs = 18;
     r.run(40, (level) => (level < 5 ? 33.3 : T60));
@@ -264,5 +277,83 @@ describe('createDynamicQuality', () => {
     r.monitor.sample(0.1);
     r.dq.update(0.1);
     expect(r.dq.level).toBe(0);
+  });
+
+  it('never rebuilds the room during a fight: details and fog wait for the next room', () => {
+    const r = rig({ targetFps: 60, preset: 'high' });
+    const settings = (): string[] => r.renderer.log.filter((l) => l.startsWith('quality'));
+    const slow = (level: number): number => 40 - 2 * level;
+    r.run(60, slow);
+    expect(r.dq.maxLevel).toBe(6);
+    expect(r.dq.level).toBe(4); // resolution, particles, shadows, bloom
+    expect(r.dq.quality).toMatchObject({ envDetail: 1, fog: 'volumetric', bloom: false });
+    const live = settings().length;
+
+    r.dq.roomChanged();
+    expect(r.dq.level).toBe(5);
+    expect(r.dq.label).toBe('Details');
+    expect(r.renderer.quality).toMatchObject({ envDetail: 0.6, fog: 'volumetric' });
+    expect(settings().length).toBe(live + 1);
+    r.run(60, slow);
+    expect(settings().length).toBe(live + 1); // the whole room without another change
+    r.dq.roomChanged();
+    expect(r.dq.level).toBe(6);
+    expect(r.renderer.quality).toMatchObject({ envDetail: 0.6, fog: 'simple' });
+
+    // load gone: live steps return first, one room step per room change after that
+    r.run(60, () => 9);
+    expect(r.dq.level).toBe(2); // only the two room steps are left
+    expect(r.renderer.quality).toMatchObject({ bloom: true, particles: 1, envDetail: 0.6, fog: 'simple' });
+    r.dq.roomChanged();
+    expect(r.renderer.quality).toMatchObject({ envDetail: 0.6, fog: 'volumetric' });
+    r.run(10, () => 9);
+    r.dq.roomChanged();
+    expect(r.dq.level).toBe(0);
+    expect(r.dq.label).toBe('');
+    expect(r.renderer.quality).toEqual(QUALITY_PRESETS.high);
+  });
+
+  it('a room that held the target changes nothing at the next door', () => {
+    const r = rig({ targetFps: 60, preset: 'high' });
+    r.run(40, () => T60);
+    r.dq.roomChanged();
+    expect(r.renderer.log).toEqual([]);
+    r.run(30, (level) => 25 - 2 * level); // holds at level 4
+    expect(r.dq.level).toBe(4);
+    r.dq.roomChanged();
+    expect(r.dq.level).toBe(4);
+  });
+
+  it('the loop adapter detects room changes from FrameView.roomId and fits the app loop', () => {
+    const r = rig({ targetFps: 60, preset: 'high' });
+    const listener: FrameListener = r.dq.frameListener();
+    const frame = (roomId: number): void => (r.dq.frameListener()).frame(0.016, { roomId });
+    expect(typeof listener.frame).toBe('function');
+    frame(1);
+    r.run(60, (level) => 40 - 2 * level);
+    frame(1);
+    expect(r.dq.level).toBe(4);
+    frame(2);
+    expect(r.dq.level).toBe(5);
+    frame(2);
+    expect(r.dq.level).toBe(5);
+  });
+
+  it('does not hand features back while dynamic resolution is held at its minimum', () => {
+    const r = rig({ targetFps: 60, preset: 'high' });
+    r.run(20, (level) => 30 - 3 * level);
+    expect(r.dq.level).toBe(4);
+    r.renderer.log.length = 0;
+    // on target, but only because the renderer keeps the resolution down
+    let t = 0;
+    while (t < 60000) {
+      t += T60;
+      r.clock.advance(T60);
+      r.renderer.fakeStats.scale = dynamicScaleRange(r.renderer.quality).min;
+      r.monitor.sample(T60 / 1000);
+      r.dq.update(T60 / 1000);
+    }
+    expect(r.renderer.log).toEqual([]);
+    expect(r.dq.level).toBe(4);
   });
 });

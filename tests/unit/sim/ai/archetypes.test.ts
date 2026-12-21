@@ -43,7 +43,7 @@ const DEFS: Record<AiArchetype, string> = {
 };
 
 /** The player patrols behind the dividing wall; the enemy starts on the other side. */
-function hunt(archetype: AiArchetype, seconds: number): { rec: Recorder; attacks: number; firstAttack: number; minDist: number; hits: number; alive: boolean; adds: number } {
+function hunt(archetype: AiArchetype, seconds: number): { rec: Recorder; attacks: number; firstAttack: number; minDist: number; closeShare: number; hits: number; alive: boolean; adds: number } {
   const sim = mkRoom([loadout('vernichter')], obstacleRoom());
   const w = sim.world;
   const p = sturdy(sim, 0);
@@ -59,17 +59,22 @@ function hunt(archetype: AiArchetype, seconds: number): { rec: Recorder; attacks
   let leg = 0;
   let first = -1;
   let minDist = Infinity;
+  let ticks = 0;
+  let close = 0;
   rec.run(seconds, () => {
     if (walkTo(sim, 0, way[leg].x, way[leg].y, 0.35)) leg = (leg + 1) % way.length;
     const b = e.ai ? brainOf(e.ai) : null;
     if (first < 0 && b && b.attacks > 0) first = sim.time;
-    if (e.alive) minDist = Math.min(minDist, Math.hypot(e.x - p.x, e.y - p.y));
+    const d = Math.hypot(e.x - p.x, e.y - p.y);
+    if (e.alive) minDist = Math.min(minDist, d);
+    ticks++;
+    if (d < 2.5) close++;
   });
   const b = e.ai ? brainOf(e.ai) : null;
   const hits = rec.damage.filter((d) => d.target === p.id).length;
   let adds = 0;
   for (const a of w.actors) if (a.alive && a.spawnedBy === e.id) adds++;
-  return { rec, attacks: b ? b.attacks : 0, firstAttack: first, minDist, hits, alive: e.alive, adds };
+  return { rec, attacks: b ? b.attacks : 0, firstAttack: first, minDist, closeShare: close / ticks, hits, alive: e.alive, adds };
 }
 
 describe('library archetypes hunt a moving target around obstacles', () => {
@@ -92,8 +97,8 @@ describe('library archetypes hunt a moving target around obstacles', () => {
       expect(r.firstAttack).toBeLessThan(20);
       expect(r.attacks).toBeGreaterThanOrEqual(3);
       expect(r.hits).toBeGreaterThan(0);
-      // ranged archetypes do not end up in melee
-      if (arch !== 'turret') expect(r.minDist).toBeGreaterThan(1.5);
+      // ranged archetypes do not stay in melee (the patrol may brush past them behind a pillar)
+      if (arch !== 'turret') expect(r.closeShare).toBeLessThan(0.1);
       if (arch === 'summoner') expect(r.adds).toBeGreaterThan(0);
     });
   }

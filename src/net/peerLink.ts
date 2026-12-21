@@ -61,6 +61,14 @@ export interface LinkLike {
   debugAbort(): void;
 }
 
+/** A description could not be created / applied because the link was closed meanwhile. */
+export class LinkClosedError extends Error {
+  constructor() {
+    super('Die Verbindung wurde inzwischen geschlossen.');
+    this.name = 'LinkClosedError';
+  }
+}
+
 export type LinkFactory = (iceServers: RTCIceServer[], handlers: LinkHandlers) => LinkLike;
 
 /** Stop sending unreliable data when more than this is still queued in the channel. */
@@ -132,6 +140,8 @@ export class PeerLink implements LinkLike {
   private readonly iceErrors = new Set<string>();
   private readonly seenTypes = new Set<string>();
   private gatherWaiters: (() => void)[] = [];
+  /** Rejects the description promises that are still pending when the link closes, see settle(). */
+  private readonly closeWaiters = new Set<() => void>();
   private lastCandidateAt = 0;
   private readonly hasIceServers: boolean;
 
@@ -263,9 +273,34 @@ export class PeerLink implements LinkLike {
     return typeof this.pc.connectionState === 'string' ? this.pc.connectionState : this.pc.iceConnectionState;
   }
 
+  /**
+   * Await a promise of the RTCPeerConnection. The specification demands that these are NEVER settled once the
+   * connection is closed (verified in Chromium): whoever awaits one directly may hang forever.
+   */
+  private settle<T>(promise: Promise<T>): Promise<T> {
+    if (this.closed) {
+      promise.catch(() => undefined);
+      return Promise.reject(new LinkClosedError());
+    }
+    return new Promise<T>((resolve, reject) => {
+      const onClose = (): void => reject(new LinkClosedError());
+      this.closeWaiters.add(onClose);
+      promise.then(
+        (v) => {
+          this.closeWaiters.delete(onClose);
+          resolve(v);
+        },
+        (err: unknown) => {
+          this.closeWaiters.delete(onClose);
+          reject(err instanceof Error ? err : new Error(String(err)));
+        },
+      );
+    });
+  }
+
   async createOffer(iceRestart = false): Promise<string> {
-    const offer = await this.pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
-    await this.pc.setLocalDescription(offer);
+    const offer = await this.settle(this.pc.createOffer(iceRestart ? { iceRestart: true } : undefined));
+    await this.settle(this.pc.setLocalDescription(offer));
     return this.pc.localDescription?.sdp ?? offer.sdp ?? '';
   }
 
@@ -273,21 +308,21 @@ export class PeerLink implements LinkLike {
     if (this.pc.signalingState === 'have-local-offer') {
       // Glare (both sides offered). By protocol only the host offers, so this side yields: roll back our offer.
       try {
-        await this.pc.setLocalDescription({ type: 'rollback' });
+        await this.settle(this.pc.setLocalDescription({ type: 'rollback' }));
       } catch {
         // browsers without explicit rollback apply it implicitly in setRemoteDescription
       }
     }
-    await this.pc.setRemoteDescription({ type: 'offer', sdp });
+    await this.settle(this.pc.setRemoteDescription({ type: 'offer', sdp }));
     this.remoteReady(sdp);
-    const answer = await this.pc.createAnswer();
-    await this.pc.setLocalDescription(answer);
+    const answer = await this.settle(this.pc.createAnswer());
+    await this.settle(this.pc.setLocalDescription(answer));
     return this.pc.localDescription?.sdp ?? answer.sdp ?? '';
   }
 
   async acceptAnswer(sdp: string): Promise<void> {
     if (this.pc.signalingState !== 'have-local-offer') return; // duplicate / stale answer
-    await this.pc.setRemoteDescription({ type: 'answer', sdp });
+    await this.settle(this.pc.setRemoteDescription({ type: 'answer', sdp }));
     this.remoteReady(sdp);
   }
 
@@ -463,6 +498,9 @@ export class PeerLink implements LinkLike {
     const waiters = this.gatherWaiters;
     this.gatherWaiters = [];
     for (const w of waiters) w();
+    const pending = Array.from(this.closeWaiters);
+    this.closeWaiters.clear();
+    for (const reject of pending) reject();
     for (const ch of [this.r, this.u]) {
       ch.onopen = ch.onclose = ch.onmessage = ch.onerror = null;
       try {

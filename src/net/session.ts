@@ -24,6 +24,8 @@ export abstract class SessionBase extends SessionCore {
   private testPongsU = 0;
   /** Wall clock of the previous heartbeat tick: a large gap means the page was frozen (background, locked phone). */
   private lastTickWall = Date.now();
+  /** Serverless mode: a code exchange for the reconnect is running; the window does not close before this. */
+  private exchangeUntil = 0;
   /** Counts every inbound frame / datagram of the current session (liveness probes compare it). */
   private rxCount = 0;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -228,7 +230,7 @@ export abstract class SessionBase extends SessionCore {
     } else if (this.phase === 'down') {
       // keep probing: if the old path comes back by itself the pongs flip us back to 'up'
       if (this.link && this.linkOpen) this.sendPings();
-      if (now - this.lossAt > this.cfg.reconnectWindowMs) {
+      if (now - this.lossAt > this.cfg.reconnectWindowMs && now > this.exchangeUntil) {
         this.log('Wiederverbindung fehlgeschlagen – Zeitfenster abgelaufen.');
         this.endSession('timeout', 'Der Partner war zu lange nicht erreichbar.', 'timeout');
       }
@@ -392,6 +394,8 @@ export abstract class SessionBase extends SessionCore {
         if (this.phase === 'lobby') this.phase = 'handshake';
         if (this.phase === 'handshake') this.state.link = 'signaling';
         this.state.error = null;
+        // scanning two codes takes people longer than the reconnect window: do not end the session meanwhile
+        if (this.phase === 'down') this.exchangeUntil = monoNow() + this.deps.tuning.manualAnswerWaitMs;
         return this.newLink(this.linkGen + 1);
       },
       currentLink: () => this.link,

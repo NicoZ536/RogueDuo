@@ -293,6 +293,10 @@ class UiImpl implements UiRoot {
     if (style === 'bad') this.ctx.audio.play('ui_error');
   };
 
+  dismissToast(key: string): void {
+    this.toasts.dismiss(key);
+  }
+
   confirm = (opts: ConfirmOptions): Promise<boolean> => {
     if (this.disposed) return Promise.resolve(false);
     this.backCtl?.arm();

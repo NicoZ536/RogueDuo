@@ -66,11 +66,11 @@ const nodes: TalentNode[] = [
     1,
     [7, 2],
     'poison:soul',
-    'Treffer deiner Fähigkeiten, die Seelenschaden verursachen, belegen das Ziel mit Seelenfäule (höchstens alle {v} s).',
+    'Treffer deiner Fähigkeiten, die Seelenschaden verursachen, belegen das Ziel {v} s lang mit Seelenfäule (höchstens alle {v2} s).',
     {
       requires: ['vns_brechende_hiebe'],
-      v: { v: [0.5] },
-      atRank1: { triggers: [trig('vns_seelenfaeule', 'onSkillHit', [{ op: 'status', status: 'soulrot', target: 'target' }], { cond: { dtype: 'soul' }, icd: 0.5 })] },
+      v: { v: [2], v2: [6] },
+      atRank1: { triggers: [trig('vns_seelenfaeule', 'onSkillHit', [{ op: 'status', status: 'soulrot', duration: 2, target: 'target' }], { cond: { dtype: 'soul' }, icd: 6 })] },
     },
   ),
 
@@ -82,14 +82,19 @@ const nodes: TalentNode[] = [
     1,
     [0, 3],
     'slash:soul',
-    'Blutdurst verursacht Seelenschaden und belegt das Ziel mit Seelenfäule, heilt dich aber {v} % weniger. Schließt Weiter Durst aus.',
+    'Blutdurst verursacht Seelenschaden und belegt das Ziel {v2} s lang mit Seelenfäule, heilt dich aber {v} % weniger. Schließt Weiter Durst aus.',
     {
       requires: ['vns_seelentrunk'],
       exclusiveGroup: 'vns_durst_form',
       previewAbility: 'vn_blutdurst',
-      v: { v: [50] },
+      v: { v: [50], v2: [2] },
       atRank1: {
-        abilityMods: [aflag('vn_blutdurst', 'dtype:soul'), pmod('vn_blutdurst', 'st_soulrot', 'add', 1), pmod('vn_blutdurst', 'healPct', 'more', -0.5)],
+        abilityMods: [
+          aflag('vn_blutdurst', 'dtype:soul'),
+          pmod('vn_blutdurst', 'st_soulrot', 'add', 1),
+          pmod('vn_blutdurst', 'st_soulrot_dur', 'add', 2),
+          pmod('vn_blutdurst', 'healPct', 'more', -0.5),
+        ],
       },
     },
   ),
@@ -313,21 +318,21 @@ const nodes: TalentNode[] = [
     1,
     [3, 7],
     'eclipse:soul',
-    'Alle deine Nahkampfangriffe verursachen Seelenschaden, der Rüstung ignoriert, und dein Seelenschaden steigt um {v} %. Dafür erhältst du {v2} % weniger Heilung aus allen Quellen.',
+    'Alle deine Nahkampfangriffe verursachen Seelenschaden, der Rüstung ignoriert. Dafür erhältst du {v} % weniger Heilung aus allen Quellen.',
     {
       requires: ['vns_seelenernte'],
       requiredLevel: LEVEL_KEYSTONE,
-      v: { v: [10], v2: [40] },
+      v: { v: [40] },
       atRank1: {
-        stats: [add('dmg_soul', 0.1), more('healTaken', -0.4)],
+        stats: [more('healTaken', -0.4)],
         abilityMods: [aflag('tag:melee', 'dtype:soul')],
       },
     },
   ),
   node('vns_meister_der_seelen', 'Meister der Seelen', 'mastery', 5, [5, 7], 'soul:soul', 'Seelenschaden +{v} %, kritischer Schaden +{v2} %.', {
     requires: ['vns_grosse_ernte'],
-    v: { v: rk(3, 5), v2: rk(3, 5) },
-    perRank: { stats: [add('dmg_soul', 0.03), add('critDamage', 0.03)] },
+    v: { v: rk(2, 5), v2: rk(3, 5) },
+    perRank: { stats: [add('dmg_soul', 0.02), add('critDamage', 0.03)] },
   }),
 ];
 

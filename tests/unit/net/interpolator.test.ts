@@ -411,3 +411,25 @@ describe('SnapshotInterpolator (host)', () => {
     expect(300 * dt - e.x).toBeLessThan(2.5 * dt);
   });
 });
+
+describe('interpolator: scene clock restarts while the tick counter runs on', () => {
+  it('a straggler of the old scene (same room index, late scene time) does not freeze the new scene', () => {
+    const c = client();
+    // the app reset the interpolator for the new layout, then a last datagram of the old scene arrives …
+    c.setTime(9.98);
+    c.interp.push(snap(2000, 480, [ent(1, { x: 99 }), ent(7, { x: 50 })]));
+    c.sample(10);
+    // … followed by the new scene: tick continues, time starts at zero, ids are reused
+    let frame = c.frame;
+    for (let k = 0; k <= 40; k++) {
+      const at = 10.02 + k * 0.05;
+      c.setTime(at);
+      c.interp.push(snap(2003 + k * 3, k * 0.05, [ent(1, { x: k * 0.1 })]));
+      frame = c.sample(at + 0.005);
+    }
+    const e = find(frame, 1)!;
+    expect(e.x).toBeGreaterThan(3.4); // 2 m/s for 2 s minus the playout delay
+    expect(e.x).toBeLessThanOrEqual(4);
+    expect(find(frame, 7)).toBeUndefined();
+  });
+});

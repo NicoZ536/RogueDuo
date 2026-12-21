@@ -66,9 +66,10 @@ export const SCHATTEN_CLASS: ClassDef = {
     decay: 0,
   },
   baseStats: {
-    maxHp: 560,
-    hpRegen: 2,
+    maxHp: 170,
+    hpRegen: 0.7,
     armor: 18,
+    weaponDamage: 12,
     critChance: 0.08,
     critDamage: 0.1,
     dodge: 0.05,
@@ -76,9 +77,10 @@ export const SCHATTEN_CLASS: ClassDef = {
     attackSpeed: 0,
   },
   perLevel: {
-    maxHp: 40,
-    hpRegen: 0.1,
-    armor: 1.2,
+    maxHp: 17,
+    hpRegen: 0.09,
+    armor: 1.6,
+    weaponDamage: 1.2,
   },
   weapons: ['dolche', 'katanas', 'armbrust'],
   basicAttacks: {
@@ -95,7 +97,7 @@ export const SCHATTEN_CLASS: ClassDef = {
   passive: {
     name: 'Hinterhalt',
     desc:
-      'Nach einem Dash, beim Verlassen der Tarnung und mit Schattenschritt bereitest du einen Hinterhalt vor: ' +
+      'Nach einem Dash, aus der Tarnung heraus und mit Schattenschritt bereitest du einen Hinterhalt vor: ' +
       'Dein nächster direkter Treffer innerhalb von 3 s trifft garantiert kritisch, verursacht 20 % mehr ' +
       'Schaden und gewährt 12 Fokus.',
     bundle: {

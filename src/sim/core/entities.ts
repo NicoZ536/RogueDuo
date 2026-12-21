@@ -24,6 +24,7 @@ export interface StatusOnHit {
 
 export type ProjectileEndFn = (w: World, p: Projectile, hit: Actor | null) => void;
 export type ProjectileHitFn = (w: World, p: Projectile, hit: Actor) => void;
+export type ProjectileTickFn = (w: World, p: Projectile, dt: number) => void;
 
 export class Projectile {
   id = 0;
@@ -73,6 +74,8 @@ export class Projectile {
   critBonus = 0;
   critDmgBonus = 0;
   knockback = 0;
+  /** Weight class of its hits (combat/weight), -1 = derive from the ability. */
+  weight = -1;
   /** Effect scale forwarded to onHit ops. */
   scale = 1;
   readonly hitIds = new Uint16Array(16);
@@ -80,6 +83,8 @@ export class Projectile {
   /** Script hooks (module-level functions, never per-spawn closures). */
   onEnd: ProjectileEndFn | null = null;
   onHitFn: ProjectileHitFn | null = null;
+  /** Runs every tick after the movement, before collisions with props and actors. */
+  onTickFn: ProjectileTickFn | null = null;
   /** Free scratch numbers for scripts. */
   n0 = 0;
   n1 = 0;
@@ -125,10 +130,12 @@ export class Projectile {
     this.critBonus = 0;
     this.critDmgBonus = 0;
     this.knockback = 0;
+    this.weight = -1;
     this.scale = 1;
     this.hitCount = 0;
     this.onEnd = null;
     this.onHitFn = null;
+    this.onTickFn = null;
     this.n0 = this.n1 = this.n2 = this.n3 = 0;
     this.synDone = 0;
     this.vfxImpact = null;
@@ -174,6 +181,8 @@ export class Zone {
   scale = 1;
   onTick: ZoneFn | null = null;
   onEnd: ZoneFn | null = null;
+  /** Traps: replaces ZoneDef.trap.trigger when the trap springs (the zone is removed right after). */
+  onTrigger: ZoneFn | null = null;
   n0 = 0;
   n1 = 0;
   n2 = 0;
@@ -212,6 +221,7 @@ export class Zone {
     this.scale = 1;
     this.onTick = null;
     this.onEnd = null;
+    this.onTrigger = null;
     this.n0 = this.n1 = this.n2 = this.n3 = 0;
     this.synT = 0;
     this.healPct = -1;
@@ -359,6 +369,8 @@ export class Delayed {
   teleId = 0;
   scale = 1;
   knockback = 0;
+  /** Weight class of the blast's hits (combat/weight), -1 = derive from the ability. */
+  weight = -1;
   ability: AbilityDef | null = null;
   n0 = 0;
   n1 = 0;
@@ -386,6 +398,7 @@ export class Delayed {
     this.teleId = 0;
     this.scale = 1;
     this.knockback = 0;
+    this.weight = -1;
     this.ability = null;
     this.n0 = this.n1 = this.n2 = this.n3 = 0;
     this.ref = null;

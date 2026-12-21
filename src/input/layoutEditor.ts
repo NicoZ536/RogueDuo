@@ -14,6 +14,7 @@ import './input.css';
 import type { AppContext } from '../app/api';
 import type { ControlSettings } from '../save/schema';
 import { DEFAULT_LAYOUT, SCALE_MAX, SCALE_MIN, defaultEntry, resolvePlacement, sanitizeEntry, toEntry, type LayoutEntry, type Placement, type Rect } from './layout';
+import { hudScale } from './scale';
 import { CONTROL_IDS, CONTROL_NAMES, type ControlId } from './types';
 
 export interface LayoutEditorHost {
@@ -76,6 +77,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: s
 export class LayoutEditorModel {
   readonly entries: Partial<Record<ControlId, LayoutEntry>> = {};
   selected: ControlId = 'attack';
+  /** Global HUD scale of the edited screen (the view sets it when it measures). */
+  hud = 1;
   private readonly tmp: Placement = { x: 0, y: 0, size: 0 };
 
   constructor(
@@ -102,21 +105,21 @@ export class LayoutEditorModel {
   }
 
   placement(id: ControlId, out: Placement = this.tmp): Placement {
-    return resolvePlacement(id, this.view(), this.safe, out);
+    return resolvePlacement(id, this.view(), this.safe, out, this.hud);
   }
 
   /** Entry of a control, created from its default placement on first edit. */
   entry(id: ControlId): LayoutEntry {
     let e = this.entries[id];
     if (!e) {
-      e = defaultEntry(id, this.settings(), this.safe);
+      e = defaultEntry(id, this.settings(), this.safe, this.hud);
       this.entries[id] = e;
     }
     return e;
   }
 
   scaleOf(id: ControlId): number {
-    return this.entries[id]?.scale ?? defaultEntry(id, this.settings(), this.safe).scale;
+    return this.entries[id]?.scale ?? defaultEntry(id, this.settings(), this.safe, this.hud).scale;
   }
 
   /** Move a control so its centre is at (px, py); the result is clamped into the safe area. */
@@ -266,7 +269,11 @@ class LayoutEditorView {
     this.on(this.doneBtn, 'click', () => this.done());
     const relayout = (): void => this.measure();
     window.addEventListener('resize', relayout);
-    this.cleanup.push(() => window.removeEventListener('resize', relayout));
+    window.visualViewport?.addEventListener('resize', relayout);
+    this.cleanup.push(() => {
+      window.removeEventListener('resize', relayout);
+      window.visualViewport?.removeEventListener('resize', relayout);
+    });
     this.cleanup.push(
       ctx.profile.on('change', (c) => {
         // someone else changed the settings (handedness, group scale): re-read unless we are mid-gesture
@@ -285,15 +292,17 @@ class LayoutEditorView {
 
   /** Read the layer and safe-area boxes (once after mount and on resize) and place the ghosts. */
   measure(): void {
-    const box = this.el.getBoundingClientRect();
-    const safe = this.probe.getBoundingClientRect();
+    const { el, probe } = this;
+    const box = el.getBoundingClientRect();
     this.ox = box.left;
     this.oy = box.top;
     const s = this.safe;
-    s.x = safe.width > 0 ? safe.left - box.left : 0;
-    s.y = safe.height > 0 ? safe.top - box.top : 0;
-    s.w = safe.width > 0 ? safe.width : box.width;
-    s.h = safe.height > 0 ? safe.height : box.height;
+    const has = probe.offsetWidth > 0 && probe.offsetHeight > 0;
+    s.x = has ? probe.offsetLeft : 0;
+    s.y = has ? probe.offsetTop : 0;
+    s.w = has ? probe.offsetWidth : el.clientWidth;
+    s.h = has ? probe.offsetHeight : el.clientHeight;
+    this.model.hud = hudScale(el.clientWidth, el.clientHeight, this.ctx.profile.profile.settings.controls);
     this.paint();
   }
 

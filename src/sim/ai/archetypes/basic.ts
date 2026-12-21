@@ -24,7 +24,8 @@ import { registerAiArchetype } from '../../enemies/ai';
 import type { AiArchetypeImpl, AiCtx } from '../../enemies/types';
 import { Brain, aiBegin, aiDamaged, commit, initBrain, replan, setMode, threatPick } from '../brain';
 import { findAttackWhere, isChargeAttack, isNotChargeAttack, pickAttack } from '../select';
-import { steerApproach, steerAway, steerBand, steerOrbit, steerSurround, steerTo } from '../steer';
+import { clearPath } from '../nav';
+import { minGap, steerApproach, steerAway, steerBand, steerOrbit, steerSurround, steerTo } from '../steer';
 
 const DEG = Math.PI / 180;
 /** Engine idle turn rate in rad/s (enemies/ai.ts) that AiState.turnMul scales. */
@@ -118,7 +119,7 @@ registerAiArchetype('caster', {
       b.planAt = c.w.time + 0.1;
     }
     if (b.mode === CAST_MOVE && c.w.time >= b.modeEnd) setMode(c, b, CAST_HOLD);
-    if (c.dist < min) {
+    if (c.dist < minGap(c, min)) {
       if (!steerAway(c, t.x, t.y, 1.1)) steerOrbit(c, min, 1);
     } else if (c.dist > max || !c.los) steerTo(c, t.x, t.y);
     else if (b.mode === CAST_MOVE) steerOrbit(c, (min + max) / 2, 0.7);
@@ -184,10 +185,13 @@ registerAiArchetype('guardian', {
         const gy = ward.y + (dy / d) * 2.2;
         const ex = gx - c.e.x;
         const ey = gy - c.e.y;
-        if (ex * ex + ey * ey > 0.6) steerTo(c, gx, gy);
-        else c.ai.moveX = c.ai.moveY = 0;
-        commit(c, b);
-        return;
+        const there = ex * ex + ey * ey <= 0.6;
+        if (there || clearPath(c.w, c.e.x, c.e.y, gx, gy, c.e.radius, c.e.flying)) {
+          if (there) c.ai.moveX = c.ai.moveY = 0;
+          else steerTo(c, gx, gy);
+          commit(c, b);
+          return;
+        }
       }
     }
     if (c.dist <= stop + 0.15) c.ai.moveX = c.ai.moveY = 0;

@@ -4,7 +4,7 @@
  * Exclusive choices: Hammer form (Himmelssturz / Zwillingshammer) and stance (Märtyrer / Richter).
  */
 import type { TalentNode, TalentTreeDef } from '../../../types';
-import { SPEC_TIERS, add, aflag, ck, node, pmod, rk, tree, trig } from './helpers';
+import { LEVEL_SKILL_1, LEVEL_SKILL_2, LEVEL_ULTIMATE, SPEC_TIERS, add, aflag, ck, node, pmod, rk, tree, trig } from './helpers';
 
 const nodes: TalentNode[] = [
   // ── Tier 0 ────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ const nodes: TalentNode[] = [
     [2, 1],
     'leap:holy',
     'Schaltet die Fähigkeit Hammer des Zorns frei: ein Sprung zum Zielort mit vernichtendem Einschlag, der Gegner im Zentrum betäubt.',
-    { requires: ['pav_zornesglut'], requiredLevel: 6, previewAbility: 'pa_hammer_des_zorns', atRank1: { grantAbilities: ['pa_hammer_des_zorns'] } },
+    { requires: ['pav_zornesglut'], requiredLevel: LEVEL_SKILL_1, previewAbility: 'pa_hammer_des_zorns', atRank1: { grantAbilities: ['pa_hammer_des_zorns'] } },
   ),
   node(
     'pav_auge_um_auge',
@@ -64,7 +64,7 @@ const nodes: TalentNode[] = [
     [4, 2],
     'aura:holy',
     'Schaltet die Fähigkeit Aura der Vergeltung frei: Jeder Treffer gegen dich wird mit einem Lichtschlag beantwortet, und am Ende entlädt sich die Aura.',
-    { requires: ['pav_zornesglut'], requiredLevel: 12, previewAbility: 'pa_aura_der_vergeltung', atRank1: { grantAbilities: ['pa_aura_der_vergeltung'] } },
+    { requires: ['pav_zornesglut'], requiredLevel: LEVEL_SKILL_2, previewAbility: 'pa_aura_der_vergeltung', atRank1: { grantAbilities: ['pa_aura_der_vergeltung'] } },
   ),
   node(
     'pav_gerechte_strafe',
@@ -280,7 +280,7 @@ const nodes: TalentNode[] = [
     {
       requires: ['pav_haltung_maertyrer', 'pav_haltung_richter'],
       requiresAny: true,
-      requiredLevel: 20,
+      requiredLevel: LEVEL_ULTIMATE,
       previewAbility: 'pa_heiliger_sturm',
       atRank1: { grantAbilities: ['pa_heiliger_sturm'] },
     },

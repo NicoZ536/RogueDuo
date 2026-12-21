@@ -240,7 +240,7 @@ describe('snapshot codec', () => {
   });
 
   it('puts unchanged entities to sleep after 3 sends and refreshes them periodically', () => {
-    const enc = new SnapshotEncoder({ repeat: 3, refresh: 20 });
+    const enc = new SnapshotEncoder({ repeat: 3, refresh: 20, warmup: 0 });
     const w = new World();
     const statics = Array.from({ length: 60 }, (_, i) => ent(i + 10, EntKind.Prop, { x: i, y: 3, def: 4, maxHp: 30, hp: 30 }));
     const mover = ent(1, EntKind.Player, { x: 5, y: 5 });
@@ -269,7 +269,7 @@ describe('snapshot codec', () => {
   });
 
   it('a receiver that missed all full copies heals with the periodic refresh', () => {
-    const enc = new SnapshotEncoder({ repeat: 3, refresh: 20 });
+    const enc = new SnapshotEncoder({ repeat: 3, refresh: 20, warmup: 0 });
     const statics = Array.from({ length: 40 }, (_, i) => ent(i + 1, EntKind.Interactable, { x: i, y: 2, def: 7 }));
     // the late receiver sees nothing of the first 6 snapshots
     for (let t = 1; t <= 6; t++) encodeAll(enc, snapOf(t, statics));
@@ -287,6 +287,25 @@ describe('snapshot codec', () => {
     const w2 = new World();
     for (const dg of encodeAll(enc, snapOf(31, statics))) w2.apply(dg);
     expect(w2.ents.size).toBe(40);
+  });
+
+  it('after reset() nothing sleeps for the warm-up: a client that drops the first half second (layout still on its way) sees the whole room at once', () => {
+    const enc = new SnapshotEncoder();
+    const statics = Array.from({ length: 40 }, (_, i) => ent(i + 1, EntKind.Prop, { x: i, y: 2, def: 7, maxHp: 25, hp: 25 }));
+    for (let round = 0; round < 2; round++) {
+      const base = round * 100;
+      for (let t = 1; t <= 10; t++) encodeAll(enc, snapOf(base + t, statics)); // 0.5 s, dropped by the client
+      const w = new World();
+      for (const dg of encodeAll(enc, snapOf(base + 11, statics))) w.apply(dg);
+      expect(w.ents.size).toBe(40);
+      expect(w.ents.get(17)!.x).toBe(16);
+      expect(w.dec.stats.unknownSleepers).toBe(0);
+      // afterwards the bandwidth saving sets in as usual
+      const before = enc.stats.sleeping;
+      for (let t = 12; t <= 30; t++) encodeAll(enc, snapOf(base + t, statics));
+      expect(enc.stats.sleeping - before).toBeGreaterThan(500);
+      enc.reset();
+    }
   });
 
   it('sends maxHp only when needed and survives its loss gracefully', () => {

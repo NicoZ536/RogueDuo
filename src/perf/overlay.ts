@@ -64,8 +64,10 @@ function f1(v: number): string {
   return v.toFixed(1);
 }
 
-/** Headline of both modes, e.g. "118 fps". */
+/** Headline of both modes, e.g. "118 fps"; one decimal below 10 fps, "– fps" before the first frame. */
 export function formatFps(d: OverlayData): string {
+  if (!(d.fps > 0)) return '– fps';
+  if (d.fps < 9.95) return `${f1(d.fps)} fps`;
   return `${Math.round(d.fps)} fps`;
 }
 
@@ -106,7 +108,7 @@ export class PerfOverlay {
   private lastState = '';
   private pixelRatio = 1;
 
-  constructor(parent?: HTMLElement | null, anchor: OverlayAnchor = 'top-left') {
+  constructor(parent?: HTMLElement | null, anchor: OverlayAnchor = 'bottom-left') {
     this.parent = parent ?? (typeof document !== 'undefined' ? document.body : null);
     this.anchor = anchor;
   }

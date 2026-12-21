@@ -50,20 +50,20 @@ export class PartnerArrow {
   setClass(classId: ClassId | null): void {
     if (classId === this.classId) return;
     this.classId = classId;
-    this.iconHost.replaceChildren(icon(classGlyph(classId), 18));
+    this.iconHost.replaceChildren(icon(classGlyph(classId), 13));
     this.cColor.set(classColor(classId));
     domStats.writes++;
   }
 
-  update(frame: FrameView | null, camera: CameraControl, vw: number, vh: number, downed: boolean): void {
+  update(frame: FrameView | null, camera: CameraControl, vw: number, vh: number, downed: boolean, scale = 1): void {
     const partner = frame ? findEntity(frame, frame.partnerEnt) : null;
     if (!partner || vw <= 0) {
       this.cShow.set(false);
       return;
     }
     const front = camera.worldToScreen(partner.x, partner.y, 1, pt);
-    const mx = 72;
-    const my = 76;
+    const mx = 64 * scale;
+    const my = 72 * scale;
     if (front && pt.x >= mx * 0.5 && pt.x <= vw - mx * 0.5 && pt.y >= my * 0.5 && pt.y <= vh - my * 0.5) {
       this.cShow.set(false);
       return;
@@ -97,8 +97,10 @@ interface DoorView {
 }
 
 const MAX_DOORS = 4;
-/** Smallest y of a door label's anchor (its card sits ~46 px above): clear of the top HUD row. */
-const DOOR_TOP = 172;
+/** Anchor limits of a door label at HUD scale 1 (its card sits ~32 px above): clear of the frames, left and right. */
+const DOOR_TOP = 116;
+const DOOR_BOTTOM = 96;
+const DOOR_SIDE = 80;
 const exitDefs = new Map<number, boolean>();
 
 function isExit(def: number): boolean {
@@ -172,7 +174,7 @@ export class DoorLabels {
       { data: { room: node.type } },
       h(
         'div.rdh-door__card',
-        h('div.rdh-door__icon', icon(ROOM_ICONS[node.type] ?? 'door', 22)),
+        h('div.rdh-door__icon', icon(ROOM_ICONS[node.type] ?? 'door', 15)),
         h('div.rdh-door__text', h('div.rdh-door__name', roomName(node.type)), hint ? h('div.rdh-door__hint', hint) : null),
         h('div.rdh-door__votes', v0, v1),
       ),
@@ -181,7 +183,7 @@ export class DoorLabels {
     return { el, pos: new PosCell(el), show: new ShowCell(el), votes: [new ClassCell(v0, 'is-on'), new ClassCell(v1, 'is-on')], picked: new ClassCell(el, 'is-picked') };
   }
 
-  update(frame: FrameView | null, camera: CameraControl, vw: number, vh: number): void {
+  update(frame: FrameView | null, camera: CameraControl, vw: number, vh: number, scale = 1): void {
     if (!this.cShow.visible) return;
     const n = this.doors.length;
     let found = 0;
@@ -214,8 +216,11 @@ export class DoorLabels {
       if (!ok) continue;
       // keep the label on screen (doors at the room edge are often half outside the view)
       // …and below the top HUD row (frames, objective, chips), above the action cluster
-      const x = pt.x < 96 ? 96 : pt.x > vw - 96 ? vw - 96 : pt.x;
-      const y = pt.y < DOOR_TOP ? DOOR_TOP : pt.y > vh - 120 ? vh - 120 : pt.y;
+      const side = DOOR_SIDE * scale;
+      const top = DOOR_TOP * scale;
+      const bottom = vh - DOOR_BOTTOM * scale;
+      const x = pt.x < side ? side : pt.x > vw - side ? vw - side : pt.x;
+      const y = pt.y < top ? top : pt.y > bottom ? bottom : pt.y;
       d.pos.set(x, y);
     }
   }

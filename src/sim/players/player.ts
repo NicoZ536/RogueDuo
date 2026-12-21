@@ -6,6 +6,7 @@ import { getAbilityScript } from '../abilities/registry';
 import { CastCtx, CastState, type AbilityScript } from '../abilities/types';
 import type { ResolvedAbility } from '../build/ability';
 import { compileBuild, type CompiledBuild } from '../build/compile';
+import { classGuard, type ClassGuard } from '../combat/guards';
 import { clearStatuses, refreshStats } from '../combat/status';
 import { buildTriggers, type TrigRt } from '../combat/triggers';
 import { TEAM_PLAYER, type Actor } from '../core/entities';
@@ -81,6 +82,8 @@ export class PlayerState {
   dashVy = 0;
   /** The forced movement is a leap (z arc in the snapshot). */
   dashLeap = false;
+  /** Slot of the ability that started the forced movement: a dash cuts any other one short. */
+  dashSlot = -1;
   comboStep = 0;
   /** Seconds left to continue the basic attack chain. */
   comboT = 0;
@@ -107,12 +110,13 @@ export class PlayerState {
   resHitAbility: string | null = null;
   /** Class resource right before the running cast paid its cost (resourceAbove / resourceBelow of onCast triggers). */
   castResource = -1;
+  /** Class guard (combat/guards) of the current class and its private state (owned by the class script). */
+  guard: ClassGuard | null = null;
+  guardState: unknown = null;
+  /** Every `resourceAbove` trigger condition counts as met (set by class guards). */
+  resourceAlways = false;
   /** Heals never lift the hp above this fraction of max hp (bundle flag `vn_heal_cap`; 1 = no cap). Set by applyBuild. */
   healCap = 1;
-  /** Damage-over-time ticks of this player can crit (bundle flag `ne_dot_crit`). Set by applyBuild. */
-  dotCrit = false;
-  /** Basic attacks grant no class resource (bundle flag `ne_no_basic_resource`). Set by applyBuild. */
-  noBasicResource = false;
   /** Damage-over-time ticks of this player can crit (bundle flag `ne_dot_crit`). Set by applyBuild. */
   dotCrit = false;
   /** Basic attacks grant no class resource (bundle flag `ne_no_basic_resource`). Set by applyBuild. */
@@ -191,8 +195,6 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
   p.noDecay = build.hasFlag('vn_rage_no_decay');
   p.dotCrit = build.hasFlag('ne_dot_crit');
   p.noBasicResource = build.hasFlag('ne_no_basic_resource');
-  p.dotCrit = build.hasFlag('ne_dot_crit');
-  p.noBasicResource = build.hasFlag('ne_no_basic_resource');
   a.kbFactor = build.hasFlag('vn_immovable') ? 0 : 1; // 0: no knockback, pull or current moves the player
   refreshStats(a);
   for (let i = 0; i < SLOT_COUNT; i++) {
@@ -201,6 +203,7 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
     const changed = (s.ab ? s.ab.id : '') !== (ab ? ab.id : '');
     s.ab = ab;
     s.script = ab ? (getAbilityScript(ab.script) ?? null) : null;
+    if (ab && s.script && s.script.select) s.script = s.script.select(ab);
     if (ab && !s.script) build.warn(`ability "${ab.id}" has no script "${ab.script}"`);
     let max = ab ? ab.charges : 1;
     if (ab && i === Slot.Dash) max += Math.round(a.stats[S.dashCharges]);
@@ -237,6 +240,10 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
   if (p.resource > rmax) p.resource = rmax;
   p.consumeBuffs.length = 0;
   for (const f of build.flags.keys()) if (f.startsWith(CONSUME_BUFF_PREFIX)) p.consumeBuffs.push(f.slice(CONSUME_BUFF_PREFIX.length));
+  a.taunt = 0;
+  p.resourceAlways = false;
+  p.guard = classGuard(build.classDef.id);
+  if (p.guard && p.guard.applied) p.guard.applied(w, p);
   p.hudRev++;
   syncTeamState(w);
 }
@@ -329,6 +336,7 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.reunionCharged = false;
   p.reunionReadyAt = 0;
   p.lastUltT = -100;
+  if (p.guard && p.guard.reset) p.guard.reset(w, p, false);
   p.hudRev++;
 }
 
@@ -340,6 +348,7 @@ export function resetPlayerForRoom(w: World, p: PlayerState): void {
   if (a.hp > a.maxHp * p.healCap) a.hp = a.maxHp * p.healCap;
   p.dashT = 0;
   p.cast.state = 0;
+  if (p.guard && p.guard.reset) p.guard.reset(w, p, true);
   p.bufSlot = -1;
   p.reviveProgress = 0;
   p.reviveTarget = -1;

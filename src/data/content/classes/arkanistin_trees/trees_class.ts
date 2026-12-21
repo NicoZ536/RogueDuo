@@ -35,11 +35,11 @@ const nodes: TalentNode[] = [
     'Grundangriffe verursachen {v} % mehr Schaden. Jeder {v4}. Grundangriffstreffer entlädt einen Funken, der dem Ziel {v2} % Waffenschaden als Arkanschaden zufügt und auf bis zu {v3} weitere Gegner überspringt.',
     {
       requires: ['arc_studium'],
-      v: { v: rk(4, 3), v2: ck(50, 3), v3: ck(2, 3), v4: ck(4, 3) },
+      v: { v: rk(4, 3), v2: ck(35, 3), v3: ck(2, 3), v4: ck(4, 3) },
       perRank: { stats: [add('dmgBasic', 0.04)] },
       atRank1: {
         triggers: [
-          trig('arc_kettenfunke', 'onBasicHit', [{ op: 'damage', coeff: 0.5, dtype: 'arcane', target: 'target', chains: 2, tags: ['arcane', 'spell'], vfx: 'chain_arcane' }], {
+          trig('arc_kettenfunke', 'onBasicHit', [{ op: 'damage', coeff: 0.35, dtype: 'arcane', target: 'target', chains: 2, tags: ['arcane', 'spell'], vfx: 'chain_arcane' }], {
             cond: { everyNth: 4 },
           }),
         ],

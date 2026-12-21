@@ -169,4 +169,17 @@ describe('MqttClient against an in-process aedes broker (ws)', () => {
     c.close();
     expect(() => c.kick()).not.toThrow();
   });
+
+  it('a SUBSCRIBE the broker never answers is reported instead of being awaited forever', async () => {
+    broker.aedes.authorizeSubscribe = () => undefined; // never calls back → no SUBACK
+    const c = make({ subackTimeoutMs: 150 });
+    await up(c);
+    await expect(c.subscribe(['t/x'])).rejects.toThrow('no answer to SUBSCRIBE');
+    // restart() replaces the useless connection
+    const downs: string[] = [];
+    c.onDown = (r) => downs.push(r);
+    c.restart('no subscription');
+    expect(downs).toEqual(['no subscription']);
+    await waitFor(() => c.state === 'up' && c.connects === 2, 4000, 'reconnected');
+  });
 });

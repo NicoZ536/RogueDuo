@@ -92,6 +92,11 @@ function strike(w: World, p: Projectile, a: Actor, amount: number, extraHf: numb
   const owner = p.ownerId ? w.getAlive(p.ownerId) : null;
   hitOpt.critBonus = p.critBonus;
   hitOpt.critDmgBonus = p.critDmgBonus;
+  hitOpt.weight = p.weight;
+  // direct hits push along the flight path, explosions away from their centre
+  const blast = (extraHf & HF.Aoe) !== 0;
+  hitOpt.dirX = blast ? a.x - p.x : p.vx;
+  hitOpt.dirY = blast ? a.y - p.y : p.vy;
   dealDamage(w, owner, a, amount, DTYPE_INDEX[p.dtype], p.hf | extraHf, p.abilityId, p.tags);
   if (p.statuses && a.alive) applyHitStatuses(w, owner, a, p.statuses);
   if (p.knockback > 0) knockback(a, p.x - p.vx * 0.05, p.y - p.vy * 0.05, p.knockback);
@@ -224,6 +229,7 @@ export function stepProjectiles(w: World, dt: number): void {
     }
     p.x = nx;
     p.y = ny;
+    if (p.onTickFn) p.onTickFn(w, p, dt);
     if (p.life <= 0) {
       endProjectile(w, p, null, p.explodeRadius > 0);
       continue;
