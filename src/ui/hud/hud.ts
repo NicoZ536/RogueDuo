@@ -71,6 +71,7 @@ export class Hud {
   private readonly cCinematic: ClassCell;
   private readonly cBossMode: ClassCell;
   private readonly cHub: ClassCell;
+  private readonly cDowned: ClassCell;
   private readonly cPhaseFlashA: ClassCell;
   private readonly cPhaseFlashB: ClassCell;
   private readonly inputCtx: InputContext;
@@ -122,6 +123,7 @@ export class Hud {
     this.cCinematic = new ClassCell(this.el, 'is-cinematic');
     this.cBossMode = new ClassCell(this.el, 'is-boss');
     this.cHub = new ClassCell(this.el, 'is-hub');
+    this.cDowned = new ClassCell(this.el, 'is-downed');
     this.cPhaseFlashA = new ClassCell(this.boss.el, 'is-shift-a');
     this.cPhaseFlashB = new ClassCell(this.boss.el, 'is-shift-b');
     for (let i = 0; i < SLOT_COUNT; i++) {
@@ -231,6 +233,7 @@ export class Hud {
     ic.potionHidden = hud.potionsMax <= 0;
     this.o.input.setContext(ic);
 
+    this.cDowned.set(downed);
     this.vignette.update(dt, hud);
     this.downed.update(hud, client.role === 'solo', partnerDowned);
     if (downed && !this.wasDowned) this.o.input.haptic([60, 60, 120]);

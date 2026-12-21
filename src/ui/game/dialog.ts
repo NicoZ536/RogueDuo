@@ -84,13 +84,15 @@ export class DialogController {
       return;
     }
     const sameLine = this.mode !== 'hidden' && state.id === this.id && state.line === this.lineIndex;
-    if (state.id !== this.id || this.mode === 'hidden') {
+    const changed = state.id !== this.id || this.mode === 'hidden';
+    if (changed) {
       this.id = state.id;
       this.def = this.d.find(state.id);
       this.choices = this.def?.choices ?? [];
     }
     if (state.choosing) {
-      if (this.mode !== 'choice') {
+      // (a branch without lines may follow directly on another choice)
+      if (this.mode !== 'choice' || changed) {
         this.mode = 'choice';
         this.lineIndex = state.line;
         this.setLine(state.line, false);
@@ -284,6 +286,7 @@ export class DialogBox {
   private paintedRev = -1;
   private paintedLine: DialogLine | null = null;
   private paintedMode: DialogMode = 'hidden';
+  private paintedId = '';
   private voteKey = '';
   private players: RunState['players'] = [];
   private run: RunState | null = null;
@@ -329,7 +332,7 @@ export class DialogBox {
     const c = this.ctl;
     this.hurryEl.hidden = c.hurry < 0;
     if (c.hurry >= 0) this.hurryEl.textContent = `Entscheidet euch – noch ${c.hurry} s`;
-    if (c.mode !== this.paintedMode) {
+    if (c.mode !== this.paintedMode || (c.mode === 'choice' && c.id !== this.paintedId)) {
       this.el.hidden = c.mode === 'hidden';
       this.choicesEl.hidden = c.mode !== 'choice';
       this.el.classList.toggle('is-choice', c.mode === 'choice');
@@ -343,6 +346,7 @@ export class DialogBox {
         this.voteKey = '';
       }
       this.paintedMode = c.mode;
+      this.paintedId = c.id;
     }
     if (c.mode === 'hidden') {
       this.paintedLine = null;

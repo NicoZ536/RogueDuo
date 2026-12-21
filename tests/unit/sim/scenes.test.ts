@@ -16,7 +16,7 @@ describe('hub', () => {
     const sim = mkSim([loadout('vernichter'), loadout('arkanistin')], 1, campaign({ hubLevels: { smith: 2 } }));
     expect(sim.run.scene).toBe('hub');
     expect(sim.run.phase).toBe('idle');
-    expect([sim.layout.w, sim.layout.h]).toEqual([35, 24]); // base 34×24, +1 m for two building levels (world/hub_layout)
+    expect([sim.layout.w, sim.layout.h]).toEqual([40, 28]); // base size; grows with the sum of all building levels (world/hub_layout)
     expect(sim.layout.hubLevels).toEqual({ smith: 2 });
     expect(sim.run.players.map((p) => p?.classId)).toEqual(['vernichter', 'arkanistin']);
     expect(drain(sim).some((e) => e.t === 'room')).toBe(true);

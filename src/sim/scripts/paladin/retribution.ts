@@ -121,9 +121,9 @@ const parade: AbilityScript = {
 };
 
 /** Guard hook: is this hit parried? Hits from the front 180° are swallowed, stored in full and count as onBlock. */
-export function parry(w: World, p: PlayerState, src: Actor | null, base: number, abilityId: string | null): boolean {
+export function parry(w: World, p: PlayerState, src: Actor | null, base: number, hf: number, abilityId: string | null): boolean {
   const st = stateOf(p);
-  if (st.parryUntil < w.time || !src) return false;
+  if (st.parryUntil < w.time || !src || (hf & HF.Zone) !== 0) return false; // ground fields cannot be parried
   const a = p.actor;
   const dx = src.x - a.x;
   const dy = src.y - a.y;

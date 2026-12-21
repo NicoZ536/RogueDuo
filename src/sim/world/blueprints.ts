@@ -226,8 +226,8 @@ const halls: Blueprint = (f) => {
   const main = area(plan, f, 'heart', 0.5, 0.48, f.iw * 0.27, f.ih * 0.2, true);
   const west = area(plan, f, 'glade', 0.1, 0.56, f.iw * 0.1, f.ih * 0.17, true);
   const east = area(plan, f, 'glade', 0.9, 0.4, f.iw * 0.1, f.ih * 0.19, true);
-  const north = area(plan, f, 'heart', 0.5, 0.11, f.iw * 0.4, f.ih * 0.085, true);
-  const south = area(plan, f, 'glade', 0.44, 0.86, f.iw * 0.26, f.ih * 0.095, true);
+  const north = area(plan, f, 'heart', 0.5, 0.11, f.iw * 0.4, Math.max(2.6, f.ih * 0.085), true);
+  const south = area(plan, f, 'glade', 0.44, 0.86, f.iw * 0.26, Math.max(2.6, f.ih * 0.095), true);
   link(plan, main, north, 5, 0, true);
   link(plan, main, south, 5, 0, true);
   link(plan, west, { x: main.x, y: west.y }, 4, 0, true);

@@ -10,26 +10,28 @@ import { DB, isBossDef } from '../../data/registry';
 import type { BossDef, DifficultyDef, EnemyDef, EventRoomDef, RegionDef, RewardDef, StoryExpeditionDef } from '../../data/types';
 import { ROOM_TYPE_NAMES, type RoomType } from '../../shared/ids';
 import { Rng } from '../../shared/rng';
-import { PickupKind, Slot, Tile, type ExpeditionSetup, type MapNode, type PlayerCommand, type RoomLayout } from '../api';
+import type { ExpeditionSetup, MapNode, PlayerCommand, RoomLayout } from '../api';
 import { CAST_IDLE } from '../abilities/types';
 import { TE, fireTriggersAll } from '../combat/triggers';
 import type { Actor, Interactable, PropEnt } from '../core/entities';
 import type { World } from '../core/world';
 import { START_REVIVE_TOKENS, revivePlayer } from '../coop/revive';
-import { convertibleShards, ensureRunInit, rerollBoonChoice } from '../coop/runflags';
-import { dropPickup, lootLog, spawnInteractable } from '../interact';
+import { ensureRunInit, rerollBoonChoice } from '../coop/runflags';
+import { lootLog, spawnInteractable } from '../interact';
 import type { PlayerState } from '../players/player';
-import { beginScene, buildSummary, loadRoom, resetPlayersForRun, rewardMultiplier, setModifiers } from '../scenes/common';
+import { beginScene, loadRoom, resetPlayersForRun, rewardMultiplier, setModifiers } from '../scenes/common';
 import type { Scene, SceneHost } from '../scenes/scene';
-import { generateRoom, roomMeta, type MetaSecret, type RoomMeta, type RoomRequest } from '../world/roomgen';
+import { generateRoom, roomMeta, type RoomMeta, type RoomRequest } from '../world/roomgen';
+import { finishFinale, finishRun } from './finale';
+import { closeGate, enableFinds, openGate, openSecret, spawnExit, stepSecrets, struckBy, useFind } from './passages';
+import { RoomRt } from './runtime';
 import { Encounter, buildEnemyPool, encounterBudget, type EncounterKind, type EnemyPool } from './encounter';
-import { dropLoot, enemyLootTable, grantReward, lootWarnings, type LootCtx } from './loot';
-import { FREE_EXPEDITION_LAYERS, generateExpeditionMap, type GeneratedMap, type NodeInfo } from './map';
+import { dropLoot, enemyLootTable, grantReward, type LootCtx } from './loot';
+import { FREE_EXPEDITION_LAYERS, generateExpeditionMap, type GeneratedMap } from './map';
 import { modNumber, modProduct, modSum, onEnemyKilled } from './modifiers';
-import { ROOM_LOGIC, readLore, type RoomLogic } from './rooms';
+import { ROOM_LOGIC, type RoomLogic } from './rooms';
 import { pickBoonWithDuo } from './services';
 import { StoryRunner, type StoryHost } from './story';
-import { consume } from './util';
 
 export const INTRO_TIME = 1.2;
 export const CLEAR_DELAY = 0.8;
@@ -42,29 +44,7 @@ const REGIONAL_MOD = /^mod_(fw|al|vr|fk|vw|ab|fi)_/;
 
 type Stage = 'intro' | 'active' | 'cleared' | 'choice' | 'done';
 
-/** Per-room runtime, replaced on every room change. Room logic keeps its state in the scratch fields. */
-export class RoomRt {
-  readonly its = new Map<string, Interactable>();
-  readonly secrets: { def: MetaSecret; open: boolean; tag: string }[] = [];
-  readonly gates = new Map<string, { cells: number[]; open: boolean }>();
-  readonly exits: Interactable[] = [];
-  /** Called once when the running encounter is defeated. */
-  fightDone: ((s: ExpeditionScene) => void) | null = null;
-  /** Free scratch for the room logic. */
-  readonly n = new Float64Array(12);
-  state = 0;
-  flag = false;
-  /** Entity id of the boss / warden of this room. */
-  bossId = 0;
-  /** Things that should happen only once per room (keys chosen by the room logic). */
-  readonly once = new Set<string>();
-  constructor(
-    readonly node: MapNode,
-    readonly info: NodeInfo,
-    readonly meta: RoomMeta,
-    readonly variant: string,
-  ) {}
-}
+export { RoomRt };
 
 export class ExpeditionScene implements Scene, StoryHost {
   readonly id = 'expedition';
@@ -102,7 +82,7 @@ export class ExpeditionScene implements Scene, StoryHost {
   private doorT = 0;
   private baseLevel = 1;
   private readonly castSeen: [number, number] = [CAST_IDLE, CAST_IDLE];
-  private finaleCleared = false;
+  finaleCleared = false;
 
   constructor(
     readonly host: SceneHost,
@@ -432,7 +412,7 @@ export class ExpeditionScene implements Scene, StoryHost {
     const w = this.w;
     if (this.done) return;
     if (this.isFinale) {
-      this.finishFinale();
+      finishFinale(this);
       return;
     }
     const ex = w.run.expedition!;
@@ -446,178 +426,33 @@ export class ExpeditionScene implements Scene, StoryHost {
       const n = map.nodes[id];
       if (n.hidden || n.type === 'secret') continue;
       const at = meta.exits[k++] ?? meta.exits[0] ?? w.layout.tags.center;
-      this.spawnExit(id, at.x, at.y);
+      spawnExit(this, id, at.x, at.y);
       choices.push(id);
     }
     for (const s of this.rt.secrets) {
       if (!s.open || s.def.kind !== 'exit') continue;
       const id = node.next.find((x) => map.nodes[x].type === 'secret');
       if (id === undefined || choices.includes(id)) continue;
-      this.spawnExit(id, s.def.inside.x, s.def.inside.y);
+      spawnExit(this, id, s.def.inside.x, s.def.inside.y);
       choices.push(id);
     }
     map.choices = choices;
-    this.enableFinds();
+    enableFinds(this);
     this.stage = 'choice';
     w.setPhase('choice');
     w.setObjective('Wählt euren Weg');
     w.touchRun();
   }
 
-  /** The finds in the nooks (tags 'nook_*') wake up once the room is quiet. */
-  private enableFinds(): void {
-    for (const it of this.rt.its.values()) {
-      if (!it.tag.startsWith('nook_') || it.on || !it.active) continue;
-      it.usable = true;
-      it.highlight = it.def.kind !== 'lore';
-    }
-  }
-  private useFind(it: Interactable): void {
-    const w = this.w;
-    if (it.def.kind === 'lore') {
-      readLore(this, it, null);
-      return;
-    }
-    consume(it);
-    if (it.def.kind === 'cage') {
-      // the freed soul shares its strength: soul energy, a breath of life, a few shards
-      w.vfx('burst_soul', it.x, it.y);
-      w.emit({ t: 'sfx', id: 'sfx_cage_open', x: it.x, y: it.y });
-      w.emit({ t: 'float', text: 'Seele befreit', x: it.x, y: it.y - 1, style: 'synergy' });
-      for (let i = 0; i < 3; i++) dropPickup(w, PickupKind.SoulOrb, 0, it.x, it.y);
-      dropPickup(w, PickupKind.HealthOrb, 0, it.x, it.y);
-      dropPickup(w, PickupKind.Shards, 6 + this.layer, it.x, it.y);
-      return;
-    }
-    w.vfx('chest_open', it.x, it.y);
-    w.emit({ t: 'sfx', id: 'sfx_chest_open', x: it.x, y: it.y });
-    // small caches: mostly gold and shards, every third one holds equipment
-    if (w.rng.loot.next() < 0.33) this.dropLoot('loot_chest', it.x, it.y, { items: 1, shards: 6 });
-    else this.dropLoot('loot_prop', it.x, it.y, { shards: 10 + this.layer });
-  }
-
-  private spawnExit(nodeId: number, x: number, y: number): void {
-    const w = this.w;
-    const target = w.run.expedition!.map.nodes[nodeId];
-    const last = target.layer === this.gen.layers.length - 1;
-    const it = spawnInteractable(w, last ? 'exit_portal' : 'exit_door', x, y, null, `exit:${nodeId}`) ?? spawnInteractable(w, 'exit_door', x, y, null, `exit:${nodeId}`);
-    if (!it) {
-      // no interactable defs loaded: doors still work by position
-      this.warn('interactable "exit_door" is not registered — doors are invisible');
-      const stub = w.spawnInteractable();
-      stub.def = { id: 'exit_door', kind: 'exit', name: 'Durchgang', prompt: '', visual: 'exit_door', radius: 1.2, range: 0.6 };
-      stub.x = x;
-      stub.y = y;
-      stub.tag = `exit:${nodeId}`;
-      stub.usable = false;
-      stub.prompt = ROOM_TYPE_NAMES[target.type];
-      stub.n0 = nodeId;
-      this.rt.exits.push(stub);
-      return;
-    }
-    it.usable = false;
-    it.highlight = true;
-    it.on = true;
-    it.prompt = target.hidden ? 'Verborgener Pfad' : ROOM_TYPE_NAMES[target.type];
-    it.n0 = nodeId;
-    this.rt.exits.push(it);
-  }
-
-  /** Open a gate (cells become floor). */
   openGate(tag: string): void {
-    const g = this.rt.gates.get(tag);
-    if (!g || g.open) return;
-    g.open = true;
-    const l = this.w.layout;
-    for (const c of g.cells) this.w.setTile(c % l.w, (c / l.w) | 0, Tile.Floor);
-    const it = this.rt.its.get(tag);
-    if (it) it.on = true;
-    this.w.vfx('gate_open', g.cells.length > 0 ? (g.cells[0] % l.w) + 0.5 : 0, g.cells.length > 0 ? ((g.cells[0] / l.w) | 0) + 0.5 : 0);
+    openGate(this, tag);
   }
-  /** Close a gate again; returns false (and stays open) while an actor stands in it. */
   closeGate(tag: string): boolean {
-    const g = this.rt.gates.get(tag);
-    if (!g || !g.open) return true;
-    const w = this.w;
-    const l = w.layout;
-    for (let i = 0; i < w.actors.length; i++) {
-      const a = w.actors[i];
-      if (!a.alive) continue;
-      for (const c of g.cells) {
-        const cx = (c % l.w) + 0.5;
-        const cy = ((c / l.w) | 0) + 0.5;
-        if (Math.abs(a.x - cx) < 0.5 + a.radius && Math.abs(a.y - cy) < 0.5 + a.radius) return false;
-      }
-    }
-    g.open = false;
-    for (const c of g.cells) w.setTile(c % l.w, (c / l.w) | 0, Tile.Wall);
-    const it = this.rt.its.get(tag);
-    if (it) it.on = false;
-    return true;
+    return closeGate(this, tag);
   }
-
-  private openSecret(i: number): void {
-    const w = this.w;
-    const s = this.rt.secrets[i];
-    if (!s || s.open) return;
-    s.open = true;
-    const l = w.layout;
-    for (const c of s.def.cells) w.setTile(c % l.w, (c / l.w) | 0, Tile.Floor);
-    const it = this.rt.its.get(s.tag);
-    if (it) it.active = false;
-    w.vfx('secret_reveal', s.def.x, s.def.y);
-    w.emit({ t: 'sfx', id: 'sfx_secret_found', x: s.def.x, y: s.def.y });
-    w.emit({ t: 'announce', text: 'Ein verborgener Pfad', style: 'objective' });
-    if (s.def.kind === 'alcove') {
-      const chest = this.rt.its.get('secret_chest');
-      if (chest) {
-        chest.hidden = false;
-        chest.usable = true;
-      }
-    } else {
-      const map = w.run.expedition!.map;
-      for (const id of this.rt.node.next) if (map.nodes[id].hidden) map.nodes[id].hidden = false;
-      w.touchRun();
-      if (this.stage === 'choice') this.openDoors();
-    }
-  }
-
   /** True on the tick a player starts an attack aimed at (x, y) within reach. */
   struckBy(p: PlayerState, x: number, y: number, radius: number): boolean {
-    const c = p.cast;
-    if (c.state === CAST_IDLE || !c.ab || c.slot === Slot.Dash || this.castSeen[p.index] !== CAST_IDLE) return false;
-    const a = p.actor;
-    const dx = x - a.x;
-    const dy = y - a.y;
-    const d = Math.sqrt(dx * dx + dy * dy);
-    if (d > Math.max(2.6, c.ab.range) + radius) return false;
-    if (d < 0.6) return true;
-    let diff = Math.atan2(dy, dx) - a.facing;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    return Math.abs(diff) < 1.2;
-  }
-
-  private stepSecrets(): void {
-    const w = this.w;
-    for (let i = 0; i < this.rt.secrets.length; i++) {
-      const s = this.rt.secrets[i];
-      if (s.open) continue;
-      const it = this.rt.its.get(s.tag);
-      for (let k = 0; k < 2; k++) {
-        const p = w.players[k];
-        if (!p || !p.up) continue;
-        const dx = p.actor.x - s.def.x;
-        const dy = p.actor.y - s.def.y;
-        const d2 = dx * dx + dy * dy;
-        // noticed from close by; in deep darkness the hidden path gives way as soon as someone follows it to its end
-        if (it && it.hidden && d2 < 16) it.hidden = false;
-        if ((w.layout.darkness >= 1 && d2 < 2.6 * 2.6) || this.struckBy(p, s.def.x, s.def.y, 1)) {
-          this.openSecret(i);
-          break;
-        }
-      }
-    }
+    return struckBy(p, this.castSeen[p.index], x, y, radius);
   }
 
   // ── tick ───────────────────────────────────────────────────────────────────
@@ -628,7 +463,7 @@ export class ExpeditionScene implements Scene, StoryHost {
     ex.time += dt;
     this.story.step(dt);
     if (this.story.active) return;
-    if (this.rt.secrets.length > 0) this.stepSecrets();
+    if (this.rt.secrets.length > 0) stepSecrets(this);
     if (this.logic.always) this.logic.always(this, dt);
     switch (this.stage) {
       case 'intro':
@@ -711,69 +546,17 @@ export class ExpeditionScene implements Scene, StoryHost {
     this.enterRoom(next);
   }
 
-  // ── finale / results ───────────────────────────────────────────────────────
-  private finishFinale(): void {
-    if (this.finaleCleared) return;
-    this.finaleCleared = true;
-    const exp = this.expedition;
-    const items: { k: 'cutscene' | 'dialog'; id: string }[] = [];
-    if (exp && !this.flags.has(exp.completeFlag)) {
-      if (exp.outroCutscene) items.push({ k: 'cutscene', id: exp.outroCutscene });
-    }
-    this.stage = 'done';
-    this.story.play(items, () => {
-      // decision dependent ending: the first variant whose flag is set (flags may have been set by the outro)
-      const variant = exp && exp.outroVariants ? exp.outroVariants.find((v) => this.flags.has(v.flag)) : undefined;
-      if (variant) this.story.play([{ k: 'cutscene', id: variant.cutscene }], () => this.finish(true));
-      else this.finish(true);
-    });
-  }
-
+  // ── finale / results (./finale.ts) ─────────────────────────────────────────
   finish(success: boolean): void {
-    const w = this.w;
-    const ex = w.run.expedition;
-    if (this.done || !ex) return;
-    this.done = true;
+    finishRun(this, success);
+  }
+  /** Freeze the room machine: nothing advances anymore except story and the results. */
+  halt(done: boolean): void {
     this.stage = 'done';
-    this.story.reset();
-    this.enc.stop();
-    this.closeDoors();
-    const exp = this.expedition;
-    if (success) {
-      if (exp) this.setFlag(exp.completeFlag);
-      const boss = w.counters.bossKilled;
-      if (boss && exp && exp.finale === 'boss') {
-        this.setFlag(`${boss}_dead`);
-        if (this.region) this.setFlag(`seal_${this.region.order}_restored`);
-      }
-    }
-    w.counters.xp = Math.round(w.counters.xp * ex.rewardMul * (success ? 1 : 0.5));
-    w.counters.soulShards = Math.round(convertibleShards(w) * (success ? 1 : 0.5));
-    const summary = buildSummary(w, this.setup, success, ex.time);
-    summary.loot = lootLog(w).slice();
-    summary.quests = this.newFlags.slice();
-    summary.newLore = this.newLore.slice();
-    w.rules.combat = false;
-    w.rules.loadoutChange = true;
-    w.run.ready[0] = w.run.ready[1] = false;
-    w.run.shop = null;
-    w.run.event = null;
-    w.run.challenge = null;
-    w.run.boonChoice[0] = w.run.boonChoice[1] = null;
-    for (const id of lootWarnings) this.warn(`loot table "${id}" is not registered — built-in default used`);
-    w.setSummary(summary);
-    w.setPhase(success ? 'results' : 'failed');
-    w.setObjective(success ? 'Expedition abgeschlossen' : 'Expedition gescheitert');
-    let downs = 0;
-    for (const p of summary.players) downs += p.downs;
-    w.emit({ t: 'grant', gid: w.nextGrantId(), player: -1, xp: summary.xp, soulShards: summary.soulShards, source: 'run_end' });
-    w.emit({
-      t: 'progress',
-      ev: { p: 'expedition', region: this.setup.regionId, expedition: this.setup.expeditionId, difficulty: this.diff ? this.diff.order : 0, modifiers: ex.modifiers.length, downs, minutes: ex.time / 60, success, ngPlus: this.setup.ngPlus },
-    });
-    w.emit({ t: 'announce', text: success ? 'Expedition abgeschlossen' : 'Gescheitert', style: success ? 'success' : 'warning' });
-    w.emit({ t: 'music', id: success ? 'music_victory' : 'music_defeat' });
-    w.emit({ t: 'runEnd', summary });
+    if (done) this.done = true;
+  }
+  get choosing(): boolean {
+    return this.stage === 'choice';
   }
 
   // ── hooks ──────────────────────────────────────────────────────────────────
@@ -804,7 +587,7 @@ export class ExpeditionScene implements Scene, StoryHost {
   onInteract(it: Interactable, player: number): void {
     if (this.done) return;
     if (it.tag.startsWith('secret_wall')) {
-      this.openSecret(Number(it.tag.slice(11)) || 0);
+      openSecret(this, Number(it.tag.slice(11)) || 0);
       return;
     }
     if (it.tag === 'secret_chest') {
@@ -814,7 +597,7 @@ export class ExpeditionScene implements Scene, StoryHost {
       return;
     }
     if (it.tag.startsWith('nook_')) {
-      this.useFind(it);
+      useFind(this, it);
       return;
     }
     if (this.logic.interact) this.logic.interact(this, it, player);

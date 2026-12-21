@@ -7,7 +7,7 @@ import { Tile } from '../api';
 import type { Actor } from '../core/entities';
 import type { World } from '../core/world';
 import { tileBlocksMove } from '../movement';
-import { cellsOf, evictActors, hazardStrike, setCells, strikeAll, telegraphShape } from './hazard_util';
+import { cellsOf, evictActors, hazardStrike, setCells, telegraphShape } from './hazard_util';
 import { actorsInHazard, registerHazardScript, type HazardRuntime } from './hazards';
 
 const inside: Actor[] = [];

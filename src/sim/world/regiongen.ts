@@ -266,11 +266,11 @@ function dressSoft(b: RoomBuilder, look: ThemeLook, calm: boolean, g: Ground): v
 function breakables(b: RoomBuilder, edge: Uint8Array, defs: readonly string[], groups: number): void {
   const { l, rng } = b;
   let placed = 0;
-  for (let t = 0; t < groups * 14 && placed < groups; t++) {
+  for (let t = 0; t < groups * 40 && placed < groups; t++) {
     const x = rng.range(2, l.w - 2);
     const y = rng.range(2, l.h - 2);
     const i = Math.floor(y) * l.w + Math.floor(x);
-    if (!b.mask[i] || edge[i] < 1 || edge[i] > 2 || l.tiles[i] === Tile.Bridge || hitsAny(b.keepOut, x, y, 0.8)) continue;
+    if (!b.mask[i] || edge[i] < 1 || edge[i] > 2 || l.tiles[i] === Tile.Bridge || hitsAny(b.keepOut, x, y, 0.5)) continue;
     const n = rng.int(2, 4);
     for (let k = 0; k < n; k++) {
       const px = x + (k === 0 ? 0 : rng.range(-1.1, 1.1));
@@ -301,7 +301,7 @@ function crumble(b: RoomBuilder, chance: number): void {
   for (const c of cells) l.tiles[c] = Tile.Pit;
   const open = reach(l, walkMask(l, undefined, true), l.spawns[0]);
   let ok = true;
-  for (const p of keyPoints(l, meta)) if (p.early && !open[cellOf(l, p)]) ok = false;
+  for (const p of keyPoints(l, meta)) if (p.early && !p.name.startsWith('enemy') && !open[cellOf(l, p)]) ok = false;
   for (const c of cells) l.tiles[c] = ok ? Tile.Cracked : Tile.Floor;
 }
 

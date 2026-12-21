@@ -4,7 +4,9 @@
  *   /ui-harness.html?hud=fight            scenarios: see HUD_SCENARIOS in mockGame.ts
  *
  * Parameters: hud=<scenario>, role=solo|host|client (default host), classId, partner, left=1 (left-handed),
- * fixed=1 (fixed joystick), aim=0 (manual aim off), hints=fresh (onboarding hints not seen yet), safe=1 (notch),
+ * fixed=1 (fixed joystick), aim=0 (manual aim off), hints=fresh (no coach mark seen yet) or hints=<id> (all but
+ * this one seen), names=1 (ability names not introduced yet), safe=1 (notch) or
+ * safe=<left>,<right>,<bottom> in px, scale=<HUD-Größe>, opacity=<0..1>,
  * stage=<beat>[,<beat>] (announce_boss, announce_region, warning, synergy, loot, resonance), away=1 (partner
  * off-screen), panel=<id> (pause, shop, settings …), editor=1 (control layout editor), layout=custom (a stored
  * custom layout), freeze=1 (stop the script after the first second – stable screenshots).
@@ -42,11 +44,13 @@ export async function bootHud(q: URLSearchParams, root: HTMLElement): Promise<vo
   registerMockClasses();
   const content = ensureHudContent();
 
-  if (q.get('safe') === '1') {
+  const safe = q.get('safe');
+  if (safe) {
+    const [l, r, b] = safe === '1' ? [59, 59, 21] : safe.split(',').map(Number);
     const s = document.documentElement.style;
-    s.setProperty('--rd-safe-l', '59px');
-    s.setProperty('--rd-safe-r', '59px');
-    s.setProperty('--rd-safe-b', '21px');
+    s.setProperty('--rd-safe-l', `${l || 0}px`);
+    s.setProperty('--rd-safe-r', `${r || 0}px`);
+    s.setProperty('--rd-safe-b', `${b || 0}px`);
   }
 
   const ctx = createMockContext({ delay: 0 });
@@ -56,7 +60,11 @@ export async function bootHud(q: URLSearchParams, root: HTMLElement): Promise<vo
     s.controls.leftHanded = q.get('left') === '1';
     s.controls.joystickMode = q.get('fixed') === '1' ? 'fixed' : 'floating';
     s.controls.manualAim = q.get('aim') !== '0';
-    s.gameplay.hints = q.get('hints') === 'fresh' ? [] : ['move', 'attack', 'dash', 'skills', 'soul', 'revive'];
+    if (q.has('scale')) s.controls.hudScale = Number(q.get('scale'));
+    if (q.has('opacity')) s.controls.buttonOpacity = Number(q.get('opacity'));
+    // names=1: abilities are introduced by name, otherwise everything counts as known
+    const known = ['move', 'attack', 'dash', 'skills', 'soul', 'revive', ...(q.get('names') === '1' ? [] : DB.abilities.all().map((a) => `ability:${a.id}`))];
+    s.gameplay.hints = q.get('hints') === 'fresh' ? [] : known.filter((id) => id !== q.get('hints'));
     if (q.get('layout') === 'custom') s.controls.layout = { attack: { x: 0.86, y: 0.72, scale: 1.2 }, ultimate: { x: 0.62, y: 0.82, scale: 1 }, stick: { x: 0.2, y: 0.62, scale: 1.1 } };
   });
 

@@ -1,9 +1,11 @@
 /**
  * Game screen / HUD screenshot + interaction run. Starts its own Vite dev server for the UI harness, drives the
- * scripted mock game (src/ui/harness/hud) through every HUD state at three phone viewports and fails when
+ * scripted mock game (src/ui/harness/hud) through every HUD state at four phone viewports and fails when
  *   - the page logs a console error / throws,
  *   - an interactive control (buttons, touch controls) offers a touch target smaller than 44 × 44 px,
  *   - text is smaller than 12 px,
+ *   - a HUD group leaves the safe area, overlaps another one or reaches into the free middle of the picture,
+ *   - a rotation / browser toolbar change leaves anything cut off or unscaled,
  *   - simultaneous joystick + button touches are not both recognised, a cancelled touch sticks, or an idle HUD
  *     keeps writing to the DOM.
  *
@@ -34,9 +36,10 @@ const PORT = Number(process.env.HUD_PORT ?? 5438);
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7);
 
 const VIEWPORTS = [
-  { name: '852x393', width: 852, height: 393, safe: true }, // iPhone 15 Pro landscape (primary)
-  { name: '667x375', width: 667, height: 375, safe: false }, // small phone
-  { name: '932x430', width: 932, height: 430, safe: true }, // large phone
+  { name: '667x331', width: 667, height: 331, safe: '' }, // small phone, Safari with browser chrome
+  { name: '734x343', width: 734, height: 343, safe: '' }, // iPhone 15 Pro, Safari with browser chrome
+  { name: '852x393', width: 852, height: 393, safe: '59,59,21' }, // iPhone 15 Pro, installed (primary)
+  { name: '932x430', width: 932, height: 430, safe: '62,62,21' }, // large phone, installed
 ].filter((v) => !only || v.name === only);
 
 /** `q` = harness query, `wait` = ms before the shot, `until` = selector that must be visible first, `run` = page hook. */
@@ -62,22 +65,78 @@ const SCENES = [
   { name: 'failed', q: 'hud=failed', wait: 1200 },
   { name: 'reconnect-host', q: 'hud=reconnect', wait: 1500 },
   { name: 'pause', q: 'hud=fight&panel=pause', wait: 1300 },
-  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=fresh', wait: 2200 },
+  { name: 'pause-options', q: 'hud=fight&panel=hud_options', wait: 1300 },
+  { name: 'hub', q: 'hud=hub&role=solo', wait: 1400 },
+  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=move', wait: 2200 },
+  { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', wait: 2000 },
+  { name: 'hint-soul', q: 'hud=fight&hints=soul', wait: 2000 },
+  { name: 'ability-name', q: 'hud=fight&role=solo&names=1', wait: 1500 },
   { name: 'layout-editor', q: 'hud=fight&editor=1', wait: 1400 },
   { name: 'left-handed', q: 'hud=fight&left=1&stage=loot', wait: 1400 },
   { name: 'fixed-joystick-custom-layout', q: 'hud=fight&fixed=1&layout=custom', wait: 1200 },
 ];
 
-/** Runs in the browser: every visible touch control must be at least `min` px in both directions. */
+const FIT_SCENES = new Set(['fight', 'fight-solo', 'boss', 'challenge', 'hub', 'left-handed']);
+
+/** Runs in the browser: every visible touch control answers on at least `min` px (its box plus the ::before slop). */
 function auditControls(min) {
   const out = [];
   for (const el of document.querySelectorAll('.rdi-btn, .rdi-edit__ctl')) {
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || style.display === 'none') continue;
     const r = el.getBoundingClientRect();
-    if (r.width + 0.5 < min || r.height + 0.5 < min) out.push({ control: el.dataset.control, w: r.width, h: r.height });
+    const slop = Math.max(0, -parseFloat(getComputedStyle(el, '::before').left) || 0);
+    if (r.width + 2 * slop + 0.5 < min || r.height + 2 * slop + 0.5 < min) out.push({ control: el.dataset.control, w: r.width, h: r.height, slop });
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push({ control: el.dataset.control, offscreen: [r.left, r.top, r.right, r.bottom].map(Math.round) });
   }
+  return out;
+}
+
+/**
+ * Runs in the browser: every visible HUD group sits inside the safe area, no two groups overlap, and (while
+ * fighting) none reaches into the middle 55 % × 55 % of the safe area.
+ */
+function auditFit([l, r, b, centre]) {
+  const groups = ['.rdh-frame--self', '.rdh-frame--partner', '.rdh-boss', '.rdh-info', '.rdh-buttons', '.rdh-conn', '.rdh-chips', '.rdh-soul', '.rdh-prompt', ...Array.from(document.querySelectorAll('.rdi-btn')).map((e) => `.rdi-btn[data-control="${e.dataset.control}"]`)];
+  const out = [];
+  const boxes = [];
+  const visible = (e) => {
+    for (let n = e; n && n !== document.body; n = n.parentElement) {
+      const s = getComputedStyle(n);
+      if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) < 0.05) return false;
+    }
+    return true;
+  };
+  for (const sel of groups) {
+    const el = document.querySelector(sel);
+    if (!el || !visible(el)) continue;
+    // union of what is actually drawn: leaves (text, icons, bars), not stretched containers
+    const leaves = sel.startsWith('.rdi') ? [el] : Array.from(el.querySelectorAll('svg, .rdh-bar, .rd-num, span, .rdh-crest, .rdh-soul__disc')).filter((e) => visible(e) && e.getBoundingClientRect().width > 0);
+    if (!leaves.length) continue;
+    const rs = leaves.map((e) => e.getBoundingClientRect());
+    const box = { sel, l: Math.min(...rs.map((q) => q.left)), t: Math.min(...rs.map((q) => q.top)), r: Math.max(...rs.map((q) => q.right)), b: Math.max(...rs.map((q) => q.bottom)) };
+    boxes.push(box);
+    const rect = [box.l, box.t, box.r, box.b].map(Math.round);
+    if (box.l < l - 0.5 || box.r > innerWidth - r + 0.5 || box.t < -0.5 || box.b > innerHeight - b + 0.5) out.push({ sel, outsideSafeArea: rect });
+    if (centre) {
+      const cx = l + (innerWidth - l - r) / 2;
+      const cy = (innerHeight - b) / 2;
+      const hw = (innerWidth - l - r) * 0.275;
+      const hh = (innerHeight - b) * 0.275;
+      // round buttons: corner distance, everything else: box
+      const mx = (box.l + box.r) / 2;
+      const my = (box.t + box.b) / 2;
+      const inside = sel.startsWith('.rdi') ? Math.hypot(Math.max(0, Math.abs(mx - cx) - hw), Math.max(0, Math.abs(my - cy) - hh)) < (box.r - box.l) / 2 - 0.5 : box.r > cx - hw && box.l < cx + hw && box.b > cy - hh && box.t < cy + hh;
+      if (inside && !sel.includes('interact')) out.push({ sel, reachesIntoCentre: rect });
+    }
+  }
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const p = boxes[i];
+      const q = boxes[j];
+      if (p.sel.startsWith('.rdi') && q.sel.startsWith('.rdi')) continue; // see auditOverlap (round)
+      if (p.l < q.r - 1 && q.l < p.r - 1 && p.t < q.b - 1 && q.t < p.b - 1) out.push({ overlap: [p.sel, q.sel], a: [p.l, p.t, p.r, p.b].map(Math.round), b: [q.l, q.t, q.r, q.b].map(Math.round) });
+    }
   return out;
 }
 
@@ -128,7 +187,7 @@ async function open(browser, base, vp, query) {
     if (m.type() === 'error') errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-  await page.goto(`${base}/ui-harness.html?${query}${vp.safe ? '&safe=1' : ''}`, { waitUntil: 'load' });
+  await page.goto(`${base}/ui-harness.html?${query}${vp.safe ? `&safe=${vp.safe}` : ''}`, { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.__hud && !!document.querySelector('.rdh'), null, { timeout: 20000 });
   return { context, page, errors };
 }
@@ -145,12 +204,57 @@ async function shots(browser, base, vp) {
       for (const t of await page.evaluate(auditControls, MIN_TARGET)) note(vp.name, scene.name, 'control', t);
       for (const t of await page.evaluate(auditLayout)) note(vp.name, scene.name, t.kind, t);
       if (scene.name === 'fight') for (const t of await page.evaluate(auditOverlap)) note(vp.name, scene.name, 'overlap', t);
+      if (FIT_SCENES.has(scene.name)) {
+        const [l = 0, r = 0, b = 0] = vp.safe.split(',').map(Number);
+        for (const t of await page.evaluate(auditFit, [l, r, b, scene.name !== 'hub'])) note(vp.name, scene.name, 'fit', t);
+      }
     } catch (err) {
       note(vp.name, scene.name, 'exception', String(err));
     }
     for (const e of errors) note(vp.name, scene.name, 'console', e);
     await context.close();
   }
+}
+
+/** Rotation, browser toolbar and notch side: after every change the HUD must fit again without a reload. */
+async function rotation(browser, base) {
+  const vp = { name: 'rotation', width: 852, height: 393, safe: '59,0,21' };
+  const { context, page, errors } = await open(browser, base, vp, 'hud=fight');
+  const check = async (label, w, h, safe) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(([l, r, b]) => {
+      const s = document.documentElement.style;
+      s.setProperty('--rd-safe-l', `${l}px`);
+      s.setProperty('--rd-safe-r', `${r}px`);
+      s.setProperty('--rd-safe-b', `${b}px`);
+      window.dispatchEvent(new Event('orientationchange'));
+    }, safe);
+    await page.waitForTimeout(900);
+    for (const t of await page.evaluate(auditFit, [...safe, true])) note('rotation', label, 'fit', t);
+    const m = await page.evaluate(() => {
+      const c = document.querySelector('.rdg-canvas__el').getBoundingClientRect();
+      return { scale: Number(document.querySelector('.rdg-game').style.getPropertyValue('--rd-hud')), canvas: [c.left, c.top, c.width, c.height], scroll: [scrollX, scrollY, document.documentElement.scrollHeight] };
+    });
+    const want = Math.max(0.72, Math.min(1.15, h / 393, w / 760));
+    if (Math.abs(m.scale - want) > 0.002) note('rotation', label, 'scale', `${m.scale}, expected ${want}`);
+    if (Math.abs(m.canvas[2] - w) > 1 || Math.abs(m.canvas[3] - h) > 1 || m.canvas[0] !== 0 || m.canvas[1] !== 0) note('rotation', label, 'canvas', m.canvas);
+    if (m.scroll[0] !== 0 || m.scroll[1] !== 0 || m.scroll[2] > h) note('rotation', label, 'scroll', m.scroll);
+  };
+  try {
+    await page.waitForTimeout(600);
+    await check('notch left', 852, 393, [59, 0, 21]);
+    await check('notch right', 852, 393, [0, 59, 21]);
+    await page.setViewportSize({ width: 393, height: 852 }); // portrait in between
+    await page.waitForTimeout(300);
+    await check('back to landscape', 852, 393, [59, 59, 21]);
+    await check('toolbar shown', 734, 343, [0, 0, 0]);
+    await check('toolbar hidden', 734, 376, [0, 0, 0]);
+    await check('smallest', 667, 331, [0, 0, 0]);
+  } catch (err) {
+    note('rotation', '-', 'exception', String(err));
+  }
+  for (const e of errors) note('rotation', '-', 'console', e);
+  await context.close();
 }
 
 /** Real multi-touch through the DevTools protocol: joystick + attack + dash at the same time, cancel, idle writes. */
@@ -296,6 +400,7 @@ async function interaction(browser, base, vp) {
 const server = await startServer();
 const browser = await chromium.launch();
 try {
+  await rotation(browser, server.url);
   for (const vp of VIEWPORTS) {
     await shots(browser, server.url, vp);
     await interaction(browser, server.url, vp);

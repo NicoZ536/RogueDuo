@@ -772,6 +772,8 @@ export interface GameSimOptions {
   players: PlayerLoadout[];
   campaign: CampaignView;
   loot: LootService;
+  /** Play the campaign's one-time hub scenes (prologue, start of Ewige Finsternis). Off in tests and tools. */
+  hubStory?: boolean;
 }
 
 export interface GameSim {

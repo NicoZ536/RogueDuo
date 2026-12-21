@@ -76,6 +76,10 @@
   text-align: center;
   --dur: 2.6s;
 }
+/* below the boss bar and its caption */
+.rdh.is-boss .rdh-announce {
+  top: 25%;
+}
 .rdh-announce.is-a {
   animation: rdh-announce-a var(--dur) var(--rd-ease) 1 both;
 }
@@ -322,7 +326,7 @@
   position: absolute;
   left: 18%;
   right: 18%;
-  top: 14%;
+  top: 12%;
   display: flex;
   flex-direction: column;
   align-items: center;

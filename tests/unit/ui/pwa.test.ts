@@ -50,6 +50,7 @@ describe('initPwa', () => {
   beforeEach(() => {
     sw.options = null;
     sw.update.mockClear();
+    sessionStorage.clear();
     requests.length = 0;
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: {} });
     Object.defineProperty(navigator, 'wakeLock', {
@@ -65,31 +66,60 @@ describe('initPwa', () => {
   });
   afterEach(() => setWakeLock(false));
 
-  it('announces updates with an action that activates the new version', async () => {
+  const notice = (): Promise<void> => new Promise((r) => setTimeout(r, 1000)); // longer than the loading notice
+
+  it('installs a new version by itself in the menu, after saving', async () => {
     const ui = fakeUi('main');
-    const pwa = initPwa(ui);
+    const order: string[] = [];
+    sw.update.mockImplementationOnce(async () => void order.push('reload'));
+    const pwa = initPwa(ui, { beforeReload: async () => void order.push('save') });
     await flush();
-    expect(sw.options).not.toBeNull();
     expect(pwa.updateAvailable).toBe(false);
     sw.options!.onNeedRefresh!();
     expect(pwa.updateAvailable).toBe(true);
-    expect(ui.toasts[0]!.text).toBe('Neue Version verfügbar – jetzt laden');
-    ui.toasts[0]!.opts!.action!.run();
-    await flush();
+    expect(ui.toasts[0]!.text).toBe('Neue Version wird geladen …');
+    await notice();
+    expect(order).toEqual(['save', 'reload']);
     expect(sw.update).toHaveBeenCalledWith(true);
-    sw.options!.onOfflineReady!();
-    expect(ui.toasts[1]!.text).toContain('Offline');
     pwa.dispose();
   });
 
-  it('does not interrupt a running game and catches up in the menu', async () => {
-    const ui = fakeUi('game');
+  it.each(['game', 'lobby_host', 'lobby_join', 'lobby_room', 'class_select', 'settings'])('never reloads on the %s screen and catches up in the menu', async (screen) => {
+    const ui = fakeUi(screen);
     const pwa = initPwa(ui);
     await flush();
     sw.options!.onNeedRefresh!();
+    await notice();
     expect(ui.toasts.length).toBe(0);
+    expect(sw.update).not.toHaveBeenCalled();
     ui.go('main');
-    expect(ui.toasts.length).toBe(1);
+    await notice();
+    expect(sw.update).toHaveBeenCalledTimes(1);
+    pwa.dispose();
+  });
+
+  it('waits when the player leaves the menu during the notice', async () => {
+    const ui = fakeUi('main');
+    const pwa = initPwa(ui);
+    await flush();
+    sw.options!.onNeedRefresh!();
+    ui.go('lobby_join');
+    await notice();
+    expect(sw.update).not.toHaveBeenCalled();
+    pwa.dispose();
+  });
+
+  it('asks instead of reloading in a loop, and keeps the old version when saving fails', async () => {
+    sessionStorage.setItem('rde-auto-update', String(Date.now()));
+    const ui = fakeUi('main');
+    const pwa = initPwa(ui, { beforeReload: async () => Promise.reject(new Error('full')) });
+    await flush();
+    sw.options!.onNeedRefresh!();
+    expect(ui.toasts[0]!.text).toBe('Neue Version verfügbar – jetzt laden');
+    ui.toasts[0]!.opts!.action!.run();
+    await flush();
+    expect(sw.update).not.toHaveBeenCalled();
+    expect(ui.toasts[1]!.style).toBe('bad');
     pwa.dispose();
   });
 

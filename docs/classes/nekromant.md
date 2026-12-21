@@ -441,7 +441,7 @@ Bewegung ≥ 60 %).
 
 1. Grundangriffs-Ressource: Regel T20 (einmal je Hieb) — erledigt. 2. Ernte in Schwarmräumen: unbegrenzt, beobachten.
 3. Diener-Schaden: siehe Messwerte. 4. Leichenexplosion: 8–17 % des Schadens, unauffällig. 5. Überfließende Seele: Zündung
-etwa alle 10–12 s, `overflowPct` unverändert. 6./7. Ultimates: 5–7 % des Schadens. 8. Gesenkt: `nec_bund_fluch` 8 → 6 %.
+etwa alle 10 s, `overflowPct` unverändert. 6./7. Ultimates: 4–11 % des Schadens. 8. Gesenkt: `nec_bund_fluch` 8 → 6 %.
 10. Knochenabbild: unverändert 4 s. 11. Seelenfessel: 2,9 Koeffizient in 2 s gegen 1,5 sofort. 9./12. offen.
 
 ### 5.6 Koop-Synergien und Hinweise an andere Bereiche
@@ -461,7 +461,14 @@ Waffe nach `docs/BALANCE.md` §3.2, angenommene Durchschnittsausstattung wie bei
 die ersten 20 Punkte des Builds. Puppe: 60 s, Boss-LP, ohne Rüstung. „×" = Vielfaches von Rohwert (§3.3) × M(L).
 Bot-Kämpfe solo gegen gleichstufige Gegner mit KI; der Bot weicht Angriffen nicht gezielt aus.
 
-@@MEASURE
+| Build | Stufe | SPS ein Ziel (×) | SPS drei Ziele | Gruppe (6 Gegner), je Gegner | Elite (Ziel 12–20 s) | Boss (Ziel 2,5–4 min) | niedrigster LP-Stand Gruppe / Elite / Boss | wartet auf Seelenkraft | Diener max. |
+|---|---|---|---|---|---|---|---|---|---|
+| Knochenfürst | 20 | 482 (1,45×) | 1146 | 1,1 s | 12,1 s | 2,1 min | 100 / 87 / 21 % (3 Tränke) | 3 % | 10 |
+| Knochenfürst | 60 | 2632 (1,83×) | 5196 | 1,4 s | 17,0 s | 2,5 min | 95 / 100 / 50 % | 2 % | 16 |
+| Seelenbrenner | 20 | 530 (1,59×) | 624 | 0,4 s | 9,2 s | 1,7 min | 88 / 88 / 87 % | 0 % | 7 |
+| Seelenbrenner | 60 | 3316 (2,30×) | 4271 | 0,6 s | 10,6 s | 1,6 min | 89 / 92 / 90 % | 0 % | 9 |
+| Seuchenprediger | 20 | 477 (1,43×) | 1488 | 0,9 s | 10,5 s | 1,6 min | 100 / 100 / 88 % | 9 % | 0 |
+| Seuchenprediger | 60 | 3494 (2,43×) | 12621 | 0,9 s | 9,8 s | 1,4 min | 100 / 100 / 95 % | 3 % | 0 |
 
 **Startfähigkeiten ohne Talente und Ausrüstung** (Vorgabe Arkanistin 54 / 258 / 687), SPS auf Stufe 1 / 20 / 60:
 Knochensense 66 / 322 / 1002 · Seelenstab 65 / 317 / 987 · Ritualbuch 60 / 295 / 930.

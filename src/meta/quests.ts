@@ -182,6 +182,17 @@ export function objectiveText(o: QuestObjective): string {
   }
 }
 
+/** The main boss of the last region ends a campaign cycle. */
+function isFinalBoss(boss: string): boolean {
+  let last = -1;
+  let id = '';
+  for (const r of DB.regions.all()) if (r.order > last) {
+    last = r.order;
+    id = r.boss;
+  }
+  return id === boss;
+}
+
 // ── Notices ──────────────────────────────────────────────────────────────────
 
 export interface QuestNotice {
@@ -302,6 +313,8 @@ function recordEvent(profile: Profile, ev: ProgressEvent, classId: ClassId | nul
       c.bossKills[ev.boss] = Math.max(c.bossKills[ev.boss] ?? 0, ev.difficulty);
       const def = DB.enemies.find(ev.boss);
       if (def && isBossDef(def) && def.trophy) addToList(c.trophies, def.trophy);
+      // every victory over the final boss inside Ewige Finsternis opens the next cycle
+      if (ev.ngPlus && isFinalBoss(ev.boss)) c.ngPlusLevel = Math.max(1, c.ngPlusLevel) + 1;
       break;
     }
     case 'expedition':

@@ -191,6 +191,8 @@ export function hasFlag(c: CampaignState, flag: string): boolean {
 
 /** Adds a flag; returns true when it was new. */
 export function setFlag(c: CampaignState, flag: string): boolean {
+  // unlocking Ewige Finsternis starts its first cycle
+  if (flag === FLAG_NGPLUS && c.ngPlusLevel < 1) c.ngPlusLevel = 1;
   if (!flag || c.flags.includes(flag)) return false;
   c.flags.push(flag);
   return true;

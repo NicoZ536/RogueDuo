@@ -1,6 +1,6 @@
 /** HUD package entry (see docs/UI_GUIDE.md §13). */
+import './frames.css'; // before hud.css: boss / challenge bars refine the generic bar
 import './hud.css';
-import './frames.css';
 import './feedback.css';
 import './world.css';
 import './actions.css';

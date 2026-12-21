@@ -384,7 +384,7 @@ export async function boot(): Promise<void> {
     void profile.flush();
   });
 
-  initPwa(app.ui);
+  initPwa(app.ui, { beforeReload: () => profile.flush() });
   app.director.setScene('main_menu');
   app.loop.start();
   app.ui.show('title');

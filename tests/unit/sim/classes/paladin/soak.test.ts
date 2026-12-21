@@ -50,11 +50,11 @@ function play(sim: GameSimImpl, rng: Rng, seconds: number, where: string, seen?:
         if (rng.next() < 0.1) p.ultCharge = 100;
         if (rng.next() < 0.5) p.slots[slot].charges = p.slots[slot].maxCharges;
         const manual = rng.next() < 0.5;
-        if (requestCast(w, p, slot, manual, rng.range(-9, 9), rng.range(-9, 9), true) && seen && k === 0) seen.add(p.slots[slot].ab!.id);
+        requestCast(w, p, slot, manual, rng.range(-9, 9), rng.range(-9, 9), true);
       }
     }
     sim.step();
-    if (i % 60 === 0) drain(sim);
+    if (i % 60 === 59) for (const e of drain(sim)) if (e.t === 'cast') seen?.add(e.ability);
   }
 }
 /** Everything short-lived is gone once the fight is over. */
@@ -90,7 +90,7 @@ describe('soak', () => {
       play(sim, rng, 7, skills.join(), seen);
     }
     settle(sim, 'abilities');
-    for (const id of [...SKILLS, ...ULTS, 'pa_dash']) expect(seen, id).toContain(id);
+    for (const id of PALADIN_ABILITIES.map((a) => a.id)) expect(seen, id).toContain(id);
   });
 
   it('every talent at maximum rank in turn, with the ability it changes', () => {

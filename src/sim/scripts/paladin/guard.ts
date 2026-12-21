@@ -85,7 +85,7 @@ registerClassGuard({
   },
 
   negate(w, p, victim, src, base, hf, abilityId) {
-    if (victim === p.actor && parry(w, p, src, base, abilityId)) return true;
+    if (victim === p.actor && parry(w, p, src, base, hf, abilityId)) return true;
     return mirrorShot(w, p, victim, src, hf);
   },
 

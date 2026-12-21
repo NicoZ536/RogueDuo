@@ -99,7 +99,8 @@ export class TopInfo {
       else this.cBadgeShow.set(false);
     }
     // in the hub the objective repeats the place name: one line is enough
-    const objective = run.objective.toLowerCase() === this.title.toLowerCase() ? '' : run.objective;
+    // … and a running challenge says what to do itself
+    const objective = run.challenge !== null || run.objective.toLowerCase() === this.title.toLowerCase() ? '' : run.objective;
     if (objective !== this.objective) {
       this.objective = objective;
       if (objective !== '') this.objectiveT = INFO_SECONDS;

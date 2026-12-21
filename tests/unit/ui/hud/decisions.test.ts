@@ -286,7 +286,11 @@ describe('every cutscene of the story with choices', () => {
         if (open < 2) return;
         expect(VOTE_TIMEOUT - cl.voteAge, `${cl.box.ctl.id} shown too late`).toBeGreaterThanOrEqual(15);
         decided.push(cl.box.ctl.id);
-        cl.rows()[0]!.click();
+        // the last open answer (leaves the echo menu of the finale instead of circling in it)
+        cl.rows()
+          .filter((r) => !r.disabled)
+          .pop()!
+          .click();
       },
     );
     // everything with an open answer was presented

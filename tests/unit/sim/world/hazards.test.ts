@@ -26,6 +26,9 @@ hz('t_pull', 'gravity_well', { force: 4 });
 hz('t_push', 'gravity_well', { force: -4 });
 hz('t_shock', 'electrified_water', { period: 2, warn: 0.5, active: 1, tick: 0.25, dmgPctMaxHp: 0.03, wetBonus: 1, statusDuration: 2 }, { dtype: 'lightning', status: 'shock' });
 hz('t_strike', 'random_strike', { interval: 0.5, count: 2, radius: 1.5, warn: 0.5, dmgPctMaxHp: 0.05, nearPlayers: 1, nearRadius: 0.5 }, { dtype: 'fire' });
+hz('t_pulse', 'periodic_zone', { period: 2, warn: 0.5, active: 0.2, dmgPctMaxHp: 0.1, freezeDuration: 1 }, { dtype: 'frost', status: 'freeze' });
+hz('t_sink', 'quicksand', { pullToCentre: 0.2, slow: 0.6, sinkTime: 2, rootMax: 1.5, dmgPctMaxHp: 0.12 }, { status: 'root' });
+hz('t_crack', 'random_strike', { shape: 1, length: 14, width: 1.4, interval: 1, intervalPerEnemy: -0.5, minInterval: 0.5, warn: 0.5, dmgPctMaxHp: 0.1, aimAtPlayerChance: 1, nearRadius: 0.1 }, { dtype: 'soul' });
 hz('t_ice', 'slippery', { paint: 1 });
 
 function room(build: (l: RoomLayout) => void, players = 1): { sim: GameSimImpl; l: RoomLayout } {
@@ -251,5 +254,45 @@ describe('hazard script library', () => {
     for (const t of tele) expect(Math.hypot(t.x - a.x, t.y - a.y)).toBeLessThan(1);
     expect(a.hp).toBeLessThan(hp);
     expect(ev.some((e) => e.t === 'damage' && e.dtype === 'fire')).toBe(true);
+  });
+
+  it('a periodic zone with a period pulses with a warning instead of hurting all the time', () => {
+    const { sim } = room((l) => grid.addHazard(l, 't_pulse', 'circle', 10, 9, 2));
+    const a = place(sim, 0, 10, 9);
+    stepSec(sim, 1);
+    expect(drain(sim).some((e) => e.t === 'damage')).toBe(false);
+    stepSec(sim, 1);
+    const ev = drain(sim);
+    expect(states(ev)).toMatch(/^warn,on/);
+    expect(ev.filter((e) => e.t === 'telegraph').length).toBe(1);
+    expect(ev.filter((e) => e.t === 'damage').length).toBe(1);
+    expect(hasStatus(a, 'freeze')).toBe(true);
+  });
+
+  it('quicksand with sinkTime swallows whoever stays, leaving starts over', () => {
+    const { sim } = room((l) => grid.addHazard(l, 't_sink', 'circle', 10, 9, 3));
+    const a = place(sim, 0, 10, 9);
+    stepSec(sim, 1.4);
+    expect(hasStatus(a, 'slow')).toBe(true);
+    place(sim, 0, 20, 9); // out of the sand
+    stepSec(sim, 0.7);
+    place(sim, 0, 10, 9);
+    stepSec(sim, 1.4);
+    expect(drain(sim).some((e) => e.t === 'damage')).toBe(false);
+    stepSec(sim, 1);
+    expect(drain(sim).filter((e) => e.t === 'damage').length).toBe(1);
+    expect(hasStatus(a, 'root')).toBe(true);
+  });
+
+  it('cracks strike along an announced line', () => {
+    const { sim } = room((l) => grid.addHazard(l, 't_crack', 'circle', 15, 9, 0));
+    place(sim, 0, 15, 9);
+    sim.world.setPhase('combat');
+    stepSec(sim, 1.8);
+    const ev = drain(sim);
+    const tele = ev.find((e): e is Extract<SimEvent, { t: 'telegraph' }> => e.t === 'telegraph')!;
+    expect(tele.shape).toEqual({ k: 'rect', len: 14, width: 1.4 });
+    expect(Math.hypot(tele.x + Math.cos(tele.dir) * 7 - 15, tele.y + Math.sin(tele.dir) * 7 - 9)).toBeLessThan(0.3);
+    expect(ev.some((e) => e.t === 'damage' && e.dtype === 'soul')).toBe(true);
   });
 });

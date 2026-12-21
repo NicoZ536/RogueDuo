@@ -89,6 +89,9 @@ describe('fighting rooms', () => {
       let finds = 0;
       const errs: string[] = [];
       for (const theme of region.themes) {
+        // dressing per walkable m² at the edges and in the middle, over all rooms of the theme
+        const count = [0, 0];
+        const cells = [0, 0];
         for (let s = 1; s <= SEEDS; s++) {
           const type: RoomType = s % 3 === 0 ? 'elite' : 'combat';
           const l = room(region, theme, type, s);
@@ -102,16 +105,12 @@ describe('fighting rooms', () => {
           if (l.props.length > 360) errs.push(`${where}: ${l.props.length} props`);
           const breakable = l.props.filter((p) => DB.props.get(p.def).destructible).length;
           if (breakable < 5) errs.push(`${where}: only ${breakable} breakables`);
-          // edges carry more dressing than the middle (per walkable m²)
           const edge = edgeField(l);
-          const count = [0, 0];
-          const cells = [0, 0];
           for (let i = 0; i < edge.length; i++) if (edge[i] > 0) cells[edge[i] <= 2 ? 0 : 1]++;
           for (const p of l.props) {
             const e = edge[Math.floor(p.y) * l.w + Math.floor(p.x)];
             if (e > 0) count[e <= 2 ? 0 : 1]++;
           }
-          if (count[0] / cells[0] < 1.25 * (count[1] / Math.max(1, cells[1]))) errs.push(`${where}: edges are as empty as the middle`);
           // a way around: block the middle of the shortest path to a door, the door stays reachable
           const mask = walkMask(l, undefined, true);
           const from = cellOf(l, l.spawns[0]);
@@ -126,6 +125,8 @@ describe('fighting rooms', () => {
           }
           if (meta.interactables.some((i) => i.tag.startsWith('nook_'))) finds++;
         }
+        const ratio = count[0] / cells[0] / (count[1] / cells[1]);
+        if (ratio < 1.5) errs.push(`${theme}: edges only ${ratio.toFixed(2)}× as dense as the middle`);
       }
       expect(errs.slice(0, 12)).toEqual([]);
       expect(flanked / rooms).toBeGreaterThan(0.8);

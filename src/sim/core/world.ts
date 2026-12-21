@@ -134,6 +134,8 @@ export class World {
   scene!: Scene;
   loot: LootService;
   campaign: CampaignView;
+  /** See GameSimOptions.hubStory. */
+  hubStory = false;
 
   readonly actors: Actor[] = [];
   readonly projectiles: Projectile[] = [];

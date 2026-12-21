@@ -26,7 +26,8 @@ export const FW_PROPS: PropDef[] = [
   prop('fw_roots', 0),
   prop('fw_log', 0.7),
   prop('fw_lantern', 0.25),
-  prop('fw_bramble', 0.6),
+  // Thorn thicket: blocks the way until somebody hacks it down.
+  prop('fw_bramble', 0.6, { destructible: { hp: 14, onDestroy: [{ op: 'vfx', fx: 'burst_nature', at: 'self', scale: 0.8 }] } }),
   prop('fw_sporepod', 0.45, {
     // Bursts when struck: a poison blast that hurts everyone nearby (players and enemies alike).
     destructible: {

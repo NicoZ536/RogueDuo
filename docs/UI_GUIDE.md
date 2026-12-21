@@ -88,8 +88,7 @@ registerScreen('benchmark', (ctx, params) => new BenchmarkScreen(ctx, params));
 - `mount()` baut das DOM in `this.el` (`<section class="rd-screen">`, Safe-Area-Ränder inklusive).
 - Parameter: `this.param('tab', 'controls')`. Navigation immer über `this.ctx.navigate(...)`.
 - `onBack()` überschreiben, wenn „Zurück" etwas anderes tun soll (true = behandelt).
-- Der **HUD-Agent** registriert den Spielbildschirm mit `ui.onGameScreen((ctx, p) => new HudScreen(ctx, p))`
-  und setzt dort `clear = true`. Bis dahin gibt es einen Fallback mit Einstellungen und „Sitzung verlassen".
+- Den Spielbildschirm registriert `installGameUi(ui)` (`src/ui/game`, siehe §14) mit `clear = true`.
 
 ## 5. Panel registrieren (Inventar, Skilltree, Hub-Gebäude …)
 
@@ -168,6 +167,7 @@ Freiere Dialoge: `ui.modal({ title, body, actions })`.
 
 **Toasts:** `ctx.toast('Gespeichert.', 'good')`; Stile `info` · `good` · `bad` · `loot`. Mit Aktion oder als
 ersetzbarer Status: `ui.toast(text, 'info', { key: 'sync', sticky: true, action: { label, run } })`. Höchstens drei sichtbar.
+Ist der Anlass vorbei, nimmt `ui.dismissToast('sync')` die Meldung zurück.
 
 **Listen:** `scrollArea` + `listRow`; lange Listen (Inventar) seitenweise oder virtualisiert rendern und bei
 `profile.change` nur die betroffenen Zeilen ersetzen. Auswahlzustand über `.is-active`.
@@ -247,3 +247,68 @@ node tests/e2e/ui/screens.mjs         # Screenshots aller Screens in 3 Viewports
 
 Das E2E-Skript schlägt fehl bei Konsolenfehlern, Touch-Zielen < 44 px, Text < 12 px oder Buttons außerhalb
 des Viewports. Screenshots: `tests/e2e/artifacts/ui/<viewport>/`.
+
+## 12. Eingabe (`src/input`)
+
+```ts
+const input = createInput({ root: stage, ctx });
+input.onCommand((cmd) => client.command(cmd));      // Fähigkeiten, Ausweichen, Trank, Seelenakt, Interagieren
+input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegung, gehaltene Tasten, Zielrichtung
+```
+
+- **Eine Größe für alles:** `hudScale(w, h, controls)` (`scale.ts`) = sichtbare Höhe / 393 px (schmale Geräte: Breite / 760),
+  begrenzt auf 0,72–1,15, mal „HUD-Größe" (`settings.controls.hudScale`, 0,8–1,25). `buttonScale` und `joystickSize`
+  wirken zusätzlich auf ihre Gruppe.
+- **Layout** (`layout.ts`): Vorgabe in px bei Skala 1, gemessen von der unteren Ecke der Safe Area; eigene Positionen liegen
+  normalisiert und immer rechtshändig in `settings.controls.layout`. Kleinste Zeichnung 34 px, Trefferfläche immer ≥ 44 px
+  (unsichtbarer Rand in `input.css`).
+- **Joystick:** schwebend = unsichtbar, bis der Daumen aufsetzt; fest = kaum sichtbar im Ruhezustand.
+- **Angriff:** Halten greift immer weiter an. Ohne „Dauerangriff" bleibt ein kurzer Tipp (< 240 ms) genau ein Schlag.
+- **Fähigkeit ziehen** = manuell zielen, loslassen = auslösen; Abbruch durch das System löst nie aus.
+- Tasten ruhen bei `buttonOpacity × 0,8` und sind beim Berühren, kurz nach Ablauf der Abklingzeit (`is-fresh`) und wenn sie
+  gebraucht werden wollen (`is-lit`: Ultimate voll, Seelenakt möglich) voll sichtbar.
+- Tastatur und Gamepad: Belegung in `keyboard.ts` / `gamepad.ts`. Layout-Editor: `openLayoutEditor(ctx)`.
+
+## 13. HUD (`src/ui/hud`)
+
+`Hud.update(dt, client, frame)` läuft pro Frame, liest nie Layout und schreibt nur geänderte Knoten (Zellen in `patch.ts`;
+`domStats.writes` zählt mit, ein Test verlangt 0 Schreibzugriffe im Stillstand). Alles aus `RunState` läuft nur bei neuer `rev`.
+
+- **Maße:** nur `calc(<px bei 393> * var(--u))`; `--u` trägt die globale Skala (`--rd-hud`, gesetzt von `GameScreen`).
+  Schrift mit `max(12px, …)`. Feste px sind Haarlinien und Trefferflächen vorbehalten.
+- **Ränder:** `--rdh-l/r/t/b` = kleiner Eigenrand oder Safe Area, je nachdem, was größer ist.
+- **Optik:** Haarlinien statt Rahmen, keine Kästen hinter Text (nur Schatten), Symbole ohne Sockel. Was gelesen ist, blendet
+  aus (`is-faded`: Raumtitel und Ziel nach 5 s, Bossuntertitel nach 6 s, „Seelenakt bereit" nach 4 s).
+- **Freie Mitte:** 55 % × 55 % der Safe Area bleiben im Kampf leer; das prüfen `mapping.test.ts` und das E2E-Skript.
+- Dateien: `hud.css` (Aufteilung, oben Mitte/rechts, Beute, Seelenenergie), `frames.css`, `feedback.css`, `world.css`, `actions.css`.
+
+## 14. Spielbildschirm und Overlays (`src/ui/game`)
+
+```ts
+const gameUi = installGameUi(ui);             // registriert Spielbildschirm, 'pause', 'shop', 'hud_options'
+gameUi.update(dt, client, frame);             // pro Frame nach client.update()
+gameUi.handleEvent(e);                        // jedes SimEvent
+```
+
+- **Bildschirm-Anpassung** (`GameScreen.measure`): Die Bühne folgt dem *sichtbaren* Teil der Seite (`visualViewport`), misst
+  nach Drehung und Leisten-Animation mehrfach nach und veröffentlicht `--rd-hud`. Maße kommen aus `clientWidth/Height`, nie
+  aus `getBoundingClientRect()` (der Bildschirm kann noch in der Übergangs-Animation stecken).
+- **Tipps** (`hints.ts`): höchstens eine Marke, eine Zeile, direkt am Bedienelement, 4 s oder bis zur Handlung, nie unter
+  Druck, nimmt keine Berührung an. Gesehenes steht in `settings.gameplay.hints` (Fähigkeitsnamen als `ability:<id>`),
+  `hintsOff` schaltet alles ab. Neue Marke: Eintrag in `HINTS`, Bedingung in `wants()`, Erledigung in `command()` / `update()`.
+- **Dialoge in Zwischensequenzen** (`cutscene.ts`): Zeilen eines `dialog`-Schritts zeigt der Dialogkasten. Vor einer Entscheidung
+  meldet der Client `cutsceneDone`, denn erst dann öffnet der Host die Abstimmung; danach laufen die restlichen Schritte weiter.
+  Wartet der Host schon mit der nächsten Entscheidung, laufen die Schritte dazwischen gerafft und zeitlich begrenzt. Überspringen
+  verwirft Schritte, nie Entscheidungen. Eine einzige offene Antwort (`requiresFlag`-Verzweigung) wird erzählt und bestätigt
+  sich selbst.
+- Boss-Phasen schicken nur das Ereignis `cutscene` ohne `RunState.cutscene`: Diese Szene läuft neben dem Kampf (Worte, Effekte,
+  Ton), ohne Kamera und ohne Eingabesperre.
+
+Harness und Prüfung:
+
+```bash
+npx vite --config src/ui/harness/hud/vite.hud.config.ts --port 5437 --strictPort
+# http://localhost:5437/ui-harness.html?hud=fight&safe=59,59,21&scale=1.1   (Parameter: src/ui/harness/hud/boot.ts)
+node tests/e2e/ui/hud/hud.mjs [--only=734x343]    # alle Zustände in 4 Größen, Passform, Drehung, Multi-Touch
+npx vitest run tests/unit/input tests/unit/ui/hud
+```

@@ -184,7 +184,8 @@ describe('Lichtlanze', () => {
     expect(lost(e) - before).toBeLessThan(3 * 45 + 1);
   });
   it('fires Göttliche Nova in a partner heal circle — projectile and beam, never in the own circle', () => {
-    for (const talents of [{}, { pam_lanze_strahl: 1 }, { pam_lanze_sonnenspeer: 1 }]) {
+    const forms: Record<string, number>[] = [{}, { pam_lanze_strahl: 1 }, { pam_lanze_sonnenspeer: 1 }];
+    for (const talents of forms) {
       const l = lab({ talents, partner: { classId: 'paladin', skills: ['pa_weihe', 'pa_lichtlanze', 'pa_heiliger_schild'], talents: { pal_weihe: 1 } } });
       place(l.sim, 1, 12, 9);
       cast(l, S1, 0.5, undefined, 1);

@@ -92,11 +92,15 @@ Host                                   Broker (1–3, parallel)                 
   wartet). Mit gleicher Client-id räumt der Broker die alte Verbindung schon beim Wiederverbinden ab; wird die
   Präsenz trotzdem geleert (später Will, Broker-Neustart, fremder Störer), veröffentlicht der Host sie nach
   250 ms erneut.
+- **Taube Broker:** Lehnt ein Broker das Abonnement ab oder antwortet er 5 s lang nicht darauf, gilt er als nicht
+  nutzbar; die Verbindung wird mit wachsendem Abstand neu aufgebaut, die übrigen Broker laufen weiter.
 - **Verschlüsselung:** Jede Signalnachricht ist AES-256-GCM-verschlüsselt (WebCrypto), Aufbau
   `[Schlüssel-id][IV 12 Byte][Chiffrat + Tag]`:
   - Schlüssel 1 (QR/Link): `HKDF-SHA256(Geheimnis, salt = 'rde1:' + Code)` — das 128-Bit-Geheimnis steht nur im QR-Code/Link.
   - Schlüssel 2 (getippter Code): `PBKDF2-SHA256(Code, 100 000 Runden)` — der Host muss den Beitritt bestätigen
     (`LobbyState.pendingJoin` → `confirmJoin`).
+  - Wer sich einmal mit Schlüssel 1 ausgewiesen hat, wird mit Schlüssel 2 nicht mehr akzeptiert: Ein erratener Code
+    genügt nicht, um im Namen des Partners zu sprechen.
 
 ### 2.2 Offline-QR (`manual`)
 
@@ -124,7 +128,8 @@ Gemessene Größen (`tests/unit/net/measure.test.ts`, QR-Fehlerkorrektur M bis 1
 | Offline-Code, 6 Kandidaten (Maximum) | 227 | 53×53 (Version 9) |
 
 Nach einem Verbindungsabbruch können dieselben Sitzungen den Austausch wiederholen (`createOffer()` erneut);
-die Sitzung wird dann fortgesetzt, nicht neu begonnen.
+die Sitzung wird dann fortgesetzt, nicht neu begonnen. Der Austausch muss innerhalb von `reconnectWindowMs` begonnen
+werden; solange er läuft, bleibt das Fenster bis zu 3 min offen (`manualAnswerWaitMs`).
 
 ### 2.3 Lokal
 
@@ -145,6 +150,11 @@ und den Tests.
   Vor dem Verbindungsaufbau gesetzte Werte werden nach dem Handshake automatisch ausgetauscht.
 - **Diagnose:** `LobbyState.log` enthält deutschsprachige Fortschrittszeilen (Broker, ICE-Kandidaten,
   Verbindungsweg, Reconnect-Schritte, Verbindungstest).
+- **Abgebrochene WebRTC-Schritte:** Wird eine `RTCPeerConnection` geschlossen, während `createOffer`,
+  `setLocalDescription` usw. noch laufen, bleiben deren Promises laut Spezifikation für immer offen (in Chromium
+  nachgeprüft). `PeerLink` beendet sie beim Schließen selbst mit `LinkClosedError`; Host und Client binden laufende
+  Angebote zusätzlich an die jeweilige Verbindung. Ein Gast, der mitten im Aufbau abbricht, blockiert die Lobby
+  daher nicht.
 - **Nichts wartet ewig:** Jeder Schritt hat eine Frist — Broker erreichen 9 s, Präsenz 1,5 s, Angebot des Hosts
   20 s (Code-Beitritt: Bestätigung 90 s), ICE 20 s, `hello`/`welcome` 8 s, Offline-Antwort einscannen 3 min,
   Reconnect-Fenster 60 s. Eine unbestätigte Code-Anfrage verfällt beim Host, sobald das anfragende Gerät sich
@@ -179,8 +189,10 @@ Fehlerzuordnung (`LobbyError`):
 - **Reconnect-Leiter:**
   1. Kommt auf der alten Verbindung wieder Verkehr an, ist die Sitzung sofort zurück (kurzer Funkschatten).
   2. Host: ICE-Neustart auf der bestehenden Verbindung (neues Angebot über die Signalisierung).
-  3. Nach 5 s, danach alle 12 s — oder sofort, wenn der Client mit seinem `resume`-Token anfragt —: neue
-     `RTCPeerConnection`, `hello {resume}` → `welcome` → `connected {resumed:true}`.
+  3. Nach 5 s, danach alle 12 s — oder sofort, wenn der Client meldet, dass seine Verbindung weg ist —: neue
+     `RTCPeerConnection`, `hello {resume}` → `welcome` → `connected {resumed:true}`. Der Client wiederholt seine
+     Anfrage alle 4 s; eine neue Verbindung, die gerade noch verhandelt wird, wird dadurch **nicht** ersetzt
+     (ICE über TURN oder Mobilfunk braucht unter Umständen länger).
   4. Nach `reconnectWindowMs` (60 s): `disconnected {final:true}`. Der Host öffnet die Lobby wieder
      (derselbe Code, Gültigkeit verlängert), der Client schließt mit `timeout`.
 - **Zuverlässige Nachrichten überleben Reconnects:** Jede Nachricht trägt eine Sequenznummer je Sender; unbestätigte
@@ -196,8 +208,17 @@ Fehlerzuordnung (`LobbyError`):
   dieses Ereignis an der Lücke zwischen zwei Heartbeat-Ticks (Wanduhr). Danach gilt: Die Funkstille der
   Pausenzeit wird nicht gewertet; die Verbindung bekommt 2 s (`probeMs`), um sich mit irgendeinem Paket als
   lebendig zu erweisen, erst dann beginnt der Reconnect; das Reconnect-Fenster läuft auf dem eingefrorenen Gerät
-  nicht ab; die Broker-Sockets werden sofort mit einem Ping geprüft und ersetzt. Das *aktive* Gerät zählt sein
+  nicht ab; die Broker-Sockets werden sofort mit einem Ping geprüft (2,5 s) und ersetzt. Laufzeiten, die eine
+  eigene Pause enthalten (auch lange Ladevorgänge), fließen nicht in die Anzeige ein. Das *aktive* Gerät zählt sein
   Fenster dagegen weiter: bleibt der Partner länger als `reconnectWindowMs` weg, endet die Sitzung.
+- **Partner im Hintergrund:** Hat sich der Partner abgemeldet (`pause`), reißt der Host nichts ab, solange ICE die
+  alte Verbindung nicht aufgegeben hat: Eine eingefrorene Seite kann kein Angebot beantworten, ihr erstes Paket nach
+  der Rückkehr stellt die Sitzung aber sofort wieder her. Meldet sich der Client mit einer toten Verbindung zurück,
+  wird wie oben neu aufgebaut.
+- **Seite ohne Abschied beendet** (iOS räumt sie ab, App weggewischt): Kommt derselbe Mensch mit dem Link zurück, bevor
+  der Host den Ausfall bemerkt hat, wird er nicht mit `lobby_full` abgewiesen. Ist der alte Partner seit mehr als
+  zwei Heartbeats still, prüft der Host erst dessen Verbindung und beantwortet den nächsten Beitrittsversuch
+  (alle 3 s).
 - **Seitenneuladen** auf dem Client beendet dessen Sitzung; tritt er mit demselben Ticket wieder bei, ersetzt er den
   Platz, auf den der Host noch wartet (`disconnected {final:true, reason:'replaced'}`, dann neue Sitzung).
 
@@ -220,6 +241,8 @@ Projektile, Zonen, Pickups, Interaktionsobjekte und NPCs übertragen nie LP/Schi
   geführt. Spätestens alle 20 Snapshots (versetzt nach id) kommt wieder der volle Zustand, sodass ein Empfänger,
   der alle drei Kopien verpasst hat, sich binnen ~1 s erholt. `maxHp` kommt beim ersten Auftreten, bei Änderung
   (dreimal) und bei jeder Auffrischung.
+- In den ersten 12 Snapshots (0,6 s) nach `reset()` oder Raumwechsel schläft nichts: Der Client verwirft Datagramme,
+  bis das (zuverlässig übertragene) Layout da ist, und sähe sonst Requisiten erst nach der nächsten Auffrischung.
 - Nach einem Reconnect `encoder.reset()` bzw. `resetSnapshotCodec()` aufrufen — dann ist sofort alles wieder voll.
 
 Gemessen — Testszene mit **60 Entitäten** (2 Spieler, 20 Gegner in Bewegung mit Angriffen, 15 Projektile mit
@@ -228,12 +251,12 @@ Simulation):
 
 | Größe | Wert | Quelle |
 |---|---|---|
-| Snapshot | Ø 577 Byte, max. 749 Byte, 1,00 Datagramme | Unit-Test und Chromium-e2e (identisch) |
-| Snapshots bei 20 Hz | **11,5 kB/s** Nutzdaten | beide |
+| Snapshot | Ø 578 Byte, max. 749 Byte, 1,00 Datagramme | Unit-Test und Chromium-e2e (identisch) |
+| Snapshots bei 20 Hz | **11,6 kB/s** Nutzdaten | beide |
 | Eingaben bei 30 Hz | 24 Byte je Paket = **0,72 kB/s** Nutzdaten | beide |
 | Auf der Leitung (inkl. DTLS/SCTP/UDP/IP und Heartbeats) | Host → Client 13,8 kB/s, Client → Host 3,1 kB/s (zusammen ≈ 135 kbit/s) | Chromium-e2e, `getStats()` über 8 s |
-| Kodieren | 0,04 ms je Snapshot (Node 22); 0,4–0,8 ms im belasteten Headless-Chromium inkl. `send()` | Unit-Test / e2e |
-| Dekodieren | 0,03 ms je Snapshot (Node 22); 0,02–0,03 ms je Datagramm in Chromium | Unit-Test / e2e |
+| Kodieren | 0,04–0,22 ms je Snapshot (Node 22, freie / stark belastete Maschine); 0,4–1,4 ms im belasteten Headless-Chromium inkl. `send()` | Unit-Test / e2e |
+| Dekodieren | 0,03–0,06 ms je Snapshot (Node 22); 0,02–0,03 ms je Datagramm in Chromium | Unit-Test / e2e |
 
 Zum Vergleich ein voller Raum mit 121 Entitäten (56 ständig bewegt): Ø 941 Byte je Snapshot, 1,01 Datagramme,
 18,4 kB/s bei 20 Hz. Zeiten auf einem iPhone wurden nicht gemessen.
@@ -265,12 +288,17 @@ ausgelassenen Sequenznummern.
   einmal ankommt, verschiebt die Uhrenschätzung nicht; erst eine Verschiebung, die 0,4 s anhält (Host war
   pausiert, anderer Verbindungsweg), wird übernommen. Uhrendrift zwischen den Geräten (getestet ± 500 ppm über
   3 min) wird stetig ausgeglichen. Überholte (ältere) Datagramme werden verworfen, nie nachträglich angewendet.
+  Beginnt die Szenenzeit bei laufendem Tick-Zähler von vorn (Szenenwechsel mit gleicher Raumnummer), startet die
+  Wiedergabe neu.
+- **Falsch geraten:** Während einer Lücke laufen Objekte bis zu 100 ms mit ihrer letzten Geschwindigkeit weiter. Hat
+  ein Gegner in der Zeit angehalten oder die Richtung gewechselt, gleitet er mit abklingender Korrektur (Rate 10/s)
+  auf die echte Position, statt in einem Bild zurückzuspringen (vorher im Test 60–92 cm in einem Bild).
 - **Gemessene Glätte** (20-Hz-Snapshots, Anzeige mit 60 und 120 Hz, Objekt mit konstanter Geschwindigkeit;
   deterministischer Test `interpolator.adversarial.test.ts`, dieselben Fälle mit echten Datagrammen in
   `tests/e2e/net/smoothness.mjs`): sauberes Netz, ±10 ms und 0–40 ms Jitter, 10 % Verlust, verdoppelte und
   überholte Datagramme → 0 stehende Bilder, Geschwindigkeitsfehler ≤ 3 %. 30 % Verlust + 30 ms Jitter →
-  längster Stillstand 75 ms. WLAN-Aussetzer von 300 ms → Bild steht 115–145 ms, danach wieder glatt. In keinem
-  Fall läuft Zeit oder Bewegung rückwärts. Bei langsamen Objekten kommt Quantisierungsrauschen dazu
+  längster Stillstand 75 ms. WLAN-Aussetzer von 300 ms → Bild steht 100–145 ms, danach wieder glatt. In keinem
+  Fall läuft die Zeit rückwärts, und gleichmäßig bewegte Objekte laufen nie zurück. Bei langsamen Objekten kommt Quantisierungsrauschen dazu
   (Position in 1/64 m: Lagefehler < 8 mm, bei 3 m/s ≈ ± 4 % Geschwindigkeit zwischen zwei Bildern).
 - **`MovePredictor`** — die eigene Figur reagiert sofort (`stepMovement` wie auf dem Host, mit den quantisierten
   Eingaben). Bei jedem Snapshot Abgleich über `ackSeq`: unter 2 cm nichts, bis 25 cm sanftes Nachziehen, darüber
@@ -430,8 +458,8 @@ Verbindungsweg gefunden" → `ice_failed`.
 
 ```bash
 npx tsc --noEmit -p tsconfig.net.json           # Typprüfung des Bereichs
-npx vitest run tests/unit/net tests/multiplayer  # 24 Dateien, 242 Tests (Node), ~30–40 s
-node tests/e2e/net/run.mjs                       # 48 Schritte mit echtem WebRTC in Chromium, ~2,5 min
+npx vitest run tests/unit/net tests/multiplayer  # 25 Dateien, 268 Tests (Node), ~25–60 s
+node tests/e2e/net/run.mjs                       # 50 Schritte mit echtem WebRTC in Chromium, ~2,5 min
 node tests/e2e/net/run.mjs --no-mdns             # dasselbe mit echten statt mDNS-Adressen
 npx vitest run tests/unit/net/measure.test.ts tests/unit/net/interpolator.adversarial.test.ts --reporter verbose   # Messwerte ausgeben
 ```
@@ -441,11 +469,11 @@ Die e2e-Skripte starten Vite, einen lokalen MQTT-Broker (aedes) und Headless-Chr
 
 | Skript | Inhalt |
 |---|---|
-| `local.mjs` | BroadcastChannel-Signalisierung, beide Kanäle, 240 000-Zeichen-Nachricht, Rückstau, RTT, volle Lobby, ungültige ICE-Server-Einträge |
+| `local.mjs` | BroadcastChannel-Signalisierung, beide Kanäle, 240 000-Zeichen-Nachricht, Rückstau, RTT, volle Lobby, Gäste, die mitten im Aufbau abbrechen, ungültige ICE-Server-Einträge |
 | `mqtt.mjs` | zwei Browser-Kontexte über lokalen Broker: Verschlüsselung, ICE-Neustart, Reconnect auf beiden Seiten, Versionskonflikt, abgelaufen, falscher Code, Code-Beitritt mit Bestätigung, Broker nicht erreichbar |
 | `manual.mjs` | Offline-Handshake mit zurückgebautem SDP, echter QR-Rundlauf, Wiederaufnahme per zweitem Code-Tausch |
 | `scanner.mjs` | QR-Scanner mit Chromiums Kamera-Attrappe (jsQR-Pfad), Kamera-Freigabe, fehlende Kamera |
-| `resume.mjs` | **Abbruch mitten in der Sitzung:** `RTCPeerConnection.close()` auf dem Gast, dann auf dem Host, dann lautloser Transporttod; beide Seiten senden durchgehend nummerierte Nachrichten (alle 20 ms) → automatische Wiederaufnahme, jede Nachricht genau einmal und in Reihenfolge, Platz und Lobby-Daten bleiben |
+| `resume.mjs` | **Abbruch mitten in der Sitzung:** `RTCPeerConnection.close()` auf dem Gast, dann auf dem Host, dann lautloser Transporttod; beide Seiten senden durchgehend nummerierte Nachrichten (alle 20 ms) → automatische Wiederaufnahme, jede Nachricht genau einmal und in Reihenfolge, Platz und Lobby-Daten bleiben; zum Schluss Absturz der Gast-Seite ohne Abschied und sofortiger Wiederbeitritt |
 | `smoothness.mjs` | **Interpolation mit echten Datagrammen:** 60-Objekt-Szene bei 20 Hz, empfangsseitig künstlich Verlust / Verzögerung / Überholen / Aussetzer (Debug-Haken `debugImpairInbound`), Glätte je Bild gemessen; Bandbreite und Kodierzeiten; Eingabe-Redundanz unter 25 % Verlust |
 
 Von Hand: `npm run dev -- --host`, dann `/net-harness.html` in zwei Tabs (lokal) oder auf zwei Geräten
@@ -472,10 +500,11 @@ Legende: ✔ automatisiert geprüft · ◐ teilweise / nur nachgebildet · ✘ n
 | WebRTC-Ablauf: ausgehandelte Kanäle, Kandidaten vor der Beschreibung, Kandidaten der nächsten ICE-Generation, End-of-Candidates, Glare, Aufräumen | ✔ (nachgebildete `RTCPeerConnection`) | ✔ (Normalfall, ICE-Neustart) | ✘ |
 | ICE-Neustart über die Signalisierung | ✔ | ✔ | ✘ nach echtem WLAN-Wechsel |
 | Abbruch mitten in der Sitzung → automatische Wiederaufnahme, keine Nachricht verloren/doppelt, Platz bleibt | ✔ (3 Abbrüche in Folge, Rahmen-Wiederholung, blockierter Kanal) | ✔ (`resume.mjs`: 3 Abbrüche, ~200 Nachrichten je Richtung) | ✘ echter Funkabriss |
+| Langsames ICE (Verbindung wird nicht vorzeitig ersetzt), Promises, die nie enden, Partner im Hintergrund, abgestürzte Seite | ✔ | ◐ (Abbruch im Aufbau, Absturz) | ✘ TURN / Mobilfunk |
 | Eingefrorene Seite (30 s ohne Timer), Sichtbarkeitswechsel, `pagehide` | ✔ (Uhren verstellt, Ereignisse nachgebildet) | ✘ (Headless friert nicht ein) | ✘ **iOS-Hintergrund, Bildschirmsperre** |
 | Feindliche/kaputte Daten: Datagramme, Rahmen, Signalnachrichten, QR-Codes, Layouts (Fuzzing) | ✔ | – | – |
 | Snapshot-Codec: Teilverlust, Überholen, Duplikate, Schlafmarken, Heilung binnen 1 s | ✔ | ✔ (30 % Verlust, Überholen) | ✘ |
-| Interpolation 60/120 Hz bei 20-Hz-Snapshots: nie rückwärts, Glätte unter Jitter/Verlust/Aussetzern/Uhrendrift | ✔ (60 und 120 Hz) | ✔ (nur 60 Hz Bildrate) | ✘ ProMotion-Display (120 Hz), echtes WLAN |
+| Interpolation 60/120 Hz bei 20-Hz-Snapshots: Zeit nie rückwärts, Glätte unter Jitter/Verlust/Aussetzern/Uhrendrift, weiche Korrektur nach falscher Extrapolation | ✔ (60 und 120 Hz) | ✔ (nur 60 Hz Bildrate) | ✘ ProMotion-Display (120 Hz), echtes WLAN |
 | Prediction: Wände, Ecken, Eis, Rückstoß, Verwurzeln, verlustbehaftete Snapshots | ✔ (gegen `stepMovement`) | – | ✘ gegen die laufende `GameSim` im Netz |
 | Bandbreite, Kodierzeiten | ✔ | ✔ | ✘ Zeiten auf dem iPhone |
 | Offline-QR: Packen/Entpacken, Rundlauf über echten QR, Wiederaufnahme | ✔ | ✔ (Chromium ↔ Chromium) | ✘ **Safari akzeptiert das zurückgebaute SDP?** Chromium ↔ Safari |

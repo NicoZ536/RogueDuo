@@ -9,7 +9,7 @@ Dateien: `src/data/content/classes/druidin/` — `class.ts`, `abilities.ts`, `de
 Import). Selbsttest: `tests/unit/data/classes/druidin.test.ts` (Hilfsmodul `druidin.testkit.ts`).
 
 > **Status:** In der Simulation verdrahtet (`src/sim/scripts/druidin/`) und getestet
-> (`tests/unit/sim/classes/druidin/`: `abilities`, `variants`, `builds`). Umsetzungsstand je Anforderung und alle
+> (`tests/unit/sim/classes/druidin/`: `abilities`, `variants`, `builds`). Umsetzungsstand: § 5.5,
 > Abweichungen: § 5.6, Messwerte: § 6. Für Spieler gesperrt, bis der Lead die Klasse in `src/data/playable.ts`
 > freigibt. **Nicht** geprüft: Darstellung im Renderer, Klang, Gefühl auf dem Gerät.
 

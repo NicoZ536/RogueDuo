@@ -22,6 +22,7 @@ function use(sim: GameSimImpl, player: number, tag: string): void {
   const s = sim.scene as ReturnType<typeof gotoRoom>;
   const it = s.it(tag);
   if (!it) throw new Error(`no interactable "${tag}"`);
+  sim.setInput(player, { seq: 9998, mx: 0, my: 0, buttons: 0, ax: 0, ay: 0 }); // a bot may have left the stick tilted
   place(sim, player, it.x, it.y + it.def.radius + 0.3);
   const hold = it.def.holdTime ?? 0;
   if (hold > 0) {
@@ -682,6 +683,37 @@ describe('treasure, rest, secrets', () => {
     expect(chest.hidden).toBe(false);
     expect(chest.usable).toBe(true);
   });
+});
+
+describe('finds in the nooks', () => {
+  it('stay closed during the fight and pay out once the room is quiet: cache, caged soul, tablet', () => {
+    const seen = new Set<string>();
+    for (let seed = 60; seed < 90 && seen.size < 3; seed++) {
+      const sim = solo();
+      begin(sim, { expeditionId: 'free', seed });
+      const s = gotoRoom(sim, 'combat', { theme: 'lichtung' });
+      const finds = [...s.rt.its.values()].filter((i) => i.tag.startsWith('nook_') && !seen.has(i.def.kind));
+      if (finds.length === 0) continue;
+      expect(sim.run.phase).toBe('combat');
+      for (const f of finds) expect(f.usable, f.tag).toBe(false);
+      new Bots(sim, { interact: false }).run(() => sim.run.phase === 'choice', 120, 'combat room');
+      for (const f of finds) {
+        if (seen.has(f.def.kind)) continue;
+        seen.add(f.def.kind);
+        expect(f.usable, f.tag).toBe(true);
+        drain(sim);
+        const before = sim.run.expedition!.shards;
+        use(sim, 0, f.tag);
+        stepSec(sim, 1.5);
+        const ev = drain(sim);
+        expect(f.usable).toBe(false);
+        if (f.def.kind === 'lore') expect(ev.some((e) => e.t === 'progress' && e.ev.p === 'lore') || sim.run.expedition!.shards > before).toBe(true);
+        else expect(sim.run.expedition!.shards).toBeGreaterThan(before);
+        if (f.def.kind === 'cage') expect(ev.some((e) => e.t === 'float' && e.text === 'Seele befreit')).toBe(true);
+      }
+    }
+    expect([...seen].sort()).toEqual(['cage', 'chest', 'lore']);
+  }, 60000);
 });
 
 describe('loot tables', () => {

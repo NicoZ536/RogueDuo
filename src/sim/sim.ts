@@ -53,6 +53,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     }
     this.w = new World(opts.seed, opts.loot, opts.campaign);
     this.w.scene = NULL_SCENE;
+    this.w.hubStory = opts.hubStory === true;
     for (let i = 0; i < opts.players.length && i < 2; i++) this.addPlayer(i, opts.players[i]);
     this.enterHub();
   }

@@ -98,7 +98,7 @@ interface DoorView {
 
 const MAX_DOORS = 4;
 /** Anchor limits of a door label at HUD scale 1 (its card sits ~32 px above): clear of the frames, left and right. */
-const DOOR_TOP = 116;
+const DOOR_TOP = 130;
 const DOOR_BOTTOM = 96;
 const DOOR_SIDE = 80;
 const exitDefs = new Map<number, boolean>();

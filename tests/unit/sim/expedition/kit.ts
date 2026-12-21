@@ -244,6 +244,11 @@ export class Bots {
   private serial = -1;
   private seq = 0;
   private voteTry = [0, 0];
+  /** Stuck detection per bot: position and tick of the last real progress. */
+  private readonly from = [
+    { x: 0, y: 0, tick: 0 },
+    { x: 0, y: 0, tick: 0 },
+  ];
 
   constructor(
     readonly sim: GameSimImpl,
@@ -331,6 +336,10 @@ export class Bots {
     const mx = tx - a.x;
     const my = ty - a.y;
     const m = Math.sqrt(mx * mx + my * my) || 1;
+    // held back for two seconds (quicksand, roots, a corner): dash out of it, as a player would
+    const last = this.from[i];
+    if (Math.hypot(a.x - last.x, a.y - last.y) > 0.8 || this.tick - last.tick > 180) Object.assign(last, { x: a.x, y: a.y, tick: this.tick });
+    else if (this.tick - last.tick > 120 && this.tick % 4 < 2) buttons |= Btn.Dash;
     this.input(i, mx / m, my / m, buttons);
     return false;
   }

@@ -197,9 +197,10 @@ function commandedTarget(w: World, a: Actor): Actor | null | undefined {
   const p = ownerOf(w, a);
   if (!p) return undefined;
   const st = neState(p);
-  if (st.focusUntil <= w.time) return undefined;
+  // the sim clock restarts with every scene: an order from the last one is void
+  if (st.focusUntil <= w.time || st.focusUntil > w.time + 60) return undefined;
   const t = w.getAlive(st.focusId);
-  return t && t.targetable ? t : undefined;
+  return t && t.targetable && t.team === TEAM_ENEMY ? t : undefined;
 }
 
 /** Resource per hit: seelengebundene skeletons (hitResource) and Hungrige Geister for everything tagged 'spirit'. */

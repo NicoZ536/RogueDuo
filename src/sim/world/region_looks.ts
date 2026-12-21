@@ -227,7 +227,7 @@ const AB_BASE = {
   glowColor: VOID,
   breakables: ['urn', 'crate', 'ab_crystal_cluster'],
   explosive: { def: 'ab_crystal_cluster', max: 3 },
-  crumble: 0.07,
+  crumble: 0.14,
   hazards: [],
 } satisfies Partial<ThemeLook>;
 const ABGRUND: ThemeLook[] = [

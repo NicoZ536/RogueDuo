@@ -79,6 +79,10 @@
   align-items: flex-start;
   gap: calc(7 * var(--u));
 }
+.rdh-frame--self {
+  /* the level stands below the sigil */
+  min-height: calc(30 * var(--u) + 16px);
+}
 .rdh-frame__body {
   display: flex;
   flex-direction: column;
@@ -274,7 +278,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 3px 4px;
-  width: calc(100 * var(--u));
+  width: max(114px, calc(114 * var(--u)));
   font-size: var(--rdh-xs);
   font-weight: 700;
   line-height: 1;

@@ -42,6 +42,10 @@
 .rdh.is-cinematic .rdh-buttons {
   pointer-events: none;
 }
+/* on the ground only the countdown matters */
+.rdh.is-downed .rdh-info {
+  opacity: 0;
+}
 /* information that has been read steps back */
 .rdh .is-faded {
   opacity: 0;

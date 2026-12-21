@@ -364,7 +364,7 @@ describe('character and permanent tree flags', () => {
     expect(buffStacks(a, 'chr_schwung')).toBe(3);
     const before = a.stats[S.power];
     setInput(sim, 0, -1, 0);
-    stepSec(sim, 4);
+    stepSec(sim, 3.5); // still running: the hall is about four seconds long
     expect(buffStacks(a, 'chr_schwung')).toBe(6);
     expect(a.stats[S.power]).toBeCloseTo(before + 3 * 0.02);
     setInput(sim, 0, 0, 0);

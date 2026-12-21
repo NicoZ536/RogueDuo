@@ -27,6 +27,12 @@ import { registerScene, type Scene, type SceneHost } from './scene';
 /** A ready player further away from the portal than this is set to not ready. */
 export const PORTAL_READY_RANGE = 9;
 
+/** One-time hub scenes, checked in order on every arrival. `seen` is the campaign flag that marks them as done. */
+const HUB_STORY: readonly { seen: string; requires?: string; cutscene: string; dialog?: string }[] = [
+  { seen: 'story_prolog_seen', cutscene: 'cs_prolog', dialog: 'dlg_ilm_intro' },
+  { seen: 'story_ngplus_intro_seen', requires: 'ngplus_unlocked', cutscene: 'cs_ngplus_intro' },
+];
+
 export class HubScene implements Scene, StoryHost {
   readonly id = 'hub';
   readonly w: World;
@@ -85,6 +91,25 @@ export class HubScene implements Scene, StoryHost {
     this.portalY = layout.tags.portal.y;
     w.setObjective('Die Letzte Zuflucht');
     w.touchRun();
+    if (w.hubStory) this.playHubStory();
+  }
+
+  private playHubStory(): void {
+    const w = this.w;
+    for (const s of HUB_STORY) {
+      if (this.hasFlag(s.seen) || (s.requires && !this.hasFlag(s.requires)) || !DB.cutscenes.has(s.cutscene)) continue;
+      const items: { k: 'cutscene' | 'dialog'; id: string }[] = [{ k: 'cutscene', id: s.cutscene }];
+      if (s.dialog && DB.dialogs.has(s.dialog)) items.push({ k: 'dialog', id: s.dialog });
+      this.story.play(items, () => {
+        w.setPhase('idle');
+        this.setFlag(s.seen);
+        if (s.dialog) {
+          this.seen.add(s.dialog);
+          w.emit({ t: 'progress', ev: { p: 'event', id: s.dialog } });
+        }
+      });
+      return;
+    }
   }
 
   leave(): void {

@@ -115,6 +115,7 @@ export class HostGame implements GameClient {
       players: [opts.profile.buildLoadout(opts.classId)],
       campaign: toCampaignView(opts.profile.profile.campaign),
       loot: createLootService(),
+      hubStory: true,
     });
     this.interp = new SnapshotInterpolator({ mode: 'host', localPlayer: 0 });
     this.meta = new MetaApplier({
