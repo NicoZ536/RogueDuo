@@ -259,9 +259,10 @@ export class NodeDetailView {
     this.unlearnReason = !c.editable ? c.readOnlyHint : d.refund.ok ? null : (d.refund.reason ?? 'Dieses Talent kann nicht verlernt werden.');
     setOff(this.learnBtn, this.learnReason !== null);
     setOff(this.unlearnBtn, this.unlearnReason !== null);
+    this.unlearnBtn.hidden = v.rank === 0; // nothing to take back yet
     clear(this.why);
     const reason = !c.editable ? c.readOnlyHint : maxed ? null : this.learnReason;
-    if (maxed && c.editable) this.why.append(icon('check', 14), h('span', 'Maximaler Rang erreicht.'));
+    if (maxed && c.editable) this.why.append(icon('check', 14), h('span', d.refund.ok || !d.refund.reason ? 'Maximaler Rang erreicht.' : `Maximaler Rang erreicht. ${d.refund.reason}`));
     else if (reason) this.why.append(icon('lock', 14), h('span', reason));
     this.why.dataset.tone = maxed && c.editable ? 'good' : 'bad';
     this.why.hidden = !this.why.firstChild;

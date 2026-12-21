@@ -2,5 +2,5 @@
 import './statuses';
 import './interactions';
 import './shared';
-import './summons';
 import './training';
+import './summons';

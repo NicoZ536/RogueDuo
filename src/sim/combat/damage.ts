@@ -29,6 +29,7 @@ import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
 import { effectOrigin, runEffects } from './effects';
+import { damageAfterHooks, healScale, runHealHooks, runPreDeathHooks } from './hooks';
 import { applyStatus, clearStatuses, consumeStack, hitInteractions, interactionReady, refreshStats, removeStatus, type InteractionInfo } from './status';
 import { TE, fireTriggers } from './triggers';
 import { synergyOnHit } from '../coop/synergy';
@@ -180,8 +181,9 @@ export function dealDamage(
     }
     if (add < 0) add = 0;
     amount *= add * mul;
-    if ((hf & (HF.NoCrit | HF.Dot)) === 0) {
-      const stealth = (src.cc & CC.Stealth) !== 0;
+    // DoT ticks only crit for players with PlayerState.dotCrit (bundle flag `ne_dot_crit`)
+    if ((hf & (HF.NoCrit | HF.Dot)) === 0 || ((hf & HF.Dot) !== 0 && src.player !== null && src.player.dotCrit)) {
+      const stealth = direct && (src.cc & CC.Stealth) !== 0;
       if ((hf & HF.ForceCrit) !== 0 || stealth || rng.next() < src.stats[S.critChance] + critBonus) {
         crit = true;
         amount *= 1.5 + src.stats[S.critDamage] + critDmgBonus;
@@ -245,7 +247,7 @@ export function dealDamage(
   }
   if (!(amount > 0)) amount = 0;
   // coop_damage_share_20: after the victim's own mitigation, before shields
-  if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = shareDamage(w, tp, amount);
+  if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = shareDamage(w, tp, damageAfterHooks(w, tp, amount));
 
   // ── shields, hp ────────────────────────────────────────────────────────────
   let absorbed = 0;
@@ -325,6 +327,8 @@ export function dealDamage(
           sp.resHitAbility = abilityId;
           let res = src.stats[S.resourceOnHit];
           if ((hf & HF.Basic) !== 0 && src.classDef) res += src.classDef.resource.onBasicHit;
+          if ((hf & HF.Basic) !== 0 && sp.noBasicResource) res = 0;
+          if ((hf & HF.Basic) !== 0 && sp.noBasicResource) res = 0;
           if (res !== 0) {
             sp.resource += res;
             const max = src.stats[S.resourceMax];
@@ -435,6 +439,7 @@ export function healActor(w: World, src: Actor | null, tgt: Actor, amount: numbe
   if (src) {
     if (src.statsDirty) refreshStats(src);
     amount *= 1 + src.stats[S.healPower];
+    if (src.player) amount *= healScale(w, src.player, tgt);
   }
   const taken = 1 + tgt.stats[S.healTaken];
   if (taken <= 0) return 0;
@@ -443,7 +448,7 @@ export function healActor(w: World, src: Actor | null, tgt: Actor, amount: numbe
   // coop_shared_heal_30: the partner receives a share of the raw heal (never re-shared, no onHeal)
   const tp = tgt.player;
   if (tp && tp.build.hasFlag('coop_shared_heal_30')) shareHeal(w, tp, raw);
-  const room = tgt.maxHp - tgt.hp;
+  const room = tgt.maxHp * (tp ? tp.healCap : 1) - tgt.hp; // heal cap: see PlayerState.healCap
   if (amount > room) amount = room > 0 ? room : 0;
   if (amount > 0) {
     tgt.hp += amount;
@@ -456,6 +461,7 @@ export function healActor(w: World, src: Actor | null, tgt: Actor, amount: numbe
     const p = w.players[src.ownerPlayer];
     if (p) {
       p.healDone += amount;
+      if (src.kind === EntKind.Player) runHealHooks(w, p, tgt, quiet);
       if (!quiet && src.kind === EntKind.Player) {
         let fire = true;
         if (zoneTick) {
@@ -494,6 +500,7 @@ export function addShield(w: World, src: Actor | null, tgt: Actor, amount: numbe
   } else {
     slot.amount = amount;
     slot.t = duration;
+    slot.key = '';
   }
   let total = 0;
   for (let i = 0; i < tgt.shields.length; i++) if (tgt.shields[i].amount > 0) total += tgt.shields[i].amount;
@@ -535,6 +542,10 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
     w.telegraphEnd(a.ai.teleId);
     a.ai.teleId = 0;
   }
+  if (a.kind === EntKind.Enemy) runPreDeathHooks(w, a, killer);
+  a.deathStatusMask = a.statusMask; // onKill conditions (`targetStatus`) see the statuses the victim died with
+  a.deathStatusMask = a.statusMask;
+  a.deathStatusMask = a.statusMask;
   clearStatuses(w, a);
   a.shield = 0;
   w.emit({ t: 'death', ent: a.id, kind: a.kind, def: a.defIndex, x: a.x, y: a.y, elite: a.elite, boss: a.boss });
@@ -571,6 +582,8 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
     if (def && def.onDeath) runEffects(w, def.onDeath, a, null, a.x, a.y, 1, HF.Proc, null);
   } else if (a.kind === EntKind.Summon) {
     const def = a.summonDef;
+    if (a.summonHooks !== null && a.summonHooks.onEnd) a.summonHooks.onEnd(w, a);
+    if (a.summonHooks !== null && a.summonHooks.onEnd) a.summonHooks.onEnd(w, a);
     const owner = w.getAlive(a.ownerId);
     if (def && def.onDeath) {
       // self-centred ops are evaluated at the summon's position, magnitudes use the owner's stats

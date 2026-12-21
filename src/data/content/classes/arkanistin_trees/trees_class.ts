@@ -433,7 +433,7 @@ const nodes: TalentNode[] = [
     1,
     [4, 6],
     'energy:arcane',
-    'Hat Arkane Aufladung 5 Stapel, kostet deine nächste Fähigkeit kein Mana und ihre Abklingzeit beginnt um die Hälfte verkürzt. Danach verfallen alle Stapel der Aufladung.',
+    'Hat Arkane Aufladung 5 Stapel, kostet deine nächste Fähigkeit kein Mana und ihre Abklingzeit beginnt um die Hälfte verkürzt. Das verbraucht alle Stapel der Aufladung.',
     { requires: ['arc_zauberfluss'], atRank1: { flags: ['ar_surge'] } },
   ),
   node(

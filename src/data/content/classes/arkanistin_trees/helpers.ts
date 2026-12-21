@@ -119,8 +119,5 @@ export const ARKANISTIN_COLOR = '#d06bff';
 /** Points that must be spent in a specialisation tree before a node of tier y becomes available. */
 export const SPEC_TIERS: readonly number[] = [0, 2, 4, 7, 10, 13, 16, 20];
 
-/**
- * ProjectileDef fired by the "Arkane Geschosse" triggers. It is the wand bolt of the class kit (straight flight);
- * docs/classes/arkanistin.md asks for a dedicated homing def — swap the id here once it exists.
- */
-export const MISSILE_PROJ = 'ar_basic_zauberstab';
+/** ProjectileDef fired by the "Arkane Geschosse" triggers: a homing arcane missile (../arkanistin.ts). */
+export const MISSILE_PROJ = 'ar_arkangeschoss';

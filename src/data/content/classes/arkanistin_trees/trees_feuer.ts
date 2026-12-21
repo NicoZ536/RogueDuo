@@ -32,7 +32,7 @@ const nodes: TalentNode[] = [
     [1, 1],
     'meteor:fire',
     'Schaltet die Fähigkeit Meteor frei: Nach kurzer Verzögerung schlägt ein Meteor am Zielort ein, setzt Gegner in Brand und hinterlässt ein Feuerfeld.',
-    { requires: ['arf_pyromanie'], requiredLevel: 5, previewAbility: 'ar_meteor', atRank1: { grantAbilities: ['ar_meteor'] } },
+    { requires: ['arf_pyromanie'], requiredLevel: 4, previewAbility: 'ar_meteor', atRank1: { grantAbilities: ['ar_meteor'] } },
   ),
   node(
     'arf_sengende_hitze',
@@ -210,15 +210,16 @@ const nodes: TalentNode[] = [
     1,
     [3, 4],
     'flame:fire',
-    'Deine Flächen sind {v} % größer und dein Schaden über Zeit ist um {v2} % erhöht. Jede {v3}. Entzündung hinterlässt unter dem Ziel {v4} s lang ein Feuerfeld. Schließt Weißglut aus.',
+    'Deine Flächen sind {v} % größer und dein Schaden über Zeit ist um {v2} % erhöht. Jede {v3}. Entzündung hinterlässt unter dem Ziel {v4} s lang ein Feuerfeld (höchstens alle {v5} s). Schließt Weißglut aus.',
     {
       requires: WAND_FORM,
       requiresAny: true,
       exclusiveGroup: 'arf_pfad',
-      v: { v: [15], v2: [25], v3: [5], v4: [3] },
+      v: { v: [15], v2: [25], v3: [5], v4: [3], v5: [1.5] },
       atRank1: {
         stats: [add('areaSize', 0.15), add('dmgDot', 0.25)],
-        triggers: [trig('arf_pfad_flaechenbrand', 'onStatusApplied', [{ op: 'zone', zone: 'fire_field', at: 'target', duration: 3, dtype: 'fire' }], { cond: { status: 'burn', everyNth: 5 } })],
+        // the icd is essential: the field itself ignites enemies, without it fields would breed fields
+        triggers: [trig('arf_pfad_flaechenbrand', 'onStatusApplied', [{ op: 'zone', zone: 'fire_field', at: 'target', duration: 3, dtype: 'fire' }], { cond: { status: 'burn', everyNth: 5 }, icd: 1.5 })],
       },
     },
   ),
@@ -280,7 +281,7 @@ const nodes: TalentNode[] = [
     [4, 5],
     'meteor:fire',
     'Schaltet die ultimative Fähigkeit Inferno frei: Ein Meteorhagel geht auf das Zielgebiet nieder und setzt alles in Brand.',
-    { requires: PFAD, requiresAny: true, requiredLevel: 10, previewAbility: 'ar_inferno', atRank1: { grantAbilities: ['ar_inferno'] } },
+    { requires: PFAD, requiresAny: true, requiredLevel: 12, previewAbility: 'ar_inferno', atRank1: { grantAbilities: ['ar_inferno'] } },
   ),
   node(
     'arf_letzte_glut',

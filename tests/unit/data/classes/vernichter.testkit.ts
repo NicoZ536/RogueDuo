@@ -58,11 +58,11 @@ export const GENERIC_HIT_PARAMS = new Set(['critBonus', 'critDmgBonus', 'armorPe
 /** Extra params of the generic scripts (abilities/lib.ts) that an AbilityDef may leave at their defaults. */
 export const SCRIPT_PARAMS: Record<string, string[]> = {
   melee_arc: ['coeff2', 'coeff3', 'finisherCoeff', 'arcDeg', 'arc3', 'finisherArcDeg', 'comboHits', 'comboWindow', 'finisherCritBonus', 'finisherBleedStacks', 'bleedDuration'],
-  self_buff: ['shieldPct', 'shieldDur', 'healPct'],
+  vn_unaufhaltsam: ['shieldPct', 'shieldDur', 'healPct'],
 };
 /**
  * Abilities whose script applies `self_<status>` / `ally_<status>` params (applySelfStatuses): generic scripts
- * `dash` and `self_buff`, and the custom scripts of Kriegsschrei, Blutrausch (selfBuff factory) and Bollwerk.
+ * `dash`, and the custom scripts of Kriegsschrei, Bollwerk, Blutrausch and Unaufhaltsam (selfBuff factory).
  */
 export const SELF_STATUS_ABILITIES = new Set(['vn_dash', 'vn_unaufhaltsam', 'vn_blutrausch', 'vn_kriegsschrei', 'vn_bollwerk']);
 export const ELEMENTS = '(physical|fire|frost|lightning|poison|shadow|holy|soul|arcane|nature|blood|void|sand|water|lava)';
@@ -86,9 +86,9 @@ export const RAGE_MAX = 100;
 
 // ── Engine requirement list — must match the content AND be listed in docs/classes/vernichter.md ──────────────
 
-/** Script flags the sim already implements (docs/SIM_GUIDE.md §11) — used by the existing mods tree. */
+/** Script flags of the mods tree. */
 export const EXISTING_ABILITY_FLAGS = ['vn_dash:dash_damage', 'vn_kriegsschrei:fear', 'vn_wirbelsturm:pull', 'vn_zerschmetterer:aftershock', 'vn_zerschmetterer:leap'];
-/** New behaviour flags requested from the engine: `<ability>:<flag>`. */
+/** Behaviour flags of the five trees: `<ability>:<flag>` (scripts: src/sim/scripts/vernichter.ts). */
 export const EXPECTED_ABILITY_FLAGS = [
   'vn_blutrausch:kill_extends',
   'vn_kriegsschrei:taunt',

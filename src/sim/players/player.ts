@@ -17,6 +17,8 @@ import { syncTeamState } from '../coop/teamflags';
 export const PLAYER_RADIUS = 0.45;
 export const PLAYER_BASE_SPEED = 6;
 export const BASE_POTION_COOLDOWN = 8;
+/** `vn_heal_cap`: fraction of max hp that heals can reach at most. */
+export const HEAL_CAP = 0.6;
 /** Bundle flag prefix: all stacks of the named buff are removed after the next damaging attack. */
 export const CONSUME_BUFF_PREFIX = 'consume_buff_on_attack:';
 
@@ -105,6 +107,18 @@ export class PlayerState {
   resHitAbility: string | null = null;
   /** Class resource right before the running cast paid its cost (resourceAbove / resourceBelow of onCast triggers). */
   castResource = -1;
+  /** Heals never lift the hp above this fraction of max hp (bundle flag `vn_heal_cap`; 1 = no cap). Set by applyBuild. */
+  healCap = 1;
+  /** Damage-over-time ticks of this player can crit (bundle flag `ne_dot_crit`). Set by applyBuild. */
+  dotCrit = false;
+  /** Basic attacks grant no class resource (bundle flag `ne_no_basic_resource`). Set by applyBuild. */
+  noBasicResource = false;
+  /** Damage-over-time ticks of this player can crit (bundle flag `ne_dot_crit`). Set by applyBuild. */
+  dotCrit = false;
+  /** Basic attacks grant no class resource (bundle flag `ne_no_basic_resource`). Set by applyBuild. */
+  noBasicResource = false;
+  /** The class resource does not decay out of combat (bundle flag `vn_rage_no_decay`). Set by applyBuild. */
+  noDecay = false;
   /** Effect script `coop_reunion`: start of the current separation (-1 = together), charged flag, icd end. */
   apartSince = -1;
   reunionCharged = false;
@@ -173,6 +187,13 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
   a.base.copyFrom(build.stats);
   a.classDef = build.classDef;
   a.level = build.level;
+  p.healCap = build.hasFlag('vn_heal_cap') ? HEAL_CAP : 1;
+  p.noDecay = build.hasFlag('vn_rage_no_decay');
+  p.dotCrit = build.hasFlag('ne_dot_crit');
+  p.noBasicResource = build.hasFlag('ne_no_basic_resource');
+  p.dotCrit = build.hasFlag('ne_dot_crit');
+  p.noBasicResource = build.hasFlag('ne_no_basic_resource');
+  a.kbFactor = build.hasFlag('vn_immovable') ? 0 : 1; // 0: no knockback, pull or current moves the player
   refreshStats(a);
   for (let i = 0; i < SLOT_COUNT; i++) {
     const s = p.slots[i];
@@ -258,7 +279,7 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   a.alive = true;
   a.downed = false;
   a.targetable = true;
-  a.hp = a.maxHp;
+  a.hp = a.maxHp * p.healCap;
   a.shield = 0;
   for (const s of a.shields) s.amount = 0;
   a.invulnT = 0;
@@ -316,6 +337,7 @@ export function resetPlayerForRoom(w: World, p: PlayerState): void {
   const a = p.actor;
   clearStatuses(w, a);
   a.kx = a.ky = a.vx = a.vy = 0;
+  if (a.hp > a.maxHp * p.healCap) a.hp = a.maxHp * p.healCap;
   p.dashT = 0;
   p.cast.state = 0;
   p.bufSlot = -1;

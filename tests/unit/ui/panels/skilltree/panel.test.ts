@@ -53,8 +53,8 @@ afterEach(() => {
 describe('skilltree panel', () => {
   it('renders the rail with all four groups and the class tree nodes', async () => {
     const { el } = await open();
-    expect([...el.querySelectorAll<HTMLElement>('.st-railgroup')].map((g) => g.dataset.pool)).toEqual(['class', 'character', 'permanent', 'coop']);
-    expect(el.querySelectorAll('.st-railgroup[data-pool="class"] .st-tab').length).toBe(6);
+    expect([...el.querySelectorAll<HTMLElement>('.st-pooltab')].map((g) => g.dataset.pool)).toEqual(['class', 'character', 'permanent', 'coop']);
+    expect(el.querySelectorAll('.st-treelist .st-tab').length).toBe(6);
     expect($(el, '.st-tab.is-active').dataset.tree).toBe('paladin_class');
     expect(el.querySelectorAll('.st-node[data-node]').length).toBe(DB.talentTrees.get('paladin_class').nodes.length);
     // the pool chip always shows the free points of the current pool
@@ -65,7 +65,10 @@ describe('skilltree panel', () => {
 
   it('opens the shared co-op tree from a pool id', async () => {
     const { el } = await open({ params: { tree: 'coop' }, role: 'host' });
-    expect($(el, '.st-tab.is-active').dataset.tree).toBe(treesOfPool('coop')[0]!.id);
+    expect($(el, '.st-pooltab.is-active').dataset.pool).toBe('coop');
+    expect(el.querySelectorAll('.st-node[data-node]').length).toBe(treesOfPool('coop')[0]!.nodes.length);
+    // a pool with a single tree gives its list column back to the canvas
+    expect($(el, '.st-treelist').hidden).toBe(true);
     expect($(el, '.st-treeinfo').textContent).toContain('geteilt');
   });
 
@@ -74,6 +77,11 @@ describe('skilltree panel', () => {
     $<HTMLButtonElement>(el, '.st-tab[data-tree="pa_licht"]').click();
     expect($(el, '.st-tab.is-active').dataset.tree).toBe('pa_licht');
     expect(el.querySelectorAll('.st-node[data-state="excluded"]').length).toBeGreaterThan(0);
+    // changing the pool and back returns to the tree that was open
+    $<HTMLButtonElement>(el, '.st-pooltab[data-pool="permanent"]').click();
+    expect($(el, '.st-pooltab.is-active').dataset.pool).toBe('permanent');
+    $<HTMLButtonElement>(el, '.st-pooltab[data-pool="class"]').click();
+    expect($(el, '.st-tab.is-active').dataset.tree).toBe('pa_licht');
   });
 
   it('selects a node, shows its details and learns a rank', async () => {
@@ -167,7 +175,9 @@ describe('skilltree panel', () => {
   });
 
   it('explains the empty class group without a character', async () => {
-    const { el } = await open({ seed: false });
-    expect($(el, '.st-railgroup[data-pool="class"] .st-railgroup__note').textContent).toContain('Charakter');
+    const { ctx, el } = await open({ seed: false });
+    expect($(el, '.st-treelist__note').textContent).toContain('Charakter');
+    $<HTMLButtonElement>(el, '.st-pooltab[data-pool="class"]').click();
+    expect(ctx.toasts.at(-1)?.text).toContain('Charakter');
   });
 });

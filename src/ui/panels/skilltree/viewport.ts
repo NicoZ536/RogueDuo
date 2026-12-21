@@ -25,10 +25,10 @@ export interface Insets {
 
 export const NO_INSETS: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
 export const MAX_ZOOM = 1.6;
-/** The default zoom: nodes are drawn at their designed size. */
-export const HOME_ZOOM = 1;
-/** How far the content may be dragged past the viewport edge. */
-const SLACK = 48;
+/** The default zoom: node frames are 58 px (≥ 56 px), names 12 px; about 2½ tiers fit into 393 px height. */
+export const HOME_ZOOM = 0.9;
+/** How far the content may be dragged past the viewport edge (lets edge nodes clear the zoom buttons). */
+const SLACK = 72;
 
 /** Zoom at which the whole world is visible. */
 export function fitZoom(world: Size, viewport: Size, insets: Insets = NO_INSETS): number {
@@ -38,13 +38,13 @@ export function fitZoom(world: Size, viewport: Size, insets: Insets = NO_INSETS)
   return Math.min(w / world.width, h / world.height);
 }
 
-/** Smallest zoom the user can reach: the fit zoom, but never above the home zoom. */
-export function minZoom(world: Size, viewport: Size): number {
-  return Math.max(0.1, Math.min(HOME_ZOOM, fitZoom(world, viewport)));
+/** Smallest zoom the user can reach: the whole tree fits the free area; never above the home zoom. */
+export function minZoom(world: Size, viewport: Size, insets: Insets = NO_INSETS): number {
+  return Math.max(0.1, Math.min(HOME_ZOOM, fitZoom(world, viewport, insets)));
 }
 
-export function clampZoom(z: number, world: Size, viewport: Size): number {
-  return Math.max(minZoom(world, viewport), Math.min(MAX_ZOOM, z));
+export function clampZoom(z: number, world: Size, viewport: Size, insets: Insets = NO_INSETS): number {
+  return Math.max(minZoom(world, viewport, insets), Math.min(MAX_ZOOM, z));
 }
 
 function clampAxis(pos: number, content: number, lo: number, hi: number): number {
@@ -57,7 +57,7 @@ function clampAxis(pos: number, content: number, lo: number, hi: number): number
 
 /** Keep the world reachable: centred when it fits, otherwise limited to a small overscroll. */
 export function clampView(v: View, world: Size, viewport: Size, insets: Insets = NO_INSETS): View {
-  const z = clampZoom(v.z, world, viewport);
+  const z = clampZoom(v.z, world, viewport, insets);
   return {
     z,
     x: clampAxis(v.x, world.width * z, insets.left, viewport.width - insets.right),
@@ -67,7 +67,7 @@ export function clampView(v: View, world: Size, viewport: Size, insets: Insets =
 
 /** Zoom to `z` keeping the world point under the screen point (sx, sy) fixed. */
 export function zoomAt(v: View, z: number, sx: number, sy: number, world: Size, viewport: Size, insets: Insets = NO_INSETS): View {
-  const nz = clampZoom(z, world, viewport);
+  const nz = clampZoom(z, world, viewport, insets);
   const wx = (sx - v.x) / v.z;
   const wy = (sy - v.y) / v.z;
   return clampView({ z: nz, x: sx - wx * nz, y: sy - wy * nz }, world, viewport, insets);
@@ -82,8 +82,7 @@ export function centerOn(wx: number, wy: number, z: number, world: Size, viewpor
 
 /** View that shows the whole world. */
 export function fitView(world: Size, viewport: Size, insets: Insets = NO_INSETS): View {
-  const z = Math.min(MAX_ZOOM, Math.max(0.1, Math.min(HOME_ZOOM, fitZoom(world, viewport, insets))));
-  return centerOn(world.width / 2, world.height / 2, z, world, viewport, insets);
+  return centerOn(world.width / 2, world.height / 2, minZoom(world, viewport, insets), world, viewport, insets);
 }
 
 /** Is the world point inside the free area (with a margin in screen px)? */

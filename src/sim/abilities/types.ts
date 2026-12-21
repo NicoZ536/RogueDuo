@@ -20,6 +20,8 @@ export class CastState {
   acc = 0;
   /** Button (Btn flag) that must stay held for hold-to-channel abilities (0 = none). */
   holdBtn = 0;
+  /** Multiplier of `costPerSec` for this cast (combat/hooks: cast terms). */
+  drainMul = 1;
   /** Free scratch numbers for scripts (reset on every cast start). */
   n0 = 0;
   n1 = 0;

@@ -13,10 +13,9 @@
  */
 import { circleBlocked } from '../movement';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
-import { walkable } from '../core/nav';
 import type { AiCtx } from '../enemies/types';
 import { Brain, brainOf } from './brain';
-import { navField } from './nav';
+import { clearPath, pathDirection } from './nav';
 
 const navDir = { x: 0, y: 0 };
 
@@ -51,18 +50,16 @@ export function steerTo(c: AiCtx, x: number, y: number, speedMul = 1): void {
   ai.moveMul = speedMul;
   mark(c);
   const t = c.target;
-  if (t && t.player && !walkable(c.w.layout, e.x, e.y, x, y, e.flying, e.radius + 0.05)) {
-    // the goal is (near) the hunted player: follow the shared flow field
+  if (t && t.ownerPlayer >= 0 && !clearPath(c.w, e.x, e.y, x, y, e.radius, e.flying)) {
+    // the goal is (near) the hunted player: follow the shared flow field. Summons have no field of their own —
+    // the one of their owner leads into the same part of the room
     const gx = x - t.x;
     const gy = y - t.y;
-    if (gx * gx + gy * gy < 36) {
-      const field = navField(c.w, t.player.index, e.flying);
-      if (field && field.direction(e.x, e.y, navDir)) {
-        ai.moveX = navDir.x;
-        ai.moveY = navDir.y;
-        sideStep(c);
-        return;
-      }
+    if (gx * gx + gy * gy < 36 && pathDirection(c.w, t.ownerPlayer, e.x, e.y, e.radius, e.flying, navDir)) {
+      ai.moveX = navDir.x;
+      ai.moveY = navDir.y;
+      sideStep(c);
+      return;
     }
   }
   ai.moveX = dx / d;

@@ -125,7 +125,12 @@ function condOk(
   if (c.dtype !== undefined && DAMAGE_TYPES[dtype] !== c.dtype) return false;
   if (c.status !== undefined && STATUS_IDS[statusIdx] !== c.status) return false;
   if (c.synergyId !== undefined && c.synergyId !== synergyId) return false;
-  if (c.targetStatus !== undefined && (!tgt || (tgt.statusMask & (1 << STATUS_IDS.indexOf(c.targetStatus))) === 0)) return false;
+  if (c.targetStatus !== undefined) {
+    if (!tgt) return false;
+    // killed actors have already lost their statuses: test the ones they died with
+    const mask = ev === TE.onKill || ev === TE.onEliteKill || ev === TE.onMinionDeath ? tgt.deathStatusMask : tgt.statusMask;
+    if ((mask & (1 << STATUS_IDS.indexOf(c.targetStatus))) === 0) return false;
+  }
   if (c.selfStatus !== undefined && (a.statusMask & (1 << STATUS_IDS.indexOf(c.selfStatus))) === 0) return false;
   const hp = a.hp / a.maxHp;
   if (ev === TE.onLowHp) {
@@ -218,6 +223,44 @@ export function fireTriggers(
   depth++;
   try {
     for (let i = 0; i < list.length; i++) tryFire(w, p, list[i], ev, tgt, abilityId, tags, dtype, statusIdx, synergyId, prevHp, px, py);
+  } finally {
+    depth--;
+  }
+}
+
+/**
+ * Fire only those triggers of event `ev` that explicitly ask for `tag` (`cond.abilityTag === tag`). For class events
+ * without a TriggerEvent of their own (e.g. "an enemy died near the Nekromant"): the ordinary triggers of the same
+ * event stay silent, and the tagged ones never react to the ordinary event unless a hit carries the tag.
+ */
+export function fireTaggedTriggers(w: World, p: PlayerState, ev: number, tag: string, tgt: Actor | null, tags: readonly string[], dtype = -1): void {
+  const list = p.trigByEvent[ev];
+  if (!list || list.length === 0 || depth >= 3) return;
+  depth++;
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i].def.cond;
+      if (c && c.abilityTag === tag) tryFire(w, p, list[i], ev, tgt, null, tags, dtype, -1, null, 1, NaN, NaN);
+    }
+  } finally {
+    depth--;
+  }
+}
+
+/**
+ * Fire only those triggers of event `ev` that explicitly ask for `tag` (`cond.abilityTag === tag`). For class events
+ * without a TriggerEvent of their own (e.g. "an enemy died near the Nekromant"): the ordinary triggers of the same
+ * event stay silent, and the tagged ones never react to the ordinary event unless a hit carries the tag.
+ */
+export function fireTaggedTriggers(w: World, p: PlayerState, ev: number, tag: string, tgt: Actor | null, tags: readonly string[], dtype = -1): void {
+  const list = p.trigByEvent[ev];
+  if (!list || list.length === 0 || depth >= 3) return;
+  depth++;
+  try {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i].def.cond;
+      if (c && c.abilityTag === tag) tryFire(w, p, list[i], ev, tgt, null, tags, dtype, -1, null, 1, NaN, NaN);
+    }
   } finally {
     depth--;
   }

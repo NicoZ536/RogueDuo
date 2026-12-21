@@ -21,15 +21,19 @@ import { DB } from '../../data/registry';
 import { ANIM_IDS, type SummonDef } from '../../data/types';
 import { DAMAGE_TYPES, STATUS_IDS } from '../../shared/ids';
 import { EntKind } from '../api';
-import { dealDamage, healActor, killActor } from '../combat/damage';
+import { dealDamage, healActor, killActor, lastHit } from '../combat/damage';
 import { effectOrigin, runEffects } from '../combat/effects';
 import { HF, hitFlagsOf } from '../combat/flags';
 import { applyStatus, refreshStats } from '../combat/status';
 import { TE, fireTriggers } from '../combat/triggers';
 import { moveActor, separate, teleportActor } from '../core/collision';
-import { CC, CC_NO_ACT, CC_NO_MOVE, type Actor, type StatusOnHit } from '../core/entities';
+import { CC, CC_NO_ACT, CC_NO_MOVE, type Actor, type Projectile, type StatusOnHit } from '../core/entities';
 import { DTYPE_INDEX, S, S_DMG0 } from '../core/stats';
+import { walkable } from '../core/nav';
+import { walkable } from '../core/nav';
+import type { Projectile } from '../core/entities';
 import { World } from '../core/world';
+import { lastHit } from '../combat/damage';
 import { spawnProjectile } from './projectiles';
 
 const ANIM_ATTACK = ANIM_IDS.indexOf('attack1');
@@ -48,6 +52,82 @@ function attackStatuses(def: SummonDef): StatusOnHit[] {
   }
   return s;
 }
+
+/** Per-tick brain of one SummonDef. Runs instead of the generic AI after lifetime, owner and CC checks. */
+export type SummonBrain = (w: World, a: Actor, def: SummonDef, owner: Actor, dt: number) => void;
+const brains = new Map<string, SummonBrain>();
+/** Replace the generic AI of a SummonDef (class scripts: leaps, focus targets, mixed attack / heal minions). */
+export function registerSummonBrain(defId: string, brain: SummonBrain): void {
+  brains.set(defId, brain);
+}
+
+/**
+ * Optional behaviour of a SummonDef id, registered by class scripts. Variant defs that share the id (an ability may
+ * pass a modified copy of a registered SummonDef to spawnSummon) share the hooks. All functions are module-level and
+ * must not allocate per call; per-unit state lives in Actor.s0..s3.
+ */
+export interface SummonHooks {
+  /**
+   * The unit follows its owner's current offensive stats (weapon damage, minionDamage, power, dmg_*, crit) for its
+   * whole life instead of keeping the values it was raised with.
+   */
+  live?: boolean;
+  onSpawn?(w: World, a: Actor, owner: Actor): void;
+  tick?(w: World, a: Actor, owner: Actor, dt: number): void;
+  /** Target choice: an enemy, null = none (stay with the anchor), undefined = engine default. Asked every tick. */
+  pickTarget?(w: World, a: Actor, owner: Actor): Actor | null | undefined;
+  /** Actor the unit stays close to (default: the owner). */
+  anchor?(w: World, a: Actor, owner: Actor): Actor;
+  /** One attack of the unit hit `tgt` for `amount`. */
+  onHit?(w: World, a: Actor, tgt: Actor, amount: number): void;
+  /** The lifetime ran out (after SummonDef.onDeath; not: killed or replaced). */
+  onExpire?(w: World, a: Actor, owner: Actor): void;
+  /** Any end: killed, expired or replaced. */
+  onEnd?(w: World, a: Actor): void;
+}
+const hooksById = new Map<string, SummonHooks>();
+export function registerSummonHooks(defId: string, hooks: SummonHooks): void {
+  hooksById.set(defId, hooks);
+}
+
+const projHit = (w: World, p: Projectile, tgt: Actor): void => {
+  const a = w.getAlive(p.ownerId);
+  if (a !== null && a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, lastHit.amount);
+};
+
+/**
+ * Optional behaviour of a SummonDef id, registered by class scripts. Variant defs that share the id (an ability may
+ * pass a modified copy of a registered SummonDef to spawnSummon) share the hooks. All functions are module-level and
+ * must not allocate per call; per-unit state lives in Actor.s0..s3.
+ */
+export interface SummonHooks {
+  /**
+   * The unit follows its owner's current offensive stats (weapon damage, minionDamage, power, dmg_*, crit) for its
+   * whole life instead of keeping the values it was raised with.
+   */
+  live?: boolean;
+  onSpawn?(w: World, a: Actor, owner: Actor): void;
+  tick?(w: World, a: Actor, owner: Actor, dt: number): void;
+  /** Target choice: an enemy, null = none (stay with the anchor), undefined = engine default. Asked every tick. */
+  pickTarget?(w: World, a: Actor, owner: Actor): Actor | null | undefined;
+  /** Actor the unit stays close to (default: the owner). */
+  anchor?(w: World, a: Actor, owner: Actor): Actor;
+  /** One attack of the unit hit `tgt` for `amount`. */
+  onHit?(w: World, a: Actor, tgt: Actor, amount: number): void;
+  /** The lifetime ran out (after SummonDef.onDeath; not: killed or replaced). */
+  onExpire?(w: World, a: Actor, owner: Actor): void;
+  /** Any end: killed, expired or replaced. */
+  onEnd?(w: World, a: Actor): void;
+}
+const hooksById = new Map<string, SummonHooks>();
+export function registerSummonHooks(defId: string, hooks: SummonHooks): void {
+  hooksById.set(defId, hooks);
+}
+
+const projHit = (w: World, p: Projectile, tgt: Actor): void => {
+  const a = w.getAlive(p.ownerId);
+  if (a !== null && a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, lastHit.amount);
+};
 
 export function countSummons(w: World, ownerId: number, def: SummonDef | null): number {
   let n = 0;
@@ -104,16 +184,7 @@ export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y
   a.extraSummon = extra;
   a.dmgCoeffMul = damageCoeff > 0 && def.damageCoeff > 0 ? damageCoeff / def.damageCoeff : 1;
   a.base.base(S.maxHp, Math.max(1, owner.maxHp * (hpPct > 0 ? hpPct : def.hpPct) * (1 + owner.stats[S.minionHp])));
-  a.base.base(S.weaponDamage, owner.stats[S.weaponDamage] * (1 + owner.stats[S.minionDamage]));
-  a.base.base(S.critChance, owner.stats[S.critChance]);
-  a.base.base(S.critDamage, owner.stats[S.critDamage]);
-  a.base.add[S.power] = owner.statAdd[S.power];
-  a.base.more[S.power] = owner.statMul[S.power];
-  for (let t = 0; t < DAMAGE_TYPES.length; t++) {
-    a.base.add[S_DMG0 + t] = owner.statAdd[S_DMG0 + t];
-    a.base.more[S_DMG0 + t] = owner.statMul[S_DMG0 + t];
-  }
-  refreshStats(a);
+  inheritOffence(a, owner);
   a.hp = a.maxHp;
   teleportActor(w, a, x, y);
   a.facing = owner.facing;
@@ -123,12 +194,31 @@ export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y
   a.animDur = 0.4;
   a.animT = 0.4;
   w.emit({ t: 'spawn', ent: a.id, how: 'summon' });
+  a.summonHooks = hooksById.get(def.id) ?? null;
+  if (a.summonHooks !== null && a.summonHooks.onSpawn) a.summonHooks.onSpawn(w, a, owner);
   return a;
+}
+
+/** Copy the owner's offensive stats into the unit's base layer. */
+function inheritOffence(a: Actor, owner: Actor): void {
+  const b = a.base;
+  b.add[S.weaponDamage] = owner.stats[S.weaponDamage] * (1 + owner.stats[S.minionDamage]);
+  b.add[S.critChance] = owner.stats[S.critChance];
+  b.add[S.critDamage] = owner.stats[S.critDamage];
+  b.add[S.power] = owner.statAdd[S.power];
+  b.more[S.power] = owner.statMul[S.power];
+  for (let t = 0; t < DAMAGE_TYPES.length; t++) {
+    b.add[S_DMG0 + t] = owner.statAdd[S_DMG0 + t];
+    b.more[S_DMG0 + t] = owner.statMul[S_DMG0 + t];
+  }
+  a.ownerRev = owner.statsRev;
+  refreshStats(a);
 }
 
 /** Remove a summon quietly (lifetime over, owner gone): death event, but no onDeath effects / triggers. */
 export function expireSummon(w: World, a: Actor): void {
   if (!a.alive) return;
+  if (a.summonHooks !== null && a.summonHooks.onEnd) a.summonHooks.onEnd(w, a);
   a.alive = false;
   a.targetable = false;
   a.removeT = 0.3;
@@ -151,6 +241,30 @@ function moveTowards(w: World, a: Actor, x: number, y: number, dt: number, stopD
   const step = Math.min(sp * dt, d - stopDist);
   moveActor(w, a, (dx / d) * step, (dy / d) * step);
   a.facing = Math.atan2(dy, dx);
+}
+
+const navDir = { x: 0, y: 0 };
+/** Walk back to the anchor: straight when the line is walkable, otherwise along the flow field to that player. */
+function followAnchor(w: World, a: Actor, anchor: Actor, dt: number): void {
+  if (!a.flying && anchor.player !== null && !walkable(w.layout, a.x, a.y, anchor.x, anchor.y, false, a.radius + 0.05)) {
+    if (w.nav.toPlayer[anchor.player.index].direction(a.x, a.y, navDir)) {
+      moveTowards(w, a, a.x + navDir.x * 3, a.y + navDir.y * 3, dt, 0);
+      return;
+    }
+  }
+  moveTowards(w, a, anchor.x, anchor.y, dt, 2.2);
+}
+
+const navDir = { x: 0, y: 0 };
+/** Walk back to the anchor: straight when the line is walkable, otherwise along the flow field to that player. */
+function followAnchor(w: World, a: Actor, anchor: Actor, dt: number): void {
+  if (!a.flying && anchor.player !== null && !walkable(w.layout, a.x, a.y, anchor.x, anchor.y, false, a.radius + 0.05)) {
+    if (w.nav.toPlayer[anchor.player.index].direction(a.x, a.y, navDir)) {
+      moveTowards(w, a, a.x + navDir.x * 3, a.y + navDir.y * 3, dt, 0);
+      return;
+    }
+  }
+  moveTowards(w, a, anchor.x, anchor.y, dt, 2.2);
 }
 
 function lowestAlly(w: World, a: Actor, r: number): Actor | null {
@@ -188,6 +302,7 @@ function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
       p.tags = def.tags;
       p.abilityId = def.id;
       if (statusIdx >= 0) p.statuses = attackStatuses(def);
+      if (a.summonHooks !== null && a.summonHooks.onHit) p.onHitFn = projHit;
       return;
     }
   }
@@ -195,18 +310,20 @@ function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
     const n = w.queryTargets(tgt.x, tgt.y, atk.radius, World.enemyTeam(a.team), scratch);
     for (let i = 0; i < n; i++) {
       const o = scratch[i];
-      dealDamage(w, a, o, amount, dt, hfBase | HF.Aoe, def.id, def.tags);
+      const dealt = dealDamage(w, a, o, amount, dt, hfBase | HF.Aoe, def.id, def.tags);
       if (statusIdx >= 0 && o.alive) applyStatus(w, o, statusIdx, 1, 0, a);
+      if (a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, o, dealt);
     }
-    w.vfx(`explosion_${atk.dtype}`, tgt.x, tgt.y, 0, atk.radius);
+    w.vfx(a.areaVfx ?? `explosion_${atk.dtype}`, tgt.x, tgt.y, 0, atk.radius);
     return;
   }
   const dx = tgt.x - a.x;
   const dy = tgt.y - a.y;
   const reach = atk.range + a.radius + tgt.radius + 0.8;
   if (dx * dx + dy * dy > reach * reach) return; // target escaped during the windup
-  dealDamage(w, a, tgt, amount, dt, hfBase | HF.Melee, def.id, def.tags);
+  const dealt = dealDamage(w, a, tgt, amount, dt, hfBase | HF.Melee, def.id, def.tags);
   if (statusIdx >= 0 && tgt.alive) applyStatus(w, tgt, statusIdx, 1, 0, a);
+  if (a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, dealt);
   w.vfx(`hit_${atk.dtype}`, tgt.x, tgt.y);
 }
 
@@ -229,10 +346,22 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
       effectOrigin.y = a.y;
       runEffects(w, def.onDeath, owner.alive ? owner : a, null, a.x, a.y, 1, HF.Proc, def.id);
     }
+    if (a.summonHooks !== null && a.summonHooks.onExpire && owner.alive) a.summonHooks.onExpire(w, a, owner);
     return;
+  }
+  const hooks = a.summonHooks;
+  if (hooks !== null) {
+    if (hooks.live && a.ownerRev !== owner.statsRev) inheritOffence(a, owner);
+    if (hooks.tick) hooks.tick(w, a, owner, dt);
+    if (!a.alive) return;
   }
   if ((a.cc & CC_NO_ACT) !== 0) {
     a.atkT = 0;
+    return;
+  }
+  const brain = brains.get(def.id);
+  if (brain) {
+    brain(w, a, def, owner, dt);
     return;
   }
   if (a.atkCd > 0) a.atkCd -= dt;
@@ -255,24 +384,27 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
         }
         performAttack(w, a, def, tgt);
       }
-      a.atkCd = atk.cooldown;
+      a.atkCd = atk.cooldown / (1 + a.stats[S.attackSpeed]);
     }
     return;
   }
 
-  // leash to the owner
-  const odx = owner.x - a.x;
-  const ody = owner.y - a.y;
+  // leash to the owner (or the actor a hook assigned the unit to)
+  const anchor = hooks !== null && hooks.anchor ? hooks.anchor(w, a, owner) : owner;
+  const odx = anchor.x - a.x;
+  const ody = anchor.y - a.y;
   const od = Math.sqrt(odx * odx + ody * ody);
   if (od > LEASH && a.baseSpeed > 0) {
-    teleportActor(w, a, owner.x - Math.cos(owner.facing) * 1.2, owner.y - Math.sin(owner.facing) * 1.2);
+    teleportActor(w, a, anchor.x - Math.cos(anchor.facing) * 1.2, anchor.y - Math.sin(anchor.facing) * 1.2);
     return;
   }
   if (def.ai === 'decoy') return;
   const canMove = a.baseSpeed > 0 && (a.cc & CC_NO_MOVE) === 0;
 
   let tgt: Actor | null;
-  if (def.ai === 'healer') tgt = lowestAlly(w, a, 12);
+  const picked = hooks !== null && hooks.pickTarget ? hooks.pickTarget(w, a, owner) : undefined;
+  if (picked !== undefined) tgt = picked;
+  else if (def.ai === 'healer') tgt = lowestAlly(w, a, 12);
   else {
     tgt = a.atkTargetId ? w.getAlive(a.atkTargetId) : null;
     if (tgt && (!tgt.targetable || tgt.team === a.team)) tgt = null;
@@ -286,7 +418,7 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
 
   if (!tgt) {
     // idle: stay close to the owner
-    if (canMove && od > 3) moveTowards(w, a, owner.x, owner.y, dt, 2.2);
+    if (canMove && od > 3) followAnchor(w, a, anchor, dt);
     if (canMove) separate(w, a, dt);
     return;
   }

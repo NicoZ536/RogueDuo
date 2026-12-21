@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import { createProfile } from '@/meta';
 import { seedSkilltreeProfile } from '@/ui/harness/panels/skilltree_seed';
-import { NODE_BOX_W, layoutTree } from '@/ui/panels/skilltree/layout';
+import { NODE, NODE_BOX_W, layoutTree } from '@/ui/panels/skilltree/layout';
 import { abilityPreviews, grantedBy, paramLabel, previewAbilityIds } from '@/ui/panels/skilltree/preview';
 import { HOME_ZOOM, MAX_ZOOM, centerOn, clampView, fitView, isVisible, minZoom, overflows, visibleRect, zoomAt } from '@/ui/panels/skilltree/viewport';
 import { loadClasses } from './fixtures';
@@ -94,6 +94,18 @@ describe('viewport math', () => {
     expect(clampView({ x: 0, y: 0, z: 9 }, world, vp).z).toBe(MAX_ZOOM);
     expect(overflows(fit, world, vp)).toBe(false);
     expect(overflows({ x: 0, y: 0, z: HOME_ZOOM }, world, vp)).toBe(true);
+  });
+
+  it('fits the whole tree into the free area below the title and beside the sheet', () => {
+    const insets = { left: 0, right: 200, top: 50, bottom: 0 };
+    const fit = fitView(world, vp, insets);
+    expect(fit.y).toBeGreaterThanOrEqual(50 - 0.001);
+    expect(fit.y + world.height * fit.z).toBeLessThanOrEqual(vp.height + 0.001);
+    expect(fit.x + world.width * fit.z).toBeLessThanOrEqual(vp.width - 200 + 0.001);
+  });
+
+  it('draws nodes at 56 px or more at the default zoom', () => {
+    expect(NODE * HOME_ZOOM).toBeGreaterThanOrEqual(56);
   });
 
   it('keeps the point under the finger fixed while zooming and centres nodes', () => {

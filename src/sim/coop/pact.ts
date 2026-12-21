@@ -192,7 +192,7 @@ export function shareHeal(w: World, p: PlayerState, raw: number): void {
   const dy = b.y - a.y;
   if (dx * dx + dy * dy > SHARED_HEAL_RADIUS * SHARED_HEAL_RADIUS) return;
   let amount = raw * SHARED_HEAL_PCT;
-  const room = b.maxHp - b.hp;
+  const room = b.maxHp * o.healCap - b.hp;
   if (amount > room) amount = room;
   if (!(amount > 0)) return;
   b.hp += amount;

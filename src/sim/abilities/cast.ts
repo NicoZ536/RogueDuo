@@ -12,6 +12,7 @@
 import { ANIM_IDS } from '../../data/types';
 import { Btn, Slot } from '../api';
 import type { ResolvedAbility } from '../build/ability';
+import { castTerms } from '../combat/hooks';
 import { TE, fireTriggers } from '../combat/triggers';
 import { CC, CC_NO_ACT } from '../core/entities';
 import { S } from '../core/stats';
@@ -43,7 +44,7 @@ export function castBlockReason(w: World, p: PlayerState, slot: number): string 
   if ((a.cc & CC.Root) !== 0 && ab.tags.includes('movement')) return 'root';
   if (p.reviveTarget >= 0) return 'revive';
   if (s.charges <= 0) return 'cooldown';
-  if (ab.cost > 0 && p.resource < ab.cost) return 'resource';
+  if (ab.cost > 0 && p.resource < castTerms(p, ab).cost) return 'resource';
   if (kind === 'ultimate' && p.ultCharge < ab.ultCost) return 'ult';
   return '';
 }
@@ -98,9 +99,13 @@ function fire(w: World, p: PlayerState): void {
   }
   // pay (resource conditions of onCast / onUltimate triggers see the amount before the payment)
   p.castResource = p.resource;
-  if (ab.cost !== 0) {
+  const terms = castTerms(p, ab, w);
+  const cost = terms.cost;
+  const cdMul = terms.cdMul;
+  cs.drainMul = terms.drainMul;
+  if (cost !== 0) {
     const max = a.stats[S.resourceMax];
-    p.resource -= ab.cost;
+    p.resource -= cost;
     if (p.resource > max) p.resource = max;
     if (p.resource < 0) p.resource = 0;
   }
@@ -108,7 +113,8 @@ function fire(w: World, p: PlayerState): void {
   if (kind === 'ultimate') p.ultCharge = Math.max(0, p.ultCharge - ab.ultCost);
   s.charges--;
   s.cdMax = effectiveCooldown(p, ab);
-  if (s.cd <= 0) s.cd = s.cdMax;
+  if (s.cd <= 0) s.cd = s.cdMax * cdMul;
+  else if (cdMul < 1) s.cd = Math.max(0.001, s.cd - s.cdMax * (1 - cdMul)); // another charge is recharging: same time saved
   if (s.cdMax <= 0) {
     s.cd = 0;
     s.charges = s.maxCharges;
@@ -187,6 +193,7 @@ function start(w: World, p: PlayerState, slot: number, manual: boolean, ax: numb
   cs.acc = 0;
   cs.holdBtn = 0;
   cs.n0 = cs.n1 = cs.n2 = cs.n3 = 0;
+  cs.drainMul = 1;
   const animBase = ANIM_IDS.indexOf(ab.def.anim);
   a.anim = basic && animBase === ANIM_ATTACK1 ? ANIM_ATTACK1 + (c.step > 2 ? 2 : c.step) : animBase;
   a.animSeq = (a.animSeq + 1) & 0xffff;
@@ -260,7 +267,7 @@ export function stepCast(w: World, p: PlayerState, dt: number): void {
       cs.t -= dt;
       cs.elapsed += dt;
       let go = true;
-      const drain = ab.params.costPerSec ?? 0;
+      const drain = (ab.params.costPerSec ?? 0) * cs.drainMul;
       if (drain > 0) {
         p.resource -= drain * dt;
         if (p.resource <= 0) {

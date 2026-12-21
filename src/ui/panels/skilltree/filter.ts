@@ -39,9 +39,9 @@ export class FilterSheet {
     private readonly onChange: (f: TreeFilter) => void,
   ) {
     this.input = textInput({ value: '', label: 'Stichwort', placeholder: 'z. B. Brand, Heilung, Partner', maxLength: 40, onCommit: () => undefined, onInput: (v) => this.emit({ ...this.filter, text: v }) });
-    this.body = scrollArea(scope, { class: 'st-detail' }, h('label.st-builds__field', h('span.st-detail__section', 'Stichwort'), this.input), h('div.st-detail__section', 'Talentarten'), this.chips);
-    const reset = button({ label: 'Filter löschen', onClick: () => this.emit({ text: '', kinds: [] }, true) });
-    this.foot = h('div.st-detail__foot', this.count, h('div.st-detail__buttons', reset));
+    this.body = scrollArea(scope, { class: 'st-detail' }, this.input, this.chips);
+    const reset = button({ label: 'Löschen', size: 'sm', onClick: () => this.emit({ text: '', kinds: [] }, true) });
+    this.foot = h('div.st-filter__foot', this.count, reset);
     this.head.append(h('div.st-detail__title', h('div.st-detail__name', 'Talente hervorheben'), h('div.st-detail__meta', h('span.st-detail__rank', 'Stichwort oder Art – Treffer leuchten im Baum'))));
   }
 
@@ -65,9 +65,9 @@ export class FilterSheet {
         if (!n) continue;
         const chip = h(
           'button.st-kindchip',
-          { type: 'button', data: { kind }, aria: { pressed: 'false' } },
+          { type: 'button', data: { kind }, title: KIND_HINTS[kind], aria: { pressed: 'false', label: `${KIND_NAMES[kind]} (${n}): ${KIND_HINTS[kind]}` } },
           nodeBadge(kind, 'available', KIND_ICON[kind], 30),
-          h('span.st-kindchip__text', h('span.st-kindchip__name', `${KIND_NAMES[kind]} (${n})`), h('span.st-kindchip__hint', KIND_HINTS[kind])),
+          h('span.st-kindchip__text', h('span.st-kindchip__name', KIND_NAMES[kind]), h('span.st-kindchip__hint', n === 1 ? '1 Talent' : `${n} Talente`)),
         );
         chip.addEventListener('click', () => {
           const kinds = this.filter.kinds.includes(kind) ? this.filter.kinds.filter((k) => k !== kind) : [...this.filter.kinds, kind];

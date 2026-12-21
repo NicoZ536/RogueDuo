@@ -13,7 +13,7 @@ import './patterns/support';
 import './affixes';
 
 export { Brain, brainOf, initBrain, aiBegin, aiDamaged, replan, commit, setMode, threatPick, PICK_DEFAULT, PICK_ASSASSIN, PICK_FAR, PLAN_INTERVAL } from './brain';
-export { NavField, navField, NAV_INTERVAL } from './nav';
+export { NavField, navField, pathDirection, clearPath, NAV_INTERVAL, WIDE_RADIUS } from './nav';
 export {
   pickAttack,
   startAttack,

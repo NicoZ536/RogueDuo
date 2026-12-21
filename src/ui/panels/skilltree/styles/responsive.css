@@ -1,0 +1,56 @@
+/* ── small phones (667 × 375 and narrower) ──────────────────────────────── */
+@media (max-width: 720px) {
+  .rd-window__body.st-root {
+    --st-strip: 66px;
+    --st-list: 104px;
+    --st-loadout: 62px;
+  }
+  .st-top {
+    gap: var(--rd-s2);
+  }
+  .st-pool__detail {
+    display: none;
+  }
+  .st-top__builds > svg {
+    display: none;
+  }
+  .st-sheet {
+    width: min(300px, 56%);
+  }
+  .st-sheet.is-wide {
+    width: min(520px, calc(100% - var(--st-strip)));
+  }
+  .st-main.has-list .st-sheet.is-wide {
+    width: calc(100% - var(--st-strip) - var(--st-list));
+  }
+  .rd-root .st-tab {
+    gap: 7px;
+    padding-left: 6px;
+  }
+  .st-tab__label {
+    font-size: 13px;
+  }
+  .st-top__name {
+    letter-spacing: 0.08em;
+  }
+  .st-detail__buttons > * {
+    letter-spacing: 0.02em;
+  }
+  .st-detail__buttons > .st-detail__learn {
+    flex: 1.25 1 0;
+  }
+  .rd-root .st-slot {
+    width: 54px;
+  }
+}
+@media (max-height: 380px) {
+  .st-top {
+    height: 48px;
+  }
+  .rd-root .st-slot {
+    min-height: 48px;
+  }
+  .st-slot__cap {
+    display: none;
+  }
+}

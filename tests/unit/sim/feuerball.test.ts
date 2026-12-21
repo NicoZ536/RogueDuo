@@ -131,7 +131,7 @@ describe('Feuerball variants (arkanistin_mods)', () => {
     const w = sim.world;
     const e = target(w, 9, 9, 'core_dummy');
     cast(sim);
-    stepSec(sim, 0.35);
+    stepSec(sim, 0.27);
     expect(w.projectiles.length).toBe(3);
     const dirs = w.projectiles.map((p) => p.dir).sort((a, b) => a - b);
     expect(dirs[2] - dirs[0]).toBeGreaterThan(0.3);

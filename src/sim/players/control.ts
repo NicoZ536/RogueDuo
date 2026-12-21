@@ -132,11 +132,12 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
 
   // regeneration and class resource rules
   const st = a.stats;
-  if (st[S.hpRegen] > 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + st[S.hpRegen] * dt);
+  const hpCap = a.maxHp * p.healCap;
+  if (st[S.hpRegen] > 0 && a.hp < hpCap) a.hp = Math.min(hpCap, a.hp + st[S.hpRegen] * dt);
   const fighting = inCombat(w, p);
   const rmax = st[S.resourceMax];
   let res = p.resource + st[S.resourceRegen] * dt;
-  if (!fighting && a.classDef && a.classDef.resource.decay > 0) res -= a.classDef.resource.decay * dt;
+  if (!fighting && !p.noDecay && a.classDef && a.classDef.resource.decay > 0) res -= a.classDef.resource.decay * dt;
   p.resource = clamp(res, 0, rmax);
   if (fighting || w.enemiesAlive > 0) tickIntervalTriggers(w, p, dt);
 

@@ -1,0 +1,274 @@
+/*
+ * Skill-tree panel: header and rail. Builds on the design tokens (src/ui/styles/tokens.css); every class is prefixed `st-`.
+ * Layout (landscape): header 48 px · rail | canvas | loadout column · side sheet sliding over the right edge.
+ */
+
+/* The panel brings its own header (back control top-left), so the stock window head is not shown. */
+.rd-panelhost[data-panel='skilltree'] .rd-window__head,
+.rd-window:has(> .st-root) > .rd-window__head {
+  display: none;
+}
+.rd-window__body.st-root {
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  --st-accent: var(--rd-gold);
+  --st-strip: 68px;
+  --st-list: 118px;
+  --st-loadout: 68px;
+}
+
+/* ── header ─────────────────────────────────────────────────────────────── */
+.st-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+  height: 52px;
+  padding: 0 var(--rd-s3) 0 var(--rd-s2);
+  border-bottom: 1px solid var(--rd-line);
+  background: linear-gradient(180deg, rgba(217, 179, 106, 0.08), transparent);
+}
+.st-top__title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.st-top__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-md);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
+  line-height: 1.15;
+}
+.st-top__sub {
+  font-size: var(--rd-fs-xs);
+  color: var(--rd-bone-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.st-pool {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  min-height: 40px;
+  padding: 3px var(--rd-s3) 3px 6px;
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.55);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+  --st-pool: var(--rd-gold-hi);
+}
+.st-pool[data-pool='coop'],
+.st-pool[data-pool='character'],
+.st-pool[data-pool='permanent'] {
+  --st-pool: var(--rd-soul);
+}
+.st-pool.has-points {
+  border-color: var(--st-pool);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.5),
+    0 0 12px color-mix(in srgb, var(--st-pool) 28%, transparent);
+}
+.st-pool__free {
+  font-size: var(--rd-fs-sm);
+  line-height: 1.15;
+  color: var(--rd-bone);
+  white-space: nowrap;
+}
+.st-pool__free b {
+  font-size: var(--rd-fs-md);
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--st-pool);
+}
+.st-pool__detail {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.15;
+  color: var(--rd-bone-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.st-top__actions {
+  margin-left: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+}
+.st-top__actions .rd-btn__sub {
+  font-size: var(--rd-fs-xs);
+  white-space: nowrap;
+}
+.st-top__actions .rd-btn__label {
+  align-items: center;
+  gap: 0;
+}
+.st-top__static {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--rd-tap);
+  padding: 0 var(--rd-s2);
+  font-size: var(--rd-fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rd-bone-dim);
+}
+/* ── body ───────────────────────────────────────────────────────────────── */
+.st-main {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+/* rail: pool strip + trees of the open pool */
+.st-rail {
+  flex: none;
+  display: flex;
+  min-height: 0;
+  border-right: 1px solid var(--rd-line-soft);
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.62), rgba(11, 10, 16, 0.2));
+}
+.st-strip {
+  flex: none;
+  width: var(--st-strip);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--rd-line-soft);
+}
+.rd-root .st-pooltab {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 2px 1px;
+  color: var(--rd-bone-dim);
+  --st-pool: var(--rd-soul);
+  transition:
+    background var(--rd-t) var(--rd-ease),
+    color var(--rd-t) var(--rd-ease);
+}
+.rd-root .st-pooltab[data-pool='class'] {
+  --st-pool: var(--rd-gold);
+}
+.st-pooltab + .st-pooltab {
+  border-top: 1px solid var(--rd-line-faint);
+}
+.st-pooltab__name {
+  font-size: var(--rd-fs-xs);
+  font-weight: 500;
+  line-height: 1.15;
+}
+.st-pooltab__free {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--rd-bone-dim);
+}
+.st-pooltab__free.has-points {
+  font-weight: 700;
+  color: var(--st-pool);
+}
+.st-pooltab.is-empty > svg {
+  opacity: 0.45;
+}
+.rd-root .st-pooltab.is-active {
+  color: var(--rd-bone);
+  background: radial-gradient(90% 80% at 0% 50%, color-mix(in srgb, var(--st-pool) 30%, transparent), transparent);
+}
+.st-pooltab.is-active::before,
+.st-tab.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--st-pool, var(--st-accent));
+  box-shadow: 0 0 10px var(--st-pool, var(--st-accent));
+}
+.st-treelist {
+  flex: none;
+  width: var(--st-list);
+  display: flex;
+  flex-direction: column;
+}
+.st-treelist[hidden] {
+  display: none;
+}
+.st-treelist__note {
+  margin: auto 0;
+  padding: var(--rd-s3) var(--rd-s2);
+  font-size: var(--rd-fs-sm);
+  line-height: 1.35;
+  text-align: center;
+  color: var(--rd-bone-dim);
+}
+.rd-root .st-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-height: var(--rd-tap);
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: 2px 4px 2px 8px;
+  text-align: left;
+  color: var(--rd-bone-dim);
+  transition:
+    background var(--rd-t) var(--rd-ease),
+    color var(--rd-t) var(--rd-ease);
+}
+.st-tab + .st-tab {
+  border-top: 1px solid var(--rd-line-faint);
+}
+.st-tab:active,
+.st-pooltab:active {
+  background: var(--rd-gold-wash);
+}
+.st-tab__icon {
+  position: relative;
+  flex: none;
+  display: grid;
+}
+.st-tab__label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--rd-fs-sm);
+  font-weight: 500;
+  line-height: 1.1;
+  hyphens: auto;
+}
+.st-tab__count {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  min-width: 17px;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-size: var(--rd-fs-xs);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--st-accent);
+  background: var(--rd-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--st-accent) 45%, transparent);
+}
+.st-tab__count[hidden] {
+  display: none;
+}
+.rd-root .st-tab.is-active {
+  color: var(--rd-bone);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--st-accent) 28%, transparent), color-mix(in srgb, var(--st-accent) 5%, transparent) 90%);
+}

@@ -335,7 +335,11 @@ export function abilityPreviews(profile: Profile, classId: ClassId | null, treeI
         otherChanges++;
         continue;
       }
-      rows.push(row(key, label.label, x, y, (v) => fmtUnit(v, label.unit), null, false));
+      const r = row(key, label.label, x, y, (v) => fmtUnit(v, label.unit), null, false);
+      // a value the talent introduces (or removes) is absent, not "0 m"
+      if (x === 0 && !(key in before.params)) r.before = '–';
+      if (y === 0 && !(key in after.params)) r.after = '–';
+      rows.push(r);
     }
     const notes: string[] = [];
     let newBehaviour = false;

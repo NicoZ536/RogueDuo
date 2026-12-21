@@ -7,9 +7,9 @@
 import type { AppContext } from '@/app/api';
 import { DB } from '@/data/registry';
 import type { TalentTreeDef } from '@/data/types';
-import { pointsSpentInTree, respecCost, treePool, treeRanks, type PoolId } from '@/meta';
+import { pointsSpentInTree, respecCost, treePool, treeRanks } from '@/meta';
 import type { ClassId } from '@/shared/ids';
-import { button, iconButton, scrollArea } from '../../core/components';
+import { button, iconButton } from '../../core/components';
 import { clear, h } from '../../core/dom';
 import { fmtInt } from '../../core/format';
 import { icon } from '../../core/icon';
@@ -22,10 +22,11 @@ import { FilterSheet } from './filter';
 import { layoutTree, type TreeLayout } from './layout';
 import { LoadoutBar, PickerView, slotKey } from './loadout';
 import { availableAbilityIds, buildsView, currentClassPoints, loadoutSlots, pickDetail, pickOptions } from './loadout_model';
-import { EMPTY_FILTER, allTabs, defaultTreeId, filterActive, matchNodes, nodeDetail, nodeVisuals, poolDetailText, poolFreeText, treeGroups, type NodeVisual, type TreeFilter, type TreeGroup, type TreeTab } from './model';
+import { EMPTY_FILTER, allTabs, defaultTreeId, filterActive, matchNodes, nodeDetail, nodeVisuals, poolDetailText, treeGroups, type NodeVisual, type TreeFilter, type TreeGroup, type TreeTab } from './model';
 import { abilityPreviews, previewAbilityIds } from './preview';
+import { TreeRail } from './rail';
 import { SideSheet } from './sidesheet';
-import { POOL_TEXT, pointsWord } from './text';
+import { POOL_TEXT, pointsWord, poolUnit } from './text';
 
 type SheetKind = 'node' | 'picker' | 'builds' | 'filter';
 
@@ -47,7 +48,6 @@ export class SkilltreePanel extends Panel {
   private readonly fresh = new Set<string>();
   private known = new Set<string>();
   private readonly layouts = new Map<string, TreeLayout>();
-  private railSig = '';
 
   private canvas!: TreeCanvas;
   private sheet!: SideSheet;
@@ -57,9 +57,7 @@ export class SkilltreePanel extends Panel {
   private filterSheet!: FilterSheet;
   private loadout!: LoadoutBar;
 
-  private readonly rail = h('div.st-rail__list');
-  private readonly tabEls = new Map<string, { btn: HTMLButtonElement; count: HTMLElement }>();
-  private readonly groupEls = new Map<PoolId, HTMLElement>();
+  private rail!: TreeRail;
   private readonly subEl = h('div.st-top__sub');
   private readonly poolEl = h('div.st-pool', { role: 'status' });
   private readonly treeInfo = h('div.st-treeinfo');
@@ -131,7 +129,7 @@ export class SkilltreePanel extends Panel {
       back,
       h('div.st-top__title', h('div.st-top__name', 'Talente'), this.subEl),
       this.poolEl,
-      h('div.st-top__actions', this.filterBtn, this.resetBtn, this.resetNote, this.buildsBtn),
+      h('div.st-top__actions', this.resetBtn, this.resetNote, this.buildsBtn),
     );
 
     this.filterChip = h('button.st-filterchip', { type: 'button', hidden: true }) as HTMLButtonElement;
@@ -140,10 +138,11 @@ export class SkilltreePanel extends Panel {
       this.paintTree();
       this.renderSheet();
     });
-    this.canvas.overlay.append(this.treeInfo, this.banner, this.filterChip);
+    this.filterBtn.classList.add('st-filterbtn');
+    this.canvas.overlay.append(this.treeInfo, this.banner, this.filterChip, this.filterBtn);
     this.stage.append(this.canvas.el, this.empty);
-    const rail = scrollArea(this.scope, { class: 'st-rail' }, this.rail);
-    this.main.append(rail, this.stage, this.loadout.el, this.sheet.el);
+    this.rail = new TreeRail({ show: (treeId) => this.showTree(treeId), explain: (text) => this.ctx.toast(text, 'info') });
+    this.main.append(this.rail.el, this.stage, this.loadout.el, this.sheet.el);
     this.el.append(top, this.main);
 
     if (this.classId) this.known = availableAbilityIds(profile, this.classId);
@@ -209,49 +208,8 @@ export class SkilltreePanel extends Panel {
   }
 
   private renderRail(): void {
-    const sig = this.groups.map((g) => `${g.pool}:${g.note ?? ''}:${g.tabs.map((t) => t.treeId).join(',')}`).join('|');
-    if (sig !== this.railSig) {
-      this.railSig = sig;
-      clear(this.rail);
-      this.tabEls.clear();
-      this.groupEls.clear();
-      for (const g of this.groups) {
-        const free = h('span.st-group__free');
-        this.groupEls.set(g.pool, free);
-        const box = h('div.st-railgroup', { data: { pool: g.pool } }, h('div.st-railgroup__head', h('span.st-railgroup__title', g.title), free));
-        for (const tab of g.tabs) {
-          const count = h('span.st-tab__count');
-          const btn = h(
-            'button.st-tab',
-            { type: 'button', role: 'tab', data: { tree: tab.treeId, role: tab.role }, style: { '--st-accent': tab.color } },
-            icon(tab.icon, 26, { frame: 'round' }),
-            h('span.st-tab__label', tab.label),
-            count,
-          );
-          btn.addEventListener('click', () => this.showTree(tab.treeId));
-          this.tabEls.set(tab.treeId, { btn, count });
-          box.appendChild(btn);
-        }
-        if (g.note) box.appendChild(h('p.st-railgroup__note', g.note));
-        this.rail.appendChild(box);
-      }
-    }
-    for (const g of this.groups) {
-      const free = this.groupEls.get(g.pool);
-      if (free) {
-        free.textContent = g.tabs.length ? poolFreeText(g.pool, g.points) : '';
-        free.classList.toggle('has-points', g.points.free > 0 && g.pool !== 'permanent');
-      }
-      for (const tab of g.tabs) {
-        const els = this.tabEls.get(tab.treeId);
-        if (!els) continue;
-        const active = tab.treeId === this.treeId;
-        els.btn.classList.toggle('is-active', active);
-        els.btn.setAttribute('aria-selected', String(active));
-        els.count.textContent = tab.spent > 0 ? fmtInt(tab.spent) : '';
-        els.btn.setAttribute('aria-label', `${tab.label}: ${fmtInt(tab.spent)} ${g.pool === 'permanent' ? 'Seelenscherben investiert' : 'Punkte vergeben'}`);
-      }
-    }
+    this.rail.render(this.groups, this.treeId);
+    this.main.classList.toggle('has-list', this.rail.hasList);
   }
 
   private renderHeader(): void {
@@ -268,8 +226,8 @@ export class SkilltreePanel extends Panel {
       const text = POOL_TEXT[tab.pool];
       this.poolEl.dataset.pool = tab.pool;
       this.poolEl.classList.toggle('has-points', group.points.free > 0);
-      this.poolEl.append(icon(text.icon, 26, { frame: 'round' }), h('div.st-pool__text', h('div.st-pool__free', h('b', poolFreeText(tab.pool, group.points)), h('span', ` ${text.unit}`)), h('div.st-pool__detail', poolDetailText(tab.pool, group.points))));
-      this.poolEl.setAttribute('aria-label', `${text.unit}: ${poolFreeText(tab.pool, group.points)}, ${poolDetailText(tab.pool, group.points)}`);
+      this.poolEl.append(icon(text.icon, 26, { frame: 'round' }), h('div.st-pool__text', h('div.st-pool__free', h('b', fmtInt(group.points.free)), h('span', ` ${poolUnit(tab.pool, group.points.free)}`)), h('div.st-pool__detail', poolDetailText(tab.pool, group.points))));
+      this.poolEl.setAttribute('aria-label', `${fmtInt(group.points.free)} ${poolUnit(tab.pool, group.points.free)}, ${poolDetailText(tab.pool, group.points)}`);
     }
 
     const permanent = tab?.pool === 'permanent';
@@ -281,8 +239,6 @@ export class SkilltreePanel extends Panel {
       if (sub) sub.textContent = cost.points === 0 ? 'nichts vergeben' : cost.free ? 'kostenlos' : `${fmtInt(cost.gold)} Gold`;
     }
     this.buildsBtn.hidden = !(this.classId && ch);
-    this.filterBtn.hidden = !tab;
-    this.filterBtn.classList.toggle('is-on', filterActive(this.filter));
   }
 
   /** Canvas content for the current tree; rebuilds the node DOM only when the tree changed. */

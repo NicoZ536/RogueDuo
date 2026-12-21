@@ -115,10 +115,10 @@ export const VERNICHTER_COLOR = '#c8384a';
 /** Points that must be spent in a specialisation tree before a node of tier y becomes available. */
 export const SPEC_TIERS: readonly number[] = [0, 2, 4, 7, 10, 13, 16, 20];
 
-/** Character levels of the ability nodes (first skill, second skill, ultimate) and of keystones. */
-export const LEVEL_SKILL_1 = 5;
+/** Class levels of the ability nodes (first skill, second skill, ultimate; binding: GAME_DESIGN §2) and of keystones. */
+export const LEVEL_SKILL_1 = 4;
 export const LEVEL_SKILL_2 = 8;
-export const LEVEL_ULTIMATE = 20;
+export const LEVEL_ULTIMATE = 12;
 export const LEVEL_KEYSTONE = 30;
 
 /**

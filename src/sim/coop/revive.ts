@@ -122,7 +122,7 @@ export function revivePlayer(w: World, p: PlayerState, hpPct: number, by: number
     hpPct += REVIVE_HP_PER_FLAG * p.build.flagCount('revive_hp_+10');
     if (hpPct > 1) hpPct = 1;
   }
-  a.hp = Math.max(1, a.stats[S.maxHp] * hpPct);
+  a.hp = Math.max(1, a.stats[S.maxHp] * Math.min(hpPct, p.healCap));
   a.invulnT = REVIVE_INVULN;
   a.anim = ANIM_REVIVE;
   a.animSeq = (a.animSeq + 1) & 0xffff;

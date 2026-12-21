@@ -31,7 +31,7 @@ const nodes: TalentNode[] = [
     [1, 1],
     'icicle:frost',
     'Schaltet die Fähigkeit Eislanze frei: eine Lanze aus Eis, die bis zu drei Gegner durchbohrt und stark unterkühlt.',
-    { requires: ['arfr_kaeltekern'], requiredLevel: 5, previewAbility: 'ar_eislanze', atRank1: { grantAbilities: ['ar_eislanze'] } },
+    { requires: ['arfr_kaeltekern'], requiredLevel: 4, previewAbility: 'ar_eislanze', atRank1: { grantAbilities: ['ar_eislanze'] } },
   ),
   node(
     'arfr_raureif',
@@ -269,7 +269,7 @@ const nodes: TalentNode[] = [
     [4, 5],
     'snowflake:frost',
     'Schaltet die ultimative Fähigkeit Absoluter Nullpunkt frei: Alles in weitem Umkreis um dich erstarrt zu Eis.',
-    { requires: PFAD, requiresAny: true, requiredLevel: 10, previewAbility: 'ar_absoluter_nullpunkt', atRank1: { grantAbilities: ['ar_absoluter_nullpunkt'] } },
+    { requires: PFAD, requiresAny: true, requiredLevel: 12, previewAbility: 'ar_absoluter_nullpunkt', atRank1: { grantAbilities: ['ar_absoluter_nullpunkt'] } },
   ),
   node(
     'arfr_eisgrab',

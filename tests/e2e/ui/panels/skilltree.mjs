@@ -59,16 +59,19 @@ const SCENES = [
   { name: 'tree-spec-vergeltung', q: `${P}&tree=pa_vergeltung&game=hub`, expect: '.st-node' },
   { name: 'tree-mods', q: `${P}&tree=paladin_mods&game=hub`, expect: '.st-node[data-kind="branch"]' },
   { name: 'tree-passives', q: `${P}&tree=paladin_passives&game=hub`, expect: '.st-node' },
-  { name: 'tree-character', q: `${P}&tree=character&game=hub`, expect: '.st-railgroup[data-pool="character"] .st-tab.is-active', all: true },
+  { name: 'tree-character', q: `${P}&tree=character&game=hub`, expect: '.st-pooltab[data-pool="character"].is-active', all: true },
   { name: 'tree-permanent', q: `${P}&tree=permanent&game=hub`, expect: '.st-top__static:not([hidden])' },
-  { name: 'tree-coop', q: `${P}&tree=coop&game=hub&role=host`, expect: '.st-railgroup[data-pool="coop"] .st-tab.is-active', all: true },
+  { name: 'tree-coop', q: `${P}&tree=coop&game=hub&role=host`, expect: '.st-pooltab[data-pool="coop"].is-active', all: true },
   { name: 'class-druidin', q: 'classId=druidin&game=hub', expect: '.st-node' },
   { name: 'class-nekromant', q: 'classId=nekromant&game=hub', expect: '.st-node' },
   { name: 'class-schatten', q: 'classId=schatten&game=hub', expect: '.st-node' },
-  { name: 'class-arkanistin-partial', q: 'classId=arkanistin&game=hub', expect: '.st-node' },
-  { name: 'class-vernichter-partial', q: 'classId=vernichter&game=hub', expect: '.st-node' },
+  { name: 'class-arkanistin', q: 'classId=arkanistin&game=hub', expect: '.st-node' },
+  { name: 'class-vernichter', q: 'classId=vernichter&game=hub', expect: '.st-node' },
+  { name: 'class-vernichter-spec', q: 'classId=vernichter&tree=vn_seelenbrecher&game=hub', expect: '.st-node' },
+  { name: 'rail-pool-switch', q: `${P}&game=hub`, steps: ['.st-pooltab[data-pool="permanent"]'], expect: '.st-pooltab[data-pool="permanent"].is-active' },
   // ── zoom / pan ───────────────────────────────────────────────────────────
-  { name: 'zoom-fit', q: `${P}&tree=pa_licht&game=hub`, steps: ['[aria-label="Ganzen Baum zeigen"]', { wait: 400 }], expect: '.st-canvas.is-compact', all: true },
+  { name: 'zoom-fit', q: `${P}&tree=pa_licht&game=hub`, steps: ['[aria-label="Ganzen Baum zeigen"]', { wait: 400 }], expect: '.st-canvas.is-compact', all: true, fits: true },
+  { name: 'zoom-fit-character', q: `${P}&tree=character&game=hub`, steps: ['[aria-label="Ganzen Baum zeigen"]', { wait: 400 }], expect: '.st-node', fits: true },
   { name: 'zoom-in-minimap', q: `${P}&tree=pa_licht&game=hub`, steps: ['[aria-label="Vergrößern"]', '[aria-label="Vergrößern"]', { wait: 400 }], expect: '.st-minimap:not([hidden])' },
   {
     name: 'pan-drag',
@@ -114,7 +117,7 @@ const SCENES = [
   { name: 'filter-synergy', q: `${P}&tree=pa_licht&game=hub`, steps: ['[aria-label="Talente hervorheben"]', '.st-kindchip[data-kind="synergy"]', '.rd-sheet-close, .st-sheet [aria-label="Details schließen"]'], expect: '.st-filterchip:not([hidden])' },
   // ── empty states ─────────────────────────────────────────────────────────
   { name: 'fresh-character', q: 'fresh=1&classId=paladin', expect: '.st-node[data-state="locked"]' },
-  { name: 'no-character', q: 'nochar=1', expect: '.st-railgroup__note', all: true },
+  { name: 'no-character', q: 'nochar=1', expect: '.st-treelist__note', all: true },
 ];
 
 /** Runs in the browser: small text and controls that stick out of the viewport (tree nodes are clipped by design). */
@@ -228,6 +231,16 @@ async function main() {
           const layout = await page.evaluate(auditLayout);
           for (const s of small) failures.push(`${id}: touch target ${s.w}×${s.h} < ${MIN_TARGET}: <${s.tag} class="${s.cls}"> "${s.text}"`);
           for (const l of layout) failures.push(`${id}: ${l.kind} ${JSON.stringify(l)}`);
+          if (scene.fits) {
+            const cut = await page.evaluate(() => {
+              const c = document.querySelector('.st-canvas').getBoundingClientRect();
+              return [...document.querySelectorAll('.st-node[data-node] .st-node__shape')].filter((el) => {
+                const r = el.getBoundingClientRect();
+                return r.left < c.left || r.right > c.right || r.top < c.top || r.bottom > c.bottom;
+              }).length;
+            });
+            if (cut) failures.push(`${id}: ${cut} node(s) outside the canvas although the whole tree should fit`);
+          }
           if (scene.nodeSize) {
             const sizes = await page.evaluate(() => [...document.querySelectorAll('.st-node[data-node] .st-node__shape')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => Math.min(r.width, r.height)));
             const tiny = sizes.filter((s) => s < 56);

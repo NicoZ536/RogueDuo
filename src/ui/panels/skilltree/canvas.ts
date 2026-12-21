@@ -19,13 +19,15 @@ import { NODE, NODE_BOX_H, NODE_BOX_W, NODE_TOP, type TreeLayout } from './layou
 import { Minimap } from './minimap';
 import type { NodeVisual } from './model';
 import { KIND_NAMES } from './text';
-import { HOME_ZOOM, NO_INSETS, centerOn, clampView, fitView, isVisible, minZoom, overflows, visibleRect, zoomAt, type Insets, type Size, type View } from './viewport';
+import { HOME_ZOOM, MAX_ZOOM, NO_INSETS, centerOn, clampView, fitView, isVisible, minZoom, overflows, visibleRect, zoomAt, type Insets, type Size, type View } from './viewport';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MIN_TOUCH = 44;
 /** Below this zoom the node names would be unreadable: they are hidden. */
 const COMPACT_ZOOM = 0.72;
 const DOUBLE_TAP_MS = 320;
+/** Tier bands run past the tree on both sides, so they span the canvas at every zoom. */
+const BLEED = 2400;
 
 export interface CanvasCallbacks {
   /** A node was tapped (null = background). */
@@ -158,10 +160,10 @@ export class TreeCanvas {
     const bandLayer = svgEl('g', { class: 'st-bands' });
     layout.bands.forEach((band, i) => {
       const g = svgEl('g', { class: `st-band${i % 2 ? ' is-odd' : ''}` });
-      g.appendChild(svgEl('rect', { x: 0, y: band.top, width: layout.width, height: band.height }));
+      g.appendChild(svgEl('rect', { x: -BLEED, y: band.top, width: layout.width + 2 * BLEED, height: band.height }));
       if (band.requiredPoints !== null) {
         g.classList.add('has-gate');
-        g.appendChild(svgEl('path', { class: 'st-band__rule', d: `M0 ${band.top + 0.5}H${layout.width}` }));
+        g.appendChild(svgEl('path', { class: 'st-band__rule', d: `M${-BLEED} ${band.top + 0.5}H${layout.width + BLEED}` }));
         const label = svgEl('text', { class: 'st-band__label', x: 12, y: band.top + NODE_TOP + NODE / 2 - 2 });
         label.textContent = band.requiredPointsMax !== null ? `${band.requiredPoints}–${band.requiredPointsMax}` : String(band.requiredPoints);
         const unit = svgEl('text', { class: 'st-band__unit', x: 12, y: band.top + NODE_TOP + NODE / 2 + 14 });
@@ -181,11 +183,11 @@ export class TreeCanvas {
       if (group.rect) g.appendChild(svgEl('rect', { class: 'st-group__box', x: group.rect.x, y: group.rect.y, width: group.rect.w, height: group.rect.h, rx: 14 }));
       else for (const link of group.links) g.appendChild(svgEl('path', { class: 'st-group__link', d: link.d }));
       const text = `1 aus ${group.members.length}`;
-      const w = 58;
+      const w = 66;
       // the "1 aus n" plate sits above the prerequisite lines (own layer, appended after the edges)
       const plate = svgEl('g', { class: 'st-group st-group--plate' });
-      plate.appendChild(svgEl('rect', { class: 'st-group__plate', x: group.label.x - w / 2, y: group.label.y - 9, width: w, height: 18, rx: 9 }));
-      const label = svgEl('text', { class: 'st-group__label', x: group.label.x, y: group.label.y + 4, 'text-anchor': 'middle' });
+      plate.appendChild(svgEl('rect', { class: 'st-group__plate', x: group.label.x - w / 2, y: group.label.y - 10, width: w, height: 20, rx: 10 }));
+      const label = svgEl('text', { class: 'st-group__label', x: group.label.x, y: group.label.y + 5, 'text-anchor': 'middle' });
       label.textContent = text;
       plate.appendChild(label);
       plateLayer.appendChild(plate);
@@ -313,9 +315,14 @@ export class TreeCanvas {
 
   /** Area covered by overlays (the side sheet): content is centred in the remaining part. */
   setInsets(insets: Partial<Insets>): void {
-    this.insets = { ...NO_INSETS, ...insets };
-    // overlays (filter chip, read-only banner) stay in the uncovered part
-    this.el.style.setProperty('--st-inset-r', `${Math.round(this.insets.right)}px`);
+    const next = { ...NO_INSETS, ...insets };
+    const cur = this.insets;
+    if (next.left === cur.left && next.right === cur.right && next.top === cur.top && next.bottom === cur.bottom) return;
+    this.insets = next;
+    // overlays (filter button, zoom controls) stay in the uncovered part
+    this.el.style.setProperty('--st-inset-r', `${Math.round(next.right)}px`);
+    // the mini-map and the zoom limits depend on the free area
+    if (this.layout && this.viewport.width > 0 && !this.frame) this.frame = requestAnimationFrame(this.apply);
   }
 
   /** Home view: designed node size, focused on a node (or the top of the tree). */
@@ -412,10 +419,10 @@ export class TreeCanvas {
       this.compact = compact;
       this.el.classList.toggle('is-compact', compact);
     }
-    const lo = minZoom(this.worldSize, this.viewport);
+    const lo = minZoom(this.worldSize, this.viewport, this.insets);
     this.zoomOut.disabled = v.z <= lo + 0.005;
-    this.zoomIn.disabled = v.z >= 1.6 - 0.005;
-    this.minimap.setView(visibleRect(v, this.worldSize, this.viewport), overflows(v, this.worldSize, this.viewport));
+    this.zoomIn.disabled = v.z >= MAX_ZOOM - 0.005;
+    this.minimap.setView(visibleRect(v, this.worldSize, this.viewport), this.insets.right === 0 && overflows(v, this.worldSize, this.viewport));
   };
 
   // ── gestures ───────────────────────────────────────────────────────────────
@@ -464,7 +471,7 @@ export class TreeCanvas {
       const d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
       const mx = (a.x + b.x) / 2;
       const my = (a.y + b.y) / 2;
-      const z = Math.max(minZoom(this.worldSize, this.viewport), Math.min(1.6, (this.pinch.z0 * d) / this.pinch.d0));
+      const z = Math.max(minZoom(this.worldSize, this.viewport, this.insets), Math.min(MAX_ZOOM, (this.pinch.z0 * d) / this.pinch.d0));
       this.setView(clampView({ z, x: mx - this.pinch.wx * z, y: my - this.pinch.wy * z }, this.worldSize, this.viewport, this.insets));
       return;
     }

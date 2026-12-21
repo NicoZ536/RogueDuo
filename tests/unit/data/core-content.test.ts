@@ -68,7 +68,7 @@ describe('statuses', () => {
 
 describe('shared defs', () => {
   it('registers all summons from CONTENT_IDS covering every summon AI', () => {
-    const ids = ['summon_skelettkrieger', 'summon_skelettmagier', 'summon_knochengolem', 'summon_geist', 'summon_wolf', 'summon_baer', 'summon_rabe', 'summon_naturgeist', 'summon_dornenranke', 'summon_doppelgaenger', 'summon_lichtwaechter'];
+    const ids = ['summon_skelettkrieger', 'summon_skelettmagier', 'summon_knochengolem', 'summon_geist', 'summon_wolf', 'summon_baer', 'summon_rabe', 'summon_naturgeist', 'summon_dornenranke', 'summon_doppelgaenger', 'summon_lichtwaechter', 'summon_knochenlaeufer'];
     const ais = new Set<string>();
     for (const id of ids) {
       const def = DB.summons.get(id);

@@ -10,7 +10,7 @@ const TIERS = [0, 3, 8, 14] as const;
 
 const nodes: TalentNode[] = [
   // ── Wut ───────────────────────────────────────────────────────────────────
-  node('vnp_zornesader', 'Zornesader', 'passive', 5, [1, 0], 'rage:blood', 'Jeder Treffer deiner Angriffe und Fähigkeiten erzeugt {v} zusätzliche Wut.', {
+  node('vnp_zornesader', 'Zornesader', 'passive', 5, [1, 0], 'rage:blood', 'Jeder Angriff und jede Fähigkeit, die trifft, erzeugt {v} zusätzliche Wut (einmal je Schlag, egal wie viele Gegner er trifft).', {
     v: { v: rk(0.5, 5) },
     perRank: { stats: [add('resourceOnHit', 0.5)] },
   }),

@@ -318,7 +318,7 @@ const nodes: TalentNode[] = [
     1,
     [7, 6],
     'revive:holy',
-    'Solange dein Partner kampfunfähig ist, erleidest du {v} % weniger Schaden und belebst {v2} % schneller wieder. Nach einer Wiederbelebung erhaltet ihr beide einen Schild in Höhe von {v3} % eurer maximalen LP.',
+    'Solange dein Partner im Kampf am Boden liegt, erleidest du {v} % weniger Schaden und belebst {v2} % schneller wieder. Nach einer Wiederbelebung erhaltet ihr beide einen Schild in Höhe von {v3} % eurer maximalen LP.',
     {
       requires: ['vnw_letzte_bastion'],
       v: { v: [25], v2: [50], v3: [20] },

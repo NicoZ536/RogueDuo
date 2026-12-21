@@ -124,7 +124,12 @@ describe('vernichter trees: registration and class contract', () => {
     }
     // custom scripts that apply self_/ally_ statuses keep doing so (see SELF_STATUS_ABILITIES)
     expect(abilityById.get('vn_dash')?.script).toBe('dash');
-    expect(abilityById.get('vn_unaufhaltsam')?.script).toBe('self_buff');
+    expect(abilityById.get('vn_unaufhaltsam')?.script).toBeUndefined(); // own script: selfBuff + ram loop
+    // binding rule (GAME_DESIGN §2): specialisation abilities come only from their talent nodes
+    for (const a of ABILITIES) {
+      if (a.spec) expect(a.unlockLevel, `${a.id} is talent-granted`).toBeUndefined();
+      else expect(a.unlockLevel, a.id).toBe(1);
+    }
   });
 });
 
@@ -448,9 +453,9 @@ describe('vernichter trees: mod bundles (stats, ability mods, triggers, effects)
       for (const frac of [c.hpBelow, c.hpAbove, c.targetHpBelow, c.targetHpAbove]) {
         if (frac !== undefined) expect(frac > 0 && frac < 1, `${where}: hp conditions are fractions`).toBe(true);
       }
-      // resource conditions are absolute Wut points in the sim (p.resource > x), not fractions
-      for (const pts of [c.resourceAbove, c.resourceBelow]) {
-        if (pts !== undefined) expect(Number.isInteger(pts) && pts >= 10 && pts < RAGE_MAX, `${where}: resource conditions are Wut points`).toBe(true);
+      // resource conditions are fractions of the current maximum (SIM_GUIDE T3)
+      for (const f of [c.resourceAbove, c.resourceBelow]) {
+        if (f !== undefined) expect(f > 0 && f < 1, `${where}: resource conditions are fractions`).toBe(true);
       }
       // context the sim really provides for the event
       if (c.abilityId !== undefined || c.abilityTag !== undefined) expect(EVENTS_WITH_ABILITY.has(t.on), `${where}: ${t.on} has no ability context`).toBe(true);
@@ -592,9 +597,11 @@ describe('vernichter trees: structure', () => {
       if (a.spec) expect(granted.get(a.id), `${a.id}: unlocked in its tree`).toBe(a.spec);
       else expect(granted.has(a.id), `${a.id}: class abilities are not talent-granted`).toBe(false);
     }
-    // the node's level gate is never below the ability's own unlockLevel (see docs: requirement K1)
-    for (const { node } of newNodes) {
-      for (const g of grantsOf(node)) expect(node.requiredLevel as number, `${node.id}`).toBeGreaterThanOrEqual(abilityById.get(g)?.unlockLevel ?? 1);
+    // binding level gates (GAME_DESIGN §2): the two skill nodes of a specialisation at 4 / 8, the ultimate at 12
+    for (const spec of SPEC_IDS) {
+      const nodes = DB.talentTrees.get(spec).nodes;
+      expect(nodes.filter((n) => n.kind === 'active').map((n) => n.requiredLevel).sort(), spec).toEqual([4, 8]);
+      expect(nodes.filter((n) => n.kind === 'ultimate').map((n) => n.requiredLevel), spec).toEqual([12]);
     }
   });
   it('gives every specialisation tree its required structure', () => {
@@ -647,7 +654,6 @@ describe('vernichter trees: structure', () => {
       // and it is not a pure stat trade: it changes a rule (flag or ability mod)
       expect(flagsOf(node).length + modsOf(node).length, `${node.id}: changes a rule`).toBeGreaterThan(0);
     }
-    for (const { node } of newNodes) if (node.kind === 'ultimate') expect(node.requiredLevel, `${node.id}: level gate`).toBeGreaterThanOrEqual(20);
     for (const { node } of newNodes) if (node.kind === 'mastery') expect(isPlainStatNode(node), `${node.id}: mastery is a stat sink`).toBe(true);
   });
   it('builds the passives tree from three lanes that each end in more than numbers', () => {

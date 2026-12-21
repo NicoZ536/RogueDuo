@@ -8,6 +8,8 @@ import { STAT_COUNT, StatBlock } from './stats';
 import type { PlayerState } from '../players/player';
 import type { AiArchetypeImpl, AttackPatternImpl } from '../enemies/types';
 import type { EliteAffixImpl } from '../enemies/elite';
+import type { SummonHooks } from '../abilities/summons';
+import type { SummonHooks } from '../abilities/summons';
 
 export const TEAM_PLAYER = 0;
 export const TEAM_ENEMY = 1;
@@ -69,6 +71,8 @@ export class BuffInst {
 export class ShieldInst {
   amount = 0;
   t = 0;
+  /** Set by scripts that need to find "their" shield again ('' = anonymous); reset when the slot is reused. */
+  key = '';
 }
 
 /** Scratch state of an enemy brain (see src/sim/enemies). */
@@ -76,6 +80,9 @@ export class AiState {
   arch: AiArchetypeImpl | null = null;
   targetId = 0;
   retargetT = 0;
+  /** Taunt (enemies/ai.tauntEnemy): forced target entity id (0 = none) until the given sim time. */
+  tauntId = 0;
+  tauntUntil = 0;
   /** 0 idle, 1 windup, 2 active (pattern.active), 3 recover. */
   state = 0;
   atkIdx = -1;
@@ -119,6 +126,8 @@ export class AiState {
     this.arch = null;
     this.targetId = 0;
     this.retargetT = 0;
+    this.tauntId = 0;
+    this.tauntUntil = 0;
     this.state = 0;
     this.atkIdx = -1;
     this.pattern = null;
@@ -198,8 +207,14 @@ export class Actor {
   readonly statAdd = new Float64Array(STAT_COUNT);
   readonly statMul = new Float64Array(STAT_COUNT);
   statsDirty = true;
+  /** Incremented by every stat refresh (summons with live stats compare it with their owner's). */
+  statsRev = 0;
 
   statusMask = 0;
+  /** Status mask at the moment of death (statuses are cleared before the kill triggers run): `targetStatus` on kills. */
+  deathStatusMask = 0;
+  /** Statuses at the moment of death (statusMask is cleared by killActor). */
+  deathStatusMask = 0;
   /** Bit mask of active statuses that are debuffs (kind != 'buff'). */
   debuffMask = 0;
   readonly st: StatusInst[] = [];
@@ -266,6 +281,28 @@ export class Actor {
   tetherRootAt = 0;
   /** Summons: created by a `summon` EffectOp (own pool per SummonDef, never displaces ability summons). */
   extraSummon = false;
+  /** Summons: behaviour hooks registered for the SummonDef id (abilities/summons.registerSummonHooks). */
+  summonHooks: SummonHooks | null = null;
+  /** Summons with live stats: `statsRev` of the owner their stats were derived from. */
+  ownerRev = -1;
+  /** Summons: vfx id of area attacks (null = `explosion_<dtype>`). */
+  areaVfx: string | null = null;
+  /** Summons: free scratch numbers for hooks. */
+  s0 = 0;
+  s1 = 0;
+  s2 = 0;
+  s3 = 0;
+  /** Summons: behaviour hooks registered for the SummonDef id (abilities/summons.registerSummonHooks). */
+  summonHooks: SummonHooks | null = null;
+  /** Summons with live stats: `statsRev` of the owner their stats were derived from. */
+  ownerRev = -1;
+  /** Summons: vfx id of area attacks (null = `explosion_<dtype>`). */
+  areaVfx: string | null = null;
+  /** Summons: free scratch numbers for hooks. */
+  s0 = 0;
+  s1 = 0;
+  s2 = 0;
+  s3 = 0;
   /** onHeal rate limit for zone ticks: sim time of the last zone-tick onHeal per healing player. */
   zoneHealAt0 = -100;
   zoneHealAt1 = -100;
@@ -296,6 +333,7 @@ export class Actor {
     for (let i = 0; i < this.shields.length; i++) {
       this.shields[i].amount = 0;
       this.shields[i].t = 0;
+      this.shields[i].key = '';
     }
     this.flags = 0;
     this.anim = 0;
@@ -310,6 +348,7 @@ export class Actor {
     this.statMul.fill(1);
     this.statsDirty = true;
     this.statusMask = 0;
+    this.deathStatusMask = 0;
     this.debuffMask = 0;
     for (let i = 0; i < STATUS_SLOTS; i++) {
       const s = this.st[i];
@@ -358,6 +397,16 @@ export class Actor {
     this.syncReadyAt = 0;
     this.tetherRootAt = 0;
     this.extraSummon = false;
+    this.deathStatusMask = 0;
+    this.summonHooks = null;
+    this.ownerRev = -1;
+    this.areaVfx = null;
+    this.s0 = this.s1 = this.s2 = this.s3 = 0;
+    this.deathStatusMask = 0;
+    this.summonHooks = null;
+    this.ownerRev = -1;
+    this.areaVfx = null;
+    this.s0 = this.s1 = this.s2 = this.s3 = 0;
     this.zoneHealAt0 = -100;
     this.zoneHealAt1 = -100;
   }

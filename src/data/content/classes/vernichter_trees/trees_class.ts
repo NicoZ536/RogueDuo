@@ -130,6 +130,7 @@ const nodes: TalentNode[] = [
       perRank: {
         abilityMods: [
           pmod('vn_basic_grossschwert', 'arc', 'add', 10),
+          pmod('vn_basic_grossschwert', 'arc3', 'add', 10),
           pmod('vn_basic_kriegshammer', 'stunDur', 'add', 0.15),
           pmod('vn_basic_doppelaxt', 'st_bleed', 'add', 0.1),
         ],
@@ -170,7 +171,7 @@ const nodes: TalentNode[] = [
     1,
     [0, 4],
     'rage:fire',
-    'Solange du mehr als {v} Wut hast, verursachst du {v2} % mehr Schaden und greifst {v3} % schneller an. Schließt Entfesselte Wut aus.',
+    'Solange deine Wut bei mindestens {v} % liegt, verursachst du {v2} % mehr Schaden und greifst {v3} % schneller an. Schließt Entfesselte Wut aus.',
     {
       requires: ['vnc_waffenmeister'],
       exclusiveGroup: 'vnc_wut_form',
@@ -181,7 +182,7 @@ const nodes: TalentNode[] = [
             'vnc_wut_schwelend',
             'onInterval',
             [{ op: 'buff', id: 'vnc_wut_schwelend', name: 'Schwelende Wut', stats: [add('power', 0.1), add('attackSpeed', 0.06)], duration: 1.5, target: 'self', icon: 'rage:fire' }],
-            { interval: 1, cond: { resourceAbove: 60 } },
+            { interval: 1, cond: { resourceAbove: 0.6 } },
           ),
         ],
       },
@@ -194,12 +195,12 @@ const nodes: TalentNode[] = [
     1,
     [2, 4],
     'explosion:blood',
-    'Hast du nach dem Wirken einer Fähigkeit weniger als {v} Wut, verkürzen sich die laufenden Abklingzeiten deiner Fähigkeiten um {v2} s (höchstens alle {v3} s). Schließt Schwelende Wut aus.',
+    'Wirkst du eine Fähigkeit, während deine Wut unter {v} % liegt, verkürzen sich die laufenden Abklingzeiten deiner Fähigkeiten um {v2} s (höchstens alle {v3} s). Schließt Schwelende Wut aus.',
     {
       requires: ['vnc_waffenmeister'],
       exclusiveGroup: 'vnc_wut_form',
-      v: { v: [30], v2: [1.5], v3: [3] },
-      atRank1: { triggers: [trig('vnc_wut_entfesselt', 'onCast', [{ op: 'cooldown', seconds: 1.5 }], { cond: { resourceBelow: 30 }, icd: 3 })] },
+      v: { v: [50], v2: [1.5], v3: [3] },
+      atRank1: { triggers: [trig('vnc_wut_entfesselt', 'onCast', [{ op: 'cooldown', seconds: 1.5 }], { cond: { resourceBelow: 0.5 }, icd: 3 })] },
     },
   ),
   node(
@@ -343,7 +344,7 @@ const nodes: TalentNode[] = [
     1,
     [7, 6],
     'revive:blood',
-    'Wird dein Partner kampfunfähig, erhältst du {v} Wut, {v2} Stapel Bollwerk und wirst {v3} s unaufhaltsam. Solange er am Boden liegt, belebst du {v4} % schneller wieder.',
+    'Wird dein Partner kampfunfähig, erhältst du {v} Wut, {v2} Stapel Bollwerk und wirst {v3} s unaufhaltsam. Solange er am Boden liegt, belebst du ihn im Kampf {v4} % schneller wieder.',
     {
       requires: ['vnc_blutsbande'],
       v: { v: [50], v2: [2], v3: [3], v4: [40] },

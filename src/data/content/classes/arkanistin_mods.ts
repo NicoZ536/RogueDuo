@@ -77,7 +77,7 @@ const TREE: TalentTreeDef = {
     {
       id: 'arm_fb_explosion',
       name: 'Gewaltige Explosion',
-      desc: 'Der Explosionsradius von Feuerball (auch von Meteor und Flammenwirbel) ist um {v} % größer.',
+      desc: 'Der Explosionsradius von Feuerball (auch von Meteor und Flammenwirbel) ist um {v} % größer. Feuerball zählt als explosiver Zauber und bringt Schattenfallen deines Partners zur Detonation.',
       descValues: { v: [15, 30, 45] },
       icon: 'explosion:fire',
       kind: 'mod',
@@ -91,6 +91,8 @@ const TREE: TalentTreeDef = {
           { ability: 'ar_feuerball', param: 'vortexRadius', op: 'inc', value: 0.15 },
         ],
       },
+      // the ability half of the synergy Schattenexplosion (shadow_trap × explosive)
+      atRank1: { abilityMods: [{ ability: 'ar_feuerball', flag: 'tag:explosive' }] },
     },
     {
       id: 'arm_fb_mehrfach',

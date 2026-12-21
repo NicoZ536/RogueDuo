@@ -70,6 +70,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   hud.hp = a.hp;
   hud.maxHp = a.maxHp;
   hud.shield = a.shield;
+  hud.healCap = p.healCap < 1 ? p.healCap : undefined;
   hud.resource = p.resource;
   hud.resourceMax = a.stats[S.resourceMax];
   hud.moveSpeed = playerMoveSpeed(p);

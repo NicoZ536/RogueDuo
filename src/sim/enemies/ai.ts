@@ -275,6 +275,20 @@ export function aiCancelAttack(w: World, e: Actor): void {
   e.animT = 0;
 }
 
+/**
+ * Taunt: the enemy targets `by` for `duration` seconds regardless of its own target selection. Bosses and wardens
+ * are immune (returns false). Ends early when `by` goes down, dies or vanishes in stealth; fear, stuns etc. keep
+ * their priority (the remaining taunt time applies afterwards). A newer taunt replaces an older one.
+ */
+export function tauntEnemy(w: World, e: Actor, by: Actor, duration: number): boolean {
+  const ai = e.ai;
+  if (!ai || !e.alive || e.boss || e.miniboss || !(duration > 0)) return false;
+  ai.tauntId = by.id;
+  ai.tauntUntil = w.time + duration;
+  ai.targetId = by.id;
+  return true;
+}
+
 /** Default target selection: nearest player-side actor, weighted by taunt; ignores stealthed actors beyond 2 m. */
 export function aiPickTarget(w: World, e: Actor, range: number): Actor | null {
   if ((e.cc & CC.Confuse) !== 0) {
@@ -355,6 +369,14 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
   ai.retargetT -= dt;
   let target = ai.targetId ? w.getAlive(ai.targetId) : null;
   if (target && !target.targetable) target = null;
+  if (ai.tauntId !== 0) {
+    const by = w.time < ai.tauntUntil ? w.getAlive(ai.tauntId) : null;
+    if (by && by.targetable) {
+      target = by;
+      ai.targetId = by.id;
+      if (ai.retargetT < 0.2) ai.retargetT = 0.2;
+    } else ai.tauntId = 0;
+  }
   if (target && (target.cc & CC.Stealth) !== 0) {
     const sx = target.x - e.x;
     const sy = target.y - e.y;

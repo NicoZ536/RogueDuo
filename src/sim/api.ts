@@ -415,6 +415,8 @@ export interface PlayerHud {
    * killing an enemy (co-op talent "Letzter Atemzug"). The downed overlay shows a hint.
    */
   lastStand?: boolean;
+  /** Optional, additive: heals cannot lift the hp above this fraction of max hp (keystone "Am Abgrund": 0.6); undefined = no cap. */
+  healCap?: number;
   buffs: BuffHud[];
   /** Context action for the interact button (null = none in range). */
   interact: { ent: number; prompt: string; hold: number; progress: number; blocked?: string } | null;

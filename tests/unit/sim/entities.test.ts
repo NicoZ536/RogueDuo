@@ -275,7 +275,9 @@ describe('summons', () => {
     const e = target(w, 12, 9, 'core_dummy');
     const melee = spawnSummon(w, def('melee'), p, 7, 9);
     stepSec(sim, 3);
-    expect(melee.x).toBeGreaterThan(9.5); // walked to the target
+    // walked from x = 7 up to its own attack range (the stopping distance depends on the def)
+    expect(12 - melee.x).toBeLessThan(def('melee').attack.range + melee.radius + e.radius + 0.2);
+    expect(melee.x).toBeGreaterThan(8.5);
     const afterMelee = dmg(e);
     expect(afterMelee).toBeGreaterThan(0);
     melee.life = 0;

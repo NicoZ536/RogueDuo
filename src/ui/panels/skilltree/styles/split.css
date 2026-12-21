@@ -1,0 +1,234 @@
+/* split view (picker, builds) */
+.st-split {
+  display: flex;
+  min-height: 0;
+}
+.st-split__list {
+  flex: none;
+  width: 44%;
+  max-width: 250px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--rd-s2);
+  border-right: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.3);
+}
+.st-split__list > *,
+.st-split__detail > * {
+  flex: none;
+}
+.st-split__side {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-split__foot {
+  flex: none;
+  padding: var(--rd-s2) var(--rd-s3) var(--rd-s2);
+  border-top: 1px solid var(--rd-line-soft);
+  background: linear-gradient(180deg, rgba(11, 10, 16, 0.2), rgba(11, 10, 16, 0.6));
+}
+.st-split__foot[hidden] {
+  display: none;
+}
+.st-split__detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--rd-s2);
+  padding: var(--rd-s2) var(--rd-s3) var(--rd-s3);
+}
+.st-split__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 4px;
+  font-size: var(--rd-fs-xs);
+  line-height: 1.3;
+  color: var(--rd-bone-dim);
+}
+.rd-root .st-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  width: 100%;
+  min-height: 52px;
+  padding: 4px var(--rd-s2);
+  text-align: left;
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(90deg, rgba(40, 35, 55, 0.75), rgba(24, 20, 33, 0.55));
+  transition: border-color var(--rd-t) var(--rd-ease);
+}
+.rd-root .st-pick.is-active {
+  border-color: var(--rd-gold);
+  background: linear-gradient(90deg, rgba(217, 179, 106, 0.22), rgba(217, 179, 106, 0.04) 80%);
+}
+.st-pick.is-locked .st-pick__name {
+  color: var(--rd-bone-dim);
+}
+.st-pick__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-pick__name {
+  font-size: var(--rd-fs-sm);
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--rd-bone);
+  overflow-wrap: anywhere;
+}
+.st-pick__sub,
+.st-pick__else {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.2;
+  color: var(--rd-bone-dim);
+}
+.st-pick > svg:last-child {
+  color: var(--rd-bone-faint);
+}
+.st-pick__num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-family: var(--rd-font-display);
+  font-weight: 700;
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-gold);
+  box-shadow: inset 0 0 0 1px var(--rd-bronze);
+  background: rgba(11, 10, 16, 0.6);
+}
+.st-pickd__head {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s3);
+}
+.st-pickd__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--rd-line-faint);
+  border-bottom: 1px solid var(--rd-line-faint);
+}
+.st-pickd__actions {
+  display: flex;
+  gap: var(--rd-s2);
+}
+.st-pickd__actions > * {
+  flex: 1 1 0;
+  min-width: 0;
+  letter-spacing: 0.05em;
+}
+.rd-root .st-pickd__actions > .rd-btn,
+.rd-root .st-detail__buttons > .rd-btn {
+  padding-inline: var(--rd-s2);
+}
+.st-builds__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.st-builds__skills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.st-builds__skill.is-ult {
+  margin-left: var(--rd-s2);
+}
+.st-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rd-s2);
+  padding: var(--rd-s4);
+  text-align: center;
+  font-size: var(--rd-fs-sm);
+  line-height: 1.35;
+  color: var(--rd-bone-dim);
+}
+.st-empty--stage {
+  position: absolute;
+  inset: 0;
+}
+.st-empty[hidden] {
+  display: none;
+}
+.st-empty--stage p {
+  max-width: 420px;
+}
+
+/* filter */
+.st-kinds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--rd-s2);
+}
+.rd-root .st-kindchip {
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  width: 100%;
+  min-height: 46px;
+  padding: 3px 6px;
+  text-align: left;
+  border: 1px solid var(--rd-line-soft);
+  background: linear-gradient(90deg, rgba(40, 35, 55, 0.75), rgba(24, 20, 33, 0.55));
+}
+.rd-root .st-kindchip.is-on {
+  border-color: var(--rd-soul);
+  background: linear-gradient(90deg, rgba(111, 227, 225, 0.2), rgba(111, 227, 225, 0.03) 80%);
+}
+.st-kindchip__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.st-kindchip__name {
+  font-size: var(--rd-fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--rd-bone);
+  overflow-wrap: anywhere;
+}
+.st-kindchip__hint {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.2;
+  color: var(--rd-bone-dim);
+}
+.st-filter__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+}
+.st-filter__count {
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone-dim);
+}
+
+/* saved builds: points per tree in two columns, so "Anwenden" stays in view at 393 px height */
+.st-builds__trees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--rd-s4);
+}
+
+/* secondary build actions: side by side when they fit, stacked on narrow phones */
+.st-pickd__actions.is-wrap {
+  flex-wrap: wrap;
+}
+.st-pickd__actions.is-wrap > * {
+  flex: 1 0 auto;
+}

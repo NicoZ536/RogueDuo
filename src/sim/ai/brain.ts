@@ -8,6 +8,9 @@
  * Common EnemyDef.ai.params understood by all library archetypes:
  *   aggro (60)      aggro radius in metres (×0.35 while blinded); once aggroed an enemy keeps hunting
  *   aggroNgPlus     replaces `aggro` in New Game Plus
+ *   huntAfter (2)   seconds after its entrance from which an enemy hunts across the whole room while a fight is on
+ *                   (RunState.phase 'combat' / boss fights); waves never wait at the far end of a large room.
+ *                   < 0 = never. Ignored with a leash and for `aggroNgPlus` creatures in New Game Plus
  *   leash (0)       > 0: never strays further than this from its spawn point
  *   poise (0.2)     fraction of max hp that must be dealt within 1.5 s to stagger; 0 disables staggering
  *   alert (8)       radius in which allies are woken up when this enemy aggroes
@@ -21,6 +24,7 @@ import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { AI_WINDUP, aiCancelAttack, aiPickTarget } from '../enemies/ai';
 import type { AiCtx } from '../enemies/types';
+import { standsFree } from './nav';
 
 const ANIM_HIT = ANIM_IDS.indexOf('hit');
 const STAGGER_TIME = 0.45;
@@ -58,6 +62,13 @@ export class Brain {
   sideUntil = -100;
   side = 1;
   returning = false;
+  /** Long-term progress check of large bodies (see `unwedge`): anchor, attack count then, full body radius while squeezed. */
+  anchorX = 0;
+  anchorY = 0;
+  anchorT = 0;
+  anchorAtk = 0;
+  fullRadius = 0;
+  squeezeUntil = -100;
   /** Movement intent of the last plan tick, replayed between plans (staggered thinking). */
   mx = 0;
   my = 0;
@@ -94,6 +105,12 @@ export class Brain {
     this.sideUntil = -100;
     this.side = (e.id & 1) === 0 ? 1 : -1;
     this.returning = false;
+    this.anchorX = e.x;
+    this.anchorY = e.y;
+    this.anchorT = time;
+    this.anchorAtk = 0;
+    this.fullRadius = 0;
+    this.squeezeUntil = -100;
     this.mx = this.my = 0;
     this.mm = 1;
     this.exposedUntil = -100;
@@ -184,6 +201,38 @@ function alertAllies(w: World, e: Actor, targetId: number, radius: number): void
   }
 }
 
+const SQUEEZE_RADIUS = 0.5;
+/**
+ * Large bodies can end up in a pocket between trunks that a normal-sized creature walks out of. One that got
+ * nowhere for 3 s although it has a far target squeezes through: its collision radius shrinks until it
+ * stands free again.
+ */
+function unwedge(c: AiCtx, b: Brain): void {
+  const e = c.e;
+  const time = c.w.time;
+  if (b.fullRadius > 0) {
+    if (time < b.squeezeUntil || !standsFree(c.w, e.x, e.y, b.fullRadius, e.flying)) return;
+    e.radius = b.fullRadius;
+    b.fullRadius = 0;
+    b.anchorT = time;
+    b.anchorX = e.x;
+    b.anchorY = e.y;
+    return;
+  }
+  if (time - b.anchorT < 3) return;
+  const dx = e.x - b.anchorX;
+  const dy = e.y - b.anchorY;
+  const wedged = dx * dx + dy * dy < 1 && b.attacks === b.anchorAtk && c.target !== null && c.dist > e.radius + 3 && (e.cc & CC.Root) === 0 && e.baseSpeed > 0;
+  b.anchorT = time;
+  b.anchorX = e.x;
+  b.anchorY = e.y;
+  b.anchorAtk = b.attacks;
+  if (!wedged || b.mx * b.mx + b.my * b.my < 0.01) return;
+  b.fullRadius = e.radius;
+  b.squeezeUntil = time + 1.5;
+  e.radius = SQUEEZE_RADIUS;
+}
+
 /**
  * Per-think prelude. Returns the brain when the archetype should act this tick, or null when the enemy is
  * staggered, has no target (it then idles / walks home) or is returning to its leash point.
@@ -215,6 +264,7 @@ export function aiBegin(c: AiCtx): Brain | null {
     b.sampleT = time;
     b.wantMove = false;
   }
+  if (e.radius > SQUEEZE_RADIUS || b.fullRadius > 0) unwedge(c, b);
   const t = c.target;
   if (!t) {
     // nothing to fight: drift back to the spawn point
@@ -305,6 +355,18 @@ export const PICK_ASSASSIN = 1;
 /** Prefers targets further away (artillery that punishes the back line). */
 export const PICK_FAR = 2;
 
+/** Search radius of an enemy that is on the hunt. */
+const HUNT_RANGE = 80;
+/** Does this enemy look for the players on its own by now (see `huntAfter`)? */
+function hunting(c: AiCtx): boolean {
+  const w = c.w;
+  if (w.run.phase !== 'combat' || c.p('leash', 0) > 0) return false;
+  if (w.ngPlus && c.p('aggroNgPlus', -1) >= 0) return false;
+  const after = c.p('huntAfter', 2);
+  // staggered by id, so that a pack does not start running on the same tick
+  return after >= 0 && c.ai.age >= after + (c.e.id & 7) * 0.15;
+}
+
 /**
  * Threat based target selection for library archetypes. Score (lower wins): distance, divided by taunt and by
  * the share of damage the candidate's player dealt to this enemy; the current target is sticky.
@@ -319,7 +381,7 @@ export function threatPick(c: AiCtx, mode = PICK_DEFAULT): Actor | null {
   // `aggroNgPlus` replaces the aggro radius in New Game Plus (e.g. creatures that only fight back)
   if (w.ngPlus) range = c.p('aggroNgPlus', range);
   if ((e.cc & CC.Blind) !== 0) range *= 0.35;
-  if (b && b.aggro && (e.cc & CC.Blind) === 0 && range < 60) range = 60;
+  if ((e.cc & CC.Blind) === 0 && range < HUNT_RANGE && ((b && b.aggro) || hunting(c))) range = HUNT_RANGE;
   const n = w.queryTargets(e.x, e.y, range, TEAM_PLAYER, scratch);
   let total = 0;
   if (b) {

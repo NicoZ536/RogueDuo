@@ -51,6 +51,13 @@ export const POOL_TEXT: Record<PoolId, PoolText> = {
 
 export const READ_ONLY_HINT = 'Talente lassen sich nur in der Zuflucht oder in der Trainingshalle ändern.';
 
+/** "3 Klassenpunkte frei" / "1.232 Seelenscherben" — unit in the right number, for the header chip. */
+export function poolUnit(pool: PoolId, n: number): string {
+  const unit = POOL_TEXT[pool].unit;
+  if (pool === 'permanent') return n === 1 ? 'Seelenscherbe' : unit;
+  return `${n === 1 ? unit.slice(0, -1) : unit} frei`;
+}
+
 export function pointsWord(n: number): string {
   return n === 1 ? 'Punkt' : 'Punkte';
 }

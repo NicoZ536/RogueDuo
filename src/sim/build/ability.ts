@@ -17,7 +17,8 @@
  * Flag rules
  *  - plain flags are queried by ability scripts (`c.flag('meteor')`)
  *  - `tag:<tag>` adds a tag to the resolved ability (synergies, tag-based damage bonuses)
- *  - `dtype:<damageType>` converts the ability's damage type
+ *  - `dtype:<damageType>` converts the ability's damage type; a conversion addressed to the ability id beats one
+ *    that reaches it through a group selector (`tag:` / `slot:`), otherwise the last source wins
  */
 import type { AbilityDef, AbilityMod } from '../../data/types';
 import { DAMAGE_TYPES, STATUS_IDS, type DamageType, type StatusId } from '../../shared/ids';
@@ -95,11 +96,15 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
   const acc = new Map<string, Acc>();
   const flags = new Set<string>();
   const generates = def.cost < 0;
+  let ownDtype = '';
   for (let i = 0; i < mods.length; i++) {
     const e = mods[i];
     const m = e.mod;
     if (!abilityModMatches(m, def)) continue;
-    if (m.flag && e.mult > 0) flags.add(m.flag);
+    if (m.flag && e.mult > 0) {
+      flags.add(m.flag);
+      if (m.ability === def.id && m.flag.startsWith('dtype:')) ownDtype = m.flag.slice(6);
+    }
     if (m.param) {
       // resource generation is not a cost: group selectors (slot:/tag:) leave it alone
       if (generates && m.param === 'cost' && m.ability !== def.id) continue;
@@ -138,6 +143,7 @@ export function resolveAbility(def: AbilityDef, mods: readonly AbilityModEntry[]
       if (DAMAGE_TYPES.includes(t)) dtype = t;
     }
   }
+  if (ownDtype && DAMAGE_TYPES.includes(ownDtype as DamageType)) dtype = ownDtype as DamageType;
 
   const statuses: StatusOnHit[] = [];
   const selfStatuses: StatusOnHit[] = [];

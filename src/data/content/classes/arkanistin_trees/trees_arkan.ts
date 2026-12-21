@@ -40,7 +40,7 @@ const nodes: TalentNode[] = [
     [1, 1],
     'barrier:arcane',
     'Schaltet die Fähigkeit Magische Barriere frei: ein Schild für dich und deinen Partner samt einer Barriere, die den nächsten Treffer abwehrt.',
-    { requires: ['ara_arkane_macht'], requiredLevel: 5, previewAbility: 'ar_magische_barriere', atRank1: { grantAbilities: ['ar_magische_barriere'] } },
+    { requires: ['ara_arkane_macht'], requiredLevel: 4, previewAbility: 'ar_magische_barriere', atRank1: { grantAbilities: ['ar_magische_barriere'] } },
   ),
   node(
     'ara_arkane_geschosse',
@@ -243,7 +243,7 @@ const nodes: TalentNode[] = [
     [4, 5],
     'void:arcane',
     'Schaltet die ultimative Fähigkeit Arkane Singularität frei: ein Schlund, der Gegner unaufhaltsam ansaugt und schließlich detoniert.',
-    { requires: PFAD, requiresAny: true, requiredLevel: 10, previewAbility: 'ar_arkane_singularitaet', atRank1: { grantAbilities: ['ar_arkane_singularitaet'] } },
+    { requires: PFAD, requiresAny: true, requiredLevel: 12, previewAbility: 'ar_arkane_singularitaet', atRank1: { grantAbilities: ['ar_arkane_singularitaet'] } },
   ),
   node(
     'ara_seelenanker',
