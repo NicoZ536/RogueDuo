@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { setPlayableClasses } from '@/data/playable';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The real scanner needs a camera; the tests drive the view through a controllable stand-in.
@@ -253,6 +254,7 @@ describe('main menu', () => {
 describe('class select', () => {
   it('lists the registered classes, creates the character and starts solo', async () => {
     setup({ fresh: true });
+    setPlayableClasses(['vernichter', 'arkanistin', 'schatten', 'druidin', 'paladin', 'nekromant']);
     ui.show('class_select', { mode: 'solo' });
     const tiles = root.querySelectorAll('.rd-classtile');
     expect(tiles.length).toBe(6);

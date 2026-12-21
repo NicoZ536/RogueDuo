@@ -3,3 +3,7 @@ import './vernichter';
 import './vernichter_mods';
 import './arkanistin';
 import './arkanistin_mods';
+import './schatten';
+import './druidin';
+import './paladin';
+import './nekromant';

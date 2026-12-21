@@ -1,4 +1,5 @@
 /** Helpers shared by several menu screens. */
+import { isPlayableClass } from '@/data/playable';
 import type { AppContext } from '@/app/api';
 import { LOBBY_ERROR_TEXT, type LinkStats, type LobbyError, type LobbyState, type SignalingKind } from '@/net/api';
 import type { ClassDef } from '@/data/types';
@@ -62,7 +63,7 @@ export function availableClasses(): ClassDef[] {
   const out: ClassDef[] = [];
   for (const id of CLASS_IDS) {
     const def = DB.classes.find(id);
-    if (def) out.push(def);
+    if (def && isPlayableClass(id)) out.push(def);
   }
   return out;
 }
