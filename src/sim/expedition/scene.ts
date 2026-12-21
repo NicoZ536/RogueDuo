@@ -296,8 +296,9 @@ export class ExpeditionScene implements Scene, StoryHost {
       roomType: node.type,
       seed: info.seed,
       roomId: ex.roomIndex,
-      exits: Math.max(1, node.next.filter((id) => !map.nodes[id].hidden).length),
-      secretExit: node.next.some((id) => !!map.nodes[id].hidden),
+      // secret rooms are only ever entered through a secret exit
+      exits: Math.max(1, node.next.filter((id) => map.nodes[id].type !== 'secret').length),
+      secretExit: node.next.some((id) => map.nodes[id].type === 'secret'),
     };
     const logic = ROOM_LOGIC[node.type] ?? ROOM_LOGIC.combat;
     if (info.variant) req.variant = info.variant;
@@ -442,14 +443,14 @@ export class ExpeditionScene implements Scene, StoryHost {
     let k = 0;
     for (const id of node.next) {
       const n = map.nodes[id];
-      if (n.hidden) continue;
+      if (n.hidden || n.type === 'secret') continue;
       const at = meta.exits[k++] ?? meta.exits[0] ?? w.layout.tags.center;
       this.spawnExit(id, at.x, at.y);
       choices.push(id);
     }
     for (const s of this.rt.secrets) {
       if (!s.open || s.def.kind !== 'exit') continue;
-      const id = node.next.find((x) => !!map.nodes[x].hidden || map.nodes[x].type === 'secret');
+      const id = node.next.find((x) => map.nodes[x].type === 'secret');
       if (id === undefined || choices.includes(id)) continue;
       this.spawnExit(id, s.def.inside.x, s.def.inside.y);
       choices.push(id);

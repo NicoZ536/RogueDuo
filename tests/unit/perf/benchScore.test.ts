@@ -215,6 +215,7 @@ describe('validity', () => {
     expect(analyzeBenchmark(input(good))).toMatchObject({ valid: true, invalidReason: '' });
     for (const [extra, reason] of [
       [{ hidden: true }, 'hidden'],
+      [{ canvasHidden: true }, 'canvas_hidden'],
       [{ stalledMs: 6000 }, 'throttled'],
       [{ suspendedFrames: 3, suspendedMs: 3600 }, 'suspended'],
       [{ suspendedFrames: 1, suspendedMs: 9000 }, 'suspended'],
@@ -271,7 +272,7 @@ describe('settings integration', () => {
 });
 
 describe('report text', () => {
-  const device = { userAgent: 'UA', devicePixelRatio: 3, cssWidth: 852, cssHeight: 393, canvasWidth: 1704, canvasHeight: 786, webglRenderer: 'Apple GPU', webglVendor: 'Apple', softwareRenderer: false, gpuTimer: false, hardwareConcurrency: 6, deviceMemory: 0 };
+  const device = { userAgent: 'UA', devicePixelRatio: 3, cssWidth: 852, cssHeight: 393, canvasWidth: 1704, canvasHeight: 786, webglRenderer: 'Apple GPU', webglVendor: 'Apple', softwareRenderer: false, gpuTimer: false, canvasVisible: true, hardwareConcurrency: 6, deviceMemory: 0 };
   const make = (d: Device, extra: Partial<AnalyzeInput> = {}, dev = device): BenchmarkReport => {
     const inp = input(d, extra);
     return { version: 1, seed: 1, ...analyzeBenchmark(inp), stages: inp.stages as StageResult[], presets: inp.presets as Record<PresetName, StageResult | null>, device: dev, durationMs: 21000, finishedAt: 0 };

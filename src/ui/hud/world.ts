@@ -257,7 +257,9 @@ export class AimIndicator {
         const dy = pt2.y - py;
         const d = Math.sqrt(dx * dx + dy * dy);
         if (d > 6) {
-          len = d;
+          // a direction arrow only needs to show where, not how far: keep it on screen
+          const cap = aim.ground ? d : Math.min(d, (vw < vh ? vw : vh) * 0.42);
+          len = cap;
           rot = Math.atan2(dy, dx);
         } else if (aim.ground) {
           len = 0;

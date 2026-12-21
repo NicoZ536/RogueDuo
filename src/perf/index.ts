@@ -9,7 +9,7 @@ export type { OverlayMode, OverlayAnchor, OverlayData } from './overlay';
 export { FrameRing, computeStats, createRingStats, percentileOfSorted, meanOfSlowest, snapRefreshRate } from './ring';
 export type { RingStats } from './ring';
 
-export { runBenchmark, buildBenchPlan, planDuration, browserBenchEnv, collectDeviceInfo } from './benchmark';
+export { runBenchmark, buildBenchPlan, planDuration, browserBenchEnv, collectDeviceInfo, ensureCanvasVisible } from './benchmark';
 export type { BenchmarkOptions, BenchStagePlan, BenchEnv } from './benchmark';
 export {
   analyzeBenchmark,
@@ -33,6 +33,7 @@ export {
   ULTRA_MIN_FPS_P95,
 } from './benchScore';
 export type { BenchmarkReport, BenchAnalysis, BenchDeviceInfo, BenchInvalidReason, BenchLimit, PresetName, StageResult, AnalyzeInput } from './benchScore';
+export { formatReportText } from './reportText';
 export { BenchScene, createBenchLayout, createFrameView, createViewEntity, hash01, BENCH_SEED, BENCH_MAX_ACTORS, BENCH_ROOM } from './benchScene';
 export type { BenchContent } from './benchScene';
 export { benchContentFromRegistry } from './benchContent';

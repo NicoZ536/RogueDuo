@@ -10,7 +10,7 @@ import { computeStats, createRingStats, snapRefreshRate } from './ring';
 export type PresetName = QualitySettings['preset'];
 export const PRESET_ORDER: readonly PresetName[] = ['low', 'medium', 'high', 'ultra'];
 
-export type BenchInvalidReason = '' | 'hidden' | 'throttled' | 'suspended' | 'too_few_frames' | 'context_lost' | 'not_rendering';
+export type BenchInvalidReason = '' | 'hidden' | 'canvas_hidden' | 'throttled' | 'suspended' | 'too_few_frames' | 'context_lost' | 'not_rendering';
 
 export interface StageResult {
   /** Stable id: warmup | refresh | actors_10 | actors_60 | actors_30 | shadows_off | post_off | scale_low | effects | preset_<name>. */
@@ -59,6 +59,8 @@ export interface BenchDeviceInfo {
   softwareRenderer: boolean;
   /** EXT_disjoint_timer_query_webgl2 delivered values during the run. */
   gpuTimer: boolean;
+  /** The canvas was displayed during the run (see ensureCanvasVisible in ./benchmark.ts). */
+  canvasVisible: boolean;
   hardwareConcurrency: number;
   /** navigator.deviceMemory in GB or 0 when unavailable. */
   deviceMemory: number;
@@ -219,6 +221,8 @@ export interface AnalyzeInput {
   suspendedFrames: number;
   suspendedMs: number;
   contextLost: boolean;
+  /** The canvas could not be displayed during the run (display: none, detached, zero size). */
+  canvasHidden?: boolean;
   durationMs: number;
 }
 
@@ -231,6 +235,7 @@ export function analyzeBenchmark(input: AnalyzeInput): BenchAnalysis {
   let invalidReason: BenchInvalidReason = '';
   if (input.contextLost) invalidReason = 'context_lost';
   else if (input.hidden) invalidReason = 'hidden';
+  else if (input.canvasHidden) invalidReason = 'canvas_hidden';
   else if (input.suspendedFrames >= MAX_SUSPENDED_FRAMES || input.suspendedMs > Math.max(3000, input.durationMs * 0.15)) invalidReason = 'suspended';
   else if (input.stalledMs > Math.max(3000, input.durationMs * 0.2)) invalidReason = 'throttled';
   else if (!base || !base.valid) invalidReason = 'too_few_frames';

@@ -7,4 +7,7 @@
 import { defineConfig, mergeConfig } from 'vite';
 import base from '../../../../vite.config';
 
-export default mergeConfig(base, defineConfig({ cacheDir: 'node_modules/.vite-hud-harness' }));
+// HUD_E2E=1 (set by tests/e2e/ui/hud/hud.mjs): no file watching / HMR, so edits by others cannot reload a page mid-test
+const e2e = process.env.HUD_E2E === '1';
+
+export default mergeConfig(base, defineConfig({ cacheDir: 'node_modules/.vite-hud-harness', server: e2e ? { hmr: false, watch: null } : {} }));

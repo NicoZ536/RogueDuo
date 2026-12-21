@@ -1728,6 +1728,10 @@
   .rdh {
     --rdh-hpw: 150px;
   }
+  /* the soul-act button reaches into the centre column here: the label moves above it */
+  .rdh-soul__label {
+    bottom: calc(100% + 30px);
+  }
   .rdh-bar--sm {
     width: 110px;
   }

@@ -89,7 +89,7 @@ class ActView {
   }
 
   /** ≤ 20 Hz: sweep fraction and seconds. `max` <= 0 = unknown total (tracked from the largest value seen). */
-  setCooldown(cd: number, max: number): void {
+  setCooldown(cd: number, max: number, showSeconds = true): void {
     if (cd <= 0) {
       this.seenMax = 0;
       this.cCd.set(0);
@@ -99,8 +99,10 @@ class ActView {
     if (cd > this.seenMax) this.seenMax = cd;
     const total = max > 0 ? max : this.seenMax;
     this.cCd.set(total > 0 ? Math.min(1, cd / total) : 1);
-    this.cNumShow.set(cd >= 0.5);
-    if (cd >= 0.5) this.cNum.set(Math.ceil(cd));
+    // while charges are left the button stays readable: sweep only, no number over the icon
+    const num = showSeconds && cd >= 0.5;
+    this.cNumShow.set(num);
+    if (num) this.cNum.set(Math.ceil(cd));
   }
 
   setCharges(charges: number, max: number): void {
@@ -189,7 +191,7 @@ export class ActionBar {
         v.cRing.set(hud.ultCharge);
         v.cGlow.set(hud.ultCharge >= 1 && s.usable);
       }
-      if (tick) v.setCooldown(s.cd, s.cdMax);
+      if (tick) v.setCooldown(s.cd, s.cdMax, onCd);
     }
 
     const potion = this.potion;

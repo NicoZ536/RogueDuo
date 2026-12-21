@@ -948,7 +948,7 @@
   display: grid;
   grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr);
   gap: var(--rd-s3) var(--rd-s4);
-  width: min(86vw, 560px);
+  width: min(90vw, 660px);
 }
 .rdg-pause__col {
   display: flex;

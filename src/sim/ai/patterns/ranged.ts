@@ -146,7 +146,8 @@ function fireRing(c: AttackCtx, dir: number): void {
   const gap = pp(c, 'gapDeg', 'gapAngle', 40) * DEG;
   const step = (Math.PI * 2) / count;
   for (let i = 0; i < count; i++) {
-    const a = dir + (i + 0.5) * step;
+    // without gaps one projectile flies straight along `dir`; with gaps the ring is symmetric around the gap
+    const a = dir + (i + (gaps > 0 ? 0.5 : 0)) * step;
     if (gaps > 0) {
       const seg = (Math.PI * 2) / gaps;
       let rel = (a - dir) % seg;

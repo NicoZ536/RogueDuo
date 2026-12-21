@@ -152,6 +152,7 @@ export function collectDeviceInfo(renderer: GameRenderer): BenchDeviceInfo {
     webglVendor: '',
     softwareRenderer: false,
     gpuTimer: false,
+    canvasVisible: true,
     hardwareConcurrency: typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 0 : 0,
     deviceMemory: typeof navigator !== 'undefined' ? (navigator as unknown as { deviceMemory?: number }).deviceMemory || 0 : 0,
   };
@@ -174,6 +175,41 @@ export function collectDeviceInfo(renderer: GameRenderer): BenchDeviceInfo {
   }
   info.softwareRenderer = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info.webglRenderer);
   return info;
+}
+
+/**
+ * A canvas that is not presented does not measure the device: browsers may skip compositing it, and without
+ * the present there is no back-pressure from the GPU. The app parks its canvas in a `visibility: hidden`
+ * container outside the game screen — for the duration of the run the benchmark overrides that on the canvas
+ * itself (a visible child of a hidden parent is rendered). `display: none`, a detached or a zero-sized canvas
+ * cannot be fixed from here and makes the report invalid ('canvas_hidden').
+ */
+export function ensureCanvasVisible(canvas: HTMLCanvasElement | undefined): { visible: boolean; restore(): void } {
+  const noop = { visible: true, restore: (): void => {} };
+  if (!canvas || typeof getComputedStyle !== 'function' || !canvas.style || typeof canvas.getBoundingClientRect !== 'function') return noop;
+  let restore = noop.restore;
+  try {
+    const hiddenBy = (v: string): boolean => v === 'hidden' || v === 'collapse';
+    if (hiddenBy(getComputedStyle(canvas).visibility)) {
+      const prev = canvas.style.visibility;
+      canvas.style.visibility = 'visible';
+      restore = () => {
+        canvas.style.visibility = prev;
+      };
+    }
+    const cs = getComputedStyle(canvas);
+    let visible = canvas.isConnected !== false && cs.display !== 'none' && !hiddenBy(cs.visibility);
+    if (visible && typeof canvas.checkVisibility === 'function') visible = canvas.checkVisibility();
+    if (visible) {
+      const r = canvas.getBoundingClientRect();
+      // layout-less test DOMs report 0×0 for everything: only trust a zero size when the page has a size itself
+      const pageHasLayout = typeof document !== 'undefined' && document.documentElement.getBoundingClientRect().width > 0;
+      if (pageHasLayout && (r.width <= 0 || r.height <= 0)) visible = false;
+    }
+    return { visible, restore };
+  } catch {
+    return { visible: true, restore };
+  }
 }
 
 export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOptions = {}): Promise<BenchmarkReport> {
@@ -220,6 +256,7 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
   };
   signal?.addEventListener('abort', onAbort);
   const canvas = renderer.canvas as HTMLCanvasElement | undefined;
+  const shown = ensureCanvasVisible(canvas);
   const onLost = (): void => {
     contextLost = true;
     stop();
@@ -333,6 +370,7 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
     signal?.removeEventListener('abort', onAbort);
     canvas?.removeEventListener?.('webglcontextlost', onLost);
     if (raf) env.cancelFrame(raf);
+    shown.restore();
     // put the renderer back the way it was
     try {
       opts.onProgress?.(0.99, 'Wiederherstellen');
@@ -348,9 +386,10 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
   if (aborted) throw abortError();
 
   const durationMs = env.now() - startedAt;
-  const analysis = analyzeBenchmark({ stages, presets: presetResults, hidden, stalledMs, suspendedFrames, suspendedMs, contextLost, durationMs });
+  const analysis = analyzeBenchmark({ stages, presets: presetResults, hidden, stalledMs, suspendedFrames, suspendedMs, contextLost, canvasHidden: !shown.visible, durationMs });
   const device = collectDeviceInfo(renderer);
   device.gpuTimer = gpuTimer;
+  device.canvasVisible = shown.visible;
   opts.onProgress?.(1, 'Fertig');
   return { version: 1, seed, ...analysis, stages, presets: presetResults, device, durationMs, finishedAt: Date.now() };
 }

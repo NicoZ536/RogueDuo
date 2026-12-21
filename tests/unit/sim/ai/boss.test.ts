@@ -79,20 +79,20 @@ describe('boss framework', () => {
     expect(rec.events.some((e) => e.t === 'announce' && e.text === 'Zweite Phase')).toBe(true);
     expect(rec.events.some((e) => e.t === 'env' && e.change === 't_state_2')).toBe(true);
     const hp = b.hp;
+    const evMark = rec.events.length;
     expect(hurt(sim, p, b, 500)).toBe(0);
     rec.run(1.5);
     expect(hurt(sim, p, b, 500)).toBe(0);
     expect(b.hp).toBe(hp);
-    const dmgBefore = rec.damage.length;
-    expect(rec.damage.slice(dmgBefore).length).toBe(0);
+    // the boss gathers itself: no attack starts during the transition
+    expect(rec.events.slice(evMark).some((e) => e.t === 'telegraph')).toBe(false);
     rec.run(0.7);
     expect(hurt(sim, p, b, 500)).toBe(500);
     // phase two only shoots (shadow); the gated attacks stay locked on Wanderer
-    const mark = rec.damage.length;
     rec.run(6);
-    const p2 = rec.damage.slice(mark).filter((d) => d.source === b.id);
+    const p2 = rec.events.slice(evMark).filter((e) => e.t === 'damage' && e.source === b.id && e.target === p.id);
     expect(p2.length).toBeGreaterThan(0);
-    expect(rec.events.filter((e) => e.t === 'damage' && e.source === b.id && e.dtype === 'physical' && e.target === p.id).length).toBe(rec.events.filter((e) => e.t === 'damage' && e.source === b.id && e.dtype === 'physical' && e.target === p.id && false).length + rec.damage.slice(0, mark).filter((d) => d.source === b.id).length);
+    expect(p2.every((e) => e.t === 'damage' && e.dtype === 'shadow')).toBe(true);
     expect(aiAttackAllowed(w, def, b.ai!, def.attacks[3])).toBe(false);
     expect(aiAttackAllowed(w, def, b.ai!, def.attacks[4])).toBe(false);
     w.difficultyId = 'albtraum';

@@ -98,7 +98,7 @@ function auditOverlap() {
 
 async function startServer() {
   if (process.env.HUD_BASE_URL) return { url: process.env.HUD_BASE_URL, stop: () => undefined };
-  const proc = spawn('npx', ['vite', '--config', 'src/ui/harness/hud/vite.hud.config.ts', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn('npx', ['vite', '--config', 'src/ui/harness/hud/vite.hud.config.ts', '--port', String(PORT), '--strictPort'], { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HUD_E2E: '1' } });
   let log = '';
   proc.stdout.on('data', (d) => (log += d));
   proc.stderr.on('data', (d) => (log += d));

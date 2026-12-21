@@ -12,6 +12,7 @@ const LIMIT_TEXT = {
 const INVALID_TEXT = {
   '': '',
   hidden: 'Die Seite war während des Tests nicht sichtbar.',
+  canvas_hidden: 'Der Spiel-Canvas wurde nicht angezeigt (display: none oder ohne Größe).',
   throttled: 'Der Browser hat die Bildausgabe gedrosselt (keine Animation-Frames).',
   suspended: 'Die Seite wurde während einer Messung angehalten.',
   too_few_frames: 'Zu wenige Bilder für eine Aussage.',

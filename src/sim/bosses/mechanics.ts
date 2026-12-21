@@ -259,7 +259,7 @@ registerBossMechanic(TETHER, {
       if (s.t > 0) return;
       s.step = ACTIVE;
       s.t = mp(c, TETHER, 'duration', 8);
-      s.n[1] = 0;
+      s.n[1] = mp(c, TETHER, 'tick', 0.5);
       return;
     }
     // active
