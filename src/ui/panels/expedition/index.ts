@@ -17,6 +17,7 @@ import { CoopPanel } from './coop/panel';
 import { MapPanel } from './map/panel';
 import { PortalPanel } from './portal/panel';
 import { QuestsPanel } from './quests/panel';
+import { pendingProposal } from './shared';
 
 /** Register (or re-register) the four panels. Called once on import. */
 export function registerExpeditionPanels(): void {
@@ -34,15 +35,21 @@ registerExpeditionPanels();
  */
 export function watchExpeditionProposals(game: GameClient, ui: UiRoot): Unsubscribe {
   let lastKey = '';
-  return game.on('run', (run) => {
-    const p = run.scene === 'hub' ? run.proposal : null;
+  const check = (): void => {
+    const p = pendingProposal(game);
     const key = p && p.by !== game.localPlayer ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}` : '';
     if (key === lastKey) return;
     lastKey = key;
     if (!key || ui.topPanel === 'portal') return;
-    const name = run.players[1 - game.localPlayer]?.name ?? 'Dein Partner';
+    const name = game.run.players[1 - game.localPlayer]?.name ?? 'Dein Partner';
     ui.toast(`${name} schlägt eine Expedition vor.`, 'info', { key: 'portal-proposal', sticky: true, action: { label: 'Ansehen', run: () => void ui.openPanel('portal') } });
-  });
+  };
+  const offRun = game.on('run', check);
+  const offProposal = game.on('proposal', check);
+  return () => {
+    offRun();
+    offProposal();
+  };
 }
 
 export { PortalPanel, MapPanel, QuestsPanel, CoopPanel };

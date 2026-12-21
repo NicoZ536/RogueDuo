@@ -14,7 +14,7 @@ import { fmtInt } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
 import { Panel } from '../../../core/view';
-import { headerRow, randomSeed, roman, sessionInfo, type SessionInfo } from '../shared';
+import { headerRow, pendingProposal, randomSeed, roman, sessionInfo, type SessionInfo } from '../shared';
 import { PORTAL_STEPS, STEP_LABELS, firstOpenStep, initialSelection, makeSetup, proposalView, stepError, type PortalSelection, type PortalStep, type ProposalView } from './model';
 import { renderDifficultyStep, renderExpeditionStep, renderModifierStep, renderRegionStep, type StepHost } from './steps';
 import { renderSummaryStep, type SummaryHost } from './summary';
@@ -61,6 +61,7 @@ export class PortalPanel extends Panel {
     const game = this.ctx.game;
     if (game) {
       this.sub(game.on('run', () => this.onRun()));
+      this.sub(game.on('proposal', () => this.onRun()));
       this.sub(game.on('link', () => this.render()));
     }
     this.render();
@@ -89,7 +90,7 @@ export class PortalPanel extends Panel {
 
   private proposal(): ProposalView {
     const info = this.info();
-    return proposalView({ serverProposal: info.inHub ? info.run?.proposal : null, ownPending: this.ownPending, localIndex: info.localIndex, coop: info.coop, ready: info.run?.ready ?? null });
+    return proposalView({ serverProposal: pendingProposal(info.game), ownPending: this.ownPending, localIndex: info.localIndex, coop: info.coop, ready: info.run?.ready ?? null });
   }
 
   /** The furthest step that may be shown when asked for `step` (earlier steps must be complete). */
@@ -128,10 +129,11 @@ export class PortalPanel extends Panel {
 
   // ── session ────────────────────────────────────────────────────────────────
   private computeRunKey(): string {
-    const run = this.ctx.game?.run;
-    if (!run) return '';
-    const p = run.proposal;
-    return [run.scene, run.ready[0], run.ready[1], p ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}:${p.setup.difficulty}:${p.setup.modifiers.join(',')}` : '-', run.players.map((x) => (x ? `${x.name}/${x.level}/${x.connected}` : '-')).join('|')].join(';');
+    const game = this.ctx.game;
+    const run = game?.run;
+    if (!game || !run) return '';
+    const p = pendingProposal(game);
+    return [run.scene, p ? `${p.ready[0]}/${p.ready[1]}` : '-', p ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}:${p.setup.difficulty}:${p.setup.modifiers.join(',')}` : '-', run.players.map((x) => (x ? `${x.name}/${x.level}/${x.connected}` : '-')).join('|')].join(';');
   }
 
   private onRun(): void {
@@ -145,7 +147,7 @@ export class PortalPanel extends Panel {
       this.close();
       return;
     }
-    const server = info.run?.proposal ?? null;
+    const server = pendingProposal(info.game);
     if (server && server.by === info.localIndex) this.sawOwnProposal = true;
     if (!server && this.ownPending && this.sawOwnProposal) {
       // our published proposal vanished while still in the hub: the partner declined (or the host dropped it)
@@ -184,8 +186,7 @@ export class PortalPanel extends Panel {
     this.ownPending = setup;
     this.sawOwnProposal = false;
     game.requestExpedition(setup);
-    if (info.coop) game.command({ c: 'ready', ready: true });
-    else {
+    if (!info.coop) {
       this.cancelDepartTimer = this.scope.timeout(() => {
         if (!this.ownPending) return;
         this.clearPending();
@@ -201,12 +202,18 @@ export class PortalPanel extends Panel {
     this.render();
   }
 
-  /** Withdraw the own proposal or decline the partner's: `ready: false` cancels a pending proposal. */
+  /** Withdraw the own proposal or decline the partner's (the proposal is gone for both). */
   private withdraw(): void {
     const mode = this.proposal().mode;
-    this.ctx.game?.command({ c: 'ready', ready: false });
+    this.ctx.game?.cancelProposal();
     this.clearPending();
     if (mode === 'theirs') this.ctx.toast('Vorschlag abgelehnt.', 'info');
+    this.render();
+  }
+
+  /** Take back the own confirmation of the partner's proposal (the proposal stays open). */
+  private unready(): void {
+    this.ctx.game?.command({ c: 'ready', ready: false });
     this.render();
   }
 
@@ -276,6 +283,7 @@ export class PortalPanel extends Panel {
           depart: () => this.depart(),
           confirm: () => this.confirm(),
           withdraw: () => this.withdraw(),
+          unready: () => this.unready(),
           openUpgrade: base.openUpgrade,
         };
         renderSummaryStep(host);

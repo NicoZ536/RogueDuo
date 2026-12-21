@@ -433,24 +433,27 @@ export interface ProposalView {
 }
 
 /**
- * What the portal shows about a pending start. `serverProposal` is RunState.proposal (shared), `ownPending` the
- * setup this device requested and that has not started yet (covers hosts that do not publish proposals, and solo).
+ * What the portal shows about a pending start. `serverProposal` is the session's pending proposal
+ * (GameClient.proposal, which carries its own ready flags; older hosts mirror it in RunState.proposal + RunState.ready),
+ * `ownPending` the setup this device requested and that has not started yet (covers the moment before the host
+ * answers, and solo).
  */
 export function proposalView(o: {
-  serverProposal: { setup: ExpeditionSetup; by: number } | null | undefined;
+  serverProposal: { setup: ExpeditionSetup; by: number; ready?: readonly [boolean, boolean] } | null | undefined;
   ownPending: ExpeditionSetup | null;
   localIndex: number;
   coop: boolean;
   ready: readonly [boolean, boolean] | null;
 }): ProposalView {
-  const localReady = !!o.ready?.[o.localIndex];
-  const partnerReady = !!o.ready?.[1 - o.localIndex];
+  const ready = o.serverProposal?.ready ?? o.ready;
+  const localReady = !!ready?.[o.localIndex];
+  const partnerReady = !!ready?.[1 - o.localIndex];
   if (o.serverProposal) {
     const mine = o.serverProposal.by === o.localIndex;
     return { mode: mine ? 'mine' : 'theirs', setup: o.serverProposal.setup, localReady: mine ? true : localReady, partnerReady: mine ? partnerReady : true };
   }
-  if (o.ownPending) return { mode: o.coop ? 'mine' : 'departing', setup: o.ownPending, localReady: true, partnerReady };
-  return { mode: 'none', setup: null, localReady, partnerReady };
+  if (o.ownPending) return { mode: o.coop ? 'mine' : 'departing', setup: o.ownPending, localReady: true, partnerReady: false };
+  return { mode: 'none', setup: null, localReady: false, partnerReady: false };
 }
 
 /** Next portal level that raises the Seelenfunken count, for the summary hint. */

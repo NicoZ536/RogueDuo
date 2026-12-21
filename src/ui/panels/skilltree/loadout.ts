@@ -34,11 +34,8 @@ export class LoadoutBar {
       if (entry.key !== sig) {
         entry.key = sig;
         clear(entry.btn);
-        entry.btn.append(
-          s.icon ? icon(s.icon, 38, { frame: 'ability' }) : h('span.st-slot__empty', icon('plus', 18)),
-          h('span.st-slot__cap', s.caption),
-          s.hasNew ? h('span.st-slot__new', { aria: { label: 'Neu' } }) : null,
-        );
+        entry.btn.append(s.icon ? icon(s.icon, 38, { frame: 'ability' }) : h('span.st-slot__empty', icon('plus', 18)), h('span.st-slot__cap', s.caption));
+        if (s.hasNew) entry.btn.appendChild(h('span.st-slot__new', { aria: { label: 'Neu' } }));
         entry.btn.setAttribute('aria-label', `${s.title}: ${s.name ?? 'leer'}${s.hasNew ? ' – neue Fähigkeit verfügbar' : ''}`);
         entry.btn.classList.toggle('has-new', s.hasNew);
       }
@@ -108,8 +105,8 @@ export class PickerView {
     this.detail.append(
       h('div.st-pickd__head', icon(detail.icon, 44, { frame: 'ability', dim: !opt.available }), h('div', h('div.st-detail__name', detail.title), h('div.st-detail__rank', detail.sub))),
       h('p.st-detail__desc', detail.desc),
-      detail.extra ? h('p.st-detail__desc.is-soul', detail.extra) : null,
     );
+    if (detail.extra) this.detail.appendChild(h('p.st-detail__desc.is-soul', detail.extra));
     if (detail.stats.length > 0) {
       const stats = h('div.st-pickd__stats');
       for (const s of detail.stats) stats.appendChild(kv(s.label, s.value));

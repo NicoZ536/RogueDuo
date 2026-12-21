@@ -7,7 +7,7 @@ import { DB } from '@/data/registry';
 import type { ItemInstance, RegionDef, RewardDef } from '@/data/types';
 import { KIND_NAMES, itemName, materialName } from '@/meta';
 import type { QuestNotice, RewardResult } from '@/meta';
-import type { RunState } from '@/sim/api';
+import type { ExpeditionSetup, RunState } from '@/sim/api';
 import { RARITY_NAMES, type ClassId, type Rarity } from '@/shared/ids';
 import { Rng, hashString, randomId } from '@/shared/rng';
 import { button, iconButton } from '../../core/components';
@@ -32,7 +32,7 @@ export interface PlayerInfo {
 export interface SessionInfo {
   game: GameClient | null;
   run: RunState | null;
-  /** True in the hub and when no session runs (menus opened from the main menu). */
+  /** True in the hub / training hall and when no session runs (menus opened from the main menu). */
   inHub: boolean;
   localIndex: number;
   local: PlayerInfo | null;
@@ -69,7 +69,7 @@ export function sessionInfo(ctx: AppContext): SessionInfo {
     }
   }
   const partner = toInfo(1 - localIndex);
-  return { game, run, inHub: !run || run.scene === 'hub', localIndex, local, partner, coop: !!game && game.role !== 'solo' && !!partner && partner.connected };
+  return { game, run, inHub: !run || run.scene === 'hub' || run.scene === 'training', localIndex, local, partner, coop: !!game && game.role !== 'solo' && !!partner && partner.connected };
 }
 
 /** Class of the local player (session first, then the profile's active class). */
@@ -95,6 +95,16 @@ export function randomSeed(): number {
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') crypto.getRandomValues(buf);
   else buf[0] = hashString(randomId());
   return ((buf[0] as number) & 0x7fffffff) || 1;
+}
+
+/** The pending expedition proposal: GameClient.proposal first, RunState.proposal (+ RunState.ready) as fallback. */
+export function pendingProposal(game: GameClient | null): { setup: ExpeditionSetup; by: number; ready: readonly [boolean, boolean] } | null {
+  if (!game) return null;
+  const run = game.run;
+  if (run.scene !== 'hub' && run.scene !== 'training') return null;
+  if (game.proposal) return game.proposal;
+  const p = run.proposal;
+  return p ? { setup: p.setup, by: p.by, ready: run.ready } : null;
 }
 
 // ── regions ──────────────────────────────────────────────────────────────────

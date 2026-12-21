@@ -98,10 +98,18 @@ export function allTabs(groups: readonly TreeGroup[]): TreeTab[] {
   return out;
 }
 
-/** The tree to show first: the requested one, else the first class tree, else the first tree at all. */
+/**
+ * The tree to show first: the requested tree id, or the first tree of a requested pool ('class', 'character',
+ * 'permanent', 'coop' — e.g. the co-op panel opens `{ tree: 'coop' }`), else the first class tree, else the
+ * first tree at all.
+ */
 export function defaultTreeId(groups: readonly TreeGroup[], wanted?: string | null): string | null {
   const tabs = allTabs(groups);
   if (wanted && tabs.some((t) => t.treeId === wanted)) return wanted;
+  if (wanted) {
+    const byPool = groups.find((g) => g.pool === wanted)?.tabs[0];
+    if (byPool) return byPool.treeId;
+  }
   return tabs[0]?.treeId ?? null;
 }
 

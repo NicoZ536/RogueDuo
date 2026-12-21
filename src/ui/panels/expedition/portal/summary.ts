@@ -32,6 +32,7 @@ export interface SummaryHost {
   depart(): void;
   confirm(): void;
   withdraw(): void;
+  unready(): void;
   openUpgrade(): void;
 }
 
@@ -181,7 +182,7 @@ export function renderSummaryStep(host: SummaryHost): void {
       proposal.localReady ? h('p.rd-note', 'Beide bereit – das Portal öffnet sich …') : null,
     ]);
     if (!proposal.localReady) side.append(h('div.rdx-btnrow', act('Ablehnen', 'decline', host.withdraw, 'ghost'), act('Bestätigen', 'confirm', host.confirm)));
-    else side.appendChild(act('Doch nicht', 'decline', host.withdraw, 'ghost'));
+    else side.append(h('div.rdx-btnrow', act('Ablehnen', 'decline', host.withdraw, 'ghost'), act('Doch nicht bereit', 'unready', host.unready, 'secondary')));
     return;
   }
   if (!info.local) {

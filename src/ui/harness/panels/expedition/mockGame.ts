@@ -1,13 +1,15 @@
 /**
  * HARNESS / TESTS ONLY — a small GameClient stand-in for the expedition panels.
  *
- * It implements the portal handshake the panels expect from the real session controller:
- *  - requestExpedition(setup): alone → the expedition starts; with a connected partner → RunState.proposal
- *  - command({ c: 'ready', ready }): true = confirm, false = withdraw / decline (clears the proposal)
+ * It implements the portal handshake of the real session controller (src/app/session/hostGame.ts):
+ *  - requestExpedition(setup): alone → the expedition starts; with a connected partner → GameClient.proposal
+ *    (proposer ready) + 'proposal' event
+ *  - command({ c: 'ready', ready }): sets the local ready flag of the pending proposal
+ *  - cancelProposal(): withdraw / decline (the proposal is gone for both)
  *  - all connected players ready → the expedition starts (scene = region, RunState.expedition with a map)
  * The scripted partner (`partner` option) reacts after a short delay. Nothing here simulates a network link.
  */
-import type { GameClient, GameClientEvents, GameRole } from '@/app/api';
+import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole } from '@/app/api';
 import { DB } from '@/data/registry';
 import type { LinkStats, LobbyState, NetSession } from '@/net/api';
 import type { ExpeditionMap, ExpeditionSetup, MapNode, PlayerCommand, PlayerHud, PlayerLoadout, ProgressEvent, RunState } from '@/sim/api';
@@ -237,6 +239,11 @@ export function createMockGame(opts: MockGameOptions): MockGame {
           close: () => undefined,
         } as NetSession);
 
+  let proposal: ExpeditionProposal | null = null;
+  const setProposal = (p: ExpeditionProposal | null): void => {
+    proposal = p;
+    events.emit('proposal', p);
+  };
   const touch = (): void => {
     run.rev++;
     events.emit('run', run);
@@ -256,7 +263,7 @@ export function createMockGame(opts: MockGameOptions): MockGame {
     if (run.phase !== 'choice') map.choices = [];
     run.votes = progress.votes ?? [-1, -1];
     run.ready = [false, false];
-    run.proposal = null;
+    if (proposal) setProposal(null);
     run.objective = run.phase === 'choice' ? 'Wählt euren nächsten Raum' : 'Besiegt alle Gegner';
     run.soulEnergy = progress.rooms ? 64 : 0;
     run.expedition = {
@@ -275,26 +282,22 @@ export function createMockGame(opts: MockGameOptions): MockGame {
   };
 
   const checkStart = (): void => {
-    const p = run.proposal;
+    const p = proposal;
     if (!p || run.scene !== 'hub') return;
-    const allReady = run.players.every((pl, i) => !pl || !pl.connected || run.ready[i]);
-    if (allReady) later(() => run.proposal === p && begin(p.setup), Math.min(delay, 700));
+    const allReady = run.players.every((pl, i) => !pl || !pl.connected || p.ready[i]);
+    if (allReady) later(() => proposal === p && begin(p.setup), Math.min(delay, 700));
   };
 
   const partnerReact = (): void => {
     const script = opts.partnerScript ?? 'accept';
     if (script === 'idle' || !partnerConnected()) return;
     later(() => {
-      if (!run.proposal || run.scene !== 'hub') return;
+      if (!proposal || run.scene !== 'hub') return;
       if (script === 'accept') {
-        run.ready[partnerIndex] = true;
-        touch();
+        proposal.ready[partnerIndex] = true;
+        setProposal(proposal);
         checkStart();
-      } else {
-        run.proposal = null;
-        run.ready = [false, false];
-        touch();
-      }
+      } else setProposal(null);
     });
   };
 
@@ -306,6 +309,9 @@ export function createMockGame(opts: MockGameOptions): MockGame {
     partnerHud: null,
     layout: null,
     session,
+    get proposal() {
+      return proposal;
+    },
     calls,
     lastSetup: null,
     lastLoadout: null,
@@ -317,17 +323,21 @@ export function createMockGame(opts: MockGameOptions): MockGame {
     setInput: () => undefined,
     command(cmd: PlayerCommand) {
       calls.push(cmd.c === 'ready' ? `cmd:ready:${cmd.ready}` : `cmd:${cmd.c}`);
-      if (cmd.c !== 'ready') return;
-      if (!cmd.ready && run.proposal) {
-        // withdraw / decline: the proposal is gone for both
-        run.proposal = null;
-        run.ready = [false, false];
-        touch();
-        return;
-      }
-      run.ready[localPlayer] = cmd.ready;
-      touch();
+      if (cmd.c !== 'ready' || !proposal) return;
+      proposal.ready[localPlayer] = cmd.ready;
+      setProposal(proposal);
       checkStart();
+    },
+    cancelProposal() {
+      calls.push('cancelProposal');
+      if (proposal) setProposal(null);
+    },
+    requestScene(scene) {
+      calls.push(`scene:${scene}`);
+      if (run.scene !== 'hub' && run.scene !== 'training') return;
+      if (proposal) setProposal(null);
+      run.scene = scene;
+      touch();
     },
     requestExpedition(setup: ExpeditionSetup) {
       calls.push('requestExpedition');
@@ -336,10 +346,9 @@ export function createMockGame(opts: MockGameOptions): MockGame {
         later(() => begin(setup), Math.min(delay, 700));
         return;
       }
-      run.proposal = { setup, by: localPlayer };
-      run.ready = [false, false];
-      run.ready[localPlayer] = true;
-      touch();
+      const ready: [boolean, boolean] = [false, false];
+      ready[localPlayer] = true;
+      setProposal({ setup, by: localPlayer, ready });
       partnerReact();
     },
     updateLoadout(loadout: PlayerLoadout) {
@@ -367,10 +376,9 @@ export function createMockGame(opts: MockGameOptions): MockGame {
       events.emit('closed', { reason: reason ?? '' });
     },
     partnerPropose(setup: ExpeditionSetup) {
-      run.proposal = { setup, by: partnerIndex };
-      run.ready = [false, false];
-      run.ready[partnerIndex] = true;
-      touch();
+      const ready: [boolean, boolean] = [false, false];
+      ready[partnerIndex] = true;
+      setProposal({ setup, by: partnerIndex, ready });
     },
     startExpedition: begin,
     setPartnerConnected(connected: boolean) {
@@ -389,7 +397,7 @@ export function createMockGame(opts: MockGameOptions): MockGame {
       run.phase = 'idle';
       run.expedition = null;
       run.ready = [false, false];
-      run.proposal = null;
+      if (proposal) setProposal(null);
       run.objective = 'Die Letzte Zuflucht';
       touch();
     },
