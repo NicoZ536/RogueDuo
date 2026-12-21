@@ -99,8 +99,11 @@ export interface BenchmarkReport extends BenchAnalysis {
   finishedAt: number;
 }
 
-/** Frames per stage below which a stage is not trusted. */
+/** Frames a stage needs to be trusted (fewer are accepted only when they span the whole planned time). */
 export const MIN_STAGE_FRAMES = 8;
+export const MIN_SLOW_FRAMES = 3;
+/** Number of > 1 s gaps inside measurements from which a run counts as interrupted. */
+export const MAX_SUSPENDED_FRAMES = 3;
 /** Recommendation thresholds (p95 fps of the 30-actor preset stage). */
 export const PRESET_MIN_FPS_P95 = 55;
 export const ULTRA_MIN_FPS_P95 = 100;
@@ -115,8 +118,12 @@ export function createStageResult(id: string, label: string, actors: number, pre
 
 const scratchStats = createRingStats();
 
-/** Fill the timing fields of a stage from its recorded frame intervals. `scratch.length` must be ≥ n. */
-export function summarizeStage(out: StageResult, intervals: Float32Array, n: number, scratch: Float32Array, cpuSumMs: number): StageResult {
+/**
+ * Fill the timing fields of a stage from its recorded frame intervals. `scratch.length` must be ≥ n.
+ * A stage is valid with MIN_STAGE_FRAMES frames, or — on very slow devices — with at least MIN_SLOW_FRAMES
+ * frames that cover the planned measuring time (`plannedMs`; 0 = unknown).
+ */
+export function summarizeStage(out: StageResult, intervals: Float32Array, n: number, scratch: Float32Array, cpuSumMs: number, plannedMs = 0): StageResult {
   const s = computeStats(intervals, n, scratch, scratchStats);
   out.frames = n;
   out.avgMs = s.avg;
@@ -126,7 +133,8 @@ export function summarizeStage(out: StageResult, intervals: Float32Array, n: num
   out.fps = s.avg > 0 ? 1000 / s.avg : 0;
   out.fpsP95 = s.p95 > 0 ? 1000 / s.p95 : 0;
   out.cpuMs = n > 0 ? cpuSumMs / n : 0;
-  out.valid = n >= MIN_STAGE_FRAMES;
+  out.durationMs = s.avg * n;
+  out.valid = n >= MIN_STAGE_FRAMES || (n >= MIN_SLOW_FRAMES && plannedMs > 0 && out.durationMs >= plannedMs);
   return out;
 }
 
@@ -204,8 +212,12 @@ export interface AnalyzeInput {
   hidden: boolean;
   /** Accumulated time without any animation frame (watchdog) in ms. */
   stalledMs: number;
-  /** A frame gap above one second happened inside a measurement (suspend / debugger / throttling). */
-  suspended: boolean;
+  /**
+   * Frame gaps above one second inside a measurement (system overlay, debugger, throttling): how many and how long
+   * in total. Such gaps are never counted as frames; a single short one does not spoil a run, several do.
+   */
+  suspendedFrames: number;
+  suspendedMs: number;
   contextLost: boolean;
   durationMs: number;
 }
@@ -219,7 +231,7 @@ export function analyzeBenchmark(input: AnalyzeInput): BenchAnalysis {
   let invalidReason: BenchInvalidReason = '';
   if (input.contextLost) invalidReason = 'context_lost';
   else if (input.hidden) invalidReason = 'hidden';
-  else if (input.suspended) invalidReason = 'suspended';
+  else if (input.suspendedFrames >= MAX_SUSPENDED_FRAMES || input.suspendedMs > Math.max(3000, input.durationMs * 0.15)) invalidReason = 'suspended';
   else if (input.stalledMs > Math.max(3000, input.durationMs * 0.2)) invalidReason = 'throttled';
   else if (!base || !base.valid) invalidReason = 'too_few_frames';
   else if (base.drawCalls <= 0) invalidReason = 'not_rendering';

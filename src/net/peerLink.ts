@@ -89,6 +89,32 @@ function candidateInfo(c: RTCIceCandidate): { type: string; mdns: boolean; v6: b
   return { type, mdns: address.endsWith('.local'), v6: address.includes(':'), proto: (parts[2] ?? '').toLowerCase() };
 }
 
+/**
+ * Browsers reject the WHOLE configuration when one ICE server entry is unusable (typo in a user-entered TURN
+ * address, a TURN url without user name / password): every connection attempt would then fail before it even
+ * started. Such entries are left out — with a line in the diagnostics log — so the remaining servers and the
+ * local network still work. Only called after the full configuration was refused.
+ */
+function usableIceServers(iceServers: RTCIceServer[], log: (line: string) => void): RTCIceServer[] {
+  const probe = (list: RTCIceServer[]): boolean => {
+    try {
+      new RTCPeerConnection({ iceServers: list }).close();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const good: RTCIceServer[] = [];
+  for (const server of iceServers) {
+    if (probe([server])) good.push(server);
+    else {
+      const urls = Array.isArray(server.urls) ? server.urls.join(', ') : String(server.urls);
+      log(`ICE: Server-Eintrag „${urls.slice(0, 80)}“ ist ungültig und wird ignoriert (bei TURN: Adresse, Benutzername und Passwort prüfen).`);
+    }
+  }
+  return good;
+}
+
 export class PeerLink implements LinkLike {
   readonly pc: RTCPeerConnection;
   private readonly r: RTCDataChannel;
@@ -114,9 +140,17 @@ export class PeerLink implements LinkLike {
     private readonly h: LinkHandlers,
   ) {
     if (!isWebRtcSupported()) throw new Error('WebRTC wird von diesem Browser nicht unterstützt.');
-    const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
+    let servers = iceServers;
+    let pc: RTCPeerConnection;
+    try {
+      pc = new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' });
+    } catch {
+      // one unusable ICE server entry rejects the whole configuration → retry without the bad entries
+      servers = usableIceServers(iceServers, h.onLog);
+      pc = new RTCPeerConnection({ iceServers: servers, bundlePolicy: 'max-bundle' });
+    }
     this.pc = pc;
-    this.hasIceServers = iceServers.length > 0;
+    this.hasIceServers = servers.length > 0;
     this.r = pc.createDataChannel('r', { negotiated: true, id: 0, ordered: true });
     this.u = pc.createDataChannel('u', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 });
     this.r.binaryType = 'arraybuffer';

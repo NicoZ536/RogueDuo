@@ -15,6 +15,26 @@ import type { World } from './core/world';
 import type { PlayerState } from './players/player';
 
 export const PICKUP_RADIUS = 1.6;
+/** Pickups inside the magnet radius fly to the player and are collected on contact. */
+export const PICKUP_MAGNET_FACTOR = 1.75;
+export const PICKUP_FLY_SPEED = 14;
+
+/** Items granted through pickups since the scene last cleared the log (RunSummary.loot). */
+const lootLogs = new WeakMap<World, { player: number; item: ItemInstance }[]>();
+export function lootLog(w: World): { player: number; item: ItemInstance }[] {
+  let log = lootLogs.get(w);
+  if (!log) {
+    log = [];
+    lootLogs.set(w, log);
+  }
+  return log;
+}
+/** Emit an item grant for one player and record it for the run summary. */
+export function grantItem(w: World, player: number, item: ItemInstance, source: 'drop' | 'chest' | 'boss' | 'quest' | 'event' | 'shop' | 'run_end' | 'pickup'): void {
+  w.emit({ t: 'grant', gid: w.nextGrantId(), player, items: [item], source });
+  w.emit({ t: 'progress', ev: { p: 'loot', rarity: item.rarity } });
+  lootLog(w).push({ player, item });
+}
 export const HEALTH_ORB_PCT = 0.15;
 export const SOUL_ORB_ENERGY = 5;
 
@@ -59,7 +79,7 @@ export function findInteractable(w: World, p: PlayerState): Interactable | null 
 }
 
 export function useInteractable(w: World, it: Interactable, player: number): void {
-  w.emit({ t: 'interact', ent: it.id, player, kind: it.def.kind });
+  w.emit({ t: 'interact', ent: it.id, player, kind: it.eventKind || it.def.kind });
   if (it.onUse) it.onUse(w, it, player);
   w.scene.onInteract?.(it, player);
 }
@@ -160,9 +180,16 @@ function collect(w: World, pk: Pickup, p: PlayerState): boolean {
       w.emit({ t: 'grant', gid: w.nextGrantId(), player: -1, consumables: { [pk.ref]: Math.max(1, pk.amount) }, source: 'pickup' });
       break;
     case PickupKind.Item:
+      if (pk.perPlayer) {
+        // shared drop: every player receives the item rolled for them, whoever picks it up
+        for (let i = 0; i < pk.perPlayer.length; i++) {
+          const it = pk.perPlayer[i];
+          if (it && w.players[i]) grantItem(w, i, it, 'drop');
+        }
+        break;
+      }
       if (!pk.item) break;
-      w.emit({ t: 'grant', gid: w.nextGrantId(), player: pk.ownerPlayer >= 0 ? pk.ownerPlayer : p.index, items: [pk.item], source: 'drop' });
-      w.emit({ t: 'progress', ev: { p: 'loot', rarity: pk.item.rarity } });
+      grantItem(w, pk.ownerPlayer >= 0 ? pk.ownerPlayer : p.index, pk.item, 'drop');
       break;
   }
   w.emit({ t: 'pickup', player: p.index, kind: pk.kind, amount: pk.amount, x: pk.x, y: pk.y });
@@ -191,7 +218,19 @@ export function stepPickups(w: World, dt: number): void {
       const r = PICKUP_RADIUS * (1 + a.stats[S.pickupRadius]);
       const dx = pk.x - a.x;
       const dy = pk.y - a.y;
-      if (dx * dx + dy * dy > r * r) continue;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > r * r) {
+        // magnet: drift towards the player once inside the wider magnet radius (health orbs only when useful)
+        const m = r * PICKUP_MAGNET_FACTOR;
+        if (d2 <= m * m && !(pk.kind === PickupKind.HealthOrb && a.hp >= a.maxHp)) {
+          const d = Math.sqrt(d2);
+          const step = Math.min(d, PICKUP_FLY_SPEED * dt);
+          pk.x -= (dx / d) * step;
+          pk.y -= (dy / d) * step;
+          break;
+        }
+        continue;
+      }
       if (collect(w, pk, p)) {
         pk.active = false;
         break;

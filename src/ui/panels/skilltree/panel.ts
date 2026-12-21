@@ -311,7 +311,7 @@ export class SkilltreePanel extends Panel {
     clear(this.treeInfo);
     this.treeInfo.style.setProperty('--st-accent', tab.color);
     const unit = tab.pool === 'permanent' ? 'Seelenscherben investiert' : `${pointsWord(spent)} in diesem Baum`;
-    this.treeInfo.append(h('div.st-treeinfo__name', tree.name), h('div.st-treeinfo__meta', `${fmtInt(spent)} ${unit}${tab.pool === 'coop' ? ' · geteilt mit deinem Partner' : ''}`));
+    this.treeInfo.append(h('div.st-treeinfo__name', tree.name), h('div.st-treeinfo__meta', `${fmtInt(spent)} ${unit}${tab.pool === 'coop' ? ' · mit Partner geteilt' : ''}`));
 
     const active = filterActive(this.filter);
     this.filterChip.hidden = !active;
@@ -402,6 +402,8 @@ export class SkilltreePanel extends Panel {
 
   /** Tell the canvas how much of it the open sheet covers. */
   private syncInsets(): void {
+    // the tree title in the top-left corner: home / reveal keep nodes below it
+    const top = this.treeInfo.offsetHeight > 0 ? this.treeInfo.offsetTop + this.treeInfo.offsetHeight : 0;
     let right = 0;
     if (this.sheet.isOpen) {
       const stage = this.stage.getBoundingClientRect();
@@ -410,7 +412,7 @@ export class SkilltreePanel extends Panel {
       // a wide sheet may cover the whole canvas: no point in squeezing the tree into nothing
       if (right > stage.width - 120) right = 0;
     }
-    this.canvas.setInsets({ right });
+    this.canvas.setInsets({ right, top });
   }
 
   // ── interaction ────────────────────────────────────────────────────────────
@@ -428,8 +430,7 @@ export class SkilltreePanel extends Panel {
     this.selected = null;
     this.pickerSlot = null;
     this.sheet.hide();
-    this.canvas.setInsets({ right: 0 });
-    this.refresh();
+    this.refresh(); // re-syncs the canvas insets
   }
 
   private toggleSheet(kind: SheetKind): void {

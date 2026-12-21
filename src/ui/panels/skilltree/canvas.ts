@@ -314,6 +314,8 @@ export class TreeCanvas {
   /** Area covered by overlays (the side sheet): content is centred in the remaining part. */
   setInsets(insets: Partial<Insets>): void {
     this.insets = { ...NO_INSETS, ...insets };
+    // overlays (filter chip, read-only banner) stay in the uncovered part
+    this.el.style.setProperty('--st-inset-r', `${Math.round(this.insets.right)}px`);
   }
 
   /** Home view: designed node size, focused on a node (or the top of the tree). */
@@ -455,7 +457,10 @@ export class TreeCanvas {
     prev.x = p.x;
     prev.y = p.y;
     if (this.pinch && this.pointers.size >= 2) {
-      const [a, b] = Array.from(this.pointers.values()) as [{ x: number; y: number }, { x: number; y: number }];
+      // no array allocation per move event: read the first two pointers through the iterator
+      const it = this.pointers.values();
+      const a = it.next().value as { x: number; y: number };
+      const b = it.next().value as { x: number; y: number };
       const d = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
       const mx = (a.x + b.x) / 2;
       const my = (a.y + b.y) / 2;

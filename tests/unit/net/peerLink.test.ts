@@ -56,6 +56,13 @@ class FakePC {
   oniceconnectionstatechange: (() => void) | null = null;
   onconnectionstatechange: (() => void) | null = null;
   constructor(readonly config: RTCConfiguration) {
+    // like browsers: one unusable ICE server entry rejects the whole configuration
+    for (const s of config.iceServers ?? []) {
+      for (const url of Array.isArray(s.urls) ? s.urls : [s.urls]) {
+        if (!/^(stuns?|turns?):[^\s]+$/.test(url)) throw new SyntaxError(`invalid ICE server url ${url}`);
+        if (/^turns?:/.test(url) && (!s.username || !s.credential)) throw new Error('InvalidAccessError: TURN needs username and credential');
+      }
+    }
     FakePC.last = this;
   }
   createDataChannel(label: string, init: RTCDataChannelInit): FakeChannel {
@@ -322,5 +329,29 @@ describe('PeerLink (scripted RTCPeerConnection)', () => {
     expect(link.canSendBinary()).toBe(true);
     pc.channels[1]!.bufferedAmount = 64 * 1024;
     expect(link.canSendBinary()).toBe(false);
+  });
+  it('an unusable ICE server entry (typo, TURN without credentials) is left out instead of breaking every connection', () => {
+    const log: string[] = [];
+    const h: LinkHandlers = { onIce: () => undefined, onOpen: () => undefined, onLost: () => undefined, onState: () => undefined, onReliable: () => undefined, onBinary: () => undefined, onLog: (l) => log.push(l) };
+    const servers: RTCIceServer[] = [
+      { urls: 'stun:stun.example:3478' },
+      { urls: 'turn:relay.example:3478' }, // no user name / password
+      { urls: 'turn:my relay:3478', username: 'u', credential: 'p' }, // space in the host name
+      { urls: ['turn:ok.example:3478', 'turns:ok.example:5349'], username: 'u', credential: 'p' },
+    ];
+    const link = new PeerLink(servers, h);
+    expect(FakePC.last!.config.iceServers).toEqual([servers[0], servers[3]]);
+    expect(log.filter((l) => l.includes('ungültig'))).toHaveLength(2);
+    expect(log.join('\n')).toContain('turn:relay.example:3478');
+    link.close();
+    // everything unusable → local network only, still no exception
+    const local = new PeerLink([{ urls: 'turn:x' }], h);
+    expect(FakePC.last!.config.iceServers).toEqual([]);
+    local.close();
+    // a valid list is passed through untouched (same array, no probing side effects on the result)
+    const fine: RTCIceServer[] = [{ urls: 'stun:stun.example:3478' }];
+    const ok = new PeerLink(fine, h);
+    expect(FakePC.last!.config.iceServers).toBe(fine);
+    ok.close();
   });
 });

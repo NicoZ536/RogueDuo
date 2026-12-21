@@ -8,18 +8,20 @@
  * Governor rules (numbers: DEFAULT_GOVERNOR, explained in docs/PERFORMANCE.md §4):
  *   - A time-based moving average of the frame time (τ = 0.25 s) is compared with the target interval.
  *   - Step DOWN only after the average stayed above target × 1.12 for `downHold` seconds. Single spikes decay
- *     out of the average long before that; frames above 250 ms (tab switch, shader compile) are ignored.
+ *     out of the average long before that; isolated frames above 250 ms (tab switch, shader compile) are ignored.
  *   - Step UP only after the average stayed below target × 1.04 for `upHold` seconds (asymmetric: slow up,
  *     faster down), never sooner than `upDwell` after the last change, and — when the busy time is known —
  *     only if CPU+GPU time leaves headroom.
  *   - With vsync the frame interval cannot show headroom, so a step up is a probe: if it fails within
- *     `probation`, the governor goes back down and locks stepping up for 20 s, 40 s, 80 s … (max 160 s).
+ *     `probation`, the governor goes back down and locks stepping up for 30 s, 60 s, 120 s, 240 s (maximum).
  *     The interval between failed probes grows exponentially, so the level cannot oscillate.
  *   - After every change the next `settle` seconds are ignored (shader recompiles, pool warm-up).
  *   - Futility guard: when three consecutive down steps did not improve the frame time by ≥ 5 %, the frame rate
  *     is capped by something quality cannot fix (display refresh below target, iOS Low Power Mode, thermal
- *     limit, CPU-bound sim). The futile steps are undone and the measured rate becomes the target until the
- *     device gets faster on its own; the retry interval doubles (30 s … 300 s).
+ *     limit). The futile steps are undone and the measured rate becomes the target until the device gets
+ *     faster on its own; the retry interval doubles (30 s … 300 s). Frames whose CPU time alone fills ≥ 40 %
+ *     of the interval are load-bound by definition and never count as futile (vsync can quantise a real
+ *     improvement away: 20 ms → 17.5 ms of work is still one 33 ms frame on a 60 Hz display).
  */
 import type { QualitySettings, ShadowQuality } from '../render/api';
 
@@ -145,13 +147,16 @@ export interface GovernorConfig {
   futileGain: number;
   /** Consecutive futile steps that trigger the rate cap (3 = resolution, particles and shadows were all tried). */
   futileSteps: number;
+  /** CPU time ≥ this share of the frame interval marks the frame as load-bound (exempt from the futility guard). */
+  cpuBoundShare: number;
   /** Seconds after a down step before its effect is judged (must be ≤ downDwell). */
   evalWindow: number;
   /** Cap retry interval: first value and maximum (doubles per repeated detection). */
   capHoldBase: number;
   capHoldMax: number;
-  /** Frames longer than this are not fed into the average at all. */
+  /** Frames longer than this are not fed into the average — unless `ignoreRun` of them come in a row. */
   ignoreAboveMs: number;
+  ignoreRun: number;
 }
 
 export const DEFAULT_GOVERNOR: Readonly<GovernorConfig> = {
@@ -166,15 +171,17 @@ export const DEFAULT_GOVERNOR: Readonly<GovernorConfig> = {
   upDwell: 6,
   settle: 0.75,
   probation: 10,
-  lockBase: 20,
-  lockMax: 160,
+  lockBase: 30,
+  lockMax: 240,
   busyUpRatio: 0.8,
   futileGain: 0.05,
   futileSteps: 3,
+  cpuBoundShare: 0.4,
   evalWindow: 1.5,
   capHoldBase: 30,
   capHoldMax: 300,
   ignoreAboveMs: 250,
+  ignoreRun: 5,
 };
 
 export type GovernorChange = 'none' | 'down' | 'up' | 'cap';
@@ -205,6 +212,7 @@ export class QualityGovernor {
   private capMs = 0;
   private capT = 0;
   private capHold: number;
+  private longRun = 0;
 
   constructor(targetFps: number, maxLevel: number, cfg?: Partial<GovernorConfig>) {
     this.cfg = { ...DEFAULT_GOVERNOR, ...cfg };
@@ -231,6 +239,7 @@ export class QualityGovernor {
     this.capMs = 0;
     this.capT = 0;
     this.capHold = this.cfg.capHoldBase;
+    this.longRun = 0;
   }
 
   setTargetFps(fps: number): void {
@@ -281,13 +290,20 @@ export class QualityGovernor {
    * @param frameMs      real frame interval in ms
    * @param dt           the same interval in seconds (clamped by the caller is fine)
    * @param canStepDown  false while a faster mechanism still has room (renderer dynamic resolution not at its minimum)
-   * @param busyMs       CPU+GPU time of the frame in ms, or -1 when unknown
+   * @param busyMs       CPU+GPU time of the frame in ms, or -1 when unknown (no GPU timer)
+   * @param cpuMs        CPU time of the frame in ms, or -1 when unknown (used by the futility guard only)
    * @returns the (possibly changed) level; `lastChange` tells what happened
    */
-  update(frameMs: number, dt: number, canStepDown = true, busyMs = -1): number {
+  update(frameMs: number, dt: number, canStepDown = true, busyMs = -1, cpuMs = -1): number {
     const c = this.cfg;
     this.lastChange = 'none';
-    if (!(frameMs > 0) || !(dt > 0) || frameMs > c.ignoreAboveMs) return this.level;
+    if (!(frameMs > 0) || !(dt > 0)) return this.level;
+    if (frameMs > c.ignoreAboveMs) {
+      // an isolated hitch (tab switch, shader compile) is ignored; a run of them is the real frame rate
+      if (++this.longRun < c.ignoreRun) return this.level;
+    } else {
+      this.longRun = 0;
+    }
     if (this.settleT > 0) {
       this.settleT -= dt;
       return this.level;
@@ -326,7 +342,10 @@ export class QualityGovernor {
     // judge the last down step once its effect is visible
     if (this.evalPending && this.sinceChange >= c.evalWindow) {
       this.evalPending = false;
-      if (this.ema > this.emaBeforeDown * (1 - c.futileGain)) this.futile++;
+      // a frame whose CPU work alone fills a large part of the interval is load-bound, whatever vsync
+      // quantisation makes of the interval — never take that for an external cap
+      const loadBound = cpuMs >= 0 && cpuMs >= this.ema * c.cpuBoundShare;
+      if (!loadBound && this.ema > this.emaBeforeDown * (1 - c.futileGain)) this.futile++;
       else this.futile = 0;
       if (this.futile >= Math.min(c.futileSteps, this.maxLevel)) {
         this.capMs = this.ema;

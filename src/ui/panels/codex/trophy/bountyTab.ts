@@ -56,13 +56,14 @@ export class BountyTab extends TabView {
         body.append(h('div.rd-cx-bounty__goal', h('span.rd-cx-bounty__goaltext', o.text), bar.el, h('span.rd-num', `${fmtInt(o.progress)} / ${fmtInt(o.target)}`)));
       }
     }
-    if (b.reward) body.append(h('div.rd-cx-ach__reward', icon('chest', 14), h('span', b.reward)));
     let action: Node | null = null;
     if (b.claimable) {
       const btn = button({ label: 'Kassieren', variant: 'primary', size: 'sm', onClick: () => claimBountyAction(this.ctx, b.def.id) });
       btn.dataset.claim = b.def.id;
       action = btn;
     }
+    // reward and claim button share the bottom row, so the header keeps its room for name and badges
+    if (b.reward || action) body.append(h('div.rd-cx-bounty__foot', b.reward ? h('div.rd-cx-ach__reward', icon('chest', 14), h('span', b.reward)) : h('span'), action));
     return h(
       'div.rd-cx-bounty',
       { class: `is-${b.state}`, data: { bounty: b.def.id } },
@@ -70,7 +71,6 @@ export class BountyTab extends TabView {
         'div.rd-cx-bounty__head',
         icon(b.state === 'locked' ? 'lock' : 'skull:blood', 28, { frame: 'round', dim: b.state === 'locked' }),
         h('div.rd-cx-bounty__title', h('span.rd-cx-ach__name', b.def.name), h('span.rd-cx-meta', badge(b.region), b.times > 0 ? badge(`${fmtInt(b.times)} × erledigt`, { tone: 'gold' }) : null, b.claimable ? badge('Erfüllt', { tone: 'good', icon: 'check' }) : null)),
-        action,
       ),
       body,
     );

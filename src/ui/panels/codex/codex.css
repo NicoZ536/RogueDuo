@@ -1175,7 +1175,18 @@
   flex-direction: column;
   gap: 4px;
 }
+.rd-cx-bounty__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rd-s2);
+  margin-top: auto;
+}
+.rd-cx-bounty__foot > .rd-btn {
+  flex: none;
+}
 .rd-cx-bounty__body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1208,7 +1219,7 @@
 
 .rd-cx-chars {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
   gap: var(--rd-s2);
 }
 .rd-cx-char {
@@ -1238,6 +1249,7 @@
 }
 .rd-cx-char__grid > :nth-child(even) {
   text-align: right;
+  white-space: nowrap;
 }
 
 /* ── training hall ──────────────────────────────────────────────────────── */

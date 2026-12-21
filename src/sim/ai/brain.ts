@@ -7,6 +7,7 @@
  *
  * Common EnemyDef.ai.params understood by all library archetypes:
  *   aggro (60)      aggro radius in metres (×0.35 while blinded); once aggroed an enemy keeps hunting
+ *   aggroNgPlus     replaces `aggro` in New Game Plus
  *   leash (0)       > 0: never strays further than this from its spawn point
  *   poise (0.2)     fraction of max hp that must be dealt within 1.5 s to stagger; 0 disables staggering
  *   alert (8)       radius in which allies are woken up when this enemy aggroes
@@ -314,7 +315,10 @@ export function threatPick(c: AiCtx, mode = PICK_DEFAULT): Actor | null {
   const w = c.w;
   if ((e.cc & CC.Confuse) !== 0) return aiPickTarget(w, e, 10);
   const b = brainOf(c.ai);
-  let range = c.p('aggro', 60) * ((e.cc & CC.Blind) !== 0 ? 0.35 : 1);
+  let range = c.p('aggro', 60);
+  // `aggroNgPlus` replaces the aggro radius in New Game Plus (e.g. creatures that only fight back)
+  if (w.ngPlus) range = c.p('aggroNgPlus', range);
+  if ((e.cc & CC.Blind) !== 0) range *= 0.35;
   if (b && b.aggro && (e.cc & CC.Blind) === 0 && range < 60) range = 60;
   const n = w.queryTargets(e.x, e.y, range, TEAM_PLAYER, scratch);
   let total = 0;
@@ -335,7 +339,7 @@ export function threatPick(c: AiCtx, mode = PICK_DEFAULT): Actor | null {
     const isPlayer = a.kind === EntKind.Player;
     let score = mode === PICK_FAR ? 30 / (d + 3) : d + 3;
     score /= 1 + a.taunt * 2;
-    if (isPlayer && b && total > 1e-6) score /= 1 + (b.threat[a.ownerPlayer] / total) * 1.5;
+    if (isPlayer && b && total > 1e-6) score /= 1 + (b.threat[a.ownerPlayer] / total) * 3;
     if (!isPlayer) score *= mode === PICK_ASSASSIN && a.taunt <= 0 ? 3 : 1.15;
     if (mode === PICK_ASSASSIN && isPlayer) {
       score *= 0.5 + a.hp / a.maxHp;

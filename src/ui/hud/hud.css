@@ -17,6 +17,8 @@
   --rdh-class: var(--rd-gold);
   --rdh-res: #7fd4ff;
   --rdh-accent: var(--rd-gold);
+  /* width of the own hp bar; the top-centre column is sized from it */
+  --rdh-hpw: 196px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 .rdh > * {
@@ -43,7 +45,8 @@
   position: absolute;
   left: 50%;
   top: var(--rd-pad-t);
-  width: min(320px, 36vw);
+  /* whatever the player frame (crest 46 + gap 8 + hp bar) and its mirror image leave free */
+  width: min(320px, calc(100vw - 2 * (var(--rd-pad-l) + 64px + var(--rdh-hpw))));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -89,6 +92,7 @@
   position: relative;
   height: 14px;
   width: 196px;
+  max-width: 100%;
   background: rgba(8, 7, 12, 0.8);
   border: 1px solid rgba(138, 106, 58, 0.8);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
@@ -169,6 +173,25 @@
 }
 
 /* ── player / partner frame ─────────────────────────────────────────────── */
+.rdh-frame--self .rdh-bar--hp {
+  width: var(--rdh-hpw);
+}
+.rdh-frame--self .rdh-frame__body {
+  width: var(--rdh-hpw);
+}
+.rdh-frame--self .rdh-bar--res {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 56px;
+}
+.rdh-frame--self .rdh-buffs {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+/* a boss bar pushes the title cards down so they never cover the objective */
+.rdh.is-boss .rdh-announce {
+  top: 37%;
+}
 .rdh-frame {
   display: flex;
   align-items: flex-start;
@@ -864,7 +887,8 @@
   align-items: center;
   gap: 8px;
   min-width: 132px;
-  margin-bottom: 22px;
+  /* lifted clear of the soul-act button, which reaches into the centre column on the action side */
+  margin-bottom: 66px;
   padding: 5px 14px 5px 8px;
   background: rgba(11, 10, 16, 0.84);
   border: 1px solid var(--rd-gold);
@@ -1695,18 +1719,17 @@
 }
 
 /* small phones: tighter frames so the centre column keeps its room */
-@media (max-width: 720px) {
-  .rdh-frame--self .rdh-bar--hp {
-    width: 164px;
+@media (max-width: 900px) {
+  .rdh {
+    --rdh-hpw: 164px;
   }
-  .rdh-frame--self .rdh-bar--res {
-    width: 110px;
+}
+@media (max-width: 720px) {
+  .rdh {
+    --rdh-hpw: 150px;
   }
   .rdh-bar--sm {
     width: 110px;
-  }
-  .rdh-tc {
-    width: min(250px, 36vw);
   }
   .rdh-loot {
     width: 204px;

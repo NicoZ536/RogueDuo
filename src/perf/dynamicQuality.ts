@@ -74,6 +74,8 @@ class Controller implements DynamicQuality {
   private dynres = false;
   private dynresFps = 0;
   private dynresKnown = false;
+  private shownCapped = false;
+  private frameCpu = -1;
   private appliedLevel = 0;
   private lastFrames = -1;
   private sinceInfo = 0;
@@ -125,9 +127,13 @@ class Controller implements DynamicQuality {
     if (this.sinceInfo >= 0.25) {
       this.sinceInfo = 0;
       const snap = monitor.snapshot();
+      this.frameCpu = snap.frameCpuMs;
+      // The monitor's estimate is the highest vsync-locked rate it has seen (menus and light scenes show the
+      // true display rate). Aiming above it would only burn quality: Safari capped at 60 fps, Low Power Mode …
       if (this.requestedFps <= 0 && snap.refreshHz > 0) this.governor.setTargetFps(snap.refreshHz);
       this.governor.setDisplayHz(snap.refreshHz);
       this.syncDynres();
+      if (this.governor.capped !== this.shownCapped) this.publish();
     }
     const stats = this.renderer.stats();
     // CPU and GPU overlap in time, so their sum is a conservative "busy" estimate; without a GPU timer it is unknown
@@ -136,7 +142,8 @@ class Controller implements DynamicQuality {
     const canStepDown = !this.dynres || stats.scale <= this.scaleMin + 0.026;
 
     const before = this.governor.level;
-    const level = this.governor.update(frameMs, frameMs / 1000, canStepDown, busy);
+    const cpu = this.frameCpu > stats.cpuMs ? this.frameCpu : stats.cpuMs;
+    const level = this.governor.update(frameMs, frameMs / 1000, canStepDown, busy, cpu);
     if (level !== before) this.apply();
   }
 
@@ -173,6 +180,7 @@ class Controller implements DynamicQuality {
 
   private publish(): void {
     const level = this.governor.level;
+    this.shownCapped = this.governor.capped;
     this.label = level > 0 ? LADDER_LABELS[this.steps[level - 1] as LadderStep] : '';
     this.monitor.setQualityInfo(this.enabled ? level : -1, this.steps.length, this.governor.capped ? (this.label ? this.label + ' · Limit' : 'Limit') : this.label);
   }

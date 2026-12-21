@@ -12,7 +12,7 @@
  * number of stacks (2).
  */
 import type { EffectOp, TalentNode, TalentTreeDef } from '../../../types';
-import { MISSILE_PROJ, SPEC_TIERS, add, ck, more, node, pmod, rk, tree, trig } from './helpers';
+import { MISSILE_PROJ, SPEC_TIERS, add, more, node, pmod, rk, tree, trig } from './helpers';
 
 const BARRIERE_FORM = ['ara_barriere_prisma', 'ara_barriere_tempo'];
 const PFAD = ['ara_pfad_raumkruemmer', 'ara_pfad_kollaps'];
@@ -329,6 +329,3 @@ export const ARKANISTIN_ARKAN_TREE: TalentTreeDef = tree(
   SPEC_TIERS,
   nodes,
 );
-
-// `ck` is re-exported for symmetry with the other tree modules (kept out of the node table above on purpose).
-void ck;

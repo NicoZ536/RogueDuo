@@ -34,7 +34,7 @@ import {
   teleStyle,
   telesEnd,
 } from './lib';
-import { distToSegment, inCone } from '../../../shared/math';
+import { inCone } from '../../../shared/math';
 
 const scratch: Actor[] = [];
 const players: Actor[] = [];
@@ -384,15 +384,19 @@ registerAttackPattern('pull', {
     if (len > 0) {
       const L = len + e.radius;
       const half = P(c, 'width', 1.4) / 2;
-      const ex = e.x + Math.cos(ai.aimDir) * L;
-      const ey = e.y + Math.sin(ai.aimDir) * L;
-      const n = w.queryTargets((e.x + ex) / 2, (e.y + ey) / 2, L / 2 + half, enemyHitTeam(e), scratch);
+      const cx = Math.cos(ai.aimDir);
+      const cy = Math.sin(ai.aimDir);
+      const n = w.queryTargets(e.x + (cx * L) / 2, e.y + (cy * L) / 2, L / 2 + half, enemyHitTeam(e), scratch);
       const to = P(c, 'pullTo', 2);
       for (let i = 0; i < n; i++) {
         const t = scratch[i];
-        if (t === e || distToSegment(t.x, t.y, e.x, e.y, ex, ey) > half + t.radius) continue;
+        if (t === e) continue;
+        const rx = t.x - e.x;
+        const ry = t.y - e.y;
+        const along = rx * cx + ry * cy;
+        if (along < -t.radius || along > L + t.radius || Math.abs(-rx * cy + ry * cx) > half + t.radius) continue;
         if (c.amount > 0) enemyStrike(c, t, 1, HF.Ranged);
-        const d = Math.sqrt((t.x - e.x) * (t.x - e.x) + (t.y - e.y) * (t.y - e.y));
+        const d = Math.sqrt(rx * rx + ry * ry);
         if (d > to + e.radius) pullTowards(w, t, e.x, e.y, d - to - e.radius);
       }
       w.vfx(c.atk.vfx ?? 'chain_pull', e.x, e.y, ai.aimDir, L, e.id);

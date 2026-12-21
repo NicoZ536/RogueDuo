@@ -77,10 +77,10 @@ export class SpawnTab extends TabView {
     const tierIcon = TIER_ICON[r.tier];
     return codexRow({
       id: r.def.id,
-      icon: icon(ENEMY_CATEGORY_ICONS[r.def.category], 24, { dim: !r.allowed }),
+      icon: icon(tierIcon ?? ENEMY_CATEGORY_ICONS[r.def.category], 24, { dim: !r.allowed }),
       title: r.def.name,
       sub: ENEMY_CATEGORY_NAMES[r.def.category],
-      right: [tierIcon ? icon(tierIcon, 18, { dim: !r.allowed }) : null, r.allowed ? null : icon('lock', 16)],
+      right: r.allowed ? null : icon('lock', 16),
       active: r.def.id === this.selected,
       dim: !r.allowed,
       onClick: () => {

@@ -8,7 +8,7 @@ import { applyBuildCost, availableSkills, availableUltimates, buildLoadout, buil
 import type { Profile } from '@/save/schema';
 import type { ClassId } from '@/shared/ids';
 import { abilityTooltip } from '@/sim/build/sheet';
-import { fmtInt, fmtMeters, fmtNum, fmtSeconds } from '../../core/format';
+import { fmtDesc, fmtInt, fmtMeters, fmtNum, fmtSeconds } from '../../core/format';
 import type { LoadoutSlot } from './actions';
 import { grantedBy } from './preview';
 
@@ -185,7 +185,7 @@ export function pickDetail(profile: Profile, classId: ClassId, slot: LoadoutSlot
   if ((tip.params.range ?? 0) > 0) stats.push({ label: 'Reichweite', value: fmtMeters(tip.params.range as number) });
   if ((tip.params.charges ?? 0) > 1) stats.push({ label: 'Aufladungen', value: fmtInt(tip.params.charges as number) });
   if (def.slot === 'ultimate') stats.push({ label: 'Ultimate-Ladung', value: `${fmtInt(def.ultCost ?? 100)} %` });
-  return { title: def.name, sub: def.slot === 'ultimate' ? 'Ultimative Fähigkeit' : 'Fähigkeit', icon: def.icon, desc: tip.desc || def.desc, extra: null, stats };
+  return { title: def.name, sub: def.slot === 'ultimate' ? 'Ultimative Fähigkeit' : 'Fähigkeit', icon: def.icon, desc: fmtDesc(tip.desc || def.desc, tip.params), extra: null, stats };
 }
 
 // ── saved builds ─────────────────────────────────────────────────────────────

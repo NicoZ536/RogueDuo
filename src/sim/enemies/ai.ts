@@ -205,6 +205,7 @@ export function aiStartAttack(c: AiCtx, idx: number): boolean {
   const ai = c.ai;
   const e = c.e;
   ai.state = AI_WINDUP;
+  ai.noChain = false;
   ai.atkIdx = idx;
   ai.pattern = pattern;
   ai.atkT = atk.windup;
@@ -406,7 +407,7 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
         ai.state = AI_IDLE;
         ai.pattern = null;
         // combo chains (EnemyAttackDef.chain): the follow-up starts immediately, ignoring range and cooldown
-        if (atk.chain && target) {
+        if (atk.chain && target && !ai.noChain) {
           const attacks = def.attacks;
           for (let i = 0; i < attacks.length; i++) {
             if (attacks[i].id !== atk.chain) continue;

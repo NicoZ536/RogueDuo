@@ -167,6 +167,8 @@ export class RoomBuilder {
   readonly meta: RoomMeta;
   /** Circles later placements must stay out of (spawns, exits, anchors, blocking props). */
   readonly keepOut: Circle[] = [];
+  /** Fairness circles for hazards: player spawns, exits, stations (a subset of keepOut). */
+  readonly fair: Circle[] = [];
   /** Cells later carving must not touch (secret alcoves and their wall plugs). */
   readonly protect: Uint8Array;
   /** Reach mask of the main area (valid after spawnsAndExits). */
@@ -251,18 +253,18 @@ export class RoomBuilder {
     const ym = Math.max(11, Math.min(l.h - 10, Math.floor(l.h * yFrac) + this.rng.int(-2, 1)));
     const left = side === 'left';
     const col = (k: number): number => (left ? 1 + k : l.w - 2 - k); // k = distance from the outer wall
-    // solid block: 7 columns × 7 rows
-    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 6; k++) l.tiles[y * l.w + col(k)] = Tile.Wall;
+    // solid block: 6 columns × 7 rows
+    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 5; k++) l.tiles[y * l.w + col(k)] = Tile.Wall;
     const cells: number[] = [];
     for (let y = ym - 1; y <= ym + 1; y++) {
       for (let k = 0; k <= 2; k++) l.tiles[y * l.w + col(k)] = Tile.Floor; // pocket 3×3
       for (let k = 3; k <= 4; k++) cells.push(y * l.w + col(k)); // plug 2×3
     }
-    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 5; k++) this.protect[y * l.w + col(k)] = 1;
+    for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 4; k++) this.protect[y * l.w + col(k)] = 1;
     const inside = { x: col(1) + 0.5, y: ym + 0.5 };
-    const door = { x: col(6) + 0.5, y: ym + 0.5 };
-    // approach cell in front of the plug (connected to the main area by spawnsAndExits)
-    l.tiles[ym * l.w + col(6)] = Tile.Floor;
+    const door = { x: col(5) + 0.5, y: ym + 0.5 };
+    // approach cells in front of the plug (connected to the main area by spawnsAndExits)
+    for (let y = ym - 1; y <= ym + 1; y++) l.tiles[y * l.w + col(5)] = Tile.Floor;
     this.approaches.push(door);
     this.keepOut.push({ x: door.x, y: door.y, r: 2.2 });
     return { cells, inside, door, plug: { x: (col(3) + col(4)) / 2 + 0.5, y: ym + 0.5 } };
@@ -279,7 +281,7 @@ export class RoomBuilder {
     this.meta.anchors[kind === 'exit' ? 'secret_door' : 'secret_approach'] = p.door;
     if (kind === 'exit') this.meta.secretExit = p.inside;
     else this.meta.interactables.push({ def: 'chest', x: p.inside.x, y: p.inside.y, tag: 'secret_chest', early: false });
-    this.meta.interactables.push({ def: 'secret_wall', x: p.door.x + (left ? -0.6 : 0.6), y: p.door.y, tag: `secret_wall${this.meta.secretWalls.length - 1}`, early: true });
+    this.meta.interactables.push({ def: 'secret_wall', x: p.door.x + (left ? -0.45 : 0.45), y: p.door.y, tag: `secret_wall${this.meta.secretWalls.length - 1}`, early: true });
   }
 
   /**
@@ -339,6 +341,7 @@ export class RoomBuilder {
       { x: sp.x + 0.9, y: sp.y },
     ];
     this.keepOut.push({ x: sp.x, y: sp.y, r: 3.4 });
+    this.fair.push({ x: sp.x, y: sp.y, r: 3.4 });
     const n = Math.max(0, Math.min(3, this.req.exits | 0));
     const fr = n === 1 ? [0.5] : n === 2 ? [0.3, 0.7] : [0.2, 0.5, 0.8];
     for (let i = 0; i < n; i++) {
@@ -348,6 +351,7 @@ export class RoomBuilder {
       this.connect(ex, main);
       this.meta.exits.push(ex);
       this.keepOut.push({ x: ex.x, y: ex.y, r: 3 });
+      this.fair.push({ x: ex.x, y: ex.y, r: 2 });
     }
     for (const a of this.approaches) this.connect(a, main);
     this.refreshMask();
@@ -390,6 +394,7 @@ export class RoomBuilder {
     }
     this.meta.anchors[tag] = p;
     this.keepOut.push({ x: p.x, y: p.y, r: pad + 0.4 });
+    if (pad > 0) this.fair.push({ x: p.x, y: p.y, r: pad });
     return p;
   }
   /** Declare an interactable the scene should spawn. */
@@ -422,7 +427,13 @@ export class RoomBuilder {
     const sp = { x: (l.spawns[0].x + l.spawns[1].x) / 2, y: l.spawns[0].y };
     const avoid: Circle[] = [{ x: sp.x, y: sp.y, r: 7.2 }];
     for (const c of this.keepOut) avoid.push({ x: c.x, y: c.y, r: Math.min(c.r, 2) });
-    const pts = pickPoints(l, this.rng, count, { keepOut: avoid, spacing: 3, clearance: 0.9, mask: this.mask, reserve: false, tries: 40, tiles: [Tile.Floor, Tile.FloorAlt, Tile.Bridge, Tile.Water] });
+    const tiles = [Tile.Floor, Tile.FloorAlt, Tile.Bridge, Tile.Water];
+    let pts = pickPoints(l, this.rng, count, { keepOut: avoid, spacing: 3, clearance: 0.9, mask: this.mask, reserve: false, tries: 40, tiles });
+    if (pts.length < Math.min(count, 6)) {
+      // narrow rooms (paths, islands): accept tighter spots
+      const more = pickPoints(l, this.rng, count - pts.length, { keepOut: [avoid[0]], spacing: 1.6, clearance: 0.55, mask: this.mask, reserve: false, tries: 80, tiles });
+      pts = pts.concat(more);
+    }
     for (const p of pts) {
       this.meta.enemySpawns.push(p);
       this.keepOut.push({ x: p.x, y: p.y, r: 1 });

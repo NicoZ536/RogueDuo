@@ -35,6 +35,13 @@ export interface PlaybackOptions {
   warmup?: number;
   /** Deliver in arrival order (true, default) — otherwise in send order even if a later one overtakes. */
   reorder?: boolean;
+  /** Deliver every snapshot a second time this many seconds later (duplicated datagrams). */
+  duplicateAfter?: number;
+  /** Relative speed difference of the host clock (5e-4 = host runs 500 ppm fast against the client). */
+  drift?: number;
+  /** One long frame: no frame is rendered in [hitchAt, hitchAt + hitchLength) (GC pause, app hitch). */
+  hitchAt?: number;
+  hitchLength?: number;
 }
 
 export interface PlaybackResult {
@@ -59,6 +66,10 @@ export interface PlaybackResult {
   maxLag: number;
   delay: number;
   jitter: number;
+  /** Jumps of the playout clock after the warm-up. */
+  clockJumps: number;
+  /** Out-of-order snapshots the interpolator refused. */
+  droppedStale: number;
 }
 
 function ent(id: number, x: number): SnapEntity {
@@ -86,7 +97,10 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
     const t = k / hz;
     const lat = opts.latency(k, t, rand);
     if (lat < 0) continue;
-    arrivals.push({ at: t + lat, k, t });
+    // a host clock running fast produces its snapshots earlier in client time
+    const sentAt = t / (1 + (opts.drift ?? 0));
+    arrivals.push({ at: sentAt + lat, k, t });
+    if (opts.duplicateAfter !== undefined) arrivals.push({ at: sentAt + lat + opts.duplicateAfter, k, t });
   }
   if (opts.reorder !== false) arrivals.sort((a, b) => a.at - b.at || a.k - b.k);
 
@@ -104,6 +118,8 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
     maxLag: 0,
     delay: 0,
     jitter: 0,
+    clockJumps: 0,
+    droppedStale: 0,
   };
   let next = 0;
   let lastX = NaN;
@@ -112,9 +128,11 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
   let sumSq = 0;
   let lagSum = 0;
   let stallRun = 0;
+  let jumpsBefore = 0;
   const frames = Math.floor(opts.duration * opts.fps);
   for (let i = 0; i < frames; i++) {
     const t = i / opts.fps + (rand() * 2 - 1) * noise;
+    if (opts.hitchAt !== undefined && t >= opts.hitchAt && t < opts.hitchAt + (opts.hitchLength ?? 0)) continue;
     while (next < arrivals.length && arrivals[next]!.at <= t) {
       const a = arrivals[next++]!;
       wall = a.at;
@@ -125,6 +143,7 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
     let x = NaN;
     for (let j = 0; j < frame.count; j++) if (frame.ents[j]!.id === 1) x = frame.ents[j]!.x;
     const displayed = interp.displayedTime;
+    if (t < warmup) jumpsBefore = interp.stats.clockJumps;
     if (t >= warmup && x === x && lastX === lastX) {
       const dt = t - lastT;
       const dx = x - lastX;
@@ -143,7 +162,7 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
       sumSq += err * err;
       if (err > res.speedErrorMax) res.speedErrorMax = err;
       if (err > 0.25) res.roughFrames++;
-      const lag = t - x / speed;
+      const lag = t - x / speed / (1 + (opts.drift ?? 0));
       lagSum += lag;
       if (lag > res.maxLag) res.maxLag = lag;
     }
@@ -155,5 +174,7 @@ export function playback(opts: PlaybackOptions): PlaybackResult {
   res.meanLag = res.frames > 0 ? lagSum / res.frames : 0;
   res.delay = interp.stats.delay;
   res.jitter = interp.stats.jitter;
+  res.clockJumps = interp.stats.clockJumps - jumpsBefore; // anchoring during start-up does not count
+  res.droppedStale = interp.stats.droppedStale;
   return res;
 }

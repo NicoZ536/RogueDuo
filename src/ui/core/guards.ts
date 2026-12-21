@@ -16,7 +16,8 @@ export function installGuards(): Unsubscribe {
   };
   const onTouchMove = (e: TouchEvent): void => {
     if (e.touches.length > 1) {
-      e.preventDefault();
+      // multi-touch (joystick + buttons) may arrive while a move is no longer cancelable: never force it
+      if (e.cancelable) e.preventDefault();
       return;
     }
     const t = e.target as HTMLElement | null;

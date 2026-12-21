@@ -80,7 +80,7 @@ describe('inventory panel', () => {
     expect(detail.querySelector('.rd-inv-cmp')).not.toBeNull();
     btn(detail, 'Ring 2', '.rd-seg__opt, [role="radio"], button').click();
     expect(el.querySelector('.rd-inv-slot.is-target')?.getAttribute('data-slot')).toBe('ring2');
-    btn(detail, 'Ausrüsten').click();
+    detail.querySelector<HTMLButtonElement>('[data-act="equip"]')!.click();
     expect(ctx.profile.profile.characters[p.activeClass!]!.equipment.ring2?.uid).toBe(ring.uid);
     expect(ctx.game!.loadouts.length).toBe(1);
     expect(el.querySelector<HTMLElement>('.rd-inv__detail')!.hidden).toBe(true);
@@ -92,22 +92,22 @@ describe('inventory panel', () => {
     const p = ctx.profile.profile;
     const ring = p.inventory.find((i) => itemKind(i) === 'ring' && usableBy(p, p.activeClass, i))!;
     el.querySelector<HTMLButtonElement>(`.rd-inv-cell[data-uid="${ring.uid}"]`)!.click();
-    expect(btn(el, 'Ausrüsten', '.rd-inv-act').disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('[data-act="equip"]')!.disabled).toBe(true);
     // the room gets cleared → the panel re-renders and allows it
     ctx.game!.setPhase('cleared');
     expect(el.querySelector<HTMLElement>('.rd-inv__notice')!.hidden).toBe(true);
-    expect(btn(el, 'Ausrüsten', '.rd-inv-act').disabled).toBe(false);
+    expect(el.querySelector<HTMLButtonElement>('[data-act="equip"]')!.disabled).toBe(false);
   });
 
   it('a locked item cannot be salvaged or sold, and can be unlocked', async () => {
     const { ctx, el } = await open('inventory');
     const locked = ctx.profile.profile.inventory.find((i) => i.locked)!;
     el.querySelector<HTMLButtonElement>(`.rd-inv-cell[data-uid="${locked.uid}"]`)!.click();
-    expect(btn(el, 'Zerlegen', '.rd-inv-act').disabled).toBe(true);
-    expect(btn(el, 'Verkaufen', '.rd-inv-act').disabled).toBe(true);
-    btn(el, 'Entsperren', '.rd-inv-act').click();
+    expect(el.querySelector<HTMLButtonElement>('[data-act="salvage"]')!.disabled).toBe(true);
+    expect(el.querySelector<HTMLButtonElement>('[data-act="sell"]')!.disabled).toBe(true);
+    el.querySelector<HTMLButtonElement>('[data-act="lock"]')!.click();
     expect(ctx.profile.profile.inventory.find((i) => i.uid === locked.uid)!.locked).toBeFalsy();
-    expect(btn(el, 'Zerlegen', '.rd-inv-act').disabled).toBe(false);
+    expect(el.querySelector<HTMLButtonElement>('[data-act="salvage"]')!.disabled).toBe(false);
   });
 
   it('multi-select: a rarity chip selects all unlocked items of it and salvages them after confirm', async () => {

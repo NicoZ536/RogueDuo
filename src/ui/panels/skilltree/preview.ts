@@ -48,10 +48,10 @@ export interface AbilityPreview {
 // ── labels for ability params ────────────────────────────────────────────────
 
 const EXACT: Record<string, [string, Unit]> = {
-  coeff: ['Schaden', 'wd'],
-  coeff2: ['Schaden (2. Treffer)', 'wd'],
-  coeff3: ['Schaden (3. Treffer)', 'wd'],
-  tickCoeff: ['Schaden pro Tick', 'wd'],
+  coeff: ['Schaden (Waffe)', 'wd'],
+  coeff2: ['2. Treffer (Waffe)', 'wd'],
+  coeff3: ['3. Treffer (Waffe)', 'wd'],
+  tickCoeff: ['Pro Tick (Waffe)', 'wd'],
   healCoeff: ['Heilung', 'wd'],
   shieldCoeff: ['Schild', 'wd'],
   radius: ['Radius', 'm'],
@@ -153,7 +153,7 @@ const STEM: Record<string, string> = {
 };
 
 const SUFFIX: [RegExp, string, Unit][] = [
-  [/^(\w+?)Coeff$/, 'Schaden', 'wd'],
+  [/^(\w+?)Coeff$/, 'Schaden (Waffe)', 'wd'],
   [/^(\w+?)Radius$/, 'Radius', 'm'],
   [/^(\w+?)(?:Duration|Dur)$/, 'Dauer', 's'],
   [/^(\w+?)Window$/, 'Zeitfenster', 's'],
@@ -198,7 +198,8 @@ export function paramLabel(key: string): { label: string; unit: Unit } | null {
 export function fmtUnit(value: number, unit: Unit): string {
   switch (unit) {
     case 'wd':
-      return `${fmtPercent(value)} Waffenschaden`;
+      // share of weapon damage; the label says "(Waffe)"
+      return fmtPercent(value);
     case 'm':
       return fmtMeters(value);
     case 's':

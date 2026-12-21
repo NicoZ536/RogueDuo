@@ -13,7 +13,7 @@
   position: relative;
   overflow: hidden;
   --st-accent: var(--rd-gold);
-  --st-rail: 158px;
+  --st-rail: 164px;
   --st-loadout: 68px;
 }
 
@@ -33,6 +33,9 @@
   min-width: 0;
 }
 .st-top__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--rd-font-display);
   font-weight: 700;
   font-size: var(--rd-fs-md);
@@ -165,7 +168,7 @@
   font-family: var(--rd-font-display);
   font-weight: 700;
   font-size: var(--rd-fs-xs);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--rd-gold);
 }
@@ -747,7 +750,8 @@
   max-width: 46%;
   padding: 3px var(--rd-s3) 4px var(--rd-s2);
   border-left: 3px solid var(--st-accent);
-  background: linear-gradient(90deg, rgba(11, 10, 16, 0.88), rgba(11, 10, 16, 0.55));
+  background: linear-gradient(90deg, rgba(11, 10, 16, 0.95), rgba(11, 10, 16, 0.8));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
 }
 .st-treeinfo__name {
   font-family: var(--rd-font-display);
@@ -765,16 +769,21 @@
   font-size: var(--rd-fs-xs);
   color: var(--rd-bone-dim);
   line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .st-banner {
   position: absolute;
-  left: 50%;
+  /* centred in the part of the canvas the side sheet leaves free */
+  left: calc((100% - var(--st-inset-r)) / 2);
   bottom: var(--rd-s2);
   transform: translateX(-50%);
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: var(--rd-s2);
-  max-width: 62%;
+  max-width: min(62%, calc(100% - var(--st-inset-r) - 120px));
   padding: 6px var(--rd-s3);
   font-size: var(--rd-fs-sm);
   line-height: 1.25;
@@ -944,7 +953,8 @@
     visibility 0s linear var(--rd-t-slow);
 }
 .st-sheet.is-wide {
-  width: min(580px, 88%);
+  /* never over the tree rail: the tab rail stays usable while the picker / builds are open */
+  width: min(580px, calc(100% - var(--st-rail)));
 }
 .st-sheet.is-open {
   transform: none;
@@ -1357,7 +1367,6 @@
 .st-detail__buttons > * {
   flex: 1 1 0;
   min-width: 0;
-  padding-inline: var(--rd-s2);
   letter-spacing: 0.06em;
 }
 .st-detail__buttons > .st-detail__learn {
@@ -1384,9 +1393,26 @@
 .st-split__detail > * {
   flex: none;
 }
+.st-split__side {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-split__foot {
+  flex: none;
+  padding: var(--rd-s2) var(--rd-s3) var(--rd-s2);
+  border-top: 1px solid var(--rd-line-soft);
+  background: linear-gradient(180deg, rgba(11, 10, 16, 0.2), rgba(11, 10, 16, 0.6));
+}
+.st-split__foot[hidden] {
+  display: none;
+}
 .st-split__detail {
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--rd-s2);
@@ -1475,6 +1501,12 @@
 }
 .st-pickd__actions > * {
   flex: 1 1 0;
+  min-width: 0;
+  letter-spacing: 0.05em;
+}
+.rd-root .st-pickd__actions > .rd-btn,
+.rd-root .st-detail__buttons > .rd-btn {
+  padding-inline: var(--rd-s2);
 }
 .st-builds__field {
   display: flex;
@@ -1573,7 +1605,16 @@
     width: min(300px, 56%);
   }
   .st-sheet.is-wide {
-    width: min(520px, 92%);
+    width: min(520px, calc(100% - var(--st-rail)));
+  }
+  .st-top__name {
+    letter-spacing: 0.08em;
+  }
+  .st-detail__buttons > * {
+    letter-spacing: 0.02em;
+  }
+  .st-detail__buttons > .st-detail__learn {
+    flex: 1.25 1 0;
   }
   .rd-root .st-slot {
     width: 54px;
@@ -1589,4 +1630,19 @@
   .st-slot__cap {
     display: none;
   }
+}
+
+/* saved builds: points per tree in two columns, so "Anwenden" stays in view at 393 px height */
+.st-builds__trees {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--rd-s4);
+}
+
+/* secondary build actions: side by side when they fit, stacked on narrow phones */
+.st-pickd__actions.is-wrap {
+  flex-wrap: wrap;
+}
+.st-pickd__actions.is-wrap > * {
+  flex: 1 0 auto;
 }

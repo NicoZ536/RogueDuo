@@ -55,8 +55,8 @@ export function seedSkilltreeProfile(p: Profile, opts: { classId?: ClassId; ligh
   const cls = DB.classes.get(main);
   const spec = cls.specs[0]?.tree;
   if (DB.talentTrees.has(cls.classTree)) spendInTree(p, cls.classTree, 6);
-  // an older, lighter variant: only the class tree
-  storeBuild(p, main, 'Nur Klassenbaum');
+  // an older, lighter variant
+  storeBuild(p, main, 'Frühere Verteilung');
   if (spec && DB.talentTrees.has(spec)) {
     spendInTree(p, spec, 5, (id) => !!DB.talentTrees.find(spec)?.nodes.find((n) => n.id === id)?.exclusiveGroup);
     chooseExclusive(p, spec) ?? chooseExclusive(p, cls.classTree);

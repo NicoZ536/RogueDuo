@@ -81,10 +81,11 @@ export class BestiaryTab extends TabView {
     const tierIcon = TIER_ICON[r.tier];
     return codexRow({
       id: r.def.id,
-      icon: icon(r.seen ? ENEMY_CATEGORY_ICONS[r.def.category] : 'question', 24, { dim: !r.seen }),
+      // wardens and bosses carry the gold seal / crown instead of the plain category icon
+      icon: icon(r.seen ? (tierIcon ?? ENEMY_CATEGORY_ICONS[r.def.category]) : 'question', 24, { dim: !r.seen }),
       title: r.seen ? r.def.name : '???',
       sub: r.seen ? ENEMY_CATEGORY_NAMES[r.def.category] : r.tier === 'normal' ? 'Noch nicht begegnet' : `${ENEMY_CATEGORY_NAMES[r.def.category]} · unbekannt`,
-      right: [tierIcon ? icon(tierIcon, 18, { dim: !r.seen }) : null, r.seen ? h('span.rd-num', `× ${fmtInt(r.kills)}`) : null],
+      right: r.seen ? h('span.rd-num', `× ${fmtInt(r.kills)}`) : null,
       active: r.def.id === this.selected,
       dim: !r.seen,
       onClick: () => this.select(r.def.id),

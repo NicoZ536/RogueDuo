@@ -307,10 +307,10 @@ const nodes: TalentNode[] = [
     1,
     [7, 6],
     'crystal:frost',
-    'Fällst du unter {v} % LP, schließt dich ein Eisblock ein: Du bist {v2} s lang unverwundbar, aber selbst eingefroren, und wirst um {v3} % deiner maximalen LP geheilt (höchstens alle {v4} s).',
+    'Fällst du unter {v} % LP, hüllt dich ein Eisblock ein: Du bist {v2} s lang unverwundbar, wirst um {v3} % deiner maximalen LP geheilt und Gegner im Umkreis von {v5} m erhalten {v6} Stapel Unterkühlung (höchstens alle {v4} s).',
     {
       requires: ['arfr_eisgrab'],
-      v: { v: [30], v2: [2.5], v3: [20], v4: [60] },
+      v: { v: [30], v2: [2.5], v3: [20], v4: [60], v5: [4], v6: [3] },
       atRank1: {
         triggers: [
           trig(
@@ -318,8 +318,8 @@ const nodes: TalentNode[] = [
             'onLowHp',
             [
               { op: 'status', status: 'invulnerable', duration: 2.5, target: 'self' },
-              { op: 'status', status: 'freeze', duration: 2.5, target: 'self' },
               { op: 'heal', pctMaxHp: 0.2, target: 'self', vfx: 'shield_frost' },
+              { op: 'status', status: 'chill', stacks: 3, target: 'aoeSelf', radius: 4 },
             ],
             { cond: { hpBelow: 0.3 }, icd: 60 },
           ),

@@ -51,8 +51,8 @@ const lichtung: ThemeSpec = {
     scatterByDensity(l, rng, { defs: ['fw_tree', 'fw_stump', 'fw_rock_mossy', 'fw_log'], density: calm ? 0.5 : 1.1, spacing: 5, radius: 0.8 }, b.keepOut, b.area, b.mask);
     if (!calm) {
       scatterByDensity(l, rng, { defs: ['fw_rock', 'fw_rock_mossy'], density: 0.5, spacing: 6, radius: 0.8, scale: [1, 1.3] }, b.keepOut, b.area, b.mask);
-      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(2, 3), radius: [1.8, 2.4], margin: 2.5 }, b.keepOut, b.mask);
-      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.keepOut, b.mask);
+      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(2, 3), radius: [1.8, 2.4], margin: 2.5 }, b.fair, b.mask);
+      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
       sporepods(b, 3);
     }
     undergrowth(b, 5, ['fw_fern', 'fw_bush', 'fw_glowflower', 'fw_glowflower']);
@@ -84,8 +84,8 @@ const tempelruine: ThemeSpec = {
     scatterByDensity(l, rng, { defs: ['fw_ruin_pillar_broken', 'fw_ruin_wall', 'fw_statue'], density: calm ? 0.35 : 0.8, spacing: 6, radius: 1 }, b.keepOut, b.area, b.mask);
     if (!calm) {
       scatterByDensity(l, rng, { defs: ['urn', 'urn', 'crate'], density: 1, spacing: 2.2, radius: 0.5, max: 9 }, b.keepOut, b.area, b.mask);
-      if (rng.chance(0.7)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 3), radius: [1.5, 2], margin: 2.5 }, b.keepOut, b.mask);
-      if (rng.chance(0.35)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.keepOut, b.mask);
+      if (rng.chance(0.7)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 3), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
+      if (rng.chance(0.35)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.fair, b.mask);
     }
     exitArches(b);
     undergrowth(b, 2.5, ['fw_fern', 'fw_roots', 'bones', 'fw_glowflower']);
@@ -116,9 +116,9 @@ const dunkelhain: ThemeSpec = {
     }
     scatterByDensity(l, rng, { defs: ['fw_tree_dead', 'fw_bramble', 'fw_bramble', 'fw_stump'], density: calm ? 0.6 : 1.3, spacing: 4.5, radius: 0.7 }, b.keepOut, b.area, b.mask);
     if (!calm) {
-      placeHazards(l, rng, { def: 'hz_dark_zone', count: rng.int(2, 4), radius: [3, 4.5], margin: 1.5 }, b.keepOut, b.mask);
-      if (rng.chance(0.6)) placeHazards(l, rng, { def: 'hz_spore_cloud', count: 1, radius: [2, 2.6], margin: 4 }, b.keepOut, b.mask);
-      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.keepOut, b.mask);
+      placeHazards(l, rng, { def: 'hz_dark_zone', count: rng.int(2, 4), radius: [3, 4.5], margin: 1, spacing: 5 }, b.fair, b.mask);
+      if (rng.chance(0.6)) placeHazards(l, rng, { def: 'hz_spore_cloud', count: 1, radius: [2, 2.6], margin: 4 }, b.fair, b.mask);
+      if (rng.chance(0.5)) placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(1, 2), radius: [1.5, 2], margin: 2.5 }, b.fair, b.mask);
       sporepods(b, 2);
     }
     undergrowth(b, 3.5, ['fw_roots', 'fw_fern', 'bones', 'fw_bush']);
@@ -141,8 +141,8 @@ const wurzelpfad: ThemeSpec = {
     paintPatches(l, rng, rng.int(3, 5), Tile.Floor, Tile.FloorAlt, [1.5, 3], []);
     scatterByDensity(l, rng, { defs: ['fw_log', 'fw_stump', 'fw_rock_mossy'], density: calm ? 0.4 : 0.9, spacing: 5.5, radius: 0.8 }, b.keepOut, b.area, b.mask);
     if (!calm) {
-      placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(3, 5), radius: [1.5, 2.1], margin: 2.5 }, b.keepOut, b.mask);
-      if (rng.chance(0.4)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.keepOut, b.mask);
+      placeHazards(l, rng, { def: 'hz_grasping_roots', count: rng.int(3, 5), radius: [1.5, 2.1], margin: 2.5 }, b.fair, b.mask);
+      if (rng.chance(0.4)) placeHazards(l, rng, { def: 'hz_poison_plant', count: 1, radius: [1.8, 2.2], margin: 2.5 }, b.fair, b.mask);
       sporepods(b, 2);
     }
     undergrowth(b, 5, ['fw_roots', 'fw_roots', 'fw_fern', 'fw_bush', 'fw_glowshroom']);
@@ -167,8 +167,8 @@ const sumpf: ThemeSpec = {
     paintPatches(l, rng, calm ? rng.int(1, 2) : rng.int(4, 7), Tile.Floor, Tile.Water, [2, 4.5], b.keepOut);
     scatterByDensity(l, rng, { defs: ['fw_tree_dead', 'fw_log', 'fw_stump', 'fw_rock_mossy'], density: calm ? 0.4 : 0.9, spacing: 5, radius: 0.8, tiles: [Tile.Floor, Tile.FloorAlt, Tile.Bridge] }, b.keepOut, b.area, b.mask);
     if (!calm) {
-      placeHazards(l, rng, { def: 'hz_spore_cloud', count: rng.int(2, 3), radius: [2, 2.8], margin: 4, tiles: [Tile.Floor, Tile.Water, Tile.FloorAlt] }, b.keepOut, b.mask);
-      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(1, 2), radius: [1.8, 2.3], margin: 2.5 }, b.keepOut, b.mask);
+      placeHazards(l, rng, { def: 'hz_spore_cloud', count: rng.int(2, 3), radius: [2, 2.8], margin: 4, tiles: [Tile.Floor, Tile.Water, Tile.FloorAlt] }, b.fair, b.mask);
+      placeHazards(l, rng, { def: 'hz_poison_plant', count: rng.int(1, 2), radius: [1.8, 2.3], margin: 2.5 }, b.fair, b.mask);
       sporepods(b, 3);
     }
     undergrowth(b, 4, ['fw_fern', 'fw_bush', 'fw_glowshroom', 'fw_roots']);

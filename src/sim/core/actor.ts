@@ -112,6 +112,8 @@ export class AiState {
    */
   guardHalf = 0;
   guardMul = 1;
+  /** Set by a pattern to suppress the follow-up attack (EnemyAttackDef.chain) of the running attack. */
+  noChain = false;
 
   reset(): void {
     this.arch = null;
@@ -140,6 +142,7 @@ export class AiState {
     this.turnMul = 1;
     this.guardHalf = 0;
     this.guardMul = 1;
+    this.noChain = false;
   }
 }
 

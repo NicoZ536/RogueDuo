@@ -81,6 +81,7 @@ export class HudMockGame implements GameClient {
   private timers = { telegraph: 2.5, synergy: 5, loot: 3.2, pickup: 1.5, partnerVote: -1, boonClear: -1, partnerReady: -1, dialogChoice: -1, hit: -1 };
   private link = { connected: true, reconnecting: false, stats: { rtt: 48, jitter: 6, loss: 0, route: 'host', bytesIn: 0, bytesOut: 0, quality: 4 } as LinkStats };
   private dialogLines = 0;
+  private linkT = 0.8;
 
   constructor(private readonly o: HudMockOptions) {
     this.role = o.role;
@@ -391,8 +392,8 @@ export class HudMockGame implements GameClient {
     }
     if (s === 'doors') {
       const def = DB.interactables.has(c.exit) ? DB.interactables.index(c.exit) : 0;
-      [8, 12, 16].forEach((x, i) => {
-        const d = ent(50 + i, EntKind.Interactable, x, 3.4 + Math.abs(i - 1) * 0.6);
+      [6.5, 12, 17.5].forEach((x, i) => {
+        const d = ent(50 + i, EntKind.Interactable, x, 6.2 + Math.abs(i - 1) * 0.5);
         d.def = def;
         this.doors.push(d);
       });
@@ -626,6 +627,13 @@ export class HudMockGame implements GameClient {
       // first frame: announce the link state the way a session would
       this.events.emit('link', this.link);
       this.lastRev = run.rev;
+    }
+    // a session reports fresh link statistics about once per second
+    this.linkT += dt;
+    if (this.linkT >= 1 && this.role !== 'solo') {
+      this.linkT = 0;
+      if (this.link.connected) this.link.stats.rtt = 44 + Math.round(Math.sin(f.time) * 6);
+      this.events.emit('link', this.link);
     }
     if (!run.paused) this.script(dt);
     f.soulEnergy = run.soulEnergy;

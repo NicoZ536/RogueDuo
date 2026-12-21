@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Btn, DB, drain, loadout, mkLab, mkSim, place, setInput, stepN, stepSec, target } from './helpers';
+import { Btn, DB, campaign, drain, loadout, mkLab, mkSim, place, setInput, soulActUnlocks, stepN, stepSec, target } from './helpers';
 import type { ExpeditionSetup, SimEvent } from '../../../src/sim/api';
 import { dealDamage } from '../../../src/sim/combat/damage';
 import { HF } from '../../../src/sim/combat/flags';
@@ -16,7 +16,8 @@ const kill = (sim: GameSimImpl, a: Actor): void => {
 };
 
 function arena(two = true, soulAct = 'seelenstoss'): GameSimImpl {
-  const sim = mkSim(two ? [loadout('vernichter', { soulAct }), loadout('arkanistin', { soulAct })] : [loadout('vernichter', { soulAct })]);
+  // the five non-starter soul acts need their pact node (SoulActDef.unlockNode)
+  const sim = mkSim(two ? [loadout('vernichter', { soulAct }), loadout('arkanistin', { soulAct })] : [loadout('vernichter', { soulAct })], 1234, campaign({ coopTalents: soulActUnlocks() }));
   sim.startExpedition(SETUP);
   sim.world.rules.aiEnabled = false; // the arena waves must not interfere with the scripted scenario
   drain(sim);
@@ -103,7 +104,7 @@ describe('soul energy and soul acts', () => {
 
   it('every soul act script runs in normal and resonance mode', () => {
     for (const id of ['seelenstoss', 'seelenbarriere', 'synchronschlag', 'seelenuebertragung', 'doppelte_explosion', 'vereinte_macht']) {
-      const sim = mkLab([loadout('vernichter', { soulAct: id }), loadout('arkanistin', { soulAct: id })]);
+      const sim = mkLab([loadout('vernichter', { soulAct: id }), loadout('arkanistin', { soulAct: id })], 1234, campaign({ coopTalents: soulActUnlocks() }));
       const w = sim.world;
       const a = place(sim, 0, 10, 9);
       const b = place(sim, 1, 11, 9);

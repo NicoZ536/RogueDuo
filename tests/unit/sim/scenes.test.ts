@@ -12,11 +12,11 @@ const SETUP: ExpeditionSetup = { regionId: 'fluesterwald', expeditionId: 'free',
 const enemies = (sim: GameSimImpl) => sim.world.actors.filter((a) => a.team === TEAM_ENEMY && a.alive);
 
 describe('hub', () => {
-  it('starts in a flat 28×20 plaza in idle phase with both players placed', () => {
+  it('starts in the refuge (size grows with the hub levels) in idle phase with both players placed', () => {
     const sim = mkSim([loadout('vernichter'), loadout('arkanistin')], 1, campaign({ hubLevels: { smith: 2 } }));
     expect(sim.run.scene).toBe('hub');
     expect(sim.run.phase).toBe('idle');
-    expect([sim.layout.w, sim.layout.h]).toEqual([28, 20]);
+    expect([sim.layout.w, sim.layout.h]).toEqual([35, 24]); // base 34×24, +1 m for two building levels (world/hub_layout)
     expect(sim.layout.hubLevels).toEqual({ smith: 2 });
     expect(sim.run.players.map((p) => p?.classId)).toEqual(['vernichter', 'arkanistin']);
     expect(drain(sim).some((e) => e.t === 'room')).toBe(true);

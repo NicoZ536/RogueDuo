@@ -82,7 +82,7 @@ export function syncTeamState(w: World): void {
   t.tetherRange = TETHER_RANGE + TETHER_RANGE_PER_FLAG * teamFlagMax(w, 'coop_tether_range_+6');
   t.tetherRoot = teamHasFlag(w, 'coop_tether_root');
   t.resonanceBonus = RESONANCE_PER_FLAG * teamFlagMax(w, 'resonance_window_+1');
-  if (run.soulEnergyMax !== max || (run.revealSecrets ?? false) !== reveal) {
+  if (run.soulEnergyMax !== max || run.revealSecrets !== reveal) {
     run.soulEnergyMax = max;
     run.revealSecrets = reveal;
     run.rev++;

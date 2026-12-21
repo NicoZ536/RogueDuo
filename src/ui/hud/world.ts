@@ -97,6 +97,8 @@ interface DoorView {
 }
 
 const MAX_DOORS = 4;
+/** Smallest y of a door label's anchor (its card sits ~46 px above): clear of the top HUD row. */
+const DOOR_TOP = 172;
 const exitDefs = new Map<number, boolean>();
 
 function isExit(def: number): boolean {
@@ -211,8 +213,9 @@ export class DoorLabels {
       d.show.set(ok);
       if (!ok) continue;
       // keep the label on screen (doors at the room edge are often half outside the view)
+      // …and below the top HUD row (frames, objective, chips), above the action cluster
       const x = pt.x < 96 ? 96 : pt.x > vw - 96 ? vw - 96 : pt.x;
-      const y = pt.y < 84 ? 84 : pt.y > vh - 120 ? vh - 120 : pt.y;
+      const y = pt.y < DOOR_TOP ? DOOR_TOP : pt.y > vh - 120 ? vh - 120 : pt.y;
       d.pos.set(x, y);
     }
   }

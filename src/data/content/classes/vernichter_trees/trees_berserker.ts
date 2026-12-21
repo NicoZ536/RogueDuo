@@ -319,7 +319,7 @@ const nodes: TalentNode[] = [
     1,
     [3, 7],
     'eclipse:blood',
-    'Heilung kann deine LP nicht mehr über 60 % deines Maximums anheben. Dafür verursachst du {v} % mehr Schaden, greifst {v2} % schneller an und erhältst {v3} % Lebensraub.',
+    'Du verursachst {v} % mehr Schaden, greifst {v2} % schneller an und erhältst {v3} % Lebensraub. Dafür kann Heilung deine LP nicht mehr über 60 % deines Maximums anheben.',
     {
       requires: ['vnb_weltenspalter'],
       requiredLevel: LEVEL_KEYSTONE,

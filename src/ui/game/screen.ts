@@ -61,6 +61,7 @@ export class GameScreen extends Screen {
   private inputOn = true;
   private cinematic = false;
   private boonRev = -1;
+  private left = false;
   private canvasParent: Node | null = null;
   private canvasNext: Node | null = null;
 
@@ -228,7 +229,7 @@ export class GameScreen extends Screen {
     this.boons.sync(run, local, client.hud, coop);
     this.eventRoom.sync(run);
     this.results.sync(run, local, coop);
-    const cinematic = this.cutscene.active || this.dialog.visible || this.results.visible;
+    const cinematic = this.overlayOpen();
     if (cinematic !== this.cinematic) {
       this.cinematic = cinematic;
       this.hud.setCinematic(cinematic);
@@ -248,6 +249,13 @@ export class GameScreen extends Screen {
       this.runRef = run;
       this.boonRev = hud.rev;
       this.slow(client, run);
+    }
+
+    // left-handed layout: the HUD corners swap sides with the controls
+    const left = this.ctx.profile.profile.settings.controls.leftHanded;
+    if (left !== this.left) {
+      this.left = left;
+      this.stage.classList.toggle('is-left', left);
     }
 
     const phase = run.phase;

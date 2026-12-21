@@ -165,8 +165,15 @@ export class DialogController {
     return !c.requiresFlag || this.d.flags().indexOf(c.requiresFlag) >= 0;
   }
 
+  /** Is the choice shown at all (its `notFlag` is not set)? Hidden choices keep their index. */
+  shown(index: number): boolean {
+    const c = this.choices[index];
+    if (!c) return false;
+    return !c.notFlag || this.d.flags().indexOf(c.notFlag) < 0;
+  }
+
   choose(index: number): void {
-    if (this.mode !== 'choice' || !this.available(index)) return;
+    if (this.mode !== 'choice' || !this.shown(index) || !this.available(index)) return;
     this.d.send({ c: 'vote', choice: index });
   }
 
@@ -205,6 +212,7 @@ export class DialogBox {
   private paintedMode: DialogMode = 'hidden';
   private voteKey = '';
   private players: RunState['players'] = [];
+  private run: RunState | null = null;
 
   constructor(readonly ctl: DialogController) {
     this.box = h(
@@ -228,8 +236,10 @@ export class DialogBox {
   /** Slow path: RunState changed. */
   sync(run: RunState): void {
     this.players = run.players;
+    this.run = run;
     this.ctl.sync(run.dialog);
-    if (this.ctl.mode === 'choice') this.paintVotes(run);
+    // the choice rows are built on the next paint; votes for rows that already exist are patched right away
+    if (this.ctl.mode === 'choice' && this.paintedMode === 'choice') this.paintVotes(run);
   }
 
   /** Per frame while visible: typewriter. Only writes when the controller's rev moved. */
@@ -247,8 +257,11 @@ export class DialogBox {
       this.el.hidden = c.mode === 'hidden';
       this.choicesEl.hidden = c.mode !== 'choice';
       this.el.classList.toggle('is-choice', c.mode === 'choice');
-      if (c.mode === 'choice') this.buildChoices();
-      else {
+      if (c.mode === 'choice') {
+        this.buildChoices();
+        this.voteKey = '';
+        if (this.run) this.paintVotes(this.run);
+      } else {
         this.dieEl.hidden = true;
         this.voteKey = '';
       }
@@ -287,11 +300,12 @@ export class DialogBox {
       const el = h(
         'button.rdg-choice',
         { type: 'button', disabled: !ok, data: { sfx: 'ui_confirm' } },
-        h('span.rdg-choice__index', String(i + 1)),
+        h('span.rdg-choice__index', h('b', String(i + 1))),
         h('span.rdg-choice__body', h('span.rdg-choice__text', choice.text), choice.consequence ? h('span.rdg-choice__hint', icon('warning', 12), choice.consequence) : null, ok ? null : h('span.rdg-choice__hint', icon('lock', 12), 'Nicht verfügbar')),
         h('span.rdg-choice__votes', v0, v1),
       );
       el.addEventListener('click', () => c.choose(i));
+      el.hidden = !c.shown(i);
       this.choicesEl.appendChild(el);
       this.choiceViews.push({ el, votes: [v0, v1] });
     });

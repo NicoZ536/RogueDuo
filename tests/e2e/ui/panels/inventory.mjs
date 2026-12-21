@@ -52,22 +52,22 @@ const SCENES = [
   { name: 'inv-filter-empty', q: 'panel=inventory&game=hub', steps: ['.rd-inv-chip:has-text("Sets")', '.rd-inv-chip:has-text("Neu")'], expect: ['.rd-inv-empty'] },
   { name: 'inv-sort-sheet', q: 'panel=inventory&game=hub', steps: ['.rd-inv-chip--sort'], expect: ['.rd-sheet .rd-listrow'] },
   { name: 'inv-sort-power', q: 'panel=inventory&game=hub', steps: ['.rd-inv-chip--sort', '.rd-sheet .rd-listrow:has-text("Stärke")'], expect: ['.rd-inv-chip--sort:has-text("Stärke")'] },
-  { name: 'inv-detail-legendary', q: 'panel=inventory&game=hub&open=legendary', expect: ['.rd-inv__detail .rd-inv-cmp', '.rd-inv-act:has-text("Ausrüsten")', '.rd-inv-act:has-text("Zerlegen")'] },
+  { name: 'inv-detail-legendary', q: 'panel=inventory&game=hub&open=legendary', expect: ['.rd-inv__detail .rd-inv-cmp', '.rd-inv-act[data-act="equip"]', '.rd-inv-act[data-act="salvage"]'] },
   { name: 'inv-detail-epic-weapon', q: 'panel=inventory&game=hub&open=weapon', expect: ['.rd-inv-cmp__delta'] },
   { name: 'inv-detail-ring-slots', q: 'panel=inventory&game=hub&open=ring', steps: ['.rd-inv-cmp .rd-seg__opt:has-text("Ring 2")'], expect: ['.rd-inv-slot.is-target[data-slot="ring2"]', '.rd-inv-act__sub:has-text("Ring 2")'] },
   { name: 'inv-detail-set', q: 'panel=inventory&game=hub&open=set', expect: ['.rd-inv-set__piece', '.rd-inv-set__bonus'] },
   { name: 'inv-detail-artifact', q: 'panel=inventory&game=hub&open=artifact', expect: ['.rd-inv-cmp .rd-seg'] },
   { name: 'inv-detail-unidentified', q: 'panel=inventory&game=hub&open=unidentified', expect: ['.rd-inv-d__note.is-bad'] },
   { name: 'inv-detail-mythic', q: 'panel=inventory&game=hub&open=mythic', expect: ['.rd-inv__detail .rd-rarity-mythic'] },
-  { name: 'inv-detail-locked', q: 'panel=inventory&game=hub&open=locked', expect: ['.rd-inv-act:has-text("Entsperren")', '.rd-inv-act:has-text("Zerlegen")[disabled]'] },
-  { name: 'inv-detail-equipped', q: 'panel=inventory&game=hub', steps: ['.rd-inv-slot[data-slot="weapon"]'], expect: ['.rd-inv-act:has-text("Ablegen")', '.rd-inv-slot.is-active'] },
-  { name: 'inv-equip-done', q: 'panel=inventory&game=hub&open=epic', steps: ['.rd-inv-act:has-text("Ausrüsten")'], expect: ['.rd-toast--good'], absent: ['.rd-inv__detail:not([hidden])'] },
-  { name: 'inv-salvage-confirm', q: 'panel=inventory&game=hub&open=rare', steps: ['.rd-inv-act:has-text("Zerlegen")'], expect: ['.rd-modal'] },
+  { name: 'inv-detail-locked', q: 'panel=inventory&game=hub&open=locked', expect: ['.rd-inv-act[data-act="lock"]:has-text("Entsperren")', '.rd-inv-act[data-act="salvage"][disabled]'] },
+  { name: 'inv-detail-equipped', q: 'panel=inventory&game=hub', steps: ['.rd-inv-slot[data-slot="weapon"]'], expect: ['.rd-inv-act[data-act="unequip"]', '.rd-inv-slot.is-active'] },
+  { name: 'inv-equip-done', q: 'panel=inventory&game=hub&open=epic', steps: ['.rd-inv-act[data-act="equip"]'], expect: ['.rd-toast--good'], absent: ['.rd-inv__detail:not([hidden])'] },
+  { name: 'inv-salvage-confirm', q: 'panel=inventory&game=hub&open=rare', steps: ['.rd-inv-act[data-act="salvage"]'], expect: ['.rd-modal'] },
   { name: 'inv-empty-slot-filter', q: 'panel=inventory&game=hub', steps: ['.rd-inv-slot.is-empty'], expect: ['.rd-inv-chip.is-active', '.rd-toast'] },
   { name: 'inv-multi-select', q: 'panel=inventory&game=hub', steps: ['.rd-inv__bar .rd-btn:has-text("Auswahl")', '.rd-inv-chip:has-text("Gewöhnlich")', '.rd-inv-chip:has-text("Ungewöhnlich")'], expect: ['.rd-inv-cell.is-checked', '.rd-inv__yield b'] },
   { name: 'inv-multi-confirm', q: 'panel=inventory&game=hub', steps: ['.rd-inv__bar .rd-btn:has-text("Auswahl")', '.rd-inv-chip:has-text("Gewöhnlich")', '.rd-inv__bar .rd-btn:has-text("Zerlegen")'], expect: ['.rd-modal'] },
-  { name: 'inv-combat-locked', q: 'panel=inventory&game=combat&open=epic', expect: ['.rd-inv__notice:not([hidden])', '.rd-inv-act:has-text("Ausrüsten")[disabled]'] },
-  { name: 'inv-cleared-open', q: 'panel=inventory&game=cleared&open=epic', expect: ['.rd-inv-act:has-text("Ausrüsten"):not([disabled])'], absent: ['.rd-inv__notice:not([hidden])'] },
+  { name: 'inv-combat-locked', q: 'panel=inventory&game=combat&open=epic', expect: ['.rd-inv__notice:not([hidden])', '.rd-inv-act[data-act="equip"][disabled]'] },
+  { name: 'inv-cleared-open', q: 'panel=inventory&game=cleared&open=epic', expect: ['.rd-inv-act[data-act="equip"]:not([disabled])'], absent: ['.rd-inv__notice:not([hidden])'] },
   { name: 'inv-supplies', q: 'panel=inventory&game=hub&tab=supplies', expect: ['.rd-inv-prep .rd-inv-tile', '.rd-inv-sup__grid .rd-inv-tile'] },
   { name: 'inv-supplies-materials', q: 'panel=inventory&game=hub&tab=supplies', scroll: ['.rd-inv__scroll:not([hidden])', 2000], expect: ['[data-material]'] },
   { name: 'inv-supplies-potion-sheet', q: 'panel=inventory&game=hub&tab=supplies', steps: ['.rd-inv-sup__grid [data-consumable^="potion"]:not(.is-active)'], expect: ['.rd-sheet .rd-btn:has-text("Als Trank wählen")'] },
@@ -76,7 +76,7 @@ const SCENES = [
   { name: 'inv-mailbox-stash-full', q: 'panel=inventory&game=hub&mailbox=1&tab=mailbox', expect: ['.rd-inv__mailhead .rd-btn[disabled]', CELL, '.rd-inv-tabs__count', '.rd-inv__cap.is-full'] },
   { name: 'inv-mailbox-partial', q: 'panel=inventory&game=hub&mailbox=partial&tab=mailbox', expect: ['.rd-inv__mailhead .rd-btn:not([disabled])', CELL] },
   { name: 'inv-mailbox-claimed', q: 'panel=inventory&game=hub&mailbox=partial&tab=mailbox', steps: ['.rd-inv__mailhead .rd-btn'], expect: ['.rd-toast', '.rd-inv__mailhead .rd-btn[disabled]'] },
-  { name: 'inv-mailbox-item', q: 'panel=inventory&game=hub&mailbox=partial&tab=mailbox', steps: [CELL], expect: ['.rd-inv-act:has-text("Postfach leeren")'] },
+  { name: 'inv-mailbox-item', q: 'panel=inventory&game=hub&mailbox=partial&tab=mailbox', steps: [CELL], expect: ['.rd-inv-act[data-act="claim"]'] },
   { name: 'inv-fresh-profile', q: 'panel=inventory&fresh=1', expect: ['.rd-inv-empty', '.rd-inv-slot.is-filled'] },
   { name: 'inv-fresh-supplies', q: 'panel=inventory&fresh=1&tab=supplies', expect: ['.rd-inv-sup__hint', '.rd-inv-empty'] },
   { name: 'inv-no-character', q: 'panel=inventory&nochar=1', expect: ['.rd-inv__nochar', '.rd-inv-empty'] },
@@ -167,6 +167,13 @@ async function main() {
           }
           if (scene.scroll) await page.evaluate(([sel, y]) => document.querySelector(sel)?.scrollTo(0, y), scene.scroll);
           await page.waitForTimeout(320);
+          // under load the window / sheet entry animations can outlast the fixed waits: measure only settled layouts
+          await page.evaluate(() =>
+            Promise.race([
+              Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => undefined))),
+              new Promise((r) => setTimeout(r, 3000)),
+            ]),
+          );
           for (const sel of scene.expect ?? []) {
             const ok = await page.locator(sel).first().isVisible().catch(() => false);
             if (!ok) failures.push(`${id}: expected "${sel}" to be visible`);

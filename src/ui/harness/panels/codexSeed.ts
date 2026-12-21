@@ -99,7 +99,7 @@ function seedInto(p: Profile, kind: Exclude<CodexSeed, 'fresh'>): void {
     if (rng.chance(plan.loreShare)) applyProgress(p, { p: 'lore', id: l.id });
   }
   for (let i = 0; i < (kind === 'mid' ? 14 : 180); i++) applyProgress(p, { p: 'synergy', id: 'seed' });
-  for (let i = 0; i < (kind === 'mid' ? 2 : 23); i++) applyProgress(p, { p: 'revive' });
+  for (let i = 0; i < (kind === 'mid' ? 2 : 55); i++) applyProgress(p, { p: 'revive' }); // 50+ completes ach_zurueckgeholt (claimable)
 
   // direct: nothing in meta records seen cutscenes yet (the app has to push ids into seenCutscenes)
   const doneFlags = new Set(p.campaign.flags);

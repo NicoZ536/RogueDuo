@@ -19,6 +19,13 @@ export function campaign(over?: Partial<CampaignView>): CampaignView {
   return { flags: [], hubLevels: {}, coopTalents: {}, lore: [], seenEvents: [], ngPlusLevel: 0, ...over };
 }
 
+/** Co-op talent ranks that unlock every soul act (SoulActDef.unlockNode). */
+export function soulActUnlocks(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const d of DB.soulActs.all()) if (d.unlockNode) out[d.unlockNode] = 1;
+  return out;
+}
+
 export function loadout(classId: ClassId = 'vernichter', over?: Partial<PlayerLoadout>): PlayerLoadout {
   const cls = DB.classes.get(classId);
   return {

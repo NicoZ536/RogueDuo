@@ -19,7 +19,7 @@ import { knockback } from '../../core/collision';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type AiState, type Delayed, type StatusOnHit, type Zone } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
-import { enemyHitTeam, enemyTelegraph } from '../../enemies/patterns';
+import { enemyHitTeam, enemyStrike, enemyTelegraph } from '../../enemies/patterns';
 import type { AttackCtx } from '../../enemies/types';
 
 export const DEG = Math.PI / 180;
@@ -546,6 +546,21 @@ function rawBlastFire(w: World, d: Delayed): void {
     if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
   }
   if (d.vfx) w.vfx(d.vfx, d.x, d.y, 0, d.radius);
+  const zd = d.ref as ZoneDef | null;
+  if (zd) {
+    // optional leftover zone: ref = ZoneDef, n1 = tick damage, n2 = duration, n3 = radius (0 = def values)
+    const z = spawnZone(w, zd, src, d.x, d.y, d.n3, d.n2);
+    z.team = World_enemyTeam(d.team);
+    if (d.n1 > 0) z.amount = d.n1;
+    z.dtype = d.dtype;
+    z.hf = HF.Aoe | HF.Proc;
+    z.abilityId = d.abilityId;
+  }
+}
+
+/** The team whose attacks hit `team` (zones are owned by the attacker's side). */
+function World_enemyTeam(team: number): number {
+  return team === TEAM_PLAYER ? TEAM_ENEMY : TEAM_PLAYER;
 }
 
 /**
@@ -592,4 +607,29 @@ export function rememberAtk(atk: EnemyAttackDef): void {
 }
 export function recallAtk(id: string | null): EnemyAttackDef | undefined {
   return id ? atkById.get(id) : undefined;
+}
+
+/**
+ * Strike everything inside the rectangle that starts at (x, y) and extends `len` along `dir` (half width `half`).
+ * Unlike a capsule test this does not reach behind the origin — it matches a 'rect' telegraph exactly.
+ * Returns the number of targets struck.
+ */
+export function hitRect(c: AttackCtx, x: number, y: number, dir: number, len: number, half: number, mul = 1, hf: number = HF.Aoe, kb = 0): number {
+  const cx = Math.cos(dir);
+  const cy = Math.sin(dir);
+  const n = c.w.queryTargets(x + (cx * len) / 2, y + (cy * len) / 2, len / 2 + half, enemyHitTeam(c.e), scratch);
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const t = scratch[i];
+    if (t === c.e) continue;
+    const rx = t.x - x;
+    const ry = t.y - y;
+    const along = rx * cx + ry * cy;
+    if (along < -t.radius || along > len + t.radius) continue;
+    if (Math.abs(-rx * cy + ry * cx) > half + t.radius) continue;
+    enemyStrike(c, t, mul, hf);
+    if (kb > 0) knockback(t, x, y, kb);
+    k++;
+  }
+  return k;
 }

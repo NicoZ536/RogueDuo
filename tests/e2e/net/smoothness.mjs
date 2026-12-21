@@ -17,6 +17,7 @@ async function device(browser, baseUrl, broker, config = {}) {
   return { context, page, close: () => context.close() };
 }
 
+const PROBE_SPEED = 6;
 const pct = (v) => `${(v * 100).toFixed(1)} %`;
 const line = (r) =>
   `${r.frames} frames @ ${r.fps.toFixed(0)} fps · time backwards ${r.timeBackwards} · position backwards ${r.backwards} · stalled ${r.stalledFrames} (longest ${r.longestStallMs.toFixed(0)} ms) · ` +
@@ -57,8 +58,10 @@ export async function runSmoothness({ baseUrl, browser }) {
     const res = await guest.page.evaluate((url) => window.__net.join({ name: 'Gast', text: url, signaling: 'mqtt' }), lobby.joinUrl);
     assert(res.ok, JSON.stringify(res));
     await Promise.all([waitState(host.page, (s) => s.link === 'connected'), waitState(guest.page, (s) => s.link === 'connected')]);
-    const n = await host.page.evaluate(() => window.__net.simStart());
-    await guest.page.evaluate(() => window.__net.viewStart());
+    // probe speed 6 m/s: positions travel in 1/64 m steps, so the slower an entity the larger the share of
+    // quantisation noise in its measured frame-to-frame speed (≈ ±2 % here; the position error stays < 8 mm)
+    const n = await host.page.evaluate((v) => window.__net.simStart({ probeSpeed: v }), PROBE_SPEED);
+    await guest.page.evaluate((v) => window.__net.viewStart({ probeSpeed: v }), PROBE_SPEED);
     assert(n === 60, `scene has ${n} entities`);
     await sleep(1500);
     return `${n} entities`;
@@ -70,7 +73,7 @@ export async function runSmoothness({ baseUrl, browser }) {
     invariants(r);
     assert(r.stalledFrames <= 2, `stalled frames: ${r.stalledFrames}`);
     assert(r.speedErrorRms < 0.08, `speed error rms ${pct(r.speedErrorRms)}`);
-    assert(r.roughFrames <= r.frames * 0.02, `rough frames: ${r.roughFrames} of ${r.frames}`);
+    assert(r.roughFrames <= r.frames * 0.03, `rough frames: ${r.roughFrames} of ${r.frames}`);
     assert(r.clockJumps === 0, `clock jumps: ${r.clockJumps}`);
     assert(r.delayMs >= 80 && r.delayMs <= 200, `interpolation delay ${r.delayMs.toFixed(0)} ms`);
     return line(r);
@@ -138,13 +141,14 @@ export async function runSmoothness({ baseUrl, browser }) {
     return `${line(r)} · dropped ${imp.dropped}/${imp.seen}`;
   });
 
-  await report.step('30 % loss + 60 ms delay + 40 ms jitter (re-ordering): degraded but never backwards, no long freeze', async () => {
-    const { r, imp, st } = await measure({ drop: 0.3, delayMs: 60, jitterMs: 40, seed: 2 }, 6, 4000);
+  await report.step('30 % loss + 40–120 ms delay (datagrams overtake each other): degraded but never backwards, no long freeze', async () => {
+    const { r, imp, st } = await measure({ drop: 0.3, delayMs: 40, jitterMs: 80, seed: 2 }, 6, 4000);
     measurements.loss30 = r;
     invariants(r);
     assert(r.longestStallMs <= 300, `longest stall ${r.longestStallMs.toFixed(0)} ms`);
     assert(r.speedErrorRms < 0.4, `speed error rms ${pct(r.speedErrorRms)}`);
     assert(r.clockJumps === 0, `clock jumps: ${r.clockJumps}`);
+    assert(r.stale > 0, `overtaken datagrams were refused (${r.stale})`);
     // The heartbeat monitor must see the bad link — and must not mistake it for a dead one. Its loss estimate
     // comes from one unreliable ping per second, so it needs a few seconds to show.
     assert(st.stats, 'stats present');

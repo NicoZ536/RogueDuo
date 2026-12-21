@@ -230,6 +230,11 @@ export class Pickup {
   /** Player index the pickup is bound to (-1 = shared). */
   ownerPlayer = -1;
   item: ItemInstance | null = null;
+  /**
+   * Shared equipment drop: one item per player index (rolled for that player's class). Whoever collects the
+   * pickup, each player is granted their own item. Null = plain `item` / `ownerPlayer` semantics.
+   */
+  perPlayer: (ItemInstance | null)[] | null = null;
   /** Material / consumable id for those kinds. */
   ref = '';
   life = 0;
@@ -245,6 +250,7 @@ export class Pickup {
     this.x = this.y = 0;
     this.ownerPlayer = -1;
     this.item = null;
+    this.perPlayer = null;
     this.ref = '';
     this.life = 0;
     this.delay = 0;
@@ -280,6 +286,8 @@ export class Interactable {
   onUse: InteractFn | null = null;
   /** Free tag for scenes (door index, building id …). */
   tag = '';
+  /** Overrides the `kind` of the 'interact' event (default: InteractableDef.kind) — hub buildings and NPC spots report their id. */
+  eventKind = '';
   n0 = 0;
 
   reset(): void {
@@ -298,6 +306,7 @@ export class Interactable {
     this.prompt = '';
     this.onUse = null;
     this.tag = '';
+    this.eventKind = '';
     this.n0 = 0;
   }
 }

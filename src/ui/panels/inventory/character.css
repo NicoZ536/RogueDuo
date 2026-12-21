@@ -420,11 +420,11 @@
 
 @media (max-width: 720px) {
   .rd-char__nav {
-    width: 148px;
+    width: 156px;
   }
   .rd-char__nav .rd-tab {
     padding: 0 var(--rd-s2);
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
   }
   .rd-char-over {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

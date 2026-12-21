@@ -105,6 +105,26 @@ export async function runLocal({ baseUrl, browser }) {
     assert(hs.players[1] === null, 'slot free');
   });
 
+  await report.step('unusable ICE server entries (TURN without credentials, typo) are ignored: connection still works', async () => {
+    const h = await openHarness(context, baseUrl);
+    const g = await openHarness(context, baseUrl);
+    const bad = [{ urls: 'turn:relay.invalid:3478' }, { urls: 'turn:kein gültiger host:3478', username: 'u', credential: 'p' }];
+    for (const p of [h, g]) await p.evaluate((servers) => window.__net.configure({ iceServers: servers }), bad);
+    const l = await h.evaluate(() => window.__net.host({ name: 'H', signaling: 'local' }));
+    assert(l.ok, JSON.stringify(l));
+    const res = await g.evaluate((url) => window.__net.join({ name: 'G', text: url, signaling: 'local' }), l.joinUrl);
+    assert(res.ok, JSON.stringify(res));
+    await Promise.all([waitState(h, (s) => s.link === 'connected'), waitState(g, (s) => s.link === 'connected')]);
+    const hl = await h.evaluate(() => window.__net.state().log);
+    const gl = await g.evaluate(() => window.__net.state().log);
+    const ignored = hl.filter((x) => x.includes('ungültig und wird ignoriert'));
+    assert(ignored.length >= 1 && gl.some((x) => x.includes('ungültig und wird ignoriert')), 'log explains the ignored entries: ' + hl.join(' | '));
+    await h.evaluate(() => window.__net.close());
+    await h.close();
+    await g.close();
+    return `${ignored.length} entr${ignored.length === 1 ? 'y' : 'ies'} ignored on the host: ${ignored[0]}`;
+  });
+
   await context.close();
   return report.summary();
 }

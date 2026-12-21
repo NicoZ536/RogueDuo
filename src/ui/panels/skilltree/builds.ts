@@ -37,6 +37,8 @@ export class BuildsSheet {
   readonly body: HTMLElement;
   private readonly list: HTMLElement;
   private readonly detail: HTMLElement;
+  /** Action bar pinned under the detail column (stays in view however long the detail is). */
+  private readonly foot = h('div.st-split__foot');
   /** Text typed for a new build; survives re-renders. */
   private draftName = '';
 
@@ -46,7 +48,7 @@ export class BuildsSheet {
   ) {
     this.list = scrollArea(scope, { class: 'st-split__list' });
     this.detail = scrollArea(scope, { class: 'st-split__detail' });
-    this.body = h('div.st-split', this.list, this.detail);
+    this.body = h('div.st-split', this.list, h('div.st-split__side', this.detail, this.foot));
   }
 
   render(view: BuildsView, c: BuildsContext): void {
@@ -80,6 +82,8 @@ export class BuildsSheet {
     this.list.scrollTop = scroll;
 
     clear(this.detail);
+    clear(this.foot);
+    this.foot.hidden = true;
     if (c.selected === 'new' && view.canStore) {
       this.renderNew(view, c);
       return;
@@ -114,14 +118,15 @@ export class BuildsSheet {
       h('div.st-detail__name', 'Aktuellen Build speichern'),
       h('p.st-detail__desc', `Gesichert werden deine Klassentalente (${fmtInt(c.currentPoints)} ${pointsWord(c.currentPoints)}) und die Fähigkeitenleiste. Charakter-, Vermächtnis- und Pakt-Talente gehören nicht dazu.`),
       h('label.st-builds__field', h('span.st-detail__section', 'Name'), input),
-      h('div.st-pickd__actions', save),
     );
+    this.foot.append(h('div.st-pickd__actions', save));
+    this.foot.hidden = false;
   }
 
   private renderBuild(b: BuildView, c: BuildsContext): void {
     this.detail.append(h('div.st-detail__name', b.name), h('div.st-detail__rank', `${fmtInt(b.points)} ${pointsWord(b.points)} verteilt`));
     if (b.perTree.length > 0) {
-      const trees = h('div.st-pickd__stats');
+      const trees = h('div.st-pickd__stats.st-builds__trees');
       for (const t of b.perTree) trees.appendChild(h('div.rd-kv', h('span', t.name), h('span', fmtInt(t.points))));
       this.detail.appendChild(trees);
     } else {
@@ -145,9 +150,10 @@ export class BuildsSheet {
       if (reason !== null) this.cb.explain(reason);
       else this.cb.apply(b.index);
     });
+    this.foot.hidden = false;
+    this.foot.append(h('div.st-pickd__actions', apply));
     this.detail.append(
-      h('div.st-pickd__actions', apply),
-      h('div.st-pickd__actions', button({ label: 'Überschreiben', size: 'sm', onClick: () => this.cb.overwrite(b.index) }), button({ label: 'Löschen', size: 'sm', variant: 'danger', onClick: () => this.cb.remove(b.index) })),
+      h('div.st-pickd__actions.is-wrap', button({ label: 'Überschreiben', size: 'sm', onClick: () => this.cb.overwrite(b.index) }), button({ label: 'Löschen', size: 'sm', variant: 'danger', onClick: () => this.cb.remove(b.index) })),
     );
   }
 }

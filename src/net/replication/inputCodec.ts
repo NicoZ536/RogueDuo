@@ -111,11 +111,14 @@ export class InputDecoder {
   readonly stats = { packets: 0, delivered: 0, recovered: 0, lost: 0 };
 
   private readonly scratch: PlayerInput = { seq: 0, mx: 0, my: 0, buttons: 0, ax: 0, ay: 0 };
+  /** Usual distance between consecutive sequence numbers of the sender (learnt from the packets). */
+  private stride = 1;
   private readonly buf = new Uint8Array(HEAD + RECORD * INPUT_REDUNDANCY);
   private readonly dv = new DataView(this.buf.buffer);
 
   reset(): void {
     this.lastSeq = 0;
+    this.stride = 1;
   }
 
   /**
@@ -138,18 +141,27 @@ export class InputDecoder {
     // how many records are new? (records are newest first; walk to the oldest new one)
     let seq = newest;
     let firstNew = 0;
+    let overlap = false; // a record we already know follows the new ones → nothing can be missing in between
+    let stride = 0; // largest distance between two records of this packet
     for (let i = 1; i < n; i++) {
       const delta = dv.getUint8(HEAD + RECORD * i);
       // delta 0 never comes from InputEncoder (it would repeat a sequence number): ignore the rest of the packet
       if (delta === 0) break;
+      if (delta > stride) stride = delta;
       seq -= delta;
-      if (seq <= this.lastSeq) break;
+      if (seq <= this.lastSeq) {
+        overlap = true;
+        break;
+      }
       firstNew = i;
     }
+    if (stride > 0) this.stride = stride;
     // sequence of the oldest new record
     let s = newest;
     for (let i = 1; i <= firstNew; i++) s -= dv.getUint8(HEAD + RECORD * i);
-    if (this.lastSeq > 0 && s > this.lastSeq + 1) this.stats.lost += s - this.lastSeq - 1;
+    // Lost for good = a hole the redundancy could not bridge. The sender may skip sequence numbers on purpose
+    // (the game produces inputs at 60 Hz and sends every second one), so holes are measured in strides.
+    if (this.lastSeq > 0 && !overlap && s - this.lastSeq > this.stride) this.stats.lost += Math.round((s - this.lastSeq) / this.stride) - 1;
     let delivered = 0;
     const out = this.scratch;
     for (let i = firstNew; i >= 0; i--) {

@@ -28,7 +28,7 @@ Code: `src/net/**` · Vertrag: `src/net/api.ts` · Testseite: `net-harness.html`
 | Baustein | Datei | Aufgabe |
 |---|---|---|
 | `createNetFactory` | `factory.ts` | Lobby erstellen, beitreten, Offline-Handshake starten, Tickets parsen |
-| `HostSession` / `ClientSession` | `session*.ts` | Lobby-Zustand, Handshake, Heartbeats, Reconnect, Verbindungstest |
+| `HostSession` / `ClientSession` | `sessionCore.ts`, `session.ts`, `sessionHost.ts`, `sessionClient.ts` | Lobby-Zustand, Handshake, Heartbeats, Reconnect, Verbindungstest |
 | `PeerLink` | `peerLink.ts` | `RTCPeerConnection` mit zwei ausgehandelten Datenkanälen, ICE, Statistik |
 | `ReliableLayer` | `reliable.ts` | Sequenznummern, Bestätigungen, Fragmentierung, Wiederholung nach Reconnect |
 | `MqttSignaling` / `LocalSignaling` | `signaling/` | Rendezvous über Lobby-Code |
@@ -85,6 +85,13 @@ Host                                   Broker (1–3, parallel)                 
   `invalid_code` (keine Präsenz), `expired` und `signaling_unreachable` (kein Broker erreichbar).
   Die Ablaufprüfung macht verbindlich der Host (seine Uhr, sein Ablaufdatum); der Client lehnt nur grob abgelaufene
   Lobbys selbst ab (Toleranz 2 Minuten für falsch gestellte Uhren).
+- **Präsenz überlebt tote Sockets:** Jede Broker-Verbindung behält ihre MQTT-Client-id über Reconnects hinweg, und
+  der Host abonniert seine eigene Präsenz. Hintergrund: Friert iOS die Seite ein, stirbt der WebSocket oft
+  lautlos; der Broker bemerkt das erst nach bis zu 90 s und veröffentlicht dann die Will-Nachricht der *alten*
+  Verbindung — die die inzwischen neu veröffentlichte Präsenz gelöscht hätte („Code ungültig“, obwohl der Host
+  wartet). Mit gleicher Client-id räumt der Broker die alte Verbindung schon beim Wiederverbinden ab; wird die
+  Präsenz trotzdem geleert (später Will, Broker-Neustart, fremder Störer), veröffentlicht der Host sie nach
+  250 ms erneut.
 - **Verschlüsselung:** Jede Signalnachricht ist AES-256-GCM-verschlüsselt (WebCrypto), Aufbau
   `[Schlüssel-id][IV 12 Byte][Chiffrat + Tag]`:
   - Schlüssel 1 (QR/Link): `HKDF-SHA256(Geheimnis, salt = 'rde1:' + Code)` — das 128-Bit-Geheimnis steht nur im QR-Code/Link.
@@ -100,18 +107,21 @@ Host: createOffer() ──► QR „RDO1.…" ──► Client scannt: acceptOff
 
 Jede Seite wartet, bis die ICE-Kandidaten gesammelt sind (höchstens 2,5 s; früher, sobald nichts Besseres mehr zu
 erwarten ist), und packt aus dem SDP nur das Nötige in einen Binärsatz: ICE-Zugangsdaten, DTLS-Fingerabdruck,
-DTLS-Rolle, SCTP-Port, bis zu 6 UDP-Kandidaten (mDNS-Namen als 16 Byte). Optional `deflate-raw`
-(nur wenn es wirklich kleiner wird — bei den fast zufälligen Daten selten), dann base64url. Die Gegenseite baut
-daraus ein vollständiges SDP.
+DTLS-Rolle, SCTP-Port, bis zu 6 UDP-Kandidaten (mDNS-Namen als 16 Byte), dann base64url. Nicht komprimiert: der
+Inhalt ist fast reiner Zufall, und ein komprimierter Code wäre für Browser ohne `DecompressionStream`
+(Safari vor 16.4) unlesbar. Die Gegenseite baut daraus ein vollständiges SDP; beschädigte Codes werden abgelehnt
+oder ergeben ein sauberes SDP (keine eingeschleusten Zeilen, per Fuzz-Test belegt).
 
-Gemessene Größen:
+Gemessene Größen (`tests/unit/net/measure.test.ts`, QR-Fehlerkorrektur M bis 160 Zeichen, darüber L):
 
-| Fall | Zeichen | QR-Code |
+| Inhalt | Zeichen | QR-Code |
 |---|---|---|
-| Chromium 158, 1 mDNS-Host-Kandidat (e2e-Test, real erzeugt) | 121 | 45×45 Module |
-| Angebot mit 4 Kandidaten (mDNS, srflx, relay, IPv6; Unit-Test mit realistischem SDP) | 161 | 49×49 Module |
-| Antwort mit 1 Kandidaten (Safari-artiges SDP, Unit-Test) | 104 | 41×41 Module |
-| zum Vergleich: Beitritts-Link `https://…/?j=CODE.GEHEIMNIS` (ca. 65 Zeichen) | ~65 | 37×37 Module |
+| Beitritts-Link `https://<name>.github.io/RogueDuo/?j=CODE.GEHEIMNIS` | 72 | 37×37 (Version 5) |
+| Beitritts-Link mit langer eigener Domain + Pfad | 93 | 41×41 (Version 6) |
+| Offline-Code, 1 mDNS-Kandidat — real von Chromium 158 erzeugt (e2e) und typisch für iOS Safari | 121 | 45×45 (Version 7) |
+| Offline-Code, mDNS + STUN-Kandidat (WLAN mit Internet) | 136 | 49×49 (Version 8) |
+| Offline-Code, 4 Kandidaten (mDNS, STUN, TURN, IPv6) | 181 | 49×49 (Version 8) |
+| Offline-Code, 6 Kandidaten (Maximum) | 227 | 53×53 (Version 9) |
 
 Nach einem Verbindungsabbruch können dieselben Sitzungen den Austausch wiederholen (`createOffer()` erneut);
 die Sitzung wird dann fortgesetzt, nicht neu begonnen.
@@ -135,6 +145,14 @@ und den Tests.
   Vor dem Verbindungsaufbau gesetzte Werte werden nach dem Handshake automatisch ausgetauscht.
 - **Diagnose:** `LobbyState.log` enthält deutschsprachige Fortschrittszeilen (Broker, ICE-Kandidaten,
   Verbindungsweg, Reconnect-Schritte, Verbindungstest).
+- **Nichts wartet ewig:** Jeder Schritt hat eine Frist — Broker erreichen 9 s, Präsenz 1,5 s, Angebot des Hosts
+  20 s (Code-Beitritt: Bestätigung 90 s), ICE 20 s, `hello`/`welcome` 8 s, Offline-Antwort einscannen 3 min,
+  Reconnect-Fenster 60 s. Eine unbestätigte Code-Anfrage verfällt beim Host, sobald das anfragende Gerät sich
+  12 s lang nicht mehr meldet (App beendet, Netz weg) — die Frage bleibt nicht stehen und blockiert den Platz
+  nicht. Eine ungenutzte Lobby meldet nach Ablauf `expired`.
+- **Fehlerhafte ICE-Server-Einträge** (TURN ohne Benutzername/Passwort, Tippfehler in der Adresse) würden im
+  Browser jede Verbindung schon beim Erzeugen scheitern lassen. Sie werden ausgelassen und im Protokoll genannt
+  („ICE: Server-Eintrag … ist ungültig und wird ignoriert“); die übrigen Server und das lokale Netz bleiben nutzbar.
 
 Fehlerzuordnung (`LobbyError`):
 
@@ -168,10 +186,18 @@ Fehlerzuordnung (`LobbyError`):
 - **Zuverlässige Nachrichten überleben Reconnects:** Jede Nachricht trägt eine Sequenznummer je Sender; unbestätigte
   Nachrichten werden nach der Wiederverbindung erneut gesendet, der Empfänger verwirft Doppelte. Während
   `reconnecting` wird gepuffert (Grenze 4000 Nachrichten / 8 Mio. Zeichen, danach endet die Sitzung).
-  Nachrichten über ~5000 Zeichen werden fragmentiert.
-- **Hintergrund:** Bei `visibilitychange → hidden` geht `pause {reason:'background'}` an den Partner (auch als
-  `message`-Ereignis an die App). Bei der Rückkehr wird die Funkstille der Pausenzeit nicht gewertet und sofort
-  geprüft bzw. neu verbunden.
+  Nachrichten über ~5000 Zeichen werden fragmentiert. Nimmt der Kanal einen Rahmen nicht an (Sendepuffer voll,
+  Kanal schließt gerade), wird der unbestätigte Rest beim nächsten Heartbeat in Reihenfolge erneut gesendet; bleibt
+  der Kanal länger als `timeoutMs` blockiert, wird die Verbindung verworfen und neu aufgebaut (dieselbe Sitzung).
+- **Robust gegen die App:** Wirft ein Listener (`state`, `message`, …) eine Ausnahme, wird sie protokolliert
+  (`console.error`) und der Zustandsautomat läuft weiter — ein UI-Fehler kann keinen Reconnect verhindern.
+- **Hintergrund / eingefrorene Seite:** Bei `visibilitychange → hidden` geht `pause {reason:'background'}` an den
+  Partner (auch als `message`-Ereignis an die App). Dass die Seite eingefroren war, erkennt die Sitzung auch ohne
+  dieses Ereignis an der Lücke zwischen zwei Heartbeat-Ticks (Wanduhr). Danach gilt: Die Funkstille der
+  Pausenzeit wird nicht gewertet; die Verbindung bekommt 2 s (`probeMs`), um sich mit irgendeinem Paket als
+  lebendig zu erweisen, erst dann beginnt der Reconnect; das Reconnect-Fenster läuft auf dem eingefrorenen Gerät
+  nicht ab; die Broker-Sockets werden sofort mit einem Ping geprüft und ersetzt. Das *aktive* Gerät zählt sein
+  Fenster dagegen weiter: bleibt der Partner länger als `reconnectWindowMs` weg, endet die Sitzung.
 - **Seitenneuladen** auf dem Client beendet dessen Sitzung; tritt er mit demselben Ticket wieder bei, ersetzt er den
   Platz, auf den der Host noch wartet (`disconnected {final:true, reason:'replaced'}`, dann neue Sitzung).
 
@@ -196,14 +222,29 @@ Projektile, Zonen, Pickups, Interaktionsobjekte und NPCs übertragen nie LP/Schi
   (dreimal) und bei jeder Auffrischung.
 - Nach einem Reconnect `encoder.reset()` bzw. `resetSnapshotCodec()` aufrufen — dann ist sofort alles wieder voll.
 
-Gemessen (Unit-Test, 121 Entitäten, davon 56 ständig bewegt): Ø 941 Byte je Snapshot, 1,01 Datagramme je Snapshot,
-**18,4 kB/s bei 20 Hz**.
+Gemessen — Testszene mit **60 Entitäten** (2 Spieler, 20 Gegner in Bewegung mit Angriffen, 15 Projektile mit
+ständigem Kommen und Gehen, 10 Pickups, 8 Props, 3 Zonen, 2 NPCs; `src/net/harnessScene.ts`, nicht die echte
+Simulation):
+
+| Größe | Wert | Quelle |
+|---|---|---|
+| Snapshot | Ø 577 Byte, max. 749 Byte, 1,00 Datagramme | Unit-Test und Chromium-e2e (identisch) |
+| Snapshots bei 20 Hz | **11,5 kB/s** Nutzdaten | beide |
+| Eingaben bei 30 Hz | 24 Byte je Paket = **0,72 kB/s** Nutzdaten | beide |
+| Auf der Leitung (inkl. DTLS/SCTP/UDP/IP und Heartbeats) | Host → Client 13,8 kB/s, Client → Host 3,1 kB/s (zusammen ≈ 135 kbit/s) | Chromium-e2e, `getStats()` über 8 s |
+| Kodieren | 0,04 ms je Snapshot (Node 22); 0,4–0,8 ms im belasteten Headless-Chromium inkl. `send()` | Unit-Test / e2e |
+| Dekodieren | 0,03 ms je Snapshot (Node 22); 0,02–0,03 ms je Datagramm in Chromium | Unit-Test / e2e |
+
+Zum Vergleich ein voller Raum mit 121 Entitäten (56 ständig bewegt): Ø 941 Byte je Snapshot, 1,01 Datagramme,
+18,4 kB/s bei 20 Hz. Zeiten auf einem iPhone wurden nicht gemessen.
 
 ### 5.2 Eingaben (Client → Host)
 
 12–24 Byte je Paket: neueste Eingabe plus die zwei davor (Redundanz), Stick 1/127, Tasten 15 Bit, Zielrichtung
 1/256 Umdrehung. Der Empfänger liefert jede Sequenznummer genau einmal und in Reihenfolge; bis zu zwei
-aufeinanderfolgende Paketverluste bleiben folgenlos.
+aufeinanderfolgende Paketverluste bleiben folgenlos. Der Client erzeugt Eingaben mit 60 Hz und sendet jede zweite
+(30 Hz); die Verluststatistik des Dekoders (`stats.lost`) zählt nur echte Lücken, nicht die absichtlich
+ausgelassenen Sequenznummern.
 
 ### 5.3 Raum-Layouts
 
@@ -215,7 +256,22 @@ aufeinanderfolgende Paketverluste bleiben folgenlos.
   Teil-Snapshots direkt eingespeist werden. Lineare Interpolation, Winkel über den kürzeren Bogen, Teleports
   (> 4 m bzw. > 60 m/s) springen, Geschwindigkeitsschätzung, `animSeq → animTime`, `isNew`, `removed`, gepoolte
   `ViewEntity`-Objekte. Host: Verzögerung ein Sim-Tick. Client: Verzögerung ≈ 2 Snapshot-Intervalle + 2 × Jitter
-  (höchstens 350 ms), Uhrenabgleich gegen die Host-Zeit, höchstens 100 ms Extrapolation, danach Stillstand.
+  (höchstens 350 ms; bei Verlust wächst das gemessene Intervall und damit der Puffer).
+- **Abspieluhr des Clients:** Die angezeigte Simulationszeit läuft mit der Bildzeit mit und wird zur Sollzeit
+  hingesteuert, indem sie höchstens 1,5× schneller oder bis zum Stillstand langsamer läuft — **sie läuft nie
+  rückwärts** (Ausnahme: Raumwechsel oder neu gestartete Simulation). Sie läuft höchstens 100 ms über den
+  neuesten Snapshot hinaus: stockt der Strom (WLAN-Aussetzer, Host hängt, Partner im Hintergrund), bleibt das
+  Bild kurz stehen und setzt ohne Sprung fort. Ein einzelnes verspätetes Datagramm oder ein Stau, der auf
+  einmal ankommt, verschiebt die Uhrenschätzung nicht; erst eine Verschiebung, die 0,4 s anhält (Host war
+  pausiert, anderer Verbindungsweg), wird übernommen. Uhrendrift zwischen den Geräten (getestet ± 500 ppm über
+  3 min) wird stetig ausgeglichen. Überholte (ältere) Datagramme werden verworfen, nie nachträglich angewendet.
+- **Gemessene Glätte** (20-Hz-Snapshots, Anzeige mit 60 und 120 Hz, Objekt mit konstanter Geschwindigkeit;
+  deterministischer Test `interpolator.adversarial.test.ts`, dieselben Fälle mit echten Datagrammen in
+  `tests/e2e/net/smoothness.mjs`): sauberes Netz, ±10 ms und 0–40 ms Jitter, 10 % Verlust, verdoppelte und
+  überholte Datagramme → 0 stehende Bilder, Geschwindigkeitsfehler ≤ 3 %. 30 % Verlust + 30 ms Jitter →
+  längster Stillstand 75 ms. WLAN-Aussetzer von 300 ms → Bild steht 115–145 ms, danach wieder glatt. In keinem
+  Fall läuft Zeit oder Bewegung rückwärts. Bei langsamen Objekten kommt Quantisierungsrauschen dazu
+  (Position in 1/64 m: Lagefehler < 8 mm, bei 3 m/s ≈ ± 4 % Geschwindigkeit zwischen zwei Bildern).
 - **`MovePredictor`** — die eigene Figur reagiert sofort (`stepMovement` wie auf dem Host, mit den quantisierten
   Eingaben). Bei jedem Snapshot Abgleich über `ackSeq`: unter 2 cm nichts, bis 25 cm sanftes Nachziehen, darüber
   Zurückspulen und erneutes Anwenden der offenen Eingaben, Darstellung über ~100 ms überblendet, ab 3 m Sprung.
@@ -268,6 +324,10 @@ gebraucht (Weg `host`).
   Broker-Verkehr mitschneidet, könnte den Code aus dem Themen-Hash durchprobieren. Deshalb muss der Host solche
   Beitritte bestätigen; wer das ausschließen will, nutzt QR/Link.
 - Broker-Betreiber sehen IP-Adressen, Zeitpunkte und die (gehashten) Themen.
+- **Stören ja, mitlesen nein:** Öffentliche Broker erlauben jedem, Themen zu abonnieren und zu beschreiben. Ein
+  Fremder kann also den Verbindungsaufbau einer Lobby stören (Müll senden, die Präsenz löschen — der Host
+  veröffentlicht sie erneut), aber mit QR/Link weder Nachrichten lesen noch fälschen. Eine stehende
+  WebRTC-Verbindung berührt das nicht.
 
 ## 7. TURN — wann und wie
 
@@ -357,49 +417,102 @@ Verbindungsweg gefunden" → `ice_failed`.
 - Andere iOS-Browser (Chrome, Firefox) nutzen dieselbe WebKit-Technik; dort kann zusätzlich die Systemabfrage
   „Geräte im lokalen Netzwerk finden" erscheinen — erlauben.
 - Mixed Content: Von einer HTTPS-Seite sind nur `wss://`-Broker erlaubt.
+- **Sicherer Kontext:** WebCrypto (`crypto.subtle`) und die Kamera gibt es nur über HTTPS oder `localhost`. Auf
+  einer `http://192.168.…`-Entwicklungsseite scheitert die MQTT-Signalisierung daher mit einer klaren Meldung
+  und der Scanner meldet `camera_unavailable`. Der Offline-Modus braucht kein WebCrypto und sollte dort per
+  Kopieren/Einfügen der Codes weiter funktionieren (nicht geprüft).
+- `performance.now()` bleibt auf iOS stehen, solange das Gerät schläft. Die Erkennung „Seite war eingefroren“
+  benutzt deshalb die Wanduhr; Fristen in monotoner Zeit verstreichen im Schlaf nicht.
+- Alles in diesem Abschnitt ist aus dokumentiertem Verhalten abgeleitet und defensiv programmiert — **auf einem
+  iPhone ausgeführt wurde nichts davon** (siehe Abschnitt 11).
 
 ## 10. Tests
 
 ```bash
-npx tsc --noEmit -p tsconfig.net.json          # Typprüfung des Bereichs
-npx vitest run tests/unit/net tests/multiplayer # Unit- und Sitzungstests (Node)
-node tests/e2e/net/run.mjs                      # echte WebRTC-Tests in Chromium (startet Vite + lokalen Broker selbst)
-node tests/e2e/net/run.mjs --no-mdns            # dasselbe mit echten statt mDNS-Adressen
+npx tsc --noEmit -p tsconfig.net.json           # Typprüfung des Bereichs
+npx vitest run tests/unit/net tests/multiplayer  # 24 Dateien, 242 Tests (Node), ~30–40 s
+node tests/e2e/net/run.mjs                       # 48 Schritte mit echtem WebRTC in Chromium, ~2,5 min
+node tests/e2e/net/run.mjs --no-mdns             # dasselbe mit echten statt mDNS-Adressen
+npx vitest run tests/unit/net/measure.test.ts tests/unit/net/interpolator.adversarial.test.ts --reporter verbose   # Messwerte ausgeben
 ```
 
-Einzelne e2e-Szenarien: `local.mjs`, `mqtt.mjs`, `manual.mjs`, `scanner.mjs`. Von Hand: `npm run dev`, dann
-`/net-harness.html` in zwei Tabs (lokal) oder auf zwei Geräten (MQTT-Broker-Adresse eintragen).
+Die e2e-Skripte starten Vite, einen lokalen MQTT-Broker (aedes) und Headless-Chromium selbst; es wird **kein**
+öffentlicher Broker, STUN- oder TURN-Server kontaktiert (`iceServers = []`).
+
+| Skript | Inhalt |
+|---|---|
+| `local.mjs` | BroadcastChannel-Signalisierung, beide Kanäle, 240 000-Zeichen-Nachricht, Rückstau, RTT, volle Lobby, ungültige ICE-Server-Einträge |
+| `mqtt.mjs` | zwei Browser-Kontexte über lokalen Broker: Verschlüsselung, ICE-Neustart, Reconnect auf beiden Seiten, Versionskonflikt, abgelaufen, falscher Code, Code-Beitritt mit Bestätigung, Broker nicht erreichbar |
+| `manual.mjs` | Offline-Handshake mit zurückgebautem SDP, echter QR-Rundlauf, Wiederaufnahme per zweitem Code-Tausch |
+| `scanner.mjs` | QR-Scanner mit Chromiums Kamera-Attrappe (jsQR-Pfad), Kamera-Freigabe, fehlende Kamera |
+| `resume.mjs` | **Abbruch mitten in der Sitzung:** `RTCPeerConnection.close()` auf dem Gast, dann auf dem Host, dann lautloser Transporttod; beide Seiten senden durchgehend nummerierte Nachrichten (alle 20 ms) → automatische Wiederaufnahme, jede Nachricht genau einmal und in Reihenfolge, Platz und Lobby-Daten bleiben |
+| `smoothness.mjs` | **Interpolation mit echten Datagrammen:** 60-Objekt-Szene bei 20 Hz, empfangsseitig künstlich Verlust / Verzögerung / Überholen / Aussetzer (Debug-Haken `debugImpairInbound`), Glätte je Bild gemessen; Bandbreite und Kodierzeiten; Eingabe-Redundanz unter 25 % Verlust |
+
+Von Hand: `npm run dev -- --host`, dann `/net-harness.html` in zwei Tabs (lokal) oder auf zwei Geräten
+(MQTT-Broker-Adresse eintragen; Offline-Codes per Kopieren/Einfügen oder QR). Die Seite hat einen Abschnitt
+„Replikation“: Host sendet die Testszene, Gast zeigt Messwerte (stehende Bilder, Geschwindigkeitsfehler,
+Verzögerung), „Schlechtes Netz“ schaltet 10 % Verlust + 30–60 ms Verzögerung zu.
+
+Debug-Haken (nur Tests/Testseite, nie im Spiel benutzt): `debugAbortLink()`, `debugSimulateLoss()`,
+`debugImpairInbound(fn)`, `debugPeerConnection`, `debugInfo` an den Sitzungsobjekten.
 
 ## 11. Was ist geprüft — und was nicht
 
-**Geprüft (automatisiert, nur lokal: Node 22 und Chromium 158 headless auf Linux, ohne Internetzugang):**
+Alles Geprüfte lief **nur lokal**: Node 22 und Headless-Chromium 158 auf einem Linux-Rechner, Verbindungen über die
+Loopback-Schnittstelle, lokaler aedes-Broker. Kein echtes Handy, kein iOS Safari, kein öffentlicher Dienst.
 
-| Bereich | Wie |
-|---|---|
-| Ticket, Krypto, MQTT-Pakete, Codecs, RLE, Interpolator, Predictor, Zuverlässigkeitsschicht, Monitor, Konfiguration, SDP-Packen, QR-Erzeugung | Vitest |
-| MQTT-Client und -Signalisierung gegen einen aedes-Broker im selben Prozess (WebSocket): Retained, Will, Reconnect, zwei Broker parallel mit Duplikat-Filter, Ausfall eines Brokers, falscher Code, abgelaufen, nicht erreichbar | Vitest |
-| Sitzungslogik (Handshake, Lobby, Bestätigung, Versionskonflikt, voll, Reconnect-Leiter, Warteschlange, Zeitfenster, bye, Ersetzen nach Neuladen) mit echter lokaler Signalisierung und **Test-Attrappe statt WebRTC** | Vitest (`tests/multiplayer`) |
-| Echte `RTCPeerConnection` zwischen zwei Seiten / zwei Browser-Kontexten: lokale Signalisierung, MQTT über lokalen Broker, Offline-Handshake mit zurückgebautem SDP; beide Kanäle, 240 000-Zeichen-Nachricht, Rückstau-Erkennung, gemessene RTT, ICE-Neustart über die Signalisierung, Wiederverbindung nach hart geschlossener Verbindung auf jeder Seite, Versionskonflikt, abgelaufenes Ticket, falscher Code, Code-Beitritt mit Bestätigung, volle Lobby, nicht erreichbarer Broker | Playwright (`tests/e2e/net`) |
-| QR-Scanner mit Chromiums Kamera-Attrappe (Video mit QR-Code): Erkennung über jsQR, Freigabe der Kamera, fehlende Kamera | Playwright |
+Legende: ✔ automatisiert geprüft · ◐ teilweise / nur nachgebildet · ✘ nicht geprüft
 
-**Nicht geprüft — braucht echte Geräte bzw. Internet:**
+| Bereich | Unit / Sitzungstests (Node, WebRTC-Attrappe) | Chromium, echtes WebRTC (Loopback) | Echte Geräte / iOS Safari / Internet |
+|---|---|---|---|
+| Ticket, Krypto, MQTT-Pakete, Konfiguration, Fehlertexte (jeder `LobbyError` wird erzeugt und hat einen Text) | ✔ | – | ✘ |
+| MQTT-Client/-Signalisierung: Retained, Will, Reconnect, zwei Broker, Ausfall, toter Socket, Präsenz-Reparatur | ✔ (aedes) | ✔ (aedes) | ✘ öffentliche Broker (EMQX, HiveMQ, Mosquitto): Erreichbarkeit, Will-/Retained-Verhalten, Drosselung |
+| Lobby: Beitritt per Link, Code + Bestätigung, voll, abgelaufen, falscher Code, Versionskonflikt, Host geht | ✔ | ✔ | ✘ |
+| Fristen: Host antwortet nie, bestätigt nie, keine Antwort aufs Angebot, kein Weg (`ice_failed`), kein `hello`, verfallene Code-Anfrage, ungenutzte Lobby | ✔ | ◐ (Teilmenge) | ✘ |
+| WebRTC-Ablauf: ausgehandelte Kanäle, Kandidaten vor der Beschreibung, Kandidaten der nächsten ICE-Generation, End-of-Candidates, Glare, Aufräumen | ✔ (nachgebildete `RTCPeerConnection`) | ✔ (Normalfall, ICE-Neustart) | ✘ |
+| ICE-Neustart über die Signalisierung | ✔ | ✔ | ✘ nach echtem WLAN-Wechsel |
+| Abbruch mitten in der Sitzung → automatische Wiederaufnahme, keine Nachricht verloren/doppelt, Platz bleibt | ✔ (3 Abbrüche in Folge, Rahmen-Wiederholung, blockierter Kanal) | ✔ (`resume.mjs`: 3 Abbrüche, ~200 Nachrichten je Richtung) | ✘ echter Funkabriss |
+| Eingefrorene Seite (30 s ohne Timer), Sichtbarkeitswechsel, `pagehide` | ✔ (Uhren verstellt, Ereignisse nachgebildet) | ✘ (Headless friert nicht ein) | ✘ **iOS-Hintergrund, Bildschirmsperre** |
+| Feindliche/kaputte Daten: Datagramme, Rahmen, Signalnachrichten, QR-Codes, Layouts (Fuzzing) | ✔ | – | – |
+| Snapshot-Codec: Teilverlust, Überholen, Duplikate, Schlafmarken, Heilung binnen 1 s | ✔ | ✔ (30 % Verlust, Überholen) | ✘ |
+| Interpolation 60/120 Hz bei 20-Hz-Snapshots: nie rückwärts, Glätte unter Jitter/Verlust/Aussetzern/Uhrendrift | ✔ (60 und 120 Hz) | ✔ (nur 60 Hz Bildrate) | ✘ ProMotion-Display (120 Hz), echtes WLAN |
+| Prediction: Wände, Ecken, Eis, Rückstoß, Verwurzeln, verlustbehaftete Snapshots | ✔ (gegen `stepMovement`) | – | ✘ gegen die laufende `GameSim` im Netz |
+| Bandbreite, Kodierzeiten | ✔ | ✔ | ✘ Zeiten auf dem iPhone |
+| Offline-QR: Packen/Entpacken, Rundlauf über echten QR, Wiederaufnahme | ✔ | ✔ (Chromium ↔ Chromium) | ✘ **Safari akzeptiert das zurückgebaute SDP?** Chromium ↔ Safari |
+| QR-Scanner: jsQR-Pfad, Kamera-Freigabe, fehlende Kamera | ◐ (Fehlerzuordnung mit nachgebildetem `getUserMedia`) | ✔ (Kamera-Attrappe) | ✘ iPhone-Kamera, Erlaubnisdialog, `BarcodeDetector` (Android) |
+| Verbindungswege `srflx` (STUN) und `relay` (TURN), TURN-Anleitung | ✘ | ✘ (kein Zugang) | ✘ |
+| mDNS-Kandidaten zwischen zwei Geräten im WLAN, Client-Isolation | ✘ | ◐ (mDNS auf einem Rechner) | ✘ |
+| Lange Sitzungen (> 30 min), schwaches WLAN, Mobilfunk | ✘ | ✘ | ✘ |
 
-- **Zwei echte Smartphones im selben WLAN** (das eigentliche Ziel) und überhaupt jede Verbindung über mehr als
-  die Loopback-Schnittstelle eines Rechners.
-- **iOS Safari / WebKit** insgesamt: Verbindungsaufbau, das zurückgebaute SDP des Offline-Modus, mDNS zwischen zwei
-  Geräten, Verhalten im Hintergrund, Kamera-Scanner auf dem iPhone. Ebenso Firefox.
-- **Die öffentlichen MQTT-Broker:** Erreichbarkeit, Retained- und Will-Verhalten, Drosselung, Verbindungsgrenzen.
-  Die Umgebung hatte keinen Zugang; getestet wurde nur gegen aedes.
-- **STUN** (Weg `srflx`), **TURN** (Weg `relay`) und die TURN-Anleitung.
-- **Echter Netzausfall** (WLAN weg, Funkloch): Der Weg „ICE meldet `disconnected` → Neustart → wieder da" wurde nur
-  in Teilen geprüft — der ICE-Neustart selbst (echt, in Chromium) und der Ausfall (mit Test-Attrappe), nicht beides
-  zusammen auf echter Hardware.
-- **Kamera verweigert:** Headless-Chromium kann die Ablehnung nicht erzeugen (es meldet „Not supported"); die
-  Zuordnung `NotAllowedError → camera_denied` ist nur per Unit-Test mit nachgebildetem `getUserMedia` belegt.
-  Der `BarcodeDetector`-Pfad (Chrome auf Android) lief nie.
-- **Zusammenspiel mit der echten Simulation** (Prediction gegen `GameSim`, Bandbreite im echten Spiel), lange
-  Sitzungen, schwaches WLAN.
+**Ohne echte Geräte nicht klärbar** (in dieser Reihenfolge prüfen — Checkliste unten):
 
-Checkliste für den ersten Zwei-Handy-Test: (1) Lobby per QR, Weg `host`, 4 Balken; (2) Code tippen + bestätigen;
-(3) Offline-QR im Flugmodus mit WLAN; (4) ein Handy 10 s in den Hintergrund → Wiederverbindung; (5) WLAN am Client
-kurz aus/an; (6) Gast-WLAN → erwartetes `ice_failed`, danach mit TURN → `relay`; (7) Seite neu laden und wieder beitreten.
+1. Verbindet sich iOS Safari ↔ iOS Safari im selben WLAN überhaupt (mDNS-Kandidaten, Router leitet Multicast weiter)?
+2. Nimmt Safari das zurückgebaute SDP des Offline-Modus an (in Chromium ja)?
+3. Was passiert wirklich, wenn iOS die Seite einfriert: Überlebt die Verbindung kurze Pausen, wie schnell steht
+   sie nach der Rückkehr wieder, feuert `pagehide` beim App-Wechsel (dann würde die Sitzung beendet)?
+4. Halten die öffentlichen Broker die Präsenz 15 min, liefern sie die Will-Nachricht wie aedes, drosseln sie?
+5. Liest die iPhone-Kamera die 45×45- bis 53×53-Codes vom zweiten Display zuverlässig (Helligkeit, Abstand)?
+
+## 12. Checkliste: erster Test mit zwei Handys
+
+Vorbereitung: beide Geräte im selben WLAN (kein Gastnetz), Spiel über HTTPS geöffnet, beide denselben Build
+(Seite auf beiden neu laden). Bei jedem Schritt notieren: Ergebnis, Anzeige „Weg“ und Balken, bei Fehlern die
+letzten Zeilen des Verbindungsprotokolls in der Lobby.
+
+| # | Schritt | Erwartet |
+|---|---|---|
+| 1 | A erstellt eine Lobby, B scannt den QR-Code | beide „verbunden“ in < 5 s, Weg „direkt im lokalen Netz“, 4 Balken, Verbindungstest 5/5 + 5/5 |
+| 2 | B verlässt die Lobby, tippt den 6-stelligen Code | A sieht „… möchte beitreten“, nach Bestätigen verbunden; Ablehnen → B: „Der Host hat den Beitritt abgelehnt.“ |
+| 3 | A erstellt eine Lobby, wechselt 20 s in eine andere App (Link verschicken) und kommt zurück; erst dann tritt B bei | B findet die Lobby (kein „Code ungültig“), Verbindung steht |
+| 4 | Im Spiel: B legt die App 5 s in den Hintergrund | A zeigt kurz „Partner im Hintergrund“/Wiederverbindung; nach der Rückkehr läuft es in < 3 s weiter, kein Fortschritt verloren |
+| 5 | Wie 4, aber 30 s und Bildschirm sperren | Wiederaufnahme nach der Rückkehr (bis ~10 s); länger als 60 s weg → Sitzung beendet, mit Meldung |
+| 6 | Im Spiel: WLAN an B für 5 s aus, dann an | „Verbindung unterbrochen – Wiederverbindung …“, danach weiter; keine doppelten Belohnungen |
+| 7 | B lädt die Seite neu und tritt mit demselben Link wieder bei | B übernimmt wieder Platz 2 (neue Sitzung) |
+| 8 | Offline-Modus: beide im Flugmodus mit WLAN an (oder Hotspot ohne mobile Daten); A zeigt Code 1, B scannt, B zeigt Code 2, A scannt | verbunden ohne Internet; Kamera liest die Codes aus ~20–30 cm |
+| 9 | Kamera-Erlaubnis verweigern | Meldung „Kein Kamerazugriff …“, Code-Eingabe bleibt möglich |
+| 10 | 20 min spielen, dabei auf Ruckeln der Partnerfigur und der Gegner achten (B = Client) | flüssig; Balken bleiben bei 3–4; kein Springen zurück |
+| 11 | Gast-WLAN oder B im Mobilfunk | erwartet `ice_failed` mit Hinweis; mit eingetragenem TURN-Server Weg „über TURN-Relay“ |
+| 12 | A schließt den Tab / beendet die App | B: „Der Host hat die Lobby geschlossen.“ oder nach 60 s Zeitüberschreitung |
+
+Wenn Schritt 1 scheitert, zuerst Abschnitt 8 (Client-Isolation, mDNS) durchgehen und Schritt 8 (Offline-Modus)
+probieren — er umgeht die Broker, nicht aber ein Netz, das Geräte voneinander trennt.

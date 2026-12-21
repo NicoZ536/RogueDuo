@@ -72,13 +72,15 @@ export class SuppliesView {
 
   private tile(c: ConsumableVm, vm: SuppliesVm, blocked: string | null, subOverride?: string): HTMLElement {
     const def = c.def;
-    const sub = subOverride ?? (c.active ? (def.kind === 'potion' ? 'Ausgerüstet' : 'Vorbereitet') : RARITY_NAMES[def.rarity]);
+    const sub = subOverride ?? (c.active ? (def.kind === 'potion' ? 'Ausgerüstet' : '1 vorbereitet') : RARITY_NAMES[def.rarity]);
+    const prepared = !!subOverride && def.kind === 'elixir';
     return h(
       'button.rd-inv-tile',
       { type: 'button', class: c.active ? 'is-active' : undefined, data: { consumable: def.id }, onclick: () => this.openConsumable(c, vm, blocked) },
       icon(def.icon, 40, { frame: 'item', rarity: def.rarity }),
       h('span.rd-inv-tile__text', h('span.rd-inv-tile__name', def.name), h('span.rd-inv-tile__sub', sub)),
-      h('span.rd-inv-tile__count', c.unlimited ? '∞' : `×${fmtInt(c.count)}`),
+      // a queued elixir already left the stock: the preparation row shows that it is ready, not the rest stock
+      prepared ? h('span.rd-inv-tile__count', { aria: { label: 'bereit' } }, icon('check', 22)) : h('span.rd-inv-tile__count', c.unlimited ? '∞' : `×${fmtInt(c.count)}`),
     );
   }
 

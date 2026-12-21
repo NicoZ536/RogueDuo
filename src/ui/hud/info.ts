@@ -191,14 +191,16 @@ export class ConnectionIndicator {
   private readonly cMs: IntCell;
   private readonly cBad: ClassCell;
   private readonly cLost: ClassCell;
+  private readonly cUnknown: ClassCell;
 
   constructor() {
     this.el = h('div.rdh-conn', { hidden: true, aria: { label: 'Verbindung' } }, this.bars, this.msEl);
     this.cShow = new ShowCell(this.el);
     this.cQuality = new AttrCell(this.bars, 'data-q');
-    this.cMs = new IntCell(this.msEl, (n) => `${n} ms`);
+    this.cMs = new IntCell(this.msEl, (n) => (n < 0 ? '– ms' : `${n} ms`));
     this.cBad = new ClassCell(this.el, 'is-bad');
     this.cLost = new ClassCell(this.el, 'is-lost');
+    this.cUnknown = new ClassCell(this.el, 'is-unknown');
   }
 
   /** Called at ~2 Hz and on link events. `stats` null = no measurement yet. */
@@ -208,7 +210,8 @@ export class ConnectionIndicator {
     this.cLost.set(!connected);
     const q = connected && stats ? Math.max(0, Math.min(4, Math.round(stats.quality))) : 0;
     this.cQuality.set(String(q));
-    this.cBad.set(connected && q <= 1);
-    this.cMs.set(connected && stats ? Math.round(stats.rtt) : 0);
+    this.cBad.set(connected && stats !== null && q <= 1);
+    this.cUnknown.set(connected && stats === null);
+    this.cMs.set(connected && stats ? Math.round(stats.rtt) : -1);
   }
 }

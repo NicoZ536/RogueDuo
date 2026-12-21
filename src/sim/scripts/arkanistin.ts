@@ -23,7 +23,7 @@ import { spawnZone } from '../abilities/zones';
 import type { ResolvedAbility } from '../build/ability';
 import { dealDamage } from '../combat/damage';
 import { runEffects } from '../combat/effects';
-import { HF } from '../combat/flags';
+import { HF, registerAbilityFlags } from '../combat/flags';
 import type { Actor, Delayed, Projectile, Zone } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import { World } from '../core/world';
@@ -233,3 +233,12 @@ function rift(zoneId: string, big: boolean): { fire(c: CastCtx): void } {
 }
 registerAbilityScript('ar_dimensionsriss', rift('ar_dimensionsriss', false));
 registerAbilityScript('ar_arkane_singularitaet', rift('ar_arkane_singularitaet', true));
+
+// behaviour flags read by the Feuerball script (talent-effect test: a flag without a reader fails)
+registerAbilityFlags('ar_feuerball', {
+  meteor: 'delayed impact at the target point instead of a projectile (also set by the item flag on tag:fire)',
+  homing: 'the fireball tracks its target',
+  flame_vortex: 'leaves a pulling flame vortex at the impact',
+  leaves_fire: 'leaves a fire field at the impact',
+  elemental: 'elemental reactions on hit',
+});

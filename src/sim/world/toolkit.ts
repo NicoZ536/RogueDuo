@@ -4,6 +4,7 @@
  *
  * Conventions: players enter from the south (high y), exits lie on the north side (low y). Cell size is 1 m.
  */
+import { DB } from '../../data/registry';
 import type { Rng } from '../../shared/rng';
 import { Tile, type RoomLayout } from '../api';
 import { tileBlocksMove } from '../movement';
@@ -435,6 +436,9 @@ export function scatterByDensity(l: RoomLayout, rng: Rng, spec: ScatterSpec, kee
   return pts.length;
 }
 
+/** Largest collision radius of a rim prop (keeps it clear of the 0.45 m walk mask of the neighbouring cells). */
+export const RIM_MAX_RADIUS = 1.2;
+
 /** Props standing in the wall ring right next to walkable cells (tree lines, cliffs): purely visual. */
 export function decorateRim(l: RoomLayout, rng: Rng, defs: readonly string[], chance: number, scale: [number, number] = [0.9, 1.3]): number {
   let n = 0;
@@ -446,7 +450,12 @@ export function decorateRim(l: RoomLayout, rng: Rng, defs: readonly string[], ch
       if (isWalkable(l, x - 1, y) || isWalkable(l, x + 1, y) || isWalkable(l, x, y - 1) || isWalkable(l, x, y + 1)) continue;
       if (!(isWalkable(l, x - 2, y) || isWalkable(l, x + 2, y) || isWalkable(l, x, y - 2) || isWalkable(l, x, y + 2))) continue;
       if (!rng.chance(chance)) continue;
-      addProp(l, rng.pick(defs), x + 0.5, y + 0.5, { rot: rng.range(0, Math.PI * 2), scale: rng.range(scale[0], scale[1]), variant: rng.int(0, 255) });
+      const def = rng.pick(defs);
+      // the trunk must stay inside the wall mass: nearest walkable cell edge is 1.5 m away
+      const radius = DB.props.find(def)?.radius ?? 0;
+      let sc = rng.range(scale[0], scale[1]);
+      if (radius * sc > RIM_MAX_RADIUS) sc = RIM_MAX_RADIUS / radius;
+      addProp(l, def, x + 0.5, y + 0.5, { rot: rng.range(0, Math.PI * 2), scale: sc, variant: rng.int(0, 255) });
       n++;
     }
   }

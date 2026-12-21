@@ -10,6 +10,11 @@ import { featureOpen, featureRequirement } from '../shared/building';
 import { lockedFeature, scrollBox, statTile } from '../shared/widgets';
 import { campaignStats, type CampaignStatsVm } from './model';
 
+/** Play time for narrow tiles: whole hours from one hour on ("41 Std."), otherwise minutes / seconds. */
+function shortDuration(seconds: number): string {
+  return seconds >= 3600 ? `${fmtInt(Math.floor(seconds / 3600))}\u00a0Std.` : fmtDuration(seconds);
+}
+
 export class TrophyStatsTab extends TabView {
   private readonly box: HTMLDivElement;
 
@@ -37,7 +42,7 @@ export class TrophyStatsTab extends TabView {
         statTile('Wächter & Bosse', `${fmtInt(s.bossesDefeated)} / ${fmtInt(s.bossesTotal)}`, undefined, 'gold'),
         statTile('Synergien', fmtInt(s.synergies), undefined, 'soul'),
         statTile('Wiederbelebungen', fmtInt(s.revives), undefined, 'soul'),
-        statTile('Spielzeit', s.playSeconds > 0 ? fmtDuration(s.playSeconds) : '–'),
+        statTile('Spielzeit', s.playSeconds > 0 ? shortDuration(s.playSeconds) : '–', s.playSeconds >= 3600 && Math.floor(s.playSeconds / 60) % 60 > 0 ? `und ${Math.floor(s.playSeconds / 60) % 60} Minuten` : undefined),
         statTile('Seelenrang', fmtInt(s.soulRank)),
         statTile('Paktstufe', fmtInt(s.pactLevel), undefined, 'soul'),
       ),
@@ -90,7 +95,7 @@ export class TrophyStatsTab extends TabView {
             h('span', 'Schaden'),
             h('span.rd-num', fmtCompact(c.damage)),
             h('span', 'Spielzeit'),
-            h('span.rd-num', c.playSeconds > 0 ? fmtDuration(c.playSeconds) : '–'),
+            h('span.rd-num', c.playSeconds > 0 ? shortDuration(c.playSeconds) : '–'),
           ),
         ),
       ),

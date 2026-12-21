@@ -332,16 +332,16 @@ const nodes: TalentNode[] = [
     3,
     [0, 5],
     'wand:arcane',
-    'Der dritte Angriff jeder Grundangriffskombo ist stärker: Zauberstab und Magierstab +{v} % Schaden, alle Runen des Runenbuchs +{v} % Radius. Auf Rang 3 feuert der Zauberstab beim dritten Angriff {v2} zusätzlichen Funken.',
+    'Vertieft die Eigenheit deiner Waffe. Runenbuch: Radius aller Runen +{v} %. Magierstab: Wirkzeit der Lanze −{v2} %. Zauberstab: Reichweite +{v3} m; auf Rang 3 feuert jeder dritte Angriff {v4} zusätzlichen Funken.',
     {
       requires: ['arc_kritische_masse'],
-      v: { v: rk(10, 3), v2: ck(1, 3) },
+      v: { v: rk(10, 3), v2: rk(8, 3), v3: rk(0.5, 3), v4: ck(1, 3) },
       perRank: {
         abilityMods: [
-          pmod('ar_basic_zauberstab', 'coeff3', 'inc', 0.1),
-          pmod('ar_basic_magierstab', 'coeff3', 'inc', 0.1),
           pmod('ar_basic_runenbuch', 'radius', 'inc', 0.1),
           pmod('ar_basic_runenbuch', 'radius3', 'inc', 0.1),
+          pmod('ar_basic_magierstab', 'windup', 'inc', -0.08),
+          pmod('ar_basic_zauberstab', 'range', 'add', 0.5),
         ],
       },
       atMax: { abilityMods: [pmod('ar_basic_zauberstab', 'count3', 'add', 1)] },

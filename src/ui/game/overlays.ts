@@ -8,7 +8,7 @@ import type { BoonDef } from '@/data/types';
 import type { ClassId } from '@/shared/ids';
 import { RARITY_NAMES } from '@/shared/ids';
 import type { PlayerCommand, PlayerHud, RunState, RunSummary } from '@/sim/api';
-import { badge, button, setButtonLabel } from '../core/components';
+import { button, setButtonLabel } from '../core/components';
 import { h } from '../core/dom';
 import { fmtClock, fmtCompact, fmtInt } from '../core/format';
 import { dragScroll, watchScrollEdges } from '../core/gestures';
@@ -103,12 +103,15 @@ export class BoonChoice {
     return h(
       'button.rdg-boon',
       { type: 'button', data: { rarity, sfx: 'ui_confirm' }, style: { '--rdg-rarity': rarityColor(rarity) } },
-      h('span.rdg-boon__rarity', RARITY_NAMES[rarity]),
-      h('span.rdg-boon__icon', icon(def?.icon ?? 'star', 44, { frame: 'round', rarity })),
-      h('span.rdg-boon__name', def?.name ?? 'Unbekannter Segen'),
-      h('span.rdg-boon__desc', def?.desc ?? 'Dieser Segen ist in deiner Spielversion nicht bekannt.'),
-      stacks > 0 ? h('span.rdg-boon__stacks', `Bereits ${stacks}× aktiv`) : null,
-      def?.duoWith ? h('span.rdg-boon__duo', { class: duoActive ? 'is-on' : undefined }, icon('duo:soul', 14), duo ? `Duo-Segen mit ${duo.name}` : 'Duo-Segen') : null,
+      h('span.rdg-boon__top', h('span.rdg-boon__icon', icon(def?.icon ?? 'star', 38, { frame: 'round', rarity })), h('span.rdg-boon__head', h('span.rdg-boon__rarity', RARITY_NAMES[rarity]), h('span.rdg-boon__name', def?.name ?? 'Unbekannter Segen'))),
+      h('span.rdg-boon__desc.rd-scroll', def?.desc ?? 'Dieser Segen ist in deiner Spielversion nicht bekannt.'),
+      stacks > 0 || def?.duoWith
+        ? h(
+            'span.rdg-boon__tags',
+            stacks > 0 ? h('span.rdg-boon__stacks', `Bereits ${stacks}× aktiv`) : null,
+            def?.duoWith ? h('span.rdg-boon__duo', { class: duoActive ? 'is-on' : undefined }, icon('duo:soul', 14), duo ? `Duo mit ${duo.name}` : 'Duo-Segen') : null,
+          )
+        : null,
     ) as HTMLButtonElement;
   }
 }
@@ -172,7 +175,7 @@ export class EventRoom {
         const el = h(
           'button.rdg-choice',
           { type: 'button', disabled: lockedFlag || lockedGold, data: { sfx: 'ui_confirm' } },
-          h('span.rdg-choice__index', String(i + 1)),
+          h('span.rdg-choice__index', h('b', String(i + 1))),
           h(
             'span.rdg-choice__body',
             h('span.rdg-choice__text', o.text),
@@ -213,8 +216,8 @@ function playerColumn(p: RunSummary['players'][number], best: boolean): HTMLElem
   return h(
     'div.rdg-res__player',
     { style: { '--rdh-class': classColor(p.classId as ClassId) } },
-    h('div.rdg-res__phead', h('span.rdg-res__crest', icon(classGlyph(p.classId), 22)), h('div', h('div.rdg-res__pname.rd-ellipsis', p.name), h('div.rdg-res__pclass', className(p.classId))), best ? badge('Meister Schaden', { tone: 'gold' }) : null),
-    h('div.rdg-res__prow', h('span', 'Schaden'), h('b.rd-num', fmtCompact(p.damage))),
+    h('div.rdg-res__phead', h('span.rdg-res__crest', icon(classGlyph(p.classId), 22)), h('div', h('div.rdg-res__pname.rd-ellipsis', p.name), h('div.rdg-res__pclass', className(p.classId)))),
+    h('div.rdg-res__prow', { class: best ? 'is-best' : undefined }, h('span', 'Schaden'), h('b.rd-num', best ? icon('crown:gold', 14, { title: 'Höchster Schaden' }) : null, fmtCompact(p.damage))),
     h('div.rdg-res__prow', h('span', 'Heilung'), h('b.rd-num', fmtCompact(p.healing))),
     h('div.rdg-res__prow', h('span', 'Kampfunfähig'), h('b.rd-num', fmtInt(p.downs))),
     h('div.rdg-res__prow', h('span', 'Wiederbelebt'), h('b.rd-num', fmtInt(p.revives))),

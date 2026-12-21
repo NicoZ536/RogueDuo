@@ -6,7 +6,7 @@
  * Param names understood by every hit: `critBonus`, `critDmgBonus`, `armorPen`, `knockback`.
  */
 import { DB } from '../../data/registry';
-import type { ProjectileDef, ZoneDef } from '../../data/types';
+import { ANIM_IDS, type AnimId, type ProjectileDef, type ZoneDef } from '../../data/types';
 import { distToSegment, inCone } from '../../shared/math';
 import { damageProp, dealDamage, hitOpt } from '../combat/damage';
 import { runEffects } from '../combat/effects';
@@ -329,6 +329,16 @@ export function applySelfStatuses(c: CastCtx): void {
       if (dx * dx + dy * dy <= r * r) applyHitStatuses(c.w, a, partner.actor, ab.allyStatuses);
     }
   }
+}
+
+/**
+ * Override the animation of the running cast (call in `begin`). The engine default: basic attacks whose
+ * AbilityDef.anim is 'attack1' play attack1 / attack2 / attack3 for combo steps 0 / 1 / 2+; everything else plays
+ * AbilityDef.anim. Scripts with other per-step animations (heavy finisher, shield bash …) set them here.
+ */
+export function castAnim(c: CastCtx, anim: AnimId): void {
+  const i = ANIM_IDS.indexOf(anim);
+  if (i >= 0) c.actor.anim = i;
 }
 
 /** Caster's max hp (for shield / heal params expressed as a fraction of it). */

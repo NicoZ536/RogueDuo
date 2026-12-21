@@ -6,6 +6,7 @@
 import type { TalentKind } from '@/data/types';
 import { badge, button, scrollArea } from '../../core/components';
 import { clear, h } from '../../core/dom';
+import { fmtDesc } from '../../core/format';
 import { icon } from '../../core/icon';
 import type { Scope } from '../../core/lifecycle';
 import { descParts, rankTable, type NodeDetail, type VisualState } from './model';
@@ -126,7 +127,7 @@ export function previewCard(p: AbilityPreview): HTMLElement {
     if (p.numbersUnchanged && !p.newBehaviour && p.notes.length === 0) notes.push('Die Zahlenwerte bleiben gleich – das Talent ändert, wie die Fähigkeit wirkt.');
   }
   for (const n of notes) card.appendChild(h('div.st-preview__note', n));
-  if (p.after.desc) card.appendChild(h('div.st-preview__desc', p.after.desc));
+  if (p.after.desc) card.appendChild(h('div.st-preview__desc', fmtDesc(p.after.desc, p.after.params)));
   return card;
 }
 

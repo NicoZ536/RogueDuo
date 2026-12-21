@@ -61,6 +61,8 @@ export class PickerView {
   readonly body: HTMLElement;
   private readonly list: HTMLElement;
   private readonly detail: HTMLElement;
+  /** Action bar pinned under the detail column. */
+  private readonly foot = h('div.st-split__foot');
   private slotSig = '';
 
   constructor(
@@ -69,7 +71,7 @@ export class PickerView {
   ) {
     this.list = scrollArea(scope, { class: 'st-split__list' });
     this.detail = scrollArea(scope, { class: 'st-split__detail' });
-    this.body = h('div.st-split', this.list, this.detail);
+    this.body = h('div.st-split', this.list, h('div.st-split__side', this.detail, this.foot));
   }
 
   render(slot: SlotView, options: readonly PickOption[], selected: string | null, detail: PickDetail | null, lockHint: string | null): void {
@@ -97,6 +99,8 @@ export class PickerView {
     this.list.scrollTop = scroll;
 
     clear(this.detail);
+    clear(this.foot);
+    this.foot.hidden = true;
     const opt = options.find((o) => o.id === selected) ?? null;
     if (!opt || !detail) {
       this.detail.appendChild(h('div.st-empty', icon('info', 28), h('p', options.length ? 'Tippe links eine Fähigkeit an, um ihre Details zu sehen.' : 'Sobald du Fähigkeiten freischaltest, erscheinen sie hier.')));
@@ -132,6 +136,7 @@ export class PickerView {
       else this.cb.equip(opt.id);
     });
     actions.appendChild(equip);
-    this.detail.appendChild(actions);
+    this.foot.appendChild(actions);
+    this.foot.hidden = false;
   }
 }

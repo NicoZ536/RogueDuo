@@ -62,10 +62,7 @@ export class SnapshotDecoder {
   decode(data: ArrayBuffer | Uint8Array, out: Snapshot): SnapshotPart | null {
     const src = data instanceof Uint8Array ? data : new Uint8Array(data);
     const len = src.length;
-    if (len < HEADER || src[0] !== BinTag.Snapshot || src[1] !== SNAPSHOT_VERSION) {
-      this.stats.malformed++;
-      return null;
-    }
+    if (len < HEADER || src[0] !== BinTag.Snapshot || src[1] !== SNAPSHOT_VERSION) return this.bad(out);
     if (len > this.buf.length) {
       this.buf = new Uint8Array(len + 256);
       this.dv = new DataView(this.buf.buffer);

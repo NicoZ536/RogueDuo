@@ -139,4 +139,73 @@ describe('input codec', () => {
     expect(dec.decode(new ArrayBuffer(0), () => n++)).toBe(0);
     expect(n).toBe(1);
   });
+  it('a sender that skips sequence numbers on purpose (60 Hz inputs, every 2nd sent) causes no phantom losses', () => {
+    const enc = new InputEncoder();
+    const dec = new InputDecoder();
+    const packets: Uint8Array[] = [];
+    for (let seq = 2; seq <= 80; seq += 2) packets.push(enc.encode(input(seq)).slice());
+    const seen: number[] = [];
+    for (let i = 0; i < packets.length; i++) {
+      if (i === 4 || i === 9 || i === 10) continue; // single loss, double loss: bridged by the redundancy
+      if (i >= 20 && i <= 23) continue; // four in a row: seq 42..48 never arrive, 50 carries 50,48,46
+      dec.decode(packets[i]!, (inp) => seen.push(inp.seq));
+    }
+    const expected: number[] = [];
+    for (let seq = 2; seq <= 80; seq += 2) if (seq !== 42 && seq !== 44) expected.push(seq);
+    expect(seen).toEqual(expected);
+    expect(dec.stats.recovered).toBe(3 + 2);
+    expect(dec.stats.lost).toBe(2); // exactly the two inputs nobody carried any more — not one per skipped number
+  });
+
+  it('hostile packets: repeated sequence numbers are not delivered, random bytes never throw or go backwards', () => {
+    const dec = new InputDecoder();
+    const seen: number[] = [];
+    // count 3, newest 9, both redundancy deltas 0 → would be "9, 9, 9"
+    const forged = new Uint8Array(24);
+    forged[0] = BinTag.Input;
+    forged[1] = 3;
+    new DataView(forged.buffer).setUint32(2, 9, true);
+    expect(dec.decode(forged, (i) => seen.push(i.seq))).toBe(1);
+    expect(seen).toEqual([9]);
+    // deltas that lead below zero
+    const below = forged.slice();
+    new DataView(below.buffer).setUint32(2, 12, true);
+    below[12] = 200;
+    below[18] = 200;
+    dec.decode(below, (i) => seen.push(i.seq));
+    expect(seen).toEqual([9, 12]);
+
+    let state = 0x9e3779b9;
+    const rnd = (): number => {
+      state ^= state << 13;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      return (state >>> 0) / 4294967296;
+    };
+    const fuzz = new InputDecoder();
+    let last = 0;
+    let calls = 0;
+    for (let k = 0; k < 20000; k++) {
+      const len = Math.floor(rnd() * 40);
+      const b = new Uint8Array(len);
+      for (let i = 0; i < len; i++) b[i] = Math.floor(rnd() * 256);
+      if (len > 0 && rnd() < 0.8) b[0] = BinTag.Input;
+      if (len > 1 && rnd() < 0.8) b[1] = 1 + Math.floor(rnd() * 3);
+      // keep sequence numbers in a small range so that packets are not all "restarts"
+      if (len > 5) new DataView(b.buffer).setUint32(2, Math.floor(rnd() * 5000), true);
+      expect(() =>
+        fuzz.decode(b, (i) => {
+          calls++;
+          expect(Number.isInteger(i.seq)).toBe(true);
+          expect(i.seq).toBeGreaterThan(last);
+          expect(Math.abs(i.mx)).toBeLessThanOrEqual(1.01);
+          expect(Math.abs(i.my)).toBeLessThanOrEqual(1.01);
+          expect(i.buttons).toBeLessThanOrEqual(0x7fff);
+          last = i.seq;
+        }),
+      ).not.toThrow();
+      last = fuzz.lastSeq;
+    }
+    expect(calls).toBeGreaterThan(0);
+  });
 });

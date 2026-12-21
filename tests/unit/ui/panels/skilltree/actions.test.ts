@@ -132,7 +132,7 @@ describe('loadout and builds', () => {
   it('stores, applies (with the meta cost) and deletes builds', async () => {
     const ctx = await makeCtx({ scene: 'hub' });
     const ch = (): NonNullable<typeof ctx.profile.profile.characters.paladin> => ctx.profile.profile.characters.paladin!;
-    expect(ch().builds.map((b) => b.name)).toEqual(['Nur Klassenbaum', 'Hauptbuild']);
+    expect(ch().builds.map((b) => b.name)).toEqual(['Frühere Verteilung', 'Hauptbuild']);
     const cost = applyBuildCost(ctx.profile.profile, 'paladin', 0);
     const gold = ctx.profile.profile.gold;
     expect(useBuild(ctx, 'paladin', 0).ok).toBe(true);

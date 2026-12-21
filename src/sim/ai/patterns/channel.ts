@@ -5,9 +5,9 @@
 import { turnTowards } from '../../../shared/math';
 import { HF } from '../../combat/flags';
 import { registerAttackPattern } from '../../enemies/ai';
-import { enemyHitArc, enemyHitLine, enemyTelegraph } from '../../enemies/patterns';
+import { enemyHitArc, enemyTelegraph } from '../../enemies/patterns';
 import type { AttackCtx } from '../../enemies/types';
-import { DEG, P, dropZone, pp, rayLen, teleExtra, telesEnd } from './lib';
+import { DEG, P, dropZone, hitRect, pp, rayLen, teleExtra, telesEnd } from './lib';
 
 function beamCount(c: AttackCtx): number {
   return Math.max(1, Math.round(pp(c, 'count', 'beams', 1)));
@@ -71,7 +71,7 @@ registerAttackPattern('beam', {
         const off = (k * Math.PI * 2) / n;
         const hitDir = ai.n[3] + off;
         const len = beamLen(c, hitDir);
-        enemyHitLine(c, e.x, e.y, hitDir, len, half, 1, HF.Aoe | HF.Spell);
+        hitRect(c, e.x, e.y, hitDir, len, half, 1, HF.Aoe | HF.Spell);
         w.vfx(c.atk.vfx ?? `beam_${c.atk.dtype}`, e.x, e.y, hitDir, len, e.id);
         // mark the line of the next tick
         const nextDir = ai.n[2] + off;

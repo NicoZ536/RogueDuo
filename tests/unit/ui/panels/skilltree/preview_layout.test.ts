@@ -51,7 +51,8 @@ describe('ability preview', () => {
   });
 
   it('labels ability params in German', () => {
-    expect(paramLabel('coeff')).toEqual({ label: 'Schaden', unit: 'wd' });
+    expect(paramLabel('coeff')).toEqual({ label: 'Schaden (Waffe)', unit: 'wd' });
+    expect(paramLabel('meteorCoeff')).toEqual({ label: 'Meteor: Schaden (Waffe)', unit: 'wd' });
     expect(paramLabel('explodeRadius')).toEqual({ label: 'Explosion: Radius', unit: 'm' });
     expect(paramLabel('totallyUnknownKey')).toBeNull();
   });

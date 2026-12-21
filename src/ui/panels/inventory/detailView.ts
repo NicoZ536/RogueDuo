@@ -174,6 +174,7 @@ export class DetailView {
     this.equipBtn = null;
     const lockBtn = actionButton({
       label: item.locked ? 'Entsperren' : 'Sperren',
+      act: 'lock',
       sub: item.locked ? 'Schutz aufheben' : 'Schützt vor Zerlegen',
       icon: item.locked ? 'unlock' : 'lock',
       onClick: () => this.handlers.toggleLock(uid),
@@ -181,16 +182,16 @@ export class DetailView {
 
     if (vm.where === 'equipped' && vm.slot) {
       const slot = vm.slot;
-      el.appendChild(actionButton({ label: 'Ablegen', sub: 'Zurück ins Lager', icon: 'backpack', variant: 'primary', disabled: !!blocked, onClick: () => this.handlers.unequip(slot) }));
+      el.appendChild(actionButton({ label: 'Ablegen', act: 'unequip', sub: 'Zurück ins Lager', icon: 'backpack', variant: 'primary', disabled: !!blocked, onClick: () => this.handlers.unequip(slot) }));
       const partner = PARTNER_SLOT[slot];
-      if (partner) el.appendChild(actionButton({ label: 'Platz tauschen', sub: slot.endsWith('1') ? 'Auf Platz 2 legen' : 'Auf Platz 1 legen', icon: 'swap', disabled: !!blocked, onClick: () => this.handlers.swap(slot) }));
+      if (partner) el.appendChild(actionButton({ label: 'Platz tauschen', act: 'swap', sub: slot.endsWith('1') ? 'Auf Platz 2 legen' : 'Auf Platz 1 legen', icon: 'swap', disabled: !!blocked, onClick: () => this.handlers.swap(slot) }));
       el.appendChild(lockBtn);
       if (blocked) el.appendChild(h('div.rd-inv-d__note.is-bad', blocked));
       return;
     }
 
     if (vm.where === 'mailbox') {
-      el.appendChild(actionButton({ label: 'Postfach leeren', sub: 'Alles ins Lager holen', icon: 'backpack', variant: 'primary', onClick: () => this.handlers.claimMailbox() }));
+      el.appendChild(actionButton({ label: 'Postfach leeren', act: 'claim', sub: 'Alles ins Lager holen', icon: 'backpack', variant: 'primary', onClick: () => this.handlers.claimMailbox() }));
       el.appendChild(h('div.rd-inv-d__note', 'Der Gegenstand wartet im Postfach. Hole ihn ab, um ihn anzulegen, zu sperren oder zu zerlegen.'));
       return;
     }
@@ -198,6 +199,7 @@ export class DetailView {
     const cannot = vm.equipError ?? blocked;
     this.equipBtn = actionButton({
       label: 'Ausrüsten',
+      act: 'equip',
       sub: vm.comparisons.length > 1 ? (vm.comparisons.find((c) => c.slot === this.slot)?.slotName ?? '') : undefined,
       icon: 'check',
       variant: 'primary',
@@ -210,12 +212,13 @@ export class DetailView {
     el.appendChild(
       actionButton({
         label: 'Zerlegen',
+        act: 'salvage',
         sub: vm.salvageAvailable ? formatMaterials(vm.salvage) : 'Schmiede benötigt',
         icon: 'anvil',
         disabled: !!item.locked || !vm.salvageAvailable,
         onClick: () => this.handlers.salvage(uid),
       }),
     );
-    el.appendChild(actionButton({ label: 'Verkaufen', sub: `${fmtInt(vm.sellGold)} Gold`, icon: 'coins', disabled: !!item.locked, onClick: () => this.handlers.sell(uid) }));
+    el.appendChild(actionButton({ label: 'Verkaufen', act: 'sell', sub: `${fmtInt(vm.sellGold)} Gold`, icon: 'coins', disabled: !!item.locked, onClick: () => this.handlers.sell(uid) }));
   }
 }

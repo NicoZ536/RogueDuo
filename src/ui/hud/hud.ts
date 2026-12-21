@@ -107,12 +107,14 @@ export class Hud {
       h('div.rdh-tc', this.boss.el, this.info.el),
       h('div.rdh-tr', h('div.rdh-tr__row', this.conn.el, buttons), this.chips.el),
       h('div.rdh-bc', this.prompt.el, this.soul.el),
+      // door labels sit above the touch controls: they are only up between fights and must stay readable
+      this.doors.el,
       this.announcer.el,
       this.callouts.el,
       this.downed.el,
       this.reconnect.el,
     );
-    this.worldEl = h('div.rdh-world', this.vignette.el, this.doors.el, this.arrow.el, this.aim.el);
+    this.worldEl = h('div.rdh-world', this.vignette.el, this.arrow.el, this.aim.el);
     this.cCinematic = new ClassCell(this.el, 'is-cinematic');
     this.cBossMode = new ClassCell(this.el, 'is-boss');
     this.cPhaseFlashA = new ClassCell(this.boss.el, 'is-shift-a');

@@ -254,39 +254,43 @@ export abstract class SessionCore implements NetSession {
     this.linkGen = gen;
     this.linkOpen = false;
     this.linkReady = false;
+    // `link` is assigned after the factory returned; a link may already log while it is being constructed
+    let link: LinkLike | null = null;
+    const mine = (): boolean => link !== null && this.link === link;
     const handlers: LinkHandlers = {
       onIce: (cand) => {
-        if (this.link === link && this.signaling) this.signaling.send({ s: 'ice', peer: this.signalPeer(), cand });
+        if (mine() && this.signaling) this.signaling.send({ s: 'ice', peer: this.signalPeer(), cand });
       },
       onOpen: () => {
-        if (this.link !== link || this.phase === 'closed') return;
+        if (!mine() || this.phase === 'closed') return;
         this.linkOpen = true;
         this.clearIceTimer();
         this.monitor.heard(monoNow());
         this.onLinkOpen();
       },
       onLost: (reason) => {
-        if (this.link === link) this.linkLost(reason);
+        if (mine()) this.linkLost(reason);
       },
       onState: (state) => {
-        if (this.link === link) this.onLinkState(state);
+        if (mine()) this.onLinkState(state);
       },
       onReliable: (text) => {
-        if (this.link === link) this.handleReliable(text);
+        if (mine()) this.handleReliable(text);
       },
       onBinary: (data) => {
-        if (this.link === link) this.handleBinary(data);
+        if (mine()) this.handleBinary(data);
       },
       onLog: (line) => {
-        if (this.link === link && this.phase !== 'closed') {
+        if ((link === null || this.link === link) && this.phase !== 'closed') {
           this.log(line);
           this.emitState();
         }
       },
     };
-    const link = this.deps.createLink(this.cfg.iceServers, handlers);
-    this.link = link;
-    return link;
+    const created = this.deps.createLink(this.cfg.iceServers, handlers);
+    link = created;
+    this.link = created;
+    return created;
   }
 
   protected dropLink(): void {

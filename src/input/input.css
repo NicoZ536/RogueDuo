@@ -462,9 +462,10 @@
   z-index: 1;
 }
 .rdi-edit__cap {
-  font-family: var(--rd-font-display, serif);
+  font-family: var(--rd-font-body, sans-serif);
+  font-weight: 700;
   font-size: 12px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   line-height: 1;
   color: var(--rd-bone, #e8dfc8);
   pointer-events: none;
@@ -475,6 +476,7 @@
   color: var(--rd-bone-dim, #a79f8c);
 }
 .rdi-edit__ctl[data-control='attack'] .rdi-edit__cap {
+  font-family: var(--rd-font-display, serif);
   font-size: 14px;
   color: var(--rdi-gold);
 }

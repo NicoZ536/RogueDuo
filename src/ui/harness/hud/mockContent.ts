@@ -27,12 +27,14 @@ export function ensureHudContent(): HudContent {
   if (!exit) {
     exit = DB.interactables.add({ id: 'hud_exit', kind: 'exit', name: 'Durchgang', prompt: 'Weitergehen', visual: 'door', radius: 0.8, range: 2 } satisfies InteractableDef);
   }
-  let dialog = DB.dialogs.all().find((d) => d.choices && d.choices.length >= 2 && d.choices.length <= 3 && d.lines.length >= 2);
+  const speakerKnown = (id: string): boolean => id === 'p1' || id === 'p2' || DB.npcs.has(id);
+  const usable = (d: DialogDef): boolean => !!d.choices && d.choices.length >= 2 && d.choices.length <= 3 && d.lines.length >= 2 && d.choices.every((c) => !c.requiresFlag) && speakerKnown(d.lines[d.lines.length - 1]!.speaker) && speakerKnown(d.lines[0]!.speaker);
+  let dialog = DB.dialogs.all().find((d) => usable(d) && d.choices!.some((c) => c.consequence)) ?? DB.dialogs.all().find(usable) ?? DB.dialogs.find('hud_dialog');
   if (!dialog) {
     dialog = DB.dialogs.add({
       id: 'hud_dialog',
       lines: [
-        { speaker: 'narrator', text: 'Am Rand des Lagers wartet eine Gestalt mit einer Laterne, deren Licht nicht flackert.' },
+        { speaker: 'p2', text: 'Am Rand des Lagers wartet jemand mit einer Laterne, deren Licht nicht flackert.' },
         { speaker: 'p1', text: 'Du kennst den Weg durch den Wald. Was verlangst du dafür?' },
         { speaker: 'p2', text: 'Nichts, was ihr nicht längst verloren habt. Nur eine Entscheidung.', emotion: 'whisper' },
       ],
@@ -42,7 +44,7 @@ export function ensureHudContent(): HudContent {
       ],
     } satisfies DialogDef);
   }
-  let cutscene = DB.cutscenes.find('cs_fw_exp1_intro') ?? DB.cutscenes.all()[0];
+  let cutscene = DB.cutscenes.find('cs_fw_exp1_intro') ?? DB.cutscenes.find('hud_cutscene') ?? DB.cutscenes.all()[0];
   if (!cutscene) {
     cutscene = DB.cutscenes.add({
       id: 'hud_cutscene',

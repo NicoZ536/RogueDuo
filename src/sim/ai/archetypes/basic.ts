@@ -16,6 +16,8 @@
  *   turret    turnRate (90 °/s)
  *   bomber    rush (1.25)  speed factor within `rushRange` (7) of the target
  */
+// the core registers minimal 'chaser' / 'kiter' archetypes; load them first so that the library versions replace them
+import '../../enemies/archetypes';
 import type { EnemyCategory } from '../../../data/types';
 import { TEAM_ENEMY, type Actor } from '../../core/entities';
 import { registerAiArchetype } from '../../enemies/ai';

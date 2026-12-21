@@ -22,7 +22,8 @@ const PILLAR_MIN_RADIUS = 0.45;
 // ── charge ───────────────────────────────────────────────────────────────────────────────────────────────────
 
 function chargeShape(c: AttackCtx): { k: 'rect'; len: number; width: number } {
-  return { k: 'rect', len: pp(c, 'length', 'distance', c.atk.range[1] + 2) + c.e.radius, width: P(c, 'width', 1.6) };
+  // the lane covers the charger's body at the end of the run
+  return { k: 'rect', len: pp(c, 'length', 'distance', c.atk.range[1] + 2) + c.e.radius + P(c, 'width', 1.6) / 2, width: P(c, 'width', 1.6) };
 }
 
 /**
@@ -58,6 +59,8 @@ function crash(c: AttackCtx, stun: number): void {
   const e = c.e;
   const w = c.w;
   const b = brainOf(c.ai);
+  // a dazed charger does not continue its combo
+  c.ai.noChain = true;
   if (b) {
     b.staggerUntil = w.time + stun;
     b.exposedUntil = w.time + stun;
@@ -122,7 +125,10 @@ registerAttackPattern('charge', {
     const kb = P(c, 'knockback', 0);
     for (let i = 0; i < n; i++) {
       const t = scratch[i];
-      if (t === e || !hitOnce(c, t.id)) continue;
+      if (t === e) continue;
+      // only what lies ahead or beside the charger — never somebody it already left behind
+      if ((t.x - e.x) * cx + (t.y - e.y) * cy < -t.radius) continue;
+      if (!hitOnce(c, t.id)) continue;
       // dodged (dash i-frames, barrier): the charger keeps running and may still crash into the wall
       if (enemyStrike(c, t, 1, HF.Melee) <= 0) continue;
       ai.n[1]++;

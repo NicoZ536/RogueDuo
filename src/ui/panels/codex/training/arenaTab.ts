@@ -145,7 +145,7 @@ export class ArenaTab extends TabView {
           this.action('Feld räumen', 'trash', 'clear', () => {
             if (this.send('clear')) this.ctx.toast('Alle Gegner und Puppen entfernt.', 'info');
           }),
-          this.action('Zurücksetzen', 'swap', 'reset', () => {
+          this.action('Neustart', 'swap', 'reset', () => {
             if (this.send('reset')) this.ctx.toast('Halle zurückgesetzt: Puppen, Messung und Abklingzeiten sind wie zu Beginn.', 'info');
           }),
         ),

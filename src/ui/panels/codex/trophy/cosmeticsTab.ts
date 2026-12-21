@@ -40,9 +40,11 @@ export class CosmeticsTab extends TabView {
       return;
     }
     if (!this.el.contains(this.split.el)) this.el.replaceChildren(this.split.el);
+    let reveal = false;
     if (!this.find(this.selected)) {
       // start with something the players own, otherwise the first exhibit
       this.selected = (this.all().find((c) => c.equipped) ?? this.all().find((c) => c.owned) ?? this.all()[0]!).def.id;
+      reveal = true;
     }
     const top = this.split.list.scrollTop;
     const rows = h('div.rd-cx-rows');
@@ -52,6 +54,7 @@ export class CosmeticsTab extends TabView {
     }
     this.split.list.replaceChildren(rows);
     this.split.list.scrollTop = top;
+    if (reveal) this.split.list.querySelector<HTMLElement>('.rd-cx-row.is-active')?.scrollIntoView?.({ block: 'center' });
     this.renderDetail(false);
   }
 

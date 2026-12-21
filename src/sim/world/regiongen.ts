@@ -181,7 +181,7 @@ function genericTheme(req: RoomRequest): ThemeSpec {
         paintPatches(l, rng, rng.int(1, 3), Tile.Floor, Tile.FloorAlt, [2, 4], []);
         for (const hz of kit.hazards) {
           if (!rng.chance(0.6)) continue;
-          placeHazards(l, rng, { def: hz, count: rng.int(1, 2), radius: [1.4, 2.4], margin: 2.5 }, b.keepOut, b.mask);
+          placeHazards(l, rng, { def: hz, count: rng.int(1, 2), radius: [1.4, 2.4], margin: 2.5 }, b.fair, b.mask);
         }
       }
       placeLights(l, rng, Math.max(2, Math.round(b.area / 140)), kit.light, 0.9, 7, b.keepOut, { mask: b.mask });

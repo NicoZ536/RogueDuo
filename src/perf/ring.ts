@@ -116,7 +116,8 @@ export class FrameRing {
   }
 }
 
-const COMMON_REFRESH_RATES = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240];
+/** Deliberately sparse: the denser the list, the more often a load-bound frame rate would be mistaken for a display rate. */
+const COMMON_REFRESH_RATES = [30, 60, 90, 120, 144, 165, 240];
 
 /**
  * Snap a measured frame interval to a common display refresh rate. Returns 0 when the interval is not within

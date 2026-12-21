@@ -14,6 +14,10 @@ export default mergeConfig(
   base,
   defineConfig({
     cacheDir: 'node_modules/.vite-panels-codex',
-    server: { hmr: { overlay: false }, watch: { ignored: (path: string) => path.includes('node_modules') || (/[\\/]src[\\/]/.test(path) && !watched.test(path)) } },
+    server: {
+      hmr: { overlay: false },
+      // directories stay watched (so the watcher can descend into the codex folders); files outside them do not
+      watch: { ignored: (path: string) => path.includes('node_modules') || (/[\\/]src[\\/].*\.[a-z]+$/i.test(path) && !watched.test(path)) },
+    },
   }),
 );

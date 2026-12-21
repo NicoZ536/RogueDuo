@@ -69,10 +69,10 @@ export function itemCell(vm: CellVm, o: CellOptions): HTMLButtonElement {
 }
 
 /** Two-line action button (label + small detail such as the salvage yield). */
-export function actionButton(o: { label: string; sub?: string; icon?: string; variant?: 'primary' | 'danger' | 'ghost'; disabled?: boolean; onClick: () => void }): HTMLButtonElement {
+export function actionButton(o: { label: string; /** Stable id for tests (data-act). */ act?: string; sub?: string; icon?: string; variant?: 'primary' | 'danger' | 'ghost'; disabled?: boolean; onClick: () => void }): HTMLButtonElement {
   const el = h(
     'button.rd-btn.rd-btn--block.rd-inv-act',
-    { type: 'button', class: o.variant ? `rd-btn--${o.variant}` : undefined, data: { sfx: o.variant === 'primary' ? 'ui_confirm' : undefined }, onclick: o.onClick },
+    { type: 'button', class: o.variant ? `rd-btn--${o.variant}` : undefined, data: { act: o.act, sfx: o.variant === 'primary' ? 'ui_confirm' : undefined }, onclick: o.onClick },
     o.icon ? icon(o.icon, 20) : null,
     h('span.rd-inv-act__text', h('span', o.label), o.sub ? h('span.rd-inv-act__sub', o.sub) : null),
   );

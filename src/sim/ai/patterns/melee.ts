@@ -10,11 +10,11 @@ import { killActor } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { moveActor } from '../../core/collision';
 import { registerAttackPattern } from '../../enemies/ai';
-import { enemyHitArc, enemyHitCircle, enemyHitLine, enemyHitTeam, enemyStrike, enemyTelegraph } from '../../enemies/patterns';
+import { enemyHitArc, enemyHitCircle, enemyHitTeam, enemyStrike, enemyTelegraph } from '../../enemies/patterns';
 import type { AttackCtx } from '../../enemies/types';
 import type { Actor } from '../../core/entities';
 import { knockback } from '../../core/collision';
-import { DEG, P, dropZone, hitOnce, hitsClear, pp, scheduleLines, teleExtra, telesEnd } from './lib';
+import { DEG, P, dropZone, hitOnce, hitRect, hitsClear, pp, scheduleLines, teleExtra, telesEnd } from './lib';
 
 const scratch: Actor[] = [];
 
@@ -92,11 +92,8 @@ registerAttackPattern('thrust', {
     const e = c.e;
     const dir = c.ai.aimDir;
     const len = P(c, 'length', c.atk.range[1] + 1.2) + e.radius;
-    const kb = P(c, 'knockback', 0);
-    const n = c.w.queryTargets(e.x + (Math.cos(dir) * len) / 2, e.y + (Math.sin(dir) * len) / 2, len / 2 + 1, enemyHitTeam(e), scratch);
     // strike first (the telegraph starts at the pre-lunge position), then follow through
-    const hits = enemyHitLine(c, e.x, e.y, dir, len, P(c, 'width', 1.2) / 2, 1, HF.Melee);
-    if (kb > 0 && hits > 0) for (let i = 0; i < n; i++) if (scratch[i].lastDamagedT === c.w.time) knockback(scratch[i], e.x, e.y, kb);
+    hitRect(c, e.x, e.y, dir, len, P(c, 'width', 1.2) / 2, 1, HF.Melee, P(c, 'knockback', 0));
     c.w.vfx(c.atk.vfx ?? `thrust_${c.atk.dtype}`, e.x, e.y, dir, len, e.id);
     const lunge = P(c, 'lunge', 0);
     if (lunge > 0) {

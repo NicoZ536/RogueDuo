@@ -141,7 +141,15 @@ export function speakerInfo(speaker: string, players: readonly ({ name: string; 
   if (npc) return { name: npc.name, color: npc.color || FALLBACK_COLOR, icon: 'user', narrator: false };
   const enemy = DB.enemies.find(speaker);
   if (enemy) return { name: enemy.name, color: '#b3373f', icon: 'skull', narrator: false };
-  return { name: speaker, color: FALLBACK_COLOR, icon: 'user', narrator: false };
+  return { name: prettyId(speaker), color: FALLBACK_COLOR, icon: 'user', narrator: false };
+}
+
+/** Readable stand-in for a speaker whose definition is not loaded: 'boss_letzter_koenig' → 'Letzter Koenig'. */
+function prettyId(id: string): string {
+  const words = id.replace(/^(npc|boss|enemy|core)_/, '').split('_');
+  let out = '';
+  for (const w of words) if (w) out += (out ? ' ' : '') + w.charAt(0).toUpperCase() + w.slice(1);
+  return out || id;
 }
 
 // ── items ────────────────────────────────────────────────────────────────────
@@ -198,6 +206,25 @@ const STAT_NAMES: Record<string, string> = {
   dmgVsElite: 'Schaden gegen Elite',
   dmgVsBoss: 'Schaden gegen Bosse',
   minionDamage: 'Dienerschaden',
+  minionHp: 'Dienerleben',
+  minionCount: 'Diener',
+  dmgVsStatus: 'Schaden gegen Geschwächte',
+  resourceOnHit: 'Ressource pro Treffer',
+  dashCharges: 'Ausweichladungen',
+  dashCdr: 'Ausweich-Abklingzeit',
+  healTaken: 'erhaltene Heilung',
+  statusDuration: 'Statusdauer',
+  projSpeed: 'Geschosstempo',
+  projCount: 'Geschosse',
+  range: 'Reichweite',
+  duration: 'Wirkungsdauer',
+  damageTaken: 'erlittener Schaden',
+  ccResist: 'Kontrollresistenz',
+  xpGain: 'Erfahrung',
+  potionCharges: 'Trankladungen',
+  potionPower: 'Trankstärke',
+  reviveSpeed: 'Wiederbelebungstempo',
+  pickupRadius: 'Aufsammelradius',
 };
 const ELEMENT_NAMES: Record<string, string> = { physical: 'physischer', fire: 'Feuer', frost: 'Frost', lightning: 'Blitz', poison: 'Gift', shadow: 'Schatten', holy: 'Licht', soul: 'Seelen', arcane: 'Arkan', nature: 'Natur' };
 

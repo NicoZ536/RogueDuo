@@ -1,124 +1,17 @@
 /**
- * Adversarial session tests. Host and client sessions are built directly and wired through
- *   • Wire      — programmable in-memory signaling (drop / hold / reorder / inject), and
- *   • FakeLink  — the in-memory stand-in for RTCPeerConnection (see helpers/fakeLink.ts),
- * so every ordering and failure can be forced deterministically. What real WebRTC does is covered by
- * tests/e2e/net (Chromium).
+ * Adversarial session tests: signaling order, timeouts, hostile frames, reconnects, frozen pages, page lifecycle.
+ * Scaffolding: helpers/sessionWorld.ts (programmable signaling wire + in-memory link). What real WebRTC does is
+ * covered by tests/e2e/net (Chromium). More of the same kind: session.hardening.test.ts.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LobbyState, NetConfig, NetMessage, SignalMsg } from '../../src/net/api';
-import { DEFAULT_NET_CONFIG, DEFAULT_TUNING, mergeNetConfig, type NetTuning } from '../../src/net/config';
-import type { LinkFactory, LinkLike } from '../../src/net/peerLink';
-import type { SessionDeps } from '../../src/net/session';
-import { ClientSession } from '../../src/net/sessionClient';
-import { HostSession } from '../../src/net/sessionHost';
+import type { LobbyState, SignalMsg } from '../../src/net/api';
+import type { LinkLike } from '../../src/net/peerLink';
 import { makeResume, peerBase } from '../../src/net/signaling/types';
-import { generateTicket } from '../../src/net/ticket';
-import { FakeNet } from './helpers/fakeLink';
-import { Wire } from './helpers/wireSignaling';
-
-const baseCfg: NetConfig = { ...mergeNetConfig(DEFAULT_NET_CONFIG, null), heartbeatMs: 40, timeoutMs: 300, reconnectWindowMs: 1500, lobbyTtl: 60 };
-const baseTuning: NetTuning = {
-  ...DEFAULT_TUNING,
-  joinRetryMs: 150,
-  offerTimeoutMs: 600,
-  confirmTimeoutMs: 600,
-  iceTimeoutMs: 500,
-  helloTimeoutMs: 300,
-  statsMs: 100,
-  clockSkewMs: 0,
-  probeMs: 150,
-  manualAnswerWaitMs: 2000,
-};
-
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-// real clock: tests below skew Date.now / performance.now
-const realNow = Date.now.bind(Date);
-function waitFor(cond: () => boolean, timeoutMs = 3000, what = 'condition'): Promise<void> {
-  const start = realNow();
-  return new Promise((resolve, reject) => {
-    const tick = (): void => {
-      if (cond()) resolve();
-      else if (realNow() - start > timeoutMs) reject(new Error(`timeout waiting for ${what}`));
-      else setTimeout(tick, 5);
-    };
-    tick();
-  });
-}
-
-interface Probe<S> {
-  session: S;
-  messages: NetMessage[];
-  connected: boolean[];
-  disconnected: { final: boolean; reason: string }[];
-  links: LinkLike[];
-  ice: (RTCIceCandidateInit | null)[];
-  /** Raw reliable frames this side sent (all links). */
-  frames: string[];
-}
-
-const chat = (text: string): NetMessage => ({ m: 'chat', text });
-const texts = (p: Probe<unknown>): string[] => p.messages.filter((m) => m.m === 'chat').map((m) => (m as { text: string }).text);
-const internals = (s: unknown): { resumeToken: string; linkGen: number; peerId: string; phase: string } => s as never;
+import { baseCfg, baseTuning, chat, internals, realNow, sessionWorlds, sleep, texts, waitFor } from './helpers/sessionWorld';
 
 describe('NetSession under adversarial conditions', () => {
-  const open: { close(): void }[] = [];
-
-  function world(over: { cfg?: Partial<NetConfig>; tuning?: Partial<NetTuning>; hostBuild?: string; wrapClientLink?: (make: LinkFactory) => LinkFactory } = {}) {
-    const net = new FakeNet();
-    const wire = new Wire();
-    const cfg = { ...baseCfg, ...over.cfg };
-    const tuning = { ...baseTuning, ...over.tuning };
-    const recorder = (p: { links: LinkLike[]; ice: (RTCIceCandidateInit | null)[]; frames: string[] }, make: LinkFactory): LinkFactory => (ice, h) => {
-      const link = make(ice, h);
-      p.links.push(link);
-      const addIce = link.addIce.bind(link);
-      link.addIce = (c) => {
-        p.ice.push(c);
-        addIce(c);
-      };
-      const sendReliable = link.sendReliable.bind(link);
-      link.sendReliable = (text) => {
-        p.frames.push(text);
-        return sendReliable(text);
-      };
-      return link;
-    };
-    const mk = <S extends HostSession | ClientSession>(session: (deps: SessionDeps) => S, build: string, wrap?: (make: LinkFactory) => LinkFactory): Probe<S> => {
-      const p = { messages: [], connected: [], disconnected: [], links: [], ice: [], frames: [] } as unknown as Probe<S>;
-      const base = wrap ? wrap(net.createLink) : net.createLink;
-      p.session = session({ build, content: 'c1', tuning, createLink: recorder(p, base) });
-      p.session.on('message', (m) => p.messages.push(m));
-      p.session.on('connected', (c) => p.connected.push(c.resumed));
-      p.session.on('disconnected', (d) => p.disconnected.push(d));
-      open.push(p.session);
-      return p;
-    };
-    const ticket = generateTicket(cfg.lobbyTtl);
-    const host = mk((deps) => new HostSession(cfg, deps, 'local', 'Brannok'), over.hostBuild ?? 'b1');
-    host.session.openLobby(wire.host, ticket, 'https://game.test/');
-    const join = (name = 'Mira', withSecret = true): Probe<ClientSession> => {
-      wire.verified = withSecret;
-      const client = mk((deps) => new ClientSession(cfg, deps, 'local', name), 'b1', over.wrapClientLink);
-      client.session.beginJoin(wire.client, withSecret ? ticket : { code: ticket.code });
-      return client;
-    };
-    return { net, wire, cfg, tuning, host, join, ticket };
-  }
-
-  async function connected(over: Parameters<typeof world>[0] = {}) {
-    const w = world(over);
-    const client = w.join();
-    await waitFor(() => w.host.session.state.link === 'connected' && client.session.state.link === 'connected', 3000, 'both connected');
-    return { ...w, client };
-  }
-
-  afterEach(async () => {
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-    for (const s of open.splice(0)) s.close();
-    await sleep(15);
-  });
+  const { world, connected, cleanup, skewClocks } = sessionWorlds();
+  afterEach(cleanup);
 
   // ───────────────────────────── signaling order ─────────────────────────────
 
@@ -440,16 +333,6 @@ describe('NetSession under adversarial conditions', () => {
 
   // ───────────────────────────── frozen page (iOS background) ─────────────────────────────
 
-  function skewClocks(): (ms: number) => void {
-    let skew = 0;
-    const perf = performance.now.bind(performance);
-    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew);
-    vi.spyOn(performance, 'now').mockImplementation(() => perf() + skew);
-    return (ms) => {
-      skew += ms;
-    };
-  }
-
   it('a frozen page (timers stopped for 30 s) does not kill a healthy session on resume', async () => {
     const jump = skewClocks();
     const { host, client, wire } = await connected();
@@ -491,123 +374,6 @@ describe('NetSession under adversarial conditions', () => {
     net.blocked = false;
     await waitFor(() => host.session.state.link === 'connected' && client.session.state.link === 'connected', 3000, 'resumed');
     expect(client.connected).toEqual([false, true]);
-  });
-
-  it('a code-only join request whose sender vanished does not stay on the host screen forever; a frozen host does not drop it early', async () => {
-    const jump = skewClocks();
-    const w = world({ tuning: { confirmTimeoutMs: 60000 } });
-    const c = w.join('Tipper', false);
-    await waitFor(() => w.host.session.state.pendingJoin?.name === 'Tipper', 1000, 'host is asked');
-    // while the device keeps asking, the question stays (longer than the expiry time)
-    await sleep(1300);
-    expect(w.host.session.state.pendingJoin).toEqual({ name: 'Tipper' });
-    // the asking device disappears without a goodbye (app killed, signaling gone)
-    w.wire.rule = (from) => (from === 'client' ? 'drop' : 'pass');
-    // … and the host page is frozen for a while: the deadline must not have "elapsed" during the freeze
-    jump(30000);
-    await sleep(3 * baseCfg.heartbeatMs);
-    expect(w.host.session.state.pendingJoin).toEqual({ name: 'Tipper' });
-    await waitFor(() => w.host.session.state.pendingJoin === null, 2500, 'pending join expired');
-    expect(w.host.session.state.log.join('\n')).toContain('verfallen');
-    expect(w.host.session.state.link).toBe('signaling');
-    // a late tap on "confirm" is harmless
-    w.host.session.confirmJoin(true);
-    await sleep(30);
-    expect(w.host.session.state.link).toBe('signaling');
-    expect(w.wire.sent('host', 'offer')).toHaveLength(0);
-    c.session.close();
-  });
-
-  // ───────────────────────────── reliable channel refuses frames (send buffer full) ─────────────────────────────
-
-  /** Client links whose reliable channel can be made to refuse sequenced frames (like a full send buffer). */
-  function refusing(): { wrap: (make: LinkFactory) => LinkFactory; refuse: (link: number, on: boolean) => void; refused: number[] } {
-    const on = new Set<number>();
-    const refused: number[] = [];
-    let created = 0;
-    return {
-      refused,
-      refuse: (link, v) => void (v ? on.add(link) : on.delete(link)),
-      wrap: (make) => (ice, h) => {
-        const link = make(ice, h);
-        const index = ++created;
-        const send = link.sendReliable.bind(link);
-        link.sendReliable = (text) => {
-          if (on.has(index) && text.charCodeAt(0) !== 67 /* C: heartbeats still pass */) {
-            refused.push(index);
-            return false;
-          }
-          return send(text);
-        };
-        return link;
-      },
-    };
-  }
-
-  it('frames the channel refused for a moment are sent again in order: nothing lost, nothing twice, no reconnect', async () => {
-    const r = refusing();
-    const { host, client } = await connected({ wrapClientLink: r.wrap });
-    client.session.send(chat('vorher'));
-    await waitFor(() => texts(host).includes('vorher'));
-    r.refuse(1, true);
-    for (let i = 0; i < 4; i++) client.session.send(chat('stau-' + i));
-    await sleep(3 * baseCfg.heartbeatMs);
-    expect(r.refused.length).toBeGreaterThan(0);
-    expect(texts(host)).toEqual(['vorher']); // the gap holds everything back
-    r.refuse(1, false);
-    client.session.send(chat('danach'));
-    await waitFor(() => texts(host).length === 6, 1500, 'retransmitted');
-    expect(texts(host)).toEqual(['vorher', 'stau-0', 'stau-1', 'stau-2', 'stau-3', 'danach']);
-    await sleep(150);
-    expect(texts(host)).toHaveLength(6); // retransmissions were not delivered twice
-    expect(client.disconnected).toEqual([]);
-    expect(host.disconnected).toEqual([]);
-    expect(internals(client.session).linkGen).toBe(1);
-    // the other direction was never affected
-    host.session.send(chat('vom-host'));
-    await waitFor(() => texts(client).includes('vom-host'));
-  });
-
-  it('a reliable channel that keeps refusing is given up: fresh connection, same session, every message exactly once', async () => {
-    const r = refusing();
-    const { host, client } = await connected({ wrapClientLink: r.wrap });
-    r.refuse(1, true); // the first connection object never accepts a sequenced frame again
-    for (let i = 0; i < 5; i++) client.session.send(chat('c-' + i));
-    await waitFor(() => client.disconnected.length === 1, 2500, 'client gives the link up');
-    expect(client.disconnected[0]).toEqual({ final: false, reason: 'zuverlässiger Kanal blockiert' });
-    host.session.send(chat('h-während'));
-    await waitFor(() => host.session.state.link === 'connected' && client.session.state.link === 'connected' && client.connected.includes(true), 4000, 'resumed on a new link');
-    await waitFor(() => texts(host).length === 5 && texts(client).includes('h-während'), 1500, 'queues flushed');
-    expect(texts(host)).toEqual(['c-0', 'c-1', 'c-2', 'c-3', 'c-4']);
-    expect(texts(client)).toEqual(['h-während']);
-    expect(internals(client.session).linkGen).toBeGreaterThan(1);
-    expect(host.session.state.players[1]).toMatchObject({ name: 'Mira', connected: true });
-    expect(host.disconnected.every((d) => !d.final)).toBe(true);
-  });
-
-  it('a listener that throws (UI bug) cannot stall the state machine: loss, reconnect and delivery still work', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { host, client, net } = await connected();
-    for (const p of [host, client]) {
-      p.session.on('state', () => {
-        throw new Error('kaputter Zustands-Listener');
-      });
-      p.session.on('disconnected', () => {
-        throw new Error('kaputter Listener');
-      });
-      p.session.on('message', () => {
-        throw new Error('kaputter Nachrichten-Listener');
-      });
-    }
-    net.blocked = true;
-    await waitFor(() => host.session.state.link === 'reconnecting' && client.session.state.link === 'reconnecting', 2000, 'loss handled despite throwing listeners');
-    client.session.send(chat('trotzdem'));
-    net.blocked = false;
-    await waitFor(() => host.session.state.link === 'connected' && client.session.state.link === 'connected', 3000, 'reconnected');
-    await waitFor(() => texts(host).includes('trotzdem'), 1500);
-    host.session.send(chat('und zurück'));
-    await waitFor(() => texts(client).includes('und zurück'), 1500);
-    expect(errors).toHaveBeenCalled();
   });
 
   // ───────────────────────────── page lifecycle ─────────────────────────────

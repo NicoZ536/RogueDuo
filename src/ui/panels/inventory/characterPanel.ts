@@ -236,7 +236,7 @@ export class CharacterPanel extends Panel {
             'button.rd-char-stat',
             { type: 'button', data: { stat: row.id }, onclick: () => this.statSheet(row, STAT_GROUP_NAMES[g.id]) },
             h('span.rd-char-stat__label', row.label),
-            h('span.rd-char-stat__value', { class: [row.tone && `is-${row.tone}`, row.raw === 0 && 'is-zero'] }, row.value),
+            h('span.rd-char-stat__value', { class: [row.tone && `is-${row.tone}`, row.raw === 0 && row.id !== 'critDamage' && 'is-zero'] }, row.value),
             icon('info', 14),
           ),
         );

@@ -11,6 +11,7 @@ import { pickEnemy } from '../abilities/targeting';
 import { addBuff } from '../combat/buffs';
 import { addShield, healActor } from '../combat/damage';
 import { applyHitStatuses } from '../combat/hits';
+import { registerAbilityFlags } from '../combat/flags';
 import { applyStatus } from '../combat/status';
 import type { Actor } from '../core/entities';
 import { World } from '../core/world';
@@ -203,3 +204,10 @@ registerAbilityScript('vn_seelenernte', {
     if (n > 0) healActor(c.w, a, a, a.maxHp * c.p('healPerHit', 0.04) * n * c.scale);
   },
 });
+
+// behaviour flags read by the scripts above (talent-effect test: a flag without a reader fails)
+registerAbilityFlags('vn_zerschmetterer', {
+  leap: 'jump to the aim point before the slam',
+  aftershock: 'second, delayed blast (aftershockDelay / aftershockCoeff)',
+});
+registerAbilityFlags('vn_kriegsschrei', { fear: 'the shout also fears enemies (fearDur)' });
