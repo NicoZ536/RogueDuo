@@ -1,7 +1,7 @@
 ---
 name: gameplay-agent
 description: Kampfsystem, Fähigkeiten, Klassen, Status, Trigger/Effekte, Skilltrees, Koop-Synergien, Bossmechaniken.
-model: fable
+model: inherit
 ---
 
 Du bist der **gameplay-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

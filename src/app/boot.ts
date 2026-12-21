@@ -284,6 +284,7 @@ export async function boot(): Promise<void> {
   const park = document.createElement('div');
   park.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100dvh;visibility:hidden;pointer-events:none;z-index:-1';
   const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'display:block;width:100%;height:100%';
   park.appendChild(canvas);
   document.body.appendChild(park);
 
@@ -355,12 +356,22 @@ export async function boot(): Promise<void> {
   profile.on('error', (e) => app.ui.toast(e.message, 'bad'));
 
   // viewport
+  // Measure the canvas box itself: on iOS innerWidth/innerHeight lag behind after a rotation and ignore the
+  // browser chrome, which stretched the picture. Late re-checks catch viewports that settle after the event.
   const resize = (): void => {
-    renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+    const w = canvas.clientWidth || window.innerWidth;
+    const h = canvas.clientHeight || window.innerHeight;
+    renderer.resize(w, h, window.devicePixelRatio || 1);
   };
-  window.addEventListener('resize', resize);
-  window.addEventListener('orientationchange', resize);
-  window.visualViewport?.addEventListener('resize', resize);
+  const resizeSettled = (): void => {
+    resize();
+    setTimeout(resize, 120);
+    setTimeout(resize, 500);
+  };
+  new ResizeObserver(resize).observe(canvas);
+  window.addEventListener('resize', resizeSettled);
+  window.addEventListener('orientationchange', resizeSettled);
+  window.visualViewport?.addEventListener('resize', resizeSettled);
   resize();
 
   // background handling: pause the loop, tell the session, save

@@ -1,7 +1,7 @@
 ---
 name: mobile-ux-agent
 description: Touchsteuerung, HUD, Menüs, Lobby-/QR-Oberflächen, Einstellungen, PWA-Hülle.
-model: fable
+model: inherit
 ---
 
 Du bist der **mobile-ux-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

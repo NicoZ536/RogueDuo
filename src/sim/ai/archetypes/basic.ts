@@ -164,7 +164,16 @@ registerAiArchetype('guardian', {
     if (pickAttack(c)) return hold(c, b);
     const t = c.target as Actor;
     const stop = meleeStop(c);
-    const ward = c.dist > stop + 1.5 ? findWard(c, c.p('protectRadius', 8)) : null;
+    let ward: Actor | null = null;
+    if (c.dist > stop + 1.5) {
+      // look for somebody to protect twice a second, not on every plan (b.n[4] = ward id, b.n[5] = next search)
+      if (c.w.time >= b.n[5]) {
+        b.n[5] = c.w.time + 0.5;
+        const found = findWard(c, c.p('protectRadius', 8));
+        b.n[4] = found ? found.id : 0;
+      }
+      ward = b.n[4] > 0 ? c.w.getAlive(b.n[4]) : null;
+    }
     if (ward) {
       // stand between the ward and the threat
       const dx = t.x - ward.x;

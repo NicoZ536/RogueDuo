@@ -21,7 +21,7 @@ import { AI_IDLE, registerAiArchetype } from '../../enemies/ai';
 import type { AiCtx } from '../../enemies/types';
 import { Brain, PICK_ASSASSIN, aiBegin, commit, initBrain, replan, setMode, threatPick } from '../brain';
 import { findAttackWhere, isChargeAttack, isEmergeAttack, isNotEmergeAttack, isNotSupportAttack, isSupportAttack, pickAttack, startAttack } from '../select';
-import { allyCentroid, steerApproach, steerAway, steerBand, steerHide, steerOrbit, steerTo } from '../steer';
+import { packCentroid, steerApproach, steerAway, steerBand, steerHide, steerOrbit, steerTo } from '../steer';
 import { BASE, hold, meleeMove } from './basic';
 
 const DEG = Math.PI / 180;
@@ -199,7 +199,7 @@ registerAiArchetype('support', {
   think(c) {
     const b = aiBegin(c);
     if (!b || !replan(c, b)) return;
-    const alone = allyCentroid(c, 16) === 0;
+    const alone = packCentroid(c, 15) === 0;
     if (alone && c.p('lastStand', 1) > 0) {
       if (pickAttack(c, isNotSupportAttack)) return hold(c, b);
       meleeMove(c);

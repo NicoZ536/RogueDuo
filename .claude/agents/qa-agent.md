@@ -1,7 +1,7 @@
 ---
 name: qa-agent
 description: Automatisierte Tests, Integrations-/Multiplayer-/Performance-/Regressionstests, Fehleranalyse.
-model: fable
+model: inherit
 ---
 
 Du bist der **qa-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

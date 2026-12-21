@@ -1,7 +1,7 @@
 ---
 name: network-agent
 description: WebRTC, Lobby, QR, Signalisierung, Snapshot-Codec, Interpolation, Prediction, Reconnect, Diagnose.
-model: fable
+model: inherit
 ---
 
 Du bist der **network-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

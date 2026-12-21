@@ -336,7 +336,7 @@ export const SCHATTEN_ABILITY_DEFS: Record<string, { proj?: string[]; zone?: str
   sc_schattenschritt: { zone: ['sc_schattenfeld'] },
   sc_schattenfalle: { zone: ['sc_schattenfalle', 'sc_schattenfeld', 'sc_giftwolke'] },
   sc_klingenfaecher: { proj: ['sc_wurfmesser'] },
-  sc_doppelgaenger: { summon: ['summon_doppelgaenger'] },
+  sc_doppelgaenger: { summon: ['summon_sc_doppelgaenger'] },
   sc_rauchbombe: { proj: ['sc_rauchbombe'], zone: ['sc_rauchwolke'] },
   sc_maskenball: { summon: ['summon_schattenklon'] },
   sc_giftwolke: { proj: ['sc_giftflasche'], zone: ['sc_giftwolke'] },

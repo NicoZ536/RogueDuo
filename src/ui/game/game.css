@@ -1091,58 +1091,51 @@
 }
 
 /* ── onboarding hints ───────────────────────────────────────────────────── */
+/* one slim line below the top bar: never covers the play field, tap to dismiss */
 .rdg-hint {
   position: absolute;
+  left: 50%;
+  top: calc(var(--rd-pad-t, 8px) + 62px);
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: var(--rd-s2);
-  max-width: min(46%, 330px);
-  min-height: var(--rd-tap);
-  padding: var(--rd-s2) var(--rd-s3);
+  gap: 6px;
+  max-width: 60%;
+  padding: 4px 12px;
   font: inherit;
-  text-align: left;
+  white-space: nowrap;
   color: var(--rd-bone);
-  background: linear-gradient(rgba(29, 25, 40, 0.95), rgba(15, 13, 22, 0.95));
-  border: 1px solid var(--rd-line);
-  border-left: 3px solid var(--rd-gold);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  background: rgba(15, 13, 22, 0.62);
+  border: 0;
+  border-bottom: 1px solid var(--rd-gold);
   cursor: pointer;
-  animation: rdg-rise var(--rd-t-slow) var(--rd-ease) both;
+  animation: rdg-hint-in 200ms ease-out both;
+}
+/* invisible hit slop keeps the slim line comfortably tappable */
+.rdg-hint::before {
+  content: '';
+  position: absolute;
+  inset: -10px -8px;
+}
+@keyframes rdg-hint-in {
+  from {
+    opacity: 0;
+  }
 }
 .rdg-hint[hidden] {
   display: none;
 }
-.rdg-hint[data-anchor='move'] {
-  left: calc(var(--rd-pad-l) + 8px);
-  bottom: calc(var(--rd-pad-b) + 176px);
-}
-.rdg-hint[data-anchor='action'] {
-  right: calc(var(--rd-pad-r) + 276px);
-  bottom: calc(var(--rd-pad-b) + 92px);
-}
-.rdg-hint[data-anchor='center'] {
-  left: 50%;
-  top: 30%;
-  transform: translateX(-50%);
-  border-left-color: var(--rd-soul);
-}
 .rdg-hint__icon {
   flex: none;
-  color: var(--rd-gold);
   display: grid;
+  color: var(--rd-gold);
 }
-.rdg-hint__body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.rdg-hint__icon svg {
+  width: 16px;
+  height: 16px;
 }
 .rdg-hint__title {
-  font-family: var(--rd-font-display);
-  font-size: var(--rd-fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--rd-gold);
+  display: none;
 }
 .rdg-hint__text {
   font-size: var(--rd-fs-sm);
@@ -1201,14 +1194,6 @@
 .rdg-game.is-left .rdh-tr__row {
   flex-direction: row-reverse;
 }
-.rdg-game.is-left .rdg-hint[data-anchor='move'] {
-  left: auto;
-  right: calc(var(--rd-pad-r) + 8px);
-}
-.rdg-game.is-left .rdg-hint[data-anchor='action'] {
-  right: auto;
-  left: calc(var(--rd-pad-l) + 276px);
-}
 
 /* ── small phones ───────────────────────────────────────────────────────── */
 @media (max-width: 720px), (max-height: 380px) {
@@ -1228,9 +1213,6 @@
   .rdg-res__sigil {
     width: 40px;
     height: 40px;
-  }
-  .rdg-hint[data-anchor='action'] {
-    right: calc(var(--rd-pad-r) + 232px);
   }
   .rdg-dialog__text {
     font-size: var(--rd-fs-md);

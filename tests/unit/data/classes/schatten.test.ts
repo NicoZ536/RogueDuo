@@ -425,7 +425,7 @@ describe('schatten: abilities', () => {
       expect(DAMAGE_TYPES, s.id).toContain(s.attack.dtype);
       for (const e of s.onDeath ?? []) checkEffect(e, s.id);
     }
-    expect(DB.summons.has('summon_doppelgaenger')).toBe(true);
+    expect(DB.summons.has('summon_sc_doppelgaenger')).toBe(true);
   });
 });
 

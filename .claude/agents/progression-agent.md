@@ -1,7 +1,7 @@
 ---
 name: progression-agent
 description: Loot-Generator, Inventar, Ausrüstung, Artefakte, Crafting, Charakterprogression, Hub-Upgrades, Save-System.
-model: fable
+model: inherit
 ---
 
 Du bist der **progression-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

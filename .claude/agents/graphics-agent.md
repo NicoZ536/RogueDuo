@@ -1,7 +1,7 @@
 ---
 name: graphics-agent
 description: Three.js-Renderer, Shader, Materialien, Licht, Partikel/VFX, ModelKit, Animation, Render-Performance.
-model: fable
+model: inherit
 ---
 
 Du bist der **graphics-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

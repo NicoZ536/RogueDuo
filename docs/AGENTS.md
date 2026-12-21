@@ -5,7 +5,8 @@
 - Claude Code 2.1.348 (Cloud-Session). Verfügbar: Subagenten (`Agent`-Tool, Hintergrundbetrieb), deterministische
   Multi-Agent-**Workflows** (max. 2 gleichzeitige Agenten je Workflow, mehrere Workflows parallel), Worktree-Isolation.
   „Agent Teams" als eigene Funktion sind in dieser Session nicht vorhanden → Workflows + Subagenten.
-- Modelle für Subagenten: `fable` (stärkstes, Standard der Session), `opus`, `sonnet`, `haiku`.
+- Modell: Seit 21.12.2026 arbeiten Lead und alle Entwicklungs-Agenten auf Wunsch des Auftraggebers mit demselben
+  Modell – dem der Session (Agentendefinitionen: `model: inherit`).
 - MCP: **Suno** (Musik; 8 274 Credits, 32 Download-Credits) und **ElevenLabs** (eingeschränkter Connector: Sprache,
   Voice-Design, SFX über Flows; ~11 500 Zeichen-Credits bis zum monatlichen Reset) sind verbunden. Bis Phase 8 wird
   nichts generiert.
@@ -25,12 +26,6 @@ QA, Audio). Verzeichnis-Eigentum siehe dort und `CLAUDE.md`.
 
 ## Modell-Routing
 
-| Aufgabe | Modell | Grund |
-|---|---|---|
-| Architektur, Sim-Kern, Netzprotokoll/WebRTC, Renderer/Shader, Integration, schwierige Bugs, Reviews | `fable` | höchste Anforderungen an Korrektheit und Systemverständnis |
-| Umfangreiche Inhaltsdaten nach festem Schema (Talentbäume, Items, Lore, Dialoge), UI-Screens nach Vorlage | `opus` | viel strukturierter Output, moderates Reasoning |
-| Dokumentation, Testlauf-Auswertung, einfache Recherche, Audio-Katalogisierung | `sonnet` | Routine |
-| Triviale Prüfungen/Extraktionen | `haiku` | günstig und schnell |
-
-Eskalation: scheitert ein Paket an einem günstigeren Modell (Tests rot, Review-Befunde), wird es mit `fable` wiederholt.
-Die Wahl wird pro Workflow im Skript festgelegt (`opts.model`), nicht global.
+Alle Entwicklungsaufgaben (Architektur, Sim, Netz, Renderer, UI, Inhalte, Reviews) laufen auf dem Session-Modell.
+Kein Workflow-Skript setzt ein anderes Modell oder einen Kurznamen (Kurznamen können auf eine ältere Version zeigen).
+Die frühere Aufteilung nach Aufgabentyp gilt nicht mehr.

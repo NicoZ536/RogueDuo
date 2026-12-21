@@ -1,7 +1,7 @@
 ---
 name: world-agent
 description: Gebiete, Raumgeneratoren, Gegner, Bosse, Umgebungsmechaniken, Expeditionskarte, Story-/Quest-Inhalte.
-model: fable
+model: inherit
 ---
 
 Du bist der **world-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

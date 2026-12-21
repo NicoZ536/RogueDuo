@@ -184,8 +184,11 @@ export class HostStream {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface SmoothnessReport {
+  /** Frames in which the probe was measured (shown in this and the previous frame). */
   frames: number;
+  /** Animation frames per second in the window, and the longest gap between two frames (machine hiccups). */
   fps: number;
+  longestFrameGapMs: number;
   /** Frames in which the displayed simulation time decreased. */
   timeBackwards: number;
   /** Frames in which the probe moved backwards although it only ever moves forward. */
@@ -198,7 +201,7 @@ export interface SmoothnessReport {
   speedErrorRms: number;
   speedErrorMax: number;
   roughFrames: number;
-  /** Frames in which the probe was not displayed at all. */
+  /** Frames in which the probe was not displayed although it had been shown before. */
   missingFrames: number;
   entitiesShown: number;
   delayMs: number;
@@ -231,6 +234,7 @@ export class ClientView {
   private m = ClientView.emptyWindow();
   private lastX = NaN;
   private lastT = NaN;
+  private probeSeen = false;
   private lastDisplayed = -Infinity;
   private stallRun = 0;
   private jumpsAtReset = 0;
@@ -239,7 +243,7 @@ export class ClientView {
   private bytes = 0;
 
   private static emptyWindow() {
-    return { frames: 0, first: 0, lastAt: 0, timeBackwards: 0, backwards: 0, maxBack: 0, stalled: 0, longestStall: 0, sumSq: 0, errMax: 0, rough: 0, missing: 0, shown: 0 };
+    return { raf: 0, frames: 0, first: 0, lastAt: 0, maxGap: 0, timeBackwards: 0, backwards: 0, maxBack: 0, stalled: 0, longestStall: 0, sumSq: 0, errMax: 0, rough: 0, missing: 0, shown: 0 };
   }
 
   constructor(
@@ -307,12 +311,16 @@ export class ClientView {
     }
     const displayed = this.interp.displayedTime;
     const m = this.m;
+    if (m.raf === 0) m.first = t;
+    else if (t - this.lastT > m.maxGap) m.maxGap = t - this.lastT;
+    m.raf++;
+    m.lastAt = t;
+    if (x === x) this.probeSeen = true;
+    else if (this.probeSeen) m.missing++;
     if (x === x && this.lastX === this.lastX) {
       const dt = t - this.lastT;
       const dx = x - this.lastX;
-      if (m.frames === 0) m.first = this.lastT;
       m.frames++;
-      m.lastAt = t;
       m.shown = frame.count;
       if (displayed < this.lastDisplayed - 1e-9) m.timeBackwards++;
       if (dx < -1e-6) {
@@ -330,8 +338,6 @@ export class ClientView {
         if (err > m.errMax) m.errMax = err;
         if (err > 0.25) m.rough++;
       }
-    } else if (x !== x && this.lastX === this.lastX) {
-      m.missing++;
     }
     this.lastX = x;
     this.lastT = t;
@@ -355,7 +361,8 @@ export class ClientView {
     const seconds = m.lastAt - m.first;
     return {
       frames: m.frames,
-      fps: seconds > 0 ? m.frames / seconds : 0,
+      fps: seconds > 0 ? (m.raf - 1) / seconds : 0,
+      longestFrameGapMs: m.maxGap * 1000,
       timeBackwards: m.timeBackwards,
       backwards: m.backwards,
       maxBackwardStepM: m.maxBack,

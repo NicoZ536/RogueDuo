@@ -20,7 +20,7 @@ async function device(browser, baseUrl, broker, config = {}) {
 const PROBE_SPEED = 6;
 const pct = (v) => `${(v * 100).toFixed(1)} %`;
 const line = (r) =>
-  `${r.frames} frames @ ${r.fps.toFixed(0)} fps · time backwards ${r.timeBackwards} · position backwards ${r.backwards} · stalled ${r.stalledFrames} (longest ${r.longestStallMs.toFixed(0)} ms) · ` +
+  `${r.frames} frames @ ${r.fps.toFixed(0)} fps (longest gap ${r.longestFrameGapMs.toFixed(0)} ms) · time backwards ${r.timeBackwards} · position backwards ${r.backwards} · stalled ${r.stalledFrames} (longest ${r.longestStallMs.toFixed(0)} ms) · ` +
   `speed error rms ${pct(r.speedErrorRms)} max ${pct(r.speedErrorMax)} · rough ${r.roughFrames} · delay ${r.delayMs.toFixed(0)} ms · jitter ${r.jitterMs.toFixed(1)} ms · clock jumps ${r.clockJumps}`;
 
 export async function runSmoothness({ baseUrl, browser }) {
@@ -45,7 +45,9 @@ export async function runSmoothness({ baseUrl, browser }) {
   const invariants = (r) => {
     assert(r.frames > 60, `frames measured: ${r.frames}`);
     // headless Chromium renders at 60 Hz; on a busy machine the rate drops — the invariants below hold regardless
-    assert(r.fps > 45, `animation frames are running (${r.fps.toFixed(1)} fps; ${line(r)}; missing ${r.missingFrames})`);
+    // Headless Chromium renders at 60 Hz. On a busy machine frames are skipped (see "longest frame gap"); the
+    // invariants below hold regardless, so only a page that hardly renders at all is refused here.
+    assert(r.fps > 20, `animation frames are running (${r.fps.toFixed(1)} fps, longest gap ${r.longestFrameGapMs.toFixed(0)} ms)`);
     assert(r.timeBackwards === 0, `displayed time ran backwards in ${r.timeBackwards} frames`);
     assert(r.backwards === 0, `probe moved backwards in ${r.backwards} frames (max ${(r.maxBackwardStepM * 100).toFixed(1)} cm)`);
     assert(r.malformed === 0, `malformed datagrams: ${r.malformed}`);

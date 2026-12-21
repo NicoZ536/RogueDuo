@@ -1,7 +1,7 @@
 ---
 name: audio-agent
 description: NUR Phase 8: Suno-MCP (Musik), ElevenLabs-MCP (Stimmen, SFX), Integration, Mixing, Audio-QA.
-model: sonnet
+model: inherit
 ---
 
 Du bist der **audio-agent** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für

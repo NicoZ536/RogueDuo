@@ -21,6 +21,8 @@ export function registerPatternCondition(pattern: string, fn: PatternCondition):
 }
 
 const weights = new Float32Array(32);
+/** Seconds until an attack whose situational condition failed is considered again. */
+export const CONDITION_RETRY = 0.4;
 const scratch: Actor[] = [];
 
 /** Living allies (same team, not the enemy itself) within `radius`. */
@@ -47,9 +49,13 @@ export function attackUsable(c: AiCtx, idx: number, filter?: AttackFilter): bool
   if (p.hpBelow !== undefined && c.e.hp > c.e.maxHp * p.hpBelow) return false;
   if (p.hpAbove !== undefined && c.e.hp < c.e.maxHp * p.hpAbove) return false;
   if (p.targetHpBelow !== undefined && t.hp > t.maxHp * p.targetHpBelow) return false;
-  if (p.minAllies !== undefined && p.minAllies > 0 && countAllies(c, 12) < p.minAllies) return false;
   const cond = conditions.get(atk.pattern);
-  if (cond && !cond(c, atk)) return false;
+  if ((p.minAllies !== undefined && p.minAllies > 0 && countAllies(c, 12) < p.minAllies) || (cond && !cond(c, atk))) {
+    // situational checks (somebody to heal, room for another add …) query the world: look again in a moment,
+    // not on every plan tick
+    ai.cds[idx] = CONDITION_RETRY;
+    return false;
+  }
   return true;
 }
 

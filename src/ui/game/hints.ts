@@ -26,16 +26,16 @@ export interface HintDef {
 }
 
 export const HINTS: readonly HintDef[] = [
-  { id: 'move', title: 'Bewegen', text: 'Lege den Daumen links auf den Bildschirm und ziehe – der Joystick erscheint dort, wo du aufsetzt.', keys: 'Bewege dich mit W A S D oder den Pfeiltasten.', icon: 'footsteps', controls: ['stick'], anchor: 'move' },
-  { id: 'attack', title: 'Angreifen', text: 'Halte die große Taste gedrückt, um ununterbrochen anzugreifen. Du zielst automatisch auf den nächsten Gegner.', keys: 'Halte J oder die Leertaste, um anzugreifen.', icon: 'slash', controls: ['attack'], anchor: 'action' },
-  { id: 'dash', title: 'Ausweichen', text: 'Rote Flächen kündigen Treffer an. Tippe auf Ausweichen und halte dabei die Richtung, in die du willst.', keys: 'Rote Flächen kündigen Treffer an. Weiche mit Umschalt aus.', icon: 'dash', controls: ['dash'], anchor: 'action' },
-  { id: 'skills', title: 'Fähigkeiten', text: 'Tippen wirkt sofort auf das nächste Ziel. Ziehen und loslassen zielt von Hand.', keys: 'Fähigkeiten liegen auf 1, 2 und 3, die ultimative Fähigkeit auf R.', icon: 'rune1', controls: ['skill1', 'skill2', 'skill3'], anchor: 'action' },
-  { id: 'soul', title: 'Seelenakt', text: 'Eure gemeinsame Seelenenergie reicht für einen Seelenakt. Löst ihr beide innerhalb von 2 Sekunden aus, entsteht Resonanz.', keys: 'Die Seelenenergie reicht für einen Seelenakt (G). Zu zweit innerhalb von 2 Sekunden: Resonanz.', icon: 'eclipse:soul', controls: ['soul'], anchor: 'action' },
-  { id: 'revive', title: 'Wiederbeleben', text: 'Dein Partner ist kampfunfähig. Geh zu ihm und halte die Aktionstaste, bis der Ring voll ist.', keys: 'Dein Partner ist kampfunfähig. Geh zu ihm und halte F.', icon: 'revive:soul', controls: ['interact'], anchor: 'center' },
+  { id: 'move', title: 'Bewegen', text: 'Links ziehen zum Bewegen', keys: 'Bewege dich mit W A S D oder den Pfeiltasten.', icon: 'footsteps', controls: ['stick'], anchor: 'move' },
+  { id: 'attack', title: 'Angreifen', text: 'Große Taste halten zum Angreifen', keys: 'Halte J oder die Leertaste, um anzugreifen.', icon: 'slash', controls: ['attack'], anchor: 'action' },
+  { id: 'dash', title: 'Ausweichen', text: 'Rote Flächen meiden – ausweichen!', keys: 'Rote Flächen kündigen Treffer an. Weiche mit Umschalt aus.', icon: 'dash', controls: ['dash'], anchor: 'action' },
+  { id: 'skills', title: 'Fähigkeiten', text: 'Fähigkeit tippen – ziehen zum Zielen', keys: 'Fähigkeiten liegen auf 1, 2 und 3, die ultimative Fähigkeit auf R.', icon: 'rune1', controls: ['skill1', 'skill2', 'skill3'], anchor: 'action' },
+  { id: 'soul', title: 'Seelenakt', text: 'Seelenakt bereit – zu zweit auslösen für Resonanz', keys: 'Die Seelenenergie reicht für einen Seelenakt (G). Zu zweit innerhalb von 2 Sekunden: Resonanz.', icon: 'eclipse:soul', controls: ['soul'], anchor: 'action' },
+  { id: 'revive', title: 'Wiederbeleben', text: 'Zum Partner gehen und Aktionstaste halten', keys: 'Dein Partner ist kampfunfähig. Geh zu ihm und halte F.', icon: 'revive:soul', controls: ['interact'], anchor: 'center' },
 ];
 
 /** Longest time a hint stays up when the player does not react. */
-export const HINT_TIMEOUT = 14;
+export const HINT_TIMEOUT = 5;
 /** Quiet time between two hints. */
 export const HINT_GAP = 1.2;
 

@@ -221,6 +221,30 @@ export function allyCentroid(c: AiCtx, radius: number): number {
   return k;
 }
 
+/** Seconds a cached pack centroid stays valid. */
+const CENTROID_TTL = 0.4;
+/**
+ * Like allyCentroid, but recomputed at most every 0.4 s per enemy (cached in its brain: goalX / goalY, n[6], n[7]).
+ * Falls back to a fresh query for enemies without a library brain.
+ */
+export function packCentroid(c: AiCtx, radius: number): number {
+  const b = brainOf(c.ai);
+  if (!b) return allyCentroid(c, radius);
+  if (c.w.time >= b.n[7]) {
+    b.n[7] = c.w.time + CENTROID_TTL;
+    b.n[6] = allyCentroid(c, radius);
+    if (b.n[6] > 0) {
+      b.goalX = centroid.x;
+      b.goalY = centroid.y;
+    }
+    return b.n[6];
+  }
+  centroid.n = b.n[6];
+  centroid.x = b.goalX;
+  centroid.y = b.goalY;
+  return b.n[6];
+}
+
 /**
  * Hide behind the pack: walk to the point `depth` metres behind the allies' centroid as seen from the target,
  * but never closer than `min` to the target. Without allies the enemy keeps the band [min, max].
@@ -235,7 +259,7 @@ export function steerHide(c: AiCtx, min: number, max: number, depth = 3, speedMu
     if (!steerAway(c, t.x, t.y, speedMul)) steerOrbit(c, min, speedMul);
     return;
   }
-  if (allyCentroid(c, 14) === 0) {
+  if (packCentroid(c, 15) === 0) {
     steerBand(c, min, max, speedMul);
     return;
   }

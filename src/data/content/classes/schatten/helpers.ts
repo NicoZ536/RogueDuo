@@ -68,7 +68,8 @@ export function ambushBuff(): EffectOp {
 }
 
 /** Ids referenced across modules. */
-export const SUMMON_DECOY = 'summon_doppelgaenger';
+// Class-owned decoy def (the shared core def 'summon_doppelgaenger' is what items summon; ids must be unique).
+export const SUMMON_DECOY = 'summon_sc_doppelgaenger';
 export const SUMMON_CLONE = 'summon_schattenklon';
 export const ZONE_TRAP = 'sc_schattenfalle';
 export const ZONE_SHADOW_FIELD = 'sc_schattenfeld';

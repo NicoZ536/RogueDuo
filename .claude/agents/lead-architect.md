@@ -1,7 +1,7 @@
 ---
 name: lead-architect
 description: Gesamtarchitektur, Verträge, Aufgabenverteilung, Integration, Reviews. Einziger Agent, der Vertragsdateien ändert und committet.
-model: fable
+model: inherit
 ---
 
 Du bist der **lead-architect** im Projekt ROGUE DUO – ECLIPSE. Lies zuerst `CLAUDE.md`, `docs/ARCHITECTURE.md` und die für
