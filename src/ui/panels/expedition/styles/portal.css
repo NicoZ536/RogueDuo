@@ -373,3 +373,14 @@
 .rdx-cost.is-missing {
   color: var(--rd-blood-hi);
 }
+/* reward tiles in one row while a co-op proposal is pending */
+.rdx-tiles--compact {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.rdx-tiles--compact .rdx-stat {
+  min-width: 0;
+  padding: 2px 5px;
+}
+.rdx-tiles--compact .rdx-stat__value {
+  font-size: var(--rd-fs-sm);
+}

@@ -63,13 +63,12 @@ const beats: StoryBeatDef[] = [
     setFlags: ['story_e2a'],
   },
   {
+    // After-boss scene: its dialog dlg_sb_vw_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_vw_6',
     region: R,
     name: 'Du wusstest es',
     staging: 'ritual_archive_after',
-    npc: 'npc_liora',
-    dialog: 'dlg_sb_vw_6',
-    lore: ['lore_vw_08'],
   },
 ];
 

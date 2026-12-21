@@ -4,7 +4,18 @@
  *   maxHp        = owner.maxHp × hpPct × (1 + minionHp)
  *   weaponDamage = owner.weaponDamage × (1 + minionDamage); every attack deals weaponDamage × damageCoeff
  *   power, dmg_<type>, critChance and critDamage are copied from the owner at spawn time.
- * Cap per owner and def: SummonDef.cap + owner minionCount (the oldest is replaced).
+ * Cap per owner and def: SummonDef.cap + owner minionCount (the unit with the least lifetime left is replaced
+ * silently: no onDeath effects, no onMinionDeath).
+ *
+ * Binding rules (docs/SIM_GUIDE.md "Verbindliche Semantik"):
+ *  - Ability scripts may override the def numbers per unit: `hpPct`, `damageCoeff`, `duration`, and the cap of the
+ *    ability pool (`cap` param, see spawnSummon). Units raised by a `summon` EffectOp ("extra" units) use the def
+ *    numbers, live in their own pool of size SummonDef.cap and never displace ability summons.
+ *  - onSummon fires once per summoning ability / effect op (notifySummoned), not per unit.
+ *  - onMinionDeath fires when a minion is killed or sacrificed (killActor) — not when it expires or is replaced.
+ *    SummonDef.onDeath effects run on death AND on expiry, centred on the minion, with the owner's stats.
+ *  - Minion hits never fire the owner's onHit-like triggers (flag `minions_inherit_onhit` → onHit / onCrit);
+ *    kills by minions count for the owner's onKill; statuses applied by minions fire the owner's onStatusApplied.
  */
 import { DB } from '../../data/registry';
 import { ANIM_IDS, type SummonDef } from '../../data/types';
@@ -47,17 +58,31 @@ export function countSummons(w: World, ownerId: number, def: SummonDef | null): 
   return n;
 }
 
-/** Spawn a summon for `owner`. `duration` 0 = SummonDef default. */
-export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y: number, duration = 0): Actor {
+/** Fire the owner's onSummon triggers once for a summoning ability / effect (`unit` = one of the new minions). */
+export function notifySummoned(w: World, owner: Actor, unit: Actor): void {
+  if (owner.ownerPlayer < 0 || owner.kind !== EntKind.Player) return;
+  const p = w.players[owner.ownerPlayer];
+  const def = unit.summonDef;
+  if (p) fireTriggers(w, p, TE.onSummon, unit, def ? def.id : null, def ? def.tags : null);
+}
+
+/**
+ * Spawn a summon for `owner`. `duration` 0 = SummonDef default.
+ * `extra` = raised by a `summon` EffectOp: own pool (cap = SummonDef.cap), def numbers.
+ * `hpPct` / `damageCoeff` > 0 override the def numbers (ability params), `cap` > 0 overrides the base cap of the
+ * ability pool (the owner's minionCount is added in both cases).
+ * Does NOT fire onSummon — the caller reports the whole group once with `notifySummoned`.
+ */
+export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y: number, duration = 0, extra = false, hpPct = 0, damageCoeff = 0, capOverride = 0): Actor {
   if (owner.statsDirty) refreshStats(owner);
-  const cap = Math.max(1, def.cap + Math.round(owner.stats[S.minionCount]));
+  const cap = extra ? Math.max(1, def.cap) : Math.max(1, Math.round(capOverride > 0 ? capOverride : def.cap) + Math.round(owner.stats[S.minionCount]));
   // enforce the cap: replace the summon with the least remaining lifetime
   for (;;) {
     let n = 0;
     let oldest: Actor | null = null;
     for (let i = 0; i < w.actors.length; i++) {
       const a = w.actors[i];
-      if (!a.alive || a.kind !== EntKind.Summon || a.ownerId !== owner.id || a.summonDef !== def) continue;
+      if (!a.alive || a.kind !== EntKind.Summon || a.ownerId !== owner.id || a.summonDef !== def || a.extraSummon !== extra) continue;
       n++;
       if (!oldest || a.life < oldest.life) oldest = a;
     }
@@ -76,7 +101,9 @@ export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y
   a.level = owner.level;
   a.life = (duration > 0 ? duration : def.duration) * (1 + owner.stats[S.duration]);
   a.taunt = def.ai === 'decoy' ? 6 : def.taunt ? 4 : 0;
-  a.base.base(S.maxHp, Math.max(1, owner.maxHp * def.hpPct * (1 + owner.stats[S.minionHp])));
+  a.extraSummon = extra;
+  a.dmgCoeffMul = damageCoeff > 0 && def.damageCoeff > 0 ? damageCoeff / def.damageCoeff : 1;
+  a.base.base(S.maxHp, Math.max(1, owner.maxHp * (hpPct > 0 ? hpPct : def.hpPct) * (1 + owner.stats[S.minionHp])));
   a.base.base(S.weaponDamage, owner.stats[S.weaponDamage] * (1 + owner.stats[S.minionDamage]));
   a.base.base(S.critChance, owner.stats[S.critChance]);
   a.base.base(S.critDamage, owner.stats[S.critDamage]);
@@ -96,10 +123,6 @@ export function spawnSummon(w: World, def: SummonDef, owner: Actor, x: number, y
   a.animDur = 0.4;
   a.animT = 0.4;
   w.emit({ t: 'spawn', ent: a.id, how: 'summon' });
-  if (owner.ownerPlayer >= 0 && owner.kind === EntKind.Player) {
-    const p = w.players[owner.ownerPlayer];
-    if (p) fireTriggers(w, p, TE.onSummon, a);
-  }
   return a;
 }
 
@@ -148,7 +171,7 @@ function lowestAlly(w: World, a: Actor, r: number): Actor | null {
 
 function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
   const atk = def.attack;
-  const amount = a.stats[S.weaponDamage] * def.damageCoeff;
+  const amount = a.stats[S.weaponDamage] * def.damageCoeff * a.dmgCoeffMul;
   const dt = DTYPE_INDEX[atk.dtype];
   const statusIdx = atk.status ? STATUS_IDS.indexOf(atk.status) : -1;
   if (def.ai === 'healer') {
@@ -224,7 +247,7 @@ export function stepSummon(w: World, a: Actor, dt: number): void {
       if (tgt && (tgt.targetable || tgt.team === a.team)) {
         if (def.ai === 'kamikaze') {
           const n = w.queryTargets(a.x, a.y, atk.radius ?? 2.5, enemyTeam, scratch);
-          const amount = a.stats[S.weaponDamage] * def.damageCoeff;
+          const amount = a.stats[S.weaponDamage] * def.damageCoeff * a.dmgCoeffMul;
           for (let i = 0; i < n; i++) dealDamage(w, a, scratch[i], amount, DTYPE_INDEX[atk.dtype], hitFlagsOf(def.tags) | HF.Aoe | HF.Proc, def.id, def.tags);
           w.vfx(`explosion_${atk.dtype}`, a.x, a.y, 0, atk.radius ?? 2.5);
           killActor(w, a, null);

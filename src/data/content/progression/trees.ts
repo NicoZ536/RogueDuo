@@ -74,7 +74,8 @@ export const PROGRESSION_FLAGS: Record<string, ProgressionFlagSpec> = {
   'inventory_capacity_+20': { reader: 'meta', scope: 'player', params: { slots: 20 } },
   'elixir_slot_+1': { reader: 'meta+ui', scope: 'player', params: { slots: 1 } },
   potion_refill_on_elite: { reader: 'sim', scope: 'player', params: { charges: 1, perRoom: 1 } },
-  'revive_token_+1': { reader: 'sim', scope: 'team_max', params: { tokens: 1 } },
+  // team_sum: both players' unlocks add up; the co-op tree's share of this flag is counted once (sim: coop/teamflags)
+  'revive_token_+1': { reader: 'sim', scope: 'team_sum', params: { tokens: 1 } },
   'revive_hp_+10': { reader: 'sim', scope: 'player', params: { pctMaxHp: 0.1 } },
   'rest_heal_+15': { reader: 'sim', scope: 'player', params: { pctMaxHp: 0.15 } },
   'start_shards_+25': { reader: 'sim', scope: 'team_sum', params: { shards: 25 } },

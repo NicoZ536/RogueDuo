@@ -19,7 +19,7 @@ const list: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 1,
+    order: 16,
     requiresFlag: 'region_abgrund_unlocked',
     desc: 'Hinter dem Tor endet der Boden, und darunter singt jemand, der nie Atem holt. Findet den Abstieg in die Kettengrube – und das, was am Rand auf euch wartet.',
     objectives: [
@@ -35,7 +35,7 @@ const list: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 2,
+    order: 17,
     requiresQuest: 'mq_ab_1',
     desc: 'Sechs Ketten führen straff in die Tiefe, eine siebte hängt gerissen. Steigt an ihnen hinab bis zur Kanzel und seht nicht zu lange in die Spiegel.',
     objectives: [
@@ -51,7 +51,7 @@ const list: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 3,
+    order: 18,
     requiresQuest: 'mq_ab_2',
     desc: 'Auf der Kanzel über dem Grund singt Sereth seit siebenhundert Jahren das Lied, das alles festhält. Hört sie bis zum Ende an – dann geht zum Tor und fragt den, der dort steht.',
     objectives: [

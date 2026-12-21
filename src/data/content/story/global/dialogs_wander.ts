@@ -255,6 +255,29 @@ add(
 );
 
 // II b – Der Preis
+// D11: forgiven, Ilm held the chain end beside Liora and goes with the flood; cast out, he survives as an old man.
+add(
+  dialog('dlg_schluss_durchlass_ilm', [], {
+    choices: [
+      branch('decision_ilm_vergeben', 'Am Tor der Zuflucht steht niemand.', 'dlg_schluss_durchlass_ilm_a'),
+      branch('decision_ilm_verstossen', 'Am Tor der Zuflucht kniet einer.', 'dlg_schluss_durchlass_ilm_b'),
+    ],
+  }),
+);
+add(
+  dialog('dlg_schluss_durchlass_ilm_a', [
+    ['narrator', 'Ilm hielt das Kettenende im Sonnenhof noch, als es nichts mehr hielt. Dann zerfiel er, die Hand an ihrer.'],
+    ['ilm', 'Hoheit. – Ich komme mit.', 'whisper'],
+    ['narrator', 'In der Zuflucht ging das Torfeuer aus.'],
+  ]),
+);
+add(
+  dialog('dlg_schluss_durchlass_ilm_b', [
+    ['narrator', 'Am Tor der Zuflucht fiel ein Mann auf die Knie. Als er aufstand, war er alt.'],
+    ['ilm', 'Endlich.'],
+    ['narrator', 'Er lebte. Das Torfeuer ging aus, und er zündete es nicht wieder an.'],
+  ]),
+);
 add(
   dialog(
     'dlg_schluss_durchlass_fieber',

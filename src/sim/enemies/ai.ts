@@ -425,10 +425,10 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
     moveActor(w, e, ai.moveX * sp, ai.moveY * sp);
     if (ai.state === AI_IDLE) {
       const want = target && ctx.dist < 6 ? ctx.dir : Math.atan2(ai.moveY, ai.moveX);
-      e.facing = turnTowards(e.facing, want, 10 * dt);
+      e.facing = turnTowards(e.facing, want, 10 * ai.turnMul * dt);
     }
   } else if (ai.state === AI_IDLE && target) {
-    e.facing = turnTowards(e.facing, ctx.dir, 8 * dt);
+    e.facing = turnTowards(e.facing, ctx.dir, 8 * ai.turnMul * dt);
   }
   if (e.kbFactor > 0 && ((w.tick + e.id) & 1) === 0) separate(w, e, dt * 2);
   stepKnockback(w, e, dt);

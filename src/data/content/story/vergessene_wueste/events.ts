@@ -1,7 +1,7 @@
 /**
  * Chapter V event rooms (bible §9.4) plus one NG+ event (Liora's lantern as a prop, the chorus speaks openly,
  * bible §7.4). No outcome sets a flag, so none of them is `once` except the quest-relevant debt note.
- * Chorus lines in outcome texts are marked with »…« guillemets (UI may render them in italics).
+ * Chorus lines in outcome texts are quoted with „…“ like everywhere else in the story data.
  */
 import { DB } from '../../../registry';
 import type { EventRoomDef } from '../../../types';
@@ -60,7 +60,7 @@ const events: EventRoomDef[] = [
           },
           {
             weight: 1,
-            text: 'Als ihr geht, hört ihr hinter euch ein Kratzen. Ihr dreht euch nicht um. »Einer muss uns doch aufschreiben.«',
+            text: 'Als ihr geht, hört ihr hinter euch ein Kratzen. Ihr dreht euch nicht um. „Einer muss uns doch aufschreiben.“',
             reward: { xp: 1200 },
           },
         ],
@@ -210,7 +210,7 @@ const events: EventRoomDef[] = [
           },
           {
             weight: 1,
-            text: 'Kaum habt ihr den Stapel angehoben, zerfällt er zu Sand. »Ihr wart zu spät. Wie immer.«',
+            text: 'Kaum habt ihr den Stapel angehoben, zerfällt er zu Sand. „Ihr wart zu spät. Wie immer.“',
             effects: [{ op: 'status', status: 'curse', duration: 60, target: 'allies' }],
             reward: { soulShards: 15 },
           },
@@ -275,13 +275,13 @@ const events: EventRoomDef[] = [
         outcomes: [
           {
             weight: 3,
-            text: 'Das Licht wärmt nicht. Es reicht. Aus dem Sand kommen Stimmen, viele, ganz nah und freundlich: »Bleibt einen Atemzug. Wir erzählen es euch noch einmal. Diesmal von unserer Seite.«',
+            text: 'Das Licht wärmt nicht. Es reicht. Aus dem Sand kommen Stimmen, viele, ganz nah und freundlich: „Bleibt einen Atemzug. Wir erzählen es euch noch einmal. Diesmal von unserer Seite.“',
             effects: [{ op: 'heal', pctMaxHp: 0.5, target: 'allies' }],
             reward: { lore: ['lore_ng_vw_01'] },
           },
           {
             weight: 2,
-            text: 'Ihr sitzt, bis die Glut in der Laterne kleiner wird. »Merek war hier. Er weiß jetzt alles wieder. Seid freundlich zu ihm.«',
+            text: 'Ihr sitzt, bis die Glut in der Laterne kleiner wird. „Merek war hier. Er weiß jetzt alles wieder. Seid freundlich zu ihm.“',
             effects: [{ op: 'heal', pctMaxHp: 0.5, target: 'allies' }],
             reward: { lore: ['lore_ng_vw_02'] },
           },
@@ -292,7 +292,7 @@ const events: EventRoomDef[] = [
         outcomes: [
           {
             weight: 2,
-            text: 'Ihr haltet die Hände über das Glas. Etwas vom Licht bleibt an euren Fingern. »Nehmt es. Sie hätte es euch auch gegeben.«',
+            text: 'Ihr haltet die Hände über das Glas. Etwas vom Licht bleibt an euren Fingern. „Nehmt es. Sie hätte es euch auch gegeben.“',
             boon: 'epic',
           },
           {
@@ -305,7 +305,7 @@ const events: EventRoomDef[] = [
       {
         text: 'Sie brennen lassen und weitergehen.',
         outcomes: [
-          { weight: 1, text: 'Ihr geht. Als ihr euch umseht, brennt sie noch. »Danke, dass ihr sie stehen lasst.«', reward: { soulShards: 30 } },
+          { weight: 1, text: 'Ihr geht. Als ihr euch umseht, brennt sie noch. „Danke, dass ihr sie stehen lasst.“', reward: { soulShards: 30 } },
           { weight: 1, text: 'Ihr geht. Hinter euch wird es nicht dunkler.', reward: { xp: 4000 } },
         ],
       },

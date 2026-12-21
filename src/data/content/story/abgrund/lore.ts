@@ -188,6 +188,8 @@ Er öffnet die Hand.`,
     title: 'Er heißt nicht Verschlinger',
     category: 'erinnerung',
     region: R,
+    // Handed out by the after-boss dialog; the flag keeps it out of the random finds before the reveal.
+    unlockFlag: 'exp_ab_exp3_done',
     order: 11,
     text: `Ein Erinnerungsecho, das nur nach Sereths Tod an der Kanzel erscheint. Es ist sehr alt und sehr klein, kaum größer als eine Laterne.
 

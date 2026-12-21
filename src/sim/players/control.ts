@@ -7,7 +7,8 @@ import { clamp, turnTowards } from '../../shared/math';
 import { Btn, Slot } from '../api';
 import { castMoveFactor, interruptCast, requestCast, stepCast } from '../abilities/cast';
 import { CAST_IDLE } from '../abilities/types';
-import { tickBuffs } from '../combat/buffs';
+import { removeSpentBuffs, tickBuffs } from '../combat/buffs';
+import { HF } from '../combat/flags';
 import { healActor, tickShields } from '../combat/damage';
 import { runEffects } from '../combat/effects';
 import { refreshStats, tickStatuses } from '../combat/status';
@@ -16,16 +17,19 @@ import { stepKnockback } from '../core/collision';
 import { CC, CC_NO_ACT, CC_NO_MOVE } from '../core/entities';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
-import { stepDowned, stepReviveChannel } from '../coop/revive';
+import { lastStandActive, stepDowned, stepReviveChannel } from '../coop/revive';
 import { useSoulAct } from '../coop/soul';
 import { stepInteract } from '../interact';
 import { circleBlocked, moveCircle, pushOutOfTiles, stepMovement, type MoveParams } from '../movement';
 import { BASE_POTION_COOLDOWN, type PlayerState } from './player';
 
 export const CRAWL_FACTOR = 0.25;
+/** Crawl speed bonus per `downed_crawl_speed_+50` count. */
+export const CRAWL_SPEED_PER_FLAG = 0.5;
 export const COMBAT_TIMEOUT = 4;
 export const DEFAULT_POTION_HEAL = 0.35;
 const ANIM_IDLE = ANIM_IDS.indexOf('idle');
+const ANIM_DOWNED = ANIM_IDS.indexOf('downed');
 const moveParams: MoveParams = { speed: 0, radius: 0.45, flying: false, inverted: false };
 
 /** Phases in which players cannot act or move. */
@@ -47,8 +51,9 @@ export function usePotion(w: World, p: PlayerState): boolean {
   const def = p.potionDef;
   p.potionCd = def?.cooldown ?? BASE_POTION_COOLDOWN;
   const power = 1 + a.stats[S.potionPower];
-  if (def && def.effects && def.effects.length > 0) runEffects(w, def.effects, a, a, a.x, a.y, power);
-  else healActor(w, a, a, a.maxHp * DEFAULT_POTION_HEAL * power);
+  // potions are not "healing someone": no onHeal (onPotion fires instead)
+  if (def && def.effects && def.effects.length > 0) runEffects(w, def.effects, a, a, a.x, a.y, power, HF.Quiet);
+  else healActor(w, a, a, a.maxHp * DEFAULT_POTION_HEAL * power, true);
   w.vfx('heal_holy', a.x, a.y, undefined, undefined, a.id);
   fireTriggers(w, p, TE.onPotion, a);
   return true;
@@ -58,7 +63,7 @@ export function usePotion(w: World, p: PlayerState): boolean {
 export function playerMoveSpeed(p: PlayerState): number {
   const a = p.actor;
   if (p.dead) return 0;
-  if (a.downed) return p.autoReviveT >= 0 ? 0 : a.baseSpeed * CRAWL_FACTOR;
+  if (a.downed) return p.autoReviveT >= 0 ? 0 : a.baseSpeed * CRAWL_FACTOR * (1 + CRAWL_SPEED_PER_FLAG * p.build.flagCount('downed_crawl_speed_+50')) * castMoveFactor(p);
   if ((a.cc & CC_NO_MOVE) !== 0 || p.reviveTarget >= 0) return 0;
   return a.baseSpeed * (1 + a.stats[S.moveSpeed]) * castMoveFactor(p);
 }
@@ -83,9 +88,31 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   p.prevButtons = buttons;
   p.ackSeq = inp.seq;
 
+  if (p.buffSpent) {
+    // consume_buff_on_attack:<id>: the buffs that empowered the last attack are gone now
+    p.buffSpent = false;
+    removeSpentBuffs(a);
+    if (a.statsDirty) refreshStats(a);
+  }
+
   if (a.downed) {
     stepDowned(w, p, dt);
     if (a.downed) {
+      // coop_last_stand: the basic attack stays available while downed (nothing else)
+      if (!locked && lastStandActive(w, p)) {
+        if (buttons & Btn.Attack) {
+          const manual = inp.ax !== 0 || inp.ay !== 0;
+          if (p.cast.state === CAST_IDLE) requestCast(w, p, Slot.Basic, manual, inp.ax, inp.ay, false, false);
+        }
+        stepCast(w, p, dt);
+        if (!a.downed) return; // the attack killed an enemy: back on the feet
+        if (p.cast.state === CAST_IDLE && a.anim !== ANIM_DOWNED) {
+          a.anim = ANIM_DOWNED;
+          a.animSeq = (a.animSeq + 1) & 0xffff;
+          a.animDur = 0;
+          a.animT = 1e9;
+        }
+      } else if (p.cast.state !== CAST_IDLE) interruptCast(w, p);
       const speed = locked ? 0 : playerMoveSpeed(p);
       moveParams.speed = speed;
       moveParams.radius = a.radius;

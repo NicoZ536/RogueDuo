@@ -172,7 +172,7 @@ defs.push(
     [P1, 'Letzter Eintrag. Liora. Dreizehn.'],
     [SE, 'Liora von Elar. Tochter Oswins des Vierten und der Ylvara von Hochfirn.'],
     [SE, 'Laut der Hofchronik, zweite Abschrift, fiel die Prinzessin am Tag der Schwarzen Sonne. Mit allen anderen.'],
-    [SE, 'Das Register sagt: Ostermond. Drei Monate vorher.'],
+    [SE, 'Das Register sagt: Lenzmond. Drei Monate vorher.'],
     [SE, 'Ein Register lügt nicht. Es hat keinen Grund. Chroniken haben Gründe.'],
     [SE, 'Man trägt es ein. Mit Datum. Auch wenn es einem – auch wenn es die Hand schwer macht.'],
     [SE, 'Dreizehn. Man hätte gern eine andere Zahl geschrieben.'],

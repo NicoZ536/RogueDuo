@@ -25,7 +25,10 @@ import { tickBuffs } from './combat/buffs';
 import { tickShields } from './combat/damage';
 import { refreshStats, tickStatuses } from './combat/status';
 import { World } from './core/world';
+import { pickBoon, rerollBoonChoice, ensureRunInit } from './coop/runflags';
 import { stepSoul, useSoulAct } from './coop/soul';
+import { syncTeamState } from './coop/teamflags';
+import { stepTether } from './coop/tether';
 import { stepSynergies } from './coop/synergy';
 import { stepEnemy } from './enemies/ai';
 import { stepBosses } from './enemies/boss';
@@ -114,6 +117,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     stepTiles(w, dt);
     stepPickups(w, dt);
     stepSynergies(w, dt);
+    if (w.team.tether) stepTether(w, dt);
     stepSoul(w, dt);
     for (let i = 0; i < w.modifiers.length; i++) w.modifiers[i].script?.tick?.(w, w.modifiers[i].def, dt);
     w.sweepActors(dt);
@@ -174,6 +178,13 @@ export class GameSimImpl implements GameSim, SceneHost {
         w.run.ready[player] = cmd.ready;
         w.touchRun();
         break;
+      // default handling of boon choices for scenes that only open them (coop/runflags.openBoonChoice)
+      case 'boonReroll':
+        rerollBoonChoice(w, player);
+        break;
+      case 'boonPick':
+        pickBoon(w, player, cmd.option | 0);
+        break;
       default:
         break;
     }
@@ -205,8 +216,20 @@ export class GameSimImpl implements GameSim, SceneHost {
     const factory = getSceneFactory(kind);
     if (!factory) throw new Error(`[sim] no scene registered for "${kind}"`);
     if (w.scene.leave) w.scene.leave();
+    // run-scoped shared-flag state (see coop/runflags, coop/pact)
+    w.runInit = false;
+    w.startShards = 0;
+    w.pledgeReadyAt = 0;
+    w.lastSparksUsed = 0;
+    w.team.tetherT = 0;
+    for (let i = 0; i < 2; i++) {
+      const p = w.players[i];
+      if (p) p.boonRerolls = 0;
+    }
     w.scene = factory(this, arg);
     w.scene.enter();
+    // start-of-expedition flags (bonus tokens, start shards, start boons …) unless the scene already applied them
+    if (kind === 'expedition') ensureRunInit(w);
   }
   enterHub(): void {
     this.switchScene('hub', null);
@@ -226,7 +249,8 @@ export class GameSimImpl implements GameSim, SceneHost {
     const w = this.w;
     const p = createPlayer(w, index, loadout);
     w.players[index] = p;
-    w.run.players[index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: true, title: loadout.cosmetics?.title };
+    w.run.players[index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: true, title: loadout.cosmetics?.title, soulAct: p.soulAct?.id };
+    syncTeamState(w);
     w.touchRun();
     return p;
   }
@@ -245,6 +269,7 @@ export class GameSimImpl implements GameSim, SceneHost {
       w.despawnActor(cur.actor);
       w.players[player] = null;
       w.run.players[player] = null;
+      syncTeamState(w);
       w.touchRun();
       return;
     }
@@ -286,7 +311,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     recompilePlayer(w, p);
     if (classChanged) resetPlayerForRun(w, p);
     else if (p.up && p.actor.hp > p.actor.maxHp) p.actor.hp = p.actor.maxHp;
-    w.run.players[p.index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: p.connected, title: loadout.cosmetics?.title };
+    w.run.players[p.index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: p.connected, title: loadout.cosmetics?.title, soulAct: p.soulAct?.id };
     w.touchRun();
   }
 

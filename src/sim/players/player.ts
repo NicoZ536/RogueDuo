@@ -12,10 +12,13 @@ import { TEAM_PLAYER, type Actor } from '../core/entities';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { createHud } from '../hud';
+import { syncTeamState } from '../coop/teamflags';
 
 export const PLAYER_RADIUS = 0.45;
 export const PLAYER_BASE_SPEED = 6;
 export const BASE_POTION_COOLDOWN = 8;
+/** Bundle flag prefix: all stacks of the named buff are removed after the next damaging attack. */
+export const CONSUME_BUFF_PREFIX = 'consume_buff_on_attack:';
 
 export class AbilitySlot {
   ab: ResolvedAbility | null = null;
@@ -83,6 +86,34 @@ export class PlayerState {
   combatT = -100;
 
   boons: Record<string, number> = {};
+  /** Shrine boon rerolls left in this expedition (`shrine_reroll_+1`; set by coop/runflags.ensureRunInit). */
+  boonRerolls = 0;
+
+  // ── shared-flag runtime (coop/pact, coop/revive, scripts/progression) ──────
+  /** `cheat_death_per_room` already used in the current room. */
+  cheatDeathUsed = false;
+  /** `coop_last_stand` self-revive already used in the current room. */
+  lastStandUsed = false;
+  /** `coop_double_retaliation`: sim time until which the next direct hit is empowered (<= now = not ready). */
+  retaliationUntil = -1;
+  /** Buff ids named by `consume_buff_on_attack:<id>` flags of the build (rebuilt by applyBuild). */
+  consumeBuffs: string[] = [];
+  /** A consume-on-attack buff empowered a hit and has to be removed at the next step. */
+  buffSpent = false;
+  /** Resource-on-hit bookkeeping: granted at most once per ability and sim tick. */
+  resHitTick = -1;
+  resHitAbility: string | null = null;
+  /** Class resource right before the running cast paid its cost (resourceAbove / resourceBelow of onCast triggers). */
+  castResource = -1;
+  /** Effect script `coop_reunion`: start of the current separation (-1 = together), charged flag, icd end. */
+  apartSince = -1;
+  reunionCharged = false;
+  reunionReadyAt = 0;
+  /** Effect script `coop_combined_ultimate`: sim time of the last ultimate (-100 = none / consumed). */
+  lastUltT = -100;
+  /** `soulact_synchronschlag_mark`: kills of the running soul act activation. */
+  soulActKills = 0;
+
   triggers: TrigRt[] = [];
   readonly trigByEvent: TrigRt[][] = [];
 
@@ -163,11 +194,30 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
   p.potionDef = DB.consumables.find(p.loadout.potion) ?? null;
   p.potionsMax = Math.max(0, Math.round(a.stats[S.potionCharges]));
   if (p.potions > p.potionsMax) p.potions = p.potionsMax;
-  p.soulAct = DB.soulActs.find(p.loadout.soulAct) ?? null;
+  // soul act: a locked act (SoulActDef.unlockNode not allocated in the pact tree) falls back to the first free one
+  let act = DB.soulActs.find(p.loadout.soulAct) ?? null;
+  if (act && act.unlockNode && !((w.campaign.coopTalents?.[act.unlockNode] ?? 0) > 0)) {
+    build.warn(`soul act "${act.id}" is locked (needs ${act.unlockNode})`);
+    act = null;
+    for (const d of DB.soulActs.all()) {
+      if (!d.unlockNode) {
+        act = d;
+        break;
+      }
+    }
+  }
+  p.soulAct = act;
+  const info = w.run.players[p.index];
+  if (info && info.soulAct !== (act ? act.id : undefined)) {
+    info.soulAct = act ? act.id : undefined;
+    w.run.rev++;
+  }
   const rmax = a.stats[S.resourceMax];
   if (p.resource > rmax) p.resource = rmax;
+  p.consumeBuffs.length = 0;
+  for (const f of build.flags.keys()) if (f.startsWith(CONSUME_BUFF_PREFIX)) p.consumeBuffs.push(f.slice(CONSUME_BUFF_PREFIX.length));
   p.hudRev++;
-  void w;
+  syncTeamState(w);
 }
 
 /** Recompile the build from the loadout, the campaign, run boons and active expedition modifiers. */
@@ -248,6 +298,16 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.kills = p.downs = p.revives = 0;
   p.abilityDmg.clear();
   p.dpsBuckets.fill(0);
+  p.cheatDeathUsed = false;
+  p.lastStandUsed = false;
+  p.retaliationUntil = -1;
+  p.buffSpent = false;
+  p.resHitTick = -1;
+  p.castResource = -1;
+  p.apartSince = -1;
+  p.reunionCharged = false;
+  p.reunionReadyAt = 0;
+  p.lastUltT = -100;
   p.hudRev++;
 }
 

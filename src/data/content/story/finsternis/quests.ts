@@ -14,7 +14,8 @@ const quests: QuestDef[] = [
     giver: 'npc_ilm',
     region: 'finsternis',
     requiresFlag: 'story_ilm_gestanden',
-    order: 1,
+    requiresQuest: 'mq_ab_3',
+    order: 19,
     desc: 'Auren, die Sonnenstadt, ist unversehrt – und jeder ihrer Bürger steht in einer Reihe, die zum Sonnenhof führt. Geht durch die Stadt zum Richthof und lest, was der Hochrichter über euch aufgeschrieben hat.',
     objectives: [
       { t: 'expedition', expedition: 'fi_exp1', text: 'Die Expedition „Auren“ abschließen' },
@@ -35,7 +36,7 @@ const quests: QuestDef[] = [
     giver: 'npc_ilm',
     region: 'finsternis',
     requiresQuest: 'mq_fi_1',
-    order: 2,
+    order: 20,
     desc: 'Sieben Kettenanker stehen im Hof des Palastes, sechs gespannt, einer leer, und darüber hängt die schwarze Sonne zum Greifen tief. Erreicht den Ritualhof und seht, was am Tag der Schwarzen Sonne wirklich geschah – auch mit euch.',
     objectives: [
       { t: 'expedition', expedition: 'fi_exp2', text: 'Die Expedition „Der Sonnenhof“ abschließen' },
@@ -57,7 +58,7 @@ const quests: QuestDef[] = [
     giver: 'npc_ilm',
     region: 'finsternis',
     requiresQuest: 'mq_fi_2',
-    order: 3,
+    order: 21,
     desc: 'Hinter dem siebten Anker beginnt die Schwelle, und an ihrem losen Kettenende hält ein müdes Kind alle Toten Elarions zurück. Steigt in die schwarze Sonne und entscheidet zu zweit, was aus der Tür wird.',
     objectives: [
       { t: 'expedition', expedition: 'fi_exp3', text: 'Die Expedition „Das Siegel des Herzens“ abschließen' },

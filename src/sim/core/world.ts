@@ -175,6 +175,11 @@ export class World {
   pledgeReadyAt = 0;
   /** Per-room state, reset by setLayout. */
   readonly room = { eliteRefillUsed: false };
+  /**
+   * Team flags cached by coop/teamflags.syncTeamState (hot-path readers must not do map lookups per hit):
+   * `coop_sync_kill`, `coop_tether` (+ range / root), resonance window bonus in seconds.
+   */
+  readonly team = { syncKill: false, tether: false, tetherRange: 0, tetherRoot: false, resonanceBonus: 0, tetherT: 0 };
   /** Entity ids of destroyed destructible props (for movement collision). */
   readonly deadProps = new Set<number>();
   /** Enemy-team actors that count for "enemies left". */
@@ -514,6 +519,13 @@ export class World {
     this.layout = layout;
     this.roomSerial++;
     this.room.eliteRefillUsed = false;
+    for (let i = 0; i < 2; i++) {
+      const pl = this.players[i];
+      if (!pl) continue;
+      // once-per-room talents (cheat_death_per_room, coop_last_stand)
+      pl.cheatDeathUsed = false;
+      pl.lastStandUsed = false;
+    }
     this.hash.resize(layout.w, layout.h);
     this.rebuildShotGrid();
     for (let i = 0; i < layout.props.length; i++) {

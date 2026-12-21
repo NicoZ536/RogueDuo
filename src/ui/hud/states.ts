@@ -155,7 +155,8 @@ export class DownedOverlay {
     this.cTime.set(Math.ceil(hud.downedT));
     this.cRing.set(this.max > 0 ? hud.downedT / this.max : 0);
     this.cUrgent.set(hud.downedT < 8);
-    if (solo) this.cText.set('Dein letzter Funke flackert – halte durch.');
+    if (hud.lastStand) this.cText.set('Letzter Atemzug: Besiege einen Gegner mit deinem Grundangriff, um wieder aufzustehen.');
+    else if (solo) this.cText.set('Dein letzter Funke flackert – halte durch.');
     else if (partnerDowned) this.cText.set('Ihr seid beide gefallen. Die Finsternis schließt sich.');
     else if (hud.reviveTokens <= 0) this.cText.set('Kein Seelenfunke mehr übrig – nur ein Seelenakt kann dich noch retten.');
     else this.cText.set('Dein Partner kann dich wiederbeleben. Krieche zu ihm!');

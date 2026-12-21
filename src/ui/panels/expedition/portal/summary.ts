@@ -45,7 +45,7 @@ function playerRow(p: PlayerInfo, recommended: [number, number]): HTMLElement {
     'div.rdx-prow',
     { data: { player: p.index } },
     icon(def ? classIcon(def) : 'user', 30, { frame: 'round' }),
-    h('div.rd-grow', h('div.rdx-prow__name.rd-ellipsis', p.name, p.local ? h('span.rd-note', ' (du)') : null), h('div.rd-note', `${def?.name ?? 'Unbekannte Klasse'} · Stufe ${fmtInt(p.level)}`)),
+    h('div.rd-grow', h('div.rdx-prow__name.rd-ellipsis', p.name, p.local ? h('span.rd-note', ' (du)') : null), h('div.rd-note.rd-ellipsis', def?.name ?? 'Unbekannte Klasse'), h('div.rd-note.rd-num', `Stufe ${fmtInt(p.level)}`)),
     badge(VERDICT_TEXT[verdict], { tone: VERDICT_TONE[verdict] }),
   );
 }
@@ -141,7 +141,11 @@ export function renderSummaryStep(host: SummaryHost): void {
   // ── right: rewards and the start controls ──────────────────────────────────
   const side = host.side;
   side.style.setProperty('--rdx-accent', accent);
-  side.append(h('div.rd-eyebrow', 'Belohnungen'), h('div.rdx-tiles', statTile('Risiko', mul(s.reward.rewardMul), 'gold'), statTile('Beute', mul(s.reward.loot)), statTile('EP', mul(s.reward.xp)), statTile('Gold', mul(s.reward.gold))));
+  // with a pending co-op proposal the ready states need the room: the reward tiles shrink to one row
+  const compact = proposal.mode === 'mine' || proposal.mode === 'theirs';
+  const tiles = h('div.rdx-tiles', { class: compact ? 'rdx-tiles--compact' : undefined }, statTile(compact ? 'Risiko' : 'Belohnung', mul(s.reward.rewardMul), 'gold'), statTile('Beute', mul(s.reward.loot)), statTile('EP', mul(s.reward.xp)), statTile('Gold', mul(s.reward.gold)));
+  if (compact) side.append(tiles);
+  else side.append(h('div.rd-eyebrow', 'Belohnungen'), tiles);
 
   const status = h('div.rd-grow.rdx-startstate');
   side.appendChild(status);
@@ -181,8 +185,8 @@ export function renderSummaryStep(host: SummaryHost): void {
       readyRow(info.local?.name ?? 'Du', proposal.localReady, true),
       proposal.localReady ? h('p.rd-note', 'Beide bereit – das Portal öffnet sich …') : null,
     ]);
-    if (!proposal.localReady) side.append(h('div.rdx-btnrow', act('Ablehnen', 'decline', host.withdraw, 'ghost'), act('Bestätigen', 'confirm', host.confirm)));
-    else side.append(h('div.rdx-btnrow', act('Ablehnen', 'decline', host.withdraw, 'ghost'), act('Doch nicht bereit', 'unready', host.unready, 'secondary')));
+    if (!proposal.localReady) side.append(act('Bestätigen', 'confirm', host.confirm), act('Ablehnen', 'decline', host.withdraw, 'ghost'));
+    else side.append(act('Doch nicht bereit', 'unready', host.unready, 'secondary'), act('Ablehnen', 'decline', host.withdraw, 'ghost'));
     return;
   }
   if (!info.local) {

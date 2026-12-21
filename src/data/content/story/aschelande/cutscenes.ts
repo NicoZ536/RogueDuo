@@ -8,7 +8,7 @@
  * new (render area to provide or alias): fx_ash_fall, fx_ember_rise.
  * Audio event ids (audio area to register): music_al_explore, music_al_elite, music_boss_malgrath, ambient_al,
  * sfx_al_distant_drum, sfx_al_count_call, sfx_al_chain_drag, sfx_al_slag_crack, sfx_al_anvil_beat, sfx_al_censer,
- * sfx_al_mold_cool, sfx_al_pyre_roar, sfx_al_sword_draw, sfx_al_pyre_settle, sfx_seal_take.
+ * sfx_al_mold_cool, sfx_al_pyre_roar, sfx_al_sword_draw, sfx_al_pyre_settle, sfx_seal_restore (shared).
  */
 import { DB } from '../../../registry';
 import { NB, cutscene, line } from './helpers';
@@ -222,6 +222,9 @@ const malgrathDeath = cutscene('cs_boss_malgrath_death', 'Wer führt die Zählun
   { t: 'dialog', id: 'dlg_dec_glut' },
   { t: 'anim', tag: 'boss', anim: 'death' },
   { t: 'vfx', fx: 'fx_ember_rise', at: { tag: 'boss' }, scale: 1.2 },
+  // sb_al_6 "Wegtreten": the memory echo of the order, then the pyre after D2 (beats cannot follow the boss).
+  { t: 'wait', dur: 1.5 },
+  { t: 'dialog', id: 'dlg_sb_al_6' },
   { t: 'camera', to: { tag: 'center' }, zoom: 1, dur: 3, ease: 'inout' },
   { t: 'wait', dur: 1 },
   { t: 'letterbox', on: false },
@@ -230,7 +233,7 @@ const malgrathDeath = cutscene('cs_boss_malgrath_death', 'Wer führt die Zählun
 const exp3Outro = cutscene('cs_al_exp3_outro', 'Getragen', [
   { t: 'letterbox', on: true },
   { t: 'camera', to: { tag: 'seal' }, zoom: 1.2, dur: 3, ease: 'inout' },
-  { t: 'sfx', id: 'sfx_seal_take' },
+  { t: 'sfx', id: 'sfx_seal_restore' },
   // Cyan light runs from both of them into the seal of the ember.
   { t: 'vfx', fx: 'fx_soul_absorb', at: { tag: 'p1' }, scale: 1 },
   { t: 'vfx', fx: 'fx_soul_absorb', at: { tag: 'p2' }, scale: 1 },

@@ -58,13 +58,12 @@ const beats: StoryBeatDef[] = [
     lore: ['lore_fw_10'],
   },
   {
+    // After-boss scene: its dialog dlg_sb_fw_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_fw_6',
     region: 'fluesterwald',
     name: 'Was übrig bleibt',
     staging: 'seal_chamber',
-    npc: LK,
-    dialog: 'dlg_sb_fw_6',
-    lore: ['lore_fw_09'],
   },
 ];
 

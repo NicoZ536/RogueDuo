@@ -132,8 +132,9 @@ defs.push(
       [LIORA, 'Ich darf gehen. Ich habe vergessen, wie das geht. Man macht einfach einen Schritt, glaube ich.'],
       [P1, 'Geh.'],
       [LIORA, 'Setzt euch. Rücken an Rücken. So hält es sich am längsten, und jeder von euch sieht eine Hälfte des Himmels.'],
-      [N, 'Die schwarze Sonne flackert ein einziges Mal. Dann steht sie wieder still.'],
       [LIORA, 'Die Laterne lasse ich hier. Wo ich hingehe, brauche ich sie nicht.'],
+      [NHAROS, 'Eine ist durch. Eine.'],
+      [NHAROS, 'Wir zählen jetzt auch. Das haben wir von euch.'],
     ],
     { choices: ILM_SWITCH('dlg_ending_siegel') },
   ),
@@ -162,81 +163,29 @@ defs.push(
       [N, 'Der Schlussring legt sich um den leeren Anker und schließt den Kreis. Andersherum.'],
       [NHAROS, 'Nha-Ros. Der heimholt.', 'solemn'],
       [N, 'Ihr tretet in die Tür, links und rechts. Zwei Pfosten einer Schwelle.'],
-      [N, 'Dann gehen sie zwischen euch hindurch. Die Zehntausend der Glutmark, der Hof von Tiefenhall, die Bürger von Auren.'],
-      [N, 'Die Träger. Dreizehn Paare.'],
       [NHAROS, 'Einer nach dem anderen. Niemand drängt. Wir haben lange genug angestanden, um es zu können.'],
       [LIORA, 'Ich gehe zuletzt. Das habe ich mir ausgesucht.'],
+      [LIORA, 'Du und du. Haltet einander. Nicht zu fest.', 'whisper'],
     ],
-    { choices: ILM_SWITCH('dlg_ending_morgengrauen') },
+    // The procession, Ilm's way (D11) and the dawn are told by cs_ending_morgengrauen (package global).
   ),
-  dialog('dlg_ending_morgengrauen_a', [
-    [ILM, 'Diesmal halte ich bis zum Ende.'],
-    [LIORA, 'Diesmal musst du nicht.'],
-    [N, 'Er geht an ihrer Hand. Er sieht sich nicht um.'],
-    [LIORA, 'Du und du. Haltet einander. Nicht zu fest.', 'whisper'],
-  ]),
-  dialog('dlg_ending_morgengrauen_b', [
-    [N, 'Am Tor der Zuflucht wird ein Mann in einem einzigen Atemzug alt.'],
-    [LIORA, 'Er bleibt. Ihm gehört noch ein wenig Zeit. Soll er sie haben.'],
-    [LIORA, 'Du und du. Haltet einander. Nicht zu fest.', 'whisper'],
-  ]),
 );
 
-// ── Ending II b – „Der Preis“ (switches: ilm → eis → tauherz) ────────────────
-
-const EIS_SWITCH = [
-  branch('Weiter.', 'decision_eis_tauen', 'dlg_ending_durchlass_c'),
-  branch('Weiter.', 'decision_eis_bewahren', 'dlg_ending_durchlass_d'),
-];
-// No choice is visible when the Tauherz was never decided (bible: Ysolde then dies as in _f, told by cs_ending_durchlass).
-const TAUHERZ_SWITCH = [
-  branch('Weiter.', 'decision_tauherz_ysolde', 'dlg_ending_durchlass_e'),
-  branch('Weiter.', 'decision_tauherz_behalten', 'dlg_ending_durchlass_f'),
-];
+// ── Ending II b – „Der Preis“ ────────────────────────────────────────────────
+// In the arena only the act; Ilm (D11), Maren (D4) and Ysolde (D9) are told by cs_ending_durchlass (package global).
 
 defs.push(
-  dialog(
-    'dlg_ending_durchlass',
-    [
-      [LIORA, 'Dann reißt. Ich halte nicht mehr dagegen.'],
-      [N, 'Die Schwelle öffnet sich nicht wie eine Tür. Sie bricht wie ein Damm.'],
-      [NHAROS, 'Frei. Alle. Jetzt.'],
-      [N, 'Alles, was an der Schwelle hängt, geht mit der Flut. Die Hohlen fallen, wo sie stehen.'],
-      [N, 'Das Band zwischen euch spannt sich bis zum Zerreißen. Eine Hand hält die andere über der Kante.'],
-      [P2, 'Ich hab dich.'],
-      [LIORA, 'Nicht loslassen. Nicht jetzt.', 'afraid'],
-      [LIORA, 'Das wäre kein Gehen. Das wäre Fallen.', 'afraid'],
-      [NHAROS, 'Die an uns hingen, gehen mit. Wir können sie nicht abschütteln. Wir konnten es nie.'],
-      [LIORA, 'Ich gehe mit ihnen. Es ist laut. Es ist trotzdem gut.'],
-    ],
-    { choices: ILM_SWITCH('dlg_ending_durchlass') },
-  ),
-  dialog(
-    'dlg_ending_durchlass_a',
-    [
-      [N, 'Ilm hält das Kettenende noch, als es nichts mehr hält. Dann zerfällt er, die Hand an ihrer.'],
-      [ILM, 'Hoheit. – Ich komme mit.', 'whisper'],
-    ],
-    { choices: EIS_SWITCH },
-  ),
-  dialog(
-    'dlg_ending_durchlass_b',
-    [[N, 'Am Tor der Zuflucht fällt ein Mann auf die Knie. Als er aufsteht, ist er alt. Er lebt.']],
-    { choices: EIS_SWITCH },
-  ),
-  dialog(
-    'dlg_ending_durchlass_c',
-    [[LIORA, 'An Maren zieht nichts mehr. Joss ist schon vorausgegangen. Sie bleibt stehen, wo sie steht.']],
-    { choices: TAUHERZ_SWITCH },
-  ),
-  dialog(
-    'dlg_ending_durchlass_d',
-    [[LIORA, 'Im Norden springt ein Eis. Die Frau davor hält ihn fest, und dann gehen sie beide. Zusammen, wenigstens.']],
-    { choices: TAUHERZ_SWITCH },
-  ),
-  dialog('dlg_ending_durchlass_e', [[LIORA, 'In der Zuflucht hustet eine Frau und atmet weiter. Das Tauherz hält.']]),
-  dialog('dlg_ending_durchlass_f', [
-    [LIORA, 'In der Zuflucht legt eine Frau die Feder hin. Das Letzte, was sie aufschreibt, ist ein Befund. Dann geht sie mit.'],
+  dialog('dlg_ending_durchlass', [
+    [LIORA, 'Dann reißt. Ich halte nicht mehr dagegen.'],
+    [N, 'Die Schwelle öffnet sich nicht wie eine Tür. Sie bricht wie ein Damm.'],
+    [NHAROS, 'Frei. Alle. Jetzt.'],
+    [N, 'Alles, was an der Schwelle hängt, geht mit der Flut.'],
+    [N, 'Das Band zwischen euch spannt sich bis zum Zerreißen. Eine Hand hält die andere über der Kante.'],
+    [P2, 'Ich hab dich.'],
+    [LIORA, 'Nicht loslassen. Nicht jetzt.', 'afraid'],
+    [LIORA, 'Das wäre kein Gehen. Das wäre Fallen.', 'afraid'],
+    [NHAROS, 'Die an uns hingen, gehen mit. Wir können sie nicht abschütteln. Wir konnten es nie.'],
+    [LIORA, 'Ich gehe mit ihnen. Es ist laut. Es ist trotzdem gut.'],
   ]),
 );
 
@@ -252,7 +201,6 @@ defs.push(
       [N, 'Die Grenze bricht nicht. Sie wird nur nicht mehr gebraucht.'],
       [P1, 'Wir hören euch.'],
       [NHAROS, 'Wir hören euch auch. Wir hören alles. Es ist nicht laut.'],
-      [N, 'Die Finsternis läuft über den Saum hinaus, langsam, wie Wasser über eine Schwelle.'],
       [LIORA, 'Ich wollte gehen. Jetzt muss niemand mehr gehen. Ich weiß nicht, ob das dasselbe ist.'],
       [NHAROS, 'Es ist still. Es ist gut. Atmet mit uns.'],
       [LIORA, 'Du und du. – Wir.', 'whisper'],

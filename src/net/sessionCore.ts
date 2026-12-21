@@ -57,6 +57,13 @@ export abstract class SessionCore implements NetSession {
   protected everConnected = false;
   protected pcStats: PcStats | null = null;
 
+  /**
+   * A frame could not be handed to the reliable channel while the session is up (send buffer full, channel
+   * closing). The receiver then sees a gap and drops everything after it, so the unacknowledged tail has to be
+   * sent again in order — the liveness layer does that (see SessionBase.retryStalled).
+   */
+  protected txStalled = false;
+
   private iceTimer: ReturnType<typeof setTimeout> | null = null;
   private helloTimer: ReturnType<typeof setTimeout> | null = null;
   private offSignal: Unsubscribe | null = null;
@@ -116,7 +123,8 @@ export abstract class SessionCore implements NetSession {
       this.endSession('timeout', 'Warteschlange übergelaufen', 'queue_overflow');
       return;
     }
-    if (this.phase === 'up' && this.link && this.linkOpen) this.reliable.framesFor(n, this.sendFrame);
+    // while a retransmission is pending, new messages only join the queue (the receiver would drop them anyway)
+    if (this.phase === 'up' && this.link && this.linkOpen && !this.txStalled) this.reliable.framesFor(n, this.sendFrame);
   }
 
   sendBinary(data: ArrayBuffer | ArrayBufferView): void {
@@ -193,8 +201,20 @@ export abstract class SessionCore implements NetSession {
     if (log.length > LOG_LIMIT) log.splice(0, log.length - LOG_LIMIT);
   }
 
+  /**
+   * Emit an event to the app. A listener that throws (a UI bug) must never abort a state transition half-way —
+   * e.g. a failing 'state' listener would otherwise prevent the reconnect from starting.
+   */
+  protected fire<K extends keyof NetSessionEvents>(event: K, payload: NetSessionEvents[K]): void {
+    try {
+      this.emitter.emit(event, payload);
+    } catch (err) {
+      if (typeof console !== 'undefined') console.error(`[net] listener for '${event}' threw`, err);
+    }
+  }
+
   protected emitState(): void {
-    this.emitter.emit('state', this.state);
+    this.fire('state', this.state);
   }
 
   protected ensureStats(): LinkStats {
@@ -218,7 +238,9 @@ export abstract class SessionCore implements NetSession {
   }
 
   protected readonly sendFrame = (frame: string): void => {
-    this.link?.sendReliable(frame);
+    if (this.txStalled) return; // keep the order: nothing overtakes the frame that could not be sent
+    const link = this.link;
+    if (!link || !link.sendReliable(frame)) this.txStalled = true;
   };
 
   protected sendControl(msg: NetMessage): boolean {
@@ -316,9 +338,10 @@ export abstract class SessionCore implements NetSession {
     this.state.errorDetail = undefined;
     this.monitor.reset(monoNow());
     this.ensureStats();
+    this.txStalled = false;
     this.log('Verbindung steht.');
     this.emitState();
-    this.emitter.emit('connected', { resumed: false });
+    this.fire('connected', { resumed: false });
     this.reportRouteSoon();
   }
 
@@ -334,9 +357,10 @@ export abstract class SessionCore implements NetSession {
     this.setPartnerConnected(true);
     this.monitor.heard(monoNow());
     this.log(`Verbindung wiederhergestellt${this.reliable.pending > 0 ? ` – ${this.reliable.pending} Nachricht(en) werden nachgereicht` : ''}.`);
+    this.txStalled = false;
     this.reliable.resend(this.sendFrame);
     this.emitState();
-    this.emitter.emit('connected', { resumed: true });
+    this.fire('connected', { resumed: true });
     this.reportRouteSoon();
   }
 
@@ -361,7 +385,7 @@ export abstract class SessionCore implements NetSession {
 
   /** Sequenced application message. */
   protected handleMessage(msg: NetMessage): void {
-    this.emitter.emit('message', msg);
+    this.fire('message', msg);
   }
 
   /** Stop everything. `linkState` is the final LobbyState.link. */

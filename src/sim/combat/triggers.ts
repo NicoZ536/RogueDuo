@@ -3,7 +3,15 @@
  * Supports every TriggerEvent and TriggerCond field, chance, icd, everyNth and onInterval.
  *
  * Effects of a trigger run through the generic effect executor with the trigger's scale (talent rank / stacks)
- * and are flagged as procs: damage dealt by trigger effects never fires onHit-like triggers again.
+ * and are flagged as procs: damage dealt by trigger effects never fires onHit-like triggers again, heals in them
+ * never fire onHeal (HF.Quiet). Nested trigger firing stops at depth 3.
+ *
+ * Binding condition rules (docs/SIM_GUIDE.md "Verbindliche Semantik"):
+ *  - `abilityTag` matches the tags of the causing hit (ability tags ∪ projectile tags ∪ damage-op tags, for minion
+ *    events the SummonDef tags) OR the resolved tags of the ability named by the event's ability id.
+ *  - `resourceAbove` / `resourceBelow` are fractions of the current maximum: above = resource / max >= x,
+ *    below = resource / max < x. For onCast / onUltimate the resource BEFORE paying the cast's cost counts.
+ *  - `hpBelow` / `hpAbove` / `targetHp*` are fractions; `partnerBeyond` also holds without a standing partner.
  */
 import type { TriggerCond, TriggerDef, TriggerEvent } from '../../data/types';
 import { DAMAGE_TYPES, STATUS_IDS } from '../../shared/ids';
@@ -11,6 +19,7 @@ import type { Actor } from '../core/entities';
 import { TEAM_ENEMY } from '../core/entities';
 import type { World } from '../core/world';
 import type { PlayerState } from '../players/player';
+import { S } from '../core/stats';
 import { runEffects } from './effects';
 import { HF } from './flags';
 
@@ -109,7 +118,10 @@ function condOk(
 ): boolean {
   const a = p.actor;
   if (c.abilityId !== undefined && c.abilityId !== abilityId) return false;
-  if (c.abilityTag !== undefined && (!tags || !tags.includes(c.abilityTag))) return false;
+  if (c.abilityTag !== undefined && !(tags && tags.includes(c.abilityTag))) {
+    const ab = abilityId ? p.build.ability(abilityId) : null;
+    if (!ab || !ab.tags.includes(c.abilityTag)) return false;
+  }
   if (c.dtype !== undefined && DAMAGE_TYPES[dtype] !== c.dtype) return false;
   if (c.status !== undefined && STATUS_IDS[statusIdx] !== c.status) return false;
   if (c.synergyId !== undefined && c.synergyId !== synergyId) return false;
@@ -125,8 +137,13 @@ function condOk(
   if (c.targetHpAbove !== undefined && (!tgt || !(tgt.hp / tgt.maxHp > c.targetHpAbove))) return false;
   if (c.targetIsElite !== undefined && (!tgt || tgt.elite !== c.targetIsElite)) return false;
   if (c.targetIsBoss !== undefined && (!tgt || (tgt.boss || tgt.miniboss) !== c.targetIsBoss)) return false;
-  if (c.resourceAbove !== undefined && !(p.resource > c.resourceAbove)) return false;
-  if (c.resourceBelow !== undefined && !(p.resource < c.resourceBelow)) return false;
+  if (c.resourceAbove !== undefined || c.resourceBelow !== undefined) {
+    const max = a.stats[S.resourceMax];
+    const cur = (ev === TE.onCast || ev === TE.onUltimate) && p.castResource >= 0 ? p.castResource : p.resource;
+    const frac = max > 0 ? cur / max : 0;
+    if (c.resourceAbove !== undefined && !(frac >= c.resourceAbove - 1e-9)) return false;
+    if (c.resourceBelow !== undefined && !(frac < c.resourceBelow)) return false;
+  }
   if (c.partnerWithin !== undefined || c.partnerBeyond !== undefined || c.partnerDowned !== undefined) {
     const partner = w.partnerOf(p.index);
     const pa = partner ? partner.actor : null;
@@ -173,7 +190,7 @@ function tryFire(
   if (def.icd) rt.readyAt = w.time + def.icd;
   const a = p.actor;
   const hasPos = px === px; // not NaN
-  runEffects(w, def.effects, a, tgt, hasPos ? px : tgt ? tgt.x : a.x, hasPos ? py : tgt ? tgt.y : a.y, rt.scale, HF.Proc, abilityId);
+  runEffects(w, def.effects, a, tgt, hasPos ? px : tgt ? tgt.x : a.x, hasPos ? py : tgt ? tgt.y : a.y, rt.scale, HF.Proc | HF.Quiet, abilityId);
 }
 
 /**

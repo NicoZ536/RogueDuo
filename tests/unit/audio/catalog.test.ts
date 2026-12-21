@@ -91,7 +91,9 @@ describe('audio catalogue (fixture content)', () => {
     expect(npc?.voiceProfile).toBe('fx_keeper');
     expect(npc?.loop).toBeUndefined();
     expect(npc?.brief).toContain('Hüterin');
-    expect(npc?.brief).toContain('feierlich'.length > 0 ? 'Emotion' : '');
+    // reused line: the second occurrence (dialog, with its emotion) is appended to the brief
+    expect(npc?.brief).toContain('Auch verwendet: Dialog „fx_dialog“');
+    expect(npc?.brief).toContain('Emotion');
     expect(npc?.sources.sort()).toEqual(['cutscene:fx_cut', 'dialog:fx_dialog']);
     expect(by.get('voice_fx_lord_01')?.voiceProfile).toBe('fx_lord_voice');
     expect(by.get('voice_fx_narr_01')?.voiceProfile).toBe('narrator');

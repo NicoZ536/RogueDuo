@@ -54,13 +54,12 @@ const beats: StoryBeatDef[] = [
     lore: ['lore_al_12'],
   },
   {
+    // After-boss scene: its dialog dlg_sb_al_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_al_6',
     region: 'aschelande',
     name: 'Wegtreten',
     staging: 'pyre_court',
-    npc: 'npc_laternenkind',
-    dialog: 'dlg_sb_al_6',
-    lore: ['lore_al_11'],
   },
 ];
 

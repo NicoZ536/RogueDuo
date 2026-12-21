@@ -130,7 +130,7 @@ export class ItemPicker {
     filterBtn.classList.add('cr-picker__filter');
     filterBtn.classList.toggle('is-on', active > 0);
     this.strip.appendChild(filterBtn);
-    const chips = h('div.cr-picker__chips', { role: 'tablist', aria: { label: 'Art' }, data: { allowTouch: '' } });
+    const chips = h('div.rd-scroll.rd-scroll--x.cr-picker__chips', { role: 'tablist', aria: { label: 'Art' }, data: { allowTouch: '' } });
     const chip = (value: PickerFilter['kind'], text: string, glyph?: string): void => {
       const b = h('button.cr-chip', { type: 'button', role: 'tab', class: this.filter.kind === value ? 'is-active' : undefined, aria: { selected: this.filter.kind === value, label: text }, data: { kind: value } }, glyph ? icon(glyph, 20) : null, glyph ? null : h('span', text));
       b.addEventListener('click', () => {

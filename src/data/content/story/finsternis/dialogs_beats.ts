@@ -224,8 +224,9 @@ defs.push(
     ],
     {
       choices: [
-        branch('Zum Rand des Hofs sehen.', 'decision_eis_tauen', 'dlg_sb_fi_6_a'),
-        branch('Nach Norden sehen.', 'decision_eis_bewahren', 'dlg_sb_fi_6_c'),
+        // The letter is picked up here (lore_fi_13); both branches carry it so that it cannot be missed.
+        { ...branch('Zum Rand des Hofs sehen.', 'decision_eis_tauen', 'dlg_sb_fi_6_a'), reward: { lore: ['lore_fi_13'] } },
+        { ...branch('Nach Norden sehen.', 'decision_eis_bewahren', 'dlg_sb_fi_6_c'), reward: { lore: ['lore_fi_13'] } },
       ],
     },
   ),

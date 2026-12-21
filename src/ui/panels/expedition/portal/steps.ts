@@ -16,6 +16,7 @@ import { emptyState, regionAccent, roman, statTile } from '../shared';
 import {
   difficultyOptions,
   expeditionOptions,
+  lootFactor,
   modifierOptions,
   modifierSlots,
   regionCards,
@@ -205,7 +206,7 @@ function difficultySide(host: StepHost, opt: DifficultyOption): void {
         kv('Elite-Affixe', d.eliteAffixes[0] === d.eliteAffixes[1] ? fmtInt(d.eliteAffixes[0]) : `${fmtInt(d.eliteAffixes[0])}–${fmtInt(d.eliteAffixes[1])}`),
       ),
       h('div.rd-eyebrow.rdx-gap-top', 'Belohnungen'),
-      h('div.rdx-kvs', kv('Beutequalität', mul(d.lootQuality)), kv('Erfahrung', mul(d.xpMul)), kv('Gold', mul(d.goldMul))),
+      h('div.rdx-kvs', kv('Beutequalität', mul(lootFactor(d))), kv('Erfahrung', mul(d.xpMul)), kv('Gold', mul(d.goldMul))),
       h('div.rd-eyebrow.rdx-gap-top', 'Modifikatoren'),
       h('div.rdx-kvs', kv('Freiwillige Plätze', portalSlots > 0 ? `${fmtInt(d.modifierSlots)} + ${fmtInt(portalSlots)} (Portal)` : fmtInt(d.modifierSlots)), kv('Zufällige Pflicht-Modifikatoren', fmtInt(d.forcedModifiers))),
     ),
@@ -236,7 +237,7 @@ export function renderDifficultyStep(host: StepHost): void {
       { type: 'button', class: !opt.unlocked ? 'is-locked' : undefined, style: { '--rdx-accent': d.color }, data: { id: d.id } },
       h('span.rdx-numeral', roman(d.order + 1)),
       h('div.rd-listrow__text', h('div.rd-listrow__title.rdx-diff__name', d.name), h('div.rd-listrow__sub', `Gegner: ${mul(d.enemyHp)} Leben · ${mul(d.enemyDmg)} Schaden`)),
-      h('div.rd-listrow__right', opt.unlocked ? badge(`Beute ${mul(d.lootQuality)}`, { tone: 'gold' }) : icon('lock', 20)),
+      h('div.rd-listrow__right', opt.unlocked ? badge(`Beute ${mul(lootFactor(d))}`, { tone: 'gold' }) : icon('lock', 20)),
     );
     el.addEventListener('click', () => select(opt));
     list.appendChild(el);

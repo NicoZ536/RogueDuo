@@ -42,6 +42,7 @@ export function addBuff(a: Actor, id: string, name: string, icon: string, stats:
   b.t = duration > 0 ? duration : -1;
   b.dur = b.t;
   b.debuff = debuff;
+  b.spent = false;
   a.statsDirty = true;
   return b;
 }
@@ -68,6 +69,20 @@ export function removeBuff(a: Actor, id: string): boolean {
     return true;
   }
   return false;
+}
+
+/** Remove every buff flagged `spent` (see `consume_buff_on_attack:<id>`). */
+export function removeSpentBuffs(a: Actor): void {
+  for (let i = a.buffCount - 1; i >= 0; i--) {
+    const b = a.buffs[i];
+    if (!b.spent) continue;
+    b.spent = false;
+    const last = a.buffCount - 1;
+    a.buffs[i] = a.buffs[last];
+    a.buffs[last] = b;
+    a.buffCount--;
+    a.statsDirty = true;
+  }
 }
 
 export function tickBuffs(a: Actor, dt: number): void {

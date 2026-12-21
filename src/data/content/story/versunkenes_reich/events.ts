@@ -59,7 +59,7 @@ const E: EventRoomDef[] = [
       {
         text: 'Einen falschen Namen nennen.',
         outcomes: [
-          { weight: 3, text: '„Höret! Vorgelassen werden –“ Er stockt. „– zwei, die schon gegangen sind.“ Der Herold verkündet, was vor ihm steht, nicht, was man ihm sagt. Am Fuß der Brücke liegt eine Gabe bereit.', reward: { soulShards: 12 } },
+          { weight: 3, text: '„Höret! Vorgelassen werden –“ Er stockt. „– zwei, die schon gegangen sind.“ Dann verneigt er sich, tiefer als vor jedem anderen. Am Fuß der Brücke liegt eine Gabe bereit.', reward: { soulShards: 12 } },
           { weight: 2, text: '„Dieser Name ist dem Hof unbekannt!“ Auf den Stufen treten die Gardisten vor.', ambush: 1.2, reward: { gold: 80 } },
         ],
       },

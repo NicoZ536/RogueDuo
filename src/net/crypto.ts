@@ -24,7 +24,8 @@ export interface RoomKeys {
 
 function subtle(): SubtleCrypto {
   const s = globalThis.crypto?.subtle;
-  if (!s) throw new Error('WebCrypto (crypto.subtle) is not available — the page must be served over HTTPS or localhost.');
+  // shown to the player as error detail → German
+  if (!s) throw new Error('Verschlüsselung (WebCrypto) ist nicht verfügbar – die Seite muss über HTTPS oder localhost geladen werden.');
   return s;
 }
 

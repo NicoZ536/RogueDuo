@@ -7,7 +7,7 @@
  *   - expanding shock waves, target prediction, room clamping, player enumeration
  */
 import { DB } from '../../../data/registry';
-import type { EnemyAttackDef, ZoneDef } from '../../../data/types';
+import type { EnemyAttackDef, ProjectileDef, ZoneDef } from '../../../data/types';
 import { SIM_DT, STATUS_IDS } from '../../../shared/ids';
 import { distToSegment } from '../../../shared/math';
 import { EntKind, type TelegraphShape } from '../../api';
@@ -16,18 +16,80 @@ import { dealDamage } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { applyHitStatuses } from '../../combat/hits';
 import { knockback } from '../../core/collision';
-import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type Delayed, type StatusOnHit, type Zone } from '../../core/entities';
-import { DTYPE_INDEX } from '../../core/stats';
+import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type AiState, type Delayed, type StatusOnHit, type Zone } from '../../core/entities';
+import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
-import { enemyHitTeam } from '../../enemies/patterns';
+import { enemyHitTeam, enemyTelegraph } from '../../enemies/patterns';
 import type { AttackCtx } from '../../enemies/types';
 
 export const DEG = Math.PI / 180;
 const scratch: Actor[] = [];
 
+// ── params ───────────────────────────────────────────────────────────────────────────────────────────────────
+// Library patterns read their numbers through P / pp, which apply two data conventions on top of the raw
+// EnemyAttackDef.params:
+//   <name>_p<n>   replaces <name> from boss phase n on (1-based; later phases win), e.g. `count_p3`
+//   <name>Coop    replaces <name> while two players are alive in the session, e.g. `countCoop`
+// The resolved variants are cached per attack, phase and co-op state — no allocations at attack time.
+
+const variantCache = new Map<EnemyAttackDef, (Record<string, number> | undefined)[]>();
+const PHASE_KEY = /^(.+)_p(\d+)$/;
+
+/** Number of players that are alive and not downed. */
+export function livingPlayers(w: World): number {
+  let n = 0;
+  for (let i = 0; i < 2; i++) {
+    const p = w.players[i];
+    if (p && p.actor.alive && !p.actor.downed) n++;
+  }
+  return n;
+}
+
+function buildVariant(atk: EnemyAttackDef, phase: number, coop: boolean): Record<string, number> {
+  const out: Record<string, number> = {};
+  const src = atk.params;
+  for (const k of Object.keys(src)) if (!PHASE_KEY.test(k)) out[k] = src[k];
+  for (let n = 2; n <= phase + 1; n++) {
+    for (const k of Object.keys(src)) {
+      const m = PHASE_KEY.exec(k);
+      if (m && Number(m[2]) === n) out[m[1]] = src[k];
+    }
+  }
+  if (coop) {
+    for (const k of Object.keys(out)) {
+      if (k.length > 4 && k.endsWith('Coop')) out[k.slice(0, -4)] = out[k];
+    }
+  }
+  return out;
+}
+
+/** The attack's params with phase / co-op variants applied (cached; do not mutate). */
+export function resolvedParams(w: World, atk: EnemyAttackDef, phase: number): Record<string, number> {
+  const ph = phase > 0 ? phase : 0;
+  const coop = livingPlayers(w) >= 2;
+  const key = ph * 2 + (coop ? 1 : 0);
+  let list = variantCache.get(atk);
+  if (!list) {
+    list = [];
+    variantCache.set(atk, list);
+  }
+  let r = list[key];
+  if (!r) {
+    r = buildVariant(atk, ph, coop);
+    list[key] = r;
+  }
+  return r;
+}
+
+/** Param of the running attack (phase / co-op variants applied) with a default. */
+export function P(c: AttackCtx, name: string, dflt = 0): number {
+  const v = resolvedParams(c.w, c.atk, c.ai.phase)[name];
+  return v === undefined ? dflt : v;
+}
+
 /** Param with one alias (content written against slightly different names keeps working). */
 export function pp(c: AttackCtx, name: string, alias: string, dflt: number): number {
-  const p = c.atk.params;
+  const p = resolvedParams(c.w, c.atk, c.ai.phase);
   const v = p[name];
   if (v !== undefined) return v;
   const a = p[alias];
@@ -130,37 +192,26 @@ function fillBlast(c: AttackCtx, d: Delayed, x: number, y: number, r: number, mu
   d.abilityId = atk.id;
   d.statuses = atkStatuses(atk);
   d.vfx = atk.vfx ?? `explosion_${atk.dtype}`;
-  d.knockback = c.p('knockback');
+  d.knockback = P(c, 'knockback', 0);
 }
 
 /**
  * Telegraphed circle that explodes after `delay` seconds — independent of the attacker's state (it only fizzles
  * if the attacker dies). `mul` scales the attack damage (0 = no hit, e.g. for pure zone drops).
- * With `zone` the blast leaves that zone behind (tick damage = attack damage × zoneMul).
- * `bound`: cancelled if the attacker's windup is interrupted (see cancelBound).
+ * `zone`: the blast leaves EnemyAttackDef.zone behind (params zoneDmg × attacker damage per tick, zoneDuration,
+ * zoneRadius). `bound`: cancelled if the attacker's windup is interrupted (see cancelBound).
  */
-export function scheduleBlast(
-  c: AttackCtx,
-  delay: number,
-  x: number,
-  y: number,
-  r: number,
-  mul = 1,
-  bound = false,
-  zone: ZoneDef | null = null,
-  zoneMul = 0.3,
-  zoneDuration = 0,
-  zoneRadius = 0,
-): Delayed {
+export function scheduleBlast(c: AttackCtx, delay: number, x: number, y: number, r: number, mul = 1, bound = false, zone = false): Delayed {
   const d = c.w.schedule(delay, blastFire);
   fillBlast(c, d, x, y, r, mul, HF.Aoe);
   d.teleId = freeTelegraph(c, { k: 'circle', r }, x, y, 0, delay);
   if (bound) d.tags = BOUND;
-  if (zone) {
-    d.ref = zone;
-    d.n0 = c.amount * zoneMul;
-    d.n1 = zoneDuration;
-    d.n2 = zoneRadius;
+  const zd = zone ? DB.zones.find(c.atk.zone) : undefined;
+  if (zd) {
+    d.ref = zd;
+    d.n0 = c.e.stats[S.weaponDamage] * pp(c, 'zoneDmg', 'tickMul', 0.3);
+    d.n1 = P(c, 'zoneDuration', 0);
+    d.n2 = P(c, 'zoneRadius', 0);
   }
   return d;
 }
@@ -321,3 +372,224 @@ export function countAdds(w: World, ownerId: number): number {
 }
 
 export { TEAM_PLAYER };
+
+// ── per-enemy pattern memory ─────────────────────────────────────────────────────────────────────────────────
+
+/** Hit list (each target once per sweep / charge) and extra telegraph ids of the running attack. */
+class PatternMem {
+  readonly hits = new Uint16Array(24);
+  hitN = 0;
+  readonly teles = new Int32Array(8);
+  teleN = 0;
+}
+// AiState objects are pooled with their actors: one PatternMem per pooled enemy slot, allocated on first use.
+const mems = new WeakMap<AiState, PatternMem>();
+function mem(ai: AiState): PatternMem {
+  let m = mems.get(ai);
+  if (!m) {
+    m = new PatternMem();
+    mems.set(ai, m);
+  }
+  return m;
+}
+/** Forget the hit list (call at the start of every sweep / charge / multi-hit). */
+export function hitsClear(c: AttackCtx): void {
+  mem(c.ai).hitN = 0;
+}
+/** Returns true the first time `id` is seen since hitsClear (and remembers it). */
+export function hitOnce(c: AttackCtx, id: number): boolean {
+  const m = mem(c.ai);
+  const n = m.hitN < m.hits.length ? m.hitN : m.hits.length;
+  for (let i = 0; i < n; i++) if (m.hits[i] === id) return false;
+  m.hits[m.hitN % m.hits.length] = id;
+  m.hitN++;
+  return true;
+}
+export function hitCount(c: AttackCtx): number {
+  return mem(c.ai).hitN;
+}
+
+/**
+ * Additional telegraph of the running attack (beyond the one tracked in ai.teleId): remembered so that
+ * `telesEnd` can remove it when the attack fires early or is interrupted.
+ */
+export function teleExtra(c: AttackCtx, shape: TelegraphShape, x: number, y: number, dir: number, dur: number, follow = false): number {
+  const id = freeTelegraph(c, shape, x, y, dir, dur, follow ? c.e.id : 0);
+  if (id) {
+    const m = mem(c.ai);
+    if (m.teleN < m.teles.length) m.teles[m.teleN++] = id;
+  }
+  return id;
+}
+/** End every extra telegraph of the running attack. */
+export function telesEnd(c: AttackCtx): void {
+  const m = mem(c.ai);
+  for (let i = 0; i < m.teleN; i++) c.w.telegraphEnd(m.teles[i]);
+  m.teleN = 0;
+}
+/** Forget the extra telegraphs without ending them (they run out on their own). */
+export function telesForget(c: AttackCtx): void {
+  mem(c.ai).teleN = 0;
+}
+/** Replace the tracked windup telegraph (aim changed). */
+export function retele(c: AttackCtx, shape: TelegraphShape, x: number, y: number, dir: number, dur: number, follow = false): number {
+  if (c.ai.teleId) {
+    c.w.telegraphEnd(c.ai.teleId);
+    c.ai.teleId = 0;
+  }
+  return enemyTelegraph(c, shape, x, y, dir, dur, follow);
+}
+
+// ── aiming ───────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Result of `predict`. */
+export const aim = { x: 0, y: 0 };
+/** Where `t` will be in `lead` seconds if it keeps its velocity (kept inside the room). Writes `aim`. */
+export function predict(w: World, t: Actor, lead: number): void {
+  aim.x = clampX(w, t.x + t.vx * lead);
+  aim.y = clampY(w, t.y + t.vy * lead);
+}
+
+/** Flight distance of a projectile def. */
+export function projReach(def: ProjectileDef | undefined, dflt = 12): number {
+  return def ? Math.min(40, def.speed * def.lifetime) : dflt;
+}
+
+/** Leave EnemyAttackDef.zone at a point (params zoneDmg | tickMul × attacker damage per tick, zoneDuration, zoneRadius). */
+export function dropZone(c: AttackCtx, x: number, y: number, dfltDmg = 0.3): Zone | null {
+  const def = DB.zones.find(c.atk.zone);
+  if (!def) return null;
+  const z = spawnZone(c.w, def, c.e, x, y, P(c, 'zoneRadius', 0), P(c, 'zoneDuration', 0));
+  z.team = TEAM_ENEMY;
+  z.amount = c.e.stats[S.weaponDamage] * pp(c, 'zoneDmg', 'tickMul', dfltDmg);
+  z.dtype = c.atk.dtype;
+  z.hf = HF.Aoe | HF.Proc;
+  z.abilityId = c.atk.id;
+  return z;
+}
+
+// ── travelling line waves ────────────────────────────────────────────────────────────────────────────────────
+
+function lineWaveStep(w: World, d: Delayed): void {
+  const src = w.getAlive(d.srcId);
+  if (!src) return;
+  const prev = d.n0;
+  const cur = prev + d.n1 * SIM_DT;
+  const cx = Math.cos(d.dir);
+  const cy = Math.sin(d.dir);
+  const half = d.radius;
+  const mx = d.x + cx * cur;
+  const my = d.y + cy * cur;
+  const n = w.queryTargets(mx, my, half + 1.5, d.team, scratch);
+  const dt = DTYPE_INDEX[d.dtype];
+  const gaps = d.scale;
+  const shift = typeof d.ref === 'number' ? d.ref : 0;
+  for (let i = 0; i < n; i++) {
+    const t = scratch[i];
+    if (t === src) continue;
+    const rx = t.x - d.x;
+    const ry = t.y - d.y;
+    const along = rx * cx + ry * cy - t.radius;
+    if (along <= prev || along > cur) continue;
+    const lat = -rx * cy + ry * cx;
+    if (Math.abs(lat) > half + t.radius) continue;
+    if (gaps > 0) {
+      // `gaps` safe lanes of width d.n3, one per equal segment of the wave's width, shifted sideways by `shift`
+      const lane = (half * 2) / gaps;
+      let rel = (lat + half + shift) % lane;
+      if (rel < 0) rel += lane;
+      if (Math.abs(rel - lane / 2) <= d.n3 / 2) continue;
+    }
+    dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
+    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
+    if (d.knockback > 0) knockback(t, t.x - cx, t.y - cy, d.knockback);
+  }
+  d.n0 = cur;
+  if (cur < d.n2) {
+    d.fn = lineWaveStep;
+    d.t = 0;
+  }
+}
+
+/**
+ * Start a travelling wave front: a wall `width` metres wide that starts at (x, y) and moves `length` metres
+ * along `dir` at `speed` m/s. Every target is hit once, when the front reaches it (dash i-frames avoid it).
+ * `gaps` > 0 leaves that many safe lanes of `gapWidth` metres (one per equal segment, shifted by `gapShift`).
+ */
+export function startLineWave(c: AttackCtx, x: number, y: number, dir: number, length: number, width: number, speed: number, delay = 0, mul = 1, gaps = 0, gapWidth = 0, gapShift = 0): Delayed {
+  const d = c.w.schedule(delay, lineWaveStep);
+  fillBlast(c, d, x, y, width / 2, mul, HF.Aoe);
+  d.vfx = null;
+  d.dir = dir;
+  d.n0 = 0;
+  d.n1 = speed;
+  d.n2 = length;
+  d.n3 = gapWidth;
+  d.scale = gaps;
+  d.ref = gapShift;
+  return d;
+}
+
+// ── raw delayed blasts (no AttackCtx at fire time: marks, mines, mechanics, affixes) ─────────────────────────
+
+function rawBlastFire(w: World, d: Delayed): void {
+  if (d.teleId) w.telegraphEnd(d.teleId);
+  const src = d.srcId ? w.getAlive(d.srcId) : null;
+  if (d.n0 > 0 && !src) return; // n0 = 1: fizzles without its source
+  const n = w.queryTargets(d.x, d.y, d.radius, d.team, scratch);
+  const dt = DTYPE_INDEX[d.dtype];
+  for (let i = 0; i < n; i++) {
+    const t = scratch[i];
+    if (t === src) continue;
+    dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
+    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
+    if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
+  }
+  if (d.vfx) w.vfx(d.vfx, d.x, d.y, 0, d.radius);
+}
+
+/**
+ * Telegraphed circle blast described by plain values. `amount` is the base damage (source bonuses still apply
+ * if the source is alive). `needsSrc`: the blast fizzles when the source died in the meantime.
+ */
+export function rawBlast(
+  w: World,
+  delay: number,
+  src: Actor | null,
+  team: number,
+  x: number,
+  y: number,
+  r: number,
+  amount: number,
+  dtype: Delayed['dtype'],
+  abilityId: string | null,
+  statuses: readonly StatusOnHit[] | null,
+  vfx: string | null,
+  style: 'danger' | 'boss' | 'soul' | 'hazard' = 'danger',
+  needsSrc = false,
+): Delayed {
+  const d = w.schedule(delay, rawBlastFire);
+  d.srcId = src ? src.id : 0;
+  d.team = team;
+  d.x = x;
+  d.y = y;
+  d.radius = r;
+  d.amount = amount;
+  d.dtype = dtype;
+  d.hf = HF.Aoe;
+  d.abilityId = abilityId;
+  d.statuses = statuses;
+  d.vfx = vfx;
+  d.n0 = needsSrc ? 1 : 0;
+  d.teleId = w.telegraph({ k: 'circle', r }, x, y, 0, delay, true, undefined, style);
+  return d;
+}
+
+const atkById = new Map<string, EnemyAttackDef>();
+/** Remember an attack def so that zone / timer callbacks can find it again by `abilityId`. */
+export function rememberAtk(atk: EnemyAttackDef): void {
+  if (!atkById.has(atk.id)) atkById.set(atk.id, atk);
+}
+export function recallAtk(id: string | null): EnemyAttackDef | undefined {
+  return id ? atkById.get(id) : undefined;
+}

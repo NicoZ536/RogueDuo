@@ -15,7 +15,7 @@ const Q: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 1,
+    order: 7,
     requiresFlag: 'region_versunkenes_reich_unlocked',
     desc: 'Tiefenhall, der Krönungssitz am Kronsee, liegt bis zu den Dächern unter stillem Wasser, und unter Wasser läuten Glocken. Öffnet über die Kronschleusen einen Weg in die ertrunkene Residenz.',
     objectives: [
@@ -31,7 +31,7 @@ const Q: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 2,
+    order: 8,
     requiresQuest: 'mq_vr_1',
     desc: 'In den Hofgärten verneigt sich der Hofstaat noch immer in der Strömung, und vor der Thronhalle hält jemand Wache, der niemanden vorlässt. Findet heraus, was der König befohlen hat.',
     objectives: [
@@ -47,7 +47,7 @@ const Q: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 3,
+    order: 9,
     requiresQuest: 'mq_vr_2',
     desc: 'Der König hält Audienz, und das Wasser steht hoch. Tretet vor den Thron von Tiefenhall und tragt das dritte Siegel.',
     objectives: [

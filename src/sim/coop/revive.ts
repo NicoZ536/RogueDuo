@@ -7,6 +7,16 @@
  *  - Everyone down → the scene's onAllDown hook (expedition failed).
  *  - Solo: one 'Letzter Funke' per run stands the player up again automatically.
  *  - rules.downed === 'auto' (hub, training): players simply get up again after a moment.
+ *
+ * Shared flags (binding numbers in the content tables COOP_ENGINE_FLAGS / PROGRESSION_FLAGS):
+ *  - `bleedout_time_+5` (downed player): +5 s bleed-out per count.
+ *  - `revive_hp_+10` (revived player): +10 percentage points of max hp per count — partner revive, Letzter Funke
+ *    and soul act revives; not for the `coop_last_stand` self-revive.
+ *  - `revive_token_+1`: solo it raises the number of Letzte Funken per run (1 + team count), see coop/runflags.
+ *  - `coop_last_stand`: a downed player keeps the basic attack (damage × 0.5); a kill while the partner still
+ *    stands gets them up with 20 % hp, without a token, once per room. onRevive fires only for them.
+ *  - onRevive: once for the revived player and once for the helper; self-rescues fire it only for the rescued.
+ *  - onAllyDowned: for the partner who is still standing, target = the downed player.
  */
 import { ANIM_IDS } from '../../data/types';
 import { Btn } from '../api';
@@ -15,8 +25,16 @@ import { TE, fireTriggers } from '../combat/triggers';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
 import type { PlayerState } from '../players/player';
+import { teamFlagSum } from './teamflags';
 
 export const BLEED_OUT_TIME = 30;
+/** Seconds per `bleedout_time_+5` count. */
+export const BLEED_OUT_PER_FLAG = 5;
+/** Fraction of max hp per `revive_hp_+10` count. */
+export const REVIVE_HP_PER_FLAG = 0.1;
+/** `coop_last_stand`: damage multiplier of a downed player's basic attack, hp fraction after the self-revive. */
+export const LAST_STAND_DAMAGE_MUL = 0.5;
+export const LAST_STAND_REVIVE_HP = 0.2;
 export const REVIVE_TIME = 3;
 export const REVIVE_RANGE = 2;
 export const REVIVE_HP = 0.4;
@@ -71,8 +89,9 @@ export function playerDowned(w: World, p: PlayerState): void {
     return;
   }
   if (isSolo(w, p)) {
-    if (!w.lastSparkUsed) {
-      w.lastSparkUsed = true;
+    // solo: 1 + `revive_token_+1` counts self-rescues per run
+    if (w.lastSparksUsed < 1 + teamFlagSum(w, 'revive_token_+1')) {
+      w.lastSparksUsed++;
       p.autoReviveT = LAST_SPARK_DELAY;
       p.downedT = -1;
       w.emit({ t: 'float', text: 'Letzter Funke', x: a.x, y: a.y, style: 'good' });
@@ -83,19 +102,26 @@ export function playerDowned(w: World, p: PlayerState): void {
     }
     return;
   }
-  p.downedT = BLEED_OUT_TIME;
+  p.downedT = BLEED_OUT_TIME + BLEED_OUT_PER_FLAG * p.build.flagCount('bleedout_time_+5');
   const partner = w.partnerOf(p.index);
   if (partner && partner.up) fireTriggers(w, partner, TE.onAllyDowned, a);
   if (!anyPlayerUp(w)) w.scene.onAllDown?.();
 }
 
-/** Stand a player up again. `by` = reviving player index or -1. */
-export function revivePlayer(w: World, p: PlayerState, hpPct: number, by: number): void {
+/**
+ * Stand a player up again. `by` = reviving player index or -1. `bonus` = apply the revived player's
+ * `revive_hp_+10` flag (everything except the last-stand self-revive and the 'auto' rules).
+ */
+export function revivePlayer(w: World, p: PlayerState, hpPct: number, by: number, bonus = true): void {
   const a = p.actor;
   a.alive = true;
   a.downed = false;
   a.targetable = true;
   refreshStats(a);
+  if (bonus && hpPct < 1) {
+    hpPct += REVIVE_HP_PER_FLAG * p.build.flagCount('revive_hp_+10');
+    if (hpPct > 1) hpPct = 1;
+  }
   a.hp = Math.max(1, a.stats[S.maxHp] * hpPct);
   a.invulnT = REVIVE_INVULN;
   a.anim = ANIM_REVIVE;
@@ -110,6 +136,21 @@ export function revivePlayer(w: World, p: PlayerState, hpPct: number, by: number
   w.emit({ t: 'revived', player: p.index, by });
   w.vfx('heal_soul', a.x, a.y, undefined, undefined, a.id);
   fireTriggers(w, p, TE.onRevive, by >= 0 ? w.playerActor(by) : null);
+}
+
+/** May this downed player still use the basic attack (`coop_last_stand`)? */
+export function lastStandActive(w: World, p: PlayerState): boolean {
+  return p.actor.downed && !p.dead && p.autoReviveT < 0 && w.rules.downed === 'coop' && w.rules.combat && p.build.hasFlag('coop_last_stand');
+}
+
+/** `coop_last_stand`: the downed player `p` killed an enemy. Stands up once per room while the partner still stands. */
+export function lastStandKill(w: World, p: PlayerState): void {
+  if (p.lastStandUsed || !lastStandActive(w, p)) return;
+  const partner = w.partnerOf(p.index);
+  if (!partner || !partner.up) return;
+  p.lastStandUsed = true;
+  revivePlayer(w, p, LAST_STAND_REVIVE_HP, -1, false);
+  w.emit({ t: 'float', text: 'Letzter Atemzug', x: p.actor.x, y: p.actor.y, style: 'good' });
 }
 
 /** Per-tick downed handling for one player (bleed-out, auto stand-up). */

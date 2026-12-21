@@ -160,8 +160,8 @@ defs.push(
 // sb_fk_6 – Ihr Name (crypt_ice_after) · speaker from here: npc_liora · Weiche eis, inside tauen: Weiche maren
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Both branch choices grant the lantern-light aura (STORY_BIBLE §11.2: unlocked with story_liora_erkannt). */
-const lanternAura = { cosmetics: ['cos_aura_laternenlicht'] };
+/** Both branch choices grant the lantern-light aura (STORY_BIBLE §11.2: unlocked with story_liora_erkannt) and lore_fk_12. */
+const lanternAura = { cosmetics: ['cos_aura_laternenlicht'], lore: ['lore_fk_12'] };
 
 defs.push(
   dialog(

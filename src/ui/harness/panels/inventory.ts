@@ -95,7 +95,7 @@ async function main(): Promise<void> {
       open === 'worn'
         ? worn[0]
         : p.inventory.find((it) =>
-            open === 'set' ? !!it.set : open === 'artifact' ? !!it.artifact && it.identified !== false : open === 'locked' ? !!it.locked : open === 'unidentified' ? it.identified === false : it.rarity === open || (itemKind(it) === open && !it.unique),
+            open === 'set' ? !!it.set : open === 'artifact' ? !!it.artifact && it.identified !== false : open === 'locked' ? !!it.locked : open === 'unidentified' ? it.identified === false : !it.locked && (it.rarity === open || (itemKind(it) === open && !it.unique)),
           );
     if (hit) params.uid = hit.uid;
   }

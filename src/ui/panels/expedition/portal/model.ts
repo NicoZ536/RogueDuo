@@ -279,9 +279,17 @@ export interface RewardPreview {
   gold: number;
 }
 
+/**
+ * Loot quality factor of a difficulty. The difficulty content stores `lootQuality` as a bonus on top of the
+ * base quality (Wanderer 0, Veteran 0.25 …), so the factor is 1 + bonus.
+ */
+export function lootFactor(difficulty: DifficultyDef | undefined): number {
+  return 1 + Math.max(0, difficulty?.lootQuality ?? 0);
+}
+
 export function rewardPreview(difficulty: DifficultyDef | undefined, modifierIds: readonly string[]): RewardPreview {
   const mul = rewardMultiplier(modifierIds);
-  return { rewardMul: mul, loot: (difficulty?.lootQuality ?? 1) * mul, xp: (difficulty?.xpMul ?? 1) * mul, gold: (difficulty?.goldMul ?? 1) * mul };
+  return { rewardMul: mul, loot: lootFactor(difficulty) * mul, xp: (difficulty?.xpMul ?? 1) * mul, gold: (difficulty?.goldMul ?? 1) * mul };
 }
 
 // ── selection & setup ────────────────────────────────────────────────────────

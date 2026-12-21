@@ -86,7 +86,9 @@ export abstract class BuildingPanel extends Panel {
   mount(): void {
     const def = DB.hubBuildings.find(this.building);
     const npc = def ? DB.npcs.find(def.npc) : undefined;
-    this.title = def ? (npc ? `${def.name} · ${npc.title} ${npc.name}` : def.name) : this.title;
+    // "Bibliothek · Archivarin Selma"; long NPC titles ("Meisterin der Trainingshalle") would only repeat the
+    // building name and get cut off, so those show the name alone
+    this.title = def ? (npc ? `${def.name} · ${npc.title.length <= 14 ? `${npc.title} ` : ''}${npc.name}` : def.name) : this.title;
     this.el.classList.add('rd-cx');
     this.el.dataset.building = this.building;
 

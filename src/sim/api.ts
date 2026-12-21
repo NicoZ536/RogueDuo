@@ -63,6 +63,7 @@ export type PlayerCommand =
   | { c: 'cutsceneDone'; id: string }
   | { c: 'shopBuy'; offer: number }
   | { c: 'boonPick'; option: number }
+  | { c: 'boonReroll' } // replace the options of the own pending boon choice (needs RunState.boonChoice[i].rerolls > 0)
   | { c: 'eventPick'; option: number }
   | { c: 'ready'; ready: boolean } // ready-up at the portal / before the boss door
   | { c: 'pause'; on: boolean }
@@ -409,6 +410,11 @@ export interface PlayerHud {
   downedT: number;
   /** 0..1 progress of an ongoing revive (as reviver or as the one being revived). */
   reviveProgress: number;
+  /**
+   * Optional, additive: true while the player is downed but may still use the basic attack and can stand up by
+   * killing an enemy (co-op talent "Letzter Atemzug"). The downed overlay shows a hint.
+   */
+  lastStand?: boolean;
   buffs: BuffHud[];
   /** Context action for the interact button (null = none in range). */
   interact: { ent: number; prompt: string; hold: number; progress: number; blocked?: string } | null;
@@ -536,6 +542,13 @@ export interface RunState {
     rewardMul: number;
     /** Active modifier ids including curses picked up during the run. */
     modifiers: string[];
+    /**
+     * Optional, additive: room types on the expedition map are visible up to `map layer of the current node +
+     * revealLayers`; nodes beyond are shown as unknown ("?"). Absent = everything visible. Hidden nodes stay hidden.
+     */
+    revealLayers?: number;
+    /** Optional, additive: run shards granted at the start (not converted into permanent shards at the end). */
+    startShards?: number;
   } | null;
   objective: string;
   wave: number;
@@ -543,6 +556,11 @@ export interface RunState {
   enemiesLeft: number;
   soulEnergy: number;
   soulEnergyMax: number;
+  /**
+   * Optional, additive: a present player has "Beutegespür" — the minimap marks chests, secret walls (interactables
+   * flagged Hidden stay closed, only their position is shown) and health / soul orbs of the current room.
+   */
+  revealSecrets?: boolean;
   boss: BossBar | null;
   /** Votes of both players for the current choice (-1 = none yet). Used for doors, dialog choices, events. */
   votes: [number, number];
@@ -571,8 +589,11 @@ export interface RunState {
   cutscene: string | null;
   event: { id: string; resultText: string | null } | null;
   shop: { offers: ShopOffer[] } | null;
-  /** Pending boon choice per player (null = none). */
-  boonChoice: ({ options: string[]; picked: number } | null)[];
+  /**
+   * Pending boon choice per player (null = none). `rerolls` (optional, additive) = rerolls this player may still
+   * use on THIS choice via `{ c: 'boonReroll' }` (0 / absent = no reroll button).
+   */
+  boonChoice: ({ options: string[]; picked: number; rerolls?: number } | null)[];
   /** Challenge room / puzzle timer and text. */
   challenge: { text: string; timeLeft: number; progress: number; goal: number } | null;
   summary: RunSummary | null;

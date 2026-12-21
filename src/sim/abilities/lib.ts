@@ -6,8 +6,13 @@
  * `AbilityDef.script`: 'melee_arc', 'thrust', 'whirl', 'projectile', 'fan', 'nova', 'ground_aoe', 'beam',
  * 'dash', 'blink', 'leap_slam', 'zone', 'trap', 'summon', 'self_buff', 'ally_heal', 'chain', 'pull'
  * ('projectile_fan' is an alias of 'projectile').
- * Pure-data projectile / zone / summon abilities look up the ProjectileDef / ZoneDef / SummonDef with the
- * ability's own id.
+ * Pure-data projectile / zone / summon abilities look up their ProjectileDef / ZoneDef / SummonDef by id
+ * convention: `<abilityId>_proj` / `<abilityId>_zone` / `<abilityId>_summon` first, then the ability's own id
+ * (see `conventionId`). Anything else needs a registered script with PrimOpts.
+ *
+ * Ability params override def numbers (binding): zone `radius`, `duration`, `tickInterval`, `tickCoeff` | `coeff`
+ * (damage ticks), `healPct` / `healCoeff` (heal ticks); summon `count`, `duration`, `hpPct`, `damageCoeff`, `cap`;
+ * projectile flight distance = ability range (see prims.shoot).
  *
  * Param conventions (all optional unless stated):
  *   coeff (coeff2 / coeff3 for combo steps 2 / 3), radius, arc (degrees, arc3 for step 3), width, lunge,
@@ -28,9 +33,9 @@ import type { Actor, Delayed } from '../core/entities';
 import { S } from '../core/stats';
 import { World } from '../core/world';
 import { removeZone, spawnZone } from './zones';
-import { applySelfStatuses, blastNow, hit, hitOptExtra, hitArc, hitCircle, hitLine, projDef, rayLength, scheduleBlast, shoot, zoneAt, zoneDef } from './prims';
+import { applySelfStatuses, applyZoneParams, blastNow, hit, hitOptExtra, hitArc, hitCircle, hitLine, projDef, rayLength, scheduleBlast, shoot, zoneAt, zoneDef } from './prims';
 import { registerAbilityScript } from './registry';
-import { spawnSummon } from './summons';
+import { notifySummoned, spawnSummon } from './summons';
 import { pickEnemy } from './targeting';
 import type { AbilityScript, CastCtx } from './types';
 import { aimLobbed } from './projectiles';
@@ -50,6 +55,24 @@ export interface PrimOpts {
 
 const scratch: Actor[] = [];
 const DEG = Math.PI / 180;
+
+const conventionCache = new Map<string, string>();
+/**
+ * Def id of a pure-data ability by convention: `<abilityId>_<suffix>` if such a def exists, else the ability id.
+ * `kind` selects the registry.
+ */
+export function conventionId(abilityId: string, kind: 'proj' | 'zone' | 'summon'): string {
+  const key = `${kind}:${abilityId}`;
+  let id = conventionCache.get(key);
+  if (id === undefined) {
+    const suffixed = `${abilityId}_${kind}`;
+    const reg = kind === 'proj' ? DB.projectiles : kind === 'zone' ? DB.zones : DB.summons;
+    id = reg.has(suffixed) ? suffixed : abilityId;
+    // only cache hits: content may still be registering while the first casts of a test run
+    if (reg.has(id)) conventionCache.set(key, id);
+  }
+  return id;
+}
 
 function finish(c: CastCtx, o: PrimOpts | undefined): void {
   if (!o) return;
@@ -194,7 +217,7 @@ export function whirl(o?: PrimOpts): AbilityScript {
 export function projectile(o?: PrimOpts): AbilityScript {
   return {
     fire(c) {
-      const def = projDef(o?.proj ?? c.ab.id);
+      const def = projDef(o?.proj ?? conventionId(c.ab.id, 'proj'));
       if (def) fireFan(c, def, stepCoeff(c));
       finish(c, o);
     },
@@ -383,15 +406,19 @@ export function leapSlam(o?: PrimOpts): AbilityScript {
   };
 }
 
-/** Persistent zone at the aim point (ground targeting) or on the caster: `radius`, `duration`, `tickCoeff`. */
+/**
+ * Persistent zone at the aim point (ground targeting) or on the caster. Params (all override the ZoneDef numbers):
+ * `radius`, `duration`, `tickInterval`, `tickCoeff` | `coeff` (damage ticks), `healPct` / `healCoeff` (heal ticks).
+ */
 export function zone(o?: PrimOpts): AbilityScript {
   return {
     fire(c) {
-      const def = zoneDef(o?.zone ?? c.ab.id);
+      const def = zoneDef(o?.zone ?? conventionId(c.ab.id, 'zone'));
       if (def) {
         const self = c.ab.def.targeting === 'self';
         const z = zoneAt(c, def, self ? c.actor.x : c.tx, self ? c.actor.y : c.ty, c.p('radius', 0), c.p('duration', 0), c.p('tickCoeff', c.p('coeff', 0)));
         z.dir = c.dir;
+        applyZoneParams(c, z);
         if (c.ab.statuses.length > 0) z.statuses = c.ab.statuses;
         castVfx(c, `cast_${c.ab.dtype}`, c.actor.x, c.actor.y);
       }
@@ -406,20 +433,26 @@ export function trap(o?: PrimOpts): AbilityScript {
   return zone(o);
 }
 
-/** Summon `count` minions of opts.summon (default: ability id) next to the aim point. */
+/**
+ * Summon `count` minions of opts.summon (default: `<abilityId>_summon`, then the ability id) next to the aim point.
+ * Params override the SummonDef numbers: `duration`, `hpPct`, `damageCoeff`, `cap`. onSummon fires once per cast.
+ */
 export function summon(o?: PrimOpts): AbilityScript {
   return {
     fire(c) {
-      const def = DB.summons.find(o?.summon ?? c.ab.id);
+      const def = DB.summons.find(o?.summon ?? conventionId(c.ab.id, 'summon'));
       if (def) {
         const n = Math.max(1, Math.round(c.p('count', 1)));
         const self = c.ab.def.targeting === 'self' || c.ab.def.targeting === 'ally';
         const bx = self ? c.actor.x : c.tx;
         const by = self ? c.actor.y : c.ty;
+        let first: Actor | null = null;
         for (let i = 0; i < n; i++) {
           const ang = c.dir + ((i + 0.5) / n) * Math.PI * 2;
-          spawnSummon(c.w, def, c.actor, bx + Math.cos(ang) * 1.3, by + Math.sin(ang) * 1.3, c.p('duration', 0));
+          const m = spawnSummon(c.w, def, c.actor, bx + Math.cos(ang) * 1.3, by + Math.sin(ang) * 1.3, c.p('duration', 0), false, c.p('hpPct', 0), c.p('damageCoeff', 0), c.p('cap', 0));
+          if (!first) first = m;
         }
+        if (first) notifySummoned(c.w, c.actor, first);
         castVfx(c, `spawn_${c.ab.dtype}`, bx, by);
       }
       finish(c, o);

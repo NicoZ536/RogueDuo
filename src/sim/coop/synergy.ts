@@ -78,15 +78,6 @@ function ensureTables(): void {
   }
 }
 
-function soulGainMul(w: World): number {
-  let m = 0;
-  for (let i = 0; i < 2; i++) {
-    const p = w.players[i];
-    if (p && p.actor.stats[S.soulGain] > m) m = p.actor.stats[S.soulGain];
-  }
-  return 1 + m;
-}
-
 /**
  * Fire a synergy if it is off cooldown. `mask` = bit mask of the involved player indices,
  * `solo` = both halves came from one player / the environment (scaled by soloPower).
@@ -98,7 +89,7 @@ function fire(w: World, info: SynInfo, mask: number, solo: boolean, src: Actor |
   ready[info.index] = w.time + def.icd;
   const scale = solo ? (def.soloPower ?? 0.5) : 1;
   w.counters.synergies++;
-  w.addSoulEnergy(def.soulEnergy * scale * soulGainMul(w));
+  w.gainSoulEnergy(def.soulEnergy * scale);
   w.emit({ t: 'synergy', id: def.id, x, y, players: mask });
   w.emit({ t: 'progress', ev: { p: 'synergy', id: def.id } });
   if (def.vfx) w.vfx(def.vfx, x, y);

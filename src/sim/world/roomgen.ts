@@ -128,12 +128,12 @@ export const GENERIC_GEN = 'gen_generic';
 export const GENERIC_ARENA = 'arena_generic';
 
 /**
- * Build a room: boss / miniboss rooms use the arena registered for `req.arena` (fallback: the generic circular
- * arena), everything else the region's generator (fallback: 'gen_generic').
+ * Build a room: boss / miniboss rooms use the arena registered for `req.arena` (fallbacks: `arena_<regionId>`,
+ * then the generic circular arena), everything else the region's generator (fallback: 'gen_generic').
  */
 export function generateRoom(req: RoomRequest): RoomLayout {
   if (req.roomType === 'boss' || req.roomType === 'miniboss') {
-    const arena = (req.arena ? arenas.get(req.arena) : undefined) ?? (req.roomType === 'boss' ? arenas.get(GENERIC_ARENA) : undefined);
+    const arena = (req.arena ? arenas.get(req.arena) : undefined) ?? (req.region ? arenas.get(`arena_${req.region.id}`) : undefined) ?? arenas.get(GENERIC_ARENA);
     if (arena) return arena(req);
   }
   const gen = (req.region ? gens.get(req.region.roomGen) : undefined) ?? gens.get(GENERIC_GEN);
@@ -173,6 +173,8 @@ export class RoomBuilder {
   mask: Uint8Array;
   /** Walkable area in m² (valid after spawnsAndExits). */
   area = 0;
+  /** Approach points of sealed pockets, connected to the main area by spawnsAndExits. */
+  readonly approaches: Point[] = [];
   readonly cx: number;
   readonly cy: number;
 
@@ -238,14 +240,15 @@ export class RoomBuilder {
     }
   }
 
-  // ── secrets ──────────────────────────────────────────────────────────────
+  // ── sealed pockets (secrets, puzzle chambers) ────────────────────────────
   /**
-   * Hidden pocket in the left / right wall, sealed by a two-cell wall plug (the secret wall). Call after the
-   * shape was carved and before spawnsAndExits. kind 'exit' prepares the hidden exit, 'alcove' a bonus chest.
+   * 3×3 pocket in the left / right wall, sealed by a 2×3 wall plug. Call after the shape was carved and before
+   * spawnsAndExits (which connects the approach cell). Returns the plug cells, the pocket centre and the
+   * approach point in front of the plug.
    */
-  secret(kind: 'alcove' | 'exit', side: 'left' | 'right'): void {
+  pocket(side: 'left' | 'right', yFrac = 0.5): { cells: number[]; inside: Point; door: Point; plug: Point } {
     const l = this.l;
-    const ym = Math.max(8, Math.min(l.h - 10, Math.floor(l.h / 2) + this.rng.int(-2, 1)));
+    const ym = Math.max(11, Math.min(l.h - 10, Math.floor(l.h * yFrac) + this.rng.int(-2, 1)));
     const left = side === 'left';
     const col = (k: number): number => (left ? 1 + k : l.w - 2 - k); // k = distance from the outer wall
     // solid block: 7 columns × 7 rows
@@ -258,14 +261,65 @@ export class RoomBuilder {
     for (let y = ym - 3; y <= ym + 3; y++) for (let k = 0; k <= 5; k++) this.protect[y * l.w + col(k)] = 1;
     const inside = { x: col(1) + 0.5, y: ym + 0.5 };
     const door = { x: col(6) + 0.5, y: ym + 0.5 };
-    // approach cell in front of the plug (connected to the main area later)
+    // approach cell in front of the plug (connected to the main area by spawnsAndExits)
     l.tiles[ym * l.w + col(6)] = Tile.Floor;
-    this.meta.secretWalls.push({ kind, x: (col(3) + col(4)) / 2 + 0.5, y: ym + 0.5, cells, inside });
-    this.meta.anchors[kind === 'exit' ? 'secret_door' : 'secret_approach'] = door;
-    if (kind === 'exit') this.meta.secretExit = inside;
-    else this.meta.interactables.push({ def: 'chest', x: inside.x, y: inside.y, tag: 'secret_chest', early: false });
-    this.meta.interactables.push({ def: 'secret_wall', x: door.x + (left ? -0.6 : 0.6), y: door.y, tag: `secret_wall${this.meta.secretWalls.length - 1}`, early: true });
+    this.approaches.push(door);
     this.keepOut.push({ x: door.x, y: door.y, r: 2.2 });
+    return { cells, inside, door, plug: { x: (col(3) + col(4)) / 2 + 0.5, y: ym + 0.5 } };
+  }
+
+  /**
+   * Hidden pocket behind a secret wall. kind 'exit' prepares the hidden exit, 'alcove' a bonus chest.
+   * Call after the shape was carved and before spawnsAndExits.
+   */
+  secret(kind: 'alcove' | 'exit', side: 'left' | 'right'): void {
+    const left = side === 'left';
+    const p = this.pocket(side);
+    this.meta.secretWalls.push({ kind, x: p.plug.x, y: p.plug.y, cells: p.cells, inside: p.inside });
+    this.meta.anchors[kind === 'exit' ? 'secret_door' : 'secret_approach'] = p.door;
+    if (kind === 'exit') this.meta.secretExit = p.inside;
+    else this.meta.interactables.push({ def: 'chest', x: p.inside.x, y: p.inside.y, tag: 'secret_chest', early: false });
+    this.meta.interactables.push({ def: 'secret_wall', x: p.door.x + (left ? -0.6 : 0.6), y: p.door.y, tag: `secret_wall${this.meta.secretWalls.length - 1}`, early: true });
+  }
+
+  /**
+   * Chamber closed by a barrier gate (puzzle rooms): a pocket whose plug is registered as gate `tag`.
+   * Returns the pocket centre (place the lever / reward there with `interact(…, early = false)`).
+   */
+  chamber(tag: string, side: 'left' | 'right'): Point {
+    const p = this.pocket(side);
+    this.meta.gates.push({ tag, x: p.plug.x, y: p.plug.y, cells: p.cells });
+    this.meta.anchors[`${tag}_door`] = p.door;
+    this.meta.interactables.push({ def: 'gate', x: p.plug.x, y: p.plug.y, tag, early: false });
+    return p.inside;
+  }
+
+  /**
+   * Seal the exits behind a gate: the north strip (rows 1–4) becomes a corridor joining all door alcoves, rows 5–6
+   * a solid wall with a 3-cell gate in the middle. Call after spawnsAndExits; gates open through the scene.
+   */
+  northGate(tag = 'gate'): Point {
+    const l = this.l;
+    const gx = Math.floor(this.cx);
+    for (let y = 1; y <= 4; y++) for (let x = 1; x < l.w - 1; x++) if (!this.protect[y * l.w + x]) l.tiles[y * l.w + x] = Tile.Floor;
+    const cells: number[] = [];
+    for (let y = 5; y <= 6; y++) {
+      for (let x = 0; x < l.w; x++) {
+        l.tiles[y * l.w + x] = Tile.Wall;
+        this.protect[y * l.w + x] = 1;
+        if (x >= gx - 1 && x <= gx + 1) cells.push(y * l.w + x);
+      }
+    }
+    const approach = { x: gx + 0.5, y: 8.5 };
+    this.pad(approach.x, approach.y, 2);
+    this.connect(approach, l.tags.center);
+    this.meta.gates.push({ tag, x: gx + 0.5, y: 6, cells });
+    this.meta.anchors[`${tag}_door`] = approach;
+    this.meta.interactables.push({ def: 'gate', x: gx + 0.5, y: 6, tag, early: false });
+    this.keepOut.push({ x: approach.x, y: approach.y, r: 2.6 });
+    this.refreshMask();
+    this.area = walkableArea(l);
+    return approach;
   }
 
   // ── spawns & exits ───────────────────────────────────────────────────────
@@ -295,7 +349,7 @@ export class RoomBuilder {
       this.meta.exits.push(ex);
       this.keepOut.push({ x: ex.x, y: ex.y, r: 3 });
     }
-    for (const s of this.meta.secretWalls) this.connect({ x: this.meta.anchors[s.kind === 'exit' ? 'secret_door' : 'secret_approach'].x, y: s.y }, main);
+    for (const a of this.approaches) this.connect(a, main);
     this.refreshMask();
     // fill unreachable pockets (hidden pockets are protected)
     for (let i = 0; i < l.tiles.length; i++) if (!this.mask[i] && !this.protect[i] && !tileBlocksMove(l.tiles[i], false)) l.tiles[i] = Tile.Wall;

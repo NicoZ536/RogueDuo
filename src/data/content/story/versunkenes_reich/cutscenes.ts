@@ -164,7 +164,6 @@ const CS = [
     { t: 'camera', to: { tag: 'p1' }, zoom: 1, dur: 2.5, ease: 'out' },
     line('p2', 'Mit wem spricht er?', 2),
     { t: 'wait', dur: 1.5 },
-    { t: 'fade', to: 'black', dur: 2 },
     { t: 'letterbox', on: false },
   ]),
 
@@ -225,6 +224,9 @@ const CS = [
     { t: 'anim', tag: 'boss', anim: 'death' },
     { t: 'vfx', fx: 'fx_vr_licht_steigt', at: { tag: 'boss' }, scale: 1.5 },
     { t: 'wait', dur: 2.5 },
+    // sb_vr_6 "Die letzte Audienz": the lantern child at the small chair after D3 (beats cannot follow the boss).
+    { t: 'camera', to: { tag: 'npc' }, zoom: 1.4, dur: 2, ease: 'inout' },
+    { t: 'dialog', id: 'dlg_sb_vr_6' },
     { t: 'fade', to: 'black', dur: 2 },
     { t: 'letterbox', on: false },
   ]),

@@ -2,6 +2,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import type { Profile } from '@/save/schema';
+import { CLASS_IDS } from '@/shared/ids';
 import { createMockGame } from '@/ui/harness/panels/inventorySeed';
 import { abilityList, bonusVm, identityVm, runContext, sheetFor, statGroups, statisticsVm } from '@/ui/panels/inventory/characterModel';
 import { cosmeticGroups, equipCosmetic, equippedCosmetic, unequipCosmetic } from '@/ui/panels/inventory/cosmetics';
@@ -25,7 +26,7 @@ describe('identity', () => {
     expect(id.passive?.name).toBeTruthy();
   });
   it('is null for a class without character', () => {
-    const missing = (['vernichter', 'arkanistin', 'schattenlaeufer', 'lichtwaechterin'] as const).find((c) => !p.characters[c]);
+    const missing = CLASS_IDS.find((c) => !p.characters[c]);
     if (missing) expect(identityVm(p, missing)).toBeNull();
   });
 });

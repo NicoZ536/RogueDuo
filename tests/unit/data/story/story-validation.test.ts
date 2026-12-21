@@ -1,7 +1,8 @@
 /**
  * Validation of the whole story data against docs/STORY_BIBLE.md: ids, references, flags and reachability, the main
- * quest chain, quest objectives and rewards, cutscene steps, voice ids, text hygiene and the decisions.
- * Style rules of the bible (speaker grammar, seeds, reveal order) live in story-style.test.ts.
+ * quest chain, quest objectives and rewards, cutscene steps, voice ids, text hygiene, the decisions and the hard
+ * style rules of the bible (p1/p2 grammar, the guide's vocabulary, the speaker switch to Liora). The editorial
+ * reading (reveal order, voice, consistency) is documented in docs/STORY_INDEX.md.
  */
 import { describe, expect, it } from 'vitest';
 import { ANIM_IDS } from '../../../../src/data/types';
@@ -228,15 +229,19 @@ describe('story references', () => {
     expect(bad).toEqual([]);
   });
 
-  it('keeps after-boss scenes out of story rooms: sb_<k>_6 carries no dialog, the boss death cutscene plays dlg_sb_<k>_6', () => {
+  it('keeps after-boss scenes out of story rooms: sb_<k>_6 is staging only, the boss death cutscene plays dlg_sb_<k>_6', () => {
     const bad: string[] = [];
     for (const c of CHAPTERS) {
       const beat = DB.storyBeats.get(`sb_${c.k}_6`);
-      if (beat.dialog || beat.cutscene) bad.push(`${beat.id} must not stage a dialog or cutscene (beats cannot follow the boss)`);
+      if (beat.dialog || beat.cutscene || beat.npc) bad.push(`${beat.id} must not stage a dialog, cutscene or NPC (beats cannot follow the boss)`);
       if ((beat.lore ?? []).length || (beat.setFlags ?? []).length) bad.push(`${beat.id} must not hand out lore or flags before the boss`);
       const death = DB.cutscenes.get(`cs_${c.boss}_death`);
       const played = new Set(cutsceneDialogs(death).flatMap((id) => [...dialogClosure(id)]));
       if (!played.has(`dlg_sb_${c.k}_6`)) bad.push(`cs_${c.boss}_death does not play dlg_sb_${c.k}_6`);
+      // The decision must come first: the after-scene reacts to it.
+      const steps = cutsceneDialogs(death);
+      const dec = steps.findIndex((id) => id.startsWith('dlg_dec_'));
+      if (dec >= 0 && steps.indexOf(`dlg_sb_${c.k}_6`) >= 0 && c.k !== 'fi' && steps.indexOf(`dlg_sb_${c.k}_6`) < dec) bad.push(`cs_${c.boss}_death plays dlg_sb_${c.k}_6 before the decision`);
     }
     expect(bad).toEqual([]);
   });
@@ -543,7 +548,8 @@ describe('cutscenes', () => {
             break;
           case 'camera':
             pos(s.to);
-            if (!(s.dur > 0)) bad.push(`${at}: dur ${s.dur}`);
+            // dur 0 is a hard cut (used to frame the first shot); negative or missing is an error.
+            if (!(s.dur >= 0)) bad.push(`${at}: dur ${s.dur}`);
             if (s.zoom !== undefined && !(s.zoom > 0)) bad.push(`${at}: zoom ${s.zoom}`);
             break;
           case 'dialog':
@@ -555,19 +561,23 @@ describe('cutscenes', () => {
             break;
           case 'title':
           case 'wait':
-          case 'fade':
             if (!(s.dur > 0)) bad.push(`${at}: dur ${s.dur}`);
+            break;
+          case 'fade':
+            // fade with dur 0 = hard cut to black/white/clear (opening frames).
+            if (!(s.dur >= 0)) bad.push(`${at}: dur ${s.dur}`);
             break;
           case 'shake':
             if (!(s.dur > 0) || !(s.amount > 0)) bad.push(`${at}: dur ${s.dur} amount ${s.amount}`);
             break;
           case 'vfx':
             pos(s.at);
-            if (!/^[a-z][a-z0-9_]*$/.test(s.fx)) bad.push(`${at}: fx ${s.fx}`);
+            if (!/^fx_[a-z0-9_]+$/.test(s.fx)) bad.push(`${at}: fx ${s.fx} (convention fx_*)`);
             if (s.scale !== undefined && !(s.scale > 0)) bad.push(`${at}: scale`);
             break;
           case 'music':
-            if (!/^music_[a-z0-9_]+$/.test(s.id)) bad.push(`${at}: id ${s.id}`);
+            // The cutscene player routes by prefix (src/audio/conventions.ts categoryOf): ambient_* goes to the ambience bus.
+            if (!/^(music|ambient)_[a-z0-9_]+$/.test(s.id)) bad.push(`${at}: id ${s.id}`);
             break;
           case 'sfx':
             if (!/^(sfx|ambient|ui)_[a-z0-9_]+$/.test(s.id)) bad.push(`${at}: id ${s.id}`);
@@ -583,7 +593,10 @@ describe('cutscenes', () => {
       });
       if (box) bad.push(`${c.id}: letterbox is left on`);
       const last = [...c.steps].reverse().find((s) => s.t === 'fade');
-      if (last && last.t === 'fade' && last.to !== 'clear' && !/^cs_(ending_|epilog|prolog|fi_exp3_outro|boss_nharos_death)/.test(c.id)) bad.push(`${c.id}: ends faded to ${last.to}`);
+      // Cutscenes that hand back to gameplay (expedition, boss and warden intros, beat stagings) must end clear;
+      // outros, death scenes and the frame scenes hand over to a loading screen / the next scene and may end black.
+      const handsOver = /(_outro|_death)$|^cs_(ending_|epilog|prolog|ngplus_intro)/.test(c.id);
+      if (last && last.t === 'fade' && last.to !== 'clear' && !handsOver) bad.push(`${c.id}: ends faded to ${last.to}`);
     }
     expect(bad).toEqual([]);
   });
@@ -791,5 +804,53 @@ describe('decisions (bible §6, §7.1)', () => {
   it('give every key of the third way two sources (§6)', () => {
     for (const key of ['key_geleit', 'key_zeugin', 'key_vers']) expect(setters.filter((s) => s.flag === key), key).toHaveLength(2);
     expect(setters.filter((s) => s.flag === 'story_glied_geschmiedet').map((s) => s.where)).toEqual(['dialog dlg_brannok_glied']);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+describe('style rules of the bible (§0.3, §4.2, §14)', () => {
+  const lines = voicedLines();
+
+  it('keeps p1/p2 to at most two lines of at most eight words per dialog or cutscene', () => {
+    const bad: string[] = [];
+    const perOwner = new Map<string, number>();
+    for (const l of lines) {
+      if (l.speaker !== 'p1' && l.speaker !== 'p2') continue;
+      perOwner.set(l.owner, (perOwner.get(l.owner) ?? 0) + 1);
+      if (l.text.split(/\s+/).length > 8) bad.push(`${l.owner}: "${l.text}"`);
+    }
+    for (const [owner, n] of perOwner) if (n > 2) bad.push(`${owner}: ${n} player lines`);
+    expect(bad).toEqual([]);
+  });
+
+  it('lets the guide say „gehen“, never „tot“ or „sterben“', () => {
+    const bad = lines
+      .filter((l) => (l.speaker === 'npc_laternenkind' || l.speaker === 'npc_liora') && /\b(tot|tote[nm]?|sterben|stirbt|starb|gestorben)\b/i.test(l.text))
+      .map((l) => `${l.owner}: ${l.text}`);
+    expect(bad).toEqual([]);
+  });
+
+  it('switches the guide to npc_liora only from sb_fk_6 on (story_liora_erkannt)', () => {
+    const early = ['fw', 'al', 'vr'];
+    const bad = lines
+      .filter((l) => l.speaker === 'npc_liora' && early.some((k) => l.owner.includes(`_${k}_`) || l.owner.endsWith(`_${k}`)))
+      .map((l) => l.owner);
+    expect([...new Set(bad)]).toEqual([]);
+    const lk = lines.filter((l) => l.speaker === 'npc_laternenkind' && /_(vw|ab|fi)_/.test(l.owner)).map((l) => l.owner);
+    expect([...new Set(lk)]).toEqual([]);
+  });
+
+  it('opens each chapter reaction when the seal expedition ends and closes it with the next chapter', () => {
+    const order = CHAPTERS.map((c) => c.k);
+    for (const n of DB.npcs.all())
+      for (const ref of n.dialogs) {
+        const m = /^dlg_[a-z]+_nach_([a-z]{2})$/.exec(ref.id);
+        if (!m) continue;
+        const k = m[1] as string;
+        expect(ref.requiresFlag, ref.id).toBe(`exp_${k}_exp3_done`);
+        const next = order[order.indexOf(k) + 1];
+        expect(ref.notFlag, ref.id).toBe(next && next !== 'fi' ? `exp_${next}_exp1_done` : undefined);
+        expect(ref.once, ref.id).toBe(true);
+      }
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { SignalMsg } from '../../../src/net/api';
 import { DEFAULT_TUNING, type NetTuning } from '../../../src/net/config';
 import { LobbyFailure } from '../../../src/net/errors';
+import { MqttClient } from '../../../src/net/signaling/mqttClient';
 import { MqttSignaling } from '../../../src/net/signaling/mqttSignaling';
 import type { SignalMeta } from '../../../src/net/signaling/types';
 import { startBroker, waitFor, type TestBroker } from './helpers/broker';
@@ -199,6 +200,72 @@ describe('MQTT signaling (local aedes brokers)', () => {
     await host.open('ABCDEF', 'host');
     host.setExpiry(Date.now() + 60000);
     await waitFor(() => a.published.filter((p) => p.topic.endsWith('/p')).length === 2);
+    const client = make([a.url], SECRET);
+    await client.open('ABCDEF', 'client');
+    expect(client.remoteExpiry).toBeGreaterThan(Date.now());
+  });
+  // ───────────── presence must survive what real brokers and frozen phones do to it ─────────────
+
+  it('host: a presence wiped behind its back (late will of an earlier connection, broker lost its retained messages) is published again', async () => {
+    const host = make([a.url], SECRET, Date.now() + 60000);
+    await host.open('ABCDEF', 'host');
+    const presenceTopic = a.published.find((p) => p.topic.endsWith('/p'))!.topic;
+    // somebody else's packet clears the retained presence — exactly what the broker does when it publishes the
+    // will of a connection of ours that it only now found dead
+    const other = new MqttClient({ url: a.url, reconnect: false });
+    other.start();
+    await waitFor(() => other.state === 'up', 2000, 'second connection');
+    expect(other.publish(presenceTopic, new Uint8Array(0), true)).toBe(true);
+    await waitFor(() => a.published.filter((p) => p.topic.endsWith('/p') && p.bytes > 0).length >= 2, 2000, 'presence published again');
+    other.close();
+    const client = make([a.url], SECRET);
+    await client.open('ABCDEF', 'client'); // would be invalid_code without the repair
+    expect(client.remoteExpiry).toBeGreaterThan(Date.now());
+    // closing still clears it for good (no repair loop against our own farewell)
+    host.close();
+    await new Promise((r) => setTimeout(r, 500));
+    const late = make([a.url], SECRET);
+    const err = await late.open('ABCDEF', 'client').catch((e: unknown) => e);
+    expect((err as LobbyFailure).code).toBe('invalid_code');
+  });
+
+  it('host: after its socket died silently the lobby stays joinable — also when the broker notices the dead connection only later', async () => {
+    // A socket as iOS leaves it behind after freezing the page: nothing goes out, nothing is reported, and the
+    // broker still believes the connection is alive (no close reaches it).
+    const zombies: ZombieSocket[] = [];
+    class ZombieSocket extends WebSocket {
+      dead = false;
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        zombies.push(this);
+      }
+      override send(data: Parameters<WebSocket['send']>[0]): void {
+        if (!this.dead) super.send(data);
+      }
+      override close(code?: number, reason?: string): void {
+        if (!this.dead) super.close(code, reason);
+      }
+      reallyClose(): void {
+        super.close();
+      }
+    }
+    const ids: string[] = [];
+    a.aedes.on('client', (c) => ids.push(c.id));
+    const host = new MqttSignaling({ brokers: [a.url], topicPrefix: 'rdetest', secret: SECRET, expires: Date.now() + 60000, tuning, WebSocketCtor: ZombieSocket as unknown as typeof WebSocket });
+    open.push(host);
+    await host.open('ABCDEF', 'host');
+    expect(zombies.length).toBe(1);
+    zombies[0]!.dead = true;
+    // page is back: the session nudges signaling; the dead socket is found by the unanswered ping
+    const inner = (host as unknown as { brokers: { client: MqttClient }[] }).brokers[0]!.client;
+    inner.kick(200);
+    await waitFor(() => zombies.length === 2 && host.readyCount === 1, 4000, 'fresh socket ready');
+    // same client id → the broker settles the old connection (and its will) when the new one connects
+    expect(ids.length).toBe(2);
+    expect(ids[1]).toBe(ids[0]);
+    // whatever the broker does with the old connection later must not leave the lobby without presence
+    zombies[0]!.reallyClose();
+    await new Promise((r) => setTimeout(r, 600));
     const client = make([a.url], SECRET);
     await client.open('ABCDEF', 'client');
     expect(client.remoteExpiry).toBeGreaterThan(Date.now());

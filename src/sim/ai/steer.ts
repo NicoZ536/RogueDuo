@@ -9,8 +9,10 @@
  *   steerAway      retreat from a point, probing for walls and sliding sideways instead of running into them
  *   steerOrbit     circle the target at a radius (strafing); flips direction at walls
  *   steerBand      keep a distance band: retreat when too close, approach when too far or without line of sight
+ *   steerHide      stay behind the own pack as seen from the target (summoners, supports)
  */
 import { circleBlocked } from '../movement';
+import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { walkable } from '../core/nav';
 import type { AiCtx } from '../enemies/types';
 import { Brain, brainOf } from './brain';
@@ -192,4 +194,69 @@ export function steerBand(c: AiCtx, min: number, max: number, speedMul = 1): voi
     if (!steerAway(c, t.x, t.y, speedMul)) steerOrbit(c, min, speedMul);
   } else if (c.dist > max || !c.los) steerTo(c, t.x, t.y, speedMul);
   else steerOrbit(c, (min + max) / 2, speedMul * 0.55);
+}
+
+const pack: Actor[] = [];
+/** Result of the last allyCentroid call. */
+export const centroid = { x: 0, y: 0, n: 0 };
+
+/** Centroid of the living allies (enemy team, not the actor itself, not burrowed) within `radius`. */
+export function allyCentroid(c: AiCtx, radius: number): number {
+  const n = c.w.hash.query(c.e.x, c.e.y, radius, TEAM_ENEMY, pack);
+  let sx = 0;
+  let sy = 0;
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pack[i];
+    if (a === c.e || !a.enemyDef || !a.targetable || a.passive) continue;
+    sx += a.x;
+    sy += a.y;
+    k++;
+  }
+  centroid.n = k;
+  if (k > 0) {
+    centroid.x = sx / k;
+    centroid.y = sy / k;
+  }
+  return k;
+}
+
+/**
+ * Hide behind the pack: walk to the point `depth` metres behind the allies' centroid as seen from the target,
+ * but never closer than `min` to the target. Without allies the enemy keeps the band [min, max].
+ */
+export function steerHide(c: AiCtx, min: number, max: number, depth = 3, speedMul = 1): void {
+  const t = c.target;
+  if (!t) {
+    c.ai.moveX = c.ai.moveY = 0;
+    return;
+  }
+  if (c.dist < min) {
+    if (!steerAway(c, t.x, t.y, speedMul)) steerOrbit(c, min, speedMul);
+    return;
+  }
+  if (allyCentroid(c, 14) === 0) {
+    steerBand(c, min, max, speedMul);
+    return;
+  }
+  let dx = centroid.x - t.x;
+  let dy = centroid.y - t.y;
+  let d = Math.sqrt(dx * dx + dy * dy);
+  if (d < 0.5) {
+    dx = c.e.x - t.x;
+    dy = c.e.y - t.y;
+    d = Math.sqrt(dx * dx + dy * dy) || 1;
+  }
+  let reach = d + depth;
+  if (reach < min + 0.5) reach = min + 0.5;
+  if (reach > max + depth) reach = max + depth;
+  const gx = t.x + (dx / d) * reach;
+  const gy = t.y + (dy / d) * reach;
+  const ex = gx - c.e.x;
+  const ey = gy - c.e.y;
+  if (ex * ex + ey * ey < 1.2 || circleBlocked(c.w.layout, gx, gy, c.e.radius, c.e.flying)) {
+    c.ai.moveX = c.ai.moveY = 0;
+    return;
+  }
+  steerTo(c, gx, gy, speedMul);
 }

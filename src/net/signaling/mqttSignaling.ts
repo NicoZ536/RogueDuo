@@ -36,6 +36,8 @@ interface Broker {
   /** First connection attempt concluded (either way). */
   settled: boolean;
   error: string;
+  /** Host: pending re-publication of a presence that was wiped on this broker. */
+  healTimer: ReturnType<typeof setTimeout> | null;
 }
 
 function hostOf(url: string): string {
@@ -44,6 +46,8 @@ function hostOf(url: string): string {
 }
 
 const EMPTY = new Uint8Array(0);
+/** Host: delay before a wiped presence is published again (also limits the rate if something keeps wiping it). */
+const PRESENCE_HEAL_MS = 250;
 
 export class MqttSignaling implements SignalingEx {
   readonly kind = 'mqtt' as const;
@@ -146,10 +150,11 @@ export class MqttSignaling implements SignalingEx {
   private addBroker(url: string): void {
     const will = this.role === 'host' ? { topic: this.topicPresence, payload: EMPTY, retain: true } : undefined;
     const client = new MqttClient({ url, will, WebSocketCtor: this.opts.WebSocketCtor, connectTimeoutMs: Math.min(6000, this.opts.tuning.signalOpenMs) });
-    const broker: Broker = { client, host: hostOf(url), ready: false, settled: false, error: '' };
+    const broker: Broker = { client, host: hostOf(url), ready: false, settled: false, error: '', healTimer: null };
     this.brokers.push(broker);
     client.onUp = () => {
-      const topics = this.role === 'host' ? [this.topicIn] : [this.topicIn, this.topicPresence];
+      // the host watches its own presence as well, see handlePresence
+      const topics = [this.topicIn, this.topicPresence];
       client.subscribe(topics).then(
         () => {
           if (this.closed) return;
@@ -176,7 +181,7 @@ export class MqttSignaling implements SignalingEx {
     };
     client.onMessage = (topic, payload) => {
       if (this.closed) return;
-      if (topic === this.topicPresence) this.handlePresence(payload);
+      if (topic === this.topicPresence) this.handlePresence(payload, broker);
       else if (topic === this.topicIn) this.handleSealed(payload);
     };
     client.start();
@@ -186,7 +191,19 @@ export class MqttSignaling implements SignalingEx {
     broker.client.publish(this.topicPresence, utf8(JSON.stringify({ v: 1, exp: this.expires })), true);
   }
 
-  private handlePresence(payload: Uint8Array): void {
+  private handlePresence(payload: Uint8Array, broker: Broker): void {
+    if (this.role === 'host') {
+      // Our retained presence was wiped although this lobby is open: the will of an earlier connection of ours
+      // that the broker noticed late (the socket died silently while the page was frozen), or a broker that lost
+      // its retained messages. Without the presence nobody can join ("invalid code") → publish it again.
+      if (payload.length === 0 && !this.closed && !broker.healTimer) {
+        broker.healTimer = setTimeout(() => {
+          broker.healTimer = null;
+          if (!this.closed && broker.ready) this.publishPresence(broker);
+        }, PRESENCE_HEAL_MS);
+      }
+      return;
+    }
     if (payload.length === 0) {
       this.presenceCleared = true;
       return;
@@ -321,6 +338,10 @@ export class MqttSignaling implements SignalingEx {
     for (const fn of Array.from(this.statusListeners)) fn('closed');
     this.msgListeners.clear();
     this.statusListeners.clear();
+    for (const b of this.brokers) {
+      if (b.healTimer) clearTimeout(b.healTimer);
+      b.healTimer = null;
+    }
     // let already queued messages (e.g. the final 'bye') leave before the sockets are closed
     const teardown = (): void => {
       this.tornDown = true;

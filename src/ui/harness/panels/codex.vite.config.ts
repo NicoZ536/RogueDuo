@@ -1,10 +1,19 @@
 /**
  * Dev-server config for the codex panel harness: the project config with its own dependency cache, so it can
- * run next to other Vite instances.
+ * run next to other Vite instances. Only the codex folders are watched: edits of other agents elsewhere in the
+ * tree would otherwise reload the page in the middle of a screenshot run (restart the server to pick them up).
  *
  *   npx vite --config src/ui/harness/panels/codex.vite.config.ts --port 5461 --strictPort
  */
 import { defineConfig, mergeConfig } from 'vite';
 import base from '../../../../vite.config';
 
-export default mergeConfig(base, defineConfig({ cacheDir: 'node_modules/.vite-panels-codex', server: { hmr: { overlay: false } } }));
+const watched = /[\\/](src[\\/]ui[\\/]panels[\\/]codex|src[\\/]ui[\\/]harness[\\/]panels[\\/]codex)/;
+
+export default mergeConfig(
+  base,
+  defineConfig({
+    cacheDir: 'node_modules/.vite-panels-codex',
+    server: { hmr: { overlay: false }, watch: { ignored: (path: string) => path.includes('node_modules') || (/[\\/]src[\\/]/.test(path) && !watched.test(path)) } },
+  }),
+);

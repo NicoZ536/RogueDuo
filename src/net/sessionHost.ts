@@ -19,13 +19,16 @@ const FRESH_LINK_INTERVAL_MS = 12000;
 const MIN_OFFER_SPACING_MS = 4000;
 /** How long an expired, still open lobby keeps answering joins with 'expired' before it shuts down by itself. */
 const EXPIRED_LINGER_MS = 5 * 60 * 1000;
+/** Lower bound for the silence after which an unconfirmed code-only join request is dropped. */
+const PENDING_JOIN_MIN_MS = 1000;
 
 export class HostSession extends SessionBase {
   readonly role = 'host' as const;
 
   /** Signaling id (without generation) of the partner or of the peer currently in the handshake. */
   private partnerPeer = '';
-  private pendingPeer: { peer: string; name: string } | null = null;
+  /** Code-only join waiting for confirmJoin(); `seenAt` = wall clock of the newest 'join' of that peer. */
+  private pendingPeer: { peer: string; name: string; seenAt: number } | null = null;
   private pendingName = '';
   private sessionId = '';
   private resumeToken = '';
@@ -169,7 +172,10 @@ export class HostSession extends SessionBase {
       return this.reject(msg.peer, 'lobby_full', msg.name);
     }
     if (this.pendingPeer) {
-      if (peerBase(this.pendingPeer.peer) === base) return;
+      if (peerBase(this.pendingPeer.peer) === base) {
+        this.pendingPeer.seenAt = Date.now(); // still asking (the client repeats its join until it is answered)
+        return;
+      }
       return this.reject(msg.peer, 'lobby_full', msg.name);
     }
     const ticket = this.state.ticket;
@@ -177,7 +183,7 @@ export class HostSession extends SessionBase {
     if (msg.build !== this.deps.build) return this.reject(msg.peer, 'version_mismatch', msg.name);
     if (!meta.verified) {
       // typed code without the secret: the host has to confirm who is joining
-      this.pendingPeer = { peer: msg.peer, name: msg.name };
+      this.pendingPeer = { peer: msg.peer, name: msg.name, seenAt: Date.now() };
       this.state.pendingJoin = { name: msg.name };
       this.log(`„${msg.name}“ möchte per Code beitreten – Bestätigung erforderlich.`);
       this.emitState();
@@ -310,7 +316,22 @@ export class HostSession extends SessionBase {
     this.emitState();
   }
 
+  protected override afterFreeze(): void {
+    // the asking device could not reach us while this page was frozen: give it time to repeat its request
+    if (this.pendingPeer) this.pendingPeer.seenAt = Date.now();
+  }
+
   protected override onTick(): void {
+    // A join request that waits for confirmation is only valid while the asking device keeps repeating it. If
+    // it went away without a 'bye' reaching us (app killed, signaling lost) the question must not stay on the
+    // host's screen forever — and must not block the seat for somebody else.
+    const pending = this.pendingPeer;
+    if (pending && Date.now() - pending.seenAt > Math.max(4 * this.deps.tuning.joinRetryMs, PENDING_JOIN_MIN_MS)) {
+      this.pendingPeer = null;
+      this.state.pendingJoin = null;
+      this.log(`Die Beitrittsanfrage von „${pending.name}“ ist verfallen (keine Rückmeldung mehr).`);
+      this.emitState();
+    }
     // An unused lobby does not live forever: once the code expired nobody can join any more, so the host is
     // told (link 'failed', error 'expired') instead of showing a dead QR code indefinitely.
     const ticket = this.state.ticket;
@@ -388,7 +409,7 @@ export class HostSession extends SessionBase {
     this.phase = 'lobby';
     this.state.link = this.signaling ? 'signaling' : 'idle';
     if (this.state.stats) this.state.stats.quality = 0;
-    if (had && notify) this.emitter.emit('disconnected', { final: true, reason });
+    if (had && notify) this.fire('disconnected', { final: true, reason });
   }
 
   protected endSession(_code: LobbyError, _detail: string, reason: string): void {

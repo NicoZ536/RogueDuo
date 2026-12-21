@@ -27,6 +27,10 @@ export abstract class SessionBase extends SessionCore {
   /** Counts every inbound frame / datagram of the current session (liveness probes compare it). */
   private rxCount = 0;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the reliable channel first refused a frame (0 = not stalled). */
+  private stalledSince = 0;
+  /** Tests / harness: see debugImpairInbound. */
+  private debugInbound: ((data: ArrayBuffer, deliver: (data: ArrayBuffer) => void) => void) | null = null;
   private readonly onVisibility = (): void => this.visibilityChanged();
   private readonly onOnline = (): void => {
     if (this.phase === 'closed') return;
@@ -117,7 +121,7 @@ export abstract class SessionBase extends SessionCore {
     stats.quality = 0;
     this.log(`Verbindung unterbrochen (${reason}) – Wiederverbindung läuft …`);
     this.emitState();
-    this.emitter.emit('disconnected', { final: false, reason });
+    this.fire('disconnected', { final: false, reason });
     // signaling is needed now: do not trust a socket that may have died together with the link
     this.signaling?.nudge?.();
     this.beginReconnect();
@@ -160,6 +164,7 @@ export abstract class SessionBase extends SessionCore {
     // the reconnect window must not have "elapsed" while nothing could run
     if (this.phase === 'down') this.lossAt = Math.max(this.lossAt, now - this.cfg.reconnectWindowMs / 2);
     this.signaling?.nudge?.();
+    this.afterFreeze();
     if (this.phase === 'up') {
       this.sendControl({ m: 'pause', on: false, reason: 'background' });
       this.probeLink('keine Antwort nach der Rückkehr in die App');
@@ -167,6 +172,11 @@ export abstract class SessionBase extends SessionCore {
       this.sendPings();
     }
     this.nudgeReconnect();
+  }
+
+  /** Role specific: wall-clock based deadlines must not have "elapsed" while the page could not run. */
+  protected afterFreeze(): void {
+    // nothing by default
   }
 
   /** Role specific periodic work (called once per heartbeat while the session is not closed). */
@@ -198,6 +208,9 @@ export abstract class SessionBase extends SessionCore {
     if (this.isClosed()) return;
     const now = monoNow();
     if (this.phase === 'up') {
+      if (this.txStalled) this.retryStalled(now);
+      else this.stalledSince = 0;
+      if (!this.isUp()) return;
       this.sendPings();
       this.checkSilence(this.link?.connectionState === 'disconnected');
       if (this.phase === 'up' && now - this.lastStatsAt >= this.deps.tuning.statsMs) {
@@ -219,6 +232,28 @@ export abstract class SessionBase extends SessionCore {
         this.log('Wiederverbindung fehlgeschlagen – Zeitfenster abgelaufen.');
         this.endSession('timeout', 'Der Partner war zu lange nicht erreichbar.', 'timeout');
       }
+    }
+  }
+
+  /**
+   * The reliable channel refused a frame (send buffer full, channel closing). The receiver drops everything
+   * behind the gap, so the whole unacknowledged tail is sent again, in order. If the channel keeps refusing for
+   * a full timeout the connection object is useless for reliable data although datagrams may still flow:
+   * give it up, so the reconnect builds a fresh one instead of "healing" the broken link over and over.
+   */
+  private retryStalled(now: number): void {
+    if (this.stalledSince === 0) this.stalledSince = now;
+    this.txStalled = false;
+    this.reliable.resend(this.sendFrame);
+    if (!this.txStalled) {
+      this.stalledSince = 0;
+      return;
+    }
+    if (now - this.stalledSince > this.cfg.timeoutMs) {
+      this.stalledSince = 0;
+      this.log('Der zuverlässige Kanal nimmt keine Daten mehr an – die Verbindung wird neu aufgebaut.');
+      this.dropLink();
+      this.linkLost('zuverlässiger Kanal blockiert');
     }
   }
 
@@ -266,7 +301,7 @@ export abstract class SessionBase extends SessionCore {
       switch (msg.m) {
         case 'ping':
           this.inbound();
-          this.sendControl({ m: 'pong', t: msg.t });
+          this.sendControl({ m: 'pong', t: typeof msg.t === 'number' ? msg.t : 0 });
           return;
         case 'pong':
           this.inbound();
@@ -275,16 +310,18 @@ export abstract class SessionBase extends SessionCore {
           return;
         case 'bye':
           this.log('Der Partner hat die Sitzung verlassen.');
-          this.endSession(this.role === 'client' ? 'closed_by_host' : 'unknown', msg.reason, 'bye');
+          // the reason comes from the other device: keep the lobby state well-typed whatever arrives
+          this.endSession(this.role === 'client' ? 'closed_by_host' : 'unknown', typeof msg.reason === 'string' ? msg.reason.slice(0, 64) : '', 'bye');
           return;
         case 'pause':
           this.inbound();
+          if (typeof msg.on !== 'boolean' || typeof msg.reason !== 'string') return;
           if (msg.reason === 'background') {
             this.partnerHidden = msg.on;
             this.log(msg.on ? 'Der Partner hat die App in den Hintergrund gelegt.' : 'Der Partner ist zurück in der App.');
             this.emitState();
           }
-          if (this.phase === 'up') this.emitter.emit('message', msg);
+          if (this.phase === 'up') this.fire('message', msg);
           return;
         default:
           this.monitor.heard(monoNow());
@@ -298,7 +335,14 @@ export abstract class SessionBase extends SessionCore {
   }
 
   protected handleBinary(data: ArrayBuffer): void {
-    if (this.phase === 'closed' || data.byteLength < 1) return;
+    const impair = this.debugInbound;
+    if (impair) impair(data, this.deliverBinary);
+    else this.deliverBinary(data);
+  }
+
+  /** Process one datagram of the unreliable channel (heartbeat or application data). */
+  private readonly deliverBinary = (data: ArrayBuffer): void => {
+    if (this.phase === 'closed' || !(data instanceof ArrayBuffer) || data.byteLength < 1) return;
     this.rxCount++;
     const now = monoNow();
     const view = new DataView(data);
@@ -321,8 +365,8 @@ export abstract class SessionBase extends SessionCore {
     this.inbound();
     if (this.phase !== 'up') return;
     this.monitor.noteArrival(now);
-    this.emitter.emit('binary', data);
-  }
+    this.fire('binary', data);
+  };
 
   private visibilityChanged(): void {
     if (this.phase === 'closed' || typeof document === 'undefined') return;
@@ -373,6 +417,20 @@ export abstract class SessionBase extends SessionCore {
   /** Tests / harness: pretend the heartbeat timed out although the transport is fine (exercises the ICE restart). */
   debugSimulateLoss(): void {
     this.linkLost('Test: simulierter Verbindungsverlust');
+  }
+
+  /**
+   * Tests / harness: route every inbound datagram of the unreliable channel (heartbeats included) through `fn`,
+   * which may drop it or call `deliver` later — an artificially bad network on the receiving side. null = off.
+   * Never used by the game.
+   */
+  debugImpairInbound(fn: ((data: ArrayBuffer, deliver: (data: ArrayBuffer) => void) => void) | null): void {
+    this.debugInbound = fn;
+  }
+
+  /** Tests / harness: the RTCPeerConnection of the current link (null with a test double or without a link). */
+  get debugPeerConnection(): RTCPeerConnection | null {
+    return (this.link as { pc?: RTCPeerConnection } | null)?.pc ?? null;
   }
 
   /** Tests / harness. */

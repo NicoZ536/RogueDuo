@@ -131,7 +131,7 @@ function collect(w: World, pk: Pickup, p: PlayerState): boolean {
       fireTriggers(w, p, TE.onPickup, a);
       break;
     case PickupKind.SoulOrb:
-      w.addSoulEnergy(pk.amount > 0 ? pk.amount : SOUL_ORB_ENERGY);
+      w.gainSoulEnergy(pk.amount > 0 ? pk.amount : SOUL_ORB_ENERGY);
       fireTriggers(w, p, TE.onPickup, a);
       break;
     case PickupKind.Gold: {

@@ -16,7 +16,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 1,
+    order: 13,
     requiresFlag: 'region_vergessene_wueste_unlocked',
     desc:
       'Südlich des Saums liegt ein Land, dessen Karte leer wird, sobald man hinsieht. Irgendwo unter dem Sand liegt eine Stadt der Schreiber – und eine Gruft, die nur öffnet, wer seinen Namen hergibt.',
@@ -33,7 +33,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 2,
+    order: 14,
     requiresQuest: 'mq_vw_1',
     desc:
       'Unter den Dünen stehen die Lesesäle noch, und Diener aus Messing stauben Regale ab, auf denen nichts mehr liegt. Was die Welt vergessen hat, setzt sich hier als Glas ab – auch Namen, die jemand loswerden wollte.',
@@ -50,7 +50,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 3,
+    order: 15,
     requiresQuest: 'mq_vw_2',
     desc:
       'In der Rotunde des Archivs atmet der Boden. Wer dort unten wartet, hat alles zu Sand gemahlen, was er wusste – bis auf ein einziges Blatt.',

@@ -7,20 +7,38 @@
  *
  * `dialogs` semantics (NpcDef): the first entry whose conditions match is used; `once` entries are skipped after
  * they have been played. Chapter reactions (`dlg_<npc>_nach_<k>`) have mutually exclusive flag windows
- * (requires seal_n, not seal_n+1), so they are listed chronologically for readability.
+ * (from `exp_<k>_exp3_done` until the next chapter's first expedition), so they are listed chronologically.
+ * The desert's forgetting (§5 Kapitel V) ends when the seal is carried, i.e. with `exp_vw_exp3_done`.
  */
 import { DB } from '../../registry';
 import type { NpcDef } from '../../types';
 
 type DialogRef = NpcDef['dialogs'][number];
 
+/** Region short codes in play order. */
+const CHAPTER_ORDER = ['fw', 'al', 'vr', 'fk', 'vw', 'ab', 'fi'];
+
 /**
- * One-time reaction to a finished chapter: available after seal `n` and until seal `n + 1` is carried.
- * `k` is the region short code of the chapter (fw, al, vr, fk, vw, ab) and the owning story package.
+ * One-time reaction to a finished chapter: available as soon as the seal expedition of chapter `k` is done
+ * (`exp_<k>_exp3_done` – the engine sets it; the seal quest's own completeFlags come later, at the hand-in, so the
+ * `talk` objective of `mq_<k>_3` must not wait for `seal_<n>_restored`). The window closes when the players set out
+ * into the next chapter (`exp_<next>_exp1_done`); the last reaction (`ab`) stays open, chapter VII has none.
+ * `k` is the region short code of the chapter and the owning story package.
  */
-function chapterReply(npcShort: string, k: string, n: number): DialogRef {
-  const ref: DialogRef = { id: `dlg_${npcShort}_nach_${k}`, requiresFlag: `seal_${n}_restored`, once: true };
-  if (n < 6) ref.notFlag = `seal_${n + 1}_restored`;
+function chapterReply(npcShort: string, k: string): DialogRef {
+  const ref: DialogRef = { id: `dlg_${npcShort}_nach_${k}`, requiresFlag: `exp_${k}_exp3_done`, once: true };
+  const next = CHAPTER_ORDER[CHAPTER_ORDER.indexOf(k) + 1];
+  if (next && next !== 'fi') ref.notFlag = `exp_${next}_exp1_done`;
+  return ref;
+}
+
+/**
+ * Ilm's briefing for chapter `k`: after the previous seal is carried, until the players have set out into the
+ * chapter (a briefing heard after the first expedition would come out of order).
+ */
+function briefing(k: string, prevSeal?: number): DialogRef {
+  const ref: DialogRef = { id: `dlg_ilm_auftrag_${k}`, notFlag: `exp_${k}_exp1_done`, once: true };
+  if (prevSeal) ref.requiresFlag = `seal_${prevSeal}_restored`;
   return ref;
 }
 
@@ -50,12 +68,12 @@ const brannok: NpcDef = {
   dialogs: [
     { id: 'dlg_brannok_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_brannok_intro', once: true }, // global
-    chapterReply('brannok', 'fw', 1), // fluesterwald
-    chapterReply('brannok', 'al', 2), // aschelande
-    chapterReply('brannok', 'vr', 3), // versunkenes_reich
-    chapterReply('brannok', 'fk', 4), // frostkrone
-    chapterReply('brannok', 'vw', 5), // vergessene_wueste — confession: weapons of the earlier pairs
-    chapterReply('brannok', 'ab', 6), // abgrund
+    chapterReply('brannok', 'fw'), // fluesterwald
+    chapterReply('brannok', 'al'), // aschelande
+    chapterReply('brannok', 'vr'), // versunkenes_reich
+    chapterReply('brannok', 'fk'), // frostkrone
+    chapterReply('brannok', 'vw'), // vergessene_wueste — confession: weapons of the earlier pairs
+    chapterReply('brannok', 'ab'), // abgrund
     // abgrund — reforges Orrin's chain link into the closing ring; sets story_glied_geschmiedet
     { id: 'dlg_brannok_glied', requiresFlag: 'story_glied_erhalten', notFlag: 'story_glied_geschmiedet' },
     ...defaultLoops('brannok'), // global
@@ -83,16 +101,16 @@ const ysolde: NpcDef = {
   dialogs: [
     { id: 'dlg_ysolde_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_ysolde_intro', once: true }, // global
-    chapterReply('ysolde', 'fw', 1), // fluesterwald
-    chapterReply('ysolde', 'al', 2), // aschelande
-    chapterReply('ysolde', 'vr', 3), // versunkenes_reich
+    chapterReply('ysolde', 'fw'), // fluesterwald
+    chapterReply('ysolde', 'al'), // aschelande
+    chapterReply('ysolde', 'vr'), // versunkenes_reich
     // frostkrone — the Grey Fever comes out; starts sq_ysolde_fieber; sets story_ysolde_fieber
     { id: 'dlg_ysolde_fieber', requiresFlag: 'exp_fk_exp1_done', once: true },
-    chapterReply('ysolde', 'fk', 4), // frostkrone
+    chapterReply('ysolde', 'fk'), // frostkrone
     // frostkrone — decision D9 (decision_tauherz_*); sets story_tauherz_entschieden
     { id: 'dlg_ysolde_tauherz', requiresFlag: 'story_tauherz', notFlag: 'story_tauherz_entschieden' },
-    chapterReply('ysolde', 'vw', 5), // vergessene_wueste — confession: threshold water
-    chapterReply('ysolde', 'ab', 6), // abgrund
+    chapterReply('ysolde', 'vw'), // vergessene_wueste — confession: threshold water
+    chapterReply('ysolde', 'ab'), // abgrund
     ...defaultLoops('ysolde'), // global
   ],
   barks: [
@@ -118,14 +136,14 @@ const orrin: NpcDef = {
   dialogs: [
     { id: 'dlg_orrin_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_orrin_intro', once: true }, // global
-    chapterReply('orrin', 'fw', 1), // fluesterwald
-    chapterReply('orrin', 'al', 2), // aschelande
-    chapterReply('orrin', 'vr', 3), // versunkenes_reich
-    chapterReply('orrin', 'fk', 4), // frostkrone
-    chapterReply('orrin', 'vw', 5), // vergessene_wueste — confession: relic smuggler
+    chapterReply('orrin', 'fw'), // fluesterwald
+    chapterReply('orrin', 'al'), // aschelande
+    chapterReply('orrin', 'vr'), // versunkenes_reich
+    chapterReply('orrin', 'fk'), // frostkrone
+    chapterReply('orrin', 'vw'), // vergessene_wueste — confession: relic smuggler
     // abgrund — shows the link of the seventh chain; starts sq_orrin_glied
     { id: 'dlg_orrin_kettenglied', requiresFlag: 'exp_ab_exp2_done', once: true },
-    chapterReply('orrin', 'ab', 6), // abgrund
+    chapterReply('orrin', 'ab'), // abgrund
     ...defaultLoops('orrin'), // global
   ],
   barks: [
@@ -150,14 +168,14 @@ const selma: NpcDef = {
   dialogs: [
     { id: 'dlg_selma_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_selma_intro', once: true }, // global
-    chapterReply('selma', 'fw', 1), // fluesterwald
-    chapterReply('selma', 'al', 2), // aschelande
-    chapterReply('selma', 'vr', 3), // versunkenes_reich
-    chapterReply('selma', 'fk', 4), // frostkrone
+    chapterReply('selma', 'fw'), // fluesterwald
+    chapterReply('selma', 'al'), // aschelande
+    chapterReply('selma', 'vr'), // versunkenes_reich
+    chapterReply('selma', 'fk'), // frostkrone
     // vergessene_wueste — her desert pages are blank; she forgot the players were gone
-    { id: 'dlg_selma_vw_vergessen', requiresFlag: 'exp_vw_exp1_done', notFlag: 'seal_5_restored', once: true },
-    chapterReply('selma', 'vw', 5), // vergessene_wueste — confession: one handwriting for 31 gatekeepers
-    chapterReply('selma', 'ab', 6), // abgrund
+    { id: 'dlg_selma_vw_vergessen', requiresFlag: 'exp_vw_exp1_done', notFlag: 'exp_vw_exp3_done', once: true },
+    chapterReply('selma', 'vw'), // vergessene_wueste — confession: one handwriting for 31 gatekeepers
+    chapterReply('selma', 'ab'), // abgrund
     // abgrund — reads the truth to the refuge; starts sq_dritter_weg
     { id: 'dlg_selma_verlesung', requiresFlag: 'story_ilm_gestanden', once: true },
     ...defaultLoops('selma'), // global
@@ -184,14 +202,14 @@ const reva: NpcDef = {
   dialogs: [
     { id: 'dlg_reva_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_reva_intro', once: true }, // global
-    chapterReply('reva', 'fw', 1), // fluesterwald
+    chapterReply('reva', 'fw'), // fluesterwald
     // aschelande — only if the players told Ilm about Maren: she found her and let her go
     { id: 'dlg_reva_maren', requiresFlag: 'decision_maren_verraten', once: true },
-    chapterReply('reva', 'al', 2), // aschelande
-    chapterReply('reva', 'vr', 3), // versunkenes_reich
-    chapterReply('reva', 'fk', 4), // frostkrone
-    chapterReply('reva', 'vw', 5), // vergessene_wueste — confession: she carried the players in
-    chapterReply('reva', 'ab', 6), // abgrund
+    chapterReply('reva', 'al'), // aschelande
+    chapterReply('reva', 'vr'), // versunkenes_reich
+    chapterReply('reva', 'fk'), // frostkrone
+    chapterReply('reva', 'vw'), // vergessene_wueste — confession: she carried the players in
+    chapterReply('reva', 'ab'), // abgrund
     ...defaultLoops('reva'), // global
   ],
   barks: [
@@ -217,19 +235,19 @@ const ilm: NpcDef = {
   dialogs: [
     { id: 'dlg_ilm_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_ilm_intro', once: true }, // global
-    { id: 'dlg_ilm_auftrag_fw', notFlag: 'seal_1_restored', once: true }, // fluesterwald — briefing
-    chapterReply('ilm', 'fw', 1), // fluesterwald
-    { id: 'dlg_ilm_auftrag_al', requiresFlag: 'seal_1_restored', notFlag: 'seal_2_restored', once: true }, // aschelande
-    chapterReply('ilm', 'al', 2), // aschelande — branches on decision_maren_*
-    { id: 'dlg_ilm_auftrag_vr', requiresFlag: 'seal_2_restored', notFlag: 'seal_3_restored', once: true }, // versunkenes_reich
-    chapterReply('ilm', 'vr', 3), // versunkenes_reich
-    { id: 'dlg_ilm_auftrag_fk', requiresFlag: 'seal_3_restored', notFlag: 'seal_4_restored', once: true }, // frostkrone
-    chapterReply('ilm', 'fk', 4), // frostkrone
-    { id: 'dlg_ilm_auftrag_vw', requiresFlag: 'seal_4_restored', notFlag: 'seal_5_restored', once: true }, // vergessene_wueste
-    chapterReply('ilm', 'vw', 5), // vergessene_wueste — refuses to explain
-    { id: 'dlg_ilm_auftrag_ab', requiresFlag: 'seal_5_restored', notFlag: 'seal_6_restored', once: true }, // abgrund
+    briefing('fw'), // fluesterwald — briefing
+    chapterReply('ilm', 'fw'), // fluesterwald
+    briefing('al', 1), // aschelande
+    chapterReply('ilm', 'al'), // aschelande — branches on decision_maren_*
+    briefing('vr', 2), // versunkenes_reich
+    chapterReply('ilm', 'vr'), // versunkenes_reich
+    briefing('fk', 3), // frostkrone
+    chapterReply('ilm', 'fk'), // frostkrone
+    briefing('vw', 4), // vergessene_wueste
+    chapterReply('ilm', 'vw'), // vergessene_wueste — refuses to explain
+    briefing('ab', 5), // abgrund
     // abgrund — the confession; ends with decision D11; sets story_ilm_gestanden (required by fi_exp1)
-    { id: 'dlg_ilm_gestaendnis', requiresFlag: 'seal_6_restored', notFlag: 'story_ilm_gestanden' },
+    { id: 'dlg_ilm_gestaendnis', requiresFlag: 'exp_ab_exp3_done', notFlag: 'story_ilm_gestanden' },
     { id: 'dlg_ilm_auftrag_fi', requiresFlag: 'story_ilm_gestanden', once: true }, // finsternis
     { id: 'dlg_ilm_default_vergeben', requiresFlag: 'decision_ilm_vergeben' }, // abgrund
     { id: 'dlg_ilm_default_verstossen', requiresFlag: 'decision_ilm_verstossen' }, // abgrund
@@ -257,14 +275,14 @@ const fenn: NpcDef = {
   dialogs: [
     { id: 'dlg_fenn_ng', requiresFlag: 'ngplus_unlocked', once: true }, // global
     { id: 'dlg_fenn_intro', once: true }, // global
-    chapterReply('fenn', 'fw', 1), // fluesterwald
-    chapterReply('fenn', 'al', 2), // aschelande
-    chapterReply('fenn', 'vr', 3), // versunkenes_reich
-    chapterReply('fenn', 'fk', 4), // frostkrone
+    chapterReply('fenn', 'fw'), // fluesterwald
+    chapterReply('fenn', 'al'), // aschelande
+    chapterReply('fenn', 'vr'), // versunkenes_reich
+    chapterReply('fenn', 'fk'), // frostkrone
     // vergessene_wueste — his desert page is blank; he blames the ink
-    { id: 'dlg_fenn_vw_leere_seite', requiresFlag: 'exp_vw_exp1_done', notFlag: 'seal_5_restored', once: true },
-    chapterReply('fenn', 'vw', 5), // vergessene_wueste — shows the second chronicle; starts sq_vw_namen_der_dreizehn
-    chapterReply('fenn', 'ab', 6), // abgrund
+    { id: 'dlg_fenn_vw_leere_seite', requiresFlag: 'exp_vw_exp1_done', notFlag: 'exp_vw_exp3_done', once: true },
+    chapterReply('fenn', 'vw'), // vergessene_wueste — shows the second chronicle; starts sq_vw_namen_der_dreizehn
+    chapterReply('fenn', 'ab'), // abgrund
     ...defaultLoops('fenn'), // global
   ],
   barks: [

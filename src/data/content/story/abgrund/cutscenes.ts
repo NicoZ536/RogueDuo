@@ -180,6 +180,9 @@ const list: CutsceneDef[] = [
     { t: 'vfx', fx: 'fx_soul_absorb', at: { tag: 'boss' }, scale: 0.6 },
     cam('center', 2.5, 1.3),
     { t: 'dialog', id: 'dlg_dec_lied' },
+    // sb_ab_6 "Ihr eigener Satz" (beats cannot follow the boss).
+    cam('boss', 2, 1.4),
+    { t: 'dialog', id: 'dlg_sb_ab_6' },
     { t: 'letterbox', on: false },
   ]),
 

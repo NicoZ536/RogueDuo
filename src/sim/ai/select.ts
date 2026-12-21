@@ -53,7 +53,12 @@ export function attackUsable(c: AiCtx, idx: number, filter?: AttackFilter): bool
   return true;
 }
 
-/** Pick a usable attack by weight and start it. Returns true if an attack started. */
+/**
+ * Pick a usable attack and start it. Returns true if an attack started.
+ * Attacks with `params.priority` > 0 are timed attacks: the highest priority one that is usable goes first (even
+ * with weight 0); everything else is a weighted pick with a penalty for repeating the previous attack.
+ * `weight: 0` without priority is never picked (mechanic parameter carriers, scripted attacks).
+ */
 export function pickAttack(c: AiCtx, filter?: AttackFilter): boolean {
   const ai = c.ai;
   if (!c.target || ai.gcd > 0 || ai.state !== AI_IDLE) return false;
@@ -61,22 +66,46 @@ export function pickAttack(c: AiCtx, filter?: AttackFilter): boolean {
   const n = Math.min(attacks.length, ai.cds.length, weights.length);
   const b = brainOf(ai);
   let total = 0;
+  let prio = -1;
+  let prioVal = 0;
   for (let i = 0; i < n; i++) {
     weights[i] = 0;
     const wt = attacks[i].weight ?? 1;
+    const pr = attacks[i].params.priority;
+    if (pr !== undefined && pr > prioVal) {
+      if (attackUsable(c, i, filter)) {
+        prio = i;
+        prioVal = pr;
+      }
+      continue;
+    }
     if (wt <= 0 || !attackUsable(c, i, filter)) continue;
     weights[i] = b && b.lastAtk === i ? wt * 0.35 : wt;
     total += weights[i];
   }
+  if (prio >= 0) return startAttack(c, prio);
   if (total <= 0) return false;
   let r = c.w.rng.ai.next() * total;
+  let last = -1;
   for (let i = 0; i < n; i++) {
     if (weights[i] <= 0) continue;
+    last = i;
     r -= weights[i];
-    if (r < 0 || i === n - 1) return startAttack(c, i);
+    if (r < 0) return startAttack(c, i);
   }
-  for (let i = n - 1; i >= 0; i--) if (weights[i] > 0) return startAttack(c, i);
-  return false;
+  return last >= 0 ? startAttack(c, last) : false;
+}
+
+/** Index of the first attack accepted by `filter` that could be used in principle (-1 if none). */
+export function findAttackWhere(c: AiCtx, filter: AttackFilter): number {
+  const attacks = c.def.attacks;
+  for (let i = 0; i < attacks.length && i < c.ai.cds.length; i++) {
+    const atk = attacks[i];
+    if ((atk.weight ?? 1) <= 0 && !(atk.params.priority > 0)) continue;
+    if (!getAttackPattern(atk.pattern) || !aiAttackAllowed(c.w, c.def, c.ai, atk)) continue;
+    if (filter(atk, c)) return i;
+  }
+  return -1;
 }
 
 /** Start an attack by index and remember it for the anti-repeat weighting. */
@@ -113,6 +142,10 @@ export function maxAttackRange(c: AiCtx): number {
 export const isMeleeAttack: AttackFilter = (atk) => atk.range[1] <= 4;
 export const isRangedAttack: AttackFilter = (atk) => atk.range[1] > 4;
 export const isChargeAttack: AttackFilter = (atk) => atk.pattern === 'charge' || atk.pattern === 'leap' || atk.pattern === 'teleport_strike';
+export const isNotChargeAttack: AttackFilter = (atk) => atk.pattern !== 'charge' && atk.pattern !== 'leap' && atk.pattern !== 'teleport_strike';
 export const isSupportAttack: AttackFilter = (atk) =>
-  atk.pattern === 'heal_allies' || atk.pattern === 'buff_allies' || atk.pattern === 'shield_allies' || atk.pattern === 'summon';
+  atk.pattern === 'heal_allies' || atk.pattern === 'buff_allies' || atk.pattern === 'shield_allies' || atk.pattern === 'summon' || atk.pattern === 'tether';
 export const isNotSupportAttack: AttackFilter = (atk) => !isSupportAttack(atk, null as never);
+/** Attacks flagged `emerge: 1` are reserved for the moment a burrower surfaces. */
+export const isEmergeAttack: AttackFilter = (atk) => atk.params.emerge > 0;
+export const isNotEmergeAttack: AttackFilter = (atk) => !(atk.params.emerge > 0);

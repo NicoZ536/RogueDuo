@@ -27,6 +27,8 @@ export interface HazardRuntime {
   state: number;
   acc: number;
   n: Float64Array;
+  /** Optional script-owned data (cell lists, peers, per-actor timers); allocated in `init`, never per tick. */
+  data?: unknown;
 }
 
 export interface HazardScript {
@@ -52,7 +54,11 @@ export function initHazards(w: World): void {
     if (!script) continue;
     const h: HazardRuntime = { inst, def, script, t: inst.phase ?? 0, state: 0, acc: 0, n: new Float64Array(4) };
     w.hazards.push(h);
-    if (script.init) script.init(w, h);
+  }
+  // init after all runtimes exist so that scripts can pair up (teleporters)
+  for (let i = 0; i < w.hazards.length; i++) {
+    const h = w.hazards[i];
+    if (h.script.init) h.script.init(w, h);
   }
 }
 

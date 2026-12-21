@@ -8,11 +8,18 @@
  *  - "Enemies" are actors of the team opposing the source. Without a source (props, hazards) effects are
  *    neutral and hit actors of every team.
  *  - Nested effects are limited to a depth of 6.
+ *  - `allies` = both standing players; `heal` and `status` ops additionally reach the source player's own summons
+ *    within ALLY_SUMMON_RANGE. `soulEnergy` gains go through World.gainSoulEnergy (soulGain applies).
+ *  - Heals fire the source player's onHeal — except in lists flagged HF.Quiet (trigger effects, potions); zone
+ *    ticks (HF.Zone) are rate limited (see healActor).
+ *  - `summon` ops create extra units in their own pool (size SummonDef.cap per owner and def) that never displace
+ *    ability summons; onSummon fires once per op.
  */
 import { DB } from '../../data/registry';
 import type { EffectOp, EffectTarget } from '../../data/types';
 import { STATUS_IDS } from '../../shared/ids';
 import { knockback } from '../core/collision';
+import { EntKind } from '../api';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import { World } from '../core/world';
@@ -22,7 +29,7 @@ import { HF, hitFlagsOf } from './flags';
 import { applyStatus, cleanse, refreshStats } from './status';
 import { spawnProjectile } from '../abilities/projectiles';
 import { spawnZone } from '../abilities/zones';
-import { spawnSummon } from '../abilities/summons';
+import { notifySummoned, spawnSummon } from '../abilities/summons';
 import { synergyOnAbilityAt } from '../coop/synergy';
 
 export class EffectCtx {
@@ -47,13 +54,24 @@ export class EffectCtx {
   hasOrigin = false;
   ox = 0;
   oy = 0;
+  /** Overrides for `pctMaxHp` / `coeff` of heal ops (zones spawned by abilities with healPct / healCoeff params); -1 = none. */
+  healPct = -1;
+  healCoeff = -1;
 }
+
+/** Summons of the source player within this range count as 'allies' for heal / status ops. */
+export const ALLY_SUMMON_RANGE = 12;
 
 /**
  * Optional origin for the next runEffects call (consumed at entry): self-centred area ops are evaluated at
  * this point while magnitudes still use the source's stats (summon death effects, echoes).
  */
 export const effectOrigin = { set: false, x: 0, y: 0 };
+/**
+ * Optional heal overrides for the next runEffects call (consumed at entry): replace `pctMaxHp` / `coeff` of the
+ * heal ops that define them (-1 = keep the op's own number). Used by zone ticks.
+ */
+export const effectHeal = { pct: -1, coeff: -1 };
 
 export type EffectScript = (c: EffectCtx, args: Record<string, number | string | boolean>) => void;
 const scripts = new Map<string, EffectScript>();
@@ -167,6 +185,20 @@ function collect(c: EffectCtx, target: EffectTarget, radius: number | undefined,
   }
 }
 
+/** Append the alive summons of the source's player within ALLY_SUMMON_RANGE (heal / status ops on 'allies'). */
+function addOwnSummons(c: EffectCtx, out: Actor[]): void {
+  const src = c.src;
+  if (!src || src.ownerPlayer < 0) return;
+  const actors = c.w.actors;
+  for (let i = 0; i < actors.length; i++) {
+    const a = actors[i];
+    if (!a.alive || a.kind !== EntKind.Summon || a.ownerPlayer !== src.ownerPlayer) continue;
+    const dx = a.x - src.x;
+    const dy = a.y - src.y;
+    if (dx * dx + dy * dy <= ALLY_SUMMON_RANGE * ALLY_SUMMON_RANGE) out.push(a);
+  }
+}
+
 function magnitude(c: EffectCtx, tgt: Actor | null, coeff: number | undefined, flat: number | undefined, pct: number | undefined, bossTenth: boolean): number {
   let v = 0;
   if (coeff) v += coeff * c.wd;
@@ -183,7 +215,7 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       collect(c, op.target, op.radius, targets);
       const dt = DTYPE_INDEX[op.dtype];
       const aoe = op.target === 'aoeTarget' || op.target === 'aoeSelf' || op.target === 'allEnemies';
-      const hf = c.hf | HF.Proc | opFlags(op) | (op.canCrit === false ? HF.NoCrit : 0) | (aoe ? HF.Aoe : 0);
+      const hf = c.hf | ((c.hf & HF.TickHit) !== 0 ? 0 : HF.Proc) | opFlags(op) | (op.canCrit === false ? HF.NoCrit : 0) | (aoe ? HF.Aoe : 0);
       const override = c.baseAmount >= 0 && op.flat === undefined && op.pctTargetMaxHp === undefined;
       let last: Actor | null = null;
       for (let i = 0; i < targets.length; i++) {
@@ -231,6 +263,7 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
     }
     case 'status': {
       collect(c, op.target, op.radius, targets);
+      if (op.target === 'allies' && c.team !== TEAM_ENEMY) addOwnSummons(c, targets);
       const idx = STATUS_IDS.indexOf(op.status);
       let chance = op.chance ?? 1;
       if (chance < 1 && src) chance *= 1 + src.stats[S.statusChance];
@@ -244,14 +277,20 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       collect(c, op.target, undefined, targets);
       for (let i = 0; i < targets.length; i++) cleanse(w, targets[i], op.count ?? 0);
       break;
-    case 'heal':
+    case 'heal': {
       collect(c, op.target, op.radius, targets);
+      if (op.target === 'allies' && c.team !== TEAM_ENEMY) addOwnSummons(c, targets);
+      const coeff = op.coeff !== undefined && c.healCoeff >= 0 ? c.healCoeff : op.coeff;
+      const pct = op.pctMaxHp !== undefined && c.healPct >= 0 ? c.healPct : op.pctMaxHp;
+      const quiet = (c.hf & HF.Quiet) !== 0;
+      const zoneTick = (c.hf & HF.Zone) !== 0;
       for (let i = 0; i < targets.length; i++) {
         const t = targets[i];
-        healActor(w, src, t, magnitude(c, t, op.coeff, op.flat, op.pctMaxHp, false));
+        healActor(w, src, t, magnitude(c, t, coeff, op.flat, pct, false), quiet, zoneTick);
         if (op.vfx) w.vfx(op.vfx, t.x, t.y, undefined, undefined, t.id);
       }
       break;
+    }
     case 'shield':
       collect(c, op.target, undefined, targets);
       for (let i = 0; i < targets.length; i++) {
@@ -280,7 +319,8 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       }
       break;
     case 'soulEnergy':
-      w.addSoulEnergy(op.amount * c.scale);
+      // gains are scaled by the team's soulGain; negative amounts are plain costs
+      w.gainSoulEnergy(op.amount * c.scale);
       break;
     case 'ultCharge':
       collect(c, op.target ?? 'self', undefined, targets);
@@ -346,10 +386,11 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
         x = src.x;
         y = src.y;
       } else if (op.at === 'partner') {
-        const p = partnerOf(w, src);
-        if (!p) break;
-        x = p.x;
-        y = p.y;
+        // position only: a downed partner still marks the spot (onAllyDowned)
+        const pp = src && src.ownerPlayer >= 0 ? w.partnerOf(src.ownerPlayer) : null;
+        if (!pp || pp.dead) break;
+        x = pp.actor.x;
+        y = pp.actor.y;
       } else if (c.tgt) {
         x = c.tgt.x;
         y = c.tgt.y;
@@ -368,14 +409,19 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
       if (!src) break;
       const def = DB.summons.find(op.summon);
       if (!def) break;
+      // the owner of effect summons is always the player actor (a minion's death may raise another minion)
+      const owner = src.kind === EntKind.Summon ? (w.getAlive(src.ownerId) ?? src) : src;
       const n = Math.max(1, op.count ?? 1);
       const atTarget = op.at === 'target';
+      let first: Actor | null = null;
       for (let i = 0; i < n; i++) {
-        const ang = src.facing + (i / n) * Math.PI * 2 + 0.6;
-        const bx = atTarget ? (c.tgt ? c.tgt.x : c.x) : src.x;
-        const by = atTarget ? (c.tgt ? c.tgt.y : c.y) : src.y;
-        spawnSummon(w, def, src, bx + Math.cos(ang) * 1.2, by + Math.sin(ang) * 1.2, op.duration ?? 0);
+        const ang = owner.facing + (i / n) * Math.PI * 2 + 0.6;
+        const bx = atTarget ? (c.tgt ? c.tgt.x : c.x) : owner.x;
+        const by = atTarget ? (c.tgt ? c.tgt.y : c.y) : owner.y;
+        const m = spawnSummon(w, def, owner, bx + Math.cos(ang) * 1.2, by + Math.sin(ang) * 1.2, op.duration ?? 0, true);
+        if (!first) first = m;
       }
+      if (first) notifySummoned(w, owner, first);
       break;
     }
     case 'knockback': {
@@ -426,6 +472,10 @@ export function runEffects(
 ): void {
   const hasOrigin = effectOrigin.set;
   effectOrigin.set = false;
+  const healPct = effectHeal.pct;
+  const healCoeff = effectHeal.coeff;
+  effectHeal.pct = -1;
+  effectHeal.coeff = -1;
   if (depth >= MAX_DEPTH || ops.length === 0) return;
   const c = ctxPool[depth];
   const targets = targetPool[depth];
@@ -445,6 +495,8 @@ export function runEffects(
   c.hasOrigin = hasOrigin;
   c.ox = effectOrigin.x;
   c.oy = effectOrigin.y;
+  c.healPct = healPct;
+  c.healCoeff = healCoeff;
   try {
     for (let i = 0; i < ops.length; i++) execOp(c, ops[i], targets);
   } finally {

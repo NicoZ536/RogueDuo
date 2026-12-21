@@ -21,6 +21,9 @@ export function hapticsSupported(): boolean {
 /** Fire a vibration pattern when enabled and supported; never throws. */
 export function vibrate(enabled: boolean, pattern: number | readonly number[]): void {
   if (!enabled || !hapticsSupported()) return;
+  // Chrome blocks (and logs) vibration before the first user gesture: stay silent until the page was activated
+  const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  if (activation && !activation.hasBeenActive) return;
   try {
     navigator.vibrate(pattern as number | number[]);
   } catch {

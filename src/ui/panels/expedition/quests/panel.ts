@@ -12,7 +12,7 @@ import { fmtInt, fmtPercent } from '../../../core/format';
 import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
 import { Panel } from '../../../core/view';
-import { emptyState, headerRow, regionAccent, rewardChips, rewardParts } from '../shared';
+import { compactTabs, emptyState, headerRow, regionAccent, rewardChips, rewardParts } from '../shared';
 import { CLAIM_BLOCKED_TEXT, canClaimNow, claimAchievementReward, claimQuestReward, markQuestSeen } from './actions';
 import { JOURNAL_TABS, KIND_LABEL, achievementList, currentMainObjective, defaultTab, emptyText, journalList, tabCounts, type AchievementEntry, type JournalTab, type QuestEntry } from './model';
 
@@ -50,6 +50,7 @@ export class QuestsPanel extends Panel {
       },
     });
     this.tabsCtl.el.classList.add('rdx-journal__tabs');
+    compactTabs(this.tabsCtl.el, JOURNAL_TABS);
     head.el.appendChild(this.tabsCtl.el);
     this.el.append(head.el, this.mainEl);
 

@@ -48,7 +48,7 @@ function seedInto(p: Profile, kind: Exclude<CodexSeed, 'fresh'>): void {
 
   // wealth and materials (rewards)
   const materials: Record<string, number> = {};
-  for (const m of DB.materials.all()) materials[m.id] = 6 + rng.int(0, 40);
+  for (const m of DB.materials.all()) materials[m.id] = (kind === 'mid' ? 6 : 24) + rng.int(0, 40);
   applyReward(p, { gold: kind === 'mid' ? 2400 : 38000, soulShards: kind === 'mid' ? 30 : 420, materials }, rng);
 
   // story flags, expeditions, hub levels

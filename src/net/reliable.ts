@@ -46,6 +46,7 @@ export class ReliableLayer {
   private fragN = 0;
   private fragParts: string[] = [];
   private fragCount = 0;
+  private fragChars = 0;
   /** Set when the queue limits were exceeded: the session must be terminated (a hole would break ordering). */
   overflow = false;
 
@@ -74,6 +75,7 @@ export class ReliableLayer {
     this.fragN = 0;
     this.fragParts = [];
     this.fragCount = 0;
+    this.fragChars = 0;
     this.overflow = false;
   }
 
@@ -168,9 +170,18 @@ export class ReliableLayer {
         this.fragN = n;
         this.fragParts = [];
         this.fragCount = count;
+        this.fragChars = 0;
       }
       // a reconnect may interrupt a fragment train: it is re-sent from index 0
       if (this.fragN !== n || index !== this.fragParts.length || count !== this.fragCount) return null;
+      this.fragChars += body.length;
+      if (this.fragChars > this.maxQueuedChars) {
+        // no honest sender produces a message larger than its own queue limit: refuse to buffer without bound
+        this.fragParts = [];
+        this.fragN = 0;
+        this.fragChars = 0;
+        return null;
+      }
       this.fragParts.push(body);
       if (this.fragParts.length < count) return null;
       const json = this.fragParts.join('');

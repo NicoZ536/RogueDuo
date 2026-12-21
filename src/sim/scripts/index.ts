@@ -5,3 +5,4 @@
 import './vernichter';
 import './arkanistin';
 import './soulacts';
+import './progression';

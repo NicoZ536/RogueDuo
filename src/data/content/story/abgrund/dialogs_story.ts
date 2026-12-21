@@ -234,8 +234,8 @@ const list: DialogDef[] = [
     ],
     {
       choices: [
-        { text: 'Sie holt noch einmal Luft.', requiresFlag: 'decision_lied_schweigen', next: 'dlg_sb_ab_6_a' },
-        { text: 'Das Lied summt in eurem Band.', requiresFlag: 'decision_lied_weitersingen', next: 'dlg_sb_ab_6_b' },
+        { text: 'Sie holt noch einmal Luft.', requiresFlag: 'decision_lied_schweigen', next: 'dlg_sb_ab_6_a', reward: { lore: ['lore_ab_11', 'lore_ab_08'] } },
+        { text: 'Das Lied summt in eurem Band.', requiresFlag: 'decision_lied_weitersingen', next: 'dlg_sb_ab_6_b', reward: { lore: ['lore_ab_11', 'lore_ab_08'] } },
       ],
     },
   ),

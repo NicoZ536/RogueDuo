@@ -6,7 +6,7 @@ import { DB } from '../../../registry';
 DB.achievements.add({
   id: 'ach_fi_siegel',
   name: 'Herzträger',
-  desc: 'Das Siegel des Herzens ist getragen. Im Sonnenhof hält niemand mehr allein.',
+  desc: 'Das Siegel des Herzens ist getragen. In der Trophäenhalle: Lioras Laterne.',
   icon: 'lantern:gold',
   objective: { t: 'flag', flag: 'seal_7_restored', text: 'Die Hauptquest „Heimholen“ abschließen' },
   trophy: true,

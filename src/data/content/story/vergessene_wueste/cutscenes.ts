@@ -144,7 +144,7 @@ DB.cutscenes.addAll([
     { t: 'env', change: 'seal_restore' },
     { t: 'vfx', fx: 'fx_soul_stream', at: { tag: 'p1' } },
     { t: 'vfx', fx: 'fx_soul_stream', at: { tag: 'p2' } },
-    { t: 'sfx', id: 'sfx_seal_transfer' },
+    { t: 'sfx', id: 'sfx_seal_restore' },
     { t: 'shake', amount: 0.35, dur: 2 },
     { t: 'anim', tag: 'p1', anim: 'channel' },
     { t: 'anim', tag: 'p2', anim: 'channel' },
@@ -158,7 +158,7 @@ DB.cutscenes.addAll([
     { t: 'env', change: 'hub_gate' },
     { t: 'camera', to: { tag: 'npc' }, zoom: 1.2, dur: 0 },
     { t: 'fade', to: 'clear', dur: 2 },
-    { t: 'sfx', id: 'sfx_hub_gatefire' },
+    { t: 'sfx', id: 'sfx_hub_torfeuer' },
     { t: 'wait', dur: 1.5 },
     { t: 'line', speaker: 'npc_ilm', text: 'Fünf.', dur: 2 },
     { t: 'wait', dur: 2.5 },
@@ -206,6 +206,10 @@ DB.cutscenes.addAll([
     { t: 'env', change: 'vw_sand_still' },
     { t: 'camera', to: { tag: 'seal' }, zoom: 1, dur: 3, ease: 'inout' },
     { t: 'wait', dur: 1.5 },
+    // sb_vw_6 "Du wusstest es" (beats cannot follow the boss).
+    { t: 'camera', to: { tag: 'npc' }, zoom: 1.3, dur: 2, ease: 'inout' },
+    { t: 'dialog', id: 'dlg_sb_vw_6' },
+    { t: 'letterbox', on: false },
   ]),
 
   // ───────────────────────────────────────────────────────────── seal wardens

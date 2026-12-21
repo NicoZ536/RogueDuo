@@ -97,8 +97,8 @@ const sb6 = dialog(
   ],
   {
     choices: [
-      { text: 'Der Same liegt warm in der Hand.', requiresFlag: 'decision_wald_welken', next: 'dlg_sb_fw_6_a' },
-      { text: 'Im Stamm glimmt das Herzholz.', requiresFlag: 'decision_wald_bewahren', next: 'dlg_sb_fw_6_b' },
+      { text: 'Der Same liegt warm in der Hand.', requiresFlag: 'decision_wald_welken', next: 'dlg_sb_fw_6_a', reward: { lore: ['lore_fw_09'] } },
+      { text: 'Im Stamm glimmt das Herzholz.', requiresFlag: 'decision_wald_bewahren', next: 'dlg_sb_fw_6_b', reward: { lore: ['lore_fw_09'] } },
     ],
   },
 );

@@ -18,6 +18,7 @@ import { DTYPE_INDEX, S } from '../core/stats';
 import { World } from '../core/world';
 import { synergyOnAbilityAt } from '../coop/synergy';
 import { aimLobbed, spawnProjectile } from './projectiles';
+import { effectiveRange } from './targeting';
 import type { CastCtx } from './types';
 import { spawnZone } from './zones';
 
@@ -36,6 +37,9 @@ function release(): void {
 export function resetPrimScratch(): void {
   depth = 0;
 }
+
+/** Homing projectiles of abilities live range / speed × this factor. */
+export const HOMING_RANGE_SLACK = 1.5;
 
 let extraCrit = 0;
 /** Add crit chance to the next `hit` call only (finishers, ambushes). */
@@ -156,11 +160,21 @@ export function zoneDef(id: string): ZoneDef | null {
 /**
  * Fire a projectile of the cast's ability. Carries tags, damage type, crit params, knockback and on-hit
  * statuses. Lobbed projectiles need `aimLobbed(p, x, y)` (done automatically by `shootAt`).
+ * Lifetime = ability range (incl. the range stat for non-melee abilities) / projectile speed; abilities with
+ * range 0 and projectiles spawned by EffectOps keep ProjectileDef.lifetime.
  */
 export function shoot(c: CastCtx, def: ProjectileDef, dir: number, coeff: number): Projectile {
   const ab = c.ab;
   const a = c.actor;
   const p = spawnProjectile(c.w, def, a, a.x, a.y, dir, c.wd * coeff, ab.dtype);
+  // binding: the flight distance of ability projectiles is the ability's (modded) range, not ProjectileDef.lifetime
+  const range = effectiveRange(a, ab);
+  if (range > 0 && !p.lobbed && p.speed > 0) {
+    let life = range / p.speed;
+    if (p.returns) life *= 2; // turns around at the end of the range
+    else if (p.homing > 0) life *= HOMING_RANGE_SLACK; // curved paths need some slack
+    p.life = p.maxLife = life;
+  }
   p.hf = ab.hf;
   p.abilityId = ab.id;
   p.tags = mergedTags(ab.tags, def);
@@ -212,6 +226,30 @@ export function zoneAt(c: CastCtx, def: ZoneDef, x: number, y: number, radius = 
   z.abilityId = c.ab.id;
   z.scale = c.scale;
   return z;
+}
+
+/**
+ * Apply the zone-related ability params that override ZoneDef numbers beyond radius / duration / coeff:
+ * `tickInterval` (seconds), `healPct` (→ `pctMaxHp` of heal ticks), `healCoeff` (→ `coeff` of heal ticks).
+ * Called by the generic `zone` script; class scripts that place zones with `zoneAt` call it themselves.
+ */
+export function applyZoneParams(c: CastCtx, z: Zone): void {
+  const pr = c.ab.params;
+  const ti = pr.tickInterval;
+  if (ti !== undefined && ti > 0) {
+    z.tickInterval = ti;
+    if (z.tickT > ti) z.tickT = ti;
+  }
+  if (pr.healPct !== undefined && pr.healPct > 0) z.healPct = pr.healPct;
+  if (pr.healCoeff !== undefined && pr.healCoeff > 0) z.healCoeff = pr.healCoeff;
+}
+
+/**
+ * Opt-in for zones whose damage ticks should count as direct hits of the creating ability (onHit / onSkillHit of
+ * the owner, resource per hit, ultimate charge). Default: zone ticks are procs.
+ */
+export function zoneTicksAsHits(z: Zone): void {
+  z.hf = (z.hf & ~HF.Proc) | HF.TickHit;
 }
 
 /** DelayedFn: area damage at the stored position (see scheduleBlast). */

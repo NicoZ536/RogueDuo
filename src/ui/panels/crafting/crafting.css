@@ -122,7 +122,10 @@
 }
 .cr-rail {
   flex: none;
-  width: 158px;
+  /* sized by the longest label ("Identifizieren", "Schriftrollen") within bounds */
+  width: max-content;
+  min-width: 150px;
+  max-width: 200px;
   padding: 2px 2px 2px 1px;
 }
 .cr-rail__tabs {
@@ -132,7 +135,9 @@
   width: 100%;
   justify-content: flex-start;
   padding: 0 var(--rd-s2);
-  letter-spacing: 0.05em;
+}
+.rd-root .cr-tab {
+  letter-spacing: 0.03em;
 }
 .rd-root .cr-tab {
   padding: 0 var(--rd-s2) 0 10px;
@@ -1183,10 +1188,13 @@
 /* ── small phones (667 × 375): tighter rail, bark hidden ─────────────────── */
 @media (max-width: 760px) {
   .cr-rail {
-    width: 140px;
+    min-width: 132px;
+    max-width: 172px;
   }
-  .cr-tab {
-    letter-spacing: 0.02em;
+  .rd-root .cr-tab {
+    gap: 6px;
+    font-size: 13px;
+    letter-spacing: 0;
   }
   .cr-head__name > small,
   .cr-head__lvlname {

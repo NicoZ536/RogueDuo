@@ -6,12 +6,13 @@
   "description": "ROGUE DUO – ECLIPSE: Koop-Action-Roguelite als installierbare PWA (Three.js, WebRTC).",
   "scripts": {
     "dev": "vite --host",
-    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node tests/e2e/run-all.mjs"
+    "test:e2e": "node tests/e2e/run-all.mjs",
+    "typecheck:src": "tsc --noEmit -p tsconfig.build.json"
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "^5.3.1",

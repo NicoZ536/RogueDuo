@@ -52,7 +52,7 @@ Einschätzung: Er hat in siebenhundert Jahren genau einmal getan, was ihm nieman
     order: 22,
     text: `Herkunft: Tochter Haldors, Bergfürst von Hochfirn. Heiratete 1265 E. Z. Oswin den Vierten. Eismagierin aus der Schule der Bergfrauen, die das Eis bitten, statt es zu zwingen.
 
-Tochter: Liora, geboren 1271 E. Z., verstorben im Ostermond 1284 am Grauen Fieber – drei Monate vor dem Tag der Schwarzen Sonne.
+Tochter: Liora, geboren 1271 E. Z., verstorben im Lenzmond 1284 am Grauen Fieber – drei Monate vor dem Tag der Schwarzen Sonne.
 
 Anteil an der Zügelung: Sie stimmte zu, unter einer Bedingung: Misslingt es, lässt man das Kind gehen. Der König hat die Bedingung nicht ausgesprochen. Gehalten hat er sie auch nicht.
 

@@ -11,7 +11,7 @@ export class TrainingPanel extends BuildingPanel {
 
   protected contentTabs(): TabSpec[] {
     return [
-      { id: 'halle', label: 'Übungsplatz', icon: 'training', create: (host, scope) => new ArenaTab(host, scope) },
+      { id: 'halle', label: 'Halle', icon: 'training', create: (host, scope) => new ArenaTab(host, scope) },
       { id: 'gegner', label: 'Gegner', icon: 'skull', create: (host, scope) => new SpawnTab(host, scope) },
     ];
   }

@@ -254,6 +254,18 @@ export function headerRow(o: { backLabel: string; onBack(): void }, ...children:
   return { el: h('div.rdx-head', back, ...children), back };
 }
 
+/**
+ * Tab strips in the panel headers: on phone widths inactive tabs collapse to icon (+ counter), see
+ * `.rdx-tabs--compact` in shared.css. Their names stay available to screen readers.
+ */
+export function compactTabs(strip: HTMLElement, items: readonly { id: string; label: string }[]): void {
+  strip.classList.add('rdx-tabs--compact');
+  for (const b of Array.from(strip.querySelectorAll<HTMLElement>('.rd-tab'))) {
+    const item = items.find((t) => t.id === b.dataset.tab);
+    if (item) b.setAttribute('aria-label', item.label);
+  }
+}
+
 /** Small stat tile: label above value. */
 export function statTile(label: string, value: Child, tone?: 'gold' | 'soul' | 'good' | 'bad'): HTMLElement {
   return h('div.rdx-stat', { class: tone ? `rdx-stat--${tone}` : undefined }, h('span.rdx-stat__label', label), h('span.rdx-stat__value.rd-num', value));

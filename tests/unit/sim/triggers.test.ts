@@ -34,8 +34,8 @@ trig('tt_hit_nth', 'onHit', { cond: { everyNth: 3 } });
 trig('tt_hit_icd', 'onHit', { icd: 1 });
 trig('tt_hit_never', 'onHit', { chance: 0 });
 trig('tt_hit_half', 'onHit', { chance: 0.5 });
-trig('tt_hit_res_hi', 'onHit', { cond: { resourceAbove: 50 } });
-trig('tt_hit_res_lo', 'onHit', { cond: { resourceBelow: 50 } });
+trig('tt_hit_res_hi', 'onHit', { cond: { resourceAbove: 0.5 } }); // fractions of the maximum resource (binding rule)
+trig('tt_hit_res_lo', 'onHit', { cond: { resourceBelow: 0.5 } });
 trig('tt_hit_near', 'onHit', { cond: { enemiesNear: 3 } });
 trig('tt_hit_pwithin', 'onHit', { cond: { partnerWithin: 5 } });
 trig('tt_hit_pbeyond', 'onHit', { cond: { partnerBeyond: 5 } });

@@ -10,8 +10,8 @@
  *   leash (0)       > 0: never strays further than this from its spawn point
  *   poise (0.2)     fraction of max hp that must be dealt within 1.5 s to stagger; 0 disables staggering
  *   alert (8)       radius in which allies are woken up when this enemy aggroes
- * Common EnemyAttackDef.params read by the engine side (see select.ts): initialCd, needsLos, hpBelow, hpAbove,
- * targetHpBelow, minAllies.
+ * Common EnemyAttackDef.params read by the engine side (see select.ts): initialCd | firstDelay, priority, needsLos,
+ * hpBelow, hpAbove, targetHpBelow, minAllies.
  */
 import { ANIM_IDS } from '../../data/types';
 import { EntKind } from '../api';
@@ -57,6 +57,14 @@ export class Brain {
   sideUntil = -100;
   side = 1;
   returning = false;
+  /** Movement intent of the last plan tick, replayed between plans (staggered thinking). */
+  mx = 0;
+  my = 0;
+  mm = 1;
+  /** Sim time until which the enemy is "exposed" (ran into a wall / pillar): read by the weak_point mechanic. */
+  exposedUntil = -100;
+  /** Permanent enrage applied (pattern 'enrage' / boss enrage timer). */
+  enraged = false;
   /** Free scratch numbers for archetypes. */
   readonly n = new Float64Array(8);
 
@@ -85,6 +93,10 @@ export class Brain {
     this.sideUntil = -100;
     this.side = (e.id & 1) === 0 ? 1 : -1;
     this.returning = false;
+    this.mx = this.my = 0;
+    this.mm = 1;
+    this.exposedUntil = -100;
+    this.enraged = false;
     this.n.fill(0);
   }
 }
@@ -108,7 +120,8 @@ export function initBrain(c: AiCtx): Brain {
   c.ai.data = b;
   const attacks = c.def.attacks;
   for (let i = 0; i < attacks.length && i < c.ai.cds.length; i++) {
-    const cd = attacks[i].params.initialCd;
+    const pr = attacks[i].params;
+    const cd = pr.initialCd ?? pr.firstDelay;
     if (cd !== undefined && cd > 0) c.ai.cds[i] = cd;
   }
   return b;
@@ -120,6 +133,35 @@ export function setMode(c: AiCtx, b: Brain, mode: number, duration = 0): void {
   b.modeT = c.w.time;
   b.modeEnd = duration > 0 ? c.w.time + duration : 0;
   b.planAt = 0;
+}
+
+/** Seconds between two plans of one enemy (movement goal, attack choice). */
+export const PLAN_INTERVAL = 0.1;
+
+/**
+ * Staggered thinking: returns true on a plan tick (the archetype decides anew and then calls `commit`), false
+ * in between — the previous movement intent is replayed, which keeps 60 idle enemies cheap.
+ */
+export function replan(c: AiCtx, b: Brain): boolean {
+  const time = c.w.time;
+  if (time < b.planAt) {
+    const ai = c.ai;
+    ai.moveX = b.mx;
+    ai.moveY = b.my;
+    ai.moveMul = b.mm;
+    if (b.mx !== 0 || b.my !== 0) b.wantMove = true;
+    return false;
+  }
+  // spread the plan ticks of a crowd over several frames
+  b.planAt = time + PLAN_INTERVAL + (c.e.id & 3) * 0.0125;
+  return true;
+}
+
+/** Remember the movement intent decided on a plan tick. */
+export function commit(c: AiCtx, b: Brain): void {
+  b.mx = c.ai.moveX;
+  b.my = c.ai.moveY;
+  b.mm = c.ai.moveMul;
 }
 
 const scratch: Actor[] = [];

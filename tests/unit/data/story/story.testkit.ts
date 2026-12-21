@@ -2,8 +2,10 @@
  * Shared collectors for the story validation tests (docs/STORY_BIBLE.md is the specification).
  *
  * Importing this module registers the story content, the progression content (achievements / cosmetics), the items
- * content (reward targets) and every region module that exists (enemies + world). The Flüsterwald region data is
- * not written yet; its ids come from docs/CONTENT_IDS.md and the wiring from STORY_BIBLE §16.3.
+ * content (reward targets), the hub content and every region module that registers itself (enemies + world). The
+ * Flüsterwald enemies are not written yet and world/fluesterwald has no registering index; for them (and for every
+ * story field a region def does not carry yet) the convention of STORY_BIBLE §16.3 / docs/STORY_INDEX.md
+ * ("Für den Lead") applies.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -159,7 +161,15 @@ export function buildExpeditions(): ExpeditionModel[] {
   return out;
 }
 
-/** Cutscenes an enemy brings along: registered fields plus the warden convention. */
+/**
+ * Cutscenes that still have to be wired into enemy data owned by the region engineers (docs/STORY_INDEX.md,
+ * "Für den Lead"): the optional phase scenes of Nharos (BossDef.phases[n].onEnter.cutscene).
+ */
+export const PENDING_ENEMY_CUTSCENES: Readonly<Record<string, readonly string[]>> = {
+  boss_nharos: ['cs_boss_nharos_phase2', 'cs_boss_nharos_phase3', 'cs_boss_nharos_phase4'],
+};
+
+/** Cutscenes an enemy brings along: registered fields plus the warden convention and the pending wiring. */
 export function enemyCutscenes(enemyId: string): string[] {
   const out = new Set<string>();
   const def = DB.enemies.find(enemyId);
@@ -169,6 +179,7 @@ export function enemyCutscenes(enemyId: string): string[] {
     for (const p of def.phases) if (p.onEnter?.cutscene) out.add(p.onEnter.cutscene);
   }
   if (enemyId.includes('_mb_')) out.add(wardenIntroCutscene(enemyId));
+  for (const id of PENDING_ENEMY_CUTSCENES[enemyId] ?? []) out.add(id);
   if (enemyId.startsWith('boss_')) {
     out.add(`cs_${enemyId}_intro`);
     out.add(`cs_${enemyId}_death`);

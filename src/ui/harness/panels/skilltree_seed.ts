@@ -35,27 +35,33 @@ export interface SkilltreeSeed {
   main: ClassId | null;
 }
 
+/** First registered class whose class tree and all spec trees exist (some classes only ship a mods tree yet). */
+export function completeClassId(): ClassId | undefined {
+  return DB.classes.all().find((c) => DB.talentTrees.has(c.classTree) && c.specs.every((s) => DB.talentTrees.has(s.tree)))?.id;
+}
+
 export function seedSkilltreeProfile(p: Profile, opts: { classId?: ClassId; light?: boolean } = {}): SkilltreeSeed {
-  const main = seedInventoryProfile(p, opts.classId ? { classId: opts.classId } : {});
+  const wanted = opts.classId ?? completeClassId();
+  const main = seedInventoryProfile(p, wanted ? { classId: wanted } : {});
   if (!main) return { main };
   const rng = new Rng(20261221);
   // soul rank, pact level, bonus points, enough shards for a few legacy unlocks
   addXp(p, 60000, { classId: main, coop: true });
-  applyReward(p, { soulShards: 900, characterPoints: 3, coopPoints: 2, gold: 4000 }, rng, { classId: main, coop: true });
+  applyReward(p, { soulShards: 900, talentPoints: 9, characterPoints: 3, coopPoints: 2, gold: 4000 }, rng, { classId: main, coop: true });
 
   if (opts.light) return { main };
 
   // class trees: deeper investment in the class tree + first spec, exclusive choice in the spec where possible
   const cls = DB.classes.get(main);
   const spec = cls.specs[0]?.tree;
-  spendInTree(p, cls.classTree, 6);
+  if (DB.talentTrees.has(cls.classTree)) spendInTree(p, cls.classTree, 6);
   // an older, lighter variant: only the class tree
   storeBuild(p, main, 'Nur Klassenbaum');
-  if (spec) {
+  if (spec && DB.talentTrees.has(spec)) {
     spendInTree(p, spec, 5, (id) => !!DB.talentTrees.find(spec)?.nodes.find((n) => n.id === id)?.exclusiveGroup);
     chooseExclusive(p, spec) ?? chooseExclusive(p, cls.classTree);
   }
-  spendInTree(p, cls.modsTree, 2);
+  if (DB.talentTrees.has(cls.modsTree)) spendInTree(p, cls.modsTree, 2);
 
   // account-wide trees
   for (const tree of treesOfPool('character')) spendInTree(p, tree.id, Math.min(6, poolPoints(p, 'character').free));

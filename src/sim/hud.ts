@@ -6,7 +6,7 @@ import { statusInfo } from './combat/status';
 import { CC } from './core/entities';
 import { S } from './core/stats';
 import type { World } from './core/world';
-import { REVIVE_RANGE } from './coop/revive';
+import { REVIVE_RANGE, lastStandActive } from './coop/revive';
 import { soulActUsable } from './coop/soul';
 import { playerMoveSpeed } from './players/control';
 import type { PlayerState } from './players/player';
@@ -95,6 +95,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   hud.soulActUsable = soulActUsable(w, p);
   hud.reviveTokens = w.reviveTokens;
   hud.downedT = a.downed ? (p.autoReviveT >= 0 ? p.autoReviveT : p.downedT) : -1;
+  hud.lastStand = a.downed && !p.lastStandUsed && lastStandActive(w, p);
   const partner = w.partnerOf(p.index);
   hud.reviveProgress = p.reviveTarget >= 0 ? p.reviveProgress : partner && partner.reviveTarget === p.index ? partner.reviveProgress : 0;
 

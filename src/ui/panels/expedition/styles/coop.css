@@ -117,6 +117,11 @@
 }
 .rdx-energy__head > .rd-h2 {
   flex: 1;
+  min-width: 0;
+  font-size: var(--rd-fs-md);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rdx-resonance {
   padding: 6px var(--rd-s2);
@@ -160,4 +165,13 @@
 }
 .rdx-role__half {
   color: var(--rd-bone);
+}
+
+/* soul acts / synergy codex: list and detail share the width */
+.rdx-listcol.rdx-listcol--half {
+  flex: 0 0 44%;
+}
+.rdx-synhead {
+  flex-wrap: wrap;
+  row-gap: 2px;
 }

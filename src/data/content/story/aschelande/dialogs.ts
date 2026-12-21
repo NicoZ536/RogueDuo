@@ -119,8 +119,8 @@ const sb6 = dialog(
   ],
   {
     choices: [
-      { text: 'Die Glut wird grau.', requiresFlag: 'decision_glut_loeschen', next: 'dlg_sb_al_6_a' },
-      { text: 'Einer muss nachlegen.', requiresFlag: 'decision_glut_hueten', next: 'dlg_sb_al_6_b' },
+      { text: 'Die Glut wird grau.', requiresFlag: 'decision_glut_loeschen', next: 'dlg_sb_al_6_a', reward: { lore: ['lore_al_11'] } },
+      { text: 'Einer muss nachlegen.', requiresFlag: 'decision_glut_hueten', next: 'dlg_sb_al_6_b', reward: { lore: ['lore_al_11'] } },
     ],
   },
 );

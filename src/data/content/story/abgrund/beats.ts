@@ -56,12 +56,11 @@ const list: StoryBeatDef[] = [
     staging: 'pulpit_void',
   },
   {
+    // After-boss scene: its dialog dlg_sb_ab_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_ab_6',
     region: R,
     name: 'Ihr eigener Satz',
-    dialog: 'dlg_sb_ab_6',
-    npc: 'npc_liora',
-    lore: ['lore_ab_11', 'lore_ab_08'],
     staging: 'pulpit_void_after',
   },
 ];

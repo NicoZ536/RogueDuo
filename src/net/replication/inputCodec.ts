@@ -139,7 +139,10 @@ export class InputDecoder {
     let seq = newest;
     let firstNew = 0;
     for (let i = 1; i < n; i++) {
-      seq -= dv.getUint8(HEAD + RECORD * i);
+      const delta = dv.getUint8(HEAD + RECORD * i);
+      // delta 0 never comes from InputEncoder (it would repeat a sequence number): ignore the rest of the packet
+      if (delta === 0) break;
+      seq -= delta;
       if (seq <= this.lastSeq) break;
       firstNew = i;
     }

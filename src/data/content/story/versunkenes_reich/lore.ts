@@ -204,6 +204,8 @@ const L: LoreDef[] = [
     title: 'Die Nacht der Zügelung',
     category: 'erinnerung',
     region: R,
+    // Handed out by the after-boss dialog; the flag keeps it out of the random finds before the reveal.
+    unlockFlag: 'story_e1',
     order: 12,
     text: paras(
       'Was der König sah, als er starb. Ein Erinnerungsecho, das in der Thronhalle hängen geblieben ist wie Licht in Sonnenglas.',

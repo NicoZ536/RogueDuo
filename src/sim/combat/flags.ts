@@ -26,6 +26,13 @@ export const HF = {
   True: 32768,
   /** Zone tick: still reacts with statuses, but never counts as the "ability half" of a zone synergy. */
   Zone: 65536,
+  /** Effect list run by a trigger / consumable: heals in it never fire onHeal (no heal proc loops). */
+  Quiet: 131072,
+  /**
+   * Zone opt-in (abilities/prims.zoneTicksAsHits): damage ops of the zone's tick lists are NOT flagged as procs,
+   * so ticks count as direct hits of the creating ability (onHit / onSkillHit, resource per hit, ultimate charge).
+   */
+  TickHit: 262144,
 } as const;
 
 export function hitFlagsOf(tags: readonly string[], slot?: AbilitySlotKind): number {

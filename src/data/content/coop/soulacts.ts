@@ -1,4 +1,8 @@
-/** Soul acts (Seelenakte): shared soul-energy actions. Scripts: src/sim/scripts/soulacts.ts. */
+/**
+ * Soul acts (Seelenakte): shared soul-energy actions. Scripts: src/sim/scripts/soulacts.ts.
+ * `unlockNode` follows COOP_SOUL_ACT_UNLOCKS (progression/coop_tree.ts): Seelenstoß is the starter act, the other
+ * five need their node in the pact tree.
+ */
 import { DB } from '../../registry';
 import type { SoulActDef } from '../../types';
 
@@ -25,6 +29,7 @@ const SOUL_ACTS: SoulActDef[] = [
     cost: 50,
     cooldown: 20,
     script: 'seelenbarriere',
+    unlockNode: 'coop_seelenbarriere',
     params: { shieldPct: 0.3, duration: 6, invulnDur: 1.5, resonanceMul: 1.5 },
     vfx: 'shield_soul',
     audio: 'sfx_soul_barrier',
@@ -38,6 +43,7 @@ const SOUL_ACTS: SoulActDef[] = [
     cost: 40,
     cooldown: 10,
     script: 'synchronschlag',
+    unlockNode: 'coop_synchronschlag',
     params: { coeff: 4, range: 10, resonanceMul: 2, vulnerableDur: 5 },
     vfx: 'burst_soul',
     audio: 'sfx_soul_strike',
@@ -51,6 +57,7 @@ const SOUL_ACTS: SoulActDef[] = [
     cost: 30,
     cooldown: 15,
     script: 'seelenuebertragung',
+    unlockNode: 'coop_seelenuebertragung',
     params: { range: 8, sacrificePct: 0.3, reviveHp: 0.4, transferPct: 0.2, transferMul: 1.5, resonanceHeal: 0.25 },
     vfx: 'heal_soul',
     audio: 'sfx_soul_transfer',
@@ -64,6 +71,7 @@ const SOUL_ACTS: SoulActDef[] = [
     cost: 60,
     cooldown: 18,
     script: 'doppelte_explosion',
+    unlockNode: 'coop_doppelte_explosion',
     params: { coeff: 3, radius: 5, resonanceMul: 2 },
     vfx: 'explosion_soul',
     audio: 'sfx_soul_explosion',
@@ -77,6 +85,7 @@ const SOUL_ACTS: SoulActDef[] = [
     cost: 80,
     cooldown: 30,
     script: 'vereinte_macht',
+    unlockNode: 'coop_vereinte_macht',
     params: { duration: 10, power: 0.3, resonanceMul: 1.5, ultCharge: 30 },
     vfx: 'aura_soul',
     audio: 'sfx_soul_unite',

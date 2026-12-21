@@ -1,5 +1,364 @@
-/** Application bootstrap — replaced by the integration step. */
+/**
+ * Application bootstrap: creates the services (profile, audio, net, renderer, UI), the AppContext every screen
+ * uses, the frame loop, and the session lifecycle (solo / host / client).
+ */
+import '../data'; // registers all content
+import { DB, contentFingerprint } from '../data/registry';
+import { randomId } from '../shared/rng';
+import type { ClassId } from '../shared/ids';
+import type { SimEvent } from '../sim/api';
+import { createGameRenderer, QUALITY_PRESETS, cloneQuality } from '../render';
+import type { FrameView, GameRenderer, QualitySettings } from '../render/api';
+import { createAudioBus, createAudioDirector, type AudioDirector } from '../audio';
+import { createNetFactory, loadNetConfig, type NetFactoryEx } from '../net';
+import type { NetConfig, NetSession } from '../net/api';
+import { createProfileStore } from '../save';
+import type { Settings } from '../save/schema';
+import { refreshQuests, setActiveClass } from '../meta';
+import { createUi, getLobbySession, hasPanel, setClassSelector, type UiRoot } from '../ui';
+import { installGameUi, type GameUi } from '../ui/game';
+import { initPwa } from '../pwa';
+import type { AppContext, GameClient, ProfileStore, ScreenId } from './api';
+import { GameLoop } from './loop';
+import { HostGame } from './session/hostGame';
+import { ClientGame } from './session/clientGame';
+
+// Optional packages: bundled when present (panels register themselves on import).
+const panelModules = import.meta.glob('../ui/panels/*/index.ts', { eager: true }) as Record<string, Record<string, unknown>>;
+const perfModules = import.meta.glob('../perf/index.ts') as Record<string, () => Promise<Record<string, unknown>>>;
+
+type SessionGame = (HostGame | ClientGame) & GameClient;
+
+/** Hub building interactable id → panel id. */
+const HUB_PANELS: Record<string, string> = {
+  hub_smith: 'smith',
+  hub_alchemist: 'alchemist',
+  hub_artifact: 'artifact',
+  hub_library: 'library',
+  hub_training: 'training',
+  hub_portal: 'portal',
+  hub_trophy: 'trophy',
+  training_console: 'training',
+};
+
+function qualityFor(settings: Settings): QualitySettings {
+  const g = settings.graphics;
+  const preset = g.preset === 'auto' ? (g.autoPreset ?? 'medium') : g.preset;
+  return cloneQuality(QUALITY_PRESETS[preset]);
+}
+
+class App {
+  ui!: UiRoot;
+  gameUi!: GameUi;
+  loop!: GameLoop;
+  director!: AudioDirector;
+  game: SessionGame | null = null;
+  private netConfig!: NetConfig;
+  private lastFrame: FrameView | null = null;
+  private sessionUnsubs: (() => void)[] = [];
+  private perfOverlay: { setOverlay(mode: 'off' | 'fps' | 'detail'): void; sample(dt: number): void } | null = null;
+  private lastSettingsJson = '';
+
+  constructor(
+    readonly profile: ProfileStore,
+    readonly renderer: GameRenderer,
+    readonly audio: ReturnType<typeof createAudioBus>,
+    readonly net: NetFactoryEx,
+    readonly canvasPark: HTMLElement,
+  ) {}
+
+  // ── session lifecycle ──────────────────────────────────────────────────────
+
+  private ensureCharacter(classId: ClassId): void {
+    this.profile.update('character', (p) => {
+      setActiveClass(p, classId);
+    });
+  }
+
+  async startSolo(classId: ClassId): Promise<void> {
+    this.endSession('restart');
+    this.ensureCharacter(classId);
+    const game = new HostGame({ profile: this.profile, classId, session: null, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0 });
+    this.attach(game);
+  }
+
+  async startHost(session: NetSession, classId: ClassId): Promise<void> {
+    this.endSession('restart');
+    this.ensureCharacter(classId);
+    const game = new HostGame({ profile: this.profile, classId, session, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0 });
+    this.attach(game);
+  }
+
+  async startClient(session: NetSession, classId: ClassId): Promise<void> {
+    this.endSession('restart');
+    this.ensureCharacter(classId);
+    const game = new ClientGame({ profile: this.profile, classId, session, sessionId: randomId() });
+    this.attach(game);
+  }
+
+  private attach(game: SessionGame): void {
+    this.game = game;
+    const { renderer, director, ui } = this;
+    director.setLocalPlayer(game.localPlayer);
+    this.sessionUnsubs.push(
+      game.on('event', (e) => this.onSimEvent(e, game)),
+      game.on('layout', (layout) => {
+        void renderer.setLayout(layout).catch((err) => console.error('[app] setLayout failed', err));
+      }),
+      game.on('run', (run) => director.handleRun(run)),
+      game.on('notice', (n) => ui.toast(n.text, n.kind === 'info' ? 'info' : 'good')),
+      game.on('closed', (c) => this.onClosed(game, c.reason)),
+    );
+    if (game.layout) void renderer.setLayout(game.layout).catch(() => undefined);
+    director.handleRun(game.run);
+    // optional: proposal toasts from the expedition panel package
+    for (const mod of Object.values(panelModules)) {
+      const watch = mod['watchExpeditionProposals'];
+      if (typeof watch === 'function') this.sessionUnsubs.push((watch as (g: GameClient, u: UiRoot) => () => void)(game, ui));
+    }
+    renderer.setActive(true);
+    this.loop.notifySession(game);
+    ui.show('game', { reconnectWindow: this.netConfig.reconnectWindowMs / 1000 });
+  }
+
+  private onSimEvent(e: SimEvent, game: SessionGame): void {
+    this.renderer.handleEvent(e);
+    this.loop.dispatchEvent(e, game);
+    if (e.t === 'interact' && e.player === game.localPlayer) this.openPanelFor(e.ent);
+  }
+
+  /** Interacting with a hub building opens its panel. */
+  private openPanelFor(ent: number): void {
+    const frame = this.lastFrame;
+    if (!frame) return;
+    for (let i = 0; i < frame.count; i++) {
+      const v = frame.ents[i]!;
+      if (v.id !== ent) continue;
+      const def = DB.interactables.byIndex(v.def);
+      const panel = def ? HUB_PANELS[def.id] : undefined;
+      if (panel && hasPanel(panel)) this.ui.openPanel(panel);
+      return;
+    }
+  }
+
+  private onClosed(game: SessionGame, reason: string): void {
+    if (this.game !== game) return;
+    this.detach();
+    this.ui.closeAllPanels();
+    this.ui.show('main');
+    if (reason !== 'left' && reason !== 'restart') this.ui.toast('Die Sitzung wurde beendet.', 'info');
+  }
+
+  private detach(): void {
+    for (const u of this.sessionUnsubs) u();
+    this.sessionUnsubs.length = 0;
+    this.game = null;
+    this.lastFrame = null;
+    this.director.setScene('main_menu');
+    this.loop.notifySession(null);
+  }
+
+  endSession(reason: string): void {
+    const game = this.game;
+    if (!game) return;
+    this.detach();
+    game.leave(reason);
+  }
+
+  // ── frame hooks ────────────────────────────────────────────────────────────
+
+  onFrame(dt: number, frame: FrameView, game: GameClient): void {
+    this.lastFrame = frame;
+    this.gameUi.update(dt, game, frame);
+    let lx = 0;
+    let ly = 0;
+    const local = frame.localEnt;
+    if (local) {
+      for (let i = 0; i < frame.count; i++) {
+        const v = frame.ents[i]!;
+        if (v.id === local) {
+          lx = v.x;
+          ly = v.y;
+          break;
+        }
+      }
+    }
+    this.director.update(dt, lx, ly);
+  }
+
+  onIdle(dt: number): void {
+    this.perfOverlay?.sample(dt);
+  }
+
+  // ── settings ───────────────────────────────────────────────────────────────
+
+  applySettings(force = false): void {
+    const s = this.profile.profile.settings;
+    const json = JSON.stringify(s.graphics) + JSON.stringify(s.audio);
+    if (!force && json === this.lastSettingsJson) return;
+    this.lastSettingsJson = json;
+    const g = s.graphics;
+    const { renderer } = this;
+    renderer.setQuality(qualityFor(s));
+    renderer.setDynamicResolution(g.dynamicResolution, g.fpsCap > 0 ? g.fpsCap : 60);
+    renderer.setOptions({ damageNumbers: g.damageNumbers, screenShake: g.screenShake, reducedEffects: g.reducedEffects, showHealthBars: true });
+    renderer.camera.setZoom(g.cameraZoom);
+    this.loop.setFpsCap(g.fpsCap);
+    this.audio.setVolumes(s.audio);
+    const mode = g.showPerfOverlay ? 'detail' : g.showFps ? 'fps' : 'off';
+    if (mode !== 'off' && !this.perfOverlay) void this.loadPerfOverlay(mode);
+    else this.perfOverlay?.setOverlay(mode);
+  }
+
+  private async loadPerfOverlay(mode: 'fps' | 'detail'): Promise<void> {
+    const load = perfModules['../perf/index.ts'];
+    if (!load) return;
+    try {
+      const perf = await load();
+      const create = perf['createPerfMonitor'] as ((r: GameRenderer) => { setOverlay(m: 'off' | 'fps' | 'detail'): void; sample(dt: number): void }) | undefined;
+      if (!create || this.perfOverlay) return;
+      this.perfOverlay = create(this.renderer);
+      this.perfOverlay.setOverlay(mode);
+    } catch (err) {
+      console.warn('[app] perf overlay unavailable', err);
+    }
+  }
+
+  async runBenchmark(): Promise<{ score: number; preset: string }> {
+    const load = perfModules['../perf/index.ts'];
+    if (!load) throw new Error('Der Leistungstest ist in diesem Build nicht enthalten.');
+    const perf = await load();
+    const run = perf['runBenchmark'] as
+      | ((r: GameRenderer, o: { onProgress(fraction: number, label: string): void }) => Promise<{ score: number; preset?: string; recommendedPreset?: string; valid?: boolean }>)
+      | undefined;
+    if (!run) throw new Error('Der Leistungstest ist in diesem Build nicht enthalten.');
+    if (this.game) throw new Error('Der Leistungstest kann nur außerhalb einer Sitzung gestartet werden.');
+    this.loop.stop();
+    try {
+      const report = await run(this.renderer, { onProgress: () => undefined });
+      const preset = (report.recommendedPreset ?? report.preset ?? 'medium') as 'low' | 'medium' | 'high' | 'ultra';
+      if (report.valid === false) throw new Error('Der Leistungstest wurde unterbrochen (App im Hintergrund?). Bitte erneut starten.');
+      this.profile.updateSettings((s) => {
+        s.graphics.autoPreset = preset;
+        s.graphics.benchmarkScore = report.score;
+      });
+      return { score: report.score, preset };
+    } finally {
+      this.applySettings(true);
+      this.loop.start();
+    }
+  }
+}
+
 export async function boot(): Promise<void> {
-  const el = document.getElementById('app');
-  if (el) el.textContent = 'ROGUE DUO – ECLIPSE';
+  const root = document.getElementById('app');
+  if (!root) throw new Error('#app missing');
+
+  // the renderer's canvas is parked off-screen; the game screen adopts it while mounted
+  const park = document.createElement('div');
+  park.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100dvh;visibility:hidden;pointer-events:none;z-index:-1';
+  const canvas = document.createElement('canvas');
+  park.appendChild(canvas);
+  document.body.appendChild(park);
+
+  const profile = await createProfileStore();
+  profile.update('campaign', (p) => {
+    refreshQuests(p);
+  });
+
+  const settings = profile.profile.settings;
+  const renderer = createGameRenderer(canvas, { quality: qualityFor(settings) });
+  const audio = createAudioBus();
+  void audio.init(new URL('./audio/', document.baseURI).href);
+
+  let netConfig = await loadNetConfig({ user: settings.gameplay.network });
+  const net = createNetFactory(() => netConfig, { build: __BUILD_ID__, content: contentFingerprint(), baseUrl: new URL('./', document.baseURI).href });
+
+  const app = new App(profile, renderer, audio, net, park);
+  (app as unknown as { netConfig: NetConfig }).netConfig = netConfig;
+  app.director = createAudioDirector(audio);
+
+  const ctx: AppContext = {
+    profile,
+    audio,
+    net,
+    renderer,
+    get game() {
+      return app.game;
+    },
+    set game(_g: GameClient | null) {
+      /* owned by the app */
+    },
+    navigate: (screen: ScreenId, params?: Record<string, unknown>) => app.ui.show(screen, params),
+    startSolo: (classId) => app.startSolo(classId),
+    startHost: (session, classId) => app.startHost(session, classId),
+    startClient: (session, classId) => app.startClient(session, classId),
+    toast: (text, style) => app.ui.toast(text, style),
+    confirm: (opts) => app.ui.confirm(opts),
+    runBenchmark: () => app.runBenchmark(),
+    get lobby() {
+      return getLobbySession()?.state ?? null;
+    },
+    version: `${__APP_VERSION__} (${__BUILD_ID__})`,
+  };
+
+  setClassSelector((p, def) => {
+    setActiveClass(p, def.id);
+  });
+
+  app.ui = createUi(ctx, root);
+  app.gameUi = installGameUi(app.ui);
+  app.loop = new GameLoop({ renderer, getGame: () => app.game });
+  app.loop.add({
+    frame: (dt, frame, game) => app.onFrame(dt, frame, game),
+    idle: (dt) => app.onIdle(dt),
+  });
+  app.loop.add({ event: (e) => app.director.handleEvent(e) });
+  app.loop.add({ event: (e) => app.gameUi.handleEvent(e) });
+
+  // settings react immediately
+  app.applySettings(true);
+  profile.on('change', (c) => {
+    if (c.what !== 'settings' && c.what !== 'all') return;
+    app.applySettings();
+    void loadNetConfig({ user: profile.profile.settings.gameplay.network }).then((cfg) => {
+      netConfig = cfg;
+      (app as unknown as { netConfig: NetConfig }).netConfig = cfg;
+    });
+  });
+  profile.on('error', (e) => app.ui.toast(e.message, 'bad'));
+
+  // viewport
+  const resize = (): void => {
+    renderer.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1);
+  };
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  window.visualViewport?.addEventListener('resize', resize);
+  resize();
+
+  // background handling: pause the loop, tell the session, save
+  document.addEventListener('visibilitychange', () => {
+    const hidden = document.visibilityState !== 'visible';
+    app.loop.setVisible(!hidden);
+    app.game?.setBackground(hidden);
+    renderer.setActive(!hidden && app.game !== null);
+    if (hidden) {
+      audio.suspend();
+      void profile.flush();
+    } else {
+      audio.resume();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    void profile.flush();
+  });
+
+  initPwa(app.ui);
+  app.director.setScene('main_menu');
+  app.loop.start();
+  app.ui.show('title');
+
+  // handle for automated end-to-end checks and debugging in the console
+  (window as unknown as { __rde: unknown }).__rde = { app, ctx, panels: Object.keys(panelModules) };
 }

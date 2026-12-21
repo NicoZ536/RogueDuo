@@ -127,8 +127,8 @@ export function buildingUpgradeView(ctx: AppContext, scope: Scope, id: HubBuildi
         h('div.rd-eyebrow', `Nächste Stufe ${roman(next.level)}`),
         h('div.rd-h2', next.name),
         scrollArea(inner, { class: 'rd-grow rdx-side__scroll' }, h('p.rd-text-sm', next.desc), h('div.rd-eyebrow.rdx-gap-top', 'Kosten (Besitz / Bedarf)'), costs),
-        !view.canUpgrade && view.blocked ? h('p.rd-note.rd-bad.rdx-blocked', view.blocked) : null,
-        btn,
+        // blocked: the reason replaces the button (missing resources are also marked red in the cost list)
+        !view.canUpgrade && view.blocked ? h('div.rdx-locknote', { data: { role: 'upgrade-blocked' } }, icon('lock', 18), h('span', view.blocked)) : btn,
       ]);
     }
     el.append(left, right);

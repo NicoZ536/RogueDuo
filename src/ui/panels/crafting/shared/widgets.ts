@@ -203,7 +203,7 @@ export function row(o: RowOptions): HTMLButtonElement {
 
 /** Horizontal chip strip (sub filters of a tab). */
 export function chipStrip<T extends string>(o: { label: string; items: { id: T; label: string }[]; value: T; onChange(id: T): void }): { el: HTMLElement; set(id: T): void } {
-  const el = h('div.cr-chips', { role: 'tablist', aria: { label: o.label }, data: { allowTouch: '' } });
+  const el = h('div.rd-scroll.rd-scroll--x.cr-chips', { role: 'tablist', aria: { label: o.label }, data: { allowTouch: '' } });
   let value = o.value;
   const paint = (): void => {
     for (const b of Array.from(el.children) as HTMLElement[]) {

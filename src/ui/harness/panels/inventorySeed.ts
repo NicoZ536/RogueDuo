@@ -77,7 +77,13 @@ export function seedInventoryProfile(p: Profile, opts: SeedOptions = {}): ClassI
   });
   const cosmetics = DB.cosmetics.all().filter((_, i) => i % 2 === 0).map((c) => c.id);
   applyReward(p, { gold: 18450, soulShards: 372, materials, consumables, cosmetics, characterPoints: 2 }, rng, { classId: main, coop: true });
-  for (const id of cosmetics.slice(0, 3)) equipCosmetic(p, id);
+  // wear one owned cosmetic of every kind except the banner (so one group shows the "nothing worn" state)
+  const wornKinds = new Set<string>();
+  for (const id of cosmetics) {
+    const kind = DB.cosmetics.find(id)?.kind;
+    if (!kind || kind === 'banner' || wornKinds.has(kind)) continue;
+    if (equipCosmetic(p, id).ok) wornKinds.add(kind);
+  }
 
   // talents: spend a few class points so that tooltips differ from the base values
   for (const tree of DB.talentTrees.all().filter((t) => t.pool === 'class' && t.classId === main)) {
@@ -102,6 +108,8 @@ export function seedInventoryProfile(p: Profile, opts: SeedOptions = {}): ClassI
     });
   }
   for (const rarity of plain) push(generateItem(rng, { classId: other, ilvl: level, rarity, kind: 'weapon' }), true);
+  // older finds of lower item level (fodder for mass salvage and the "Stufe" sort)
+  for (const kind of KINDS) for (const rarity of ['common', 'uncommon', 'rare'] as Rarity[]) push(generateItem(rng, { classId: main, ilvl: Math.max(1, level - 10), rarity, kind }), true);
   push(generateItem(rng, { classId: main, ilvl: level, rarity: 'rare', kind: 'ring' }));
   push(generateItem(rng, { classId: main, ilvl: level + 1, rarity: 'epic', kind: 'ring' }));
 

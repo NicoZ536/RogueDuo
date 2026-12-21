@@ -72,8 +72,8 @@ const D: DialogDef[] = [
     ],
     {
       choices: [
-        { text: 'Sie werden es erfahren.', requiresFlag: 'decision_krone_wahrheit', next: 'dlg_sb_vr_6_a' },
-        { text: 'Niemand wird es erfahren.', requiresFlag: 'decision_krone_legende', next: 'dlg_sb_vr_6_b' },
+        { text: 'Sie werden es erfahren.', requiresFlag: 'decision_krone_wahrheit', next: 'dlg_sb_vr_6_a', reward: { lore: ['lore_vr_12'] } },
+        { text: 'Niemand wird es erfahren.', requiresFlag: 'decision_krone_legende', next: 'dlg_sb_vr_6_b', reward: { lore: ['lore_vr_12'] } },
       ],
     },
   ),

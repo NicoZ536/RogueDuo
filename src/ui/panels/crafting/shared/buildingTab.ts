@@ -71,7 +71,9 @@ export function buildingTab(host: TabHost): TabView {
     ];
     const cta = button({ label: m.level <= 0 ? 'Errichten' : 'Ausbauen', icon: 'upgrade', variant: 'primary', block: true, disabled: !m.canUpgrade, onClick: upgrade });
     cta.dataset.action = 'upgrade-building';
-    const why = !m.canUpgrade && m.blocked && (!m.requirement || m.requirement.met) ? h('div.cr-foot__why', m.blocked) : null;
+    // the reason stays next to the disabled button (the cost / requirement may be scrolled out of view)
+    const reason = m.canUpgrade ? '' : m.requirement && !m.requirement.met ? m.requirement.text : (m.blocked ?? '');
+    const why = reason ? h('div.cr-foot__why', reason) : null;
     detail.set(`next-${next.level}`, body, [why, cta]);
   };
 

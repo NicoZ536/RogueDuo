@@ -215,6 +215,14 @@ defs.push(
     { t: 'fade', to: 'white', dur: 1.5 },
     { t: 'wait', dur: 1 },
     { t: 'fade', to: 'clear', dur: 2 },
+    // sb_fk_6 "Ihr Name": now she comes in (beats cannot follow the boss); from here the speaker is npc_liora.
+    { t: 'camera', to: { tag: 'exit' }, zoom: 1.1, dur: 2, ease: 'inout' },
+    { t: 'vfx', fx: 'fx_lantern_glow', at: { tag: 'exit' } },
+    { t: 'anim', tag: 'npc', anim: 'walk' },
+    { t: 'camera', to: { tag: 'npc' }, zoom: 1.2, dur: 4, ease: 'inout' },
+    { t: 'wait', dur: 1 },
+    { t: 'camera', to: { tag: 'seal' }, zoom: 1.4, dur: 3, ease: 'inout' },
+    { t: 'dialog', id: 'dlg_sb_fk_6' },
     { t: 'letterbox', on: false },
   ]),
 
@@ -236,7 +244,7 @@ defs.push(
     say(S.p2, 'Kalt. Aber es friert nicht.', 2.5),
     { t: 'wait', dur: 1.5 },
     { t: 'fade', to: 'black', dur: 2 },
-    { t: 'sfx', id: 'sfx_hub_gatefire' },
+    { t: 'sfx', id: 'sfx_hub_torfeuer' },
     say(S.ilm, 'Vier. Noch drei.', 3),
     { t: 'wait', dur: 2.5 },
     say(S.ilm, 'Verzeiht.', 2),
@@ -286,17 +294,6 @@ defs.push(
     { t: 'letterbox', on: false },
   ]),
 
-  cutscene('cs_fk_ihr_name', 'Ihr Name', [
-    { t: 'letterbox', on: true },
-    { t: 'camera', to: { tag: 'exit' }, zoom: 1.1, dur: 2, ease: 'inout' },
-    { t: 'vfx', fx: 'fx_lantern_glow', at: { tag: 'exit' } },
-    { t: 'anim', tag: 'npc', anim: 'walk' },
-    { t: 'camera', to: { tag: 'npc' }, zoom: 1.2, dur: 4, ease: 'inout' },
-    { t: 'wait', dur: 1 },
-    { t: 'camera', to: { tag: 'seal' }, zoom: 1.4, dur: 3, ease: 'inout' },
-    { t: 'wait', dur: 1.5 },
-    { t: 'letterbox', on: false },
-  ]),
 );
 
 DB.cutscenes.addAll(defs);

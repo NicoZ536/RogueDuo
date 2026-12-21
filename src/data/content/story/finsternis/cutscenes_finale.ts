@@ -1,6 +1,5 @@
 /**
- * The finale around boss_nharos: boss intro, phase transition scenes, death scene with decision D12, and the four
- * arena-side ending scenes.
+ * The finale around boss_nharos: boss intro, phase transition scenes, death scene with decision D12.
  *
  * Wiring notes (see the package report):
  *  - cs_boss_nharos_intro / _death: BossDef.introCutscene / deathCutscene (bible §16.3).
@@ -10,8 +9,9 @@
  *    onEnter.announce texts of the brief).
  *  - cs_boss_nharos_death plays dlg_sb_fi_6 (bible §17.3 fallback for the after-boss beat) and then
  *    dlg_dec_schwelle, whose choices chain into dlg_ending_<name>.
- *  - cs_fi_ende_<name>: the last image inside the Sonnenhof, meant to play between cs_fi_exp3_outro and the
- *    package-global cs_ending_<name>, selected by the ending_* flag (no contract field yet – bible §17.1).
+ *  - The ending itself: dlg_ending_<name> (in the arena, the act) → cs_fi_exp3_outro → package-global
+ *    cs_ending_<name> via fi_exp3.outroVariants (the consequences in the world) → cs_epilog. The former arena
+ *    images cs_fi_ende_* were removed by the story edit: they repeated both (docs/STORY_INDEX.md).
  */
 import { DB } from '../../../registry';
 import { CHOR, LIORA, N, NHAROS, P1, P2, cutscene, say } from './helpers';
@@ -116,93 +116,4 @@ const bossDeath = cutscene('cs_boss_nharos_death', 'Die Wahl', [
   { t: 'letterbox', on: false },
 ]);
 
-// ── Arena-side ending images (one per ending_* flag) ─────────────────────────────────────────────
-
-const endeSiegel = cutscene('cs_fi_ende_siegel', 'Das achte Siegel – im Sonnenhof', [
-  { t: 'letterbox', on: true },
-  { t: 'env', change: 'eclipse_on' },
-  { t: 'camera', to: { tag: 'seal' }, zoom: 1.2, dur: 0.1 },
-  { t: 'fade', to: 'clear', dur: 2 },
-  { t: 'sfx', id: 'sfx_fi_chain_strain' },
-  { t: 'vfx', fx: 'fx_lantern_glow', at: { tag: 'seal' } },
-  { t: 'wait', dur: 1.5 },
-  say(N, 'Am siebten Anker steht eine kleine Laterne. Niemand hält sie.'),
-  { t: 'camera', to: { tag: 'boss' }, zoom: 0.7, dur: 3, ease: 'inout' },
-  { t: 'vfx', fx: 'fx_sun_flicker', at: { tag: 'center' }, scale: 4 },
-  { t: 'shake', amount: 0.1, dur: 0.6 },
-  say(NHAROS, 'Eine ist durch. Eine.'),
-  say(NHAROS, 'Wir zählen jetzt auch. Das haben wir von euch.'),
-  { t: 'camera', to: { tag: 'center' }, zoom: 0.55, dur: 4, ease: 'out' },
-  { t: 'anim', tag: 'p1', anim: 'idle' },
-  { t: 'anim', tag: 'p2', anim: 'idle' },
-  { t: 'wait', dur: 2 },
-  { t: 'fade', to: 'black', dur: 2.5 },
-  { t: 'letterbox', on: false },
-]);
-
-const endeMorgengrauen = cutscene('cs_fi_ende_morgengrauen', 'Morgengrauen – im Sonnenhof', [
-  { t: 'letterbox', on: true },
-  { t: 'camera', to: { tag: 'boss' }, zoom: 0.8, dur: 0.1 },
-  { t: 'fade', to: 'clear', dur: 2 },
-  { t: 'music', id: 'music_fi_geleitlied' },
-  { t: 'vfx', fx: 'fx_procession_light', at: { tag: 'boss' }, scale: 3 },
-  { t: 'sfx', id: 'sfx_fi_crowd_steps' },
-  say(CHOR, 'Wir gehen. Einer nach dem anderen.'),
-  { t: 'camera', to: { tag: 'p1' }, zoom: 1.2, dur: 2.5, ease: 'inout' },
-  { t: 'camera', to: { tag: 'p2' }, zoom: 1.2, dur: 2.5, ease: 'inout' },
-  say(CHOR, 'Danke. Für die Tür.'),
-  { t: 'camera', to: { tag: 'center' }, zoom: 0.5, dur: 4, ease: 'inout' },
-  { t: 'env', change: 'dawn' },
-  { t: 'vfx', fx: 'fx_sun_slide', at: { tag: 'center' }, scale: 5 },
-  { t: 'wait', dur: 2 },
-  say(N, 'Über dem Sonnenhof gleitet die schwarze Scheibe zur Seite. Auf den Steinen wandern zwei Schatten.'),
-  { t: 'wait', dur: 2 },
-  { t: 'fade', to: 'white', dur: 3 },
-  { t: 'letterbox', on: false },
-]);
-
-const endeDurchlass = cutscene('cs_fi_ende_durchlass', 'Der Preis – im Sonnenhof', [
-  { t: 'letterbox', on: true },
-  { t: 'camera', to: { tag: 'boss' }, zoom: 0.6, dur: 0.1 },
-  { t: 'fade', to: 'clear', dur: 1 },
-  { t: 'sfx', id: 'sfx_fi_threshold_tear' },
-  { t: 'vfx', fx: 'fx_soul_flood', at: { tag: 'boss' }, scale: 5 },
-  { t: 'shake', amount: 0.9, dur: 3 },
-  say(CHOR, 'Es hört auf. Es hört endlich auf.'),
-  { t: 'camera', to: { tag: 'p1' }, zoom: 1.5, dur: 1.5, ease: 'out' },
-  { t: 'vfx', fx: 'fx_soul_link_strain', at: { tag: 'p1' }, scale: 1.5 },
-  { t: 'anim', tag: 'p1', anim: 'downed' },
-  { t: 'anim', tag: 'p2', anim: 'channel' },
-  { t: 'wait', dur: 2 },
-  say(P1, 'Nicht loslassen.'),
-  say(P2, 'Niemals.'),
-  { t: 'camera', to: { tag: 'center' }, zoom: 0.5, dur: 4, ease: 'inout' },
-  { t: 'env', change: 'dawn_pale' },
-  { t: 'wait', dur: 1.5 },
-  say(N, 'Als es still wird, liegen im Sonnenhof Knochen, wo eben noch Menschen anstanden. Das Licht ist blass.'),
-  { t: 'wait', dur: 2 },
-  { t: 'fade', to: 'black', dur: 2.5 },
-  { t: 'letterbox', on: false },
-]);
-
-const endeEins = cutscene('cs_fi_ende_eins', 'Ein einziger Atem – im Sonnenhof', [
-  { t: 'letterbox', on: true },
-  { t: 'camera', to: { tag: 'center' }, zoom: 1.4, dur: 0.1 },
-  { t: 'fade', to: 'clear', dur: 2 },
-  { t: 'sfx', id: 'sfx_fi_chor_breath' },
-  { t: 'vfx', fx: 'fx_chorus_embrace', at: { tag: 'center' }, scale: 3 },
-  say(CHOR, 'Atmet ein.'),
-  { t: 'wait', dur: 1.5 },
-  say(CHOR, 'Atmet aus.'),
-  { t: 'camera', to: { tag: 'center' }, zoom: 0.35, dur: 6, ease: 'inout' },
-  { t: 'env', change: 'eclipse_total' },
-  { t: 'vfx', fx: 'fx_eclipse_spread', at: { tag: 'center' }, scale: 6 },
-  say(N, 'Die Finsternis legt sich über den Hof wie eine Decke über Schlafende. Niemand wehrt sich. Es gibt niemanden mehr, der sich wehren müsste.'),
-  { t: 'wait', dur: 2 },
-  say(CHOR, 'Wir.'),
-  { t: 'wait', dur: 2 },
-  { t: 'fade', to: 'black', dur: 3 },
-  { t: 'letterbox', on: false },
-]);
-
-DB.cutscenes.addAll([bossIntro, phase2, phase3, phase4, phase5, bossDeath, endeSiegel, endeMorgengrauen, endeDurchlass, endeEins]);
+DB.cutscenes.addAll([bossIntro, phase2, phase3, phase4, phase5, bossDeath]);

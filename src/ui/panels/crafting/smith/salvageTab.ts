@@ -63,10 +63,9 @@ export function salvageTab(host: TabHost): TabView {
       items.length ? button({ label: 'Auswahl leeren', size: 'sm', variant: 'ghost', icon: 'close', onClick: () => picker.setMulti([]) }) : null,
     );
     const bonus = hasFeature(profile.campaign, FEATURE.SMITH_SALVAGE_BONUS);
-    const body = [h('div.cr-next', h('div.cr-next__eyebrow', 'Zerlegen'), h('div.cr-next__name', items.length === 0 ? 'Nichts ausgewählt' : items.length === 1 ? '1 Gegenstand' : `${items.length} Gegenstände`)), label('Schnellauswahl'), quick];
-    if (items.length === 0) {
-      body.push(emptyState({ icon: 'trash', title: 'Gegenstände antippen', text: 'Wähle links alles aus, was zu Material werden soll. Getragene und gesperrte Gegenstände bleiben unberührt.' }));
-    } else {
+    const body: HTMLElement[] = [h('div.cr-next', h('div.cr-next__eyebrow', 'Zerlegen'), h('div.cr-next__name', items.length === 0 ? 'Nichts ausgewählt' : items.length === 1 ? '1 Gegenstand' : `${items.length} Gegenstände`))];
+    if (items.length > 0) {
+      // the yield is what the player decides on: show it right under the title, quick selection below
       const totals = salvageTotals(profile, items);
       body.push(
         label('Ihr erhaltet'),
@@ -77,6 +76,8 @@ export function salvageTab(host: TabHost): TabView {
         ),
       );
     }
+    body.push(label('Schnellauswahl'), quick);
+    if (items.length === 0) body.push(emptyState({ icon: 'trash', title: 'Gegenstände antippen', text: 'Wähle links alles aus, was zu Material werden soll. Getragene und gesperrte Gegenstände bleiben unberührt.' }));
     if (bonus) body.push(note('Meisterschmiede: +25 % Material ist bereits eingerechnet.', 'good'));
     const cta = button({ label: items.length ? `Zerlegen (${items.length})` : 'Zerlegen', icon: 'trash', variant: 'danger', block: true, disabled: items.length === 0, onClick: () => void act(uids) });
     cta.dataset.action = 'salvage';

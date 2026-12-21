@@ -10,6 +10,8 @@ import { LOBBY_ERROR_TEXT } from './api';
 import { DEFAULT_NET_CONFIG, mergeNetConfig, type NetTuning } from './config';
 import { LobbyFailure } from './errors';
 import { createNetFactory } from './factory';
+import { ClientView, HostStream, Impairment, type ImpairOptions, type SmoothnessReport } from './harnessReplication';
+import type { SceneOptions } from './harnessScene';
 import { QrScanner, qrSvg } from './qr';
 import { formatCode, parseTicket } from './ticket';
 
@@ -39,6 +41,21 @@ let tuning: Partial<NetTuning> = {};
 let session: NetSession | null = null;
 let handshake: ManualHandshake | null = null;
 let scanner: QrScanner | null = null;
+let hostStream: HostStream | null = null;
+let clientView: ClientView | null = null;
+let impairment: Impairment | null = null;
+let counterTimer: ReturnType<typeof setInterval> | null = null;
+let counterSent = 0;
+
+/** Debug surface of the session implementation (SessionBase) used by the automated tests. */
+interface DebugSession {
+  debugAbortLink(): void;
+  debugSimulateLoss(): void;
+  debugImpairInbound(fn: Impairment['hook'] | null): void;
+  readonly debugPeerConnection: RTCPeerConnection | null;
+  readonly debugInfo: unknown;
+}
+const dbg = (): DebugSession | null => session as unknown as DebugSession | null;
 const received: Received = { messages: [], binaryCount: 0, binaryBytes: 0, lastBinary: [], connected: [], disconnected: [] };
 
 const app = document.getElementById('app')!;
@@ -90,6 +107,16 @@ app.innerHTML = `
         <button id="close">Sitzung beenden</button>
       </div>
       <pre id="rx"></pre>
+    </fieldset>
+    <fieldset>
+      <legend>Replikation (Testszene, 60 Objekte)</legend>
+      <div class="row">
+        <button id="simStart">Host: Szene senden (20 Hz)</button>
+        <button id="viewStart">Gast: anzeigen + messen</button>
+        <button id="impair">Schlechtes Netz an/aus</button>
+        <button id="repReport">Messwerte</button>
+      </div>
+      <pre id="rep"></pre>
     </fieldset>
     <fieldset>
       <legend>QR-Scanner</legend>
@@ -150,7 +177,18 @@ function render(): void {
   }
 }
 
+function stopReplication(): void {
+  hostStream?.stop();
+  clientView?.stop();
+  hostStream = null;
+  clientView = null;
+  impairment = null;
+  if (counterTimer) clearInterval(counterTimer);
+  counterTimer = null;
+}
+
 function attach(s: NetSession): NetSession {
+  stopReplication();
   session = s;
   received.messages.length = 0;
   received.binaryCount = received.binaryBytes = 0;
@@ -235,7 +273,7 @@ const api = {
   },
   state: (): LobbyState | null => (session ? (JSON.parse(JSON.stringify(session.state)) as LobbyState) : null),
   received: (): Received => JSON.parse(JSON.stringify(received)) as Received,
-  debug: (): unknown => (session as unknown as { debugInfo?: unknown } | null)?.debugInfo ?? null,
+  debug: (): unknown => dbg()?.debugInfo ?? null,
   send(msg: NetMessage): void {
     session?.send(msg);
   },
@@ -262,11 +300,61 @@ const api = {
     session?.confirmJoin(accept);
   },
   abortLink(): void {
-    (session as unknown as { debugAbortLink(): void } | null)?.debugAbortLink();
+    dbg()?.debugAbortLink();
   },
   simulateLoss(): void {
-    (session as unknown as { debugSimulateLoss(): void } | null)?.debugSimulateLoss();
+    dbg()?.debugSimulateLoss();
   },
+  /** Close the RTCPeerConnection of the current link — a plain pc.close(), nothing else is told or detached. */
+  closePeerConnection(): boolean {
+    const pc = dbg()?.debugPeerConnection ?? null;
+    if (!pc) return false;
+    pc.close();
+    return true;
+  },
+  /** Send numbered reliable messages `<prefix>:<i>` every `intervalMs` (also while the link is down). */
+  counterStart(prefix: string, intervalMs: number): void {
+    if (counterTimer) clearInterval(counterTimer);
+    counterSent = 0;
+    counterTimer = setInterval(() => session?.send({ m: 'chat', text: `${prefix}:${counterSent++}` }), intervalMs);
+  },
+  counterStop(): number {
+    if (counterTimer) clearInterval(counterTimer);
+    counterTimer = null;
+    return counterSent;
+  },
+  /** Host: stream the synthetic scene as snapshots (20 Hz) and decode the partner's inputs. */
+  simStart(opts: SceneOptions = {}): number {
+    hostStream?.stop();
+    hostStream = new HostStream(session!, opts);
+    hostStream.start();
+    return hostStream.scene.entityCount;
+  },
+  simReport: (): Record<string, number> | null => hostStream?.report() ?? null,
+  simStop(): void {
+    hostStream?.stop();
+    hostStream = null;
+  },
+  /** Client: decode + interpolate the snapshot stream once per animation frame, send inputs at 30 Hz. */
+  viewStart(opts: { probeSpeed?: number } = {}): void {
+    clientView?.stop();
+    clientView = new ClientView(session!, opts);
+    clientView.start();
+  },
+  viewReset(): void {
+    clientView?.resetWindow();
+  },
+  viewReport: (): SmoothnessReport | null => clientView?.report() ?? null,
+  viewStop(): void {
+    clientView?.stop();
+    clientView = null;
+  },
+  /** Artificially bad network for everything this side receives on the unreliable channel (null = off). */
+  impair(opts: ImpairOptions | null): void {
+    impairment = opts ? new Impairment(opts) : null;
+    dbg()?.debugImpairInbound(impairment ? impairment.hook : null);
+  },
+  impairStats: (): Impairment['stats'] | null => impairment?.stats ?? null,
   close(): void {
     session?.close();
     render();
@@ -343,6 +431,29 @@ $('scan').onclick = () =>
     if (r.text) ($('code') as HTMLInputElement).value = r.text;
   });
 $('scanStop').onclick = () => scanner?.stop();
+const showRep = (): void => {
+  const fmt = (o: object | null): string =>
+    o
+      ? Object.entries(o)
+          .map(([k, v]) => `${k}: ${typeof v === 'number' ? Math.round(v * 100) / 100 : String(v)}`)
+          .join('\n')
+      : '';
+  $('rep').textContent = [fmt(api.simReport()), fmt(api.viewReport()), fmt(api.impairStats())].filter(Boolean).join('\n\n');
+};
+$('simStart').onclick = () => {
+  if (session) api.simStart();
+  showRep();
+};
+$('viewStart').onclick = () => {
+  if (session) api.viewStart();
+  showRep();
+};
+$('impair').onclick = () => {
+  api.impair(impairment ? null : { drop: 0.1, delayMs: 30, jitterMs: 30 });
+  api.viewReset();
+  $('impair').textContent = impairment ? 'Schlechtes Netz: AN (10 % Verlust, 30–60 ms)' : 'Schlechtes Netz an/aus';
+};
+$('repReport').onclick = showRep;
 
 // a join link opened in this page (…/net-harness.html?j=CODE.SECRET) pre-fills the code field
 if (params.get('j')) ($('code') as HTMLInputElement).value = location.href;

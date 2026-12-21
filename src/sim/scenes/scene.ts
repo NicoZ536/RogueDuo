@@ -5,7 +5,7 @@
  * Scene kinds are looked up in a registry — later registrations replace earlier ones, so the world agent can
  * swap in the real ExpeditionScene / HubScene with `registerScene('expedition', factory)`.
  */
-import type { ExpeditionSetup, PlayerCommand, RoomLayout } from '../api';
+import type { ExpeditionSetup, PlayerCommand } from '../api';
 import type { Actor, Interactable, PropEnt } from '../core/entities';
 import type { World } from '../core/world';
 import type { PlayerState } from '../players/player';
@@ -51,15 +51,11 @@ export function getSceneFactory(kind: string): SceneFactory | undefined {
   return factories.get(kind);
 }
 
-/** Arena layout builders (BossDef.arena, challenge rooms …): id → layout. */
-export type ArenaBuilder = (w: World, seed: number, roomId: number) => RoomLayout;
-const arenas = new Map<string, ArenaBuilder>();
-export function registerArena(id: string, builder: ArenaBuilder): void {
-  arenas.set(id, builder);
-}
-export function getArena(id: string): ArenaBuilder | undefined {
-  return arenas.get(id);
-}
+/**
+ * Arena generators (BossDef.arena, `arena_<regionId>`, 'arena_generic') live in the room generation framework;
+ * re-exported here for the public sim surface.
+ */
+export { registerArena, getArena, type RoomGen as ArenaBuilder } from '../world/roomgen';
 
 /** Placeholder scene used before the first real scene is entered. */
 export const NULL_SCENE: Scene = {

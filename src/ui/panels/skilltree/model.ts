@@ -51,9 +51,9 @@ function classTabs(profile: Profile, def: ClassDef): TreeTab[] {
     seen.add(treeId);
     tabs.push({ treeId, tree, role, label, icon, color: tree.color ?? color, pool: 'class', spent: spentIn(profile, tree) });
   };
-  push(def.classTree, 'class', 'Klassenbaum', `crown:${def.color}`, def.color);
+  push(def.classTree, 'class', 'Klassen\u00ADbaum', `crown:${def.color}`, def.color);
   for (const spec of def.specs) push(spec.tree, 'spec', spec.name, spec.icon, spec.color);
-  push(def.modsTree, 'mods', 'Modifikationen', `rune3:${def.color}`, def.color);
+  push(def.modsTree, 'mods', 'Modifika\u00ADtionen', `rune3:${def.color}`, def.color);
   push(def.passivesTree, 'passives', 'Passive', `talent:${def.color}`, def.color);
   // class trees the ClassDef does not reference (future content) still get a tab
   for (const tree of treesOfPool('class', def.id)) push(tree.id, tree.kind === 'spec' ? 'spec' : 'class', tree.name, `talent:${def.color}`, def.color);
@@ -326,7 +326,7 @@ export function rankTable(node: TalentNode): { key: string; values: string[] }[]
   const out: { key: string; values: string[] }[] = [];
   for (const key of Object.keys(node.descValues)) {
     const values = node.descValues[key] as number[];
-    if (values.length < 2) continue;
+    if (values.length < 2 || values.every((v) => v === values[0])) continue; // constant values need no table
     out.push({ key, values: values.slice(0, node.maxRank).map((v) => fmtNum(v, 2)) });
   }
   return out;

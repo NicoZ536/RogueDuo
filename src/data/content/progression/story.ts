@@ -45,21 +45,8 @@ const achievements: AchievementDef[] = [
   ach('ach_niemand_faellt', 'Niemand fällt', 'Das Siegel des Herzens erreicht, ohne dass einer von euch kampfunfähig wurde.', 'heart:soul',
     { t: 'expedition', expedition: 'fi_exp3', noDowns: true }, { reward: { cosmetics: ['cos_title_ungefallen'] } }),
 
-  // The seven carriers (trophy per boss)
-  ach('ach_boss_waldhueter', 'Der Wald darf ruhen', 'Urdan, den uralten Waldhüter, bezwungen. Ausstellungsstück: ein Ring aus seinem Herzholz, siebenhundert Jahre dick.', 'tree:nature',
-    { t: 'boss', boss: 'boss_waldhueter' }, { trophy: true }),
-  ach('ach_boss_malgrath', 'Ende der Zählung', 'Malgrath, den Flammenfürsten, bezwungen. Ausstellungsstück: seine letzte Nummernmarke, 9 412.', 'flame:fire',
-    { t: 'boss', boss: 'boss_malgrath' }, { trophy: true }),
-  ach('ach_boss_letzter_koenig', 'Die Audienz ist beendet', 'Oswin IV., den letzten König, bezwungen. Ausstellungsstück: sein Siegelring, grün vom Wasser.', 'crown:frost',
-    { t: 'boss', boss: 'boss_letzter_koenig' }, { trophy: true }),
-  ach('ach_boss_ylvara', 'Tauwind', 'Ylvara, die Eiskönigin, bezwungen. Ausstellungsstück: eine Haarnadel aus Eis, die nicht schmilzt.', 'snowflake:frost',
-    { t: 'boss', boss: 'boss_ylvara' }, { trophy: true }),
-  ach('ach_boss_sandverschlinger', 'Was der Sand behielt', 'Den Sandverschlinger bezwungen. Ausstellungsstück: eine goldene Tafel, auf der nur noch ein Wort steht.', 'hourglass:gold',
-    { t: 'boss', boss: 'boss_sandverschlinger' }, { trophy: true }),
-  ach('ach_boss_stimme_der_leere', 'Stille', 'Die Stimme der Leere bezwungen. Ausstellungsstück: eine Glocke ohne Klöppel.', 'bell:void',
-    { t: 'boss', boss: 'boss_stimme_der_leere' }, { trophy: true }),
-  ach('ach_boss_nharos', 'Heimgeholt', 'Nharos gegenübergestanden, bis er sich als das zeigte, was er ist. Ausstellungsstück: ein Splitter schwarzer Sonne, kühl in der Hand.', 'eclipse:gold',
-    { t: 'boss', boss: 'boss_nharos' }, { trophy: true, reward: { soulShards: 200 } }),
+  // The seven carriers: their trophies are the seal achievements ach_<k>_siegel of the region packages (bible §11.1);
+  // the former boss-kill duplicates ach_boss_* were removed by the story edit (same moment, two exhibits).
 
   // The fourteen seal wardens (trophy per warden)
   ach('ach_waechter_dornenkoenigin', 'Die Tochter des Hüters', 'Die Dornenkönigin bezwungen. Ausstellungsstück: ein Dornenzweig, der nie welkt.', 'thorn:nature',

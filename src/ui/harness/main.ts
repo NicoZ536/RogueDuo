@@ -5,6 +5,8 @@
  *   /ui-harness.html?screen=settings&tab=graphics
  *   /ui-harness.html?screen=main&panel=class_overview
  *
+ * Game screen / HUD: ?hud=<scenario> (see ./hud/boot.ts for its parameters).
+ *
  * Parameters: screen, panel, tab, mode, offline, net, room, role, fresh, content=real, safe=1, toast=1, modal=1,
  * sheet=1, progress=<0..1>, speed=<factor>, camera=denied|none.
  */
@@ -17,6 +19,13 @@ import { createMockContext } from './mockContext';
 async function main(): Promise<void> {
   const q = new URLSearchParams(location.search);
   const root = document.getElementById('app')!;
+
+  if (q.has('hud')) {
+    // game screen + HUD over a scripted mock fight: /ui-harness.html?hud=fight (see ./hud/boot.ts)
+    const { bootHud } = await import('./hud/boot');
+    await bootHud(q, root);
+    return;
+  }
 
   if (q.get('content') === 'real') {
     try {

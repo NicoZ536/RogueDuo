@@ -278,11 +278,11 @@ describe('audio director: sound effects', () => {
     director.handleEvent({ t: 'revived', player: 1, by: 0 });
     expect(bus.ids().pop()).toBe('sfx_revive');
 
-    director.handleEvent({ t: 'status', target: 5, status: FX.status, stacks: 1, on: true });
+    director.handleEvent({ t: 'status', target: 5, status: FX.status, stacks: 1, on: true } as unknown as SimEvent);
     expect(bus.ids().pop()).toBe('sfx_status_fx_burn');
     bus.files.add('sfx_status_dot');
     clock.t += 1;
-    director.handleEvent({ t: 'status', target: 5, status: FX.status, stacks: 1, on: true });
+    director.handleEvent({ t: 'status', target: 5, status: FX.status, stacks: 1, on: true } as unknown as SimEvent);
     expect(bus.ids().pop()).toBe('sfx_status_dot');
 
     director.cue('level_up');
@@ -293,7 +293,7 @@ describe('audio director: sound effects', () => {
     expect(() => {
       director.handleEvent({ t: 'cast', ent: 1, ability: 'does_not_exist', x: 0, y: 0, dir: 0, windup: 0 });
       director.handleEvent({ t: 'death', ent: 1, kind: EntKind.Enemy, def: 9999, x: 0, y: 0, elite: false, boss: false });
-      director.handleEvent({ t: 'status', target: 1, status: 'nope', stacks: 1, on: true } as SimEvent);
+      director.handleEvent({ t: 'status', target: 1, status: 'nope', stacks: 1, on: true } as unknown as SimEvent);
       director.handleEvent({ t: 'what' } as unknown as SimEvent);
       director.handleRun({} as RunState);
       director.update(0.016, 0, 0);

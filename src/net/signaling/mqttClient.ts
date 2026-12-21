@@ -72,6 +72,14 @@ export class MqttClient {
   private kickTimer: ReturnType<typeof setTimeout> | null = null;
   private attempts = 0;
   private lastRx = 0;
+  /**
+   * One client id for the whole life of this object, also across reconnects. A broker that still believes the
+   * previous socket is alive (it died silently: frozen page, network change) then takes the session over at
+   * CONNECT time and settles the old connection's will BEFORE anything the new connection publishes. With a
+   * fresh id per socket the old will would fire up to 1.5 keep-alive periods later and wipe whatever the new
+   * connection has published as retained message in the meantime (the lobby presence).
+   */
+  readonly clientId = randomClientId();
   /** Number of successful connects (diagnostics). */
   connects = 0;
   lastError = '';
@@ -115,7 +123,7 @@ export class MqttClient {
 
     ws.onopen = () => {
       if (this.ws !== ws) return;
-      this.sendRaw(encodeConnect({ clientId: randomClientId(), keepAlive: this.opts.keepAliveSec, will: this.opts.will }));
+      this.sendRaw(encodeConnect({ clientId: this.clientId, keepAlive: this.opts.keepAliveSec, will: this.opts.will }));
     };
     ws.onmessage = (ev: MessageEvent) => {
       if (this.ws !== ws) return;

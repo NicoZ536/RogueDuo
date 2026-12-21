@@ -73,7 +73,7 @@ Die letzte Zeile, sagen die alten Frauen, singt man leiser als den Rest. Man sin
     category: 'erinnerung',
     region: R,
     order: 4,
-    text: `Auren, Ostermond 1284. Ein Zimmer im Ostflügel, die Läden geschlossen, damit kein Licht auf das Bett fällt. Das Bett ist leer. Auf der Bahre daneben liegt eine dünne Schicht Reif, die nicht schmilzt, obwohl im Kamin ein Feuer brennt.
+    text: `Auren, Lenzmond 1284. Ein Zimmer im Ostflügel, die Läden geschlossen, damit kein Licht auf das Bett fällt. Das Bett ist leer. Auf der Bahre daneben liegt eine dünne Schicht Reif, die nicht schmilzt, obwohl im Kamin ein Feuer brennt.
 
 Ylvara steht an der Bahre, Oswin an der Tür. Er ist nicht näher gekommen, seit der Arzt gegangen ist.
 
@@ -100,7 +100,7 @@ Er sagt es nicht. Er geht hinaus und schließt die Tür so leise, dass sie es ni
     order: 5,
     text: `Wachbuch der Leibwache Ihrer Majestät, Feste Hochfirn. Geführt von Hauptmann Tjark.
 
-Heumond 1284 E. Z., erster Tag. Ankunft des Zuges aus Auren. Die Prinzessin in die Stille Halle verbracht. Ihre Majestät bleibt. Der Zug kehrt um, vierzehn und vier an der Bahre. Wendel wegen des Horns ermahnt.
+Wonnemond 1284 E. Z., erster Tag. Ankunft des Zuges aus Auren. Die Prinzessin in die Stille Halle verbracht. Ihre Majestät bleibt. Der Zug kehrt um, vierzehn und vier an der Bahre. Wendel wegen des Horns ermahnt.
 Zweiter Tag. Ihre Majestät hat nicht gegessen. Wache vor der Halle verdoppelt.
 Dritter Tag. Ihre Majestät wünscht Ruhe.
 Vierter Tag. Am Nachmittag Verfinsterung. Der Zug auf dem Pass steht still. Die Männer im Hof stehen still. Ich stehe nicht still. Ihre Majestät hat mir die Hand auf die Schulter gelegt. Kalt.
@@ -168,7 +168,7 @@ Eingelegt: Arnulf, ihr Sohn, im vierunddreißigsten Jahr, geblieben im Lawinenwi
 Eingelegt: ein Hund ohne Namen, der Arnulf aus der Lawine gegraben hat, zu spät. Beigesetzt zu seinen Füßen, auf Wunsch der Familie. Der Brauch wurde nicht befragt.
 
 [Eine leere Seite. Dann in sorgfältigerer Schrift:]
-Eingelegt im Heumond 1284 E. Z.: Liora von Elar, Prinzessin von Elarion, Tochter Oswins des Vierten und der Ylvara von Hochfirn. Verstorben im Ostermond desselben Jahres am Grauen Fieber, im dreizehnten Jahr.
+Eingelegt im Wonnemond 1284 E. Z.: Liora von Elar, Prinzessin von Elarion, Tochter Oswins des Vierten und der Ylvara von Hochfirn. Verstorben im Lenzmond desselben Jahres am Grauen Fieber, im dreizehnten Jahr.
 Nicht beigesetzt. Auf Befehl Ihrer Majestät verwahrt.
 
 [Am Rand, nachgetragen, andere Hand:]
@@ -239,6 +239,8 @@ Manchmal, wenn sie summt, glaubt sie, draußen vor der Halle ein kleines Licht z
     title: 'Ihr Name',
     category: 'erinnerung',
     region: R,
+    // Handed out by the after-boss dialog; the flag keeps it out of the random finds before the reveal.
+    unlockFlag: 'story_liora_erkannt',
     order: 12,
     text: `Liora. Man sagt es mit offenem Mund am Ende, als wollte man noch etwas dazusagen. Meine Mutter hat es so gesagt. Mein Vater hat es kürzer gesagt, weil er immer zu tun hatte.
 

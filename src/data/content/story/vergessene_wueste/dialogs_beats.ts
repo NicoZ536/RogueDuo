@@ -106,8 +106,8 @@ DB.dialogs.addAll([
     ],
     {
       choices: [
-        { text: 'Er hatte einen Namen.', requiresFlag: 'decision_name_nennen', next: 'dlg_sb_vw_6_a' },
-        { text: 'Er hat keinen mehr.', requiresFlag: 'decision_name_verwehen', next: 'dlg_sb_vw_6_b' },
+        { text: 'Er hatte einen Namen.', requiresFlag: 'decision_name_nennen', next: 'dlg_sb_vw_6_a', reward: { lore: ['lore_vw_08'] } },
+        { text: 'Er hat keinen mehr.', requiresFlag: 'decision_name_verwehen', next: 'dlg_sb_vw_6_b', reward: { lore: ['lore_vw_08'] } },
       ],
     },
   ),

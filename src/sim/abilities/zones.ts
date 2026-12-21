@@ -5,14 +5,17 @@
  * Tick effects run once per actor inside with that actor as the effect target — use `target: 'target'` in
  * enemyTick / allyTick ops. Trap triggers run once without a target: use 'aoeTarget' (centred on the trap).
  * Numbers: the ZoneDef provides the base coefficients of its damage ops. If the spawner sets the instance's
- * `amount` (attack damage × coeff — ability param `tickCoeff` / EffectOp.coeff), it replaces those coefficients.
+ * `amount` (attack damage × coeff — ability param `tickCoeff` / EffectOp.coeff), it replaces those coefficients;
+ * `healPct` / `healCoeff` replace the `pctMaxHp` / `coeff` of the heal ops in allyTick.
+ * Ticks are procs: damage ticks never fire onHit-like triggers (opt-in per zone: prims.zoneTicksAsHits);
+ * heal ticks fire the owner's onHeal at most once per second per healed target.
  */
 import { DB } from '../../data/registry';
 import type { ZoneDef } from '../../data/types';
 import { angleDiff } from '../../shared/math';
 import { applyHitStatuses } from '../combat/hits';
 import { dealDamage } from '../combat/damage';
-import { runEffects } from '../combat/effects';
+import { effectHeal, runEffects } from '../combat/effects';
 import { HF } from '../combat/flags';
 import { pullTowards } from '../core/collision';
 import { TEAM_PLAYER, type Actor, type Zone } from '../core/entities';
@@ -124,7 +127,9 @@ function tickZone(w: World, z: Zone): void {
     const n = actorsInZone(w, z, z.team, inside);
     for (let i = 0; i < n; i++) {
       const a = inside[i];
-      runEffects(w, def.allyTick, owner, a, a.x, a.y, z.scale, z.hf, z.abilityId, -1, z.snap, z.team);
+      effectHeal.pct = z.healPct;
+      effectHeal.coeff = z.healCoeff;
+      runEffects(w, def.allyTick, owner, a, a.x, a.y, z.scale, z.hf | HF.Zone, z.abilityId, -1, z.snap, z.team);
     }
   }
   if (z.onTick) z.onTick(w, z);

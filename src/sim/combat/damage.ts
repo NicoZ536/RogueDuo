@@ -10,6 +10,14 @@
  *   → shields absorb first → hp
  * Direct hits can be dodged, blocked by 'barrier' stacks or miss when the attacker is blinded.
  * After the hit: lifesteal, thorns, resources / ultimate charge, triggers, status interactions, synergies, death.
+ *
+ * Shared-flag hooks (coop/pact): damage share before shields, cheat death / life pledge at lethal hits, double
+ * retaliation, sync kill, shared healing, potion refill on elite kills. Binding trigger rules implemented here:
+ *  - onDamaged = direct hit that cost hp; onBlock = direct hit fully absorbed (barrier stack or shields). Exclusive.
+ *  - onHit / onBasicHit / onSkillHit / onCrit: direct, non-proc hits of the player actor only (summons only with
+ *    the bundle flag `minions_inherit_onhit`, and then only onHit / onCrit).
+ *  - onKill / onEliteKill carry the ability id / tags / damage type of the killing hit.
+ *  - Resource per hit (ResourceDef.onBasicHit, stat resourceOnHit): once per ability and sim tick, not per enemy.
  */
 import { DB } from '../../data/registry';
 import { isBossDef } from '../../data/registry';
@@ -21,10 +29,11 @@ import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
 import { effectOrigin, runEffects } from './effects';
-import { clearStatuses, consumeStack, hitInteractions, interactionReady, refreshStats, removeStatus, type InteractionInfo } from './status';
+import { applyStatus, clearStatuses, consumeStack, hitInteractions, interactionReady, refreshStats, removeStatus, type InteractionInfo } from './status';
 import { TE, fireTriggers } from './triggers';
 import { synergyOnHit } from '../coop/synergy';
-import { playerDowned } from '../coop/revive';
+import { LAST_STAND_DAMAGE_MUL, lastStandKill, playerDowned } from '../coop/revive';
+import { eliteKilled, lethalSave, noteRetaliation, shareDamage, shareHeal, syncHit, takeRetaliation } from '../coop/pact';
 import { soulEnergyOnKill } from '../coop/soul';
 import { aiOnDamaged } from '../enemies/ai';
 import { enemyDmgLevelMul } from '../enemies/scaling';
@@ -35,6 +44,11 @@ const BARRIER_BIT = 1 << BARRIER_IDX;
 const STEALTH_IDX = STATUS_IDS.indexOf('stealth');
 const ANIM_DEATH = ANIM_IDS.indexOf('death');
 const ANIM_HIT = ANIM_IDS.indexOf('hit');
+const ROOT_IDX = STATUS_IDS.indexOf('root');
+/** `minions_root_on_hit`: chance per direct summon hit. */
+export const MINION_ROOT_CHANCE = 0.2;
+/** Zone-tick heals fire onHeal at most once per healed target (and healing player) in this many seconds. */
+export const ZONE_HEAL_TRIGGER_INTERVAL = 1;
 /** Attack damage assumed for `coeff` in PropDef.destructible.onDestroy effects (× enemy level scaling). */
 export const PROP_HIT = 10;
 
@@ -42,6 +56,10 @@ export const PROP_HIT = 10;
 export const hitOpt = { critBonus: 0, critDmgBonus: 0, armorPen: 0 };
 /** Result details of the most recent dealDamage call. */
 export const lastHit = { crit: false, killed: false, amount: 0, avoided: false };
+/** Result details of the most recent healActor call: scaled heal before clamping, hp actually restored, the excess. */
+export const lastHeal = { raw: 0, amount: 0, overheal: 0 };
+/** Context of the hit that is killing an actor right now (read by killActor for onKill conditions). */
+const killCtx: { abilityId: string | null; tags: readonly string[] | null; dt: number } = { abilityId: null, tags: null, dt: -1 };
 
 const ixStack: InteractionInfo[] = [];
 
@@ -170,6 +188,13 @@ export function dealDamage(
       }
     }
     if (direct && (src.cc & CC.Stealth) !== 0) removeStatus(w, src, STEALTH_IDX, false);
+    if (direct && (hf & HF.Proc) === 0) {
+      const pl = src.player;
+      // coop_double_retaliation: the partner was hit → this player's next direct hit on an enemy is empowered
+      if (pl && pl.retaliationUntil >= 0 && tgt.team === TEAM_ENEMY && (hf & HF.Zone) === 0) amount *= takeRetaliation(w, pl);
+      // coop_last_stand: basic attacks of a downed player
+      if (src.downed) amount *= LAST_STAND_DAMAGE_MUL;
+    }
   }
 
   // ── status interactions (incoming hit vs. statuses on the target) ─────────
@@ -207,7 +232,20 @@ export function dealDamage(
   let taken = (1 + tgt.statAdd[S.damageTaken]) * tgt.statMul[S.damageTaken];
   if (taken < 0.05) taken = 0.05;
   amount *= taken;
+  // frontal guard of enemies (AiState.guardHalf / guardMul): direct hits from the front are reduced
+  const guard = tgt.ai;
+  if (guard !== null && guard.guardHalf > 0 && src !== null && direct && (hf & HF.True) === 0) {
+    let ga = Math.atan2(src.y - tgt.y, src.x - tgt.x) - tgt.facing;
+    ga = Math.abs(ga) % (Math.PI * 2);
+    if (ga > Math.PI) ga = Math.PI * 2 - ga;
+    if (ga <= guard.guardHalf) {
+      amount *= guard.guardMul;
+      if (!w.eventsSaturated) w.vfx('guard_block', tgt.x, tgt.y, tgt.facing, tgt.radius, tgt.id);
+    }
+  }
   if (!(amount > 0)) amount = 0;
+  // coop_damage_share_20: after the victim's own mitigation, before shields
+  if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = shareDamage(w, tp, amount);
 
   // ── shields, hp ────────────────────────────────────────────────────────────
   let absorbed = 0;
@@ -232,6 +270,8 @@ export function dealDamage(
   const prevFrac = tgt.hp / tgt.maxHp;
   tgt.hp -= hpDmg;
   if (tgt.immortal && tgt.hp < 1) tgt.hp = 1;
+  // lethal hit on a player: cheat_death_per_room, then coop_life_pledge (both set the hp themselves)
+  if (tp && tgt.hp <= 0) lethalSave(w, tp);
   tgt.lastDamagedT = w.time;
   const sp = src && src.ownerPlayer >= 0 ? w.players[src.ownerPlayer] : null;
   if (sp) tgt.lastHitBy = sp.index;
@@ -279,18 +319,40 @@ export function dealDamage(
       sp.ultCharge += g * 0.8 * (1 + src.stats[S.ultCharge]);
       if (sp.ultCharge > 100) sp.ultCharge = 100;
       if ((hf & HF.Proc) === 0) {
-        let res = src.stats[S.resourceOnHit];
-        if ((hf & HF.Basic) !== 0 && src.classDef) res += src.classDef.resource.onBasicHit;
-        if (res !== 0) {
-          sp.resource += res;
-          const max = src.stats[S.resourceMax];
-          if (sp.resource > max) sp.resource = max;
+        // resource per hit: once per ability and tick (a swing through five enemies pays once)
+        if (sp.resHitTick !== w.tick || sp.resHitAbility !== abilityId) {
+          sp.resHitTick = w.tick;
+          sp.resHitAbility = abilityId;
+          let res = src.stats[S.resourceOnHit];
+          if ((hf & HF.Basic) !== 0 && src.classDef) res += src.classDef.resource.onBasicHit;
+          if (res !== 0) {
+            sp.resource += res;
+            const max = src.stats[S.resourceMax];
+            if (sp.resource > max) sp.resource = max;
+          }
+        }
+        // consume_buff_on_attack:<id>: buffs present now empowered this attack; removed at the next player step
+        if (amount > 0 && sp.consumeBuffs.length > 0 && (hf & HF.Zone) === 0) {
+          for (let i = 0; i < src.buffCount; i++) {
+            const b = src.buffs[i];
+            if (!b.spent && sp.consumeBuffs.includes(b.id)) {
+              b.spent = true;
+              sp.buffSpent = true;
+            }
+          }
         }
         fireTriggers(w, sp, TE.onHit, tgt, abilityId, tags, dt);
         if (hf & HF.Basic) fireTriggers(w, sp, TE.onBasicHit, tgt, abilityId, tags, dt);
         else if (hf & (HF.Skill | HF.Ultimate)) fireTriggers(w, sp, TE.onSkillHit, tgt, abilityId, tags, dt);
         if (crit) fireTriggers(w, sp, TE.onCrit, tgt, abilityId, tags, dt);
       }
+    } else if (src && src.kind === EntKind.Summon && direct && (hf & HF.Thorns) === 0 && amount > 0) {
+      // item flags for minions: their direct hits may fire the owner's onHit / onCrit triggers and root
+      if (sp.build.hasFlag('minions_inherit_onhit')) {
+        fireTriggers(w, sp, TE.onHit, tgt, abilityId, tags, dt);
+        if (crit) fireTriggers(w, sp, TE.onCrit, tgt, abilityId, tags, dt);
+      }
+      if (!kill && sp.build.hasFlag('minions_root_on_hit') && rng.next() < MINION_ROOT_CHANCE) applyStatus(w, tgt, ROOT_IDX, 1, 0, src);
     }
   }
   if (src && direct && amount > 0) {
@@ -309,9 +371,11 @@ export function dealDamage(
     if (tp.ultCharge > 100) tp.ultCharge = 100;
     if (direct) {
       tp.reviveProgress = 0; // damage interrupts a revive channel
-      fireTriggers(w, tp, TE.onDamaged, src, abilityId, tags, dt);
+      // exclusive: a hit either cost hp (onDamaged) or was swallowed completely by shields (onBlock)
+      if (hpDmg > 0) fireTriggers(w, tp, TE.onDamaged, src, abilityId, tags, dt);
+      else if (absorbed > 0) fireTriggers(w, tp, TE.onBlock, src, abilityId, tags, dt);
+      if (src && src.team === TEAM_ENEMY && (hf & HF.Thorns) === 0) noteRetaliation(w, tp);
     }
-    if (absorbed > 0 && hpDmg <= 0) fireTriggers(w, tp, TE.onBlock, src);
     if (shieldBroke) fireTriggers(w, tp, TE.onShieldBreak, src);
     if (!kill) fireTriggers(w, tp, TE.onLowHp, src, null, null, -1, -1, null, prevFrac);
   }
@@ -322,7 +386,21 @@ export function dealDamage(
     if (th > 0) dealDamage(w, tgt, src, th * tgt.stats[S.weaponDamage], PHYS, HF.Thorns | HF.Proc | HF.NoCrit | HF.NoLifesteal | HF.NoReact | HF.Unavoidable, null, null);
   }
 
-  if (kill) killActor(w, tgt, src);
+  if (kill) {
+    killCtx.abilityId = abilityId;
+    killCtx.tags = tags;
+    killCtx.dt = dt;
+    killActor(w, tgt, src);
+    killCtx.abilityId = null;
+    killCtx.tags = null;
+    killCtx.dt = -1;
+    // coop_last_stand: a downed player who kills an enemy gets up again
+    if (src && src.downed && src.player && tgt.kind === EntKind.Enemy) lastStandKill(w, src.player);
+  }
+  // coop_sync_kill: both players (solo: two different abilities) hit the same enemy within a second
+  if (w.team.syncKill && direct && amount > 0 && (hf & HF.Proc) === 0 && src && src.player && tgt.kind === EntKind.Enemy) {
+    syncHit(w, src.player, src, tgt, abilityId);
+  }
 
   // ── reactions ──────────────────────────────────────────────────────────────
   // co-op synergies first: they may consume the status an interaction is about to remove
@@ -343,9 +421,15 @@ export function dealDamage(
 
 /**
  * Heal an actor. Applies the healer's healPower and the target's healTaken. Returns the hp restored.
- * `quiet` suppresses onHeal triggers (lifesteal, regeneration ticks).
+ * `quiet` suppresses onHeal triggers (lifesteal, regeneration ticks, potions, heals caused by trigger effects).
+ * `zoneTick` marks heals of zone ticks: they fire onHeal at most once per second per healed target.
+ * onHeal also fires when the target was already at full hp (the heal happened, `lastHeal.overheal` says how much
+ * was wasted) — scripts read `lastHeal` right after the call.
  */
-export function healActor(w: World, src: Actor | null, tgt: Actor, amount: number, quiet = false): number {
+export function healActor(w: World, src: Actor | null, tgt: Actor, amount: number, quiet = false, zoneTick = false): number {
+  lastHeal.raw = 0;
+  lastHeal.amount = 0;
+  lastHeal.overheal = 0;
   if (!tgt.alive || tgt.downed || !(amount > 0)) return 0;
   if (tgt.statsDirty) refreshStats(tgt);
   if (src) {
@@ -355,16 +439,33 @@ export function healActor(w: World, src: Actor | null, tgt: Actor, amount: numbe
   const taken = 1 + tgt.stats[S.healTaken];
   if (taken <= 0) return 0;
   amount *= taken;
+  const raw = amount;
+  // coop_shared_heal_30: the partner receives a share of the raw heal (never re-shared, no onHeal)
+  const tp = tgt.player;
+  if (tp && tp.build.hasFlag('coop_shared_heal_30')) shareHeal(w, tp, raw);
   const room = tgt.maxHp - tgt.hp;
-  if (amount > room) amount = room;
-  if (amount <= 0) return 0;
-  tgt.hp += amount;
-  if (amount >= 1 && !w.eventsSaturated) w.emit({ t: 'heal', target: tgt.id, amount, x: tgt.x, y: tgt.y });
+  if (amount > room) amount = room > 0 ? room : 0;
+  if (amount > 0) {
+    tgt.hp += amount;
+    if (amount >= 1 && !w.eventsSaturated) w.emit({ t: 'heal', target: tgt.id, amount, x: tgt.x, y: tgt.y });
+  }
+  lastHeal.raw = raw;
+  lastHeal.amount = amount;
+  lastHeal.overheal = raw - amount;
   if (src && src.ownerPlayer >= 0) {
     const p = w.players[src.ownerPlayer];
     if (p) {
       p.healDone += amount;
-      if (!quiet && src.kind === EntKind.Player) fireTriggers(w, p, TE.onHeal, tgt);
+      if (!quiet && src.kind === EntKind.Player) {
+        let fire = true;
+        if (zoneTick) {
+          const last = p.index === 0 ? tgt.zoneHealAt0 : tgt.zoneHealAt1;
+          if (w.time - last < ZONE_HEAL_TRIGGER_INTERVAL - 1e-6) fire = false;
+          else if (p.index === 0) tgt.zoneHealAt0 = w.time;
+          else tgt.zoneHealAt1 = w.time;
+        }
+        if (fire) fireTriggers(w, p, TE.onHeal, tgt);
+      }
     }
   }
   return amount;
@@ -455,11 +556,16 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
       }
       soulEnergyOnKill(w, a);
     }
+    if (!a.passive && (a.elite || a.boss || a.miniboss)) eliteKilled(w);
     if (credit) {
       credit.kills++;
       credit.combatT = w.time;
-      fireTriggers(w, credit, TE.onKill, a);
-      if (a.elite || a.boss || a.miniboss) fireTriggers(w, credit, TE.onEliteKill, a);
+      // kills by own hits, procs, zones, DoTs and summons all count; the killing hit's context feeds the conditions
+      const kId = killCtx.abilityId;
+      const kTags = killCtx.tags;
+      const kDt = killCtx.dt;
+      fireTriggers(w, credit, TE.onKill, a, kId, kTags, kDt);
+      if (a.elite || a.boss || a.miniboss) fireTriggers(w, credit, TE.onEliteKill, a, kId, kTags, kDt);
     }
     for (let i = 0; i < a.affixes.length; i++) a.affixes[i].onDeath?.(w, a, killer);
     if (def && def.onDeath) runEffects(w, def.onDeath, a, null, a.x, a.y, 1, HF.Proc, null);
@@ -474,8 +580,9 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
       runEffects(w, def.onDeath, owner ?? a, null, a.x, a.y, 1, HF.Proc, def.id);
     }
     if (a.ownerPlayer >= 0) {
+      // killed or sacrificed (not: expired / replaced — those go through expireSummon); tags = SummonDef.tags
       const p = w.players[a.ownerPlayer];
-      if (p) fireTriggers(w, p, TE.onMinionDeath, a);
+      if (p) fireTriggers(w, p, TE.onMinionDeath, a, def ? def.id : null, def ? def.tags : null);
     }
   }
   w.scene.onActorDeath?.(a, killer);

@@ -69,6 +69,8 @@ export interface CatalogAddOptions {
   loop?: boolean;
   text?: string;
   voiceProfile?: string;
+  /** Appended to the brief of an already existing entry (e.g. a voice line reused in another scene). */
+  note?: string;
 }
 
 export class CatalogBuilder {
@@ -87,6 +89,7 @@ export class CatalogBuilder {
       if (!existing.fallback && o.fallback && o.fallback !== id && existing.tier !== 'core') existing.fallback = o.fallback;
       if (!existing.text && o.text) existing.text = o.text;
       if (!existing.voiceProfile && o.voiceProfile) existing.voiceProfile = o.voiceProfile;
+      if (o.note && existing.brief.indexOf(o.note) < 0) existing.brief = `${existing.brief} ${o.note}`;
     } else {
       const category = o.category ?? categoryOf(id);
       const entry: AudioCatalogEntry = { id, category, files: [], brief, tier: o.tier ?? 'specific', sources: [o.source] };

@@ -2,6 +2,7 @@
 .rdx-journal__tabs .rd-tab {
   gap: 6px;
 }
+
 .rdx-main--journal > .rdx-listcol {
   flex: 0 0 43%;
 }

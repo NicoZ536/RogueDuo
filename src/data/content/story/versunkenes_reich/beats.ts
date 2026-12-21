@@ -4,7 +4,7 @@
  *
  * E1 placement: the vision itself plays inside cs_boss_letzter_koenig_death (immediately followed by D3, so the
  * decision is never made without the knowledge it is about). sb_vr_6 is the quiet after-scene in the throne hall
- * that reacts to D3; it also sets story_e1 (dlg_dec_krone sets it too, so the flag is set whichever runs).
+ * that reacts to D3 (played inside cs_boss_letzter_koenig_death; dlg_dec_krone sets story_e1).
  */
 import { DB } from '../../../registry';
 import type { StoryBeatDef } from '../../../types';
@@ -60,14 +60,12 @@ const B: StoryBeatDef[] = [
     lore: ['lore_vr_11'],
   },
   {
+    // After-boss scene: its dialog dlg_sb_vr_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_vr_6',
     region: R,
     name: 'Die letzte Audienz',
     staging: 'vision',
-    npc: 'npc_laternenkind',
-    dialog: 'dlg_sb_vr_6',
-    lore: ['lore_vr_12'],
-    setFlags: ['story_e1'],
   },
 ];
 

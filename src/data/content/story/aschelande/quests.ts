@@ -13,7 +13,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_brannok',
     region: 'aschelande',
-    order: 1,
+    order: 4,
     requiresFlag: 'region_aschelande_unlocked',
     desc: 'Hinter dem Saum der Glutmark liegt ein graues Feld, auf dem Schwertgriffe stehen wie Saat. Irgendwo dort ruft eine Stimme Zahlen, und das zweite Siegel glimmt unruhig.',
     objectives: [
@@ -30,7 +30,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_selma',
     region: 'aschelande',
-    order: 2,
+    order: 5,
     requiresQuest: 'mq_al_1',
     desc: 'Kette schmiedet man, sagt Brannok – wer sie gießt, braucht Formen, so groß wie ein Haus. Unter den Glutwerken liegt die Kettenschmiede, und irgendwer hat dort ein Blatt unter Glas zurückgelassen.',
     objectives: [
@@ -48,7 +48,7 @@ const quests: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: 'aschelande',
-    order: 3,
+    order: 6,
     requiresQuest: 'mq_al_2',
     desc: 'In der Scheiterfeste brennt seit siebenhundert Jahren ein Feuer, und davor steht ein Heer an. Der Mann, der die Nummern ruft, steht zwischen euch und dem Siegel der Glut – und hat keinen Befehl, aufzuhören.',
     objectives: [

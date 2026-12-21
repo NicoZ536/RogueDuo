@@ -59,15 +59,12 @@ const defs: StoryBeatDef[] = [
     lore: ['lore_fk_11', 'lore_fk_08'],
   },
   {
+    // After-boss scene: its dialog dlg_sb_fk_6 plays at the end of the boss death cutscene (beats cannot
+    // be staged after the boss dies). The story room keeps only its staging; flags and lore come with the dialog.
     id: 'sb_fk_6',
     region: R,
     name: 'Ihr Name',
     staging: 'crypt_ice_after',
-    npc: 'npc_liora',
-    cutscene: 'cs_fk_ihr_name',
-    dialog: 'dlg_sb_fk_6',
-    lore: ['lore_fk_12'],
-    setFlags: ['story_liora_erkannt'],
   },
 ];
 

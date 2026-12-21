@@ -1827,3 +1827,31 @@ Arena). Boss: `introCutscene: cs_boss_<boss>_intro`, `deathCutscene: cs_boss_<bo
 11. **`once`-Dialoge und NG+:** Ob der `once`-Zustand in NG+ zurückgesetzt wird, ist offen. Die Bibel setzt voraus:
     **nein** – sonst müssten alle `_nach_<k>` zusätzlich `notFlag: ngplus_unlocked` bekommen (geht nicht, da
     `notFlag` schon belegt ist).
+
+---
+
+## Anhang A – Errata der Story-Redaktion (gehen dem Text oben vor)
+
+Vollständiges Änderungsprotokoll und Verdrahtungslisten: `docs/STORY_INDEX.md`.
+
+1. **Szenen nach dem Boss (§5, §16.3, §17.3):** `sb_<k>_6` ist ein reiner Staging-Raum (kein Dialog, keine Flags,
+   keine Lore, kein NPC). `dlg_sb_<k>_6` spielt als letzter `dialog`-Schritt von `cs_boss_<boss>_death`, nach der
+   Entscheidung des Kapitels (in `fi` vor D12). Flags setzt der Dialog, Lore vergibt die Weichen-Wahl
+   (`reward.lore`).
+2. **Hub-Fenster (§8):** `dlg_X_nach_<k>` verlangt `exp_<k>_exp3_done` und endet mit `exp_<nächstes>_exp1_done`
+   (`nach_ab`: kein Ende), einmalig. `dlg_ilm_auftrag_<k>` endet mit `exp_<k>_exp1_done`.
+   `dlg_ilm_gestaendnis` verlangt `exp_ab_exp3_done`. `dlg_selma_vw_vergessen` / `dlg_fenn_vw_leere_seite` enden
+   mit `exp_vw_exp3_done`. Grund: `seal_<n>_restored` setzt erst die Abgabe von `mq_<k>_3`, deren `talk`-Ziel den
+   Dialog braucht.
+3. **`DialogChoice.notFlag`** existiert jetzt (§0.4, §17.2); bestehende Weichen bleiben gültig.
+4. **Kalender 1284 E. Z.:** Gussauftrag 9. Lenzmond; Lioras Tod 19. Lenzmond; Beisetzung in der Stillen Halle im
+   Wonnemond; Tag der Schwarzen Sonne 15. Brachmond. Der Befehl fiel also in Lioras letzte Krankheitstage
+   („Da war ich schon krank.“), nicht nach ihrem Tod (§1.2, §13 entsprechend lesen).
+5. **Enden (§7.2):** `dlg_ending_*` erzählt nur die Tat in der Arena, `cs_ending_*` die Folgen (mit den Weichen
+   `ilm`, `eis`/`maren`, `tauherz`, `herold`, `wald`). In „Der Preis“ zerfällt Ilm nur bei *vergeben*; bei
+   *verstoßen* altert er und lebt (D11). Die Wahl der Endsequenz läuft über `fi_exp3.outroVariants`.
+6. **Trophäen (§11.1):** pro Träger genau eine Trophäe, `ach_<k>_siegel`; keine zusätzlichen Bosssieg-Trophäen.
+7. **Lore-Länge (§10):** akzeptiert ist die längere Form der Autoren (Dokumente/Erinnerungen ≈150–250 Wörter).
+8. **Medien-ids:** Effekte `fx_*`; Siegelübernahme `sfx_seal_restore`; Torfeuer `sfx_hub_torfeuer`; Ambience darf
+   in einem `music`-Schritt stehen (`ambient_*`). Kamera-Schnitte und Schwarzblenden mit `dur: 0` sind erlaubt.
+9. **Siegelwächter-Intros:** `EnemyDef.introCutscene = cs_<wächterId>_intro` (alle 14 vorhanden, §16.1 ergänzt).

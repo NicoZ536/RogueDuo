@@ -16,6 +16,7 @@ import { TE, fireTriggers } from '../combat/triggers';
 import { CC, CC_NO_ACT } from '../core/entities';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
+import { lastStandActive } from '../coop/revive';
 import { synergyOnCast } from '../coop/synergy';
 import type { AbilitySlot, PlayerState } from '../players/player';
 import { resolveAim, type Aim } from './targeting';
@@ -31,7 +32,9 @@ const aim: Aim = { dir: 0, x: 0, y: 0, target: null };
 export function castBlockReason(w: World, p: PlayerState, slot: number): string {
   const s = p.slots[slot];
   if (!s || !s.ab || !s.script) return 'empty';
-  if (!p.up || !w.rules.combat) return 'state';
+  // coop_last_stand: a downed player keeps the basic attack
+  if (!p.up && !(slot === Slot.Basic && lastStandActive(w, p))) return 'state';
+  if (!w.rules.combat) return 'state';
   const a = p.actor;
   const ab = s.ab;
   const kind = ab.def.slot;
@@ -93,7 +96,8 @@ function fire(w: World, p: PlayerState): void {
     cs.state = CAST_IDLE;
     return;
   }
-  // pay
+  // pay (resource conditions of onCast / onUltimate triggers see the amount before the payment)
+  p.castResource = p.resource;
   if (ab.cost !== 0) {
     const max = a.stats[S.resourceMax];
     p.resource -= ab.cost;
@@ -145,6 +149,7 @@ function fire(w: World, p: PlayerState): void {
     fireTriggers(w, p, TE.onCast, c.target, ab.id, ab.tags);
     fireTriggers(w, p, TE.onUltimate, c.target, ab.id, ab.tags);
   }
+  p.castResource = -1;
   synergyOnCast(w, p, ab, ab.def.targeting === 'ground' ? c.tx : a.x, ab.def.targeting === 'ground' ? c.ty : a.y);
   if (cs.state === CAST_RECOVER && cs.t <= 0) cs.state = CAST_IDLE;
 }
@@ -245,7 +250,8 @@ export function stepCast(w: World, p: PlayerState, dt: number): void {
     const ab = cs.ab as ResolvedAbility;
     const kind = ab.def.slot;
     const active = cs.state === CAST_WINDUP || cs.state === CAST_CHANNEL;
-    if (!p.up || (active && ((a.cc & CC_NO_ACT) !== 0 || ((a.cc & CC.Silence) !== 0 && (kind === 'skill' || kind === 'ultimate'))))) {
+    const lastStand = !p.up && kind === 'basic' && lastStandActive(w, p);
+    if ((!p.up && !lastStand) || (active && ((a.cc & CC_NO_ACT) !== 0 || ((a.cc & CC.Silence) !== 0 && (kind === 'skill' || kind === 'ultimate'))))) {
       interruptCast(w, p);
     } else if (cs.state === CAST_WINDUP) {
       cs.t -= dt;

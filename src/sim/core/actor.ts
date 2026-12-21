@@ -62,6 +62,8 @@ export class BuffInst {
   t = 0;
   dur = 0;
   debuff = false;
+  /** `consume_buff_on_attack:<id>`: the buff empowered a damaging attack and is removed at the next player step. */
+  spent = false;
 }
 
 export class ShieldInst {
@@ -102,6 +104,14 @@ export class AiState {
   n = new Float64Array(8);
   /** Free scratch reference for archetype specific data. */
   data: unknown = null;
+  /** Multiplier on the engine's idle turn rate (slow-turning guardians, turrets, large bosses). */
+  turnMul = 1;
+  /**
+   * Frontal guard: direct hits whose source lies within `guardHalf` radians of the facing are multiplied by
+   * `guardMul` (0 = off). Set by archetypes / patterns; see combat/damage.ts.
+   */
+  guardHalf = 0;
+  guardMul = 1;
 
   reset(): void {
     this.arch = null;
@@ -127,6 +137,9 @@ export class AiState {
     this.phase = -1;
     this.n.fill(0);
     this.data = null;
+    this.turnMul = 1;
+    this.guardHalf = 0;
+    this.guardMul = 1;
   }
 }
 
@@ -248,6 +261,11 @@ export class Actor {
   syncReadyAt = 0;
   /** coop_tether_root: sim time from which the tether may root this actor again. */
   tetherRootAt = 0;
+  /** Summons: created by a `summon` EffectOp (own pool per SummonDef, never displaces ability summons). */
+  extraSummon = false;
+  /** onHeal rate limit for zone ticks: sim time of the last zone-tick onHeal per healing player. */
+  zoneHealAt0 = -100;
+  zoneHealAt1 = -100;
 
   constructor() {
     for (let i = 0; i < STATUS_SLOTS; i++) this.st.push(new StatusInst());
@@ -336,5 +354,8 @@ export class Actor {
     this.syncAbility = null;
     this.syncReadyAt = 0;
     this.tetherRootAt = 0;
+    this.extraSummon = false;
+    this.zoneHealAt0 = -100;
+    this.zoneHealAt1 = -100;
   }
 }

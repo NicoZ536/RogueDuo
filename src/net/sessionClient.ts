@@ -201,7 +201,7 @@ export class ClientSession extends SessionBase {
       // The host no longer knows our session (its reconnect window elapsed first) and took us in as a new
       // partner: the old session is over, a new one starts.
       this.log('Der Host hat eine neue Sitzung gestartet.');
-      this.emitter.emit('disconnected', { final: true, reason: 'session_reset' });
+      this.fire('disconnected', { final: true, reason: 'session_reset' });
       this.sessionId = msg.session;
       this.resumeToken = msg.resumeToken;
       this.reliable.reset();
@@ -268,7 +268,7 @@ export class ClientSession extends SessionBase {
     this.setPartnerConnected(false);
     this.shutdown('closed');
     this.emitState();
-    if (had) this.emitter.emit('disconnected', { final: true, reason });
+    if (had) this.fire('disconnected', { final: true, reason });
   }
 
   override close(reason = 'leave'): void {

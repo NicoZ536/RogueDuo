@@ -16,7 +16,7 @@ const defs: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 1,
+    order: 10,
     requiresFlag: 'region_frostkrone_unlocked',
     desc: 'Über den Nordpass führt eine einzelne Spur nach Hochfirn, und der Schnee darüber bleibt in der Luft stehen. Folgt ihr bis vor das Tor der Feste und findet heraus, wer dort Wache liegt.',
     objectives: [
@@ -37,7 +37,7 @@ const defs: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 2,
+    order: 11,
     requiresQuest: 'mq_fk_1',
     desc: 'In den Sälen der Feste summt jemand, seit siebenhundert Jahren dieselben zwei Strophen. Geht durch Hochfirn bis in die Galerie der Gefrorenen und an ihrer Wache vorbei.',
     objectives: [
@@ -59,7 +59,7 @@ const defs: QuestDef[] = [
     kind: 'main',
     giver: 'npc_ilm',
     region: R,
-    order: 3,
+    order: 12,
     requiresQuest: 'mq_fk_2',
     desc: 'Hinter der Tür, die von innen zugefroren ist, hält eine Königin den Atem der Welt an. Betretet die Stille Halle und tragt das vierte Siegel nach Hause.',
     objectives: [

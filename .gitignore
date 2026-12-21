@@ -6,3 +6,5 @@ dev-dist/
 tests/e2e/artifacts/
 .vite/
 coverage/
+.claude/worktrees/
+node_modules/.vite-e2e/

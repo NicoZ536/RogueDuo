@@ -173,6 +173,7 @@ function addVoice(b: CatalogBuilder, voice: string | undefined, speakerId: strin
     text,
     voiceProfile: sp.profile,
     loop: false,
+    note: `Auch verwendet: ${where}.${emo}`,
   });
 }
 

@@ -70,7 +70,7 @@ export class TreeCanvas {
   private nodes = new Map<string, NodeEls>();
   private edges: { from: string; to: string; el: SVGPathElement; on: boolean }[] = [];
   private bands: { requiredPoints: number; el: SVGGElement }[] = [];
-  private groups: { members: string[]; el: SVGGElement }[] = [];
+  private groups: { members: string[]; el: SVGGElement; plate: SVGGElement }[] = [];
   private edgeLayer: SVGGElement | null = null;
 
   private frame = 0;
@@ -165,7 +165,7 @@ export class TreeCanvas {
         const label = svgEl('text', { class: 'st-band__label', x: 12, y: band.top + NODE_TOP + NODE / 2 - 2 });
         label.textContent = band.requiredPointsMax !== null ? `${band.requiredPoints}–${band.requiredPointsMax}` : String(band.requiredPoints);
         const unit = svgEl('text', { class: 'st-band__unit', x: 12, y: band.top + NODE_TOP + NODE / 2 + 14 });
-        unit.textContent = 'Punkte';
+        unit.textContent = pool === 'permanent' ? 'Scherben' : band.requiredPointsMax === null && band.requiredPoints === 1 ? 'Punkt' : 'Punkte';
         g.append(label, unit);
         this.bands.push({ requiredPoints: band.requiredPoints, el: g });
       }
@@ -175,18 +175,22 @@ export class TreeCanvas {
 
     // exclusive-group brackets
     const groupLayer = svgEl('g', { class: 'st-groups' });
+    const plateLayer = svgEl('g', { class: 'st-groups st-groups--plates' });
     for (const group of layout.groups) {
       const g = svgEl('g', { class: 'st-group' });
       if (group.rect) g.appendChild(svgEl('rect', { class: 'st-group__box', x: group.rect.x, y: group.rect.y, width: group.rect.w, height: group.rect.h, rx: 14 }));
       else for (const link of group.links) g.appendChild(svgEl('path', { class: 'st-group__link', d: link.d }));
       const text = `1 aus ${group.members.length}`;
       const w = 58;
-      g.appendChild(svgEl('rect', { class: 'st-group__plate', x: group.label.x - w / 2, y: group.label.y - 9, width: w, height: 18, rx: 9 }));
+      // the "1 aus n" plate sits above the prerequisite lines (own layer, appended after the edges)
+      const plate = svgEl('g', { class: 'st-group st-group--plate' });
+      plate.appendChild(svgEl('rect', { class: 'st-group__plate', x: group.label.x - w / 2, y: group.label.y - 9, width: w, height: 18, rx: 9 }));
       const label = svgEl('text', { class: 'st-group__label', x: group.label.x, y: group.label.y + 4, 'text-anchor': 'middle' });
       label.textContent = text;
-      g.appendChild(label);
+      plate.appendChild(label);
+      plateLayer.appendChild(plate);
       groupLayer.appendChild(g);
-      this.groups.push({ members: group.members, el: g });
+      this.groups.push({ members: group.members, el: g, plate });
     }
     this.svg.appendChild(groupLayer);
 
@@ -198,6 +202,7 @@ export class TreeCanvas {
       this.edges.push({ from: edge.from, to: edge.to, el, on: false });
     }
     this.svg.appendChild(this.edgeLayer);
+    this.svg.appendChild(plateLayer);
 
     // nodes
     for (const node of tree.nodes) {
@@ -271,7 +276,11 @@ export class TreeCanvas {
       e.on = on;
     }
     for (const b of this.bands) b.el.classList.toggle('is-open', spentInTree >= b.requiredPoints);
-    for (const g of this.groups) g.el.classList.toggle('is-decided', g.members.some((id) => (rankOf.get(id) ?? 0) > 0));
+    for (const g of this.groups) {
+      const decided = g.members.some((id) => (rankOf.get(id) ?? 0) > 0);
+      g.el.classList.toggle('is-decided', decided);
+      g.plate.classList.toggle('is-decided', decided);
+    }
     this.minimap.update(visuals, selected, matches);
   }
 
@@ -321,7 +330,12 @@ export class TreeCanvas {
   /** Bring a node into the free area (animated) when it is hidden, e.g. behind the detail sheet. */
   reveal(nodeId: string, always = false): void {
     const geo = this.layout?.byId.get(nodeId);
-    if (!geo || this.viewport.width <= 0) return;
+    if (!geo) return;
+    if (this.viewport.width <= 0) {
+      // not measured yet (panel just mounted): centre on the node once the size is known
+      this.pendingHome = nodeId;
+      return;
+    }
     const z = this.far ? HOME_ZOOM : this.view.z;
     if (!always && !this.far && isVisible(this.view, geo.x, geo.y, this.viewport, this.insets, (NODE / 2 + 8) * this.view.z)) return;
     this.glideTo(centerOn(geo.x, geo.y, z, this.worldSize, this.viewport, this.insets));

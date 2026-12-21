@@ -16,7 +16,7 @@ import type { Scope } from '../../../core/lifecycle';
 import { Panel } from '../../../core/view';
 import { ROUTE_TEXT, classIcon } from '../../../screens/shared';
 import { BASE_REVIVE_TOKENS } from '../portal/model';
-import { emptyState, headerRow, pushLoadout, sessionInfo, statTile, type PlayerInfo, type SessionInfo } from '../shared';
+import { compactTabs, emptyState, headerRow, pushLoadout, sessionInfo, statTile, type PlayerInfo, type SessionInfo } from '../shared';
 import { linkQualityText, pactView, soulActOptions, synergyCodex, type SoulActOption, type SynergyEntry } from './model';
 
 type CoopTab = 'bond' | 'acts' | 'synergies';
@@ -62,6 +62,7 @@ export class CoopPanel extends Panel {
         this.render();
       },
     });
+    compactTabs(tabCtl.el, TABS);
     const pact = pactView(this.ctx.profile.profile);
     const tree = button({ label: 'Koop-Talente', icon: 'talent', size: 'sm', onClick: () => this.ui.openPanel('skilltree', { tree: 'coop' }) });
     tree.dataset.role = 'open-tree';
@@ -190,7 +191,6 @@ export class CoopPanel extends Panel {
       'div.rdx-energy',
       h('div.rdx-energy__head', icon('eclipse:soul', 22), h('span.rd-h2.rd-soul', 'Seelenenergie'), run ? h('span.rd-num.rd-soul', `${fmtInt(run.soulEnergy)} / ${fmtInt(max)}`) : h('span.rd-note', `0–${fmtInt(max)}`)),
       run ? progressBar({ value: run.soulEnergy, max, variant: 'soul' }).el : null,
-      h('p.rd-note', 'Ihr teilt euch eine Seelenenergie. Sie füllt sich durch besiegte Gegner, Synergien und wenn ihr Seite an Seite kämpft. Löst ihr eure Seelenakte innerhalb von 2 s aus, entsteht eine Resonanz.'),
     );
     const partnerAct = info.partner?.soulAct;
     const list = h('div.rd-list', { role: 'listbox', aria: { label: 'Seelenakte' } });
@@ -219,7 +219,7 @@ export class CoopPanel extends Panel {
       list.appendChild(row);
     }
     if (info.partner && !partnerAct) list.appendChild(h('p.rd-note.rdx-list__note', `Der Seelenakt von ${info.partner.name} wurde von der Sitzung noch nicht übermittelt.`));
-    this.mainEl.append(h('div.rdx-listcol', energy, scrollArea(scope, { class: 'rd-grow' }, list)), side);
+    this.mainEl.append(h('div.rdx-listcol.rdx-listcol--half', energy, scrollArea(scope, { class: 'rd-grow' }, list)), side);
     select(options.find((o) => o.def.id === this.selectedAct) ?? options.find((o) => o.equipped) ?? options[0]!);
   }
 
@@ -235,6 +235,8 @@ export class CoopPanel extends Panel {
         h('p.rd-text-sm', d.desc),
         h('div.rdx-resonance', h('div.rd-eyebrow.rd-soul', 'Resonanz – beide lösen aus'), h('p.rd-text-sm', d.resonanceDesc)),
         h('div.rdx-chiprow', h('span.rd-chip', icon('eclipse:soul', 20), `${fmtInt(d.cost)} Seelenenergie`), h('span.rd-chip', icon('hourglass', 20), `${fmtSeconds(d.cooldown)} Abklingzeit`)),
+        h('div.rd-section', 'Geteilte Seelenenergie'),
+        h('p.rd-note', 'Ihr teilt euch eine Seelenenergie. Sie füllt sich durch besiegte Gegner, Synergien und wenn ihr Seite an Seite kämpft. Löst ihr eure Seelenakte innerhalb von 2 s aus, entsteht eine Resonanz.'),
       ),
     );
     if (opt.equipped) return;
@@ -321,7 +323,7 @@ export class CoopPanel extends Panel {
       list.appendChild(row);
     }
     const total = this.ctx.profile.profile.campaign.stats.synergies;
-    this.mainEl.append(h('div.rdx-listcol', h('div.rdx-synhead', filter.el, h('span.rd-note.rd-num', `${fmtInt(total)} ausgelöst`)), scrollArea(scope, { class: 'rd-grow' }, list)), side);
+    this.mainEl.append(h('div.rdx-listcol.rdx-listcol--half', h('div.rdx-synhead', filter.el, h('span.rd-note.rd-num', `${fmtInt(total)} ausgelöst`)), scrollArea(scope, { class: 'rd-grow' }, list)), side);
     const initial = shown.find((e) => e.def.id === this.selectedSynergy) ?? shown[0];
     if (initial) select(initial);
   }

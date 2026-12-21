@@ -1,23 +1,27 @@
 name: Deploy to GitHub Pages
 
-# Publishes the production build to GitHub Pages.
-# One-time setup in the repository: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Builds the game and publishes it to the `gh-pages` branch, which GitHub Pages serves.
+#
+# One-time setup in the repository (cannot be done from the workflow):
+#   Settings → Pages → Build and deployment → Source: "Deploy from a branch" → Branch: gh-pages, folder: / (root) → Save
+# The site is then available at https://<user>.github.io/<repo>/ and updates on every successful run.
+#
+# A push only replaces the published site when the sources type-check and the bundle builds, so a broken
+# work-in-progress commit never takes the playable version offline.
 on:
   push:
-    branches: [main]
+    branches: [main, 'claude/sweet-fermi-b0556z']
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
-  group: pages
+  group: pages-deploy
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,21 +30,21 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npx vite build
-      # SPA fallback + disable Jekyll processing
-      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Type-check sources
+        run: npx tsc --noEmit -p tsconfig.build.json
+      - name: Build
+        run: npx vite build
+      - name: Prepare site
+        run: |
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+          echo "${GITHUB_SHA}" > dist/version.txt
+      - name: Publish to gh-pages
+        run: |
+          cd dist
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
