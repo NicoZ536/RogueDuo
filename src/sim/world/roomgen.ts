@@ -22,7 +22,7 @@ import { carveLink, type RoomPlan } from './compose';
 import { addProp, createLayout, floodFill, type Point } from './grid';
 import { Noise } from './noise';
 import { clearOfWalls, clampRoomSize, hitsAny, isWalkable, nearestWalkable, pickPoints, walkableArea, type Circle } from './toolkit';
-import { cellOf, keyPoints, propRadius, reach, validateRoom, walkMask } from './validate';
+import { cellOf, keyPoints, propRadius, reach, safeGround, validateRoom, walkMask } from './validate';
 
 export type PuzzleVariant = 'plates' | 'barrier' | 'crystals';
 export type ChallengeVariant = 'timed' | 'survive' | 'nohit';
@@ -229,14 +229,21 @@ export class RoomBuilder {
   connect(a: Point, b: Point, width = 3): void {
     const l = this.l;
     const target = cellOf(l, b);
-    if (floodFill(l, a.x, a.y).mask[target]) return;
+    if (this.joined(a, target)) return;
     const before = l.tiles.slice();
     carveLink(l, { a, b, width: width + 0.4, bend: this.rng.range(-0.8, 0.8) }, new Noise(this.req.seed | 0));
     for (let i = 0; i < before.length; i++) if (this.protect[i]) l.tiles[i] = before[i];
-    if (floodFill(l, a.x, a.y).mask[target]) return;
+    if (this.joined(a, target)) return;
     const hw = width / 2;
     this.cut(Math.min(a.x, b.x) - hw, a.y - hw, Math.abs(b.x - a.x) + width, width);
     this.cut(b.x - hw, Math.min(a.y, b.y) - hw, width, Math.abs(b.y - a.y) + width);
+  }
+  /** Is a cell reachable from `a` over safe ground (props ignored)? */
+  private joined(a: Point, target: number): boolean {
+    const l = this.l;
+    const ground = new Uint8Array(l.tiles.length);
+    for (let i = 0; i < ground.length; i++) ground[i] = safeGround(l.tiles[i]) ? 1 : 0;
+    return reach(l, ground, a)[target] === 1;
   }
   private cut(x0: number, y0: number, w: number, h: number): void {
     const l = this.l;
@@ -246,6 +253,7 @@ export class RoomBuilder {
         const t = l.tiles[y * l.w + x];
         if (t === Tile.Wall) this.setCell(x, y, Tile.Floor);
         else if (t === Tile.Pit || t === Tile.Void) this.setCell(x, y, Tile.Bridge);
+        else if (t === Tile.Lava) this.setCell(x, y, Tile.FloorAlt);
       }
     }
   }
@@ -548,7 +556,7 @@ export class RoomBuilder {
     const free = walkMask(l, open ?? undefined);
     const n = free.length;
     const ground = new Uint8Array(n);
-    for (let i = 0; i < n; i++) ground[i] = tileBlocksMove(l.tiles[i], false) ? 0 : 1;
+    for (let i = 0; i < n; i++) ground[i] = safeGround(l.tiles[i]) ? 1 : 0;
     if (open) for (const c of open) ground[c] = 1;
     // 0-1 BFS: cells covered by props cost 1
     const dist = new Int32Array(n).fill(0x7fffffff);

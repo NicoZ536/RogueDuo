@@ -28,6 +28,8 @@ export class CastState {
   glideT = 0;
   glideDur = 0;
   glideDist = 0;
+  /** Metres the script's own lunge may still close at the hit moment (glide + lunge never exceed the magnet's reach). */
+  glideRest = 0;
   /** The magnet handles the approach of this cast (lib.lunge then only closes what is left). */
   glided = false;
   /** Free scratch numbers for scripts (reset on every cast start). */

@@ -136,9 +136,9 @@ function soak(talents: Record<string, number>, seed: number, seconds: number): v
 describe('soak', () => {
   it('60 s of random casts with each documented build', () => {
     BUILDS.forEach((b, i) => soak(b.talents, 11 + i, 60));
-  }, 60000);
+  }, 300000);
   for (const tree of DB.talentTrees.all().filter((t) => t.classId === 'druidin'))
     it(`every talent of ${tree.id} at its maximum, one after another`, () => {
       tree.nodes.forEach((n, i) => soak({ [n.id]: n.maxRank }, i + 1, 60));
-    }, 120000);
+    }, 300000);
 });

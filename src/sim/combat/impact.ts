@@ -7,7 +7,7 @@
  *    weapon never stun-locks. Elites, wardens and bosses never flinch.
  *  - stagger bar ("Taumel-Leiste"): elites, wardens, bosses and enemies behind a raised guard collect stagger damage
  *    (attack coefficient × weight factor — independent of level and gear). A full bar opens them for 1.5 s: the
- *    running attack breaks, the guard drops, direct hits deal 20 % more.
+ *    running attack breaks, the guard drops (for good on ordinary enemies), direct hits deal 20 % more.
  *  - presentation: per-hit direction / weight on `damage`, one `impact` / `hitstop` / `shake` per player and tick,
  *    `slowmo` for the last enemy of a wave and elite / boss kills, throw direction on `death`.
  *
@@ -46,7 +46,7 @@ export const STAGGER_WEIGHT = [0.8, 1, 1.3] as const;
 export const STAGGER_ELITE = 18;
 export const STAGGER_WARDEN = 42;
 export const STAGGER_BOSS = 66;
-export const STAGGER_GUARD = 5;
+export const STAGGER_GUARD = 3.4;
 /** Two players fill the bar together. */
 export const STAGGER_TWO_PLAYERS = 1.6;
 /** Every break makes the next one this much harder. */
@@ -60,8 +60,6 @@ export const HITSTOP_CRIT_MIN = 60;
 export const HITSTOP_MAX = 90;
 export const SLOWMO_DUR = 0.15;
 export const SLOWMO_SCALE = 0.25;
-export const STAGGER_LABEL = 'Taumel';
-const BREAK_LABEL = 'Offen';
 
 const ANIM_HIT = ANIM_IDS.indexOf('hit');
 const ANIM_IDLE = ANIM_IDS.indexOf('idle');
@@ -79,10 +77,15 @@ export function isHeavyweight(e: Actor): boolean {
   return e.elite || e.boss || e.miniboss;
 }
 
+/** Raised frontal guard? Down while broken open; ordinary enemies never raise it again once it was broken. */
+export function guardUp(e: Actor): boolean {
+  return e.ai !== null && e.ai.guardHalf > 0 && e.staggerT <= 0 && (e.staggerCount === 0 || isHeavyweight(e));
+}
+
 /** Is a hit from `src` caught by the raised frontal guard of `e`? */
 export function guardFaces(e: Actor, src: Actor): boolean {
   const ai = e.ai;
-  if (!ai || ai.guardHalf <= 0 || e.staggerT > 0) return false;
+  if (!ai || !guardUp(e)) return false;
   let a = Math.atan2(src.y - e.y, src.x - e.x) - e.facing;
   a = Math.abs(a) % (Math.PI * 2);
   if (a > Math.PI) a = Math.PI * 2 - a;
@@ -94,18 +97,16 @@ export function staggerMax(w: World, e: Actor): number {
   const def = e.enemyDef;
   if (!def || e.passive) return 0;
   const own = def.ai.params?.staggerMax;
-  const base = own !== undefined ? own * (e.elite ? STAGGER_ELITE / STAGGER_GUARD : 1) : e.boss ? STAGGER_BOSS : e.miniboss ? STAGGER_WARDEN : e.elite ? STAGGER_ELITE : e.ai && e.ai.guardHalf > 0 ? STAGGER_GUARD : 0;
+  const base = own !== undefined ? own * (e.elite ? STAGGER_ELITE / STAGGER_GUARD : 1) : e.boss ? STAGGER_BOSS : e.miniboss ? STAGGER_WARDEN : e.elite ? STAGGER_ELITE : guardUp(e) ? STAGGER_GUARD : 0;
   return base * (w.playerCount() > 1 && isHeavyweight(e) ? STAGGER_TWO_PLAYERS : 1) * (1 + STAGGER_GROWTH * e.staggerCount);
 }
 
-function bossBar(w: World, e: Actor, value: number, label: string): void {
+/** Mirror the bar into RunState.boss (additive field; `special` stays with the mechanics of the fight). */
+function bossBar(w: World, e: Actor, value: number, open: boolean): void {
   const bar = w.run.boss;
-  if (!bar || bar.ent !== e.id) return;
-  // a mechanic of the fight (shield, soul bar …) owns the special bar while it uses it
-  if (bar.special >= 0 && bar.specialLabel !== STAGGER_LABEL && bar.specialLabel !== BREAK_LABEL) return;
-  if (bar.special === value && bar.specialLabel === label) return;
-  bar.special = value;
-  bar.specialLabel = label;
+  if (!bar || bar.ent !== e.id || (bar.stagger === value && bar.open === open)) return;
+  bar.stagger = value;
+  bar.open = open;
   w.run.rev++;
 }
 
@@ -114,7 +115,7 @@ function showStagger(w: World, e: Actor, max: number): void {
   if (q === e.staggerShown) return;
   e.staggerShown = q;
   w.emit({ t: 'stagger', ent: e.id, state: 'fill', value: q / 20 });
-  bossBar(w, e, q / 20, STAGGER_LABEL);
+  bossBar(w, e, q / 20, false);
 }
 
 function canBreak(w: World, e: Actor): boolean {
@@ -145,7 +146,7 @@ function breakOpen(w: World, e: Actor): void {
   e.animT = STAGGER_TIME;
   w.emit({ t: 'stagger', ent: e.id, state: 'break', value: 1, dur: STAGGER_TIME });
   if (!w.eventsSaturated) w.emit({ t: 'float', text: 'Taumelt!', x: e.x, y: e.y, style: 'good' });
-  bossBar(w, e, 1, BREAK_LABEL);
+  bossBar(w, e, 1, true);
 }
 
 /**
@@ -162,7 +163,7 @@ export function stepReaction(w: World, e: Actor, dt: number): boolean {
       e.animT = 0;
     }
     w.emit({ t: 'stagger', ent: e.id, state: 'end', value: 0 });
-    bossBar(w, e, 0, STAGGER_LABEL);
+    bossBar(w, e, 0, false);
     return false;
   }
   if (e.stagger > 0) {

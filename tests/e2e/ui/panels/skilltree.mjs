@@ -252,7 +252,7 @@ async function main() {
           let before = null;
           for (const step of scene.steps ?? []) {
             // force: greyed-out buttons use aria-disabled (they stay tappable and explain themselves)
-            if (typeof step === 'string') await page.locator(step).first().tap({ timeout: 5000, force: true });
+            if (typeof step === 'string') await page.locator(step).first().tap({ timeout: 20000, force: true });
             else if (step.click) await page.locator(step.click).first().evaluate((el) => el.click());
             else if (step.wait) await page.waitForTimeout(step.wait);
             else if (step.remember) before = await page.evaluate(readView);

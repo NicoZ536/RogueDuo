@@ -4,9 +4,10 @@ Klasse `paladin` (Kürzel `pa`) · Rolle: Schutz, Unterstützung, Vergeltung · 
 Schwert und Schild, Morgenstern · Komplexität 2/3.
 
 Inhalt: `src/data/content/classes/paladin/**` (Daten), Selbsttest `tests/unit/data/classes/paladin.test.ts`.
-Dieses Dokument ist die Übergabe an die Engine-Verdrahtung: Abschnitt 5 („Engine-Anforderungen") listet **alles**, was
-die Daten von der Simulation erwarten. Der Selbsttest prüft, dass jede dort genannte id auch in den Daten vorkommt und
-umgekehrt.
+**Stand: vollständig in der Simulation verdrahtet** (`src/sim/scripts/paladin/**`, Tests
+`tests/unit/sim/classes/paladin/**`). Abschnitt 5 („Engine-Anforderungen") ist die Spezifikation, Abschnitt 5.6 der
+Umsetzungsstand mit Fundstellen und allen Abweichungen, Abschnitt 8 die Messwerte. Freigabe für Spieler:
+`src/data/playable.ts` (Lead).
 
 ---
 
@@ -16,12 +17,12 @@ Der Paladin steht vorn. Er ist langsamer als die anderen Klassen, aber fast alle
 Gegner **und** Verbündete: Die Lichtlanze durchbohrt Feinde und heilt den Partner, durch den sie fliegt; der Heilige
 Schild schützt beide Spieler und explodiert, wenn er bricht; die Weihe ist Heilkreis und Schadensfeld zugleich.
 
-**Glaube (0–100)** regeneriert nicht von selbst. Er entsteht durch Grundangriffstreffer (+6), durch erlittene oder vom
+**Glaube (0–100)** regeneriert nicht von selbst. Er entsteht durch Grundangriffe (+3 je Schwung), durch erlittene oder vom
 Schild abgefangene Treffer (+5, Klassenpassiv) und durch einzelne Fähigkeiten (Vergeltungsschlag, Schildansturm,
 Hammer des Zorns, Richtspruch). Außerhalb des Kampfes verfällt er langsam (1,5/s).
 
 **Klassenpassiv „Inbrunst"** – die Signaturmechanik: Solange der Glaube bei **mindestens 50 %** liegt, verursachen
-Grundangriffe zusätzlich 25 % Waffenschaden als Heiligschaden und heilen einmal pro Sekunde den am schwersten
+Grundangriffe zusätzlich 15 % Waffenschaden als Heiligschaden und heilen einmal pro Sekunde den am schwersten
 verwundeten Verbündeten um 1 % LP. Daraus entsteht die zentrale Entscheidung der Klasse: *Glaube ausgeben* (Schilde,
 Lanzen, Heilung) oder *Glaube halten* (inbrünstige Grundangriffe). Talente verschieben dieses Gleichgewicht in beide
 Richtungen (Lodernde Inbrunst, die beiden Eide, Glaubenssturm, Erleuchtung, Opfergabe, Sonnenkern, Gefäß des Lichts).
@@ -30,14 +31,14 @@ Richtungen (Lodernde Inbrunst, die beiden Eide, Glaubenssturm, Erleuchtung, Opfe
 
 | Waffe | Grundangriff | Tempo / Reichweite | Besonderheit |
 |---|---|---|---|
-| Hammer | Hammerschlag (`pa_basic_hammer`) | langsam (0,60 s), 2,8 m, 110° | jeder 3. Schlag: Erdstoß (Flächenschaden + Betäubung) |
-| Schwert und Schild | Klinge und Schild (`pa_basic_schwert_schild`) | schnell (0,35 s), 2,2 m, 85° | jeder 3. Angriff: Schildstoß (Rückstoß + eigener Schild) |
-| Morgenstern | Kettenschwung (`pa_basic_morgenstern`) | mittel (0,48 s), 3,4 m, 200° | Stachelkugel am Rand trifft härter und lässt bluten; Schwung beschleunigt Folgeschwünge |
+| Hammer | Hammerschlag (`pa_basic_hammer`) | langsam (0,54 s), 2,8 m, 110° | jeder 3. Schlag: Erdstoß (Flächenschaden + Betäubung) |
+| Schwert und Schild | Klinge und Schild (`pa_basic_schwert_schild`) | schnell (0,30 s), 2,2 m, 85° | jeder 3. Angriff: Schildstoß (Rückstoß + eigener Schild) |
+| Morgenstern | Kettenschwung (`pa_basic_morgenstern`) | mittel (0,38 s), 3,4 m, 200° | Stachelkugel am Rand trifft härter und lässt bluten; Schwung beschleunigt Folgeschwünge |
 
 **Koop-Muster**
 
 - *Lichtlanze durch den Partner in den Feind* – heilt und schadet in einem Wurf.
-- *Lichtlanze in einen Heilkreis* (eigene Weihe oder Heilkreis der Druidin) → Synergie **Göttliche Nova**
+- *Lichtlanze in einen Heilkreis des Partners* (Druidin oder zweiter Paladin; die eigene Weihe zählt nicht) → Synergie **Göttliche Nova**
   (Tag `holy_lance` trifft Zonen-Tag `heal_circle`).
 - *Heiliger Schild kurz vor dem Einschlag* – der Schild des Partners bricht und sprengt die Gegner um ihn herum.
 - *Zusammenstehen*: Wächtereid, Zwillingslicht, Schutzgelübde, Schildbrüder und Göttlicher Schutz belohnen Nähe.
@@ -55,18 +56,18 @@ Kosten in Glaube (negativ = erzeugt). Skript = `AbilityDef.script`. Alle Zahlen 
 | `pa_basic_hammer` | Hammerschlag | basic | Waffe Hammer | – | 0 | `pa_basic_hammer` | 3er-Kombo, Erdstoß mit Betäubung |
 | `pa_basic_schwert_schild` | Klinge und Schild | basic | Waffe Schwert/Schild | – | 0 | `pa_basic_schwert_schild` | 3er-Kombo, Schildstoß gibt Schild |
 | `pa_basic_morgenstern` | Kettenschwung | basic | Waffe Morgenstern | – | 0 | `pa_basic_morgenstern` | weite Schwünge, Randtreffer, Schwung-Stapel |
-| `pa_dash` | Schildansturm | dash | Klasse | 5,5 s | 0 | `dash` | Ansturm mit Schaden, Stoß, +6 Glaube |
+| `pa_dash` | Schildansturm | dash | Klasse | 4,5 s | 0 | `pa_dash` | Ansturm mit Schaden, Stoß, +6 Glaube |
 | `pa_heiliger_schild` | Heiliger Schild | skill | Start | 12 s | 25 | `pa_heiliger_schild` | Schild für beide Spieler, Lichtstoß beim Brechen |
 | `pa_lichtlanze` | Lichtlanze | skill | Start | 6 s | 20 | `pa_lichtlanze` | durchbohrende Lanze, heilt durchflogene Verbündete |
 | `pa_vergeltungsschlag` | Vergeltungsschlag | skill | Start | 7 s | −12 | `pa_vergeltungsschlag` | Hieb, entlädt erlittenen Schaden, Konter-Krit |
 | `pa_richtspruch` | Richtspruch | skill | Klassenbaum `pac_richtspruch` | 14 s | 15 | `pa_richtspruch` | Flächen-Spott + Markierung |
-| `pa_weihe` | Weihe | skill | Licht `pal_weihe` | 14 s | 30 | `zone` | Heilkreis/Schadensfeld unter dir |
+| `pa_weihe` | Weihe | skill | Licht `pal_weihe` | 14 s | 30 | `pa_weihe` | Heilkreis/Schadensfeld unter dir |
 | `pa_lichtsegen` | Lichtsegen | skill | Licht `pal_lichtsegen` | 9 s | 25 | `pa_lichtsegen` | Fernheilung + Lichtexplosion am Ziel |
 | `pa_erloesung` | Erlösung | ultimate | Licht `pal_erloesung` | Ult 100 | 0 | `pa_erloesung` | Gruppenheilung, Wiederbelebung, Flächenschaden |
 | `pa_schildwurf` | Schildwurf | skill | Schutz `pas_schildwurf` | 8 s | 20 | `pa_schildwurf` | springender Schild, schwächt, gibt Schild |
 | `pa_lichtwaechter` | Lichtwächter | skill | Schutz `pas_lichtwaechter` | 24 s | 35 | `pa_lichtwaechter` | verspottender Wächter mit Schildimpulsen |
 | `pa_goettlicher_schutz` | Göttlicher Schutz | ultimate | Schutz `pas_goettlicher_schutz` | Ult 100 | 0 | `pa_goettlicher_schutz` | Kuppel: Unverwundbarkeit, −60 % Schaden |
-| `pa_hammer_des_zorns` | Hammer des Zorns | skill | Vergeltung `pav_hammer_des_zorns` | 10 s | 25 | `leap_slam` | Sprung mit Einschlag, Betäubung im Zentrum |
+| `pa_hammer_des_zorns` | Hammer des Zorns | skill | Vergeltung `pav_hammer_des_zorns` | 10 s | 25 | `pa_hammer_des_zorns` | Sprung mit Einschlag, Betäubung im Zentrum |
 | `pa_aura_der_vergeltung` | Aura der Vergeltung | skill | Vergeltung `pav_aura_der_vergeltung` | 16 s | 30 | `pa_aura_der_vergeltung` | Gegenschläge bei jedem Treffer, Schlussentladung |
 | `pa_heiliger_sturm` | Heiliger Sturm | ultimate | Vergeltung `pav_heiliger_sturm` | Ult 100 | 0 | `pa_heiliger_sturm` | beweglicher Wirbel, Lichtblitz zum Abschluss |
 
@@ -74,8 +75,9 @@ Synergie-Tags: `holy_lance` nur auf `pa_lichtlanze` (und ihrem Projektil); `shie
 Schild, Heiliger Schild, Schildwurf, Lichtwächter, Göttlicher Schutz; `holy` auf allen Lichtfähigkeiten.
 Zonen-Tag `heal_circle` auf `pa_weihe_zone` und `pa_geweihter_boden`.
 
-Hilfsdefinitionen (`defs.ts`): Projektile `pa_lichtlanze_proj`, `pa_lichtlanze_splitter`, `pa_schildwurf_proj`,
-`pa_richthammer_proj`, `pa_lichtfunke`; Zonen `pa_weihe_zone`, `pa_geweihter_boden`, `pa_goettlicher_schutz_zone`;
+Hilfsdefinitionen (`defs.ts`): Projektile `pa_lichtlanze_proj`, `pa_lichtlanze_sonnenspeer`, `pa_lichtlanze_splitter`,
+`pa_schildwurf_proj`, `pa_schildwurf_richter`, `pa_richthammer_proj`, `pa_lichtfunke`; Zonen `pa_weihe_zone`,
+`pa_weihe_sonnenfeuer_zone`, `pa_weihe_zuflucht_zone`, `pa_geweihter_boden`, `pa_goettlicher_schutz_zone`;
 Beschwörung `summon_lichtwaechter`.
 
 ---
@@ -99,7 +101,7 @@ Aufbau:
 - **Klassenbaum** – drei Bahnen (links heiliger Angriff/Lichtlanze, Mitte Glaube/Richtspruch/Vergeltungsschlag, rechts
   Schilde/Zähigkeit). Zwei Entscheidungen: Form des Ausweichschritts (`pac_dash_rammbock` ⟷ `pac_dash_lichtschritt`)
   und der Eid (`pac_eid_des_richters` ⟷ `pac_eid_des_hueters`). Schlussstein `pac_gefaess_des_lichts`.
-- **Spezialisierungen** – je zwei Fähigkeitsknoten, ein Ultimate-Knoten, zwei Entscheidungen, drei Partner-Knoten
+- **Spezialisierungen** – je zwei Fähigkeitsknoten (Klassenstufe 4 und 8), ein Ultimate-Knoten (Stufe 12), zwei Entscheidungen, drei Partner-Knoten
   (synergy/coop), Schlussstein und fünfstufige Meisterschaft in der letzten Reihe.
 - **Modifikationen** – je Startfähigkeit ein Verstärkungsknoten (3 Ränge) und drei sich ausschließende Varianten.
 - **Passive** – drei Ketten zu je vier Knoten (Glaube, Körper, Waffen); in jeder Kette eine echte Mechanik
@@ -176,9 +178,12 @@ verschiedenen Varianten (Strahl/Ägis – Ägis/Standard – Parade/Schadensbuff
 
 ## 5. Engine-Anforderungen
 
-Zähler: **G** 22 allgemeine Annahmen · **(a)** 17 Fähigkeitsskripte (14 eigene + 3 aus der Palette) ·
+Zähler: **G** 22 allgemeine Annahmen · **(a)** 17 Fähigkeitsskripte (ursprünglich 14 eigene + 3 aus der Palette, jetzt alle eigen) ·
 **(b)** 21 AbilityMod-Flags · **(c)** 9 ModBundle-Flags, 0 EffectOp-Skripte · **(d)** 1 Beschwörung mit 3
 Verhaltensformen · **(e)** 12 offene Balance-Fragen.
+
+Die Abschnitte 5.0–5.5 sind die ursprüngliche Spezifikation. Wo Zahlen oder Regeln inzwischen anders sind, gelten die
+Daten und **Abschnitt 5.6**.
 
 ### 5.0 Allgemeine Annahmen (G)
 
@@ -549,6 +554,60 @@ Werte aus der `SummonDef`: LP = 70 % der max. LP des Paladins (× `minionHp`), S
 
 ---
 
+### 5.6 Umsetzungsstand
+
+Alle Punkte aus 5.1–5.4 sind umgesetzt: **17/17** Fähigkeitsskripte, **21/21** AbilityMod-Flags, **9/9** Bundle-Flags,
+**1/1** Beschwörung mit drei Formen, 0 EffectOp-Skripte. Alle 112 Talentknoten bestehen
+`tests/unit/sim/talent-effects.test.ts`. Dateien relativ zu `src/sim/scripts/paladin/`.
+
+| Anforderung | Datei | Anmerkung |
+|---|---|---|
+| `pa_basic_hammer`, `pa_basic_schwert_schild`, `pa_basic_morgenstern` | `basics.ts` | Kombofenster = Engine-Param `comboWindow` (statt `comboReset`); Schwung = Buff `pa_schwung` |
+| `pa_dash` · `rammbock` / `lichtschritt` | `basics.ts` | eigenes Skript `pa_dash` statt Palette `dash` |
+| `pa_heiliger_schild` · `spiegel` / `aegis` / `zornesschild` | `shield.ts` | „Sprengen" über `AbilityScript.recast` |
+| `pa_lichtlanze` · `segnend` / `sonnenspeer` / `prisma` / `strahl` | `lance.ts` | Strahl: Param `channel` statt `beamDuration` |
+| `pa_vergeltungsschlag` · `parade` / `richthammer` / `erschuetterung` | `retribution.ts` | Schadensprotokoll in `state.ts` |
+| `pa_richtspruch` · `kettenurteil` | `retribution.ts` | Spott über `tauntEnemy` (Bosse und Siegelwächter immun) |
+| `pa_weihe` · `sonnenfeuer` / `zuflucht` | `light.ts` | eigenes Skript `pa_weihe` statt Palette `zone` |
+| `pa_lichtsegen`, `pa_erloesung` | `light.ts` | Wiederbelebung über `reviveBy` (kein Funke, `onRevive` für beide) |
+| `pa_schildwurf` · `richter` / `hueter` | `protection.ts` | |
+| `pa_goettlicher_schutz` | `protection.ts` | Geschosse werden jeden Tick geprüft (`domeStep`) |
+| `pa_lichtwaechter` · `banner` / `racheengel`, `summon_lichtwaechter` | `guardian.ts` | eigenes Verhalten über `registerSummonBrain` |
+| `pa_hammer_des_zorns` · `himmelssturz` / `zwilling` | `wrath.ts` | eigenes Skript statt Palette `leap_slam` |
+| `pa_aura_der_vergeltung`, `pa_heiliger_sturm` | `wrath.ts` | laufen neben der Cast-FSM im Klassen-Schritt |
+| `pa_fervor_always`, `pa_threat_up` | `guard.ts` (`applied`) | `PlayerState.resourceAlways`, `Actor.taunt` |
+| `pa_overdraw`, `pa_sonnenkern`, Gratis-Sprung | `guard.ts` | `registerCastTermsHook` |
+| `pa_cheat_death`, `pa_guard_link`, `pa_shields_persist`, `pa_shield_to_wrath` | `guard.ts` | Klassen-Guard (`src/sim/combat/guards.ts`) |
+| `pa_overheal_shield` | `guard.ts` | `registerHealHook` |
+
+**Abweichungen von der Spezifikation** (Engine-Regeln aus `docs/SIM_GUIDE.md` §14 gehen vor; Daten und Texte sind angepasst):
+
+1. **Heilungen aus Triggern lösen kein `onHeal` aus** (T7). Pfad des Lichtzorns, Nachglühen und Überheilung (Pfad der
+   Gnade) wirken deshalb nur bei Heilungen durch Fähigkeiten (Lanze, Weihe, Lichtsegen, Erlösung, Banner, Boden der
+   Erschütterung) – so steht es jetzt auch in den Texten. Inbrunst- und Schlagheilungen zählen nicht.
+2. **`onCast` feuert im Effektmoment** (T4); die Glaubensschwelle zählt vor dem Bezahlen (T3), also wie gewünscht.
+3. **Erleuchtung** kürzt Abklingzeiten beim Einsatz (`cdr`), sie beschleunigt keine laufenden – Text angepasst.
+4. **Lichtwächter:** `onDeath` (Nova + Schild) läuft auch beim Ablauf (T12), nur nicht beim Ersetzen und nicht beim
+   Banner. Der Schildimpuls belegt eine eigene Schildquelle (höchstens zwei Impulse gleichzeitig).
+5. **Schild des Hüters:** Der Schild springt für Verbündete nicht sichtbar um, sie erhalten ihren Schild sofort beim
+   ersten bzw. letzten Gegnertreffer (Lichtkette vom Geschoss zum Verbündeten).
+6. **Läuternder Strahl / Parade:** Der Bewegungsfaktor ist der der Fähigkeit (0,6 bzw. 0,5) statt 0,3 bzw. verwurzelt –
+   Vorgabe „flüssige Steuerung" aus `docs/GAME_FEEL.md`. Bodenfelder lassen sich nicht parieren.
+7. **Heiliger Sturm:** Der Dash beendet den Sturm nicht (bewusste Ausnahme von „Dash bricht jede eigene Aktion ab": der
+   Sturm ist ein Zustand, keine gesperrte Aktion). Ein Dash **bricht** dagegen den Sprung von Hammer des Zorns ab.
+8. **Göttliche Nova** verlangt zwei Spieler (`SynergyDef`): Eigene Lanze + eigene Weihe zünden nicht. Texte angepasst.
+9. **Bedrohung ×2** gilt für Bibliotheks-Gegner (`threatPick`); die einfache Zielwahl des Kerns (`chaser`, `kiter`)
+   rechnet mit ×1,5.
+10. **Rückstöße** in Metern heißen `bashKnockback` / `pushDist`; `knockback` ist engineweit eine Geschwindigkeit.
+11. **Darstellungsvarianten** (Sonnenspeer, Schild des Richters, Sonnenfeuer, Zuflucht) sind eigene Projektil-/Zonen-Defs,
+    weil Snapshots nur den Def-Index übertragen.
+12. **Grundwerte** an `docs/BALANCE.md` §3.1 angeglichen (240 LP +24, 34 Rüstung +2,6, 12 Angriffskraft +1,2). Die
+    Annahmen aus 5.5 Punkt 12 (680 LP, keine eigene Angriffskraft) passten nicht zur Gegnerkurve.
+13. **Reaktionszeiten** nach `docs/GAME_FEEL.md` §1: Vorlauf Schwert 0,14 s, Morgenstern 0,18 s, Hammer 0,26 s (Erdstoß
+    0,30 s), Fähigkeiten höchstens 0,25 s; Dash 0,25 s unverwundbar, 4,5 s Abklingzeit.
+14. **Freischaltstufen** 4 / 8 / 12; die Punkteschwellen der Spezialisierungsbäume sind auf 0/2/4/6/8/10/14/18 gesenkt,
+    damit die ultimative Fähigkeit auf Stufe 12 tatsächlich erreichbar ist.
+
 ## 6. Zusätzliche VFX- und Audio-ids der Varianten
 
 Diese ids stehen nicht in `AbilityDef.vfx`/`audio`, werden aber von Flags und Skripten verlangt (Grammatik aus
@@ -565,7 +624,63 @@ Diese ids stehen nicht in `AbilityDef.vfx`/`audio`, werden aber von Flags und Sk
 
 ## 7. Bekannte Lücken
 
-- Die Synergie „Göttliche Nova" (`SynergyDef`) und die `StatusDef`s liegen in anderen Inhaltsbereichen; hier werden
-  nur die Tags bzw. Status-ids verwendet.
-- Das Modul ist noch nicht in `src/data/content/classes/index.ts` eingetragen (macht der Lead).
-- Kein Verhalten ist in der Simulation getestet – der Selbsttest prüft ausschließlich die Datenkonsistenz.
+- Die Zusatz-VFX- und Audio-ids aus Abschnitt 6 werden von der Simulation gesendet; ihre Darstellung ist Sache des
+  Renderers bzw. der Audio-Phase (unbekannte ids fallen auf den Archetyp zurück).
+- Das Spielgefühl ist nur per Skript und Bot geprüft, nicht im Browser oder auf dem Gerät (`docs/GAME_FEEL.md` §6).
+- Ein kampfunfähiger Paladin verliert Aura und Sturm ohne Schlussschlag; seine Weihe und Kuppel laufen weiter.
+
+## 8. Messwerte
+
+Gemessen am 21.12.2026 mit
+`PA_MEASURE=<datei> npx vitest run tests/unit/sim/classes/paladin/balance.test.ts` (Bot und Annahmen: `kit.ts`). Die
+gemeinsame Trefferwirkung im Sim-Kern (Zielmagnet, Taumeln) wurde gleichzeitig überarbeitet: Zwischen zwei Messungen am
+selben Abend sanken die Boss-Zeiten dadurch um 10–15 %. Nach Abschluss dieser Arbeiten neu messen.
+
+**Aufbau.** Waffe nach `docs/BALANCE.md` §3.2; Ausrüstung wie bei der Arkanistin angenommen (linear bis Stufe 60: +30 %
+Schaden, +8 % Krit-Chance, +30 % Krit-Schaden, +60 % LP, +120 Rüstung, +20 % Resistenzen). Stufe 20 = die ersten 20
+Punkte des Builds, Spezialisierung zuerst. Der Bot läuft auf den nächsten Gegner zu, hält Angriff und **weicht nie aus**.
+
+**Grundschaden ohne Talente und Ausrüstung** (Puppe, 40 s, Startfähigkeiten), SPS. Mit demselben Bot gemessen:
+Vernichter 51 / 243 / 646 (Großschwert), Arkanistin 58 / 275 / 733 (Zauberstab) auf Stufe 1 / 20 / 60.
+
+| Stufe | Hammer | Schwert und Schild | Morgenstern | Vorgabe Vernichter / Arkanistin |
+|---|---|---|---|---|
+| 1 | 55 | 55 | 47 | 45 / 54 |
+| 10 | 152 | 153 | 131 | 124 / 151 |
+| 20 | 259 | 261 | 225 | 212 / 258 |
+| 60 | 690 | 695 | 598 | 564 / 687 |
+
+Der Morgenstern liegt am Einzelziel bewusst niedriger: Er trifft in einem 200°-Bogen.
+
+**Beispiel-Builds** (Zeit / niedrigster LP-Stand). Ziele: Elite 12–20 s, Hauptboss 2,5–4 min. Gruppe = 4 Nahkämpfer + 2
+Fernkämpfer; Boss = Stellvertreter mit 8000 LP auf Stufe 1, 2,4-fachem Schaden und ohne Heiligschwäche (ein
+langsames Angriffsmuster, kein echter Boss); Schwarm = 8 Nahkämpfer mit 5-fachen LP. Kampfunfähig war der Bot nie.
+
+| Build | Stufe | LP | SPS Puppe | Gruppe | Elite | Boss | Schwarm |
+|---|---|---|---|---|---|---|---|
+| Sonnenpriester | 20 | 830 | 291 | 5,3 s / 100 % | 12,3 s / 100 % | 2,2 min / 100 % | 13,2 s / 100 % |
+| Sonnenpriester | 60 | 2915 | 1320 | 7,4 s / 95 % | 18,2 s / 98 % | 3,5 min / 96 % | 12,0 s / 98 % |
+| Bollwerk des Morgens | 20 | 830 | 323 | 3,6 s / 100 % | 10,7 s / 100 % | 2,1 min / 100 % | 17,0 s / 100 % |
+| Bollwerk des Morgens | 60 | 3130 | 1018 | 9,1 s / 100 % | 19,3 s / 100 % | 4,2 min / 100 % | 21,1 s / 100 % |
+| Hammer der Vergeltung | 20 | 830 | 352 | 0,6 s / 100 % | 7,7 s / 95 % | 1,4 min / 35 %, 1 Trank | 7,2 s / 95 % |
+| Hammer der Vergeltung | 60 | 2881 | 1842 | 2,1 s / 96 % | 8,9 s / 97 % | 1,8 min / 76 % | 7,5 s / 97 % |
+
+Glaube im Bosskampf: 0–3 % der Zeit war eine bereite Fähigkeit zu teuer.
+
+**Vorgenommene Anpassungen:** Grundangriffe um rund ein Viertel gesenkt und beschleunigt, Inbrunst-Zusatzschaden 25 → 15 %
+(Eid des Richters ebenso), Glaube je Schwung 6 → 3, Glaubenskraft 1 → 0,5 je Rang, Schildstoß 2 → 1 % LP (Obergrenze
+10 → 5 %), Waffenmeister entsprechend. Vorher lag der Grundschaden rund 30 % über den anderen Klassen, und der
+Schildstoß allein hob den Schaden eines einzelnen Angreifers dauerhaft auf.
+
+**Offene Punkte**
+
+1. **Hammer der Vergeltung ist zu schnell** gegen Elite und Boss (bis Faktor 1,8 unter der Untergrenze des Ziels), weil
+   der Bot jeden Treffer nimmt und damit Auge um Auge, Aura und Schadensspeicher voll nutzt. Innerhalb der Toleranz (2×),
+   aber mit echten Bossen nachprüfen.
+2. **Inbrunst ist in langen Kämpfen fast immer aktiv** (86–98 % der Zeit). Die Entscheidung „ausgeben oder halten" zählt
+   vor allem am Kampfbeginn. Mit 2 statt 3 Glaube je Schwung kippt es ins Gegenteil (0 % Inbrunst ohne Talente).
+3. **Überleben ist kaum gefordert:** Die Kerngegner werden durch das Zurückzucken oft unterbrochen. Erst echte Regionen
+   und Bosse zeigen, ob die Schildmenge des Bollwerks passt.
+4. **Ultimate-Takt** 28–42 s im Bosskampf (Ziel 45–60 s). Ursache ist die gemeinsame Ladeformel, die mit dem Schaden
+   wächst – nicht klassenspezifisch.
+

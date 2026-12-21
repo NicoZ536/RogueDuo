@@ -492,6 +492,12 @@ export interface BossBar {
   /** 0..1 fill of the boss's shield / stagger mechanic, -1 if none. */
   special: number;
   specialLabel?: string;
+  /**
+   * Optional, additive: stagger bar ("Taumel") 0..1 in steps of 0.05, separate from `special`. Undefined until the boss
+   * was hit once. `open` = the bar is broken and the boss is defenceless right now (1.5 s).
+   */
+  stagger?: number;
+  open?: boolean;
 }
 
 export interface RunSummary {

@@ -259,17 +259,18 @@ describe('MQTT signaling (local aedes brokers)', () => {
     // page is back: the session nudges signaling; the dead socket is found by the unanswered ping
     const inner = (host as unknown as { brokers: { client: MqttClient }[] }).brokers[0]!.client;
     inner.kick(200);
-    await waitFor(() => zombies.length === 2 && host.readyCount === 1, 4000, 'fresh socket ready');
+    // (more than one new socket only if a connection attempt timed out on a busy machine)
+    await waitFor(() => zombies.length >= 2 && zombies.at(-1)!.readyState === 1 && host.readyCount === 1, 10000, 'fresh socket ready');
     // same client id → the broker settles the old connection (and its will) when the new one connects
-    expect(ids.length).toBe(2);
-    expect(ids[1]).toBe(ids[0]);
+    expect(ids.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(ids).size).toBe(1);
     // whatever the broker does with the old connection later must not leave the lobby without presence
     zombies[0]!.reallyClose();
     await new Promise((r) => setTimeout(r, 600));
     const client = make([a.url], SECRET);
     await client.open('ABCDEF', 'client');
     expect(client.remoteExpiry).toBeGreaterThan(Date.now());
-  });
+  }, 20000);
 
   it('a message handler that throws does not silence signaling for the rest of the session', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);

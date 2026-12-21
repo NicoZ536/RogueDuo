@@ -10,7 +10,7 @@ import { aiApproach, aiTryAttack, registerAiArchetype, registerAttackPattern } f
 import { registerBossMechanic } from '../../../src/sim/enemies/boss';
 import { registerEliteAffixScript } from '../../../src/sim/enemies/elite';
 import { enemyHitCircle, enemyTelegraph } from '../../../src/sim/enemies/patterns';
-import { ELITE_DMG_MUL, ELITE_HP_MUL, TWO_PLAYER_HP_MUL, enemyDmgLevelMul, enemyHpLevelMul, scaledEnemyHp } from '../../../src/sim/enemies/scaling';
+import { ELITE_DMG_MUL, ELITE_HP_MUL, NORMAL_HP_MUL, TWO_PLAYER_HP_MUL, enemyDmgLevelMul, enemyHpLevelMul, scaledEnemyHp } from '../../../src/sim/enemies/scaling';
 import { spawnEnemy } from '../../../src/sim/enemies/spawn';
 
 describe('scaling', () => {
@@ -23,8 +23,8 @@ describe('scaling', () => {
     expect(enemyHpLevelMul(60)).toBeLessThan(42);
     expect(enemyDmgLevelMul(60)).toBeGreaterThan(20);
     expect(enemyDmgLevelMul(60)).toBeLessThan(25);
-    expect(scaledEnemyHp(def, 1, null, 1, false)).toBe(def.hp);
-    expect(scaledEnemyHp(def, 1, null, 2, false)).toBe(Math.round(def.hp * TWO_PLAYER_HP_MUL));
+    expect(scaledEnemyHp(def, 1, null, 1, false)).toBe(Math.round(def.hp * NORMAL_HP_MUL));
+    expect(scaledEnemyHp(def, 1, null, 2, false)).toBe(Math.round(def.hp * NORMAL_HP_MUL * TWO_PLAYER_HP_MUL));
     expect(scaledEnemyHp(def, 1, { enemyHp: 1.5 } as never, 1, true)).toBe(Math.round(def.hp * 1.5 * ELITE_HP_MUL));
   });
 
@@ -35,8 +35,8 @@ describe('scaling', () => {
     const a = spawnEnemy(solo.world, 'core_husk', 10, 5, { level: 10 })!;
     const b = spawnEnemy(duo.world, 'core_husk', 10, 5, { level: 10 })!;
     const elite = spawnEnemy(solo.world, 'core_husk', 12, 5, { level: 10, elite: true })!;
-    expect(a.maxHp).toBe(Math.round(def.hp * enemyHpLevelMul(10)));
-    expect(b.maxHp).toBe(Math.round(def.hp * enemyHpLevelMul(10) * 1.6));
+    expect(a.maxHp).toBe(Math.round(def.hp * NORMAL_HP_MUL * enemyHpLevelMul(10)));
+    expect(b.maxHp).toBe(Math.round(def.hp * NORMAL_HP_MUL * enemyHpLevelMul(10) * 1.6));
     expect(a.stats[S.weaponDamage]).toBeCloseTo(def.damage * enemyDmgLevelMul(10));
     expect(elite.maxHp).toBe(Math.round(def.hp * enemyHpLevelMul(10) * ELITE_HP_MUL));
     expect(elite.stats[S.weaponDamage]).toBeCloseTo(def.damage * enemyDmgLevelMul(10) * ELITE_DMG_MUL);

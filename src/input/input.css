@@ -443,7 +443,7 @@
 }
 .rdi-edit__ctl[data-control='attack'] .rdi-edit__cap {
   font-family: var(--rd-font-display, serif);
-  font-size: 13px;
+  font-size: 12px;
   color: var(--rdi-gold);
 }
 /* small phones: the toolbar wraps its secondary reset into icons-less compact buttons */

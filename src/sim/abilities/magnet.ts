@@ -48,7 +48,7 @@ function gapTo(a: Actor, t: Actor): number {
 
 /** Plan the glide of a cast that just started its windup. */
 export function startGlide(p: PlayerState, cs: CastState, ab: ResolvedAbility, windup: number): void {
-  cs.glideT = cs.glideDur = cs.glideDist = 0;
+  cs.glideT = cs.glideDur = cs.glideDist = cs.glideRest = 0;
   cs.glided = false;
   const reach = magnetReach(ab);
   if (reach <= 0 || windup < GLIDE_MIN_TIME) return;
@@ -66,6 +66,7 @@ export function startGlide(p: PlayerState, cs: CastState, ab: ResolvedAbility, w
       if (Math.abs(angleDiff(c.dir, stick)) > AWAY_ANGLE) return;
     }
     d = gapTo(a, t) - standGap(ab);
+    cs.glideRest = Math.max(0, reach - Math.max(0, d));
   } else d = ab.params.lunge ?? 0;
   if (d > reach) d = reach;
   if (d <= 0.02) return;

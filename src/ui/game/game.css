@@ -89,8 +89,17 @@
 .rdg-pause {
   display: grid;
   grid-template-columns: minmax(200px, 1fr) minmax(200px, 1fr);
-  gap: var(--rd-s3) var(--rd-s4);
-  width: min(90vw, 660px);
+  gap: var(--rd-s2) var(--rd-s4);
+  width: min(86vw, 620px);
+  min-height: 0;
+}
+.rdg-pause__quick {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--rd-s2);
+}
+.rdg-pause__quick > * {
+  flex: 1 1 0;
 }
 .rdg-pause__col {
   display: flex;
@@ -102,8 +111,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--rd-s2) var(--rd-s3);
+  padding: 2px var(--rd-s3);
   margin-bottom: auto;
+  line-height: 1.25;
   background: rgba(11, 10, 16, 0.45);
   border-left: 2px solid var(--rd-bronze);
 }

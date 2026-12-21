@@ -38,10 +38,11 @@ describe('NetSession recovery', () => {
   });
 
   it('host: an offer that hangs on a live connection still runs into the timeout and reopens the lobby', async () => {
-    const w = world({ wrapHostLink: onLink(1, (l) => (l.createOffer = () => never())) });
+    // the guest is more patient than the host, so it is the host's own timeout that ends the attempt
+    const w = world({ wrapHostLink: onLink(1, (l) => (l.createOffer = () => never())), tuning: { offerTimeoutMs: 8000 } });
     const c = w.join();
     await waitFor(() => w.host.session.state.link === 'connecting', 1000);
-    await waitFor(() => w.host.session.state.link === 'signaling' && w.host.session.state.error === 'timeout', 1500, 'host gives up');
+    await waitFor(() => w.host.session.state.link === 'signaling' && w.host.session.state.error === 'timeout', 4000, 'host gives up');
     await waitFor(() => c.session.state.link === 'failed', 1500, 'client is told');
     const again = w.join('Mira');
     await waitFor(() => again.session.state.link === 'connected', 2000, 'next join works');

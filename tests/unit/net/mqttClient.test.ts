@@ -182,4 +182,30 @@ describe('MqttClient against an in-process aedes broker (ws)', () => {
     expect(downs).toEqual(['no subscription']);
     await waitFor(() => c.state === 'up' && c.connects === 2, 4000, 'reconnected');
   });
+
+  it('kick(): messages still buffered from before the freeze do not count as a sign of life', async () => {
+    const sockets: LeftoverSocket[] = [];
+    class LeftoverSocket extends WebSocket {
+      dead = false;
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols);
+        sockets.push(this);
+      }
+      override send(data: Parameters<WebSocket['send']>[0]): void {
+        if (!this.dead) super.send(data);
+      }
+    }
+    const c = make({ WebSocketCtor: LeftoverSocket as unknown as typeof WebSocket });
+    const got: string[] = [];
+    c.onMessage = (_t, p) => got.push(new TextDecoder().decode(p));
+    await up(c);
+    await c.subscribe(['t/x']);
+    sockets[0]!.dead = true;
+    c.kick(300);
+    const other = make();
+    await up(other);
+    other.publish('t/x', utf8('alt')); // arrives after the probe was sent
+    await waitFor(() => got.length === 1);
+    await waitFor(() => sockets.length >= 2 && c.state === 'up', 6000, 'dead socket replaced all the same');
+  });
 });

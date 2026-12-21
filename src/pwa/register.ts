@@ -88,8 +88,38 @@ export function initPwa(ui: PwaUi, options: PwaOptions = {}): PwaHandle {
     }, NOTICE_MS);
   };
   const onNeedRefresh = (): void => {
+    if (updateAvailable) return; // the library and our own watch may both report it
     updateAvailable = true;
     tryUpdate();
+  };
+
+  /**
+   * Watch the registration ourselves: the library only reports updates it considers its own (not those found
+   * long after the start or on a page that was not yet controlled on its first visit).
+   */
+  const watch = (reg: ServiceWorkerRegistration): void => {
+    registration = reg;
+    const follow = (worker: ServiceWorker | null): void => {
+      // without an active worker this is the first installation, not an update
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && reg.active) onNeedRefresh();
+      });
+    };
+    if (reg.waiting && reg.active) onNeedRefresh();
+    follow(reg.installing);
+    reg.addEventListener('updatefound', () => follow(reg.installing));
+  };
+
+  /** Activate the waiting worker and reload once it is in charge. */
+  const activate = async (worker: ServiceWorker): Promise<void> => {
+    await new Promise<void>((resolve) => {
+      worker.addEventListener('statechange', () => {
+        if (worker.state === 'activated') resolve();
+      });
+      setTimeout(resolve, 4000);
+      worker.postMessage({ type: 'SKIP_WAITING' });
+    });
+    location.reload();
   };
 
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
@@ -102,7 +132,7 @@ export function initPwa(ui: PwaUi, options: PwaOptions = {}): PwaHandle {
             if (!disposed) ui.toast('Bereit für den Offline-Betrieb – das Spiel startet jetzt auch ohne Internet.', 'info', { key: 'pwa-offline' });
           },
           onRegisteredSW: (_url: string, reg: ServiceWorkerRegistration | undefined) => {
-            registration = reg;
+            if (reg) watch(reg);
             void handle.checkForUpdate();
           },
           onRegisterError: (err: unknown) => console.warn('[pwa] service worker registration failed', err),
@@ -142,7 +172,11 @@ export function initPwa(ui: PwaUi, options: PwaOptions = {}): PwaHandle {
         ui.toast('Der Spielstand konnte nicht gesichert werden. Das Update wartet.', 'bad');
         return;
       }
-      if (updateSW) await updateSW(true);
+      const waiting = registration?.waiting;
+      if (waiting) await activate(waiting);
+      // nothing is waiting any more: the new worker is already in charge (page not controlled on its first visit)
+      else if (registration) location.reload();
+      else if (updateSW) await updateSW(true);
       else location.reload();
     },
     async checkForUpdate() {
@@ -151,6 +185,7 @@ export function initPwa(ui: PwaUi, options: PwaOptions = {}): PwaHandle {
       } catch {
         // offline
       }
+      if (registration?.waiting && registration.active) onNeedRefresh();
     },
     dispose() {
       disposed = true;

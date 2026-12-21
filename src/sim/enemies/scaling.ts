@@ -6,6 +6,11 @@ import type { DifficultyDef, EnemyDef } from '../../data/types';
 
 export const TWO_PLAYER_HP_MUL = 1.6;
 export const ELITE_HP_MUL = 9;
+/**
+ * Ordinary enemies (not elite, warden or boss) fall in a few blows — swarm 1–2, standard 3–4 with a medium or heavy
+ * weapon (docs/GAME_FEEL.md §3) — and come in larger groups instead.
+ */
+export const NORMAL_HP_MUL = 0.86;
 export const ELITE_DMG_MUL = 1.25;
 export const ELITE_XP_MUL = 4;
 
@@ -25,7 +30,8 @@ export function enemyArmorLevelMul(level: number): number {
 }
 
 export function scaledEnemyHp(def: EnemyDef, level: number, difficulty: DifficultyDef | null | undefined, players: number, elite: boolean): number {
-  return Math.round(def.hp * enemyHpLevelMul(level) * (difficulty ? difficulty.enemyHp : 1) * (players >= 2 ? TWO_PLAYER_HP_MUL : 1) * (elite ? ELITE_HP_MUL : 1));
+  const rank = elite ? ELITE_HP_MUL : def.category === 'boss' || def.category === 'miniboss' ? 1 : NORMAL_HP_MUL;
+  return Math.round(def.hp * enemyHpLevelMul(level) * (difficulty ? difficulty.enemyHp : 1) * (players >= 2 ? TWO_PLAYER_HP_MUL : 1) * rank);
 }
 export function scaledEnemyDamage(def: EnemyDef, level: number, difficulty: DifficultyDef | null | undefined, elite: boolean): number {
   return def.damage * enemyDmgLevelMul(level) * (difficulty ? difficulty.enemyDmg : 1) * (elite ? ELITE_DMG_MUL : 1);

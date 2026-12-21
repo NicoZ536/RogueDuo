@@ -299,7 +299,7 @@ function crumble(b: RoomBuilder, chance: number): void {
   }
   if (cells.length === 0) return;
   for (const c of cells) l.tiles[c] = Tile.Pit;
-  const open = reach(l, walkMask(l, undefined, true), l.spawns[0]);
+  const open = reach(l, walkMask(l), l.spawns[0]);
   let ok = true;
   for (const p of keyPoints(l, meta)) if (p.early && !p.name.startsWith('enemy') && !open[cellOf(l, p)]) ok = false;
   for (const c of cells) l.tiles[c] = ok ? Tile.Cracked : Tile.Floor;

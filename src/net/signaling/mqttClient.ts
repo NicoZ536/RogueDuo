@@ -77,6 +77,7 @@ export class MqttClient {
   private kickTimer: ReturnType<typeof setTimeout> | null = null;
   private attempts = 0;
   private lastRx = 0;
+  private lastPong = 0;
   /**
    * One client id for the whole life of this object, also across reconnects. A broker that still believes the
    * previous socket is alive (it died silently: frozen page, network change) then takes the session over at
@@ -162,8 +163,11 @@ export class MqttClient {
               }
               break;
             }
+            case 'pingresp':
+              this.lastPong = Date.now();
+              break;
             default:
-              break; // pingresp etc. only refresh lastRx
+              break; // everything else only refreshes lastRx
           }
         }
       } catch (err) {
@@ -225,7 +229,8 @@ export class MqttClient {
    * Check the connection right now. A WebSocket can be dead without any event (the page was frozen in the
    * background, the phone changed networks): `send` still "works" and the keep-alive would need more than a
    * minute to notice. A PINGREQ must be answered within `timeoutMs`, otherwise the socket is dropped and
-   * re-opened. While waiting for a retry the back-off is skipped.
+   * re-opened. Only the PINGRESP counts: messages that were received before the page froze may still be waiting
+   * in the socket's buffer and are handed over now, although the connection is long gone. While waiting for a retry the back-off is skipped.
    */
   kick(timeoutMs = 2500): void {
     if (this._state === 'down') {
@@ -245,7 +250,7 @@ export class MqttClient {
     }
     this.kickTimer = setTimeout(() => {
       this.kickTimer = null;
-      if (this.ws === ws && this._state === 'up' && this.lastRx < sentAt) this.drop(ws, 'no answer to ping');
+      if (this.ws === ws && this._state === 'up' && this.lastPong < sentAt) this.drop(ws, 'no answer to ping');
     }, timeoutMs);
   }
 

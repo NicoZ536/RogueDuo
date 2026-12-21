@@ -262,7 +262,7 @@
   min-height: 0;
   padding: 0 0 calc(2 * var(--u));
   background: none;
-  cursor: default;
+  pointer-events: none;
 }
 .rdg-dialog.is-choice .rdg-dialog__box::before {
   display: none;

@@ -28,7 +28,7 @@ import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
 import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
-import { STAGGER_DAMAGE_MUL, deathThrow, hitInfo, noteKill, onDirectHit } from './impact';
+import { STAGGER_DAMAGE_MUL, deathThrow, guardUp, hitInfo, noteKill, onDirectHit } from './impact';
 import { hitHooksAfter, hitHooksBefore, hitMods, notifyDamageWatchers } from './hitHooks';
 import { effectOrigin, runEffects } from './effects';
 import { hitNegated, redirected, reportBrokenShields, type ShieldRequest } from './guards';
@@ -269,7 +269,7 @@ export function dealDamage(
   if (tgt.staggerT > 0 && direct) amount *= STAGGER_DAMAGE_MUL; // broken open
   // frontal guard of enemies (AiState.guardHalf / guardMul): direct hits from the front are reduced
   const guard = tgt.ai;
-  if (guard !== null && guard.guardHalf > 0 && tgt.staggerT <= 0 && src !== null && direct && (hf & HF.True) === 0) {
+  if (guard !== null && guard.guardHalf > 0 && guardUp(tgt) && src !== null && direct && (hf & HF.True) === 0) {
     let ga = Math.atan2(src.y - tgt.y, src.x - tgt.x) - tgt.facing;
     ga = Math.abs(ga) % (Math.PI * 2);
     if (ga > Math.PI) ga = Math.PI * 2 - ga;

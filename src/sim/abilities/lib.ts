@@ -38,7 +38,7 @@ import { registerAbilityScript } from './registry';
 import { standGap } from './magnet';
 import { notifySummoned, spawnSummon } from './summons';
 import { pickEnemy } from './targeting';
-import type { AbilityScript, CastCtx } from './types';
+import type { AbilityScript, CastCtx, CastState } from './types';
 import { aimLobbed } from './projectiles';
 
 export interface PrimOpts {
@@ -107,7 +107,12 @@ export function lunge(c: CastCtx): void {
   const t = c.target;
   // the target magnet already brought the player into position during the windup (abilities/magnet)
   const glided = c.cast !== null && c.cast.glided;
-  if (glided && !t) return;
+  if (glided) {
+    if (!t) return;
+    const rest = (c.cast as CastState).glideRest;
+    if (d > rest) d = rest;
+    if (d <= 0) return;
+  }
   if (t && t.alive) {
     const gap = Math.sqrt((t.x - a.x) * (t.x - a.x) + (t.y - a.y) * (t.y - a.y)) - a.radius - t.radius - (glided ? standGap(c.ab) : 0);
     if (gap < d) d = gap > 0 ? gap : 0;

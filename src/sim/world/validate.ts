@@ -8,7 +8,7 @@
  *
  * Reachability uses a conservative mask: a cell is free when its tile is walkable and no blocking prop lies
  * within (prop radius + 0.45 + 0.25) of the cell centre. Moving between the centres of two adjacent free cells
- * is then guaranteed to be collision free for a 0.45 m circle.
+ * is then guaranteed to be collision free for a 0.45 m circle. Lava counts as blocked: no way may lead through it.
  */
 import { DB } from '../../data/registry';
 import { Tile, type RoomLayout } from '../api';
@@ -39,6 +39,11 @@ export function propRadius(def: string): number {
   return r;
 }
 
+/** Ground nobody has to suffer on: walkable and not lava. */
+export function safeGround(tile: number): boolean {
+  return tile !== Tile.Lava && !tileBlocksMove(tile, false);
+}
+
 /**
  * Conservative walk mask for a 0.45 m circle (1 = the circle may stand on the cell centre).
  * `open` lists cells treated as floor (gates / secret walls considered open); `smash` ignores destructible props.
@@ -46,7 +51,7 @@ export function propRadius(def: string): number {
 export function walkMask(l: RoomLayout, open?: readonly number[], smash = false): Uint8Array {
   const n = l.w * l.h;
   const mask = new Uint8Array(n);
-  for (let i = 0; i < n; i++) mask[i] = tileBlocksMove(l.tiles[i], false) ? 0 : 1;
+  for (let i = 0; i < n; i++) mask[i] = safeGround(l.tiles[i]) ? 1 : 0;
   if (open) for (const c of open) mask[c] = 1;
   for (let k = 0; k < l.props.length; k++) {
     const p = l.props[k];

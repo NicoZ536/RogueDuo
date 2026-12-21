@@ -6,12 +6,13 @@
 import { DB } from '../data/registry';
 import type { ItemInstance } from '../data/types';
 import { RARITIES } from '../shared/ids';
-import { EntKind, PickupKind } from './api';
+import { EntKind, PickupKind, Tile } from './api';
 import { healActor } from './combat/damage';
 import { TE, fireTriggers } from './combat/triggers';
 import type { Interactable, InteractFn, Pickup } from './core/entities';
 import { S } from './core/stats';
 import type { World } from './core/world';
+import { tileBlocksMove } from './movement';
 import type { PlayerState } from './players/player';
 
 export const PICKUP_RADIUS = 1.6;
@@ -125,7 +126,21 @@ export function stepInteract(w: World, p: PlayerState, dt: number, pressed: bool
   }
 }
 
-/** Drop a pickup with a small deterministic scatter. */
+/** Can loot lie here: solid, safe ground that is not covered by a prop? */
+function canLie(w: World, x: number, y: number): boolean {
+  const t = w.tile(x, y);
+  if (t === Tile.Lava || tileBlocksMove(t, false)) return false;
+  const props = w.layout.props;
+  for (let i = 0; i < props.length; i++) {
+    const p = props[i];
+    const r = w.propRadius(p.def) * p.scale;
+    if (r <= 0.4 || (p.ent !== 0 && w.deadProps.has(p.ent))) continue;
+    if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < r * r) return false;
+  }
+  return true;
+}
+
+/** Drop a pickup with a small deterministic scatter; it never lands in a hole, in lava or inside a prop. */
 export function dropPickup(w: World, kind: number, amount: number, x: number, y: number, ownerPlayer = -1, item: ItemInstance | null = null, ref = ''): Pickup {
   const p = w.spawnPickup();
   const ang = w.rng.loot.range(0, Math.PI * 2);
@@ -134,6 +149,20 @@ export function dropPickup(w: World, kind: number, amount: number, x: number, y:
   p.amount = amount;
   p.x = Math.min(w.layout.w - 1.2, Math.max(1.2, x + Math.cos(ang) * d));
   p.y = Math.min(w.layout.h - 1.2, Math.max(1.2, y + Math.sin(ang) * d));
+  if (!canLie(w, p.x, p.y)) {
+    p.x = x;
+    p.y = y;
+    // the source itself may hover over a hole (flying enemies, knocked over the edge): spiral outwards
+    for (let k = 1; k <= 40 && !canLie(w, p.x, p.y); k++) {
+      const r = 0.5 + k * 0.15;
+      const a = ang + k * 2.4;
+      const nx = Math.min(w.layout.w - 1.2, Math.max(1.2, x + Math.cos(a) * r));
+      const ny = Math.min(w.layout.h - 1.2, Math.max(1.2, y + Math.sin(a) * r));
+      if (!canLie(w, nx, ny)) continue;
+      p.x = nx;
+      p.y = ny;
+    }
+  }
   p.ownerPlayer = ownerPlayer;
   p.item = item;
   p.ref = ref;

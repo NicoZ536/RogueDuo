@@ -216,7 +216,7 @@ function playerColumn(p: RunSummary['players'][number], best: boolean): HTMLElem
   return h(
     'div.rdg-res__player',
     { style: { '--rdh-class': classColor(p.classId as ClassId) } },
-    h('div.rdg-res__phead', h('span.rdg-res__crest', icon(classGlyph(p.classId), 22)), h('div', h('div.rdg-res__pname.rd-ellipsis', p.name), h('div.rdg-res__pclass', className(p.classId)))),
+    h('div.rdg-res__phead', h('span.rdg-res__crest', icon(classGlyph(p.classId), 18)), h('div', h('div.rdg-res__pname.rd-ellipsis', p.name), h('div.rdg-res__pclass', className(p.classId)))),
     h('div.rdg-res__prow', { class: best ? 'is-best' : undefined }, h('span', 'Schaden'), h('b.rd-num', best ? icon('crown:gold', 14, { title: 'Höchster Schaden' }) : null, fmtCompact(p.damage))),
     h('div.rdg-res__prow', h('span', 'Heilung'), h('b.rd-num', fmtCompact(p.healing))),
     h('div.rdg-res__prow', h('span', 'Kampfunfähig'), h('b.rd-num', fmtInt(p.downs))),

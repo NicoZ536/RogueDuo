@@ -235,7 +235,9 @@ describe('zones', () => {
 });
 
 describe('summons', () => {
-  const ids = { melee: 'summon_skelettkrieger', ranged: 'summon_skelettmagier', tank: 'summon_knochengolem', kamikaze: 'summon_knochenlaeufer', healer: 'summon_naturgeist', turret: 'summon_dornenranke', decoy: 'summon_doppelgaenger' };
+  // the class spirits have brains of their own: the generic healer AI is covered with a plain def
+  DB.summons.add({ ...DB.summons.get('summon_naturgeist'), id: 't_generic_healer', damageCoeff: 0.5, attack: { range: 7, cooldown: 2.5, windup: 0.5, dtype: 'nature' }, onDeath: undefined });
+  const ids = { melee: 'summon_skelettkrieger', ranged: 'summon_skelettmagier', tank: 'summon_knochengolem', kamikaze: 'summon_knochenlaeufer', healer: 't_generic_healer', turret: 'summon_dornenranke', decoy: 'summon_doppelgaenger' };
   const def = (k: keyof typeof ids): SummonDef => DB.summons.get(ids[k]);
 
   it('inherit owner stats via hpPct / damageCoeff and minionHp / minionDamage', () => {

@@ -212,11 +212,10 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   }
   stepKnockback(w, a, dt);
 
-  if (a.animT > 0) {
-    a.animT -= dt;
-    if (a.animT <= 0 && a.anim !== ANIM_IDLE) {
-      a.anim = ANIM_IDLE;
-      a.animDur = 0;
-    }
+  if (a.animT > 0) a.animT -= dt;
+  // back to idle once the action is over (also after an interrupted cast), never while one is still running
+  if (a.animT <= 0 && a.anim !== ANIM_IDLE && p.cast.state === CAST_IDLE) {
+    a.anim = ANIM_IDLE;
+    a.animDur = 0;
   }
 }

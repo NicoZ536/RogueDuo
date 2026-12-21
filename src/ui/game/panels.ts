@@ -34,15 +34,17 @@ export class PausePanel extends Panel {
   mount(): void {
     const { ctx } = this;
     const client = (this.client = ctx.game);
-    this.el.classList.add('rdg-pause');
+    this.el.classList.add('rdg-pause', 'rd-scroll');
     client?.setPaused(true);
     const coop = !!client && client.role !== 'solo';
     const open = (id: string) => (): void => void this.ui.openPanel(id);
 
     const main = h('div.rdg-pause__col', button({ label: 'Fortsetzen', icon: 'play', variant: 'primary', block: true, left: true, onClick: () => this.close() }), button({ label: 'Einstellungen', icon: 'gear', block: true, left: true, onClick: open('settings') }), button({ label: 'Anzeige und Tipps', icon: 'eye', block: true, left: true, onClick: open('hud_options') }));
-    if (hasPanel('character')) main.appendChild(button({ label: 'Charakter', icon: 'user', block: true, left: true, onClick: open('character') }));
-    if (hasPanel('inventory')) main.appendChild(button({ label: 'Inventar', icon: 'backpack', block: true, left: true, onClick: open('inventory') }));
-    if (hasPanel('map') && client?.run.expedition) main.appendChild(button({ label: 'Karte', icon: 'map', block: true, left: true, onClick: open('map') }));
+    // quick access in one row, so the menu fits a phone with visible browser chrome without scrolling
+    const quick = h('div.rdg-pause__quick');
+    if (hasPanel('character')) quick.appendChild(button({ label: 'Charakter', icon: 'user', size: 'sm', onClick: open('character') }));
+    if (hasPanel('inventory')) quick.appendChild(button({ label: 'Inventar', icon: 'backpack', size: 'sm', onClick: open('inventory') }));
+    if (hasPanel('map') && client?.run.expedition) quick.appendChild(button({ label: 'Karte', icon: 'map', size: 'sm', onClick: open('map') }));
 
     const side = h('div.rdg-pause__col');
     const run = client?.run;
@@ -60,6 +62,7 @@ export class PausePanel extends Panel {
     }
     side.appendChild(button({ label: 'Sitzung verlassen', icon: 'close', variant: 'ghost', block: true, left: true, onClick: () => void this.leave() }));
     this.el.append(main, side);
+    if (quick.childElementCount > 0) this.el.appendChild(quick);
     if (client) {
       this.sub(client.on('run', (r) => this.paintAbandon(r)));
       this.paintAbandon(client.run);

@@ -45,7 +45,7 @@ const VIEWPORTS = [
 /** `q` = harness query, `wait` = ms before the shot, `until` = selector that must be visible first, `run` = page hook. */
 const SCENES = [
   { name: 'fight', q: 'hud=fight&stage=loot', wait: 1400 },
-  { name: 'fight-synergy-callout', q: 'hud=fight&stage=synergy,announce_region', wait: 1100 },
+  { name: 'fight-synergy-callout', q: 'hud=fight&stage=synergy,announce_region', until: '.rdh-callout:not([hidden])', wait: 350 },
   { name: 'fight-solo', q: 'hud=fight&role=solo', wait: 1200 },
   { name: 'fight-partner-offscreen', q: 'hud=fight&away=1', wait: 1200 },
   { name: 'boss', q: 'hud=boss', wait: 1200 },
@@ -67,10 +67,10 @@ const SCENES = [
   { name: 'pause', q: 'hud=fight&panel=pause', wait: 1300 },
   { name: 'pause-options', q: 'hud=fight&panel=hud_options', wait: 1300 },
   { name: 'hub', q: 'hud=hub&role=solo', wait: 1400 },
-  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=move', wait: 2200 },
-  { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', wait: 2000 },
-  { name: 'hint-soul', q: 'hud=fight&hints=soul', wait: 2000 },
-  { name: 'ability-name', q: 'hud=fight&role=solo&names=1', wait: 1500 },
+  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=move', until: '.rdg-coach:not([hidden])', wait: 500 },
+  { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', until: '.rdg-coach:not([hidden])', wait: 500 },
+  { name: 'hint-soul', q: 'hud=fight&hints=soul', until: '.rdg-coach:not([hidden])', wait: 500 },
+  { name: 'ability-name', q: 'hud=fight&role=solo&names=1', until: '.rdh-act__label:not([hidden])', wait: 500 },
   { name: 'layout-editor', q: 'hud=fight&editor=1', wait: 1400 },
   { name: 'left-handed', q: 'hud=fight&left=1&stage=loot', wait: 1400 },
   { name: 'fixed-joystick-custom-layout', q: 'hud=fight&fixed=1&layout=custom', wait: 1200 },

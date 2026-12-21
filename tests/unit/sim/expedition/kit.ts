@@ -244,6 +244,14 @@ export class Bots {
   private serial = -1;
   private seq = 0;
   private voteTry = [0, 0];
+  /** What each bot is after (kept until done; given up after 25 s) and what it gave up. */
+  private readonly goal = [
+    { id: 0, tick: 0 },
+    { id: 0, tick: 0 },
+  ];
+  private readonly given = new Set<number>();
+  /** Loot and interactables the bots could not reach: must stay empty in a sound room. */
+  readonly gaveUp: string[] = [];
   /** Stuck detection per bot: position and tick of the last real progress. */
   private readonly from = [
     { x: 0, y: 0, tick: 0 },
@@ -263,6 +271,7 @@ export class Bots {
     if (w.roomSerial !== this.serial && w.run.phase === 'intro') {
       this.serial = w.roomSerial;
       this.tried.clear();
+      this.given.clear();
     }
     for (let i = 0; i < 2; i++) if (w.players[i] && w.players[i]!.connected) this.think(i);
     sim.step();
@@ -333,9 +342,15 @@ export class Bots {
         }
       }
     }
-    const mx = tx - a.x;
-    const my = ty - a.y;
-    const m = Math.sqrt(mx * mx + my * my) || 1;
+    let mx = tx - a.x;
+    let my = ty - a.y;
+    let m = Math.sqrt(mx * mx + my * my) || 1;
+    if (w.tile(a.x, a.y) === Tile.Ice) {
+      // on ice: steer against the drift, not at the target
+      mx = (mx / m) * 3 - a.vx;
+      my = (my / m) * 3 - a.vy;
+      m = Math.max(1, Math.sqrt(mx * mx + my * my));
+    }
     // held back for two seconds (quicksand, roots, a corner): dash out of it, as a player would
     const last = this.from[i];
     if (Math.hypot(a.x - last.x, a.y - last.y) > 0.8 || this.tick - last.tick > 180) Object.assign(last, { x: a.x, y: a.y, tick: this.tick });
@@ -433,7 +448,7 @@ export class Bots {
     let pk = null;
     let pd = Infinity;
     for (const k of w.pickups) {
-      if (!k.active) continue;
+      if (!k.active || this.given.has(k.id)) continue;
       if (k.kind === 2 && a.hp >= a.maxHp) continue; // health orbs are only useful when hurt
       const d = (k.x - a.x) ** 2 + (k.y - a.y) ** 2;
       if (d < pd) {
@@ -442,6 +457,7 @@ export class Bots {
       }
     }
     if (pk) {
+      this.after(i, pk.id, `pickup ${pk.kind} @ ${pk.x.toFixed(1)},${pk.y.toFixed(1)}`);
       this.moveTo(i, pk.x, pk.y, 0, 0.3);
       return;
     }
@@ -473,6 +489,18 @@ export class Bots {
     this.input(i, 0, 0, 0);
   }
 
+  /** Keep track of the current goal; goals that take too long are given up and reported. */
+  private after(i: number, id: number, what: string): void {
+    const g = this.goal[i];
+    if (g.id !== id) {
+      g.id = id;
+      g.tick = this.tick;
+    } else if (this.tick - g.tick > 25 * 60) {
+      this.given.add(id);
+      this.gaveUp.push(`room ${this.sim.run.expedition?.roomIndex} (${this.sim.layout.theme}): ${what}`);
+    }
+  }
+
   private pickInteractable(i: number): Interactable | null {
     const w = this.sim.world;
     const run = this.sim.run;
@@ -487,13 +515,18 @@ export class Bots {
       }
       if (it.def.kind === 'altar' && run.expedition?.roomType === 'challenge' && this.opts.challenges === false) continue;
       if (it.def.id === 'chest_rich' && it.tag === 'chest' && run.expedition && run.expedition.roomType === 'treasure' && run.expedition.keys < 1) continue;
-      if ((this.tried.get(it.id) ?? 0) > 150) continue; // gave up (unreachable / refused)
+      if ((this.tried.get(it.id) ?? 0) > 150 || this.given.has(it.id)) continue; // gave up (unreachable / refused)
+      if (it.id === this.goal[i].id) {
+        best = it; // finish what was started
+        break;
+      }
       const d = (it.x - a.x) ** 2 + (it.y - a.y) ** 2;
       if (d < bd) {
         bd = d;
         best = it;
       }
     }
+    if (best) this.after(i, best.id, `${best.tag || best.def.id} @ ${best.x},${best.y}`);
     return best;
   }
 

@@ -78,7 +78,7 @@
   position: absolute;
   /* the outermost glyph lines up with the margin although its touch target is wider */
   right: calc(var(--rdh-r) - 10px);
-  top: calc(var(--rdh-t) - 8px);
+  top: max(0px, calc(var(--rdh-t) - 8px));
   display: flex;
   flex-direction: column;
   align-items: flex-end;

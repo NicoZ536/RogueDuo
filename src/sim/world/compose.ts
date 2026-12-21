@@ -173,11 +173,12 @@ function paintDisc(l: RoomLayout, x: number, y: number, r: number, fn: (i: numbe
   }
 }
 
-/** Turn a cell into ground: rock becomes floor, holes get a bridge. */
+/** Turn a cell into ground: rock becomes floor, holes get a bridge, lava a causeway. */
 export function openCell(l: RoomLayout, i: number): void {
   const t = l.tiles[i];
   if (solid(t)) l.tiles[i] = Tile.Floor;
   else if (t === Tile.Pit) l.tiles[i] = Tile.Bridge;
+  else if (t === Tile.Lava) l.tiles[i] = Tile.FloorAlt;
 }
 
 export function carveLink(l: RoomLayout, k: Link, noise: Noise): void {
