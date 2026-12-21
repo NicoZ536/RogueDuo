@@ -34,6 +34,13 @@ jobs:
         run: npx tsc --noEmit -p tsconfig.build.json
       - name: Build
         run: npx vite build
+      - name: Smoke test the build (title → menu → class → hub)
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          npx vite preview --port 4173 --strictPort &
+          sleep 4
+          node tests/e2e/app/solo-smoke.cjs http://localhost:4173/
       - name: Prepare site
         run: |
           cp dist/index.html dist/404.html

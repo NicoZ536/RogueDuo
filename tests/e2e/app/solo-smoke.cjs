@@ -15,6 +15,7 @@ fs.mkdirSync(OUT, { recursive: true });
   const ctx = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const page = await ctx.newPage();
   const errors = [];
+  let failed = false;
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
@@ -64,8 +65,11 @@ fs.mkdirSync(OUT, { recursive: true });
     console.log(JSON.stringify(info));
   } catch (e) {
     console.log('ABORT', String(e.message).split('\n')[0]);
+    failed = true;
   }
   console.log('errors:', errors.length);
   for (const e of errors.slice(0, 12)) console.log('  ', e.slice(0, 600));
   await browser.close();
+  // non-zero exit lets the deploy workflow keep the previous playable version online
+  if (failed || errors.length > 0) process.exit(1);
 })();
