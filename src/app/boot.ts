@@ -6,7 +6,7 @@ import '../data'; // registers all content
 import { DB, contentFingerprint } from '../data/registry';
 import { randomId } from '../shared/rng';
 import type { ClassId } from '../shared/ids';
-import type { SimEvent } from '../sim/api';
+import { EntKind, type RoomLayout, type SimEvent } from '../sim/api';
 import { createGameRenderer, QUALITY_PRESETS, cloneQuality } from '../render';
 import type { FrameView, GameRenderer, QualitySettings } from '../render/api';
 import { createAudioBus, createAudioDirector, type AudioDirector } from '../audio';
@@ -58,6 +58,8 @@ class App {
   private sessionUnsubs: (() => void)[] = [];
   private perfOverlay: { setOverlay(mode: 'off' | 'fps' | 'detail'): void; sample(dt: number): void } | null = null;
   private lastSettingsJson = '';
+  /** Seconds until the hub is checked for a portal object (-1 = no check pending). */
+  private portalCheck = -1;
 
   constructor(
     readonly profile: ProfileStore,
@@ -102,14 +104,12 @@ class App {
     director.setLocalPlayer(game.localPlayer);
     this.sessionUnsubs.push(
       game.on('event', (e) => this.onSimEvent(e, game)),
-      game.on('layout', (layout) => {
-        void renderer.setLayout(layout).catch((err) => console.error('[app] setLayout failed', err));
-      }),
+      game.on('layout', (layout) => this.onLayout(layout)),
       game.on('run', (run) => director.handleRun(run)),
       game.on('notice', (n) => ui.toast(n.text, n.kind === 'info' ? 'info' : 'good')),
       game.on('closed', (c) => this.onClosed(game, c.reason)),
     );
-    if (game.layout) void renderer.setLayout(game.layout).catch(() => undefined);
+    if (game.layout) this.onLayout(game.layout);
     director.handleRun(game.run);
     // optional: proposal toasts from the expedition panel package
     for (const mod of Object.values(panelModules)) {
@@ -119,6 +119,28 @@ class App {
     renderer.setActive(true);
     this.loop.notifySession(game);
     ui.show('game', { reconnectWindow: this.netConfig.reconnectWindowMs / 1000 });
+  }
+
+  private onLayout(layout: RoomLayout): void {
+    void this.renderer.setLayout(layout).catch((err) => console.error('[app] setLayout failed', err));
+    this.portalCheck = layout.scene === 'hub' ? 1.5 : -1;
+  }
+
+  /**
+   * Safety net: if the hub has no portal object to walk to (reduced hub layouts), offer the portal panel
+   * directly so an expedition can always be started.
+   */
+  private checkHubPortal(frame: FrameView): void {
+    if (!hasPanel('portal')) return;
+    for (let i = 0; i < frame.count; i++) {
+      const v = frame.ents[i]!;
+      if (v.kind === EntKind.Interactable && DB.interactables.byIndex(v.def)?.id === 'hub_portal') return;
+    }
+    this.ui.toast('Das Expeditionsportal ist bereit.', 'info', {
+      duration: 15000,
+      key: 'portal-ready',
+      action: { label: 'Öffnen', run: () => void this.ui.openPanel('portal') },
+    });
   }
 
   private onSimEvent(e: SimEvent, game: SessionGame): void {
@@ -170,6 +192,10 @@ class App {
   onFrame(dt: number, frame: FrameView, game: GameClient): void {
     this.lastFrame = frame;
     this.gameUi.update(dt, game, frame);
+    if (this.portalCheck >= 0) {
+      this.portalCheck -= dt;
+      if (this.portalCheck < 0) this.checkHubPortal(frame);
+    }
     let lx = 0;
     let ly = 0;
     const local = frame.localEnt;
