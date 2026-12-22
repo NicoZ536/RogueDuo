@@ -53,10 +53,12 @@ async function open(ctx, name, errors) {
     results.linkStats = await host.evaluate(() => window.__session.state.stats);
     console.log('ok    connected', JSON.stringify(results.linkStats));
 
+    // the prologue has its own test and would hold both players still here
+    await host.evaluate(() => window.__rde.ctx.profile.update('campaign', (p) => void p.campaign.flags.push('story_prolog_seen')));
     await host.evaluate(() => window.__rde.ctx.startHost(window.__session, 'vernichter'));
     await host.waitForFunction(() => window.__rde.app.ui.current === 'game');
-    await client.waitForFunction(() => window.__rde.app.ui.current === 'game', null, { timeout: 20000 });
-    await client.waitForFunction(() => window.__rde.app.game.layout !== null, null, { timeout: 20000 });
+    await client.waitForFunction(() => window.__rde.app.ui.current === 'game', null, { timeout: 45000 });
+    await client.waitForFunction(() => window.__rde.app.game.layout !== null, null, { timeout: 45000 });
     await host.waitForTimeout(3000);
     const state = async (p) =>
       p.evaluate(() => {
@@ -75,21 +77,28 @@ async function open(ctx, name, errors) {
     const before = (await state(host)).playerEnts;
     await client.bringToFront();
     await client.keyboard.down('d');
-    await client.waitForTimeout(1200);
+    // hold until the host has seen a clear movement: the distance per second depends on the machine's load
+    for (let i = 0; i < 40; i++) {
+      await client.waitForTimeout(400);
+      const now = (await state(host)).playerEnts;
+      if (Math.abs((now[1]?.x ?? 0) - (before[1]?.x ?? 0)) > 1.2) break;
+    }
     await client.keyboard.up('d');
     await client.waitForTimeout(400);
     const after = (await state(host)).playerEnts;
     console.log('partner moved on host:', JSON.stringify(before), '->', JSON.stringify(after));
     const clientSelf = (await state(client)).playerEnts;
     console.log('client view          :', JSON.stringify(clientSelf));
+    const moved = Math.abs((after[1]?.x ?? 0) - (before[1]?.x ?? 0));
+    if (moved < 1) throw new Error('the host does not see the partner move');
 
     // expedition proposal from the host, client readies up
     await host.evaluate(() => window.__rde.app.game.requestExpedition({ regionId: 'fluesterwald', expeditionId: 'free', difficulty: 'wanderer', modifiers: [], seed: 4242, ngPlus: false }));
-    await client.waitForFunction(() => window.__rde.app.game.proposal !== null, null, { timeout: 10000 });
+    await client.waitForFunction(() => window.__rde.app.game.proposal !== null, null, { timeout: 40000 });
     console.log('ok    client sees proposal');
     await client.evaluate(() => window.__rde.app.game.command({ c: 'ready', ready: true }));
-    await host.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald', null, { timeout: 15000 });
-    await client.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald' && window.__rde.app.game.layout.scene === 'fluesterwald', null, { timeout: 15000 });
+    await host.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald', null, { timeout: 40000 });
+    await client.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald' && window.__rde.app.game.layout.scene === 'fluesterwald', null, { timeout: 40000 });
     console.log('ok    both in expedition');
     await host.bringToFront();
     await host.keyboard.down('j');
@@ -104,6 +113,7 @@ async function open(ctx, name, errors) {
     console.log('RESULT ok');
   } catch (e) {
     console.log('ABORT', String(e.message).split('\n')[0]);
+    process.exitCode = 1;
   }
   console.log('errors:', errors.length);
   for (const e of errors.slice(0, 12)) console.log('  ', e.slice(0, 500));

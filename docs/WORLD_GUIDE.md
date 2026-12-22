@@ -115,12 +115,15 @@ verbundenen Spieler 1 s im selben Feld) → nächster Raum → Finale → `resul
 
 - **Karte:** geschichteter Graph; Garantien siehe `validateMap` (Händler/Rast vor dem Finale, Schrein auf jedem Weg,
   Elite-Zahl = 1 + Schwierigkeitsstufe, je offenem Story-Beat eine Ebene, höchstens ein verborgener Knoten).
-- **Kämpfe:** `encounter.ts`. Budget = (10 + 2·Ebene, höchstens 34) × Typfaktor × Schwierigkeit × 1,5 zu zweit ×
-  Modifikatoren; Aufteilung in Wellen; Startpunkte ≥ 6 m von jedem Spieler, Ankündigungskreis vorher.
+- **Kämpfe:** `encounter.ts`. Budget = (13 + 2,2·Ebene, höchstens 40) × Typfaktor × Schwierigkeit × 1,5 zu zweit ×
+  Modifikatoren. Jede Welle kommt als zwei bis drei Rudel aus verschiedenen Richtungen; die nächste beginnt, sobald
+  nur noch ein Viertel (höchstens drei) steht. Startpunkte ≥ 6 m von jedem Spieler, Ankündigungskreis 0,8 s vorher.
 - **Loot:** `loot.ts`. Gold, Scherben, Material teilen sich beide; Ausrüstung wird je Spieler gewürfelt. Fehlende
   Tabellen nutzen eingebaute Vorgaben und stehen in `scene.warnings`.
 - **Story:** `story.ts`. Dialoge und Zwischensequenzen laufen über `RunState`; jeder Schritt hat ein Zeitlimit, ein
   fehlender Client blockiert den Lauf nie. Nicht registrierte Story-Definitionen werden übersprungen.
+- **Stimmung:** `env`-Events `boss` (Auftritt), danach `normal` bzw. `seal_restored` (dazu `BossPhaseDef.arenaState`).
+  Der Renderer blendet auf das Lichtprofil `<szene>:<change>`, falls registriert, sonst passiert nichts; die Tonregie spielt bei jedem `env` einen Akzent, also sparsam einsetzen.
 - **Türen, Tore, Geheimwände, Funde:** `passages.ts`. **Abschluss, Zusammenfassung:** `finale.ts`.
 
 ## 6. Gefahren
@@ -148,8 +151,8 @@ Gemeinsame Parameter: `dmgPctMaxHp`, `dmg` (Vielfaches eines Standardtreffers), 
 
 Neues Skript: `registerHazardScript(id, { init, step })` in `hazard_scripts.ts` (wirkt auf Figuren) oder
 `hazard_tiles.ts` (ändert Boden, immer über `World.setTile`). In `step` nichts allozieren; Eigendaten in `h.data`.
-Noch ohne Skript (Gefahr ist definiert, wirkt aber nicht): alle `al_* vr_* fk_* vw_* ab_* fi_*`-Skriptnamen der
-Gebietspakete.
+Gebietseigene Skripte (`al_* vr_* …`) liegen in `src/sim/regions/<gebiet>/hazards.ts`. Ist ein Skript nicht
+registriert, bleibt die Gefahr wirkungslos (kein Absturz).
 
 ## 7. Ereignisse, Modifikatoren, Segen
 
@@ -167,6 +170,9 @@ Gebietspakete.
 `buildHubLayout(levels)`: sieben Höfe um den Feuerplatz, Terrasse mit Portal im Norden, Gedenkecke und Ausblick im
 Süden. Wächst von 40×28 auf 48×36 m. Ausstattung je Gebäude und Stufe: Tabelle `YARDS` (`min`/`max` = Stufe).
 Tags: `center portal memorial overlook`, jede `hub_*`- und `npc_*`-id.
+
+Die Trainingshalle (`training_layout.ts`) bleibt absichtlich ein offenes Rechteck von 26×18 m: Messplatz für
+Fähigkeiten und Grundlage vieler Sim-Tests. Feste Props dort nur im äußersten Meter.
 
 ## 9. Tests
 

@@ -6,6 +6,18 @@ import type { ZoneDef } from '../../../types';
 
 export const AL_WORLD_ZONES: ZoneDef[] = [
   {
+    // One burning patch of hz_fire_field. The hazard script deals the damage and puts it out; see
+    // src/sim/regions/aschelande/hazards.ts.
+    id: 'al_glutfeld',
+    name: 'Glutfeld',
+    shape: 'circle',
+    radius: 1.2,
+    duration: 600,
+    tickInterval: 1,
+    tags: ['fire', 'fire_field'],
+    visual: 'field_fire',
+  },
+  {
     // Left behind by an exploding al_powder_keg.
     id: 'al_fassbrand',
     name: 'Pulverbrand',

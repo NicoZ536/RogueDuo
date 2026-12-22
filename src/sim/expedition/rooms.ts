@@ -309,6 +309,7 @@ function bossDead(s: ExpeditionScene): void {
 function bossFinished(s: ExpeditionScene): void {
   s.rt.state = 4;
   s.clearRoom();
+  s.w.emit({ t: 'env', change: s.isFinale && s.node.type === 'boss' ? 'seal_restored' : 'normal' });
 }
 
 const BOSS: RoomLogic = {
@@ -334,6 +335,7 @@ const BOSS: RoomLogic = {
     w.emit({ t: 'announce', text: def.name, sub: isBossDef(def) ? def.title : 'Siegelwächter', style: 'boss' });
     const music = isBossDef(def) ? (def.phases[0]?.music ?? 'music_boss') : s.region ? s.region.music.elite : 'music_boss';
     w.emit({ t: 'music', id: music });
+    w.emit({ t: 'env', change: 'boss' });
     // rune stones and other arena pieces belong to the boss mechanics; they are visible but inert here
     const guards = modSum(w, 'mod_boss_guards', 'guards', 0);
     for (let i = 0; i < guards && s.pool.entries.length > 0; i++) {

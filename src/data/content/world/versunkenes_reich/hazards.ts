@@ -1,8 +1,8 @@
 /**
  * Das versunkene Königreich (vr) — environment hazards (docs/REGION_BRIEFS.md §3.2).
  *
- * Script ids: `current` and `electrified_water` are generic hazard scripts; `vr_flood`, `vr_moving_platform` and
- * `vr_deep_water` are region scripts. Exact rules and the meaning of every param:
+ * All scripts live in src/sim/regions/versunkenes_reich/hazards.ts; `vr_current` and `vr_electrified_water` extend the
+ * generic `current` / `electrified_water` (sluice wheels, arena control, ground marking). Exact rules and the meaning of every param:
  * docs/regions/versunkenes_reich.md, "Engine-Anforderungen" (d).
  * `coeff` values are multiples of the sim's level-scaled hazard damage unit; `*Pct` values are fractions of max hp.
  */
@@ -13,7 +13,7 @@ export const VR_HAZARDS: HazardDef[] = [
     id: 'hz_current',
     name: 'Strömung',
     desc: 'Eine Strömungsbahn schiebt alles, was darin steht, mit drei Metern pro Sekunde in Pfeilrichtung. Wird ein Schleusenrad gedreht, kehrt sie sich um.',
-    script: 'current',
+    script: 'vr_current',
     params: { speed: 3, flipWithSluice: 1, flipWarn: 2, flyingImmune: 1, dashImmune: 1 },
     visual: 'vr_current',
     affectsEnemies: true,
@@ -42,7 +42,7 @@ export const VR_HAZARDS: HazardDef[] = [
     id: 'hz_electrified_water',
     name: 'Elektrisiertes Wasser',
     desc: 'Sonnenglas-Leitungen laden das Becken in Pulsen auf: Erst flackert das Wasser anderthalb Sekunden, dann schlägt es zu. Durchnässte trifft der Schlag um die Hälfte härter.',
-    script: 'electrified_water',
+    script: 'vr_electrified_water',
     params: { period: 6, warn: 1.5, active: 1, tick: 0.5, coeff: 1.1, wetBonus: 0.5, shockChance: 1, shockDuration: 3 },
     dtype: 'lightning',
     status: 'shock',

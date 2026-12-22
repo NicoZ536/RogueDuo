@@ -1,6 +1,6 @@
 /** PlayerHud maintenance. The hud object and its nested objects are reused between calls (no per-frame garbage). */
 import { STATUS_IDS } from '../shared/ids';
-import { SLOT_COUNT, type BuffHud, type PlayerHud } from './api';
+import { SLOT_COUNT, Slot, type BuffHud, type PlayerHud } from './api';
 import { canRecast, castBlockReason, slotActive } from './abilities/cast';
 import { statusInfo } from './combat/status';
 import { CC } from './core/entities';
@@ -31,6 +31,7 @@ export function createHud(index: number): PlayerHud {
     radius: 0.45,
     moveFlags: { inverted: false, flying: false },
     slots: [],
+    dash: { dist: 0, dur: 0 },
     ultCharge: 0,
     potions: 0,
     potionsMax: 0,
@@ -88,6 +89,11 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
     const recast = canRecast(w, p, i);
     h.usable = recast || castBlockReason(w, p, i) === '';
     h.active = recast || slotActive(p, i) || (p.guard !== null && p.guard.slotActive !== undefined && p.guard.slotActive(p, i));
+  }
+  const dash = p.slots[Slot.Dash].ab;
+  if (dash && hud.dash) {
+    hud.dash.dist = dash.def.targeting === 'dir' ? (dash.params.distance ?? 0) : 0;
+    hud.dash.dur = dash.def.script === 'blink' ? 0 : (dash.params.duration ?? 0.2);
   }
   hud.ultCharge = p.ultCharge / 100;
   hud.potions = p.potions;

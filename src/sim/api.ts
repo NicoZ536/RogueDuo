@@ -397,6 +397,8 @@ export interface PlayerHud {
   /** Movement modifiers the predictor must mirror. */
   moveFlags: { inverted: boolean; flying: boolean };
   slots: SlotHud[]; // length SLOT_COUNT
+  /** Optional, additive: what the dash slot does right now, so the joining device can predict it. `dur` 0 = teleport. */
+  dash?: { dist: number; dur: number };
   /** 0..1 */
   ultCharge: number;
   potions: number;
@@ -703,7 +705,8 @@ export type SimEvent =
   | { t: 'emote'; player: number; id: number }
   // world
   | { t: 'tile'; index: number; tile: number } // dynamic tile change (collapsing floor, shifting walls)
-  | { t: 'hazard'; id: number; state: 'warn' | 'on' | 'off'; dur?: number }
+  /** `dir`: new direction of a hazard that turned (currents); overrides HazardInst.dir from now on. */
+  | { t: 'hazard'; id: number; state: 'warn' | 'on' | 'off'; dur?: number; dir?: number }
   | { t: 'room'; roomId: number; roomType: RoomType } // new layout is available via GameSim.layout
   | { t: 'roomClear'; roomId: number }
   | { t: 'wave'; wave: number; waves: number }

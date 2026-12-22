@@ -183,6 +183,26 @@ export function stepMovement(
   }
 }
 
+/** Last free position on a straight path: walls block, pits only block the landing (unless `flying`). Writes to `out`. */
+export function sweepPath<T extends { x: number; y: number }>(layout: RoomLayout, x: number, y: number, dir: number, dist: number, r: number, flying: boolean, out: T): T {
+  const cx = Math.cos(dir);
+  const cy = Math.sin(dir);
+  out.x = x;
+  out.y = y;
+  const steps = Math.max(1, Math.ceil(dist / 0.25));
+  for (let i = 1; i <= steps; i++) {
+    const d = (dist * i) / steps;
+    const nx = x + cx * d;
+    const ny = y + cy * d;
+    if (circleBlocked(layout, nx, ny, r, true)) break;
+    if (!circleBlocked(layout, nx, ny, r, flying)) {
+      out.x = nx;
+      out.y = ny;
+    }
+  }
+  return out;
+}
+
 /** Move a circle by (dx, dy) with axis-separated collision; zeroes the blocked velocity component. */
 export function moveCircle(s: MoveState, dx: number, dy: number, r: number, layout: RoomLayout, flying: boolean): void {
   // sub-step so fast movement (dashes) cannot tunnel through 1 m walls

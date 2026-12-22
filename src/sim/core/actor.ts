@@ -123,6 +123,13 @@ export class AiState {
    */
   guardHalf = 0;
   guardMul = 1;
+  /**
+   * Weak arc: direct hits whose source lies within `weakHalf` radians of (facing + `weakDir`) are multiplied by
+   * `weakMul` (0 = off). Set by enemy scripts / boss mechanics; see combat/damage.ts.
+   */
+  weakHalf = 0;
+  weakDir = 0;
+  weakMul = 1;
   /** Set by a pattern to suppress the follow-up attack (EnemyAttackDef.chain) of the running attack. */
   noChain = false;
 
@@ -155,6 +162,9 @@ export class AiState {
     this.turnMul = 1;
     this.guardHalf = 0;
     this.guardMul = 1;
+    this.weakHalf = 0;
+    this.weakDir = 0;
+    this.weakMul = 1;
     this.noChain = false;
   }
 }

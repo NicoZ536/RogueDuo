@@ -153,7 +153,7 @@ export const AL_ROSTER_STAGE1: EnemyDef[] = [
         proj: 'al_glutkugel',
         status: { id: 'burn', chance: 0.3, duration: 2 },
       }),
-      atk(FUNKENSCHLEUDERER, 'streuwurf', 'Streuwurf', 'spread', T(7, 4, 9, 0.8, 0.6), 0.7, 'fire', 'attack2', { count: 3, spreadDeg: 40, zoneDuration: 4, zoneRadius: 1.2, zoneDmg: 0.2 }, {
+      atk(FUNKENSCHLEUDERER, 'streuwurf', 'Streuwurf', 'al_streuwurf', T(7, 4, 9, 0.8, 0.6), 0.7, 'fire', 'attack2', { count: 3, spreadDeg: 40, zoneDuration: 4, zoneRadius: 1.2, zoneDmg: 0.2 }, {
         telegraph: 'cone',
         proj: 'al_glutbrocken',
         zone: 'al_feuerfeld_klein',
@@ -195,6 +195,9 @@ export const AL_ROSTER_STAGE1: EnemyDef[] = [
         zoneDuration: 6,
         zoneRadius: 3,
         zoneDmg: 0.3,
+        // only frost puts the fuse out; a stun pauses it. Does not take an attack slot of the group.
+        unstoppable: 1,
+        noToken: 1,
       }, {
         telegraph: 'circle',
         zone: 'al_feuerfeld',

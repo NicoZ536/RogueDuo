@@ -26,7 +26,7 @@ export const HINTS: readonly HintDef[] = [
   { id: 'attack', text: 'Halten zum Angreifen', keys: 'J halten zum Angreifen', control: 'attack' },
   { id: 'dash', text: 'Tippen zum Ausweichen', keys: 'Umschalt zum Ausweichen', control: 'dash' },
   { id: 'skills', text: 'Tippen – ziehen zum Zielen', keys: 'Fähigkeiten: 1, 2, 3', control: 'skill1' },
-  { id: 'soul', text: 'Seelenakt: gemeinsam auslösen', keys: 'G: Seelenakt gemeinsam auslösen', control: 'soul' },
+  { id: 'soul', text: 'Gemeinsam auslösen', keys: 'G: Seelenakt gemeinsam auslösen', control: 'soul' },
   { id: 'revive', text: 'Beim Partner halten', keys: 'Beim Partner F halten', control: 'interact' },
 ];
 

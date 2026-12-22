@@ -69,7 +69,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
       minDifficulty: DIFF_VERDAMMNIS,
     }),
     // ── mechanic carriers ──
-    mechanic(BESTIE, 'arena_hazard_cycle', 'Geysire der Halde', { anchors: 4, interval: 4, interval_p2: 3, simultaneous: 1, simultaneous_p2: 2, clockwise: 1, clockwise_p2: 0, preGlow: 1 }),
+    mechanic(BESTIE, 'al_geysir_zyklus', 'Geysire der Halde', { interval: 4, interval_p2: 3, simultaneous: 1, simultaneous_p2: 2, clockwise: 1, clockwise_p2: 0, preGlow: 1 }),
     mechanic(BESTIE, 'al_geysir_panzerbruch', 'Panzerbruch', { armorBreak: 6, stun: 2, stun_p2: 1, hitRadius: 2.2, bossDamagePct: 0.02, icd: 8 }, { vfx: 'al_armor_shatter', audio: 'sfx_al_mb_schlackenbestie_panzerbruch' }),
   ],
   phases: [
@@ -77,7 +77,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
       name: 'Erstarrt',
       hpBelow: 1,
       attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`],
-      mechanics: ['arena_hazard_cycle', 'al_geysir_panzerbruch'],
+      mechanics: ['al_geysir_zyklus', 'al_geysir_panzerbruch'],
       music: 'music_boss_schlackenbestie_p1',
       arenaState: 'al_halde_ruhig',
     },
@@ -85,10 +85,11 @@ export const AL_SCHLACKENBESTIE: BossDef = {
       name: 'Aufgebrochen',
       hpBelow: 0.5,
       attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`, `${BESTIE}_kettenpeitsche`, `${BESTIE}_glutspur`, `${BESTIE}_kettenwurf`],
-      mechanics: ['arena_hazard_cycle', 'al_geysir_panzerbruch'],
+      mechanics: ['al_geysir_zyklus', 'al_geysir_panzerbruch'],
       onEnter: {
         announce: 'Die Kruste bricht auf.',
         duration: 2.5,
+        script: 'al_halde_aufbruch',
         effects: [
           { op: 'buff', id: 'al_bestie_aufgebrochen', name: 'Aufgebrochen', stats: [{ stat: 'armor', op: 'more', value: -1 }], duration: 3600, target: 'self', icon: 'armor_down:fire' },
           { op: 'knockback', force: 6, target: 'aoeSelf', radius: 6 },
@@ -132,9 +133,9 @@ export const AL_ASCHEPRIESTER: BossDef = {
   statusImmune: ['burn', 'fear', 'confuse', 'blind'],
   xp: 240,
   threat: 20,
-  ai: { archetype: 'boss', params: { keepRange: 6, turnRate: 160 } },
+  ai: { archetype: 'boss', params: { style: 1, min: 4.5, max: 7.5, turnRate: 160 } },
   attacks: [
-    atk(PRIESTER, 'feuersaeulen', 'Feuersäulen', 'ground_aoe', T(6, 0, 30, 1.2, 0.6), 1.2, 'fire', 'cast_ground', { radius: 2.4, perTarget: 1, track: 0.5 }, {
+    atk(PRIESTER, 'feuersaeulen', 'Feuersäulen', 'al_feuersaeule', T(6, 0, 30, 1.2, 0.6), 1.2, 'fire', 'cast_ground', { radius: 2.4, perTarget: 1, track: 0.5 }, {
       telegraph: 'circle',
       status: { id: 'burn', chance: 0.5, duration: 3 },
       vfx: 'pillar_fire',
@@ -150,7 +151,7 @@ export const AL_ASCHEPRIESTER: BossDef = {
       vfx: 'spawn_fire',
       weight: 0.8,
     }),
-    atk(PRIESTER, 'weihrauch', 'Weihrauchwurf', 'mortar', T(11, 3, 16, 0.9, 0.6), 0.6, 'shadow', 'cast1', { count: 1, radius: 3, delay: 1, zoneDuration: 7, zoneDmg: 0.15 }, {
+    atk(PRIESTER, 'weihrauch', 'Weihrauchwurf', 'mortar', T(11, 3, 16, 0.9, 0.6), 0.6, 'shadow', 'cast1', { count: 1, radius: 3, delay: 1, lead: 0.2, zoneDuration: 7, zoneDmg: 0.15 }, {
       telegraph: 'circle',
       proj: 'al_weihrauchfass',
       zone: 'al_weihrauchwolke',
@@ -158,7 +159,7 @@ export const AL_ASCHEPRIESTER: BossDef = {
       vfx: 'cloud_shadow',
       weight: 0.7,
     }),
-    atk(PRIESTER, 'feuerstrahlen', 'Letzte Ölung', 'beam', T(18, 0, 30, 1.4, 1), 0.45, 'fire', 'channel', { count: 2, length: 22, width: 1.2, duration: 7, tick: 0.25, turnRate: 32, opposite: 1, moveFactor: 0 }, {
+    atk(PRIESTER, 'feuerstrahlen', 'Letzte Ölung', 'al_letzte_oelung', T(18, 0, 30, 1.4, 1), 0.45, 'fire', 'channel', { count: 2, length: 22, width: 1.2, duration: 7, tick: 0.25, sweepDeg: 224, moveTime: 3, moveSpeed: 2, unstoppable: 1 }, {
       telegraph: 'line',
       status: { id: 'burn', chance: 0.25, duration: 2 },
       vfx: 'beam_fire',
@@ -170,7 +171,7 @@ export const AL_ASCHEPRIESTER: BossDef = {
       minDifficulty: DIFF_VERDAMMNIS,
     }),
     // ── mechanic carrier: Geteiltes Mal ──
-    mechanic(PRIESTER, 'split_soak', 'Geteiltes Mal', { interval: 16, firstDelay: 5, radius: 3, sharedMul: 0.5, soloAnchors: 4, soloAnchorRadius: 1.6 }, {
+    mechanic(PRIESTER, 'split_soak', 'Geteiltes Mal', { interval: 16, firstDelay: 5, radius: 3, sharedMul: 0.5, soloMul: 0.5 }, {
       windup: 4,
       dmg: 2.6,
       telegraph: 'circle',
@@ -179,6 +180,8 @@ export const AL_ASCHEPRIESTER: BossDef = {
       audio: 'sfx_al_mb_aschepriester_geteiltes_mal',
       anim: 'special1',
     }),
+    // solo form of the mark: step into the ash of a heap
+    mechanic(PRIESTER, 'al_mal_anker', 'Asche der Haufen', { anchors: 4, radius: 1.6 }),
   ],
   phases: [
     {
@@ -192,10 +195,11 @@ export const AL_ASCHEPRIESTER: BossDef = {
       name: 'Letzte Ölung',
       hpBelow: 0.5,
       attacks: [`${PRIESTER}_feuersaeulen`, `${PRIESTER}_fassschwung`, `${PRIESTER}_weihrauch`, `${PRIESTER}_feuerstrahlen`, `${PRIESTER}_letzte_seite`],
-      mechanics: ['split_soak'],
+      mechanics: ['al_mal_anker', 'split_soak'],
       onEnter: {
         announce: 'Asche zu Asche. Und nichts dazwischen.',
         duration: 3,
+        script: 'al_kapelle_ueberlauf',
         effects: [
           { op: 'knockback', force: 5, target: 'aoeSelf', radius: 5 },
           { op: 'vfx', fx: 'nova_fire_big', at: 'self', scale: 2 },

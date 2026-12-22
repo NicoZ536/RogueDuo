@@ -15,6 +15,7 @@ import { carvePlan, emptyPlan } from './compose';
 import { FRONT, depthField, edgeField } from './dressing';
 import { addLight, addProp, createLayout, setTag, type Point } from './grid';
 import { Noise } from './noise';
+import { compact } from './roomgen';
 import { isWalkable } from './toolkit';
 import { propRadius } from './validate';
 
@@ -269,6 +270,7 @@ export function buildHubLayout(levels: Record<string, number> | undefined): Room
 
   ruins(l, t);
   clearSpots(l);
+  compact(l);
   return l;
 }
 

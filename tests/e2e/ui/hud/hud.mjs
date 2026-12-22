@@ -67,9 +67,9 @@ const SCENES = [
   { name: 'pause', q: 'hud=fight&panel=pause', wait: 1300 },
   { name: 'pause-options', q: 'hud=fight&panel=hud_options', wait: 1300 },
   { name: 'hub', q: 'hud=hub&role=solo', wait: 1400 },
-  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=move', until: '.rdg-coach:not([hidden])', wait: 500 },
-  { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', until: '.rdg-coach:not([hidden])', wait: 500 },
-  { name: 'hint-soul', q: 'hud=fight&hints=soul', until: '.rdg-coach:not([hidden])', wait: 500 },
+  { name: 'hub-hint-move', q: 'hud=hub&role=solo&hints=move', until: '.rdg-coach:not([hidden]) .rdg-coach__text', wait: 500 },
+  { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', until: '.rdg-coach:not([hidden]) .rdg-coach__text', wait: 500 },
+  { name: 'hint-soul', q: 'hud=fight&hints=soul', until: '.rdg-coach:not([hidden]) .rdg-coach__text', wait: 500 },
   { name: 'ability-name', q: 'hud=fight&role=solo&names=1', until: '.rdh-act__label:not([hidden])', wait: 500 },
   { name: 'layout-editor', q: 'hud=fight&editor=1', wait: 1400 },
   { name: 'left-handed', q: 'hud=fight&left=1&stage=loot', wait: 1400 },
@@ -302,12 +302,13 @@ async function interaction(browser, base, vp) {
     if (!(s.input.mx > 0.9) || !(s.input.buttons & 1)) fail('multi-touch', 'releasing the third finger released the others');
     // 4. reverse direction: the base followed the thumb, so a short way back is enough
     await touch('touchMove', [{ x: stick.x + 30, y: stick.y, id: 1 }, { ...attack, id: 2 }]);
-    await page.waitForTimeout(150);
+    // (polled: a loaded machine renders few frames per second)
+    await page.waitForFunction(() => window.__hud.game.input.mx < -0.2, null, { timeout: 5000 }).catch(() => undefined);
     s = await state();
     if (!(s.input.mx < -0.2)) fail('joystick', `follow mode: expected movement to the left after reversing, got mx=${s.input.mx}`);
     // 5. the system cancels the touches: nothing may stick
     await touch('touchCancel', []);
-    await page.waitForTimeout(350);
+    await page.waitForFunction(() => window.__hud.game.input.buttons === 0 && window.__hud.game.input.mx === 0, null, { timeout: 5000 }).catch(() => undefined);
     s = await state();
     if (s.input.mx !== 0 || s.input.my !== 0 || s.input.buttons !== 0) fail('cancel', `input stuck after touchcancel: ${JSON.stringify(s.input)}`);
     if (s.stickActive || s.attackDown) fail('cancel', 'pressed visuals stuck after touchcancel');
@@ -347,7 +348,9 @@ async function interaction(browser, base, vp) {
   // idle HUD: with the world frozen the per-frame path must not write to the DOM
   const idle = await open(browser, base, vp, 'hud=doors&freeze=1&role=solo');
   try {
-    await idle.page.waitForTimeout(2500);
+    // the world stands still and every line that fades after a while has faded
+    await idle.page.waitForSelector('.rdh-objective.is-faded', { state: 'attached', timeout: 60000 });
+    await idle.page.waitForTimeout(800);
     const writes = await idle.page.evaluate(async () => {
       const before = window.__hud.domStats.writes;
       let mutations = 0;

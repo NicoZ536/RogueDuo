@@ -2,7 +2,7 @@
  * Aschelande — props of the region kit (REGION_BRIEFS §2.6). PropDef.id = visual id.
  * radius 0 = decoration only; `tall` blocks projectiles and line of sight.
  */
-import type { PropDef } from '../../../types';
+import type { InteractableDef, PropDef } from '../../../types';
 
 const REGION = 'aschelande' as const;
 
@@ -58,4 +58,10 @@ export const AL_PROPS: PropDef[] = [
       ],
     },
   }),
+];
+
+/** Interactables of the boss yard (arena_malgrath). */
+export const AL_INTERACTABLES: InteractableDef[] = [
+  { id: 'al_winde', kind: 'lever', name: 'Kettenwinde', prompt: 'Kette ziehen', visual: 'lever', radius: 0.4, range: 1.6, holdTime: 1 },
+  { id: 'al_glutbecken', kind: 'rune', name: 'Erloschenes Glutbecken', prompt: 'Entzünden', visual: 'al_ember_brazier', radius: 0.6, range: 1.6, holdTime: 2 },
 ];

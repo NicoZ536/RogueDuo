@@ -25,12 +25,11 @@ const ATTACKS: EnemyAttackDef[] = [
     telegraph: 'line',
     status: { id: 'weaken', chance: 1, duration: 4 },
   }),
-  atk(BOSS, 'sturmangriff', 'Sturmangriff', 'charge', T(11, 7, 18, 1.2, 1.2), 1.5, 'physical', 'special1', {
+  atk(BOSS, 'sturmangriff', 'Sturmangriff', 'al_marschallsturm', T(11, 7, 18, 1.2, 1.2), 1.5, 'physical', 'special1', {
     length: 16,
     width: 3.2,
     speed: 18,
     knockback: 4,
-    endRing: 1,
     ringInner: 1.5,
     ringRadius: 7,
     ringSpeed: 10,
@@ -45,7 +44,7 @@ const ATTACKS: EnemyAttackDef[] = [
     status: { id: 'burn', chance: 0.5, duration: 3 },
     vfx: 'nova_fire_big',
   }),
-  atk(BOSS, 'feuersaeulen', 'Feuersäulen', 'ground_aoe', T(8, 0, 30, 1.2, 0.6), 1.3, 'fire', 'cast_ground', { radius: 2.4, perTarget: 2, stagger: 0.5, lead: 0.6, track: 0.3 }, {
+  atk(BOSS, 'feuersaeulen', 'Feuersäulen', 'al_feuersaeule', T(8, 0, 30, 1.2, 0.6), 1.3, 'fire', 'cast_ground', { radius: 2.4, perTarget: 2, stagger: 0.5, lead: 0.6, track: 0.3 }, {
     telegraph: 'circle',
     status: { id: 'burn', chance: 0.6, duration: 3 },
     vfx: 'pillar_fire',
@@ -56,7 +55,7 @@ const ATTACKS: EnemyAttackDef[] = [
     lanes_p3: 5,
     laneWidth: 3,
     gapWidth: 3,
-    length: 40,
+    length: 38,
     volleys: 3,
     volleyInterval: 1.1,
     shift: 3,
@@ -67,21 +66,37 @@ const ATTACKS: EnemyAttackDef[] = [
     status: { id: 'burn', chance: 0.4, duration: 3 },
     vfx: 'al_volley_rain',
   }),
-  atk(BOSS, 'kettenwurf', 'Kettenwurf', 'pull', T(13, 6, 16, 0.9, 0.4), 0.6, 'physical', 'special3', {
+  atk(BOSS, 'kettenwurf', 'Kettenwurf', 'al_kettenzug', T(13, 6, 16, 0.9, 0.4), 0.6, 'physical', 'special3', {
     length: 16,
     width: 1.4,
     speed: 24,
     pullTo: 3,
     stun: 0.5,
-    // chainAttack / chainAttack2 are filled in below with indices into ATTACKS (hieb / befehl_feuer).
     chainOnHitOnly: 1,
-    chainDelay: 0.25,
-    chain2MinDifficulty: DIFF_VETERAN,
   }, {
     telegraph: 'line',
     vfx: 'al_chain_pull',
+    chain: id('kettenhieb'),
   }),
-  atk(BOSS, 'appell', 'Appell', 'summon', T(30, 0, 40, 1.5, 1), 0, 'physical', 'summon', { priority: 1, firstDelay: 3, count: 4, countCoop: 6, cap: 6, formation: 1, spacing: 2.2, spawnAtTag: 1, spawnDelay: 1 }, {
+  // follow-ups of the chain throw (weight 0: only ever started as a chain); from Veteran on the archers join in
+  atk(BOSS, 'kettenhieb', 'Marschallshieb', 'melee_arc', T(3.2, 0, 4.2, 0.9, 0.4), 1, 'physical', 'attack1', { radius: 4.6, arc: 140, hits: 2, hitDelay: 0.7, lunge: 1, knockback: 1 }, {
+    telegraph: 'cone',
+    status: { id: 'burn', chance: 0.35, duration: 3 },
+    vfx: 'slash_fire_big',
+    weight: 0,
+    audio: 'sfx_boss_malgrath_hieb',
+    chain: id('kettensalve'),
+  }),
+  atk(BOSS, 'kettensalve', '„Feuer!“', 'al_salve', T(14, 0, 40, 1.4, 0.6), 1.1, 'fire', 'special2', { lanes: 4, laneWidth: 3, gapWidth: 3, length: 38, volleys: 2, volleyInterval: 1.1, shift: 3, moveFactor: 0.5 }, {
+    telegraph: 'rect',
+    proj: 'al_brandpfeil',
+    status: { id: 'burn', chance: 0.4, duration: 3 },
+    vfx: 'al_volley_rain',
+    weight: 0,
+    audio: 'sfx_boss_malgrath_befehl_feuer',
+    minDifficulty: DIFF_VETERAN,
+  }),
+  atk(BOSS, 'appell', 'Appell', 'al_appell', T(30, 0, 40, 1.5, 1), 0, 'physical', 'summon', { priority: 1, firstDelay: 3, count: 4, countCoop: 6, cap: 6, spacing: 2.2, spawnDelay: 1 }, {
     telegraph: 'none',
     summon: 'al_glutsoldat',
     vfx: 'spawn_fire',
@@ -109,6 +124,8 @@ const ATTACKS: EnemyAttackDef[] = [
     moveToTag: 1,
     moveTime: 2,
     killsSummons: 1,
+    // only the bell breaks this cast
+    unstoppable: 1,
   }, {
     telegraph: 'ring',
     status: { id: 'burn', chance: 1, duration: 5 },
@@ -125,46 +142,42 @@ const ATTACKS: EnemyAttackDef[] = [
     vfx: 'al_brazier_out',
     minDifficulty: DIFF_VERDAMMNIS,
   }),
-  atk(BOSS, 'appell_ef', 'Appell der Letzten', 'al_appell_scheiterhaufen', T(32, 0, 60, 1.5, 1), 0, 'fire', 'summon', { count: 4, cap: 4, marchSpeed: 2.2, castCutPerSoldier: 1, minCast: 3, spawnAtTag: 1 }, {
+  atk(BOSS, 'appell_ef', 'Appell der Letzten', 'al_appell_scheiterhaufen', T(32, 0, 60, 1.5, 1), 0, 'fire', 'summon', { count: 4, cap: 4, marchSpeed: 2.2, castCutPerSoldier: 1, minCast: 3 }, {
     telegraph: 'none',
     summon: 'al_glutsoldat',
     vfx: 'spawn_fire',
     ngPlus: true,
   }),
-  atk(BOSS, 'die_zehntausend', 'Die Zehntausend', 'wave', T(24, 0, 60, 1.5, 0.8), 1.4, 'soul', 'roar', { count: 3, interval: 1.6, length: 44, width: 44, thickness: 2, speed: 7, gaps: 2, gapWidth: 3.5, acrossArena: 1 }, {
+  atk(BOSS, 'die_zehntausend', 'Die Zehntausend', 'al_zehntausend', T(24, 0, 60, 1.5, 0.8), 1.4, 'soul', 'roar', { count: 3, interval: 1.6, length: 38, width: 38, speed: 7, gaps: 2, gapWidth: 3.5 }, {
     telegraph: 'rect',
     status: { id: 'slow', chance: 1, duration: 1.5 },
     vfx: 'al_ghost_legion',
     ngPlus: true,
   }),
   // ── enrage (BossDef.enrageAfter) ───────────────────────────────────────────
-  atk(BOSS, 'letzter_befehl', 'Letzter Befehl', 'enrage', T(999, 0, 99, 1.5, 0.5), 0, 'fire', 'roar', { dmgMul: 1.6, speedMul: 1.25, auraDmg: 0.25, auraTick: 1, auraRadius: 60, channelsAll: 1 }, {
+  atk(BOSS, 'letzter_befehl', 'Letzter Befehl', 'enrage', T(999, 0, 99, 1.5, 0.5), 0, 'fire', 'roar', { dmgMul: 1.6, speedMul: 1.25 }, {
     telegraph: 'none',
     vfx: 'nova_fire_big',
     weight: 0,
   }),
   // ── mechanic carriers ──────────────────────────────────────────────────────
-  mechanic(BOSS, 'al_loeschketten', 'Löschketten', { window: 3, holdTime: 1, echoHold: 20, vulnerable: 5, vulnBonus: 0.5, levers: 2 }, {
+  // the yard itself: channels open with phase II, everything at the enrage (embers hurt everybody once a second)
+  mechanic(BOSS, 'al_kasernenhof', 'Der Kasernenhof', { warn: 2.5, auraDmg: 0.25, auraTick: 1 }),
+  mechanic(BOSS, 'al_loeschketten', 'Löschketten', { window: 3, echoHold: 20, vulnerable: 5, vulnBonus: 0.5, levers: 2 }, {
     vfx: 'al_bell_drop',
     audio: 'sfx_boss_malgrath_loeschketten',
   }),
-  mechanic(BOSS, 'al_glutbecken', 'Glutbecken', { braziers: 4, safeArc: 28, safeMinRadius: 11.5, selfRelight: 20, selfRelightNgPlus: 0, usedGoesOutNgPlus: 1 }, { vfx: 'al_brazier_lit' }),
-  mechanic(BOSS, 'rune_channel', 'Glutbecken entzünden', { runes: 4, channel: 2, range: 2.2, both: 0, fireHitRelights: 1 }),
-  mechanic(BOSS, 'al_schrumpfender_hof', 'Der Hof brennt', { startRadius: 20, endRadius: 14.5, duration: 100, step: 0.5, tick: 0.5, zoneDmg: 0.4 }, {
+  mechanic(BOSS, 'al_glutbecken', 'Glutbecken', { safeArc: 28, safeMinRadius: 10.4, selfRelight: 20, selfRelightNgPlus: 0, usedGoesOutNgPlus: 1, fireHitRelights: 1 }, { vfx: 'al_brazier_lit' }),
+  mechanic(BOSS, 'al_schrumpfender_hof', 'Der Hof brennt', { startRadius: 18, endRadius: 13, duration: 100, step: 1 }, {
     windup: 2,
-    dmg: 0.4,
     telegraph: 'ring',
-    status: { id: 'burn', chance: 0.5, duration: 3 },
   }),
-  mechanic(BOSS, 'arena_hazard_cycle', 'Der Scheiterhaufen bricht aus', { interval: 14, count: 5, countCoop: 7, minRadius: 5, maxRadius: 14, pauseDuringCast: 1 }),
+  mechanic(BOSS, 'arena_hazard_cycle', 'Der Scheiterhaufen bricht aus', { interval: 14, firstDelay: 5, count: 5, countCoop: 7, minRadius: 5, maxRadius: 13, nearRadius: 3, radius: 1.2, warn: 1.1 }, {
+    dmg: 0.45,
+    status: { id: 'burn', chance: 0.3, duration: 2 },
+    vfx: 'hz_ember_rain',
+  }),
 ];
-
-// Follow-ups of the chain throw are referenced by index into the attack list (params are numeric).
-const kettenwurf = ATTACKS.find((a) => a.id === id('kettenwurf'));
-if (kettenwurf) {
-  kettenwurf.params.chainAttack = ATTACKS.findIndex((a) => a.id === id('hieb'));
-  kettenwurf.params.chainAttack2 = ATTACKS.findIndex((a) => a.id === id('befehl_feuer'));
-}
 
 export const BOSS_MALGRATH: BossDef = {
   id: BOSS,
@@ -194,6 +207,7 @@ export const BOSS_MALGRATH: BossDef = {
       name: 'Der Marschall',
       hpBelow: 1,
       attacks: [id('hieb'), id('zaehlstab'), id('sturmangriff'), id('glutwelle'), id('feuersaeulen')],
+      mechanics: ['al_kasernenhof'],
       onEnter: { announce: 'Stillgestanden. Ihr seid nicht auf meiner Liste.', duration: 0 },
       music: 'music_boss_malgrath_p1',
       arenaState: 'channels_closed',
@@ -201,7 +215,8 @@ export const BOSS_MALGRATH: BossDef = {
     {
       name: 'Appell',
       hpBelow: 0.65,
-      attacks: [id('hieb'), id('zaehlstab'), id('sturmangriff'), id('glutwelle'), id('feuersaeulen'), id('befehl_feuer'), id('kettenwurf'), id('appell'), id('brandmal'), id('die_zehntausend')],
+      attacks: [id('hieb'), id('zaehlstab'), id('sturmangriff'), id('glutwelle'), id('feuersaeulen'), id('befehl_feuer'), id('kettenwurf'), id('kettenhieb'), id('kettensalve'), id('appell'), id('brandmal'), id('die_zehntausend')],
+      mechanics: ['al_kasernenhof'],
       onEnter: {
         announce: 'Antreten.',
         duration: 3,
@@ -223,6 +238,8 @@ export const BOSS_MALGRATH: BossDef = {
         id('feuersaeulen'),
         id('befehl_feuer'),
         id('kettenwurf'),
+        id('kettenhieb'),
+        id('kettensalve'),
         id('brandmal'),
         id('scheiterhaufen'),
         id('rundschlag'),
@@ -231,7 +248,7 @@ export const BOSS_MALGRATH: BossDef = {
         id('die_zehntausend'),
         id('letzter_befehl'),
       ],
-      mechanics: ['al_loeschketten', 'al_glutbecken', 'rune_channel', 'al_schrumpfender_hof', 'arena_hazard_cycle'],
+      mechanics: ['al_kasernenhof', 'al_glutbecken', 'al_loeschketten', 'al_schrumpfender_hof', 'arena_hazard_cycle'],
       onEnter: {
         announce: 'Ich bin der Letzte in der Reihe.',
         duration: 3.5,

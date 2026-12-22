@@ -3,7 +3,7 @@
  * Everything here is allocation-free.
  */
 import { clamp } from '../../shared/math';
-import { circleBlocked, moveCircle, pushOutOfTiles, resolveProps } from '../movement';
+import { circleBlocked, moveCircle, pushOutOfTiles, resolveProps, sweepPath } from '../movement';
 import { CC, type Actor } from './entities';
 import type { World } from './world';
 
@@ -174,21 +174,5 @@ export function hasLos(w: World, ax: number, ay: number, bx: number, by: number)
  * Returns a shared scratch object.
  */
 export function sweepFree(w: World, x: number, y: number, dir: number, dist: number, r: number, flying: boolean): { x: number; y: number } {
-  const cx = Math.cos(dir);
-  const cy = Math.sin(dir);
-  spot.x = x;
-  spot.y = y;
-  const steps = Math.max(1, Math.ceil(dist / 0.25));
-  // walk to the far end, remember the last free position; walls block, pits only block the landing
-  for (let i = 1; i <= steps; i++) {
-    const d = (dist * i) / steps;
-    const nx = x + cx * d;
-    const ny = y + cy * d;
-    if (circleBlocked(w.layout, nx, ny, r, true)) break;
-    if (!circleBlocked(w.layout, nx, ny, r, flying)) {
-      spot.x = nx;
-      spot.y = ny;
-    }
-  }
-  return spot;
+  return sweepPath(w.layout, x, y, dir, dist, r, flying, spot);
 }

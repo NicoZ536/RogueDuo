@@ -278,6 +278,16 @@ export function dealDamage(
       if (!w.eventsSaturated) w.vfx('guard_block', tgt.x, tgt.y, tgt.facing, tgt.radius, tgt.id);
     }
   }
+  // weak arc of enemies (AiState.weakHalf / weakDir / weakMul): direct hits from that side count more
+  if (guard !== null && guard.weakHalf > 0 && src !== null && direct && (hf & HF.True) === 0) {
+    let wa = Math.atan2(src.y - tgt.y, src.x - tgt.x) - tgt.facing - guard.weakDir;
+    wa = Math.abs(wa) % (Math.PI * 2);
+    if (wa > Math.PI) wa = Math.PI * 2 - wa;
+    if (wa <= guard.weakHalf) {
+      amount *= guard.weakMul;
+      if (!w.eventsSaturated) w.vfx('weak_hit', tgt.x, tgt.y, tgt.facing + guard.weakDir, tgt.radius, tgt.id);
+    }
+  }
   if (!(amount > 0)) amount = 0;
   // coop_damage_share_20: after the victim's own mitigation, before shields
   if (tp && amount > 0 && (hf & HF.Thorns) === 0) amount = redirected(w, tgt, src, shareDamage(w, tp, damageAfterHooks(w, tp, amount)), hf);

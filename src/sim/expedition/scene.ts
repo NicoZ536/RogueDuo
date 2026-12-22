@@ -33,7 +33,7 @@ import { ROOM_LOGIC, type RoomLogic } from './rooms';
 import { pickBoonWithDuo } from './services';
 import { StoryRunner, type StoryHost } from './story';
 
-export const INTRO_TIME = 1.2;
+export const INTRO_TIME = 0.9;
 export const CLEAR_DELAY = 0.8;
 export const DOOR_RADIUS = 1.7;
 export const DOOR_HOLD = 1;
@@ -280,6 +280,9 @@ export class ExpeditionScene implements Scene, StoryHost {
       // secret rooms are only ever entered through a secret exit
       exits: Math.max(1, node.next.filter((id) => map.nodes[id].type !== 'secret').length),
       secretExit: node.next.some((id) => map.nodes[id].type === 'secret'),
+      expeditionId: this.setup.expeditionId,
+      layer: node.layer,
+      layers: this.gen.layers.length,
     };
     const logic = ROOM_LOGIC[node.type] ?? ROOM_LOGIC.combat;
     if (info.variant) req.variant = info.variant;

@@ -141,7 +141,7 @@ export function resolveAim(w: World, a: Actor, ab: ResolvedAbility, prefDir: num
   if (kind === 'enemy') {
     const melee = ab.tags.includes('melee');
     // melee attacks that glide to their target (abilities/magnet) look correspondingly further
-    const e = pickEnemy(w, a, range + (melee ? Math.max(1.2, magnetReach(ab) + 0.3) : 1.5), prefDir, true);
+    const e = pickEnemy(w, a, range + (melee ? Math.max(1.2, magnetReach(ab) + a.radius) : 1.5), prefDir, true);
     if (e) {
       out.target = e;
       out.x = e.x;

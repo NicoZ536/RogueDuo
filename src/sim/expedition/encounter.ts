@@ -6,8 +6,11 @@
  * prepared enemy spawn points that are at least 6 m away from every player. Elite packs carry affixes rolled
  * for the difficulty (DifficultyDef.eliteAffixes).
  *
+ * Flow (docs/GAME_FEEL.md §3): a wave arrives as two or three packs from different sides, a moment apart, and the
+ * next wave already comes in when only a quarter of the current one (at most three) is left standing.
+ *
  * Budget = base(room type, layer) × difficulty × players × modifiers:
- *   base      10 + 2·layer (capped at 34) for combat; other kinds scale it (see BUDGET_FACTOR)
+ *   base      13 + 2.2·layer (capped at 40) for combat; other kinds scale it (see BUDGET_FACTOR)
  *   difficulty  1 + 0.15 · DifficultyDef.order
  *   players     ×1.5 with two players
  */
@@ -22,8 +25,12 @@ import { spawnEnemy, type SpawnOpts } from '../enemies/spawn';
 import { randomFreeCell, type Point } from '../world/grid';
 
 export const SPAWN_TELEGRAPH = 0.8;
-export const SPAWN_FADE = 0.5;
-export const WAVE_PAUSE = 1.2;
+export const SPAWN_FADE = 0.4;
+/** Breather before the next wave; shorter when it overlaps with survivors of the last one. */
+export const WAVE_PAUSE = 0.9;
+export const OVERLAP_PAUSE = 0.35;
+/** Delay between the packs of one wave. */
+const PACK_DELAY = 0.7;
 export const MAX_WAVE_ENEMIES = 16;
 export const MIN_SPAWN_DIST = 6;
 /** Engine enemies used when a region has no runnable enemies (content not loaded). */
@@ -80,8 +87,25 @@ export function buildEnemyPool(region: RegionDef | null | undefined, stage: numb
 
 export function encounterBudget(w: World, kind: EncounterKind, layer: number, mul = 1): number {
   const diff = DB.difficulties.find(w.difficultyId);
-  const base = Math.min(34, 10 + 2 * layer);
+  const base = Math.min(40, 13 + 2.2 * layer);
   return base * BUDGET_FACTOR[kind] * (1 + 0.15 * (diff ? diff.order : 0)) * (w.playerCount() > 1 ? 1.5 : 1) * mul;
+}
+
+/**
+ * Placement rules of single enemies (regional specialities: divers need water, supports need company …), registered
+ * by region scripts. All parts are optional.
+ */
+export interface SpawnRule {
+  /** May this enemy appear in the current room at all? Asked once per encounter. */
+  allowed?(w: World): boolean;
+  /** Only bought when the wave already holds this many other enemies. */
+  minOthers?: number;
+  /** Move the entry point; must stay ≥ MIN_SPAWN_DIST from the players. `points` = prepared points of the room. */
+  place?(w: World, at: Point, points: readonly Point[]): Point;
+}
+const spawnRules = new Map<string, SpawnRule>();
+export function registerSpawnRule(enemyId: string, rule: SpawnRule): void {
+  spawnRules.set(enemyId, rule);
 }
 
 interface SpawnJob {
@@ -122,6 +146,12 @@ export class Encounter {
   private grace = 0;
   private readonly affixScratch: string[] = [];
   private readonly far: Point[] = [];
+  /** Enemies already bought for the running wave (SpawnRule.minOthers). */
+  private placed = 0;
+  /** Survivors of the current wave at which the next one starts. */
+  private overlap = 0;
+  /** Directions the packs of the current wave come from. */
+  private readonly fronts: Point[] = [];
 
   constructor(
     private readonly w: World,
@@ -139,7 +169,8 @@ export class Encounter {
     this.extraAffixes = cfg.extraAffixes ?? 0;
     this.eliteChance = cfg.eliteChance ?? 0;
     this.level = cfg.level;
-    this.pool = cfg.pool;
+    this.pool = cfg.pool.filter((e) => spawnRules.get(e.def.id)?.allowed?.(this.w) ?? true);
+    if (this.pool.length === 0) this.pool = cfg.pool;
     this.points = cfg.points;
     this.pause = 0;
     this.grace = 0;
@@ -158,11 +189,14 @@ export class Encounter {
     if (!this.active) return false;
     const w = this.w;
     if (this.grace > 0) this.grace -= dt;
-    if (this.pending > 0 || w.enemiesAlive > 0 || this.grace > 0) return false;
+    if (this.pending > 0 || this.grace > 0) return false;
     if (this.wave >= this.waves) {
+      if (w.enemiesAlive > 0) return false;
       this.active = false;
       return true;
     }
+    if (w.enemiesAlive > this.overlap) return false;
+    if (w.enemiesAlive > 0 && this.pause > OVERLAP_PAUSE) this.pause = OVERLAP_PAUSE;
     this.pause -= dt;
     if (this.pause > 0) return false;
     this.nextWave();
@@ -194,6 +228,40 @@ export class Encounter {
     return randomFreeCell(w.layout, this.rng, { margin: 2, clearance: 0.8, avoid, tries: 80 }) ?? randomFreeCell(w.layout, this.rng, { margin: 2, clearance: 0.6 }) ?? w.layout.tags.center;
   }
 
+  /** Choose up to three entry points that lie far apart for the packs of a wave. */
+  private pickFronts(count: number): void {
+    const f = this.fronts;
+    f.length = 0;
+    f.push(this.spawnPoint());
+    while (f.length < count) {
+      let best: Point | null = null;
+      let bd = 36;
+      for (let t = 0; t < 8; t++) {
+        const p = this.spawnPoint();
+        let d = Infinity;
+        for (const o of f) d = Math.min(d, (p.x - o.x) * (p.x - o.x) + (p.y - o.y) * (p.y - o.y));
+        if (d > bd) {
+          bd = d;
+          best = p;
+        }
+      }
+      if (!best) return;
+      f.push(best);
+    }
+  }
+  /** The n-th place of a pack: the entry point first, then prepared points around it. */
+  private packPoint(front: Point, n: number): Point {
+    if (n === 0) return front;
+    const w = this.w;
+    const near = randomFreeCell(w.layout, this.rng, { margin: 2, clearance: 0.7, area: { x: front.x - 2.6, y: front.y - 2.6, w: 5.2, h: 5.2 }, tries: 12 });
+    if (!near) return front;
+    for (let i = 0; i < 2; i++) {
+      const pl = w.players[i];
+      if (pl && (pl.actor.x - near.x) * (pl.actor.x - near.x) + (pl.actor.y - near.y) * (pl.actor.y - near.y) < MIN_SPAWN_DIST * MIN_SPAWN_DIST) return front;
+    }
+    return near;
+  }
+
   /** Schedule one telegraphed spawn. */
   spawn(id: string, at: Point | null, opts: SpawnOpts, delay = 0): void {
     const w = this.w;
@@ -208,13 +276,16 @@ export class Encounter {
     w.telegraph({ k: 'circle', r: opts.elite ? 1.4 : 0.9 }, d.x, d.y, 0, delay + SPAWN_TELEGRAPH, true, undefined, 'danger');
   }
 
+  private affordable(e: PoolEntry, maxCost: number): boolean {
+    return Math.max(0.5, e.def.threat) <= maxCost && (spawnRules.get(e.def.id)?.minOthers ?? 0) <= this.placed;
+  }
   private pick(maxCost: number): EnemyDef | null {
     let total = 0;
-    for (const e of this.pool) if (Math.max(0.5, e.def.threat) <= maxCost) total += e.weight;
+    for (const e of this.pool) if (this.affordable(e, maxCost)) total += e.weight;
     if (total <= 0) return null;
     let r = this.rng.next() * total;
     for (const e of this.pool) {
-      if (Math.max(0.5, e.def.threat) > maxCost) continue;
+      if (!this.affordable(e, maxCost)) continue;
       r -= e.weight;
       if (r < 0) return e.def;
     }
@@ -232,6 +303,8 @@ export class Encounter {
     const share = (WAVE_SHARE[this.waves - 1] ?? WAVE_SHARE[0])[this.wave - 1] ?? 1 / this.waves;
     let budget = this.budget * share;
     let count = 0;
+    this.placed = 0;
+    this.pickFronts(budget > 7 ? 3 : 2);
     // elite pack: in the last wave
     if (this.elites > 0 && this.wave === this.waves) {
       const range = diff ? diff.eliteAffixes : ([1, 1] as const);
@@ -249,6 +322,7 @@ export class Encounter {
       }
     }
     let guard = 0;
+    let packed = 0;
     while (budget > 0.25 && count < MAX_WAVE_ENEMIES && guard++ < 64) {
       // the wave always contains at least one enemy, even when the budget is tiny
       const def = this.pick(count === 0 ? Infinity : budget + 0.5) ?? null;
@@ -261,8 +335,14 @@ export class Encounter {
         opts.elite = true;
         opts.affixes = rollEliteAffixes(w, this.rng, range[0] + this.extraAffixes, this.affixScratch).slice();
       }
-      this.spawn(def.id, null, opts, count * 0.1);
+      const pack = packed % this.fronts.length;
+      const entry = this.packPoint(this.fronts[pack], (packed / this.fronts.length) | 0);
+      const at = spawnRules.get(def.id)?.place?.(w, entry, this.points) ?? entry;
+      this.spawn(def.id, at, opts, pack * PACK_DELAY + ((packed / this.fronts.length) | 0) * 0.08);
+      packed++;
       count++;
+      this.placed++;
     }
+    this.overlap = this.wave < this.waves ? Math.min(3, Math.floor(count * 0.25)) : 0;
   }
 }

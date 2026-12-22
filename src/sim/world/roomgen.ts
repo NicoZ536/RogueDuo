@@ -46,6 +46,10 @@ export interface RoomRequest {
   arena?: string;
   /** Puzzle / challenge / treasure variant ('plates' | 'barrier' | 'crystals', 'cursed' …); omitted = seeded pick. */
   variant?: string;
+  /** Expedition context (theme choice, hazard quota): expedition id ('free' for free runs), layer and layer count. */
+  expeditionId?: string;
+  layer?: number;
+  layers?: number;
   /** Hub only. */
   hubLevels?: Record<string, number>;
 }
@@ -162,6 +166,27 @@ export const ROOM_SIZES: Record<RoomType, readonly [number, number, number, numb
 };
 
 const COMBAT_TYPES: readonly RoomType[] = ['combat', 'elite', 'treasure', 'event', 'challenge', 'miniboss', 'boss'];
+
+const r2 = (v: number): number => Math.round(v * 100) / 100;
+/** Round placements to centimetres: the layout travels to the partner as JSON once per room. */
+export function compact(l: RoomLayout): void {
+  for (const p of l.props) {
+    p.x = r2(p.x);
+    p.y = r2(p.y);
+    p.rot = r2(p.rot);
+    p.scale = r2(p.scale);
+  }
+  for (const h of l.hazards) {
+    h.x = r2(h.x);
+    h.y = r2(h.y);
+    h.r = r2(h.r);
+    if (h.phase !== undefined) h.phase = r2(h.phase);
+  }
+  for (const li of l.lights) {
+    li.x = r2(li.x);
+    li.y = r2(li.y);
+  }
+}
 
 export class RoomBuilder {
   readonly l: RoomLayout;
@@ -477,6 +502,7 @@ export class RoomBuilder {
   finish(): RoomLayout {
     const l = this.l;
     const meta = this.meta;
+    compact(l);
     this.repair();
     meta.exits.forEach((e, i) => (l.tags[`exit${i}`] = { x: e.x, y: e.y }));
     if (meta.secretExit) l.tags.exit_secret = { x: meta.secretExit.x, y: meta.secretExit.y };

@@ -181,7 +181,8 @@ export class World {
   /** Sim time from which the shared life pledge (`coop_life_pledge`) is ready again. */
   pledgeReadyAt = 0;
   /** Per-room state, reset by setLayout. */
-  readonly room = { eliteRefillUsed: false };
+  /** `ownGround`: a region hazard has taken over the effects of Tile.Lava / Tile.Cracked in this room (world/tiles.ts skips them). */
+  readonly room = { eliteRefillUsed: false, ownGround: false };
   /**
    * Team flags cached by coop/teamflags.syncTeamState (hot-path readers must not do map lookups per hit):
    * `coop_sync_kill`, `coop_tether` (+ range / root), resonance window bonus in seconds.
@@ -531,6 +532,7 @@ export class World {
     this.layout = layout;
     this.roomSerial++;
     this.room.eliteRefillUsed = false;
+    this.room.ownGround = false;
     for (let i = 0; i < 2; i++) {
       const pl = this.players[i];
       if (!pl) continue;

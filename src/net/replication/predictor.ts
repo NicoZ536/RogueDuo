@@ -15,7 +15,7 @@
  * ability movement come from the host and show up as corrections. `forceMove` lets the app predict a dash.
  */
 import type { PlayerHud, PlayerInput, RoomLayout, Snapshot } from '../../sim/api';
-import { circleBlocked, stepMovement, type MoveParams, type MoveState, type PropRadiusFn } from '../../sim/movement';
+import { circleBlocked, moveCircle, stepMovement, type MoveParams, type MoveState, type PropRadiusFn } from '../../sim/movement';
 
 export interface PredictorOptions {
   /** Collision radius per PropDef id (from the data registry). Without it props are ignored. */
@@ -34,6 +34,11 @@ const HISTORY = 256;
 const FLAG_INVERTED = 1;
 const FLAG_FLYING = 2;
 const FLAG_FORCED = 4;
+const FLAG_FORCED_END = 8;
+/** The forced movement was a teleport (one tick): no speed is left afterwards. */
+const FLAG_TELEPORT = 16;
+/** Share of the dash velocity that is left when it ends (same as the host, players/control.ts). */
+const FORCE_EXIT = 0.25;
 
 export class MovePredictor {
   /** Position / velocity to render (prediction + correction blending). */
@@ -84,6 +89,7 @@ export class MovePredictor {
   private forceVx = 0;
   private forceVy = 0;
   private forceFlying = false;
+  private forceTeleport = false;
 
   constructor(opts: PredictorOptions = {}) {
     this.dt = opts.simDt ?? 1 / 60;
@@ -126,6 +132,7 @@ export class MovePredictor {
     this.forceVx = vx;
     this.forceVy = vy;
     this.forceFlying = flying;
+    this.forceTeleport = this.forceTicks === 1;
   }
 
   /**
@@ -146,7 +153,7 @@ export class MovePredictor {
     let speed = hud.moveSpeed;
     if (this.forceTicks > 0) {
       this.forceTicks--;
-      flags = FLAG_FORCED | (this.forceFlying ? FLAG_FLYING : 0);
+      flags = FLAG_FORCED | (this.forceFlying ? FLAG_FLYING : 0) | (this.forceTicks === 0 ? FLAG_FORCED_END : 0) | (this.forceTeleport ? FLAG_TELEPORT : 0);
       mx = this.forceVx;
       my = this.forceVy;
       speed = 0;
@@ -178,13 +185,11 @@ export class MovePredictor {
     p.radius = radius;
     p.flying = (flags & FLAG_FLYING) !== 0;
     if (flags & FLAG_FORCED) {
-      // forced velocity: full "stick" in the direction of travel at that speed
-      const len = Math.sqrt(mx * mx + my * my);
-      p.speed = len;
-      p.inverted = false;
-      s.vx = mx;
-      s.vy = my;
-      stepMovement(s, len > 0 ? mx / len : 0, len > 0 ? my / len : 0, p, layout, this.dt, this.propRadius, this.deadProps);
+      // like the host's dash: straight through props, stopped by walls only
+      moveCircle(s, mx * this.dt, my * this.dt, radius, layout, p.flying);
+      const keep = flags & FLAG_TELEPORT ? 0 : flags & FLAG_FORCED_END ? FORCE_EXIT : 1;
+      s.vx = mx * keep;
+      s.vy = my * keep;
       return;
     }
     p.speed = speed;

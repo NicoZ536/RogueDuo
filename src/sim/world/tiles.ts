@@ -57,6 +57,7 @@ export function stepTiles(w: World, dt: number): void {
     const cell = cy * l.w + cx;
     const tile = l.tiles[cell];
     if (tile === Tile.Floor || tile === Tile.FloorAlt) continue;
+    if (w.room.ownGround && (tile === Tile.Lava || tile === Tile.Cracked)) continue;
     if (tile === Tile.Water) applyStatus(w, a, WET, 1, 3, null);
     else if (tile === Tile.Lava) {
       if (a.boss) continue;

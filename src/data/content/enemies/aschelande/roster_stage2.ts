@@ -31,7 +31,7 @@ export const AL_ROSTER_STAGE2: EnemyDef[] = [
     threat: 3,
     ai: { archetype: 'caster', params: { min: 7, max: 11, fleeBelow: 4.5, interruptible: 1, interruptStagger: 1.5 } },
     attacks: [
-      atk(ASCHENSEHERIN, 'feuersaeule', 'Feuersäule', 'ground_aoe', T(4.5, 3, 12, 1.3, 0.5), 1.4, 'fire', 'cast_ground', { radius: 2.5, count: 1, track: 0.35 }, {
+      atk(ASCHENSEHERIN, 'feuersaeule', 'Feuersäule', 'al_feuersaeule', T(4.5, 3, 12, 1.3, 0.5), 1.4, 'fire', 'cast_ground', { radius: 2.5, count: 1, track: 0.35 }, {
         telegraph: 'circle',
         status: { id: 'burn', chance: 0.5, duration: 3 },
         vfx: 'pillar_fire',
@@ -100,7 +100,7 @@ export const AL_ROSTER_STAGE2: EnemyDef[] = [
     statusImmune: ['fear', 'blind'],
     xp: 36,
     threat: 3,
-    ai: { archetype: 'assassin', params: { preferWeakest: 1, stealthBetween: 1, revealInFire: 1, retreatAfterStrike: 2.5, retreatDist: 7 } },
+    ai: { archetype: 'assassin', params: { stealth: 1, stealthTime: 5, revealInFire: 1, retreat: 2.5, orbit: 7 } },
     attacks: [
       atk(RUSSKLINGE, 'rauchschritt', 'Rauchschritt', 'teleport_strike', T(7, 3, 14, 0.7, 0.6), 1.3, 'shadow', 'special1', { radius: 1.8, behind: 1.2, fade: 0.3, pickWeakest: 1 }, {
         telegraph: 'circle',
@@ -111,8 +111,9 @@ export const AL_ROSTER_STAGE2: EnemyDef[] = [
         status: { id: 'bleed', chance: 0.6, duration: 4 },
         vfx: 'slash_shadow',
       }),
-      atk(RUSSKLINGE, 'russwolke', 'Rußwolke', 'mine', T(14, 0, 6, 0.6, 0.4), 0.5, 'shadow', 'cast1', { radius: 2.4, armTime: 0.8, duration: 8, count: 1 }, {
+      atk(RUSSKLINGE, 'russwolke', 'Rußwolke', 'mine', T(14, 0, 6, 0.6, 0.4), 0.5, 'shadow', 'cast1', { radius: 2.4, triggerRadius: 1.6, armTime: 0.8, fuse: 0.5, duration: 8, count: 1, maxZones: 2, spread: 1.5 }, {
         telegraph: 'circle',
+        zone: 'al_russfalle',
         status: { id: 'blind', chance: 1, duration: 2 },
         vfx: 'cloud_shadow',
         weight: 0.4,
@@ -142,9 +143,9 @@ export const AL_ROSTER_STAGE2: EnemyDef[] = [
     statusImmune: ['burn', 'fear', 'bleed'],
     xp: 72,
     threat: 6,
-    ai: { archetype: 'charger', params: { chargeMin: 6, turnRate: 70, exposeAfterCharge: 2.5, backDamageTaken: 0.5, frostSlow: 0.3, frostSlowDuration: 5 } },
+    ai: { archetype: 'charger', params: { min: 6, turnRate: 70, exposeAfterCharge: 2.5, backDamageTaken: 0.5, frostSlow: 0.3, frostSlowDuration: 5 } },
     attacks: [
-      atk(MAGMAKOLOSS, 'sturmlauf', 'Sturmlauf', 'charge', T(9, 6, 14, 1, 1.4), 1.5, 'physical', 'special1', { length: 12, width: 2.4, speed: 15, knockback: 4, wallStun: 1.5, breaksBridges: 1, breaksProps: 1 }, {
+      atk(MAGMAKOLOSS, 'sturmlauf', 'Sturmlauf', 'charge', T(9, 6, 14, 1, 1.4), 1.5, 'physical', 'special1', { length: 12, width: 2.4, speed: 15, knockback: 4, wallStun: 1.5, breaksProps: 1 }, {
         telegraph: 'line',
         vfx: 'ground_crack_lava',
       }),
@@ -152,7 +153,7 @@ export const AL_ROSTER_STAGE2: EnemyDef[] = [
         telegraph: 'circle',
         vfx: 'ground_crack_lava',
       }),
-      atk(MAGMAKOLOSS, 'magmaspeien', 'Magmaspeien', 'breath', T(12, 2, 7, 1, 1), 0.5, 'fire', 'special2', { radius: 7, arc: 50, duration: 1.6, tick: 0.4, zoneDuration: 6, zoneDmg: 0.35 }, {
+      atk(MAGMAKOLOSS, 'magmaspeien', 'Magmaspeien', 'breath', T(12, 2, 7, 1, 1), 0.5, 'fire', 'special2', { radius: 7, arc: 50, duration: 1.6, tick: 0.4, zoneDuration: 6, zoneDmg: 0.35, zoneInterval: 4, zoneDistance: 0, zoneRadius: 8 }, {
         telegraph: 'cone',
         zone: 'al_magmalache',
         status: { id: 'burn', chance: 0.5, duration: 3 },

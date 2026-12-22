@@ -10,6 +10,7 @@ import { S, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import { aiInit, getAiArchetype } from './ai';
 import { getEliteAffixScript } from './elite';
+import { getEnemyScript } from './scripts';
 import { enemyArmorLevelMul, enemyLevelFor, scaledEnemyDamage, scaledEnemyHp, scaledEnemyXp } from './scaling';
 
 export interface SpawnOpts {
@@ -150,6 +151,12 @@ export function spawnEnemy(w: World, defId: string, x: number, y: number, opts?:
   for (let i = 0; i < e.affixes.length; i++) {
     const ad = affixIds ? DB.eliteAffixes.find(affixIds[i]) : undefined;
     if (ad) e.affixes[i].onSpawn?.(w, e, ad);
+  }
+  // behaviour script of this very enemy (enemies/scripts.ts)
+  const own = getEnemyScript(def.id);
+  if (own) {
+    e.affixes.push(own);
+    own.onSpawn?.(w, e);
   }
   for (let i = 0; i < w.modifiers.length; i++) w.modifiers[i].script?.onEnemySpawn?.(w, w.modifiers[i].def, e);
   aiInit(w, e);

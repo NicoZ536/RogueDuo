@@ -128,7 +128,7 @@ export function depthField(l: RoomLayout): Uint8Array {
 
 /** Distance to walkable ground north of a cell (what stands here is between that ground and the camera), or 99. */
 function groundBehind(l: RoomLayout, x: number, y: number): number {
-  for (let k = 1; k <= 6; k++) for (let ox = -1; ox <= 1; ox++) if (isWalkable(l, x + ox, y - k)) return k;
+  for (let k = 1; k <= 9; k++) for (let ox = -1; ox <= 1; ox++) if (isWalkable(l, x + ox, y - k)) return k;
   return 99;
 }
 
@@ -156,7 +156,7 @@ export function backdrop(b: RoomBuilder, spec: BackdropSpec): number {
       const d = depth[i];
       if (d < 2 || d > 5) continue;
       const behind = groundBehind(l, x, y);
-      const hides = behind <= 6;
+      const hides = behind <= 9;
       if (hides && behind > 4) continue; // open strip, so that the south edge does not end in a hedge
       const list = hides || d === 2 ? (hides ? spec.low : rng.chance(0.3) ? spec.low : spec.tall) : spec.tall;
       if (list.length === 0 || !rng.chance(d === 2 ? chance : chance * 0.55)) continue;
@@ -164,6 +164,7 @@ export function backdrop(b: RoomBuilder, spec: BackdropSpec): number {
       let scale = rng.range(sc[0], sc[1]) * (d > 2 && !hides ? 1.25 : 1);
       // the trunk stays inside the wall mass: walkable ground begins (d - 0.5) m away
       const r = propRadius(def);
+      if (d === 2 && r >= 1 && list === spec.tall) continue; // giants stand further back, their crowns reach far
       const room = d - 0.8;
       if (r * scale > room) scale = room / r;
       const px = x + 0.5 + rng.range(-0.25, 0.25);

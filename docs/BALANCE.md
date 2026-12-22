@@ -94,7 +94,8 @@ Magierstab durchschlagend). Der Vernichter trifft dabei meist mehrere Gegner.
 `EnemyDef.hp` / `damage` sind Werte auf Gegnerstufe 1.
 
 ```
-LP      = hp     × (1 + 0,16 × (L − 1)) × 1,022^(L − 1) × Schwierigkeit.enemyHp  × (2 Spieler: 1,6) × (Elite: 9)
+LP      = hp     × (1 + 0,16 × (L − 1)) × 1,022^(L − 1) × Schwierigkeit.enemyHp  × (2 Spieler: 1,6) × Rang
+          Rang: Elite 9 · Wächter / Boss 1 · normale Gegner 0,86 (NORMAL_HP_MUL)
 Schaden = damage × (1 + 0,10 × (L − 1)) × 1,02^(L − 1)  × Schwierigkeit.enemyDmg × (Elite: 1,25)
 Rüstung = armor  × (1 + 0,02 × (L − 1))
 EP      = xp     × (1 + 0,12 × (L − 1)) × Schwierigkeit.xpMul × (Elite: 4)
@@ -147,6 +148,33 @@ Rohwerte aus 3.3 gegen `LP 70` (trash), `70 × 9` (Elite) und `8000` (Boss), ein
 Synergien — Kämpfe sind dann etwa 20–25 % kürzer. Einkommender Schaden: ein `melee`-Treffer (11) kostet den
 Vernichter auf Stufe 1 ≈ 3,8 % (nach Rüstung), auf Stufe 60 ohne Ausrüstung ≈ 5,8 %; die Arkanistin ≈ 6,5 % bzw.
 ≈ 12,9 %.
+
+Die Zeile „trash" rechnet mit `hp` ohne den Rang-Faktor 0,86; die gemessenen Zeiten stehen in 4.3.
+
+### 4.3 Gemessene Zeit bis zum Tod, Stufe 1–5 (Startausrüstung)
+
+Bot mit Startausrüstung und gewöhnlicher Waffe der Stufe (keine Talente), Trainingshalle, KI an, Start 6 m entfernt, Mittel aus 5 festen Seeds;
+Zeit vom ersten Treffer bis zum Tod / direkte Treffer. Werkzeug: `tests/unit/sim/feel/kit.ts` (`fight`), Grenzen: `feel/tempo.test.ts`.
+„Vorher" = Stand vor dem Kampfgefühl-Durchgang.
+
+| Gegner (nur Grundangriff) | Vernichter St. 1 vorher → jetzt | St. 5 vorher → jetzt | Arkanistin St. 1 vorher → jetzt | St. 5 vorher → jetzt |
+|---|---|---|---|---|
+| Dornling (swarmer) | 0,47 s / 2,0 → 0,47 s / 2,0 | 0,47 / 2,0 → 0,47 / 2,0 | 0,57 / 3,0 → 0,59 / 3,0 | 0,57 / 3,8 → 0,59 / 3,8 |
+| Moderwolf (melee) | 1,31 / 3,8 → **0,93 / 3,0** | 1,31 / 3,8 → 1,31 / 3,8 | 1,69 / 6,2 → 1,94 / 6,8 | 2,03 / 7,2 → 2,16 / 8,0 |
+| Sporenschütze (ranged) | 0,93 / 3,0 → 0,93 / 3,0 | 0,93 / 3,0 → 0,93 / 3,0 | 0,78 / 4,8 → 0,79 / 4,8 | 0,83 / 5,0 → 0,85 / 5,0 |
+| Borkenwächter (armored, Deckung) | 12,4 / 27,6 → **3,7 / 9,0** | 14,6 / 32,2 → **4,6 / 10,8** | 6,2 / 30,2 → **3,1 / 15,0** | 7,3 / 35,8 → **3,3 / 16,6** |
+| Rudel 4 Dornlinge + 2 Wölfe | 2,66 → 2,02 s | 2,66 → 2,70 s | 5,03 → 5,23 s | 5,69 → 6,22 s |
+| dasselbe Rudel mit Skills | 2,62 → 2,55 s | 3,01 → 2,85 s | 2,07 → 1,91 s | 2,74 → 2,22 s |
+| Elite-Moderwolf, mit Skills | 12,7 → 12,2 s | 14,4 → 13,7 s | 10,3 → 10,6 s | 11,8 → 12,4 s |
+| Elite-Moderwolf, zu zweit | 10,1 → 9,1 s | 11,3 → 9,8 s | 9,1 → 8,5 s | 10,9 → 9,6 s |
+
+Dornenkönigin (Siegelwächter), Stufe 5, mit Skills: Vernichter 79 → 82 s, Arkanistin 62 → 71 s.
+
+Was sich geändert hat: `NORMAL_HP_MUL` 0,86 und die brechbare Deckung der Schildträger. Zwischen beiden Messungen hat die Klassenarbeit
+auch die Werte der Fähigkeiten verändert (Arkanistin: Zauberstab 0,66 → 0,55 je Geschoss, also 17 % weniger) — die längeren Zeiten der Arkanistin mit
+Grundangriffen kommen daher, nicht aus dem Kern. „3–4 Treffer" gilt für mittlere und schwere Waffen; leichte Waffen brauchen mehr, dafür
+schnellere Treffer. Weil einzelne Gegner schneller fallen, muss das Tempo der Räume über größere, überlappende Gruppen kommen
+(`src/sim/expedition/encounter.ts`).
 
 ## 5. Status-Richtwerte (`src/data/content/core/statuses.ts`)
 

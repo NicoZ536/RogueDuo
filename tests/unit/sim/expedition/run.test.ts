@@ -71,6 +71,7 @@ describe('full expedition (solo)', () => {
     expect(of(r.ev, 'roomClear').length).toBeGreaterThanOrEqual(3);
     expect(of(r.ev, 'wave').length).toBeGreaterThan(4);
     expect(of(r.ev, 'music').map((e) => e.id)).toEqual(expect.arrayContaining(['music_fw_explore', 'music_fw_combat', 'music_victory']));
+    expect(of(r.ev, 'env').map((e) => e.change)).toEqual(expect.arrayContaining(['boss', 'normal']));
     expect(of(r.ev, 'announce').some((e) => e.style === 'region')).toBe(true);
     expect(of(r.ev, 'announce').some((e) => e.style === 'boss')).toBe(true);
     expect(of(r.ev, 'telegraph').length).toBeGreaterThan(10); // spawn telegraphs

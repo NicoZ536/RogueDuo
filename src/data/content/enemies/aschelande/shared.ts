@@ -6,7 +6,8 @@
  *  - `zoneDmg`   tick damage of a zone left behind, as a multiplier of the attacker's damage stat;
  *  - `zoneDuration` / `zoneRadius` override the ZoneDef values of `EnemyAttackDef.zone`;
  *  - boss mechanics read their tunables from the boss attack whose `pattern` equals the mechanic id
- *    ("parameter carrier": weight 0, never part of a phase's attack list).
+ *    ("parameter carrier": weight 0, never part of a phase's attack list);
+ *  - `al_*` patterns and mechanics are implemented in src/sim/regions/aschelande.
  */
 import type { DamageType } from '../../../../shared/ids';
 import type { AnimId, EnemyAttackDef, ProjectileDef, ZoneDef } from '../../../types';
@@ -136,6 +137,17 @@ export const AL_ZONES: ZoneDef[] = [
   fireZone('al_lavalache', 'Schlackelache', 2.2, 6, 0.6, 'pool_lava', ['lava']),
   fireZone('al_glutspur', 'Glutspur', 1.3, 5, 0.3, 'field_fire_trail'),
   fireZone('al_brandspur', 'Brandspur', 1.3, 6, 0.4, 'field_fire_brand'),
+  {
+    // Rußklinge: soot charge on the ground; the pattern 'mine' springs it (the zone itself does nothing).
+    id: 'al_russfalle',
+    name: 'Rußladung',
+    shape: 'circle',
+    radius: 1.6,
+    duration: 8,
+    tickInterval: 0.1,
+    tags: ['shadow', 'smoke'],
+    visual: 'cloud_shadow',
+  },
   {
     // Magmakoloss breath: the cone he sprayed stays liquid for a while (radius/width are overridden by the pattern).
     id: 'al_magmalache',

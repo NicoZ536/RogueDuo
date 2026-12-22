@@ -188,6 +188,26 @@ describe('arenas', () => {
     }
   });
 
+  it('warden arenas of the forest and one arena per region: open heart, all tags, valid', () => {
+    const cases: [string, 'miniboss' | 'boss', string][] = [['fluesterwald', 'miniboss', 'arena_dornenkoenigin'], ['fluesterwald', 'miniboss', 'arena_hohler_ritter']];
+    for (const r of DB.regions.all()) for (const rt of ['miniboss', 'boss'] as const) cases.push([r.id, rt, `arena_${r.id}`]);
+    for (const [regionId, roomType, arena] of cases) {
+      const region = DB.regions.all().find((r) => r.id === regionId)!;
+      expect(getArena(arena), arena).toBeTypeOf('function');
+      for (let s = 1; s <= 25; s++) {
+        const l = generateRoom({ scene: region.id, region, roomType, seed: s * 911, roomId: 9, exits: 1, arena });
+        expect(validateRoom(l, roomMeta(l)), `${arena}/${s}`).toEqual([]);
+        for (const t of ['center', 'boss', 'seal', 'exit0']) expect(l.tags[t], `${arena} ${t}`).toBeDefined();
+        // nothing solid within 4 m of the centre: telegraphs stay readable
+        const c = l.tags.center;
+        for (const p of l.props) if (propRadius(p.def) > 0) expect(Math.hypot(p.x - c.x, p.y - c.y), `${arena}/${s} ${p.def}`).toBeGreaterThan(4);
+      }
+    }
+    // his charge needs something to crash into
+    const hall = generateRoom({ scene: 'fluesterwald', region: FW, roomType: 'miniboss', seed: 3, roomId: 9, exits: 1, arena: 'arena_hohler_ritter' });
+    expect(hall.props.filter((p) => p.def === 'fw_ruin_pillar').length).toBeGreaterThanOrEqual(6);
+  });
+
   it('unknown arena ids fall back: region arena for wardens, generic circle otherwise', () => {
     for (let s = 1; s <= 60; s++) {
       const warden = generateRoom(req('miniboss', s, { exits: 1 }));
@@ -213,7 +233,6 @@ describe('generic generator', () => {
         for (const rt of ROOM_TYPES) {
           const seed = (s * 40503 + rt.length * 131) >>> 0;
           const r: RoomRequest = { scene: region ? region.id : 'training', region, roomType: rt, seed, roomId: s % 10, exits: 1 + (s % 3), secretExit: s % 9 === 0 && rt !== 'puzzle' };
-          expect(region === null || getRoomGen(region.roomGen) === undefined, `${region?.id} uses the fallback`).toBe(true);
           errs.push(...check(r));
         }
         if (errs.length > 20) break;

@@ -12,7 +12,7 @@
 import type { RoomType } from '../../shared/ids';
 import { Tile, type RoomLayout } from '../api';
 import { FIGHT_BLUEPRINTS, makePlan, type BlueprintId } from './blueprints';
-import { carvePlan, wallCells, type Area } from './compose';
+import { carvePlan, wallCells, type Area, type RoomPlan } from './compose';
 import {
   applyHazards,
   backdrop,
@@ -84,6 +84,10 @@ export interface ThemeLook {
   /** Frame around every door (must not collide: radius 0). */
   doorProp?: string;
   hazards: readonly HazardRule[];
+  /** Own composition of a room; null = pick one of `shapes` / `calm`. */
+  plan?(b: RoomBuilder, calm: boolean): RoomPlan | null;
+  /** Region specific solid pieces, placed after stations and finds, before landmark, cover and enemy spawns. */
+  solids?(b: RoomBuilder, calm: boolean): void;
   extra?(b: RoomBuilder, calm: boolean): void;
 }
 
@@ -100,6 +104,12 @@ export function isCalm(type: RoomType): boolean {
 /** Pick and carve the composition of a room (deterministic per seed). */
 export function composeRoom(b: RoomBuilder, look: ThemeLook, calm: boolean): void {
   const { l, rng, req } = b;
+  const own = look.plan ? look.plan(b, calm) : null;
+  if (own) {
+    b.plan = own;
+    carvePlan(l, own, { seed: req.seed | 0, rough: calm ? Math.min(1.3, look.rough ?? 1.3) : look.rough, protect: b.protect });
+    return;
+  }
   let id: BlueprintId;
   if (req.roomType === 'puzzle') id = 'duo';
   else if (calm) id = rng.pick(look.calm ?? (look.square ? (['cloister'] as const) : (['grove'] as const)));
@@ -133,6 +143,7 @@ export function buildRoom(req: RoomRequest, look: ThemeLook): RoomLayout {
   b.spawnsAndExits();
   stageRoom(b, look.style);
   const finds = placeFinds(b);
+  if (look.solids) look.solids(b, calm);
   const ground = dressSolids(b, look, calm, finds);
   const n = SPAWN_POINTS[req.roomType] ?? 0;
   if (n > 0) b.enemySpawns(n);
@@ -201,7 +212,12 @@ function dressSolids(b: RoomBuilder, look: ThemeLook, calm: boolean, finds: Set<
   // ground
   groundPatches(b, look.patches ?? 0.25);
   let pools: Circle[] = [];
+  const before = look.pools?.tile === Tile.Lava ? l.tiles.slice() : null;
   if (look.pools && !calm && rng.chance(look.pools.chance ?? 1)) pools = placePools(b, look.pools.tile, rng.int(look.pools.count[0], look.pools.count[1]), look.pools.size);
+  if (before && pools.length > 0 && !allReachable(b)) {
+    l.tiles.set(before); // a lava pool filled a corridor
+    pools = [];
+  }
   if (look.trail !== false) for (const p of paths) paintTrail(b, p);
   if (look.wallProp) dressWalls(b, look.wallProp);
 
@@ -283,9 +299,16 @@ function breakables(b: RoomBuilder, edge: Uint8Array, defs: readonly string[], g
   }
 }
 
+/** Can everything that must be reachable from the start be reached (enemy spawn points aside)? */
+function allReachable(b: RoomBuilder): boolean {
+  const seen = reach(b.l, walkMask(b.l), b.l.spawns[0]);
+  for (const p of keyPoints(b.l, b.meta)) if (p.early && !p.name.startsWith('enemy') && !seen[cellOf(b.l, p)]) return false;
+  return true;
+}
+
 /** Brittle ground along holes — reverted when a collapse could cut the room in two. */
 function crumble(b: RoomBuilder, chance: number): void {
-  const { l, rng, meta } = b;
+  const { l, rng } = b;
   const w = l.w;
   const cells: number[] = [];
   for (let y = 1; y < l.h - 1; y++) {
@@ -299,9 +322,7 @@ function crumble(b: RoomBuilder, chance: number): void {
   }
   if (cells.length === 0) return;
   for (const c of cells) l.tiles[c] = Tile.Pit;
-  const open = reach(l, walkMask(l), l.spawns[0]);
-  let ok = true;
-  for (const p of keyPoints(l, meta)) if (p.early && !p.name.startsWith('enemy') && !open[cellOf(l, p)]) ok = false;
+  const ok = allReachable(b);
   for (const c of cells) l.tiles[c] = ok ? Tile.Cracked : Tile.Floor;
 }
 

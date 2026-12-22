@@ -132,13 +132,15 @@ Params) · `zoneTicksAsHits(z)` (Zonenticks als direkte Treffer, §14.2 T9) · `
 | `chain` | Kettentreffer | `coeff`, `chains`, `chainRange`, `falloff` |
 | `pull` | Heranziehen + Treffer | `radius`, `pull`, `coeff` |
 
-Für jeden Treffer gelten zusätzlich: `critBonus`, `critDmgBonus`, `armorPen`, `knockback`.
+Für jeden Treffer gelten zusätzlich: `critBonus`, `critDmgBonus`, `armorPen`, `knockback`; für das Kampfgefühl `weight`,
+`finisherWeight`, `magnet` (§16).
 
 **Cast-FSM** (`abilities/cast.ts`): Windup → Effekt → (Kanal) → Recover. Kosten, Aufladung und Abklingzeit werden
 im **Effektmoment** fällig (unterbrochener Windup kostet nichts). Eingabepuffer 0,25 s. Betäubung/Einfrieren/Furcht
 unterbrechen, Stille sperrt Skills + Ultimate, Verwurzelung sperrt Fähigkeiten mit Tag `movement`. Dash bricht
 eigene Casts ab. `attackSpeed` beschleunigt Grundangriffe, `castSpeed` alles andere; `cdr` gilt für Skills und
-Ultimates, `dashCdr` für den Dash. Ultimates brauchen `ultCost` (Standard 100) Ladung.
+Ultimates, `dashCdr` für den Dash. Ultimates brauchen `ultCost` (Standard 100) Ladung. Abbruchregeln, Zielmagnet und
+Wuchtklasse: §16.
 
 **Zielen** (`abilities/targeting.ts`): `enemy` = bester Gegner (Nähe + Blick-/Laufrichtung, Fernkampf bevorzugt
 Sichtlinie), `ground` = dichtester Gegnerhaufen im Radius `params.radius`, `ally` = Partner in Reichweite sonst
@@ -518,3 +520,35 @@ Der Kern stellt die Regeln bereit; diese Aufrufe gehören in `src/sim/expedition
 `PlayerCommand { c: 'boonReroll' }` · `RunState.boonChoice[i].rerolls?` · `RunState.revealSecrets?` ·
 `RunState.expedition.revealLayers?` / `.startShards?` · `PlayerHud.lastStand?` · `RunState.players[i].soulAct`
 wird jetzt vom Kern gefüllt. Sim-intern: `HF.Quiet`, `HF.TickHit`, `lastHeal`.
+
+## 16. Kampfgefühl (Zielwerte und Messungen: `docs/GAME_FEEL.md`)
+
+Der Kern liefert Wucht, Rückstoß, Zusammenzucken, Taumeln und alle Darstellungs-Ereignisse **automatisch** für jeden direkten Treffer, der
+über `dealDamage` läuft (`hit*`, `shoot`, `scheduleBlast` …). Klassen- und Inhaltsskripte müssen nichts aufrufen und sollten weder eigene
+`hitstop`-Ereignisse senden noch Ziele von Hand zurückschieben.
+
+**Params, die Fähigkeiten setzen dürfen** (alle optional):
+
+| Param | Wirkung | Standard |
+|---|---|---|
+| `weight` | Wuchtklasse 1 leicht / 2 mittel / 3 schwer | Grundangriff nach `windup` (≤ 0,14 / ≤ 0,20 / darüber; Fernkampf höchstens mittel), Ultimate schwer, Dash mittel, Kanäle leicht, sonst `coeff` ≥ 2 oder `anim: 'attack_heavy'` schwer, ≥ 1 mittel |
+| `finisherWeight` | Klasse des letzten Kombo-Schritts | eine Klasse schwerer, wenn `coeff3` / `finisherCoeff` ≥ 1,3 × `coeff` |
+| `knockback` | Kraft; Meter = Wert / 9. Hebt den Standard an, senkt ihn nie; `0` schaltet ihn ab | 0,3 / 0,6 / 1,0 m nach Wucht; keiner bei Kanälen und `pull` |
+| `magnet` | Meter, die der Spieler im Vorlauf zum Ziel gleitet; `0` = aus | 1,5 bei Nahkampf + `targeting: 'enemy'`, wenn Grundangriff oder `lunge` > 0 |
+| `lunge` | Schritt nach vorn ohne Ziel; mit Ziel schließt `lunge(c)` nur noch den Rest (Gleiten + `lunge` ≤ `magnet`) | 0 |
+
+Gegner: `EnemyDef.ai.params.staggerMax` (Größe der Taumel-Leiste in Angriffskoeffizienten, 0 = keine), `EnemyAttackDef.params.unstoppable`
+(Angriff wird weder durch Zusammenzucken noch durch Taumeln abgebrochen — das Taumeln wartet, bis er vorbei ist).
+
+**Für eigene Skripte:** `dealDamage` direkt aufgerufen leitet Wucht aus `abilityId` und die Richtung aus Quelle → Ziel ab; genauer geht es mit
+`hitOpt.weight` / `hitOpt.dirX` / `hitOpt.dirY` unmittelbar davor. Procs, DoTs, Zonenticks und Diener wirken bewusst ohne Wucht. Ein
+Projektil oder `Delayed`, das `shoot` / `scheduleBlast` nicht benutzt, setzt `weight` selbst. `shake` in einem Skript ersetzt den
+automatischen Ruck dieses Ticks. Wer einen Actor schiebt, nimmt `pushDir` / `knockback` (`core/collision.ts`); beide lassen Elite, Wächter und
+Bosse stehen, solange deren Leiste nicht gebrochen ist.
+
+**Cast-FSM, Ergänzungen zu §4:** Skills und Ultimates beenden den Nachlauf eines Grundangriffs sofort (der Treffer ist dann schon gefallen);
+gepufferte Eingaben überleben den Vorlauf eines Grundangriffs; ein Dash beendet auch Bewegungen anderer Fähigkeiten (`PlayerState.dashSlot`) —
+geplante Einschläge (`slamBlast`) fallen trotzdem und zwar dort, wo der Spieler dann steht. `castMoveFactor` ist im Nachlauf ≥ 0,6.
+
+**Zustand:** `Actor.flinchT / stagger / staggerT`, `stepReaction` läuft in `stepEnemy` vor der KI; solange es `true` liefert, denkt der Gegner
+nicht. `World.feel` sammelt je Tick, `flushFeel` (letzter Schritt von `GameSimImpl.step`) macht daraus Ereignisse.

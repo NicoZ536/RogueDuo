@@ -8,13 +8,13 @@
  *   godmode                   players take no damage on / off
  */
 import { DB } from '../../data/registry';
-import { Tile, type PlayerCommand } from '../api';
+import type { PlayerCommand } from '../api';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import type { World } from '../core/world';
 import { spawnEnemy } from '../enemies/spawn';
 import { spawnInteractable } from '../interact';
 import { resetPlayerForRun } from '../players/player';
-import { fillRect, simpleRoom } from '../world/grid';
+import { buildTrainingLayout } from '../world/training_layout';
 import { beginScene, loadRoom } from './common';
 import { registerScene, type Scene, type SceneHost } from './scene';
 
@@ -43,16 +43,7 @@ export class TrainingScene implements Scene {
   enter(): void {
     const w = this.w;
     beginScene(w, { downed: 'auto', aiEnabled: true, combat: true, godmode: false, loadoutChange: true });
-    const layout = simpleRoom(26, 18, 'training', 'start', { theme: 'training_hall' });
-    // decorative floor strip and two pillars to test line of sight
-    fillRect(layout, 3, 8, 20, 2, Tile.FloorAlt);
-    fillRect(layout, 6, 11, 1, 1, Tile.Wall);
-    fillRect(layout, 19, 11, 1, 1, Tile.Wall);
-    layout.spawns = [
-      { x: 12, y: 13.5 },
-      { x: 14, y: 13.5 },
-    ];
-    layout.tags.dummies = { x: 13, y: 6 };
+    const layout = buildTrainingLayout();
     loadRoom(w, layout);
     for (let i = 0; i < 2; i++) {
       const p = w.players[i];

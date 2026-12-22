@@ -355,6 +355,15 @@
   padding: 0;
   background: none;
 }
+/* the soul act sits next to the energy meter: its line goes above the button */
+.rdg-coach[data-hint='soul']:not(.is-free) .rdg-coach__text {
+  left: 0;
+  right: auto;
+  top: calc(var(--size) / -2 - 30 * var(--u));
+  transform: translate(-50%, -50%);
+  padding: 0;
+  background: none;
+}
 /* its control is not on screen (revive: the partner is out of reach): a line at the bottom edge */
 .rdg-overlays > .rdg-coach.is-free {
   left: 50%;

@@ -39,10 +39,9 @@ export const VR_ZONES: ZoneDef[] = [
     radius: 4,
     duration: 3,
     tickInterval: 0.5,
-    enemyTick: [
-      { op: 'damage', dtype: 'lightning', target: 'target', tags: ['aoe', 'lightning'], canCrit: false },
-      { op: 'status', status: 'shock', target: 'target', chance: 0.5 },
-    ],
+    // vr_charged_tick only touches actors standing on water; an ownerless pool hurts the enemies in it, too
+    enemyTick: [{ op: 'script', id: 'vr_charged_tick', args: { side: 'foe', shockChance: 0.5 } }],
+    allyTick: [{ op: 'script', id: 'vr_charged_tick', args: { side: 'own' } }],
     tags: ['lightning', 'water', 'electrified', 'water_only'],
     visual: 'field_lightning_water',
   },

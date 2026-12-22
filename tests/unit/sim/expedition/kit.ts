@@ -354,7 +354,16 @@ export class Bots {
     // held back for two seconds (quicksand, roots, a corner): dash out of it, as a player would
     const last = this.from[i];
     if (Math.hypot(a.x - last.x, a.y - last.y) > 0.8 || this.tick - last.tick > 180) Object.assign(last, { x: a.x, y: a.y, tick: this.tick });
-    else if (this.tick - last.tick > 120 && this.tick % 4 < 2) buttons |= Btn.Dash;
+    else if (this.tick - last.tick > 120) {
+      if (this.tick % 4 < 2) buttons |= Btn.Dash;
+      if (here < 0) {
+        // wedged between props: try another direction every third of a second
+        const ang = Math.atan2(my, mx) + (Math.floor(this.tick / 20) % 8) * 0.785;
+        mx = Math.cos(ang);
+        my = Math.sin(ang);
+        m = 1;
+      }
+    }
     this.input(i, mx / m, my / m, buttons);
     return false;
   }

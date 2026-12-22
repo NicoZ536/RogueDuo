@@ -26,6 +26,7 @@ import { DB } from '../../data/registry';
 import { consumeExpeditionSupplies, mergeCampaigns } from '../../meta';
 import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
+import { DashPrediction } from './dashPrediction';
 import { MetaApplier } from './meta';
 
 const INPUT_EVERY = 2; // 30 Hz input packets (each carries the last three inputs)
@@ -120,6 +121,9 @@ export class ClientGame implements GameClient {
   private readonly meta: MetaApplier;
   private readonly interp: SnapshotInterpolator;
   private readonly predictor = new MovePredictor({ propRadius });
+  private readonly dash = new DashPrediction(this.predictor);
+  /** Last known direction of the own character (from the host's snapshots). */
+  private ownFacing = 0;
   private readonly decoder = new SnapshotDecoder();
   private readonly inputEncoder = new InputEncoder();
   private readonly snapIn: Snapshot = createSnapshot();
@@ -202,13 +206,16 @@ export class ClientGame implements GameClient {
       this.acc -= SIM_DT;
       this.tick++;
       this.input.seq = ++this.seq;
-      if (!paused && this.predictor.ready) this.predictor.tick(this.input, this.hud);
+      if (!paused && this.predictor.ready) {
+        this.dash.tick(this.input, this.hud, this.layout, this.ownFacing);
+        this.predictor.tick(this.input, this.hud);
+      }
       if (this.linkUp && this.tick % INPUT_EVERY === 0) this.session.sendBinary(this.inputEncoder.encode(this.input));
     }
 
     if (this.predictor.ready && this.predictorPlaced && this.hud.downedT < 0) {
       this.predictor.present(dt, this.acc / SIM_DT);
-      this.interp.setLocalOverride(this.predictor.x, this.predictor.y, this.predictor.vx, this.predictor.vy);
+      this.interp.setLocalOverride(this.predictor.x, this.predictor.y, this.predictor.vx, this.predictor.vy, this.dash.facing);
     } else {
       this.interp.clearLocalOverride();
     }
@@ -379,6 +386,8 @@ export class ClientGame implements GameClient {
     this.interp.push(snap, part);
     if (!this.predictorPlaced) this.placePredictor(snap);
     else this.predictor.reconcile(snap, 1);
+    const own = snap.playerEnt[1];
+    for (let i = 0; i < snap.count; i++) if (snap.ents[i]!.id === own) this.ownFacing = snap.ents[i]!.facing;
   }
 
   private placePredictor(snap: Snapshot): void {
@@ -388,6 +397,7 @@ export class ClientGame implements GameClient {
       const e = snap.ents[i]!;
       if (e.id === ent) {
         this.predictor.reset(e.x, e.y);
+        this.dash.reset();
         this.predictorPlaced = true;
         return;
       }
