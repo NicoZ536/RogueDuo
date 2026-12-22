@@ -10,6 +10,7 @@ import './recipes/aschelande';
 import './recipes/npcs';
 import './recipes/versunkenes_reich';
 import './recipes/vergessene_wueste';
+import './recipes/abgrund';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';

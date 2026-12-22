@@ -24,6 +24,7 @@ import '../env/kits/hub';
 import '../env/kits/training';
 import '../env/kits/versunkenes_reich';
 import '../env/kits/vergessene_wueste';
+import '../env/kits/abgrund';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { MoodDirector } from '../lighting/moods';
