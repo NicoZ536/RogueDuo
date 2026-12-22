@@ -87,6 +87,8 @@ export class AiState {
   /** Taunt (enemies/ai.tauntEnemy): forced target entity id (0 = none) until the given sim time. */
   tauntId = 0;
   tauntUntil = 0;
+  /** Silenced: only the quickest attack of the list (the basic one) may start. */
+  silenced = false;
   /** 0 idle, 1 windup, 2 active (pattern.active), 3 recover. */
   state = 0;
   atkIdx = -1;
@@ -108,6 +110,8 @@ export class AiState {
   strafe = 1;
   /** Seconds since spawn / remaining spawn delay (no acting while > 0). */
   spawnT = 0;
+  /** Bosses: sim time at which the fight began, -1 = not yet. */
+  fightSince = -1;
   age = 0;
   /** Current boss phase index (-1 = not a boss / not started). */
   phase = -1;
@@ -139,6 +143,7 @@ export class AiState {
     this.retargetT = 0;
     this.tauntId = 0;
     this.tauntUntil = 0;
+    this.silenced = false;
     this.state = 0;
     this.atkIdx = -1;
     this.pattern = null;
@@ -155,6 +160,7 @@ export class AiState {
     this.moveMul = 1;
     this.strafe = 1;
     this.spawnT = 0;
+    this.fightSince = -1;
     this.age = 0;
     this.phase = -1;
     this.n.fill(0);

@@ -17,7 +17,7 @@ import type { Actor, Interactable, PropEnt } from '../core/entities';
 import type { World } from '../core/world';
 import { START_REVIVE_TOKENS, revivePlayer } from '../coop/revive';
 import { ensureRunInit, rerollBoonChoice } from '../coop/runflags';
-import { lootLog, spawnInteractable } from '../interact';
+import { collectRemaining, lootLog, spawnInteractable } from '../interact';
 import type { PlayerState } from '../players/player';
 import { beginScene, loadRoom, resetPlayersForRun, rewardMultiplier, setModifiers } from '../scenes/common';
 import type { Scene, SceneHost } from '../scenes/scene';
@@ -546,6 +546,7 @@ export class ExpeditionScene implements Scene, StoryHost {
     ex.map.choices = [];
     ex.roomIndex++;
     if (this.logic.leave) this.logic.leave(this);
+    collectRemaining(w);
     this.enterRoom(next);
   }
 

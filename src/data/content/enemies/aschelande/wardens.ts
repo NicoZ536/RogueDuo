@@ -41,7 +41,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
       telegraph: 'line',
       vfx: 'ground_crack_lava',
     }),
-    atk(BESTIE, 'schlackespucken', 'Schlackespucken', 'mortar', T(10, 4, 16, 0.9, 0.8), 1.1, 'fire', 'special2', { count: 3, radius: 2.2, delay: 1.2, stagger: 0.35, spread: 3.5, zoneDuration: 6, zoneDmg: 0.3 }, {
+    atk(BESTIE, 'schlackespucken', 'Schlackespucken', 'mortar', T(10, 4, 16, 0.9, 0.8), 1.1, 'fire', 'special2', { count: 3, radius: 2.2, delay: 1.2, stagger: 0.35, spread: 3.5, zoneDuration: 6, zoneDmg: 0.2 }, {
       telegraph: 'circle',
       proj: 'al_schlackebrocken',
       zone: 'al_lavalache',
@@ -57,7 +57,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
       status: { id: 'bleed', chance: 0.5, duration: 4 },
       vfx: 'al_chain_whip',
     }),
-    atk(BESTIE, 'glutspur', 'Glutspur', 'trail', T(13, 4, 20, 0.6, 0.3), 0.4, 'fire', 'roar', { duration: 5, interval: 1.2, speedMul: 1.35, zoneDuration: 5, zoneRadius: 1.3, zoneDmg: 0.3, armTime: 0.5 }, {
+    atk(BESTIE, 'glutspur', 'Glutspur', 'trail', T(13, 4, 20, 0.6, 0.3), 0.4, 'fire', 'roar', { duration: 5, interval: 1.2, speedMul: 1.35, zoneDuration: 5, zoneRadius: 1.3, zoneDmg: 0.2, armTime: 0.5 }, {
       telegraph: 'circle',
       zone: 'al_glutspur',
       vfx: 'aura_fire',

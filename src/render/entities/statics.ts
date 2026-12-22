@@ -23,6 +23,9 @@ interface StaticEntry {
   def: StaticVisualDef;
   light: LightSource | null;
   interactable: boolean;
+  visualId: string;
+  /** Geometry variant chosen by StaticVisualDef.stateVariant (-1 = fixed geometry). */
+  variant: number;
 }
 
 export class StaticEntities {
@@ -46,8 +49,11 @@ export class StaticEntities {
       const visualId = inter ? (DB.interactables.byIndex(e.def)?.visual ?? 'rune_stone') : (DB.props.byIndex(e.def)?.visual ?? 'crate');
       const reg = inter ? interactableVisuals : propVisuals;
       const def = reg.resolve(visualId);
-      const geo: BufferGeometry | null = reg.geometry(visualId, e.id);
-      s = this.pool.pop() ?? { entId: 0, slot: 0, stamp: 0, mesh: new Mesh(undefined, getPropMaterial()), def, light: null, interactable: inter };
+      const variant = def.stateVariant ? def.stateVariant(e.flags, e.extra) : -1;
+      const geo: BufferGeometry | null = reg.geometry(visualId, variant >= 0 ? variant : e.id);
+      s = this.pool.pop() ?? { entId: 0, slot: 0, stamp: 0, mesh: new Mesh(undefined, getPropMaterial()), def, light: null, interactable: inter, visualId, variant };
+      s.visualId = visualId;
+      s.variant = variant;
       s.entId = e.id;
       s.def = def;
       s.interactable = inter;
@@ -73,6 +79,14 @@ export class StaticEntities {
       this.byId.set(e.id, s);
     }
     s.stamp = stamp;
+    if (s.variant >= 0 && s.def.stateVariant) {
+      const v = s.def.stateVariant(e.flags, e.extra);
+      if (v !== s.variant && v >= 0) {
+        s.variant = v;
+        const geo = (s.interactable ? interactableVisuals : propVisuals).geometry(s.visualId, v);
+        if (geo) s.mesh.geometry = geo;
+      }
+    }
     const hidden = (e.flags & (EntFlag.Hidden | EntFlag.Dead)) !== 0;
     const mesh = s.mesh;
     mesh.visible = !hidden && mesh.userData.hasGeo === true;
@@ -84,12 +98,12 @@ export class StaticEntities {
       s.light.x = e.x;
       s.light.y = e.y;
       s.light.z = (s.def.light?.z ?? 1) * sc;
-      s.light.intensity = hidden ? 0 : (s.def.light?.intensity ?? 1) * (e.flags & EntFlag.Active ? 1.3 : 1);
+      s.light.intensity = hidden ? 0 : (s.def.light?.intensity ?? 1) * (s.def.lightByVariant ? (s.def.lightByVariant[s.variant] ?? 1) : e.flags & EntFlag.Active ? 1.3 : 1);
     }
     if (hidden || !s.interactable) return;
     // affordances: usable → soft ring, objective → pulsing beacon
     const glow = s.def.glow ?? ART.coronaGold;
-    if (e.flags & EntFlag.Active) {
+    if (e.flags & EntFlag.Active && !s.def.quietActive) {
       const pulse = 0.7 + 0.3 * Math.sin(ctx.time * 3 + e.id);
       ctx.decals.push(DecalShape.Corona, e.x, e.y, 1.55, 1.55, 0, glow, 0.8 * pulse, 0.75, 1, 0, 0.03, 0.03, 0.6, e.id);
     }

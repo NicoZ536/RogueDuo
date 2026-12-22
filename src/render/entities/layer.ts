@@ -77,6 +77,7 @@ export class EntityLayer {
   private readonly freeActors: ActorVisual[] = [];
   private readonly instancePool = new Map<string, ModelInstance[]>();
   private readonly resolutions = new Map<number, ModelResolution>();
+  private readonly npcSpots: { x: number; y: number; def: number }[] = [];
   private readonly appearance: PlayerAppearance[] = [{}, {}];
   // projectiles / zones
   private readonly simpleById = new Map<number, SimpleEntry>();
@@ -138,6 +139,34 @@ export class EntityLayer {
   setPlayerAppearance(player: number, a: PlayerAppearance): void {
     if (player < 0 || player > 1) return;
     this.appearance[player] = { ...a };
+  }
+
+  /**
+   * Named NPC positions of the current room (layout tags 'npc_*'). Snapshots of NPC spots only carry the generic
+   * 'npc_spot' interactable, so the figure is found by the nearest named tag.
+   */
+  setNpcSpots(tags: Readonly<Record<string, { x: number; y: number }>>): void {
+    this.npcSpots.length = 0;
+    for (const id of Object.keys(tags)) {
+      const def = id.startsWith('npc_') ? DB.npcs.find(id) : undefined;
+      if (def) this.npcSpots.push({ x: tags[id]!.x, y: tags[id]!.y, def: DB.npcs.index(id) });
+    }
+  }
+
+  /** NpcDef index of an NPC entity: its own def when valid, else the nearest named spot of the room. */
+  private npcIndex(e: ViewEntity): number {
+    if (DB.npcs.byIndex(e.def) || this.npcSpots.length === 0) return e.def;
+    let best = e.def;
+    let bd = 2.25;
+    for (let i = 0; i < this.npcSpots.length; i++) {
+      const s = this.npcSpots[i]!;
+      const d = (s.x - e.x) * (s.x - e.x) + (s.y - e.y) * (s.y - e.y);
+      if (d < bd) {
+        bd = d;
+        best = s.def;
+      }
+    }
+    return best;
   }
 
   // ── model resolution ────────────────────────────────────────────────────────────────────────────────
@@ -356,7 +385,7 @@ export class EntityLayer {
 
   private actorFor(e: ViewEntity): ActorVisual {
     let a = this.actorById.get(e.id);
-    const res = this.resolve(e.kind, e.def);
+    const res = this.resolve(e.kind, e.kind === EntKind.Npc ? this.npcIndex(e) : e.def);
     const app = e.kind === EntKind.Player ? this.appearance[e.extra & 1] : undefined;
     const weapon = app?.weapon ?? null;
     if (a) {

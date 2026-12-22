@@ -6,10 +6,10 @@
  *   fw_nebelhexe   mist witch (floater): crooked hat, moss veil, layered tatters that dissolve, lantern crook
  *   boss_waldhueter  the Warden of the Root: towering treant-stag, antler crown, a caught sun for a heart
  */
-import { arm, leg, tine, torso, tufts } from '../anatomy';
-import { place, radial } from '../compose';
-import { registerModelRecipe } from '../registry';
-import type { ModelRecipe, Palette, PartDef } from '../types';
+import { arm, leg, tine, torso, tufts } from '../../anatomy';
+import { place, radial } from '../../compose';
+import { registerModelRecipe } from '../../registry';
+import type { ModelRecipe, Palette, PartDef } from '../../types';
 
 export const FW_PALETTE: Palette = { base: 0x54433a, secondary: 0x6f7d4c, metal: 0x77705e, skin: 0x8b7450, accent: 0x2fe6cc, dark: 0x2b2326, bone: 0xe2d8bc };
 const THORN = 0x3a2c30;

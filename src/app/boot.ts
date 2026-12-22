@@ -15,6 +15,8 @@ import type { NetConfig, NetSession } from '../net/api';
 import { createProfileStore } from '../save';
 import type { Settings } from '../save/schema';
 import { refreshQuests, setActiveClass } from '../meta';
+import { setCutsceneReplayHook } from '../ui/panels/codex';
+import { replayCutscene } from '../ui/game/replay';
 import { createUi, getLobbySession, hasPanel, setClassSelector, type UiRoot } from '../ui';
 import { installGameUi, type GameUi } from '../ui/game';
 import { initPwa } from '../pwa';
@@ -327,6 +329,7 @@ export async function boot(): Promise<void> {
   });
 
   app.ui = createUi(ctx, root);
+  setCutsceneReplayHook(replayCutscene);
   app.gameUi = installGameUi(app.ui);
   app.loop = new GameLoop({ renderer, getGame: () => app.game });
   app.loop.add({

@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createInput, type InputSystem } from '@/input';
 import { Slot } from '@/sim/api';
+import { createHud } from '@/sim/hud';
+import { PlayerFrame } from '@/ui/hud/frames';
 import { Hud } from '@/ui/hud/hud';
 import { BarCell, ClassCell, IntCell, PosCell, ShowCell, TextCell, VarCell, domStats } from '@/ui/hud/patch';
 import { registerMockClasses } from '@/ui/harness/mockClasses';
@@ -67,6 +69,28 @@ describe('patch cells', () => {
     p.set(10.1, 20.2);
     p.set(10.2, 20.1);
     expect(domStats.writes - before).toBe(4);
+  });
+});
+
+describe('player frame', () => {
+  it('marks the heal cap and effects at their last stack', () => {
+    const f = new PlayerFrame();
+    const hud = createHud(0);
+    hud.hp = 60;
+    hud.maxHp = 100;
+    f.update(hud);
+    const cap = f.el.querySelector<HTMLElement>('.rdh-bar__cap')!;
+    expect(cap.hidden).toBe(true);
+    hud.healCap = 0.6;
+    hud.buffs = [
+      { id: 'a', name: 'Voll', icon: 'power', t: 5, stacks: 5, debuff: false, full: true },
+      { id: 'b', name: 'Halb', icon: 'power', t: 5, stacks: 2, debuff: false, full: false },
+    ];
+    f.update(hud);
+    expect(cap.hidden).toBe(false);
+    expect(cap.style.getPropertyValue('--cap')).toBe('60%');
+    const chips = [...f.el.querySelectorAll('.rdh-buff')];
+    expect(chips.slice(0, 2).map((c) => c.classList.contains('is-full'))).toEqual([true, false]);
   });
 });
 

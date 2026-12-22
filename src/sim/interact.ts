@@ -226,12 +226,27 @@ function collect(w: World, pk: Pickup, p: PlayerState): boolean {
   return true;
 }
 
+/**
+ * Pick up everything of value that still lies around (room change, end of the run): loot is never lost because
+ * nobody stepped on it. Orbs are left behind — they only matter in the moment.
+ */
+export function collectRemaining(w: World): void {
+  for (let i = 0; i < w.pickups.length; i++) {
+    const pk = w.pickups[i];
+    if (!pk.active || pk.kind === PickupKind.HealthOrb || pk.kind === PickupKind.SoulOrb) continue;
+    const p = pk.ownerPlayer >= 0 ? w.players[pk.ownerPlayer] : (w.players[0] ?? w.players[1]);
+    if (p) collect(w, pk, p);
+    pk.active = false;
+  }
+}
+
 export function stepPickups(w: World, dt: number): void {
   const list = w.pickups;
   for (let i = 0; i < list.length; i++) {
     const pk = list[i];
     if (!pk.active) continue;
-    pk.life -= dt;
+    // only orbs fade; valuables wait until they are picked up (or the room is left)
+    if (pk.kind === PickupKind.HealthOrb || pk.kind === PickupKind.SoulOrb) pk.life -= dt;
     if (pk.life <= 0) {
       pk.active = false;
       continue;

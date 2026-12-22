@@ -146,6 +146,11 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   // a dash gets the player out of the revive channel, too
   const escape = (pressed & Btn.Dash) !== 0 && p.reviveTarget >= 0 && castBlockReason(w, p, Slot.Dash) === '';
   const reviving = !locked && !escape && p.dashT <= 0 && stepReviveChannel(w, p, dt);
+  if (!reviving && p.reviveTarget >= 0) {
+    // cutscene, lost connection or dash: a stale target would freeze the partner's bleed-out and root this player
+    p.reviveTarget = -1;
+    p.reviveProgress = 0;
+  }
   if (reviving) {
     if (p.cast.state !== CAST_IDLE) interruptCast(w, p);
     p.bufSlot = -1;

@@ -148,9 +148,12 @@ export function spawnEnemy(w: World, defId: string, x: number, y: number, opts?:
     seen.add(def.id);
     w.emit({ t: 'progress', ev: { p: 'codex', enemy: def.id } });
   }
-  for (let i = 0; i < e.affixes.length; i++) {
-    const ad = affixIds ? DB.eliteAffixes.find(affixIds[i]) : undefined;
-    if (ad) e.affixes[i].onSpawn?.(w, e, ad);
+  if (affixIds) {
+    // by id, not by position in e.affixes: affixes without a script have no entry there
+    for (const id of affixIds) {
+      const ad = DB.eliteAffixes.find(id);
+      if (ad && ad.script) getEliteAffixScript(ad.script)?.onSpawn?.(w, e, ad);
+    }
   }
   // behaviour script of this very enemy (enemies/scripts.ts)
   const own = getEnemyScript(def.id);

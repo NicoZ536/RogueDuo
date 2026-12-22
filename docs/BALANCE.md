@@ -81,7 +81,12 @@ Magierstab durchschlagend). Der Vernichter trifft dabei meist mehrere Gegner.
 ### 3.4 Ultimate, Seelenenergie, Wiederbelebung
 
 - **Ultimate-Ladung** (0–100): je direktem Treffer `0,8 × min(3, Schaden / Angriffskraft)`, je erlittenem Schaden
-  `25 × (LP-Verlust / max. LP)`; beides × (1 + `ultCharge`). Kosten 100.
+  `25 × (LP-Verlust / max. LP)`; beides × (1 + `ultCharge`). Kosten 100. Treffer laden zusammen höchstens 2 Punkte je
+  Sekunde (bis zu 8 Punkte sammeln sich zwischen Treffern an), damit viele Ziele das Ultimate nicht vervielfachen:
+  Dauerkampf füllt die Leiste in 45–60 s. Treffer des Ultimates selbst laden nicht.
+- **Prozentschaden** (`tickPctMaxHp`): wächst nicht mit den Boni des Angreifers; Wächter nehmen ¼, Bosse ⅒.
+- **Beschwörungen** bleiben beim Raumwechsel zurück (außer mit „Marsch der Untoten“); ihre Fähigkeiten sind im neuen
+  Raum sofort bereit.
 - **Seelenenergie** (0–100, geteilt): Kill 2 · Elite 8 · Siegelwächter 15 · Boss 30 (solo ×1,5) · Synergie laut
   `SynergyDef.soulEnergy` (4–8) · Nähe 0,5/s (beide im Kampf, ≤ 8 m) · Seelenkugel 5. Alles × (1 + höchstes
   `soulGain`). Seelenakte kosten 30–80, Resonanz-Fenster 2 s, der zweite Akt kostet die Hälfte.

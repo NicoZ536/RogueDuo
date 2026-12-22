@@ -27,6 +27,7 @@ import { ANIM_IDS } from '../../data/types';
 import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
 import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
+import type { PlayerState } from '../players/player';
 import { HF } from './flags';
 import { STAGGER_DAMAGE_MUL, deathThrow, guardUp, hitInfo, noteKill, onDirectHit } from './impact';
 import { hitHooksAfter, hitHooksBefore, hitMods, notifyDamageWatchers } from './hitHooks';
@@ -66,7 +67,29 @@ export const hitOpt = {
   /** Direction of the blow (any length); 0,0 = from the source to the target. */
   dirX: 0,
   dirY: 0,
+  /** Extra base damage that ignores the attacker's bonuses (shares of the target's max hp); needs base > 0. */
+  flat: 0,
 };
+/** Source whose stealth-opening hit is being resolved: hits triggered by it are neither openers nor free crits. */
+let stealthHitter: Actor | null = null;
+
+/** Charge per second that hits can grant at most: a full bar takes about 50 s of steady fighting. */
+const ULT_RATE = 2;
+/** Unused charge room that may pile up between hits (points). */
+const ULT_ROOM_MAX = 8;
+/**
+ * Ultimate charge of a hit dealt: 0.8 per weapon-damage worth (at most three), limited per second so that
+ * many targets or fast multi-hits do not fill the bar several times faster than a single duel.
+ */
+function chargeUltimate(w: World, sp: PlayerState, weight: number, bonus: number): void {
+  const dt = w.time - sp.ultRoomT;
+  sp.ultRoomT = w.time;
+  if (dt > 0) sp.ultRoom = Math.min(ULT_ROOM_MAX, sp.ultRoom + dt * ULT_RATE);
+  let g = (weight > 3 ? 3 : weight) * 0.8;
+  if (g > sp.ultRoom) g = sp.ultRoom;
+  sp.ultRoom -= g;
+  sp.ultCharge = Math.min(100, sp.ultCharge + g * (1 + bonus));
+}
 /** Result details of the most recent dealDamage call. */
 export const lastHit = { crit: false, killed: false, amount: 0, avoided: false };
 /** Result details of the most recent healActor call: scaled heal before clamping, hp actually restored, the excess. */
@@ -96,6 +119,8 @@ export function dealDamage(
   tags: readonly string[] | null,
 ): number {
   const critBonus = hitOpt.critBonus;
+  const flat = hitOpt.flat;
+  hitOpt.flat = 0;
   const critDmgBonus = hitOpt.critDmgBonus;
   const armorPen = hitOpt.armorPen;
   hitOpt.critBonus = 0;
@@ -153,6 +178,7 @@ export function dealDamage(
   // ── offence ────────────────────────────────────────────────────────────────
   let amount = base;
   let crit = false;
+  let endsStealth = false;
   if (src) {
     const A = src.statAdd;
     const M = src.statMul;
@@ -204,6 +230,7 @@ export function dealDamage(
     }
     if (add < 0) add = 0;
     if ((hf & HF.NoScale) === 0) amount *= add * mul;
+    amount += flat;
     let forceCrit = (hf & HF.ForceCrit) !== 0;
     let keepStealth = false;
     if (direct && src.player) {
@@ -215,13 +242,14 @@ export function dealDamage(
     }
     // DoT ticks only crit for players with PlayerState.dotCrit (bundle flag `ne_dot_crit`)
     if ((hf & (HF.NoCrit | HF.Dot)) === 0 || ((hf & HF.Dot) !== 0 && src.player !== null && src.player.dotCrit)) {
-      const stealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0;
+      const stealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
       if (forceCrit || stealth || rng.next() < src.stats[S.critChance] + critBonus) {
         crit = true;
         amount *= 1.5 + src.stats[S.critDamage] + critDmgBonus;
       }
     }
-    if (direct && !keepStealth && (src.cc & CC.Stealth) !== 0) removeStatus(w, src, STEALTH_IDX, false);
+    // the opening hit ends stealth, but only after its own triggers ran (they may ask for selfStatus 'stealth')
+    endsStealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
     if (direct && (hf & HF.Proc) === 0) {
       const pl = src.player;
       // coop_double_retaliation: the partner was hit → this player's next direct hit on an enemy is empowered
@@ -359,6 +387,7 @@ export function dealDamage(
   if (w.damageHook) w.damageHook(src, tgt, amount, hf);
 
   // ── source bookkeeping ─────────────────────────────────────────────────────
+  if (endsStealth) stealthHitter = src;
   if (sp && tgt.team === TEAM_ENEMY) {
     sp.dmgDone += amount;
     sp.dpsBuckets[sp.dpsIdx] += amount;
@@ -366,10 +395,7 @@ export function dealDamage(
     if (abilityId) sp.abilityDmg.set(abilityId, (sp.abilityDmg.get(abilityId) ?? 0) + amount);
     if (src && src.kind === EntKind.Player && direct) {
       const wd = src.stats[S.weaponDamage];
-      let g = amount / (wd > 1 ? wd : 1);
-      if (g > 3) g = 3;
-      if ((hf & HF.NoCharge) === 0) sp.ultCharge += g * 0.8 * (1 + src.stats[S.ultCharge]);
-      if (sp.ultCharge > 100) sp.ultCharge = 100;
+      if ((hf & (HF.NoCharge | HF.Ultimate)) === 0) chargeUltimate(w, sp, amount / (wd > 1 ? wd : 1), src.stats[S.ultCharge]);
       if ((hf & HF.Proc) === 0) {
         // resource per hit: once per ability and tick (a swing through five enemies pays once)
         if (sp.resHitTick !== w.tick || sp.resHitAbility !== abilityId) {
@@ -414,6 +440,11 @@ export function dealDamage(
       if (ls > 0 && src.alive && !src.downed) healActor(w, src, src, amount * ls, true);
     }
     if (src.affixes.length > 0) for (let i = 0; i < src.affixes.length; i++) src.affixes[i].onHit?.(w, src, tgt, amount, hf);
+  }
+
+  if (endsStealth && src) {
+    stealthHitter = null;
+    removeStatus(w, src, STEALTH_IDX, false);
   }
 
   // ── target bookkeeping ─────────────────────────────────────────────────────
@@ -652,7 +683,7 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
         if (a.boss && isBossDef(def)) {
           w.counters.bossKilled = def.id;
           const diff = DB.difficulties.find(w.difficultyId);
-          w.emit({ t: 'progress', ev: { p: 'boss', boss: def.id, difficulty: diff ? diff.order : 0, ngPlus: w.ngPlus } });
+          w.emit({ t: 'progress', ev: { p: 'boss', boss: def.id, difficulty: diff ? diff.order : 0, ngPlus: w.ngPlus, seconds: a.ai && a.ai.fightSince >= 0 ? w.time - a.ai.fightSince : undefined } });
         }
       }
       soulEnergyOnKill(w, a);

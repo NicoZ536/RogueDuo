@@ -76,6 +76,7 @@ export function buildVr(req: RoomRequest): RoomLayout {
   l.weather = d.weather ?? rng.pick(t.weather);
   const s = new Site(l, rng, req.exits, d.id);
   d.draw(s);
+  if (FIGHTS.includes(req.roomType)) s.rim();
   s.tidy();
   const c = s.c;
   if (!d.fixed && rng.chance(0.5)) mirror(l, c);

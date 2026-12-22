@@ -464,10 +464,10 @@ registerBossMechanic('vr_plattformen', {
     for (let i = 0; i < n; i++) {
       const p = l.tags[LEAVING[i]];
       if (!p) continue;
-      // the slab breaks loose: open water below it, a raft on top, commuting between x 12 and 19
+      // the slab breaks loose: open water below it, a raft on top, commuting three metres west and four metres east
       for (let y = Math.floor(p.y - 2.5); y < p.y + 2.5; y++) for (let x = Math.floor(p.x - 2.5); x < p.x + 2.5; x++) if (l.tiles[y * l.w + x] === Tile.FloorAlt) l.tiles[y * l.w + x] = Tile.Water;
-      const raft = addRuntimeHazard(w, { def: 'hz_moving_platform', shape: 'rect', x: 12, y: p.y, r: 2.5, h: 7, dir: 0, phase: 0 });
-      if (raft) tuneRaft(w, raft, { speed: bp(c, 'plattform_speed', 1.5), dock: 12 - 7 / bp(c, 'plattform_speed', 1.5), start: i === 0 ? p.x - 12 : 7 - (p.x - 12) });
+      const raft = addRuntimeHazard(w, { def: 'hz_moving_platform', shape: 'rect', x: p.x - 3, y: p.y, r: 2.5, h: 7, dir: 0, phase: 0 });
+      if (raft) tuneRaft(w, raft, { speed: bp(c, 'plattform_speed', 1.5), dock: 12 - 7 / bp(c, 'plattform_speed', 1.5), start: 3 });
       for (let y = Math.floor(p.y - 2.5); y < p.y + 2.5; y++) {
         for (let x = Math.floor(p.x - 2.5); x < p.x + 2.5; x++) {
           const t = l.tiles[y * l.w + x];

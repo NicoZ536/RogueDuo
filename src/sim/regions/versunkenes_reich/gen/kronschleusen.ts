@@ -141,6 +141,13 @@ export function wehr(s: Site): void {
   s.rect(ix - 1, iy, ix + 1, h - 6, PLANK, { over: [DEEP] });
   s.area('nook', ix, iy, ir, ir);
   c.landmark = { x: ix, y: iy };
+  // stairs down the banks: broad and dry on one side, narrow and low on the other
+  const broad = rng.chance(0.5) ? -1 : 1;
+  for (const side of [-1, 1]) {
+    const wide = side === broad ? 5 : 3;
+    const x0 = side < 0 ? 2 : w - 2 - wide;
+    s.rect(x0, crown(x0 + 1), x0 + wide - 1, h - 6, side === broad ? F : LOW, { over: [DEEP] });
+  }
   // gatehouses where the crown meets the banks
   for (const side of [-1, 1]) {
     const gx = side < 0 ? 6 : w - 7;
@@ -189,7 +196,7 @@ export function kammern(s: Site): void {
         // lock gates as plank ways: one across, one along the edge
         const px = Math.round((bx0 + bx1) / 2);
         s.rect(px - 1, by0, px + 1, by1, PLANK, { over: [DEEP] });
-        s.rect(px - 2.5, (by0 + by1) / 2 - 1.5, px + 2.5, (by0 + by1) / 2 + 1.5, F, { cut: 1 });
+        s.rect(px - 3.5, (by0 + by1) / 2 - 2.5, px + 3.5, (by0 + by1) / 2 + 2.5, F, { cut: 2 });
         c.landmark = { x: px + 0.5, y: (by0 + by1) / 2 + 0.5 };
       } else {
         c.basins.push({ x0: bx0, y0: by0, x1: bx1, y1: by1 });

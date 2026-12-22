@@ -42,6 +42,9 @@ const phaseScripts = new Map<string, BossPhaseScript>();
 export function registerBossPhaseScript(id: string, fn: BossPhaseScript): void {
   phaseScripts.set(id, fn);
 }
+export function getBossPhaseScript(id: string): BossPhaseScript | undefined {
+  return phaseScripts.get(id);
+}
 
 /**
  * Extension point for the boss framework (src/sim/bosses): called once per tick for the active boss after phase
@@ -135,6 +138,7 @@ export function stepBosses(w: World, dt: number): void {
     const prev = ai.phase;
     if (prev >= 0) runMechanics(w, boss, def, prev, 'onLeave', dt);
     ai.phase = phase;
+    if (prev < 0) ai.fightSince = w.time;
     const ph = def.phases[phase];
     setBossBar(w, boss, def, phase);
     addBuff(boss, 'boss_phase', ph.name, 'power', phaseStats(ph), 0, 1);

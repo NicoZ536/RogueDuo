@@ -10,3 +10,6 @@ import './patterns_boss';
 import './enemies';
 import './boss_ai';
 import './mechanics';
+import './puzzle';
+import './gen/build';
+import './gen/arenas';

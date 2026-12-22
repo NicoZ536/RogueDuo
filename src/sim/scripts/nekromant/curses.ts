@@ -9,7 +9,7 @@ import { DTYPE_INDEX, S } from '../../core/stats';
 import { dealDamage, healActor } from '../../combat/damage';
 import { HF, registerAbilityFlags } from '../../combat/flags';
 import { registerPreDeathHook } from '../../combat/hooks';
-import { applyStatus, removeStatus, statusInfo } from '../../combat/status';
+import { applyStatus, pctHpMul, removeStatus, statusInfo } from '../../combat/status';
 import { hitProps, reactAt, scheduleBlast, zoneAt, zoneDef } from '../../abilities/prims';
 import { registerAbilityScript } from '../../abilities/registry';
 import type { CastCtx } from '../../abilities/types';
@@ -348,7 +348,7 @@ function harvestDots(w: World, p: PlayerState, t: Actor): number {
     if (!info || !info.ticks || s.srcPlayer !== p.index) continue;
     const step = info.def.tickInterval as number;
     const ticks = s.t >= s.tickT ? 1 + Math.floor((s.t - s.tickT) / step) : 0;
-    const pct = (info.def.tickPctMaxHp ?? 0) * t.maxHp * (t.boss ? 0.1 : 1);
+    const pct = (info.def.tickPctMaxHp ?? 0) * t.maxHp * pctHpMul(t);
     sum += ticks * ((info.def.tickCoeff ?? 0) * s.snap + pct) * s.stacks;
     removeStatus(w, t, i, false);
   }

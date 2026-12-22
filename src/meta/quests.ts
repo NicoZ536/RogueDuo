@@ -314,6 +314,11 @@ function recordEvent(profile: Profile, ev: ProgressEvent, classId: ClassId | nul
       const def = DB.enemies.find(ev.boss);
       if (def && isBossDef(def) && def.trophy) addToList(c.trophies, def.trophy);
       // every victory over the final boss inside Ewige Finsternis opens the next cycle
+      if (ev.seconds !== undefined && ev.seconds > 0) {
+        const best = c.stats.fastestBoss[ev.boss];
+        const t = Math.round(ev.seconds * 10) / 10;
+        if (best === undefined || t < best) c.stats.fastestBoss[ev.boss] = t;
+      }
       if (ev.ngPlus && isFinalBoss(ev.boss)) c.ngPlusLevel = Math.max(1, c.ngPlusLevel) + 1;
       break;
     }
@@ -324,6 +329,9 @@ function recordEvent(profile: Profile, ev: ProgressEvent, classId: ClassId | nul
         c.stats.successes++;
         if (ev.expedition && ev.expedition !== 'free') addToList(c.expeditions, ev.expedition);
       }
+      break;
+    case 'cutscene':
+      addToList(c.seenCutscenes, ev.id);
       break;
     case 'lore':
       ctx.loreIsNew = addToList(c.lore, ev.id);

@@ -200,6 +200,7 @@ export class Renderer implements GameRendererInternals {
       this.env = null;
     }
     this.lights.clearLights();
+    this.entities.setNpcSpots(layout.tags);
     let env: EnvironmentInstance;
     const ctx = { quality: this.quality, lights: this.lights, camera: this.rig, reducedEffects: this.options.reducedEffects };
     try {

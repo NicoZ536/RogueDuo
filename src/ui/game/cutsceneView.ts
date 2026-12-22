@@ -56,6 +56,11 @@ export class CutscenePlayer {
     return this.ctl.mode === 'playing' && !this.ctl.ambient;
   }
 
+  /** Names behind the speakers 'p1' / 'p2' (normally taken from RunState by sync()). */
+  setPlayers(players: RunState['players']): void {
+    this.players = players;
+  }
+
   /** Slow path: RunState changed. */
   sync(run: RunState): void {
     this.players = run.players;

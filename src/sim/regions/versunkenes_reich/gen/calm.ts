@@ -209,12 +209,12 @@ export function doppelschleuse(s: Site): void {
   s.rect(x0 - 4, 12, x0 - 1, h - 8, SEA);
   s.rect(x1 + 1, 12, x1 + 4, h - 8, SEA);
   c.lanes.push({ x0: x0 - 4, y0: 12, x1: x0 - 1, y1: h - 8, dir: Math.PI / 2 }, { x0: x1 + 1, y0: 12, x1: x1 + 4, y1: h - 8, dir: -Math.PI / 2 });
-  // plank ways over the lock, not opposite each other
-  const my = Math.round((h + 4) / 2);
-  s.rect(x0, h - 10, x1, h - 9, PLANK, { over: [DEEP] });
+  // one plank way over the lock
+  const my = Math.round(h / 2);
+  s.rect(x0, my - 1, x1, my, PLANK, { over: [DEEP] });
   // the island with the coffers; the raft runs to it once the wheels have been turned
   const ix = cx;
-  const iy = 14.5;
+  const iy = Math.round((my + h - 8) / 2) + 0.5;
   s.rect(ix - 1.5, iy - 1, ix + 1.5, iy + 1, F);
   c.islands.push({ x: ix, y: iy, r: 2 });
   c.rafts.push({ x: x0 + 1.5, y: iy, dir: 0, len: Math.max(2, Math.floor(ix - 1.5 - 1.5 - (x0 + 1.5))), r: 1.5 });

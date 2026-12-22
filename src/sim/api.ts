@@ -381,6 +381,8 @@ export interface BuffHud {
   t: number;
   stacks: number;
   debuff: boolean;
+  /** Optional, additive: a helpful stacking effect has reached its last stack. */
+  full?: boolean;
 }
 
 export interface PlayerHud {
@@ -626,7 +628,8 @@ export type TelegraphShape =
 /** Normalised progress events consumed by quests, achievements and statistics (meta layer). */
 export type ProgressEvent =
   | { p: 'kill'; enemy: string; category: string; region: string; elite: boolean; boss: boolean }
-  | { p: 'boss'; boss: string; difficulty: number; ngPlus: boolean }
+  | { p: 'boss'; boss: string; difficulty: number; ngPlus: boolean; /** Length of the fight. */ seconds?: number }
+  | { p: 'cutscene'; id: string }
   | {
       p: 'expedition';
       region: string;

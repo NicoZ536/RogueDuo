@@ -24,11 +24,12 @@ export const CRYSTAL_WINDOW = 1.5;
 export const TIMED_BASE = 45;
 export const SURVIVE_TIME = 30;
 
-function connectedPlayers(s: ExpeditionScene): number {
+/** Players who can take part (a bled-out partner cannot stand on a plate: the survivor gets the solo rules). */
+function activePlayers(s: ExpeditionScene): number {
   let n = 0;
   for (let i = 0; i < 2; i++) {
     const p = s.w.players[i];
-    if (p && p.connected) n++;
+    if (p && p.connected && !p.dead) n++;
   }
   return n;
 }
@@ -107,7 +108,7 @@ export const PUZZLE_LOGIC: RoomLogic = {
     const rt = s.rt;
     if (rt.state !== 0) return;
     const w = s.w;
-    const solo = connectedPlayers(s) < 2;
+    const solo = activePlayers(s) < 2;
     const ch = w.run.challenge;
     const variant = rt.variant;
     let progress = 0;

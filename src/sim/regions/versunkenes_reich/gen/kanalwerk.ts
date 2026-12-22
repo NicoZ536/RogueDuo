@@ -33,49 +33,47 @@ function pipes(s: Site, x0: number, y0: number, x1: number, y1: number, gap: num
 export function kamm(s: Site): void {
   const { w, h, rng, c } = s;
   s.rect(2, 3, w - 3, h - 3, F, { cut: 3 });
-  const y0 = Math.round(h * rng.range(0.44, 0.5));
-  const teeth = 3;
-  const bw = Math.floor((w - 14) / teeth);
-  // the trunk steps up and down between the basins
-  for (let i = 0; i < teeth; i++) {
-    const x = 7 + i * bw + (i > 0 ? 1 : 0);
+  const y0 = Math.round(h * rng.range(0.46, 0.5));
+  // overflow channel along one end, bridged
+  const west = rng.chance(0.5);
+  const ex = west ? 3 : w - 6;
+  s.rect(ex, 8, ex + 2, h - 9, DEEP, { over: [F] });
+  for (const y of [y0 - 5, y0 + 4]) s.rect(ex, y, ex + 2, y + 2, PLANK, { over: [DEEP] });
+  const x0 = west ? 8 : 4;
+  const bw = Math.floor((w - 12) / 3);
+  // the trunk steps up and down between the teeth: basin and pump block alternate north and south of it
+  for (let i = 0; i < 3; i++) {
+    const x = x0 + i * bw;
     const up = i % 2 === 0;
     const mid = y0 + (up ? 2 : -2);
-    // north tooth and south tooth: one basin, one block of machinery
-    const nTop = 7;
-    const nBot = mid - 3;
-    const sTop = mid + 3;
-    const sBot = h - 8;
-    if (up) {
-      basin(s, x + 1, nTop + 1, x + bw - 5, nBot - 1);
-      s.rect(x + 1, sTop + 1, x + bw - 6, sBot - 1, WALL, { cut: 1 });
-      s.rect(x + 2, sTop, x + 4, sTop + 2, F);
-      s.nook(x + 3.5, sTop + 1.5, 1.6);
-    } else {
-      s.rect(x, nTop + 1, x + bw - 6, nBot, WALL, { cut: 1 });
-      basin(s, x, sTop + 1, x + bw - 5, sBot - 1);
-      c.landmark = { x: x + bw / 2 - 2, y: mid + 0.5 };
-    }
-    s.rect(x - 1, mid - 1, x + bw - 2, mid + 1, LOW, { over: [F] });
-    if (i < teeth - 1) pipes(s, x + bw - 3, 5, x + bw - 3, h - 5, i === 0 ? 0.62 : 0.36, 5);
+    const a = x + 1;
+    const b = x + bw - 4;
+    const [by0, by1, my0, my1] = up ? [7, mid - 4, mid + 3, h - 7] : [mid + 4, h - 7, 6, mid - 3];
+    s.rect(x - 1, mid - 1, x + bw - 3, mid + 1, LOW, { over: [F] });
+    basin(s, a, by0, b, by1);
+    // the pump block: a niche faces the trunk, one corner has fallen in
+    s.rect(a, my0, b, my1, WALL, { cut: 1 });
+    const face = up ? my0 : my1;
+    s.rect(a + 1, face + (up ? 0 : -1), a + 2, face + (up ? 1 : 0), F);
+    c.fixtures.push({ def: 'vr_sluice_wheel', x: b - 0.4, y: face + (up ? -0.7 : 1.7), rot: up ? -Math.PI / 2 : Math.PI / 2, scale: 0.7 });
+    if (i === 1) c.landmark = { x: x + bw / 2 - 1, y: mid + 0.5 };
+    if (i < 2) pipes(s, x + bw - 2, 6, x + bw - 2, h - 6, i === 0 ? 0.6 : 0.4, 5);
   }
-  // second openings: every pipe wall can be passed north and south, too
-  s.rect(4, 4, w - 5, 5, F);
-  s.rect(4, h - 6, w - 5, h - 4, F);
-  // overflow channel along one end, bridged
-  const ex = rng.chance(0.5) ? 3 : w - 6;
-  s.rect(ex, 8, ex + 2, h - 9, DEEP, { over: [F] });
-  for (const y of [y0 - 4, y0 + 5]) s.rect(ex, y, ex + 2, y + 2, PLANK, { over: [DEEP] });
-  // pump closets
-  const nx = ex < w / 2 ? w - 5.5 : 5.5;
+  // machine foundations cut into the ends of the hall
+  const far = west ? w - 5 : 2;
+  s.rect(far, 3, far + 2, 6 + rng.int(0, 2), WALL);
+  s.rect(far, h - 7 - rng.int(0, 2), far + 2, h - 3, WALL);
+  s.rect(w * 0.3, h - 3, w * 0.3 + 4, h - 3, WALL);
+  // pump closet
+  const nx = west ? w - 4.5 : 4.5;
   s.rect(nx - 2, y0 - 2, nx + 2, y0 + 3, F);
-  s.nook(nx, y0 + 0.5, 2.2);
-  c.scenes.push({ x: nx, y: y0 + 0.5, r: 2 });
-  c.sluices.push({ x: 7 + bw + 1, y: h - 6.5 });
-  s.area('heart', w * 0.5, y0, 7, 3);
-  s.area('glade', w * 0.8, h - 7, 4, 3);
+  s.nook(nx, y0 + 0.5, 2);
+  s.nook(west ? 4.5 : w - 4.5, h - 6, 2);
+  c.scenes.push({ x: nx, y: y0 + 0.5, r: 1.8 });
+  s.area('heart', x0 + bw * 1.5, y0, 7, 3);
+  s.area('glade', w * 0.8, h - 5, 4, 2.4);
   c.spawn = { x: Math.round(w * rng.range(0.42, 0.56)) + 0.5, y: h - 4.5 };
-  s.exitsAt({ one: rng.range(0.28, 0.72), two: [0.24, 0.76], three: [0.16, 0.5, 0.84] }, () => 3);
+  s.exitsAt({ one: rng.range(0.28, 0.72), two: [0.24, 0.76], three: [0.18, 0.5, 0.82] }, () => 3);
 }
 
 export function verteiler(s: Site): void {

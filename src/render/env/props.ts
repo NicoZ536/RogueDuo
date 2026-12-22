@@ -44,6 +44,15 @@ export interface StaticVisualDef {
   glow?: number;
   /** Do not render anything (markers such as 'npc_spot'). */
   hidden?: boolean;
+  /**
+   * Interactables with visible states (open / closed, building levels): maps the entity's EntFlag bits and `extra` to
+   * a geometry variant. The mesh is exchanged when the result changes; without it the variant is fixed by the id.
+   */
+  stateVariant?: (flags: number, extra: number) => number;
+  /** Active means "spent" for this visual (opened chest): the affordance ring under it is not drawn. */
+  quietActive?: boolean;
+  /** Light multiplier by geometry variant (0 = spent shrine). Default 1. */
+  lightByVariant?: readonly number[];
 }
 
 function hash(n: number): number {

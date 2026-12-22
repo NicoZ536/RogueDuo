@@ -123,6 +123,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
     b.t = a.st[i].t;
     b.stacks = a.st[i].stacks;
     b.debuff = info.debuff;
+    b.full = false;
   }
   for (let i = 0; i < a.buffCount; i++) {
     const src = a.buffs[i];
@@ -134,6 +135,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
     b.t = src.t;
     b.stacks = src.stacks;
     b.debuff = src.debuff;
+    b.full = !src.debuff && src.maxStacks > 1 && src.stacks >= src.maxStacks;
   }
   hud.buffs.length = n;
 

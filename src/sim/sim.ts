@@ -35,6 +35,7 @@ import { stepEnemy } from './enemies/ai';
 import { stepBosses } from './enemies/boss';
 import { createHud, updateHud } from './hud';
 import { stepPickups } from './interact';
+import { pushOutOfTiles } from './movement';
 import { stepPlayer, usePotion } from './players/control';
 import { createPlayer, recompilePlayer, resetPlayerForRun, type PlayerState } from './players/player';
 import { getSceneFactory, NULL_SCENE, type Scene, type SceneHost } from './scenes/scene';
@@ -286,6 +287,7 @@ export class GameSimImpl implements GameSim, SceneHost {
       if (partner) {
         p.actor.x = partner.actor.x + 1.2;
         p.actor.y = partner.actor.y;
+        pushOutOfTiles(p.actor, p.actor.radius, w.layout, false);
       }
       w.scene.onPlayerJoined?.(p);
     }

@@ -181,7 +181,11 @@ bzw. `applyStatusId`. Engine-Regeln: Stacking `refresh|stack|independent`; DoT-T
 `kind: 'buff'` mit Tick heilt (Regeneration); `stats` je Stapel; `hardCc` wird von `unstoppable` geblockt (und beim
 Erhalt entfernt); `kind: 'cc'` wird um `ccResist` verkürzt; `immunityAfter` nach Ablauf/Reinigung;
 `statusDuration`/`duration` des Verursachers verlängern. Fest verdrahtet: `barrier` (Stapel blocken Treffer),
-`stealth` (Gegner verlieren das Ziel; erster direkter Treffer kritisch, beendet die Tarnung).
+`stealth` (Gegner verlieren das Ziel; erster direkter Treffer kritisch, beendet die Tarnung — aber erst nach seinen
+eigenen `onHit`/`onCrit`-Auslösern, damit `selfStatus: 'stealth'` greift; deren Folgeschaden ist kein weiterer
+Eröffnungstreffer). `silence` auf Gegnern lässt nur den Angriff mit der kürzesten Abklingzeit zu.
+Erreichen genug Stapel auf einmal die Schwelle einer Selbst-Interaktion (5 × `chill`), löst sie auch auf einem frischen
+Ziel aus.
 **Interaktionen** (`StatusInteractionDef`): mit `incomingStatus` beim Auftragen, sonst bei Treffern
 (`incomingDtype` oder jeder Treffer); Felder `minStacks`, `consume`, `blockIncoming`, `damageMul`, `effects`,
 `icd` (je Ziel) sowie die additiven Vertragsfelder `minHitPct` (Treffer ≥ Anteil der max. LP) und `requiresCrit`.

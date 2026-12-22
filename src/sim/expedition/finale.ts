@@ -1,6 +1,6 @@
 /** End of an expedition: outro, summary, results / failure. */
 import { convertibleShards } from '../coop/runflags';
-import { lootLog } from '../interact';
+import { collectRemaining, lootLog } from '../interact';
 import { buildSummary } from '../scenes/common';
 import { lootWarnings } from './loot';
 import type { ExpeditionScene } from './scene';
@@ -10,16 +10,14 @@ export function finishFinale(s: ExpeditionScene): void {
   if (s.finaleCleared) return;
   s.finaleCleared = true;
   const exp = s.expedition;
-  const items: { k: 'cutscene' | 'dialog'; id: string }[] = [];
-  if (exp && !s.flags.has(exp.completeFlag)) {
-    if (exp.outroCutscene) items.push({ k: 'cutscene', id: exp.outroCutscene });
-  }
+  // repeated runs of a finished expedition go straight to the results
+  const first = !!exp && !s.flags.has(exp.completeFlag);
+  const cutscene = (id: string | undefined): { k: 'cutscene' | 'dialog'; id: string }[] => (first && id ? [{ k: 'cutscene', id }] : []);
   s.halt(false);
-  s.story.play(items, () => {
+  s.story.play(cutscene(exp?.outroCutscene), () => {
     // decision dependent ending: the first variant whose flag is set (flags may have been set by the outro)
-    const variant = exp && exp.outroVariants ? exp.outroVariants.find((v) => s.flags.has(v.flag)) : undefined;
-    if (variant) s.story.play([{ k: 'cutscene', id: variant.cutscene }], () => s.finish(true));
-    else s.finish(true);
+    const variant = exp?.outroVariants?.find((v) => s.flags.has(v.flag));
+    s.story.play([...cutscene(variant?.cutscene), ...cutscene(exp?.epilogueCutscene)], () => s.finish(true));
   });
 }
 
@@ -29,6 +27,7 @@ export function finishRun(s: ExpeditionScene, success: boolean): void {
   const ex = w.run.expedition;
   if (s.done || !ex) return;
   s.halt(true);
+  if (success) collectRemaining(w);
   s.story.reset();
   s.enc.stop();
   s.closeDoors();

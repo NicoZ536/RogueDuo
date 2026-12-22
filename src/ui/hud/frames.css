@@ -33,6 +33,15 @@
   height: 40%;
   background: linear-gradient(90deg, rgba(150, 225, 245, 0.75), #dff8ff);
 }
+.rdh-bar__cap {
+  position: absolute;
+  inset: 0 0 0 var(--cap, 100%);
+  border-left: 2px solid var(--rd-gold-hi);
+  background: repeating-linear-gradient(115deg, rgba(243, 219, 166, 0.22) 0 1px, transparent 1px 4px);
+}
+.rdh-bar__cap[hidden] {
+  display: none;
+}
 .rdh-bar__text {
   font-size: var(--rdh-xs);
   font-weight: 700;
@@ -190,6 +199,12 @@
 }
 .rdh-buff.is-debuff {
   color: #ff9aa0;
+}
+.rdh-buff.is-full .rdh-buff__icon svg {
+  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px currentColor) brightness(1.35);
+}
+.rdh-buff.is-full .rdh-buff__stacks {
+  color: var(--rd-gold-hi);
 }
 .rdh-buff__stacks,
 .rdh-buff__time {

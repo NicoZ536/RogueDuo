@@ -56,6 +56,9 @@ export class PlayerState {
   resource = 0;
   /** 0..100 */
   ultCharge = 0;
+  /** Ultimate charge that hits may still grant right now (refills over time, see combat/damage `chargeUltimate`). */
+  ultRoom = 0;
+  ultRoomT = 0;
   potions = 0;
   potionsMax = 0;
   potionCd = 0;
@@ -300,12 +303,14 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.reviveTarget = -1;
   p.resource = (a.classDef ? a.classDef.resource.startPct : 0) * a.stats[S.resourceMax];
   p.ultCharge = 0;
+  p.ultRoom = 0;
+  p.ultRoomT = w.time;
   p.potionsMax = Math.max(0, Math.round(a.stats[S.potionCharges]));
   p.potions = p.potionsMax;
   p.potionCd = 0;
   p.soulActCd = 0;
   p.lastSoulActT = -100;
-  p.dashT = 0;
+  stopDash(p);
   p.comboStep = 0;
   p.comboT = 0;
   p.combatT = -100;
@@ -340,13 +345,20 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.hudRev++;
 }
 
+/** End a running dash / leap at once (room change, going down): back on the ground, no leftover dash state. */
+export function stopDash(p: PlayerState): void {
+  p.dashT = 0;
+  p.dashLeap = false;
+  p.actor.z = 0;
+}
+
 /** Per-room reset: clears statuses / zones' leftovers on the player and applies the class resource start rule. */
 export function resetPlayerForRoom(w: World, p: PlayerState): void {
   const a = p.actor;
   clearStatuses(w, a);
   a.kx = a.ky = a.vx = a.vy = 0;
   if (a.hp > a.maxHp * p.healCap) a.hp = a.maxHp * p.healCap;
-  p.dashT = 0;
+  stopDash(p);
   p.cast.state = 0;
   if (p.guard && p.guard.reset) p.guard.reset(w, p, true);
   p.bufSlot = -1;
@@ -355,6 +367,12 @@ export function resetPlayerForRoom(w: World, p: PlayerState): void {
   if (a.classDef) {
     const start = a.classDef.resource.startPct * a.stats[S.resourceMax];
     if (p.resource < start) p.resource = start;
+  }
+  // companions stay behind in the old room (unless a talent marches them along): their calls are ready again
+  for (const s of p.slots) {
+    if (s.ab === null || !s.ab.tags.includes('summon') || s.ab.tags.includes('ultimate')) continue;
+    s.charges = s.maxCharges;
+    s.cd = 0;
   }
 }
 

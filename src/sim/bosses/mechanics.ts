@@ -279,7 +279,9 @@ registerBossMechanic(TETHER, {
         const dx = one.x - ox;
         const dy = one.y - oy;
         const d = Math.sqrt(dx * dx + dy * dy);
-        const broken = s.n[0] > 0 ? d < dist : d > dist;
+        // the partner fell while the tether was up (no solo anchor): nothing left to keep a distance to
+        const alone = s.n[2] <= 0 && (!a || !b);
+        const broken = !alone && (s.n[0] > 0 ? d < dist : d > dist);
         if (!w.eventsSaturated) w.emit({ t: 'vfx', fx: broken ? 'soul_tether_strain' : 'soul_tether', x: one.x, y: one.y, x2: ox, y2: oy, dur: tick });
         if (broken) {
           const dps = mp(c, TETHER, 'dps', 0.08);

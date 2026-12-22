@@ -145,6 +145,12 @@ export function aiAttackAllowed(w: World, def: EnemyDef | BossDef, ai: AiState, 
     const ph = def.phases[ai.phase];
     if (ph && !ph.attacks.includes(atk.id)) return false;
   }
+  return !ai.silenced || isBasicAttack(def, atk);
+}
+
+/** The basic attack of an enemy is the one with the shortest cooldown; everything else counts as a skill. */
+function isBasicAttack(def: EnemyDef | BossDef, atk: EnemyAttackDef): boolean {
+  for (let i = 0; i < def.attacks.length; i++) if (def.attacks[i].cooldown < atk.cooldown) return false;
   return true;
 }
 
@@ -366,6 +372,7 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
     return;
   }
 
+  ai.silenced = (e.cc & CC.Silence) !== 0;
   // target
   ctx.w = w;
   ctx.e = e;

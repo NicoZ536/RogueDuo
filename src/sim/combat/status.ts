@@ -17,7 +17,7 @@ import { CC, type Actor, TEAM_ENEMY } from '../core/entities';
 import { S, StatBlock, finalizeStats } from '../core/stats';
 import type { World } from '../core/world';
 import { HF } from './flags';
-import { dealDamage, healActor } from './damage';
+import { dealDamage, healActor, hitOpt } from './damage';
 import { runEffects } from './effects';
 import { TE, fireTriggers } from './triggers';
 import { synergyOnStatus } from '../coop/synergy';
@@ -250,10 +250,11 @@ export function applyStatus(w: World, tgt: Actor, idx: number, stacks: number, d
     for (let i = 0; i < list.length; i++) {
       const ix = list[i];
       const hasBit = 1 << ix.hasIdx;
-      if ((tgt.statusMask & hasBit) === 0) continue;
+      // enough stacks at once trigger a status' own threshold even on a fresh target (five chill stacks freeze)
+      if ((tgt.statusMask & hasBit) === 0 && !(ix.hasIdx === idx && ix.def.minStacks && stacks >= ix.def.minStacks)) continue;
       const have = tgt.st[ix.hasIdx];
       // when a status interacts with itself the incoming stacks count towards the threshold
-      const total = ix.hasIdx === idx ? have.stacks + stacks : have.stacks;
+      const total = ix.hasIdx === idx ? ((tgt.statusMask & hasBit) !== 0 ? have.stacks : 0) + stacks : have.stacks;
       if (ix.def.minStacks && total < ix.def.minStacks) continue;
       if (!interactionReady(w, tgt, ix)) continue;
       if (ix.def.consume) removeStatus(w, tgt, ix.hasIdx, false);
@@ -407,6 +408,11 @@ export function clearStatuses(w: World, a: Actor): void {
   a.immuneUntil.fill(0);
 }
 
+/** Max-hp based damage is reduced on wardens and bosses, otherwise it would decide those fights alone. */
+export function pctHpMul(a: Actor): number {
+  return a.boss ? 0.1 : a.miniboss ? 0.25 : 1;
+}
+
 /** Advance timers and DoT / HoT ticks of all statuses on an actor. */
 export function tickStatuses(w: World, a: Actor, dt: number): void {
   let m = a.statusMask;
@@ -451,12 +457,14 @@ export function tickStatuses(w: World, a: Actor, dt: number): void {
         inst.tickT += info.def.tickInterval as number;
         const def = info.def;
         const src = inst.srcId ? w.getAlive(inst.srcId) : null;
-        const pct = (def.tickPctMaxHp ?? 0) * a.maxHp * (a.boss && !info.heals ? 0.1 : 1);
-        const amount = ((def.tickCoeff ?? 0) * inst.snap + pct) * inst.stacks;
-        if (info.heals) healActor(w, src ?? a, a, amount, true);
+        const pct = (def.tickPctMaxHp ?? 0) * a.maxHp * (info.heals ? 1 : pctHpMul(a)) * inst.stacks;
+        const amount = (def.tickCoeff ?? 0) * inst.snap * inst.stacks;
+        if (info.heals) healActor(w, src ?? a, a, amount + pct, true);
         else {
           if (a.lastHitBy < 0 && inst.srcPlayer >= 0) a.lastHitBy = inst.srcPlayer;
-          dealDamage(w, src, a, amount, info.dtypeIdx, HF.Dot | HF.NoCrit | HF.Proc | HF.NoReact | HF.NoLifesteal, null, null);
+          // the share of max hp never scales with the attacker's bonuses (it would grow with both sides' level)
+          if (src && amount > 0) hitOpt.flat = pct;
+          dealDamage(w, src, a, src && amount > 0 ? amount : amount + pct, info.dtypeIdx, HF.Dot | HF.NoCrit | HF.Proc | HF.NoReact | HF.NoLifesteal | (amount > 0 ? 0 : HF.NoScale), null, null);
           if (!a.alive) return;
         }
       }

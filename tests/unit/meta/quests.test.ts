@@ -116,6 +116,20 @@ describe('objective kinds', () => {
     expect(p.campaign.trophies).toEqual(['trophy_waldhueter']);
   });
 
+  it('remembers the fastest victory over a boss and every cutscene once', () => {
+    const p = fresh();
+    const boss = (seconds?: number) => fire(p, { p: 'boss', boss: 'boss_waldhueter', difficulty: 0, ngPlus: false, seconds });
+    boss();
+    expect(p.campaign.stats.fastestBoss).toEqual({});
+    boss(91.24);
+    boss(120);
+    boss(80.06);
+    expect(p.campaign.stats.fastestBoss).toEqual({ boss_waldhueter: 80.1 });
+    fire(p, { p: 'cutscene', id: 'cs_prolog' });
+    fire(p, { p: 'cutscene', id: 'cs_prolog' });
+    expect(p.campaign.seenCutscenes).toEqual(['cs_prolog']);
+  });
+
   it('expedition: needs success and every listed condition', () => {
     const p = fresh();
     fire(p, { ...EXPEDITION, success: false });

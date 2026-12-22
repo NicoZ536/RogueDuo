@@ -47,9 +47,20 @@ function laneUsers(w: World, h: HazardRuntime): number {
   let m = 0;
   for (let i = 0; i < 2; i++) {
     const p = w.players[i];
-    if (p && p.up && hazardContains(h.inst, p.actor.x, p.actor.y, 0.3)) m |= 1 << i;
+    if (!p || !p.up) continue;
+    for (const s of lanes) if ((s === h || sameLane(h, s)) && hazardContains(s.inst, p.actor.x, p.actor.y, 0.3)) m |= 1 << i;
   }
   return m;
+}
+/** A long lane consists of several strips in a row (same direction, same line). */
+function sameLane(a: HazardRuntime, b: HazardRuntime): boolean {
+  const d = a.inst.dir ?? 0;
+  if (Math.cos(d - (b.inst.dir ?? 0)) < 0.99) return false;
+  return Math.abs((b.inst.x - a.inst.x) * Math.sin(d) - (b.inst.y - a.inst.y) * Math.cos(d)) < 0.1;
+}
+function laneHead(i: number): number {
+  for (let k = 0; k < i; k++) if (sameLane(lanes[k], lanes[i])) return k;
+  return i;
 }
 registerPatternCondition('vr_open_currents', (c) => {
   if (hazardsOf(c.w, 'hz_current', lanes) === 0) return false;
@@ -71,7 +82,7 @@ registerAttackPattern('vr_open_currents', {
       let best = -1;
       let bs = -Infinity;
       for (let i = 0; i < n; i++) {
-        if ((picked & (1 << i)) !== 0) continue;
+        if ((picked & (1 << i)) !== 0 || laneHead(i) !== i) continue;
         const users = laneUsers(w, lanes[i]);
         let ok = true;
         for (let j = 0; j < n; j++) {
@@ -90,7 +101,8 @@ registerAttackPattern('vr_open_currents', {
       if (best < 0) break;
       picked |= 1 << best;
       chosen++;
-      openLane(w, lanes[best], warn, P(c, 'duration', 8), P(c, 'speed', 3));
+      const lane = lanes[best];
+      for (const s of lanes) if (s === lane || sameLane(lane, s)) openLane(w, s, warn, P(c, 'duration', 8), P(c, 'speed', 3));
     }
     c.ai.n[0] = chosen;
   },

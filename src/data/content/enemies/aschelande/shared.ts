@@ -135,11 +135,11 @@ function fireZone(id: string, name: string, radius: number, duration: number, bu
 }
 
 export const AL_ZONES: ZoneDef[] = [
-  fireZone('al_feuerfeld_klein', 'Glutnest', 1.2, 4, 0.25, 'field_fire'),
-  fireZone('al_feuerfeld', 'Feuerfeld', 3, 6, 0.35, 'field_fire'),
-  fireZone('al_lavalache', 'Schlackelache', 2.2, 6, 0.6, 'pool_lava', ['lava']),
-  fireZone('al_glutspur', 'Glutspur', 1.3, 5, 0.3, 'field_fire_trail'),
-  fireZone('al_brandspur', 'Brandspur', 1.3, 6, 0.4, 'field_fire_brand'),
+  fireZone('al_feuerfeld_klein', 'Glutnest', 1.2, 4, 0.15, 'field_fire'),
+  fireZone('al_feuerfeld', 'Feuerfeld', 3, 6, 0.2, 'field_fire'),
+  fireZone('al_lavalache', 'Schlackelache', 2.2, 6, 0.25, 'pool_lava', ['lava']),
+  fireZone('al_glutspur', 'Glutspur', 1.3, 5, 0.15, 'field_fire_trail'),
+  fireZone('al_brandspur', 'Brandspur', 1.3, 6, 0.15, 'field_fire_brand'),
   {
     // Rußklinge: soot charge on the ground; the pattern 'mine' springs it (the zone itself does nothing).
     id: 'al_russfalle',

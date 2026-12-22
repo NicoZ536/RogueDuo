@@ -24,7 +24,8 @@ import { clearStatuses, refreshStats } from '../combat/status';
 import { TE, fireTriggers } from '../combat/triggers';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
-import type { PlayerState } from '../players/player';
+import { pushOutOfTiles } from '../movement';
+import { stopDash, type PlayerState } from '../players/player';
 import { teamFlagSum } from './teamflags';
 
 export const BLEED_OUT_TIME = 30;
@@ -58,6 +59,24 @@ export function anyPlayerUp(w: World): boolean {
   return false;
 }
 
+/** Down without a partner: 1 + `revive_token_+1` counts self-rescues per run, then the run is over. */
+function downedAlone(w: World, p: PlayerState): void {
+  if (w.lastSparksUsed < 1 + teamFlagSum(w, 'revive_token_+1')) {
+    w.lastSparksUsed++;
+    p.dead = false;
+    p.autoReviveT = LAST_SPARK_DELAY;
+    p.downedT = -1;
+    w.emit({ t: 'float', text: 'Letzter Funke', x: p.actor.x, y: p.actor.y, style: 'good' });
+    return;
+  }
+  if (!p.dead) {
+    p.downedT = 0;
+    p.dead = true;
+    p.hudRev++;
+  }
+  w.scene.onAllDown?.();
+}
+
 /** Called by the damage pipeline when a player's hp reaches 0. */
 export function playerDowned(w: World, p: PlayerState): void {
   const a = p.actor;
@@ -78,7 +97,11 @@ export function playerDowned(w: World, p: PlayerState): void {
   p.downs++;
   p.cast.state = 0;
   p.bufSlot = -1;
-  p.dashT = 0;
+  if (p.dashT > 0) {
+    // struck down in mid-leap: land on solid ground, never inside the pit that was being crossed
+    stopDash(p);
+    pushOutOfTiles(a, a.radius, w.layout, false);
+  }
   p.reviveProgress = 0;
   p.reviveTarget = -1;
   p.hudRev++;
@@ -89,17 +112,7 @@ export function playerDowned(w: World, p: PlayerState): void {
     return;
   }
   if (isSolo(w, p)) {
-    // solo: 1 + `revive_token_+1` counts self-rescues per run
-    if (w.lastSparksUsed < 1 + teamFlagSum(w, 'revive_token_+1')) {
-      w.lastSparksUsed++;
-      p.autoReviveT = LAST_SPARK_DELAY;
-      p.downedT = -1;
-      w.emit({ t: 'float', text: 'Letzter Funke', x: a.x, y: a.y, style: 'good' });
-    } else {
-      p.downedT = 0;
-      p.dead = true;
-      w.scene.onAllDown?.();
-    }
+    downedAlone(w, p);
     return;
   }
   p.downedT = BLEED_OUT_TIME + BLEED_OUT_PER_FLAG * p.build.flagCount('bleedout_time_+5');
@@ -159,6 +172,11 @@ export function stepDowned(w: World, p: PlayerState, dt: number): void {
   if (p.autoReviveT >= 0) {
     p.autoReviveT -= dt;
     if (p.autoReviveT <= 0) revivePlayer(w, p, w.rules.downed === 'auto' ? 1 : REVIVE_HP, -1);
+    return;
+  }
+  if (w.rules.downed === 'coop' && p.connected && isSolo(w, p)) {
+    // the partner left while this player was down (or already bled out): nobody can help anymore → solo rules
+    downedAlone(w, p);
     return;
   }
   if (p.dead) return;

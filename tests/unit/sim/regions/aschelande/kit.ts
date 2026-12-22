@@ -7,7 +7,7 @@ import { finalizeRegistry } from '../../../../../src/data/registry';
 import type { BossDef } from '../../../../../src/data/types';
 import { Btn, Tile, type PlayerLoadout, type RoomLayout } from '../../../../../src/sim/api';
 import type { GameSimImpl } from '../../../../../src/sim';
-import type { Actor } from '../../../../../src/sim/core/entities';
+import { TEAM_ENEMY, type Actor } from '../../../../../src/sim/core/entities';
 import { BRAZIER_TAGS, WINCH_TAGS, shelterOf, yardOf } from '../../../../../src/sim/regions/aschelande/yard';
 import { generateRoom, type RoomRequest } from '../../../../../src/sim/world/roomgen';
 import { walkMask } from '../../../../../src/sim/world/validate';
@@ -27,7 +27,10 @@ export function arenaOf(bossId: string, seed = 3): RoomLayout {
   return room({ roomType: MAIN.has(bossId) ? 'boss' : 'miniboss', arena: def.arena, exits: 1, seed });
 }
 
-/** Level-fit character: weapon and damage growth as assumed by docs/BALANCE.md §3.2, no talents. */
+/**
+ * Level-fit character after docs/BALANCE.md §3.2: weapon, damage growth, +80 % health until level 60 and the armour of
+ * its item slots. No talents, no resistances, no boons.
+ */
 export function fighter(classId: 'vernichter' | 'arkanistin', level: number): PlayerLoadout {
   const family = DB.classes.get(classId).weapons[0];
   const base = `t_weapon_${family}`;
@@ -40,6 +43,8 @@ export function fighter(classId: 'vernichter' | 'arkanistin', level: number): Pl
         implicit: [
           { stat: 'weaponDamage', op: 'add', value: 8 + 2.75 * (level - 1) },
           { stat: 'power', op: 'add', value: 0.022 * (level - 1) },
+          { stat: 'maxHp', op: 'more', value: (0.8 / 59) * (level - 1) },
+          { stat: 'armor', op: 'add', value: 2 * (level - 1) },
           { stat: 'potionCharges', op: 'add', value: 3 },
         ],
       }),
@@ -48,13 +53,21 @@ export function fighter(classId: 'vernichter' | 'arkanistin', level: number): Pl
 }
 
 const REACTION = 0.25;
-const SPEED = 4.5;
+const SPEED = 5;
 
 /** Plays through inputs and commands only; knows positions, telegraphs and the shown state of the arena. */
 export class AshBot {
   private seq = 0;
   private live: TeleRec[] = [];
   private seen = 0;
+  /** Announcements that took the place of a mark which already followed this player: no surprise any more. */
+  private readonly expected = new Set<number>();
+  private markedT = -9;
+  private evSeen = 0;
+  private brandT = -9;
+  private brandDir = 0;
+  private shy = false;
+  private dashed = false;
   private dist = new Int32Array(0);
   private goalCell = -1;
   private built = -99;
@@ -75,12 +88,30 @@ export class AshBot {
 
   private danger(tl: TeleRec, x: number, y: number): boolean {
     const now = this.sim.time;
-    if (!tl.hostile || tl.style === 'soul' || now < tl.t + REACTION) return false;
-    // the pyre covers the yard: that is what winches and shelters are for
+    if (!tl.hostile || tl.style === 'soul' || now < tl.t + (this.expected.has(tl.id) ? 0.1 : REACTION)) return false;
+    // the pyre covers the yard: that is what winches and shelters are for; shock rings are dashed through
     if ((tl.shape.k === 'circle' || tl.shape.k === 'ring') && tl.shape.r > 12) return false;
+    if (this.shock(tl)) return false;
     const f = tl.follow ? this.sim.world.getActor(tl.follow) : null;
     if (f && f.player) return false;
     return shapeContains(tl.shape, f ? f.x : tl.x, f ? f.y : tl.y, tl.dir, x, y, 0.6);
+  }
+  /** Shock rings race outwards after their announcement: speed of the ring, 0 for everything else. */
+  private shock(tl: TeleRec): number {
+    if (tl.shape.k !== 'ring' || tl.shape.r - tl.shape.inner < 4 || tl.style === 'hazard') return 0;
+    for (const e of this.sim.world.actors) {
+      if (!e.enemyDef) continue;
+      for (const k of e.enemyDef.attacks) {
+        const r = k.params.ringRadius ?? k.params.radius;
+        const v = k.params.ringSpeed ?? k.params.speed;
+        if (r !== undefined && v !== undefined && Math.abs(r - tl.shape.r) < 0.01) return v;
+      }
+    }
+    return 0;
+  }
+  private inFire(x: number, y: number): boolean {
+    for (const z of this.sim.world.zones) if (z.active && z.team === TEAM_ENEMY && z.def.shape === 'circle' && z.def.enemyTick && Math.hypot(z.x - x, z.y - y) < z.radius + 0.4) return true;
+    return false;
   }
   private blocked(mask: Uint8Array, x: number, y: number): boolean {
     const l = this.sim.world.layout;
@@ -158,7 +189,12 @@ export class AshBot {
     const a = p.actor;
     const now = sim.time;
     this.tick0++;
-    for (; this.seen < this.rec.teles.length; this.seen++) this.live.push(this.rec.teles[this.seen]);
+    for (; this.seen < this.rec.teles.length; this.seen++) {
+      const t = this.rec.teles[this.seen];
+      this.live.push(t);
+      if (t.follow === a.id && t.hostile) this.markedT = now + t.dur;
+      else if (now < this.markedT + 0.2 && Math.hypot(t.x - a.x, t.y - a.y) < 4) this.expected.add(t.id);
+    }
     this.live = this.live.filter((t) => now < t.end && now < t.t + t.dur + 0.15);
     if (a.downed && !this.wasDown) this.downs++;
     this.wasDown = a.downed;
@@ -169,6 +205,12 @@ export class AshBot {
       return;
     }
     const mask = walkMask(l);
+    // nobody walks through burning ground on purpose
+    for (const z of w.zones) {
+      if (!z.active || z.team !== TEAM_ENEMY || z.def.shape !== 'circle' || !z.def.enemyTick) continue;
+      const r = z.radius + 0.3;
+      for (let cy = Math.max(0, Math.floor(z.y - r)); cy <= Math.min(l.h - 1, z.y + r); cy++) for (let cx = Math.max(0, Math.floor(z.x - r)); cx <= Math.min(l.w - 1, z.x + r); cx++) if ((cx + 0.5 - z.x) ** 2 + (cy + 0.5 - z.y) ** 2 < r * r) mask[cy * l.w + cx] = 0;
+    }
     const solo = w.playerCount() < 2;
     const mate = w.players[1 - this.player];
     let mx = 0;
@@ -197,17 +239,30 @@ export class AshBot {
         fd = d;
       }
     }
-    const want = melee ? 1.3 : 7;
+    // badly hurt: out of his reach until the next potion
+    this.shy = a.hp < a.maxHp * (this.shy ? 0.6 : 0.4);
+    const want = this.shy ? 10 : melee ? 1.3 : 7;
     if (fd > want) go(foe.x, foe.y, 0.5);
-    else if (!melee && fd < 5) {
-      mx = -(foe.x - a.x) / (fd + foe.radius);
-      my = -(foe.y - a.y) / (fd + foe.radius);
+    else if ((!melee || this.shy) && fd < (this.shy ? 8.5 : 5)) {
+      // give ground towards the side with the most room
+      let bestRoom = -9;
+      const back = Math.atan2(a.y - foe.y, a.x - foe.x);
+      for (let k = -3; k <= 3; k++) {
+        const ang = back + k * 0.4;
+        let r = 0;
+        while (r < 6 && !this.blocked(mask, a.x + Math.cos(ang) * (r + 0.5), a.y + Math.sin(ang) * (r + 0.5))) r += 0.5;
+        const v = r - Math.abs(k) * 0.4;
+        if (v <= bestRoom) continue;
+        bestRoom = v;
+        mx = Math.cos(ang);
+        my = Math.sin(ang);
+      }
     }
     if (fd < (melee ? 2.6 : 9)) buttons |= Btn.Attack;
     if (fd < (melee ? 3 : 9)) for (let s = 1; s <= 5; s++) if (s !== 4 && sim.hud(this.player).slots[s]!.usable) sim.command(this.player, { c: 'cast', slot: s });
 
     // ── a partner on the ground ──
-    if (mate && mate.actor.downed && !mate.dead) {
+    if (mate && mate.actor.downed && !mate.dead && !this.inFire(mate.actor.x, mate.actor.y)) {
       if (go(mate.actor.x, mate.actor.y, 1.3)) buttons = Btn.Interact;
     }
 
@@ -275,9 +330,22 @@ export class AshBot {
       }
     }
 
+    // ── branded: keep running along the wall, away from everybody, so that the trail stays behind ──
+    for (; this.evSeen < this.rec.events.length; this.evSeen++) {
+      const e = this.rec.events[this.evSeen];
+      if (e.t === 'vfx' && e.fx === 'al_brandmal_mark' && e.ent === a.id) this.brandT = now + 5;
+    }
+    if (now < this.brandT && !urgent) {
+      const c = l.tags.center;
+      const ang = Math.atan2(a.y - c.y, a.x - c.x);
+      if (this.brandDir === 0) this.brandDir = this.player === 0 ? 1 : -1;
+      go(c.x + Math.cos(ang + 0.45 * this.brandDir) * 11, c.y + Math.sin(ang + 0.45 * this.brandDir) * 11, 0.3);
+    }
+
     // ── leave announced shapes ──
     const hot = this.live.filter((t) => this.danger(t, a.x, a.y));
-    if (hot.length > 0) {
+    const burning = !urgent && now > this.brandT && this.inFire(a.x, a.y);
+    if (hot.length > 0 || burning) {
       let best = Infinity;
       let ox = 0;
       let oy = 0;
@@ -289,7 +357,7 @@ export class AshBot {
           const x = a.x + cx * d;
           const y = a.y + cy * d;
           if (this.blocked(mask, x, y)) break;
-          if (this.live.some((t) => this.danger(t, x, y))) continue;
+          if (this.live.some((t) => this.danger(t, x, y)) || (!urgent && this.inFire(x, y))) continue;
           if (d < best) {
             best = d;
             ox = cx;
@@ -298,7 +366,7 @@ export class AshBot {
           break;
         }
       }
-      let left = Infinity;
+      let left = burning ? best / SPEED : Infinity;
       for (const t of hot) left = Math.min(left, t.t + t.dur - now);
       if (left < best / SPEED + 0.35 && best < Infinity && !(urgent && (buttons & Btn.Interact) !== 0 && left > 1)) {
         mx = ox;
@@ -320,7 +388,22 @@ export class AshBot {
         }
       }
     }
-    if (a.hp < a.maxHp * 0.45) buttons |= Btn.Potion;
+    // ── through the shock rings ──
+    for (const t of this.rec.teles.slice(-24)) {
+      const v = this.shock(t);
+      const t0 = Math.min(t.end, t.t + t.dur);
+      if (v <= 0 || now < t0 || t.shape.k !== 'ring') continue;
+      const front = t.shape.inner + v * (now - t0);
+      const d = Math.hypot(a.x - t.x, a.y - t.y);
+      if (front > t.shape.r || front > d || d - front > v * 0.16 + 0.6) continue;
+      mx = (t.x - a.x) / (d || 1);
+      my = (t.y - a.y) / (d || 1);
+      buttons |= Btn.Dash;
+    }
+    // potion and dash react to the press, not to the held button
+    if (a.hp < a.maxHp * 0.5 && this.tick0 % 10 === 0) buttons |= Btn.Potion;
+    if (this.dashed) buttons &= ~Btn.Dash;
+    this.dashed = (buttons & Btn.Dash) !== 0;
     sim.setInput(this.player, { seq: ++this.seq, mx, my, buttons, ax: 0, ay: 0 });
   }
 }

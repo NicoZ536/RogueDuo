@@ -193,6 +193,7 @@ export class StoryRunner {
     w.setPhase('cutscene');
     w.touchRun();
     w.emit({ t: 'cutscene', id });
+    w.emit({ t: 'progress', ev: { p: 'cutscene', id } });
     return true;
   }
 

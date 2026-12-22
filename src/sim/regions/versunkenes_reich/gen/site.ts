@@ -217,6 +217,49 @@ export class Site {
     return 2;
   }
 
+  /**
+   * House fronts, buttresses and culverts instead of straight outer walls: bands of the west and east rim step
+   * inwards by one to four cells where at least four cells stay open beside them. Marked canals stay as they are.
+   */
+  rim(): void {
+    const { rng, c } = this;
+    const taken = (x: number, y: number): boolean => {
+      for (const a of c.areas) if (a.role === 'nook' && Math.abs(a.x - x) < a.rx + 1.5 && Math.abs(a.y - y) < a.ry + 1.5) return true;
+      for (const q of c.scenes) if (Math.abs(q.x - x) < q.r + 1 && Math.abs(q.y - y) < q.r + 1) return true;
+      for (const e of c.exits) if (Math.abs(e.x - x) < 3.5 && Math.abs(e.y - y) < 4) return true;
+      return Math.abs(c.spawn.x - x) < 4.5 && Math.abs(c.spawn.y - y) < 4;
+    };
+    const flows = (x: number, y: number): boolean => {
+      for (const list of [c.lanes, c.basins]) for (const q of list) if (x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1) return true;
+      return false;
+    };
+    for (const side of [0, 1]) {
+      const dx = side === 0 ? 1 : -1;
+      const deck: number[] = [];
+      for (let y = 3; y < this.h - 3; ) {
+        const rows = rng.int(2, 4);
+        if (deck.length === 0) deck.push(...rng.shuffle([0, 1, 2, 3, 4]));
+        const depth = deck.pop() as number;
+        for (let r = y; r < Math.min(y + rows, this.h - 3); r++) {
+          let x = side === 0 ? 2 : this.w - 3;
+          while (x > 1 && x < this.w - 2 && this.get(x, r) === Tile.Wall) x += dx;
+          for (let k = 0; k < depth; k++) {
+            const cx = x + dx * k;
+            const own = this.get(cx, r);
+            let room = own !== Tile.Bridge && !(own === Tile.Water && flows(cx, r));
+            for (let q = 0; q <= 4 && room; q++) {
+              const t = this.get(cx + dx * q, r);
+              room = own === Tile.Pit ? t === Tile.Pit || q > 3 : t === Tile.Floor || t === Tile.FloorAlt || t === Tile.Water || (q > 1 && t === Tile.Bridge);
+            }
+            if (!room || taken(cx + 0.5, r + 0.5)) break;
+            this.set(cx, r, Tile.Wall);
+          }
+        }
+        y += rows;
+      }
+    }
+  }
+
   /** Remove single stray cells: lonely walls in the open, notches of one cell in a wall. */
   tidy(): void {
     const src = this.l.tiles.slice();

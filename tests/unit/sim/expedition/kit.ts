@@ -287,11 +287,11 @@ export class Bots {
     }
   }
 
-  private input(i: number, mx: number, my: number, buttons: number): void {
+  protected input(i: number, mx: number, my: number, buttons: number): void {
     this.sim.setInput(i, { seq: ++this.seq, mx, my, buttons, ax: 0, ay: 0 });
   }
 
-  private moveTo(i: number, gx: number, gy: number, buttons: number, stopAt = 0.35): boolean {
+  protected moveTo(i: number, gx: number, gy: number, buttons: number, stopAt = 0.35): boolean {
     const w = this.sim.world;
     const a = w.players[i]!.actor;
     const dx = gx - a.x;
@@ -368,7 +368,7 @@ export class Bots {
     return false;
   }
 
-  private nearestEnemy(a: Actor): Actor | null {
+  protected nearestEnemy(a: Actor): Actor | null {
     let best: Actor | null = null;
     let bd = Infinity;
     for (const e of this.sim.world.actors) {
@@ -382,7 +382,24 @@ export class Bots {
     return best;
   }
 
-  private think(i: number): void {
+  /** Partner is down: walk over and channel the revive. */
+  protected revive(i: number, partner: Actor): void {
+    const near = this.moveTo(i, partner.x, partner.y, 0, 1.4);
+    if (near) this.input(i, 0, 0, Btn.Interact);
+  }
+
+  /** Enemies present: this simple version walks up and presses everything. */
+  protected fight(i: number, a: Actor, enemy: Actor): void {
+    const d = Math.hypot(enemy.x - a.x, enemy.y - a.y);
+    let buttons = d < 9 ? Btn.Attack : 0;
+    if (d < 7 && this.tick % 45 === i * 7) buttons |= Btn.Skill1;
+    if (d < 7 && this.tick % 45 === 15 + i * 7) buttons |= Btn.Skill2;
+    if (d < 7 && this.tick % 45 === 30 + i * 7) buttons |= Btn.Skill3;
+    if (d < 7 && this.tick % 240 === 100) buttons |= Btn.Ultimate;
+    this.moveTo(i, enemy.x, enemy.y, buttons, 1.6 + enemy.radius);
+  }
+
+  protected think(i: number): void {
     const sim = this.sim;
     const w = sim.world;
     const run = sim.run;
@@ -433,20 +450,13 @@ export class Bots {
     // ── revive the partner ──
     const partner = w.players[i === 0 ? 1 : 0];
     if (partner && partner.actor.downed && !partner.dead) {
-      const near = this.moveTo(i, partner.actor.x, partner.actor.y, 0, 1.4);
-      if (near) this.input(i, 0, 0, Btn.Interact);
+      this.revive(i, partner.actor);
       return;
     }
     // ── fight ──
     const enemy = opts.fight === false ? null : this.nearestEnemy(a);
     if (enemy) {
-      const d = Math.hypot(enemy.x - a.x, enemy.y - a.y);
-      let buttons = d < 9 ? Btn.Attack : 0;
-      if (d < 7 && this.tick % 45 === i * 7) buttons |= Btn.Skill1;
-      if (d < 7 && this.tick % 45 === 15 + i * 7) buttons |= Btn.Skill2;
-      if (d < 7 && this.tick % 45 === 30 + i * 7) buttons |= Btn.Skill3;
-      if (d < 7 && this.tick % 240 === 100) buttons |= Btn.Ultimate;
-      this.moveTo(i, enemy.x, enemy.y, buttons, 1.6 + enemy.radius);
+      this.fight(i, a, enemy);
       return;
     }
     if (run.phase === 'combat' || run.phase === 'boss_intro' || run.phase === 'intro') {

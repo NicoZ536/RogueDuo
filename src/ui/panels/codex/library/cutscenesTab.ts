@@ -99,7 +99,7 @@ export class CutscenesTab extends TabView {
     }
     const lines = cutsceneTranscript(def, this.ctx.profile.profile.name);
     const group = this.archive.groups.find((g) => g.items.includes(def));
-    const replay = getCutsceneReplayHook();
+    const replay = lines.length > 0 ? getCutsceneReplayHook() : null; // a scene without words has nothing to replay here
     const head = h(
       'header.rd-cx-reader__head',
       h('div.rd-cx-reader__heading', h('h2.rd-cx-reader__title', def.name), h('div.rd-cx-meta', badge('Zwischensequenz', { tone: 'gold' }), group ? badge(group.name) : null)),

@@ -301,6 +301,13 @@
 .rdg-cut[hidden] {
   display: none;
 }
+/* library: watching a cutscene again, above panels and menus */
+.rdg-replay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--rd-z-overlay);
+  background: radial-gradient(120% 90% at 50% 42%, #17131f 0%, #08070c 62%, #000 100%);
+}
 /* beside the fight: words only, nothing takes a touch */
 .rdg-cut.is-ambient {
   pointer-events: none;

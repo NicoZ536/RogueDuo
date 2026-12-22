@@ -20,6 +20,7 @@ class BuffChip {
   private readonly timeEl = h('span.rdh-buff__time.rd-num');
   private readonly show = new ShowCell(this.el);
   private readonly debuff = new ClassCell(this.el, 'is-debuff');
+  private readonly full = new ClassCell(this.el, 'is-full');
   private readonly stacksShow = new ShowCell(this.stacksEl);
   private readonly stacks = new IntCell(this.stacksEl, String);
   private readonly time = new IntCell(this.timeEl, buffTime);
@@ -44,6 +45,7 @@ class BuffChip {
       domStats.writes++;
     }
     this.debuff.set(b.debuff);
+    this.full.set(b.full === true);
     this.stacksShow.set(b.stacks > 1);
     if (b.stacks > 1) this.stacks.set(b.stacks);
     const timed = b.t >= 0;
@@ -60,6 +62,8 @@ export class PlayerFrame {
   private readonly hpFill = h('div.rdh-bar__fill');
   private readonly hpLag = h('div.rdh-bar__lag');
   private readonly shieldFill = h('div.rdh-bar__shield');
+  /** Everything right of the notch cannot be healed (PlayerHud.healCap). */
+  private readonly capEl = h('div.rdh-bar__cap', { hidden: true });
   private readonly hpCur = h('span');
   private readonly hpMax = h('span');
   private readonly resFill = h('div.rdh-bar__fill');
@@ -80,6 +84,8 @@ export class PlayerFrame {
   private readonly cSparks: IntCell;
   private readonly cLow: ClassCell;
   private readonly cShielded: ClassCell;
+  private readonly cCapShow = new ShowCell(this.capEl);
+  private readonly cCap = new StyleVarCell(this.capEl, '--cap');
   private readonly cResShow: ShowCell;
   private readonly cPotionShow: ShowCell;
   private readonly cSparkShow: ShowCell;
@@ -90,7 +96,7 @@ export class PlayerFrame {
   private classId: ClassId | null | undefined = undefined;
 
   constructor() {
-    const hp = h('div.rdh-bar.rdh-bar--hp', this.hpLag, this.hpFill, this.shieldFill);
+    const hp = h('div.rdh-bar.rdh-bar--hp', this.hpLag, this.hpFill, this.shieldFill, this.capEl);
     const res = h('div.rdh-bar.rdh-bar--res', this.resFill);
     this.potionEl.append(icon('potion:blood', 12), this.potionNum);
     this.sparkEl.append(icon('revive:soul', 12), this.sparkNum);
@@ -143,6 +149,9 @@ export class PlayerFrame {
     this.cLag.set(f); // the CSS transition makes this bar trail behind as a damage ghost
     this.cShield.set(hud.shield > 0 ? Math.min(1, hud.shield / max) : 0);
     this.cShielded.set(hud.shield > 0);
+    const capped = hud.healCap !== undefined && hud.healCap < 1;
+    this.cCapShow.set(capped);
+    if (capped) this.cCap.set(`${Math.round((hud.healCap as number) * 100)}%`);
     this.cHpCur.set(Math.max(0, Math.ceil(hud.hp + hud.shield)));
     this.cHpMax.set(Math.round(max));
     this.cLow.set(hud.downedT < 0 && f < 0.3);
