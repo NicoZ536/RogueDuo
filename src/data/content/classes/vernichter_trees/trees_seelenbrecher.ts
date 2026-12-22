@@ -33,7 +33,7 @@ const nodes: TalentNode[] = [
     3,
     [6, 1],
     'armor_down:soul',
-    'Grundangriffe ignorieren {v} % der gegnerischen Rüstung. Jeder {v2}. Grundangriffstreffer schwächt das Ziel {v3} s lang.',
+    'Grundangriffe ignorieren weitere {v} % der gegnerischen Rüstung. Jeder {v2}. Grundangriffstreffer schwächt das Ziel {v3} s lang.',
     {
       requires: ['vns_seelenhunger'],
       v: { v: rk(6, 3), v2: ck(3, 3), v3: ck(3, 3) },

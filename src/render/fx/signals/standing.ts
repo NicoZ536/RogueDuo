@@ -49,6 +49,8 @@ export class Standing {
   readonly echoes: EchoGhost[] = [];
   /** Seal of a boss: entity, 0 open .. 1 closed, whether the sealed flag has been seen since. */
   readonly seal = { ent: 0, k: 0, held: false, t: 0, gone: 0, x: 0, y: 0, r: 2 };
+  /** The simulation says that the boss is sealed: whoever comes too late to see it close finds it closed. */
+  sealed = false;
 
   constructor() {
     for (let i = 0; i < MAX_COURT; i++) this.court.push({ on: false, x: 0, y: 0, toX: 0, toY: 0, left: 0, dir: 0, idle: 0, fresh: false, alpha: 0, seed: i });
@@ -60,6 +62,7 @@ export class Standing {
     for (const e of this.echoes) e.on = false;
     this.seal.ent = 0;
     this.seal.gone = 0;
+    this.sealed = false;
   }
 
   // ── placing ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -145,7 +148,24 @@ export class Standing {
     if (!ctx.fx) return;
     this.drawCourt(ctx);
     this.drawEchoes(ctx);
+    if (this.sealed && this.seal.ent === 0) this.findSealed(frame);
     if (this.seal.ent !== 0) this.drawSeal(ctx, frame);
+  }
+
+  private findSealed(frame: FrameView): void {
+    const s = this.seal;
+    for (let i = 0; i < frame.count; i++) {
+      const e = frame.ents[i]!;
+      if (e.kind !== EntKind.Enemy || (e.flags & EntFlag.Boss) === 0 || (e.flags & EntFlag.Shielded) === 0 || (e.flags & EntFlag.Dead) !== 0) continue;
+      s.ent = e.id;
+      s.k = 1;
+      s.held = true;
+      s.t = s.gone = 0;
+      s.x = e.x;
+      s.y = e.y;
+      s.r = Math.max(1.6, (DB.enemies.byIndex(e.def)?.radius ?? 1) * 3 * 0.62);
+      return;
+    }
   }
 
   private drawCourt(ctx: VisualContext): void {

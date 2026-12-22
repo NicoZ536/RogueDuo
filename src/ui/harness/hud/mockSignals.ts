@@ -53,6 +53,7 @@ export const SIGNALS: Record<string, (g: HudMockGame) => void> = {
   denied_boon(g) {
     const id = DB.boons.all()[0]?.id ?? '';
     g.hud.boonStruck = id;
+    g.hud.boonStruckT = 12;
     g.emit({ t: 'denied', player: g.localPlayer, kind: 'boon', id, dur: 12 });
   },
   crowd(g) {
@@ -72,6 +73,7 @@ export const SIGNALS: Record<string, (g: HudMockGame) => void> = {
     p.debuffs = [buff('freeze', 'Eingefroren', 'snowflake:frost', 2, true), buff('fk_cold', 'Kälte', 'snowflake:frost', -1, true, 70)];
     p.locked = 6;
     p.boonStruck = DB.boons.all()[1]?.id;
+    p.boonStruckT = 9;
     g.emit({ t: 'denied', player: 1 - g.localPlayer, kind: 'skill', id: '', slot: 1, dur: 6 });
   },
   eclipse(g) {
@@ -88,6 +90,16 @@ export const SIGNALS: Record<string, (g: HudMockGame) => void> = {
   },
   traps(g) {
     g.emit({ t: 'env', change: 'vw_traps_off' });
+  },
+  charge(g) {
+    g.emit({ t: 'env', change: 'lk_flut' });
+    g.emit({ t: 'env', change: 'lk_blitz_warn', dur: 9 });
+  },
+  tide(g) {
+    g.emit({ t: 'env', change: 'lk_flut' });
+  },
+  bond(g) {
+    g.emit({ t: 'env', change: 'bond_near', dur: 9 });
   },
   elite(g) {
     const e = g.enemies[0];

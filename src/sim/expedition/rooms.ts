@@ -13,6 +13,7 @@
  * To add a room type: write a RoomLogic, add it to ROOM_LOGIC and give the generators a staging
  * (src/sim/world/staging.ts). See docs/WORLD_GUIDE.md.
  */
+import { NGPLUS_FLAG, decisionsIn } from '../../data/decisions';
 import { DB, isBossDef } from '../../data/registry';
 import type { BossDef, EnemyDef } from '../../data/types';
 import type { RoomType } from '../../shared/ids';
@@ -219,6 +220,7 @@ function storyPlayed(s: ExpeditionScene): void {
   const lore = beat && beat.lore ? beat.lore : [];
   // up to two lore entries lie in the room as tablets, the rest is handed over directly
   for (let i = 0; i < lore.length; i++) {
+    if (s.w.campaign.lore.includes(lore[i])) continue; // a beat staged again for its question
     const it = s.it(`lore${i}`);
     if (i < 2 && it) enable(it);
     else s.foundLore(lore[i]);
@@ -285,6 +287,35 @@ function bossSpawn(s: ExpeditionScene): Actor | null {
   return boss;
 }
 
+/** First victory of the expedition (or a run outside the story). */
+function firstVictory(s: ExpeditionScene): boolean {
+  return !s.expedition || !s.hasFlag(s.expedition.completeFlag);
+}
+
+/**
+ * The scene after the boss fight. Once the expedition is finished its short version plays (CutsceneDef.repeatWith),
+ * unless the full scene holds a question the short one does not ask and that is still open for this campaign.
+ */
+function deathScene(s: ExpeditionScene, id: string): string {
+  const def = DB.cutscenes.find(id);
+  const short = DB.cutscenes.find(def?.repeatWith);
+  if (!def || !short || firstVictory(s)) return id;
+  const asked = decisionsIn(short);
+  return s.story.questions(def).every((d) => asked.includes(d)) ? short.id : id;
+}
+
+/**
+ * What a boss says who remembers the players: the answer to the choice that only Ewige Finsternis opens in the
+ * dialog of its intro.
+ */
+function rememberedDialog(def: EnemyDef | BossDef): string {
+  for (const st of DB.cutscenes.find(def.introCutscene)?.steps ?? []) {
+    if (st.t !== 'dialog') continue;
+    for (const c of DB.dialogs.find(st.id)?.choices ?? []) if (c.requiresFlag === NGPLUS_FLAG && c.next && DB.dialogs.has(c.next)) return c.next;
+  }
+  return '';
+}
+
 function bossDead(s: ExpeditionScene): void {
   const w = s.w;
   const rt = s.rt;
@@ -297,8 +328,8 @@ function bossDead(s: ExpeditionScene): void {
   s.enc.stop();
   const def = s.finaleDef();
   const items: StoryItem[] = [];
-  const first = !s.expedition || !s.hasFlag(s.expedition.completeFlag);
-  if (s.isFinale && def && isBossDef(def) && def.deathCutscene) items.push({ k: 'cutscene', id: def.deathCutscene });
+  const first = firstVictory(s);
+  if (s.isFinale && def && isBossDef(def) && def.deathCutscene) items.push({ k: 'cutscene', id: deathScene(s, def.deathCutscene) });
   w.emit({ t: 'announce', text: s.node.type === 'boss' ? 'Das Siegel ist frei' : 'Siegelwächter bezwungen', style: 'success' });
   s.story.play(items, () => {
     const after = s.isFinale && first ? s.afterBeat : '';
@@ -309,7 +340,7 @@ function bossDead(s: ExpeditionScene): void {
 function bossFinished(s: ExpeditionScene): void {
   s.rt.state = 4;
   s.clearRoom();
-  s.w.emit({ t: 'env', change: s.isFinale && s.node.type === 'boss' ? 'seal_restored' : 'normal' });
+  s.w.emit({ t: 'env', change: s.isFinale && s.node.type === 'boss' ? 'seal_restored' : 'normal', hold: 'outcome' });
 }
 
 const BOSS: RoomLogic = {
@@ -335,7 +366,7 @@ const BOSS: RoomLogic = {
     w.emit({ t: 'announce', text: def.name, sub: isBossDef(def) ? def.title : 'Siegelwächter', style: 'boss' });
     const music = isBossDef(def) ? (def.phases[0]?.music ?? 'music_boss') : s.region ? s.region.music.elite : 'music_boss';
     w.emit({ t: 'music', id: music });
-    w.emit({ t: 'env', change: 'boss' });
+    w.emit({ t: 'env', change: 'boss', hold: 'fight' });
     // rune stones and other arena pieces belong to the boss mechanics; they are visible but inert here
     const guards = modSum(w, 'mod_boss_guards', 'guards', 0);
     for (let i = 0; i < guards && s.pool.entries.length > 0; i++) {
@@ -353,12 +384,14 @@ const BOSS: RoomLogic = {
       const boss = w.getAlive(rt.bossId);
       const def = boss ? (boss.enemyDef as EnemyDef | BossDef) : null;
       const items: StoryItem[] = [];
-      const first = !s.expedition || !s.hasFlag(s.expedition.completeFlag);
-      if (def && first) {
+      const memory = def && s.setup.ngPlus ? rememberedDialog(def) : '';
+      if (def && firstVictory(s)) {
         if (def.introCutscene) items.push({ k: 'cutscene', id: def.introCutscene });
         if (def.introDialog) items.push({ k: 'dialog', id: def.introDialog });
-      }
+      } else if (memory && !w.campaign.seenEvents.includes(memory)) items.push({ k: 'dialog', id: memory });
       s.story.play(items, () => {
+        // heard once per boss (CampaignView.seenEvents, like the one-time dialogs of the hub)
+        if (memory && s.story.played.includes(memory)) w.emit({ t: 'progress', ev: { p: 'event', id: memory } });
         rt.state = 2;
         w.setPhase('combat');
         w.setObjective(def ? `Besiegt: ${def.name}` : 'Besiegt den Wächter');

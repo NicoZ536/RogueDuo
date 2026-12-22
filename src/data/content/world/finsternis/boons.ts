@@ -249,12 +249,12 @@ export const FI_MODIFIERS: ExpeditionModifierDef[] = [
   {
     id: 'mod_fi_tiefe_sonne',
     name: 'Tiefe Sonne',
-    desc: 'Die schwarze Sonne hängt tiefer: Der Finsternispuls schlägt in jedem Kampfraum – auch außerhalb der Finsternis – und kommt ein Viertel schneller. Es stehen nur halb so viele Laternenpfähle.',
+    desc: 'Die schwarze Sonne hängt tiefer: Der Finsternispuls schlägt in jedem Kampfraum – auch außerhalb der Finsternis – und kommt ein Viertel schneller. Es brennen nur halb so viele Laternenpfähle, und jeder, der euch gerettet hat, erlischt für eine Weile. Wer allein geht, muss zu seinem Seelenecho laufen.',
     icon: 'eclipse:blood',
     risk: 0.25,
     enemyStats: [{ stat: 'res_shadow', op: 'add', value: 0.1 }],
     script: 'fi_mod_deep_sun',
-    params: { periodMul: 0.75, lanternDensityMul: 0.5, allRegions: 1, guaranteedLanterns: 1 },
+    params: { periodMul: 0.75, lanternDensityMul: 0.5, allRegions: 1, guaranteedLanterns: 1, soloEchoDist: 9, spentLanternTime: 26 },
   },
   {
     id: 'mod_fi_hungrige_schwelle',

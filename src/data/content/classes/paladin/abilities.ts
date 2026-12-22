@@ -39,12 +39,12 @@ const basicHammer: AbilityDef = {
   tags: ['melee', 'physical', 'hammer'],
   anim: 'attack_heavy',
   params: {
-    coeff: 0.85,
+    coeff: 0.8,
     arcDeg: 110,
     reach: 2.8,
     comboHits: 3,
     comboWindow: 1.5,
-    finisherCoeff: 1.5,
+    finisherCoeff: 1.4,
     finisherRadius: 2.4,
     finisherWindup: 0.3,
     stunDuration: 0.4,
@@ -251,6 +251,8 @@ const lichtlanze: AbilityDef = {
     channel: 0,
     beamTicks: 0,
     beamTickCoeff: 0,
+    // talent hook (inactive at 0): chance to shock per hit
+    st_shock: 0,
   },
   script: 'pa_lichtlanze',
   unlockLevel: 1,

@@ -7,13 +7,12 @@ import { DB, contentFingerprint } from '../data/registry';
 import { randomId } from '../shared/rng';
 import type { ClassId } from '../shared/ids';
 import { EntKind, type RoomLayout, type SimEvent } from '../sim/api';
-import { createGameRenderer, QUALITY_PRESETS, cloneQuality } from '../render';
-import type { FrameView, GameRenderer, QualitySettings } from '../render/api';
+import { createGameRenderer } from '../render';
+import type { FrameView, GameRenderer } from '../render/api';
 import { createAudioBus, createAudioDirector, type AudioDirector } from '../audio';
 import { createNetFactory, loadNetConfig, offlineGuestWindowMs, type NetFactoryEx } from '../net';
 import type { NetConfig, NetSession } from '../net/api';
 import { createProfileStore } from '../save';
-import type { Settings } from '../save/schema';
 import { refreshQuests, setActiveClass } from '../meta';
 import { attachJoinAssist, type JoinAssist } from '../ui/screens/lobby/joinAssist';
 import { handshakeOf } from '../ui/screens/lobby/common';
@@ -27,13 +26,15 @@ import { replayCutscene } from '../ui/game/replay';
 import { createUi, getLobbySession, hasPanel, openWorldPanel, setClassSelector, type UiRoot } from '../ui';
 import { installGameUi, type GameUi } from '../ui/game';
 import { initPwa } from '../pwa';
-import { createDynamicQuality, createPerfMonitor, presetFromReport, runBenchmark, type DynamicQuality, type PerfMonitor } from '../perf';
+import { formatReportText, presetFromReport, runBenchmark } from '../perf';
+import { applyReducedEffects } from '../ui/styles/reduced';
 import type { AppContext, GameClient, ProfileStore, ScreenId } from './api';
 import { GameLoop } from './loop';
+import { PerfControl, qualityFor } from './perfControl';
 import { HostGame } from './session/hostGame';
 import { ClientGame } from './session/clientGame';
 import { watchMainQuests } from './session/turnIn';
-import { claimQuestReward } from '../ui/panels/expedition/quests/actions';
+import { claimOwedDecisions, claimQuestReward } from '../ui/panels/expedition/quests/actions';
 
 // Optional packages: bundled when present (panels register themselves on import).
 const panelModules = import.meta.glob('../ui/panels/*/index.ts', { eager: true }) as Record<string, Record<string, unknown>>;
@@ -52,12 +53,6 @@ const HUB_PANELS: Record<string, string> = {
   training_console: 'training',
 };
 
-function qualityFor(settings: Settings): QualitySettings {
-  const g = settings.graphics;
-  const preset = g.preset === 'auto' ? (g.autoPreset ?? 'medium') : g.preset;
-  return cloneQuality(QUALITY_PRESETS[preset]);
-}
-
 class App {
   ui!: UiRoot;
   gameUi!: GameUi;
@@ -68,8 +63,7 @@ class App {
   private netConfig!: NetConfig;
   private lastFrame: FrameView | null = null;
   private sessionUnsubs: (() => void)[] = [];
-  private readonly monitor: PerfMonitor;
-  private readonly quality: DynamicQuality;
+  private readonly perf: PerfControl;
   private lastGraphicsJson = '';
   private benchmarking = false;
   /** Seconds until the hub is checked for a portal object (-1 = no check pending). */
@@ -82,8 +76,7 @@ class App {
     readonly net: NetFactoryEx,
     readonly canvasPark: HTMLElement,
   ) {
-    this.monitor = createPerfMonitor(renderer);
-    this.quality = createDynamicQuality(renderer, this.monitor, { targetFps: 0, preset: qualityFor(profile.profile.settings) });
+    this.perf = new PerfControl(renderer, profile.profile.settings.graphics);
   }
 
   // ── session lifecycle ──────────────────────────────────────────────────────
@@ -132,7 +125,7 @@ class App {
         const panel = game.run.scene !== 'hub' ? '' : n.kind === 'quest' ? 'quests' : n.kind === 'levelup' ? 'skilltree' : '';
         ui.toast(n.text, n.kind === 'info' ? 'info' : 'good', panel && hasPanel(panel) ? { action: { label: 'Öffnen', run: () => void ui.openPanel(panel) } } : undefined);
       }),
-      watchMainQuests(this.ctx, game, claimQuestReward),
+      watchMainQuests(this.ctx, game, claimQuestReward, claimOwedDecisions),
       game.on('closed', (c) => this.onClosed(game, c.reason)),
     );
     if (game.layout) this.onLayout(game.layout);
@@ -144,7 +137,7 @@ class App {
       if (typeof watch === 'function') this.sessionUnsubs.push((watch as (g: GameClient, u: UiRoot) => () => void)(game, ui));
     }
     renderer.setActive(true);
-    this.monitor.reset();
+    this.perf.sessionStarted();
     this.loop.notifySession(game);
     // offline the guest waits longer than the host: only a new code exchange can bring it back
     const offlineGuest = game.role === 'client' && handshakeOf(game.session) !== null;
@@ -189,7 +182,7 @@ class App {
 
   private onLayout(layout: RoomLayout): void {
     // steps that would rebuild the environment are only applied here, right before the new room is built
-    this.quality.roomChanged();
+    this.perf.quality.roomChanged();
     const game = this.game;
     void this.renderer
       .setLayout(layout)
@@ -290,10 +283,11 @@ class App {
   }
 
   onIdle(dt: number): void {
-    // menus do not render the scene: only frames of a running session may steer the quality
-    if (!this.game) return;
-    this.monitor.sample(dt);
-    this.quality.update(dt);
+    this.perf.frame(dt, this.game !== null);
+  }
+
+  onDisplay(intervalMs: number): void {
+    this.perf.display(intervalMs, this.game !== null);
   }
 
   // ── settings ───────────────────────────────────────────────────────────────
@@ -306,34 +300,31 @@ class App {
     const json = JSON.stringify(g);
     if (!force && json === this.lastGraphicsJson) return;
     this.lastGraphicsJson = json;
-    // all quality changes go through the controller, otherwise it and the settings would overwrite each other
-    this.quality.setPreset(qualityFor(s), g.dynamicResolution ? 'always' : 'never');
-    this.quality.setTargetFps(g.fpsCap);
-    this.quality.setEnabled(g.dynamicResolution || g.preset === 'auto');
-    this.monitor.setTargetFps(g.fpsCap > 0 ? g.fpsCap : 60);
+    this.perf.apply(g);
+    applyReducedEffects(this.ui.root, g.reducedEffects);
     renderer.setOptions({ damageNumbers: g.damageNumbers, screenShake: g.screenShake, reducedEffects: g.reducedEffects, showHealthBars: true });
     renderer.camera.setZoom(g.cameraZoom);
     this.loop.setFpsCap(g.fpsCap);
-    this.monitor.setOverlay(g.showPerfOverlay ? 'detail' : g.showFps ? 'fps' : 'off');
   }
 
-  async runBenchmark(): Promise<{ score: number; preset: string }> {
+  async runBenchmark(): Promise<{ score: number; preset: string; report: string }> {
     if (this.game) throw new BenchmarkNotice('Der Leistungstest geht nur im Hauptmenü, nicht während einer Sitzung.');
     if (this.benchmarking) throw new BenchmarkNotice('Der Leistungstest läuft bereits.');
     this.benchmarking = true;
     this.loop.stop();
-    this.quality.setEnabled(false);
+    this.perf.quality.setEnabled(false);
     const abort = new AbortController();
     const screen = openBenchScreen(this.canvasPark, () => abort.abort());
     try {
       const report = await runBenchmark(this.renderer, { signal: abort.signal, onProgress: (fraction, label) => screen.progress(fraction, label) });
       const preset = presetFromReport(report);
       if (!preset) throw benchmarkNotice(report.invalidReason);
+      this.perf.benchmarkDone(report);
       this.profile.updateSettings((s) => {
         s.graphics.autoPreset = preset;
         s.graphics.benchmarkScore = report.score;
       });
-      return { score: report.score, preset };
+      return { score: report.score, preset, report: formatReportText(report) };
     } catch (err) {
       if (abort.signal.aborted) throw new BenchmarkNotice('Leistungstest abgebrochen.');
       throw err;
@@ -364,7 +355,7 @@ export async function boot(): Promise<void> {
   });
 
   const settings = profile.profile.settings;
-  const renderer = createGameRenderer(canvas, { quality: qualityFor(settings) });
+  const renderer = createGameRenderer(canvas, { quality: qualityFor(settings.graphics) });
   const audio = createAudioBus();
   void audio.init(new URL('./audio/', document.baseURI).href);
 
@@ -411,6 +402,7 @@ export async function boot(): Promise<void> {
   app.loop.add({
     frame: (dt, frame, game) => app.onFrame(dt, frame, game),
     idle: (dt) => app.onIdle(dt),
+    display: (ms) => app.onDisplay(ms),
   });
   app.loop.add({ event: (e) => app.director.handleEvent(e) });
   app.loop.add({ event: (e) => app.gameUi.handleEvent(e) });

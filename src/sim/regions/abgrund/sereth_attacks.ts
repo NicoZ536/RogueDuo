@@ -92,8 +92,7 @@ registerAttackPattern('ab_quote_roots', {
     for (let i = 0; i < r.n; i++) {
       if (r.step[i] > step) more = true;
       if (r.step[i] !== step) continue;
-      // (the hit line ends in a half circle: it must not reach past the drawn strip)
-      enemyHitLine(c, ai.n[2], ai.n[3], r.dir[i], len - P(c, 'width', 1.6) / 2, P(c, 'width', 1.6) / 2);
+      enemyHitLine(c, ai.n[2], ai.n[3], r.dir[i], len, P(c, 'width', 1.6) / 2);
       c.w.vfx(c.atk.vfx ?? 'pillar_nature', ai.n[2], ai.n[3], r.dir[i], len);
     }
     ai.n[0]++;

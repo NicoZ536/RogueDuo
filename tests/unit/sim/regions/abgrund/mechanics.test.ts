@@ -9,7 +9,7 @@ import { panelData, panelShare } from '../../../../../src/sim/regions/abgrund/fl
 import { otherHalf } from '../../../../../src/sim/regions/abgrund/risswandler';
 import { slabsOf } from '../../../../../src/sim/regions/abgrund/room';
 import { choir, verseActive } from '../../../../../src/sim/regions/abgrund/sereth';
-import { fallenShare, innerStanding, kanzel, segmentAt } from '../../../../../src/sim/regions/abgrund/segments';
+import { fallenShare, innerStanding, kanzel, segmentAt, segmentTag } from '../../../../../src/sim/regions/abgrund/segments';
 import { coverOf, crossActive, hall, otherTwin } from '../../../../../src/sim/regions/abgrund/twins';
 import { isDazed } from '../../../../../src/sim/regions/abgrund/util';
 import { put, setInput } from './kit';
@@ -173,6 +173,12 @@ describe('Spiegelzwilling', () => {
     expect(at.hp).toBe(hp[0]);
     expect(s.p[1].hp).toBeLessThan(hp[1]);
     expect(slabsOf(s.w)[0].brokenUntil).toBeGreaterThan(s.w.time); // the slab paid for it
+    // whoever joins now finds it broken; when it has healed, everybody hears that, too
+    const held = (): (string | undefined)[] => (s.w.layout.holds ?? []).filter((h) => h.key === 'slab_0').map((h) => h.change);
+    expect(held()).toEqual(['ab_slab_broken_0']);
+    expect(s.until(() => slabsOf(s.w)[0].brokenUntil <= s.w.time, 40)).toBe(true);
+    s.run(0.2);
+    expect(held()).toEqual(['ab_slab_whole_0']);
   });
   it('resonance, alone: a soul echo at the crystal and the own soul act', () => {
     const s = resonance(1);
@@ -294,6 +300,10 @@ describe('Die Stimme der Leere', () => {
     expect(fallenShare(s.w)).toBeLessThanOrEqual(0.4);
     expect(innerStanding(s.w)).toBeGreaterThanOrEqual(4);
     for (const c of [0, 1]) expect(k.state[k.crystalSeg[c]]).toBe(0);
+    // the layout knows every segment that is gone
+    const gone = (s.w.layout.holds ?? []).filter((h) => h.change.startsWith('ab_segment_fallen_')).map((h) => h.key).sort();
+    expect(gone.length).toBeGreaterThan(0);
+    expect(gone).toEqual([...k.state].flatMap((v, n) => (v === 2 ? [segmentTag(n)] : [])).sort());
     expect(falls).toBeLessThan(120); // nobody hangs in the void
     const p = s.p[0];
     expect([Tile.Floor, Tile.FloorAlt] as number[]).toContain(s.w.layout.tiles[Math.floor(p.y) * s.w.layout.w + Math.floor(p.x)]);

@@ -73,7 +73,19 @@ export interface AimState {
 }
 
 /** Non-simulation actions requested by keyboard / gamepad shortcuts. */
-export type UiAction = 'pause' | 'map' | 'inventory' | 'character' | 'quests' | 'skilltree';
+export type UiAction = 'pause' | 'map' | 'inventory' | 'character' | 'quests' | 'skilltree' | 'emotes';
+
+/**
+ * A short choice the HUD shows during the fight (the signs for the partner). While it is open it gets the number
+ * keys and, on a gamepad, D-pad left / right, A and B; moving and every other button keep working.
+ */
+export interface PickTarget {
+  /** Number key: 0-based index. */
+  pick(index: number): void;
+  move(step: 1 | -1): void;
+  confirm(): void;
+  cancel(): void;
+}
 
 export type InputDevice = 'touch' | 'keyboard' | 'gamepad';
 
@@ -81,7 +93,7 @@ export interface InputSystem {
   /** Fill `out` with the current movement, held buttons and aim; increments `out.seq`. Allocation free. */
   sample(out: PlayerInput): void;
   onCommand(fn: (cmd: PlayerCommand) => void): Unsubscribe;
-  /** Keyboard / gamepad shortcuts that open UI (Tab = map, I = inventory, C = character, O = journal, T = talents, P / Start = pause). */
+  /** Keyboard / gamepad shortcuts that open UI (Tab = map, I = inventory, C = character, O = journal, T = talents, P / Start = pause, V / D-pad down = signs). */
   onAction(fn: (action: UiAction) => void): Unsubscribe;
   /**
    * Disabled: controls fade out, everything held is released, no commands are emitted. A thumb on the stick or the
@@ -90,6 +102,8 @@ export interface InputSystem {
   setEnabled(on: boolean): void;
   readonly enabled: boolean;
   setContext(c: InputContext): void;
+  /** Route number keys / D-pad / A / B to an open choice (null = back to the abilities). */
+  setPicker(target: PickTarget | null): void;
   /** Root element of the touch controls (child of `opts.root`). */
   readonly el: HTMLElement;
   /** The element inside a control that the HUD decorates (icon, cooldown sweep …); null for unknown ids. */

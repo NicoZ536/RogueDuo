@@ -99,7 +99,7 @@ Orte (`world/staging.ts`): `preStage` (versiegelte Kammern) und `stageRoom` (Sta
 | rest | `rest` | `fountain campfire` |
 | secret | `chest`, `lore0` | – |
 | challenge | `altar`, Anker `chest` | `timed survive nohit` |
-| puzzle | `gate`, `chest`, `plate1/2`, `lever` + `barrier`, `crystal1/2` | `plates barrier crystals` |
+| puzzle | `gate`, `chest`, `plate1/2`, `lever` + `barrier`, `crystal1/2` | `plates barrier crystals` (zu zweit wird etwa jeder zweite Kristallraum ein „Zweiklang": je Kristall eine eigene Trefferart, keine Fähigkeit deckt beide ab, `expedition/chord.ts`) |
 | story | `story`, `lore0`, `lore1` | `npc echo`, `StoryBeatDef.staging` |
 | miniboss / boss | Arena-Tags | – |
 | alle Kampfräume | `nook_chest* nook_cage* nook_lore*` | Funde in Nischen, benutzbar sobald die Türen offen sind |
@@ -110,7 +110,7 @@ Neuer Raumtyp oder andere Logik: Stationen in `stageRoom` ergänzen, `registerRo
 
 ## 5. Expedition
 
-`ExpeditionScene` (`expedition/scene.ts`): Karte (`map.ts`) → Raum: `intro` → Logik → `cleared` → `choice` → Tür (alle
+`ExpeditionScene` (`expedition/scene.ts`; Start in `setup.ts`, Raumwechsel in `entry.ts`, Türen in `doors.ts`): Karte (`map.ts`) → Raum: `intro` → Logik → `cleared` → `choice` → Tür (alle
 verbundenen Spieler 1 s im selben Feld) → nächster Raum → Finale → `results` / `failed` → beide `ready` → Hub.
 
 - **Karte:** geschichteter Graph; Garantien siehe `validateMap` (Händler/Rast vor dem Finale, Schrein auf jedem Weg,
@@ -119,7 +119,9 @@ verbundenen Spieler 1 s im selben Feld) → nächster Raum → Finale → `resul
   Modifikatoren. Jede Welle kommt als zwei bis drei Rudel aus verschiedenen Richtungen; die nächste beginnt, sobald
   nur noch ein Viertel (höchstens drei) steht. Startpunkte ≥ 6 m von jedem Spieler, Ankündigungskreis 0,8 s vorher.
 - **Loot:** `loot.ts`. Gold, Scherben, Material teilen sich beide; Ausrüstung wird je Spieler gewürfelt. Fehlende
-  Tabellen nutzen eingebaute Vorgaben und stehen in `scene.warnings`.
+  Tabellen nutzen eingebaute Vorgaben und stehen in `scene.warnings`. Die Beutequalität ist
+  `(1 + Schwierigkeitsbonus) × (1 + Σ Modifikator-Risiko)`. Tränke, Elixiere und Rollen fallen nach `ConsumableDef.drop`
+  (Gegnerstufe, Gewicht, Heimatgebiete); der unbegrenzte Heiltrank fällt nie.
 - **Story:** `story.ts`. Dialoge und Zwischensequenzen laufen über `RunState`; jeder Schritt hat ein Zeitlimit, ein
   fehlender Client blockiert den Lauf nie. Nicht registrierte Story-Definitionen werden übersprungen.
 - **Stimmung:** `env`-Events `boss` (Auftritt), danach `normal` bzw. `seal_restored` (dazu `BossPhaseDef.arenaState`).
@@ -158,10 +160,23 @@ registriert, bleibt die Gefahr wirkungslos (kein Absturz).
 
 - **Ereignis:** `EventRoomDef` in `content/world/shared/events.ts` oder im Story-Paket. Ergebnis = gewichtete
   `outcomes` mit `reward`, `boon`, `effects`, `hpCostPct`, `goldCost`, `ambush`, `curse` (Modifikator-id), `setFlags`.
-  Mindestens eine Option ohne `requiresFlag`.
+  Mindestens eine Option ohne `requiresFlag`. Optionen, die eine Person nicht bezahlen kann, lehnt die Sim ab; der Grund steht je
+  Option in `RunState.event.locked` (Anzeigetext oder `null`).
+  Ändern sich Gold oder Gruppe während der Abstimmung, werden Gründe und Stimmen neu geprüft. Stimmt niemand ab, gilt die erste
+  offene Option ohne Kosten.
+- **Beschworene Gegner** (`spawnedBy ≠ 0`) geben 25 % XP (`summonSpoils`) und sonst nichts: keine Beute, keine Seelenenergie, keinen
+  Auftragsfortschritt.
+- **Obergrenzen:** `EnemyDef.spawnLimit` (`perWave`, `perRoom`, `perRoomLateChallenge`, `alive`, `aliveSolo`) begrenzt, was Wellen
+  schicken; `RegionDef.earlyRooms` die Zahl der Gegnertypen auf den ersten Ebenen. Von Skripten gerufene Gegner zählen nicht.
+- **Nach dem Siegel:** `RegionDef.ambienceAfter` (Klang) und `RoomRequest.flags` (Generatoren kennen die Story-Flags).
 - **Modifikator:** `ExpeditionModifierDef` in `shared/modifiers.ts`; `playerBundle` / `enemyMods` reichen oft. Verhalten:
-  `registerModifierScript(id, hooks)` in `expedition/modifiers.ts`. Regionale ids `mod_<kürzel>_*` werden nur im eigenen
-  Gebiet erzwungen.
+  `registerModifierScript(id, hooks)` in `expedition/modifiers.ts`. Regionale ids `mod_<kürzel>_*` gelten nur im eigenen
+  Gebiet: Portal und Host lassen sie anderswo weg (`data/modifiers.ts`), außer sie bringen ihre Gefahr mit (`params.allRegions`).
+  `mod_entsiegelte_macht` (Skript `mod_boss_gate`: `levels`, `attackSpeed`) öffnet Bossen und Siegelwächtern die Angriffe
+  (`minDifficulty`) der nächsten Schwierigkeit, auf der sie etwas dazulernen (`levels` = Zahl dieser Schritte); geprüft wird nur in `aiAttackAllowed` (`enemies/ai.ts`), auch eigene Boss-Skripte fragen dort.
+- **Länge und Abwechslung:** `StoryExpeditionDef.layers` + 2 = Räume (Story-Expeditionen 10–13). `varyFights` (`expedition/map.ts`) macht aus
+  jedem gewöhnlichen Kampf, der auf einem Weg der dritte in Folge wäre, ein Ereignis, einen Schatz, eine Herausforderung oder ein Rätsel.
+  Gemessene Dauer: `docs/BALANCE.md` § 7.
 - **Segen:** `BoonDef` in `shared/boons.ts`, immer ein echtes `ModBundle`. Duo-Segen paarweise mit `duoWith`,
   `maxStacks: 2`; der zweite Stapel kommt, sobald der Partner die andere Hälfte trägt (`refreshDuoBoons`).
 

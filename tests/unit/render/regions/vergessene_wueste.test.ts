@@ -1,5 +1,6 @@
 /** Art of the forgotten desert: creatures, clip sets, props, looks, arena phases and the live room (without a GL context). */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Group } from 'three';
 import type { BufferAttribute } from 'three';
 import '../../../../src/data/content';
 import { DB, finalizeRegistry } from '../../../../src/data/registry';
@@ -19,6 +20,8 @@ import '../../../../src/render/env/kits/vergessene_wueste';
 import { VwEnvironment } from '../../../../src/render/env/kits/vergessene_wueste/environment';
 import { PROFILE_KEYS, stormProfile } from '../../../../src/render/env/kits/vergessene_wueste/moods';
 import { vwArena, vwTheme } from '../../../../src/render/env/kits/vergessene_wueste/palette';
+import { floorPlan, groundStyle } from '../../../../src/render/env/kits/vergessene_wueste/floors';
+import { ChunkedMesh } from '../../../../src/render/env/ink/chunks';
 import { VW_PROP_IDS } from '../../../../src/render/env/kits/vergessene_wueste/props';
 
 const SMALL = 'vw_buchkaefer';
@@ -145,6 +148,58 @@ describe('Vergessene Wüste looks', () => {
     expect(new Set(THEMES.map(vwTheme)).size).toBe(5);
     expect(['vw_mb_grabwaechter', 'vw_mb_skarabaeenmutter', BOSS].map((id) => vwArena(arena(id).tags))).toEqual(['grab', 'lesesaal', 'rotunde']);
     expect(vwArena(room('vw_grabkammern', 7919).tags)).toBeNull();
+  });
+});
+
+/** Luminance 0..255 of a CSS colour. */
+const lum = (css: string): number => {
+  const v = parseInt(css.slice(1), 16);
+  return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255);
+};
+
+describe('Vergessene Wüste readability', () => {
+  it('keeps the walkable sand calm: little contrast between its tones, no light rings', () => {
+    for (const t of THEMES) {
+      const g = groundStyle(vwTheme(t), undefined);
+      expect(lum(g.earthLight) - lum(g.earthDark), t).toBeLessThan(26);
+      expect(Math.abs(lum(g.moss) - lum(g.earth)), t).toBeLessThan(12);
+      expect(g.dapples, t).toBe(0);
+    }
+  });
+
+  it('lays quiet floors in the halls: joints and stones close to each other, above a mid tone', () => {
+    for (const t of ['vw_grabkammern', 'vw_stundenarchiv'] as const) {
+      const plan = floorPlan(room(t, 7919), vwTheme(t), null);
+      expect(plan?.floors.length, t).toBe(2);
+      for (const f of plan?.floors ?? []) {
+        expect(lum(f.stone), t).toBeGreaterThan(120);
+        expect(lum(f.stoneLight) - lum(f.stoneDark), t).toBeLessThan(40);
+      }
+    }
+  });
+
+  it('shows the bottom of a shaft instead of a black hole', () => {
+    for (const t of THEMES) {
+      const pit = groundStyle(vwTheme(t), undefined).pit;
+      expect(pit, t).toBeDefined();
+      expect(lum(pit?.floor ?? '#000000'), t).toBeGreaterThan(70);
+      expect(lum(pit?.lip ?? '#000000'), t).toBeGreaterThan(lum(pit?.floor ?? '#ffffff'));
+    }
+  });
+
+  it('gathers low pieces in wider cells than tall ones', () => {
+    const geo = propVisuals.geometry('vw_urn_scroll', 0);
+    expect(geo).not.toBeNull();
+    const count = (tall: boolean): number => {
+      const c = new ChunkedMesh(8, 16);
+      if (geo) for (const x of [2, 10]) c.add(geo, x, 0, 2, 0, 1, 1, 0xffffff, tall);
+      const g = new Group();
+      c.build(g);
+      const n = c.meshes.length;
+      c.dispose();
+      return n;
+    };
+    expect([count(true), count(false)]).toEqual([2, 1]);
   });
 });
 

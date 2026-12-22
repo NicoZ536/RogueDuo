@@ -8,7 +8,9 @@
  *
  * Objectives are either event-driven (counted when a matching event arrives) or state-derived (recomputed
  * from the campaign: 'hub', 'flag' and 'lore' with explicit ids) — the latter also complete when the state was
- * reached before the quest became active or arrived through a campaign merge.
+ * reached before the quest became active or arrived through a campaign merge. Event-driven objectives about something
+ * that happens once per campaign (a story expedition, a boss, a warden, a one-time event) get the same treatment:
+ * creditValue() reads them from the campaign record, so nobody has to repeat what was done before the quest opened.
  *
  * Rewards are per profile: `Profile.questClaims` counts local claims, so a quest that is already 'done' in a
  * merged campaign can still be claimed once on this device.
@@ -44,7 +46,8 @@ export function objectiveTarget(o: QuestObjective): number {
     case 'expedition':
       return Math.max(1, o.count ?? 1);
     case 'lore':
-      return o.ids ? Math.max(1, o.ids.length) : Math.max(1, o.count ?? 1);
+      // `count` next to `ids`: that many of the listed entries are enough
+      return Math.max(1, o.ids ? Math.min(o.ids.length, o.count ?? o.ids.length) : (o.count ?? 1));
     default:
       return 1;
   }
@@ -65,6 +68,37 @@ function derivedValue(o: QuestObjective, c: CampaignState): number | null {
     }
     default:
       return null;
+  }
+}
+
+function storyExpeditionDone(c: CampaignState, id: string): boolean {
+  if (c.expeditions.includes(id)) return true;
+  for (const r of DB.regions.all()) for (const e of r.expeditions) if (e.id === id) return c.flags.includes(e.completeFlag);
+  return false;
+}
+
+/**
+ * Progress the campaign record already proves for an event-driven objective (0 = nothing). Only for one-time deeds without
+ * extra conditions: how hard or how fast an expedition was is not recorded, and "slay ten" means ten from now on.
+ */
+function creditValue(o: QuestObjective, c: CampaignState): number {
+  switch (o.t) {
+    case 'expedition':
+      if (!o.expedition || (o.count ?? 1) > 1 || o.minDifficulty !== undefined || o.minModifiers !== undefined || o.noDowns || o.underMinutes !== undefined) return 0;
+      return storyExpeditionDone(c, o.expedition) ? 1 : 0;
+    case 'boss':
+      return c.bossKills[o.boss] !== undefined ? 1 : 0;
+    case 'kill':
+      if (!o.enemy || o.elite || o.count > 1 || DB.enemies.find(o.enemy)?.category !== 'miniboss') return 0;
+      return (c.bestiary[o.enemy] ?? 0) > 0 ? 1 : 0;
+    case 'event':
+      // a one-time event never comes back, the others can still be met
+      return DB.events.find(o.event)?.once && c.seenEvents.includes(o.event) ? 1 : 0;
+    case 'lore':
+      // the library holds each entry once, wherever it came from (rewards report no find)
+      return o.ids ? 0 : Math.min(objectiveTarget(o), c.lore.length);
+    default:
+      return 0;
   }
 }
 
@@ -160,7 +194,7 @@ export function objectiveText(o: QuestObjective): string {
     case 'room':
       return `Schließe ${o.count} × ${ROOM_TYPE_NAMES[o.roomType]}${regionName(o.region)} ab`;
     case 'lore':
-      return o.ids ? `Finde ${o.ids.length} bestimmte Aufzeichnungen` : `Finde ${o.count ?? 1} neue Aufzeichnungen`;
+      return o.ids ? `Finde ${objectiveTarget(o)} bestimmte Aufzeichnungen` : `Finde ${o.count ?? 1} neue Aufzeichnungen`;
     case 'talk':
       return `Sprich mit ${DB.npcs.find(o.npc)?.name ?? o.npc}`;
     case 'synergy':
@@ -222,13 +256,19 @@ function objectivesComplete(q: QuestDef, st: QuestState): boolean {
   return true;
 }
 
-function syncDerived(objectives: readonly QuestObjective[], progress: number[], c: CampaignState): boolean {
+/** `credit`: also count one-time deeds from before the quest (never for repeatable quests, they start from zero). */
+function syncDerived(objectives: readonly QuestObjective[], progress: number[], c: CampaignState, credit: boolean): boolean {
   let changed = false;
   for (let i = 0; i < objectives.length; i++) {
     const o = objectives[i] as QuestObjective;
     const v = derivedValue(o, c);
     if (v === null) {
       if (progress[i] === undefined) progress[i] = 0;
+      const done = credit ? creditValue(o, c) : 0;
+      if (done > (progress[i] as number)) {
+        progress[i] = done;
+        changed = true;
+      }
       continue;
     }
     const clamped = Math.min(objectiveTarget(o), v);
@@ -276,15 +316,15 @@ export function refreshQuests(profile: Profile): QuestNotice[] {
       notices.push({ kind: 'activated', id: q.id, name: q.name });
     }
     if (st.state !== 'active') continue;
-    syncDerived(q.objectives, st.progress, c);
+    syncDerived(q.objectives, st.progress, c, !q.repeatable);
     if (objectivesComplete(q, st)) {
       st.state = 'ready';
       notices.push({ kind: 'ready', id: q.id, name: q.name });
     }
   }
   for (const def of DB.achievements.all()) {
-    const v = derivedValue(def.objective, c);
-    if (v === null || v <= 0) continue;
+    const v = derivedValue(def.objective, c) ?? creditValue(def.objective, c);
+    if (v <= 0) continue;
     const st = achievementState(profile, def.id);
     if (st.done) continue;
     st.progress = Math.min(objectiveTarget(def.objective), v);

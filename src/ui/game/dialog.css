@@ -111,14 +111,14 @@
   gap: var(--rd-s2);
   padding: var(--rd-pad-t) max(var(--rd-pad-l), 6%) var(--rd-pad-b) max(var(--rd-pad-r), 6%);
   --rdg-speaker: var(--rd-gold);
-  background: linear-gradient(transparent 45%, rgba(6, 5, 10, 0.72));
   pointer-events: none;
 }
 .rdg-dialog[hidden] {
   display: none;
 }
-.rdg-dialog.is-choice {
-  background: linear-gradient(rgba(6, 5, 10, 0.55), rgba(6, 5, 10, 0.86));
+/* the box brings its own ground; a choice lies on a shade in the middle that ends before the edges of the picture */
+.rdg-dialog.is-choice:not(.is-branch) {
+  background: radial-gradient(ellipse 50% 78% at 50% 60%, rgba(6, 5, 10, 0.72), rgba(6, 5, 10, 0.5) 62%, transparent);
 }
 .rdg-dialog > * {
   pointer-events: auto;
@@ -254,7 +254,7 @@
   font-size: var(--rd-fs-sm);
   font-weight: 700;
   color: var(--rd-ember);
-  text-shadow: 0 1px 3px #000;
+  text-shadow: var(--rdh-outline);
 }
 /* with choices the spoken line sits above them, as a caption without a box */
 .rdg-dialog.is-choice .rdg-dialog__box {
@@ -263,6 +263,7 @@
   padding: 0 0 calc(2 * var(--u));
   background: none;
   pointer-events: none;
+  text-shadow: var(--rdh-outline);
 }
 .rdg-dialog.is-choice .rdg-dialog__box::before {
   display: none;
@@ -274,9 +275,6 @@
   font-size: var(--rd-fs-md);
 }
 /* a branch is told, not chosen: its only answer reads like a line of the narrator */
-.rdg-dialog.is-branch.is-choice {
-  background: linear-gradient(transparent 45%, rgba(6, 5, 10, 0.72));
-}
 .rdg-dialog.is-branch .rdg-choice {
   justify-content: center;
   text-align: center;
@@ -360,13 +358,17 @@
   gap: 6px;
   width: 84%;
   text-align: center;
-  text-shadow: 0 2px 12px #000;
+  text-shadow:
+    var(--rdh-outline),
+    0 2px 12px #000;
   animation: rdg-card 900ms var(--rd-ease) both;
 }
 .rdg-cut__title[hidden],
 .rdg-cut__line[hidden],
 .rdg-cut__skip[hidden],
-.rdg-cut__wait[hidden] {
+.rdg-cut__wait[hidden],
+/* the vote says by itself who has not answered yet; the note would shine through the answers */
+.rdg-cut:has(+ .rdg-dialog:not([hidden])) .rdg-cut__wait {
   display: none;
 }
 @keyframes rdg-card {
@@ -407,7 +409,7 @@
   line-height: 1.35;
   color: var(--rd-bone);
   text-shadow:
-    0 1px 2px #000,
+    var(--rdh-outline),
     0 0 14px rgba(0, 0, 0, 0.9);
   --rdg-speaker: var(--rd-gold);
   animation: rdg-in var(--rd-t-slow) var(--rd-ease) both;
@@ -438,17 +440,16 @@
   padding: 0 var(--rd-s3) 0 var(--rd-s2);
   font: inherit;
   font-size: var(--rd-fs-sm);
-  color: var(--rd-bone);
-  opacity: 0.6;
+  color: #cfc6b0;
   background: none;
   border: 0;
-  text-shadow: 0 1px 3px #000;
+  text-shadow: var(--rdh-outline);
   cursor: pointer;
   --skip: 0;
   touch-action: none;
 }
 .rdg-cut__skip.is-held {
-  opacity: 1;
+  color: #fff;
 }
 .rdg-cut__skipring {
   width: 18px;
@@ -465,7 +466,7 @@
   transform: translateX(-50%);
   font-size: var(--rd-fs-sm);
   color: var(--rd-soul);
-  text-shadow: 0 1px 3px #000;
+  text-shadow: var(--rdh-outline);
   /* alone (or with a quick partner) the host answers at once: no flicker */
   animation: rdg-in 300ms 500ms both;
 }

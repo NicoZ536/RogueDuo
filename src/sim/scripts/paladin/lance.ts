@@ -1,6 +1,7 @@
 /**
  * Lichtlanze: piercing lance that heals the allies it passes.
  * Forms: sonnenspeer (detonates), prisma (splits at the first enemy), strahl (channelled beam), segnend (blesses).
+ * Every form follows the resolved damage type: with `dtype:lightning` (Gewitterlanze) all of them are lightning.
  */
 import { DB } from '../../../data/registry';
 import { ANIM_IDS } from '../../../data/types';
@@ -21,8 +22,12 @@ import { DEG, ID, STATUS, partnerUp, sfx, stateOf } from './state';
 
 const SPLIT_FAN = 40 * DEG;
 const SPLIT_TAGS: readonly string[] = ['spell', 'ranged', 'projectile', 'holy'];
+const SPLIT_TAGS_THUNDER: readonly string[] = ['spell', 'ranged', 'projectile', 'lightning'];
 const BEAM_TURN = 90 * DEG;
 const CHANNEL_ANIM = ANIM_IDS.indexOf('channel');
+
+/** Gewitterlanze: the lance deals lightning damage. */
+const isThunder = (ab: ResolvedAbility): boolean => ab.dtype === 'lightning';
 
 /** Heal (and bless) one ally touched by the lance. */
 function touchAlly(w: World, p: PlayerState, ab: ResolvedAbility, ally: Actor): void {
@@ -65,20 +70,22 @@ function lanceHit(w: World, pr: Projectile, e: Actor): void {
   pr.n1++;
   pr.amount = pr.n0 * Math.max(ab.params.minDamagePct ?? 0.5, 1 - (ab.params.falloff ?? 0.12) * pr.n1);
   if (pr.n1 !== 1 || !ab.flags.has('prisma')) return;
-  const def = DB.projectiles.find('pa_lichtlanze_splitter');
+  const thunder = isThunder(ab);
+  const def = DB.projectiles.find(thunder ? 'pa_gewitterlanze_splitter' : 'pa_lichtlanze_splitter');
   if (!def) return;
   const n = Math.max(1, ab.params.splitCount ?? 3);
   const wd = pr.n0 / Math.max(1e-6, ab.params.coeff ?? 1); // attack damage at the throw
   for (let i = 0; i < n; i++) {
     const dir = n === 1 ? pr.dir : pr.dir - SPLIT_FAN / 2 + (SPLIT_FAN * i) / (n - 1);
-    const s = spawnProjectile(w, def, p.actor, e.x, e.y, dir, wd * (ab.params.splitCoeff ?? 0.45), 'holy');
+    const s = spawnProjectile(w, def, p.actor, e.x, e.y, dir, wd * (ab.params.splitCoeff ?? 0.45), ab.dtype);
     s.hf = HF.Spell | HF.Ranged | HF.Skill;
     s.abilityId = ID.lanze;
-    s.tags = SPLIT_TAGS;
+    s.tags = thunder ? SPLIT_TAGS_THUNDER : SPLIT_TAGS;
+    if (thunder && ab.statuses.length > 0) s.statuses = ab.statuses;
     s.hitIds[0] = e.id; // never the enemy they split from
     s.hitCount = 1;
   }
-  w.vfx('burst_holy_small', e.x, e.y, pr.dir);
+  w.vfx(thunder ? 'burst_lightning_small' : 'burst_holy_small', e.x, e.y, pr.dir);
 }
 /** Sonnenspeer: everybody caught in the explosion is blinded. */
 function spearHit(w: World, pr: Projectile, e: Actor, _dealt: number, avoided: boolean): void {
@@ -94,20 +101,24 @@ function spearEnd(w: World, pr: Projectile): void {
 const lance: AbilityScript = {
   fire(c) {
     const spear = c.flag('sonnenspeer');
-    const def = projDef(spear ? 'pa_lichtlanze_sonnenspeer' : 'pa_lichtlanze_proj');
+    const thunder = isThunder(c.ab);
+    const def = thunder
+      ? projDef(spear ? 'pa_gewitterlanze_sonnenspeer' : 'pa_gewitterlanze_proj')
+      : projDef(spear ? 'pa_lichtlanze_sonnenspeer' : 'pa_lichtlanze_proj');
     if (!def) return;
     const first = 1 + c.p('firstHitBonus', 0.3);
     const pr = shoot(c, def, c.dir, c.p('coeff', 1.9) * first);
     pr.n0 = pr.amount / first;
     pr.onTickFn = lanceTick;
+    if (thunder) pr.vfxImpact = 'hit_lightning';
     if (spear) {
       pr.explodeRadius = c.area(c.p('explodeRadius', 3.5));
       pr.explodeMul = 1 / first; // only the enemy struck directly takes the first-hit bonus
-      pr.vfxImpact = 'explosion_holy';
+      pr.vfxImpact = thunder ? 'explosion_lightning' : 'explosion_holy';
       pr.onHitFn = spearHit;
       pr.onEnd = spearEnd;
     } else pr.onHitFn = lanceHit;
-    c.w.vfx(c.ab.def.vfx?.cast ?? 'cast_holy', c.actor.x, c.actor.y, c.dir, 1, c.actor.id);
+    c.w.vfx(thunder ? 'cast_lightning' : (c.ab.def.vfx?.cast ?? 'cast_holy'), c.actor.x, c.actor.y, c.dir, 1, c.actor.id);
   },
 };
 
@@ -128,7 +139,7 @@ function pulse(c: CastCtx): void {
       if (t && distToSegment(t.x, t.y, a.x, a.y, ex, ey) <= 0.5 + t.radius) touchAlly(w, p, c.ab, t);
     }
   }
-  if (!w.eventsSaturated) w.emit({ t: 'vfx', fx: 'beam_holy', x: a.x, y: a.y, dir: c.dir, x2: ex, y2: ey, ent: a.id, dur: c.p('channel', 1.2) / Math.max(1, c.p('beamTicks', 6)) });
+  if (!w.eventsSaturated) w.emit({ t: 'vfx', fx: isThunder(c.ab) ? 'beam_lightning' : 'beam_holy', x: a.x, y: a.y, dir: c.dir, x2: ex, y2: ey, ent: a.id, dur: c.p('channel', 1.2) / Math.max(1, c.p('beamTicks', 6)) });
 }
 
 const beam: AbilityScript = {

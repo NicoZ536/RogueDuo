@@ -237,6 +237,7 @@ describe('keyboard and gamepad mapping', () => {
     expect(KEY_BUTTONS.KeyQ).toBe('potion');
     expect(KEY_BUTTONS.KeyG).toBe('soul');
     expect(KEY_ACTIONS.Tab).toBe('map');
+    expect(KEY_ACTIONS.KeyV).toBe('emotes');
     expect(buttonForKey('', 'ö')).toBe('skill3'); // layouts that report no code
     expect(buttonForKey('KeyX', 'x')).toBeUndefined();
   });

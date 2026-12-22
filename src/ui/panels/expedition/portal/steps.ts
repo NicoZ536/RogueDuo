@@ -99,6 +99,7 @@ export function renderRegionStep(host: StepHost): void {
     if (host.sel.regionId !== card.def.id) {
       host.sel.regionId = card.def.id;
       host.sel.expeditionId = null;
+      host.sel.modifiers = sanitizeModifiers(host.campaign, DB.difficulties.find(host.sel.difficultyId), card.def.id, host.sel.modifiers);
     }
     setActive(row, card.def.id);
     regionSide(host, card);
@@ -187,6 +188,7 @@ function difficultySide(host: StepHost, opt: DifficultyOption): void {
   const side = host.side;
   clear(side);
   const d = opt.def;
+  const reward = rewardPreview(d, []);
   side.style.setProperty('--rdx-accent', d.color);
   const portalSlots = Math.max(0, featureLevel(host.campaign, FEATURE.PORTAL_MODIFIERS, 0));
   const kv = (label: string, value: string): HTMLElement => h('div.rd-kv', h('span', label), h('span', value));
@@ -207,7 +209,7 @@ function difficultySide(host: StepHost, opt: DifficultyOption): void {
         kv('Elite-Affixe', d.eliteAffixes[0] === d.eliteAffixes[1] ? fmtInt(d.eliteAffixes[0]) : `${fmtInt(d.eliteAffixes[0])}–${fmtInt(d.eliteAffixes[1])}`),
       ),
       h('div.rd-eyebrow.rdx-gap-top', 'Belohnungen'),
-      h('div.rdx-kvs', kv('Beutequalität', mul(lootFactor(d))), kv('Erfahrung', mul(d.xpMul)), kv('Gold', mul(d.goldMul))),
+      h('div.rdx-kvs', kv('Beutequalität', mul(lootFactor(d))), kv('Erfahrung', mul(reward.xp)), kv('Gold', mul(reward.gold))),
       h('div.rd-eyebrow.rdx-gap-top', 'Modifikatoren'),
       h('div.rdx-kvs', kv('Freiwillige Plätze', portalSlots > 0 ? `${fmtInt(d.modifierSlots)} + ${fmtInt(portalSlots)} (Portal)` : fmtInt(d.modifierSlots)), kv('Zufällige Pflicht-Modifikatoren', fmtInt(d.forcedModifiers))),
     ),
@@ -226,7 +228,7 @@ export function renderDifficultyStep(host: StepHost): void {
   const select = (opt: DifficultyOption): void => {
     if (host.sel.difficultyId !== opt.def.id) {
       host.sel.difficultyId = opt.def.id;
-      host.sel.modifiers = sanitizeModifiers(host.campaign, opt.def, host.sel.modifiers);
+      host.sel.modifiers = sanitizeModifiers(host.campaign, opt.def, host.sel.regionId, host.sel.modifiers);
     }
     setActive(list, opt.def.id);
     difficultySide(host, opt);
@@ -268,7 +270,7 @@ export function renderModifierStep(host: StepHost): void {
       scrollArea(
         host.scope,
         { class: 'rd-grow rdx-side__scroll' },
-        focus ? h('div.rdx-focus', h('div.rdx-focus__name', focus.name, ' ', h('span.rd-gold', fmtSignedPercent(focus.risk))), h('p.rd-text-sm.rd-dim', focus.desc)) : h('p.rd-text-sm.rd-dim', 'Jeder Modifikator erhöht das Risiko – und um denselben Anteil Beutequalität, Gold und Erfahrung.'),
+        focus ? h('div.rdx-focus', h('div.rdx-focus__name', focus.name, ' ', h('span.rd-gold', fmtSignedPercent(focus.risk))), h('p.rd-text-sm.rd-dim', focus.desc)) : h('p.rd-text-sm.rd-dim', 'Jeder Modifikator erhöht das Risiko – und mit ihm Beutequalität, Gold und Erfahrung.'),
         diff && diff.forcedModifiers > 0
           ? h('p.rd-note.rdx-forced', icon('warning', 16), `Auf „${diff.name}“ kommen ${fmtInt(diff.forcedModifiers)} zufällige Pflicht-Modifikator${diff.forcedModifiers === 1 ? '' : 'en'} hinzu. Sie zählen zusätzlich zur Belohnung.`)
           : null,
@@ -279,7 +281,7 @@ export function renderModifierStep(host: StepHost): void {
 
   const paintList = (): void => {
     clear(list);
-    for (const opt of modifierOptions(host.campaign, diff, host.sel.modifiers)) {
+    for (const opt of modifierOptions(host.campaign, diff, host.sel.regionId, host.sel.modifiers)) {
       const m = opt.def;
       const el = h(
         'button.rd-listrow.rdx-mod',
@@ -290,7 +292,7 @@ export function renderModifierStep(host: StepHost): void {
       );
       el.addEventListener('click', () => {
         focusId = m.id;
-        const res = toggleModifier(host.campaign, diff, host.sel.modifiers, m.id);
+        const res = toggleModifier(host.campaign, diff, host.sel.regionId, host.sel.modifiers, m.id);
         if (res.ok) host.sel.modifiers = res.selected;
         else host.toast(res.error, 'info');
         const top = scroll.scrollTop;

@@ -366,12 +366,42 @@ body {
   }
 }
 
+/*
+ * Calm interface: the system's preference and the setting "Reduzierte Effekte" (class set by applyReducedEffects) mean
+ * the same. Two exceptions, because the short duration would do harm there: a cutscene's slow fade would become a flash,
+ * and lines that fade out at the end of their animation would never be seen. Those stand still until the HUD hides them.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .rd-root *,
+  .rd-root *:where(:not(.rdg-cut__fade)),
   .rd-root *::before,
   .rd-root *::after {
     animation-duration: 0.001s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001s !important;
   }
+  .rd-root .rdh-announce,
+  .rd-root .rdh-callout,
+  .rd-root .rdh-act__label,
+  .rd-root .rdh-soul__window {
+    animation: none !important;
+  }
+  .rd-root .rdh-soul.is-resonance .rdh-soul__window {
+    opacity: 1;
+  }
+}
+.rd-root.rd-reduced *:where(:not(.rdg-cut__fade)),
+.rd-root.rd-reduced *::before,
+.rd-root.rd-reduced *::after {
+  animation-duration: 0.001s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001s !important;
+}
+.rd-root.rd-reduced .rdh-announce,
+.rd-root.rd-reduced .rdh-callout,
+.rd-root.rd-reduced .rdh-act__label,
+.rd-root.rd-reduced .rdh-soul__window {
+  animation: none !important;
+}
+.rd-root.rd-reduced .rdh-soul.is-resonance .rdh-soul__window {
+  opacity: 1;
 }

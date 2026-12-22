@@ -538,7 +538,7 @@ export const PROPS: Record<string, PropSpec> = {
   vw_lectern: spec(lectern, 1.35, 0.42, { shadowWidth: 0.4 }, { variants: 2 }),
   vw_brood_urn: spec(broodUrn, 1.2, 0.46, { shadowWidth: 0.45, ...glow(2.4, 0.7) }, { variants: 1, castShadow: true, light: { color: TEAL, intensity: 0.7, radius: 4, z: 0.9, flicker: 0.5 } }),
   vw_egg_sac: spec(eggSac, 1.65, 0.75, { shadowWidth: 0.7, ...glow(3.0, 0.75) }, { variants: 2, castShadow: true, light: { color: TEAL, intensity: 0.7, radius: 4.5, z: 0.9, flicker: 0.5 } }),
-  vw_brazier: spec(() => brazier(true), 1.6, 0.42, { shadowWidth: 0.4, height: 0.9, ...glow(4.4, 0.95, 'b') }, { light: { color: 0xff8a44, intensity: 1.3, radius: 7, z: 1.2, flicker: 0.35 } }),
+  vw_brazier: spec(() => brazier(true), 1.6, 0.42, { shadowWidth: 0.4, height: 0.9, ...glow(3.4, 0.72, 'b') }, { light: { color: 0xffbe84, intensity: 0.9, radius: 6, z: 1.2, flicker: 0.35 } }),
 };
 export const VW_PROP_IDS: readonly string[] = Object.keys(PROPS);
 export const GROUND_INFO: readonly GroundInfo[] = Object.entries(PROPS).map(([id, p]): GroundInfo => [new RegExp('^' + id + '$'), { radius: p.radius, ...p.info }]);

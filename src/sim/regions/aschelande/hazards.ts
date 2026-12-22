@@ -13,12 +13,11 @@ import { DB } from '../../../data/registry';
 import { EntKind } from '../../api';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type Zone } from '../../core/entities';
 import type { World } from '../../core/world';
-import { enemyHpLevelMul } from '../../enemies/scaling';
 import { teleportActor } from '../../core/collision';
 import { hazardStrike } from '../../world/hazard_scripts';
 import { cellsOf } from '../../world/hazard_util';
 import { registerHazardScript, type HazardRuntime } from '../../world/hazards';
-import { REGION_ID, dist2, hasTag } from './util';
+import { dist2, hasTag } from './util';
 
 const CHECK = 0.1;
 const scratch: Actor[] = [];
@@ -95,9 +94,6 @@ registerHazardScript('al_lava', {
   init(w, h) {
     h.data = { burning: new Map(), cracking: new Map(), quenchT: 0 } satisfies LavaData;
     w.room.ownGround = true;
-    // kegs stay a one-hit affair and heaps a three-hit one on every level
-    const mul = enemyHpLevelMul(w.enemyLevel);
-    for (const p of w.props) if (p.def.region === REGION_ID) p.hp = p.maxHp = p.maxHp * mul;
   },
   step(w, h, dt) {
     const d = h.data as LavaData;

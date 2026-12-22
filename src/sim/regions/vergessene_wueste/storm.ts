@@ -97,7 +97,7 @@ registerHazardScript('vw_sandstorm', {
       h.acc = 0;
       s.sand[0] = s.sand[1] = 0;
       w.emit({ t: 'hazard', id: h.inst.id, state: 'on', dur: p.waveDuration, dir: s.dir });
-      w.emit({ t: 'env', change: 'vw_storm_on' });
+      w.emit({ t: 'env', change: 'vw_storm_on', hold: 'storm' });
       markLee(w, s.dir, p.shadowLength, p.shadowWidth, p.waveDuration);
       return;
     }
@@ -120,7 +120,7 @@ registerHazardScript('vw_sandstorm', {
     h.state = CALM;
     h.t = 0;
     w.emit({ t: 'hazard', id: h.inst.id, state: 'off' });
-    w.emit({ t: 'env', change: 'vw_storm_off' });
+    w.emit({ t: 'env', change: 'vw_storm_off', hold: 'storm' });
   },
 });
 

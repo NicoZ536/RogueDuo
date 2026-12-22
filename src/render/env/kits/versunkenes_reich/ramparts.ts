@@ -113,7 +113,8 @@ export function* ramparts(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrThe
     // ── crown: slates on the houses, elsewhere large slabs in running bond, told apart by tone alone ──
     const slates = theme === 'gassen' && tall;
     const [cw, ch] = slates ? [0.5, 1 / 3] : [1, 0.5];
-    const y = h - 0.03;
+    // (a hand's breadth below the capstones, so that these read as a kerb)
+    const y = h - 0.1;
     const pts = [...triangles(rims)];
     for (let i = 0; i < pts.length; i += 3) {
       const tri = [pts[i], pts[i + 1], pts[i + 2]] as [[number, number], [number, number], [number, number]];
@@ -191,18 +192,18 @@ export function* ramparts(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrThe
             const joint = r % 2 === 0 ? 0.38 + hash(seed + r) * 0.2 : 0.62 + hash(seed + r) * 0.16;
             const wet = r < 0 ? 0.6 : r === 0 && o === 0 ? 0.8 : 1;
             for (const [u0, u1, q] of [[0, joint, 0], [joint, 1, 1]] as const) {
-              const tone = (0.88 + hash(seed * 3 + r * 7 + q) * 0.2) * wet;
-              quad([x1 + (x0 - x1) * u0, y0, z1 + (z0 - z1) * u0], [x1 + (x0 - x1) * u1, y0, z1 + (z0 - z1) * u1], [x1 + (x0 - x1) * u1, y1, z1 + (z0 - z1) * u1], [x1 + (x0 - x1) * u0, y1, z1 + (z0 - z1) * u0], [nx, 0, ny], front, tone * 0.94, tone, cut);
+              const tone = (0.8 + hash(seed * 3 + r * 7 + q) * 0.32) * wet;
+              quad([x1 + (x0 - x1) * u0, y0, z1 + (z0 - z1) * u0], [x1 + (x0 - x1) * u1, y0, z1 + (z0 - z1) * u1], [x1 + (x0 - x1) * u1, y1, z1 + (z0 - z1) * u1], [x1 + (x0 - x1) * u0, y1, z1 + (z0 - z1) * u0], [nx, 0, ny], front, tone * 0.86, tone * 1.06, cut);
             }
           }
         }
         // capstone: a worn front edge over a small lip, open joints at both ends
         const ix = (t: number): number => (inner[a] as number) + ((inner[b] as number) - (inner[a] as number)) * t;
         const iy = (t: number): number => (inner[a + 1] as number) + ((inner[b + 1] as number) - (inner[a + 1] as number)) * t;
-        const g = Math.min(0.02 / len, 0.1 / m);
+        const g = Math.min(0.032 / len, 0.1 / m);
         const y1 = h + 0.02 + (hash(seed + 5) - 0.5) * 0.03;
         const y0 = h - CAP_H;
-        const tone = 0.9 + hash(seed * 7 + 1) * 0.18;
+        const tone = 0.86 + hash(seed * 7 + 1) * 0.26;
         const [fx0, fz0, fx1, fz1] = [x0 + ex * g + nx * LIP, z0 + ey * g + ny * LIP, x1 - ex * g + nx * LIP, z1 - ey * g + ny * LIP];
         const w = 0.06;
         quad([fx1, y0, fz1], [fx0, y0, fz0], [fx0, y1 - w, fz0], [fx1, y1 - w, fz1], [nx, 0, ny], cap, tone * 0.8, tone * 0.9, cut);

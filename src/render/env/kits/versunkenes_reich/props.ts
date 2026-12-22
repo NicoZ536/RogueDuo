@@ -248,10 +248,12 @@ function shells(n: number, spread: number, seed: number): P[] {
     return shell(s, [Math.sin(a) * d, 0.02 + (1 - d / spread) * 0.16, Math.cos(a) * d], [-66 + r() * 26, r() * 360, 0], r() < 0.25 ? VR.coralLight : r() < 0.5 ? VR.lime : VR.limeLight, i + seed, 8, false);
   });
 }
+/** Two or three large shells in a little silt: few clear forms, or they read as a stain on the floor. */
 const shellHeap = (v: number): P[] => [
-  { shape: 'sphere', bone: B, r: 0.44, detail: 1, squash: [1, 0.22, 0.8], noise: [0.08, 4, v + 1], color: VR.limeDark, mat: 'stone', smooth: 20 },
-  ...shells(4, 0.5, v + 2),
-  ...(v === 2 ? [{ shape: 'extrude', bone: B, outline: [[-0.02, 0], [0.02, 0], [0.02, 0.3], [0.09, 0.34], [0, 0.42], [-0.09, 0.34], [-0.02, 0.3]] as [number, number][], depth: 0.03, pos: [0.2, 0.1, 0.2] as [number, number, number], rot: [-40, 60, 20] as [number, number, number], color: VR.verdi, mat: 'metal' as const } as P] : []),
+  { shape: 'sphere', bone: B, r: 0.36, detail: 1, squash: [1, 0.2, 0.8], noise: [0.06, 3, v + 1], color: VR.limeCap, mat: 'stone', smooth: 40 },
+  shell(0.32, [-0.08, 0.05, 0.12], [-58, v * 70 + 10, 0], VR.limeLight, v + 2, 6, false),
+  shell(0.22, [0.24, 0.05, -0.08], [-50, v * 70 + 130, 0], v === 1 ? VR.coralLight : VR.lime, v + 5, 6, false),
+  ...(v === 2 ? [weed(-0.26, 0, -0.1, 3, 0.4, v + 4, { spread: 0.1 })] : []),
 ];
 
 const amphora = (v: number): P[] => at([
@@ -402,7 +404,7 @@ export const PROPS: Record<string, PropSpec> = {
   vr_treasure_coffer: spec(coffer, 0.75, 0.6, { shadowWidth: 0.6, glow: { ch: 'b', radius: 1.5, strength: 0.35 } }, { variants: 2, castShadow: true }),
   vr_kelp: spec(kelp, 1, 0.2, { height: 0.3 }, { variants: 3 }),
   vr_banner_elar: spec((v) => banner(v), 3.3, 0, { height: 0 }, { variants: 2 }),
-  vr_shell_heap: spec(shellHeap, 0.3, 0.42, { height: 0.2 }, { variants: 3 }),
+  vr_shell_heap: spec(shellHeap, 0.3, 0.42, { height: 0.2 }, { variants: 3, inked: true }),
 };
 
 /** Contact, shadow and baked glow of the props for the ground painter. */

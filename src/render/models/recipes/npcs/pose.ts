@@ -135,5 +135,5 @@ export function registerStance(name: string, p: Proportions, s: Stance): void {
     tracks['hand_' + side] = loop(poses.map((a) => [a.t, a.p.hand]));
   }
   const idle: ClipSrc = { dur: T, loop: true, tracks: { ...tracks, ...(s.extra ?? {}) } };
-  registerClipSet(name, { idle, interact: idle }, { base: 'humanoid' });
+  registerClipSet(name, { idle }, { base: 'humanoid' });
 }

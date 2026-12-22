@@ -33,7 +33,7 @@ const FLOORS: Record<VrTheme, readonly [FloorPattern, FloorPattern, FloorPattern
     f('lawn', 1, '#8c9f77', '#aab588', '#7d926f', '#879a73', '#7c9676', '#5f7558'),
   ],
   kanal: [
-    f('ashlar', 2, '#a29c8b', '#b8b09b', '#959080', '#6f706a', '#87978a', '#474d4d', 0.28),
+    f('ashlar', 2, '#ada796', '#c1b9a4', '#a09b8b', '#6f706a', '#87978a', '#474d4d', 0.28),
     f('grate', 1, '#7d998e', '#a3bcaf', '#6a604f', '#43555a', '#86705f', '#3d4a4e'),
     f('ashlar', 0, '#6f8887', '#829895', '#657e7e', '#48605f', '#5f7f7a', '#354a50'),
     f('grate', 1, '#7d998e', '#a3bcaf', '#6a604f', '#43555a', '#86705f', '#3d4a4e'),

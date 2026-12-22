@@ -116,7 +116,7 @@ export class PlayerFrame {
     this.cSparkShow.set(hud.reviveTokens > 0);
     if (hud.reviveTokens > 0) this.cSparks.set(hud.reviveTokens);
     this.cold.update(hud.buffs, dt);
-    this.buffRow.update(hud.buffs, hud.boonStruck, dt);
+    this.buffRow.update(hud.buffs, hud.boonStruck, hud.boonStruckT, dt);
   }
 }
 

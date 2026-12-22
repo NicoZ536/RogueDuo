@@ -8,6 +8,8 @@ const SEG = 0.48;
 /** Length of a tail end segment. */
 const END_LEN = 0.25;
 const Y = 0.27;
+/** The simulation knows one circle for him, and it is his head: the body trails behind it. */
+const BEHIND = -0.8;
 const RISE = 1.12;
 /** Bones of the front half (relative to `body`) with pitch and girth; the tail follows below. */
 const FRONT: readonly [string, number, number][] = [['body', 0, 0.3], ['spine_0', 30, 0.3], ['spine_1', 64, 0.265], ['neck', 66, 0.225]];
@@ -21,10 +23,10 @@ function armour(r: number, len: number, seed: number, fin: number): PartDef[] {
   const flank: [number, number][] = [[-r * 0.5, -len * 0.46], [r * 0.44, -len * 0.5], [r * 0.6, len * 0.02], [r * 0.22, len * 0.52], [-r * 0.36, len * 0.44], [-r * 0.58, len * 0.06]];
   const pale = seed % 2 === 0;
   return [
-    ...slab('', ridge, 0.1, [0, r * 0.95, 0], [-76, 0, 0], { pane: pale ? FM.ice : FM.frost, color: pale ? FM.white : FM.frost, inset: 0.2 }),
+    ...slab('', ridge, 0.1, [0, r * 0.95, 0], [-76, 0, 0], { pane: pale ? FM.iceDeep : FM.iceMid, color: pale ? FM.ice : FM.iceMid, inset: 0.2 }),
     ...[1, -1].flatMap((s): PartDef[] => [
-      ...place(slab('', flank, 0.085, [0, r * 0.98, 0.02 * s], [-78, 0, 0], { pane: s > 0 === pale ? FM.iceMid : FM.ice, color: FM.frost, inset: 0.18, bevel: seed < 10 }), { bone: '', rot: [0, 0, -58 * s] }),
-      ...place(slab('', flank.map(([x, y]): [number, number] => [x * 0.9, y * 0.86]), 0.07, [0, r * 0.93, 0], [-80, 0, 0], { pane: FM.iceDeep, color: FM.iceMid, inset: 0.16, bevel: false }), { bone: '', rot: [0, 0, -106 * s] }),
+      ...place(slab('', flank, 0.085, [0, r * 0.98, 0.02 * s], [-78, 0, 0], { pane: s > 0 === pale ? FM.iceDark : FM.iceDeep, color: FM.iceMid, inset: 0.18, bevel: seed < 10 }), { bone: '', rot: [0, 0, -58 * s] }),
+      ...place(slab('', flank.map(([x, y]): [number, number] => [x * 0.9, y * 0.86]), 0.07, [0, r * 0.93, 0], [-80, 0, 0], { pane: FM.iceDark, color: FM.iceDeep, inset: 0.16, bevel: false }), { bone: '', rot: [0, 0, -106 * s] }),
     ]),
     ...(fin > 0 ? [ice('', [0.02, r * 0.95, 0.04], [0.05 * (pale ? 1 : -1), r + fin, -len * 0.55], r * 0.3, FM.white, { sides: 5 }), ice('', [-0.07, r * 0.9, -0.1], [-0.12, r + fin * 0.6, -len * 0.66], r * 0.2, FM.ice, { sides: 4 })] : []),
   ];
@@ -40,7 +42,7 @@ const HEAD: P3 = [0, 0, 0];
 
 export const frostwyrm: ModelRecipe = {
   archetype: 'serpent',
-  proportions: { seg: SEG, rise: RISE, bodyY: Y },
+  proportions: { seg: SEG, rise: RISE, bodyY: Y, bodyZ: BEHIND },
   palette: { ...FK_PALETTE, base: FM.iceDeep },
   scale: 1.2,
   glow: 1.5,
@@ -61,8 +63,8 @@ export const frostwyrm: ModelRecipe = {
     ...[0, 72, 144, 216, 288].map((a, i): PartDef => ice('schweif_4', [Math.sin(a / 57.3) * 0.03, Math.cos(a / 57.3) * 0.03, -0.12], [Math.sin(a / 57.3) * 0.24, Math.cos(a / 57.3) * 0.24 + 0.03, -0.38 - (i % 2) * 0.1], 0.055, i % 2 ? FM.ice : FM.white)),
     // head: a wedge of stacked floes, long and flat
     { shape: 'loft', bone: 'head', path: [[HEAD[0], 0.02, -0.16, 0.19, 0.17], [0, 0.05, 0.04, 0.225, 0.165], [0, 0.02, 0.26, 0.16, 0.105], [0, -0.01, 0.48, 0.085, 0.06], [0, -0.03, 0.58, 0.04, 0.03]], side: [1, 0, 0], sides: 8, subdiv: 0, power: 2.6, smooth: 24, color: FM.iceDeep, mat: 'crystal', gloss: 0.35 },
-    ...slab('head', [[-0.13, -0.34], [0.13, -0.34], [0.21, -0.02], [0.13, 0.22], [0, 0.32], [-0.13, 0.22], [-0.21, -0.02]], 0.08, [0, 0.165, 0.08], [-98, 0, 0], { color: FM.frost, pane: FM.iceMid, inset: 0.26 }),
-    ...slab('head', [[-0.07, -0.18], [0.07, -0.18], [0.09, 0.06], [0, 0.2], [-0.09, 0.06]], 0.06, [0, 0.1, 0.42], [-106, 180, 0], { color: FM.ice, pane: FM.iceDeep, inset: 0.26 }),
+    ...slab('head', [[-0.13, -0.34], [0.13, -0.34], [0.21, -0.02], [0.13, 0.22], [0, 0.32], [-0.13, 0.22], [-0.21, -0.02]], 0.08, [0, 0.165, 0.08], [-98, 0, 0], { color: FM.ice, pane: FM.iceDeep, inset: 0.26 }),
+    ...slab('head', [[-0.07, -0.18], [0.07, -0.18], [0.09, 0.06], [0, 0.2], [-0.09, 0.06]], 0.06, [0, 0.1, 0.42], [-106, 180, 0], { color: FM.iceMid, pane: FM.iceDark, inset: 0.26 }),
     block('head', [0.17, 0.05, 0.06], [0.14, 0.2, 0.38], [0, 12, -24], 71, FM.iceMid, { mirror: true }),
     // brow ridge over sunken eyes
     { shape: 'sphere', bone: 'head', r: 0.066, detail: 0, squash: [0.8, 0.7, 1.35], pos: [0.158, 0.105, 0.27], color: FM.black, mat: 'cloth', mirror: true }, { shape: 'sphere', bone: 'head', r: 0.026, detail: 0, squash: [0.75, 0.8, 2.1], pos: [0.176, 0.128, 0.285], color: 'accent', emissive: 1, mirror: true },

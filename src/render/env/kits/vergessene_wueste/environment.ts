@@ -19,7 +19,7 @@ import { propVisuals } from '../../props';
 import type { WaterLight } from '../versunkenes_reich/liquid';
 import { readSite, shade } from '../versunkenes_reich/site';
 import type { Site } from '../versunkenes_reich/site';
-import { Arena, Signals, solo } from './arena';
+import { Arena, solo } from './arena';
 import { Dunes } from './dunes';
 import type { DuneLook } from './dunes';
 import { floorPlan, groundStyle } from './floors';
@@ -29,6 +29,7 @@ import { VW, isHall, vwArena, vwTheme } from './palette';
 import type { VwArena, VwTheme } from './palette';
 import { hash } from './pieces';
 import { GROUND_INFO } from './props';
+import { Signals } from './signals';
 import { Skin } from './skin';
 import { GEAR, WALL_HEIGHT, placeBay } from './walls';
 import { Sandstorm } from './weather';
@@ -42,10 +43,10 @@ function duneLook(l: RoomLayout, theme: VwTheme, s: Site): DuneLook | null {
   for (let i = 0; i < free.length; i++) free[i] = s.lake[i] || s.terrace[i] ? 0 : 1;
   const inner = new Float32Array(free.length);
   if (theme === 'gruft' || theme === 'stadt') for (let i = 0; i < inner.length; i++) if (s.terrace[i]) inner[i] = WALL_HEIGHT[theme][(['low', 'low', 'mid', 'full'] as const)[Math.min(3, shade(l, i % s.w, Math.floor(i / s.w)))] as 'low'] - 0.12;
-  const base = { wind: WIND, inner, glass: 0, color: 0xd2bb90, dark: 0xb0966a };
-  if (theme === 'gruft') return { ...base, amp: 0.7, wave: 5.4, shoulder: 0, brim: WALL_HEIGHT.gruft.full - 0.3, free, color: 0xa89070, dark: 0x85704f };
+  const base = { wind: WIND, inner, knee: isBuilt(theme) ? WALL_HEIGHT[theme].low - 0.12 : 0.6, glass: 0, color: 0x9b8870, dark: 0x826f59 };
+  if (theme === 'gruft') return { ...base, amp: 0.7, wave: 5.4, shoulder: 0, brim: WALL_HEIGHT.gruft.full - 0.3, free, color: 0x73644f, dark: 0x5e5142 };
   if (theme === 'stadt') return { ...base, amp: 1.0, wave: 6.2, shoulder: 0, brim: WALL_HEIGHT.stadt.full - 1.0, free };
-  if (theme === 'glas') return { ...base, amp: 1.5, wave: 5.2, shoulder: 0.9, glass: 1, color: 0xc4b288, dark: 0x8f8a78 };
+  if (theme === 'glas') return { ...base, amp: 1.5, wave: 5.2, shoulder: 0.9, glass: 1, color: 0x7d7669, dark: 0x64645c };
   return { ...base, amp: 1.7, wave: 6.4, shoulder: 0.85 };
 }
 
@@ -58,14 +59,15 @@ function regionLook(l: RoomLayout, theme: VwTheme, arena: VwArena): RegionLook {
     bank: { top: VW.sand, topDark: VW.sandDark, rock: VW.stone, rockDark: VW.stoneDark, soft: false, flat: true },
     species: [],
     groundInfo: GROUND_INFO,
-    groundShade: hall ? 0.74 : 0.8,
-    growth: { color: VW.sandLight, amount: hall ? 1.3 : 1.05 },
-    pools: arena === 'rotunde' ? { radius: 10, strength: 1, per100: 0.4, small: 0.8 } : hall ? { radius: arena ? 6 : 4.8, strength: 0.95, per100: 0.95, small: 0.85, onPath: 0.4 } : { radius: 11, strength: 1, per100: 2.4, small: 1 },
+    groundShade: theme === 'archiv' ? 0.82 : 0.8,
+    // sand on old stone, a tone below the floor: tops must not shine like cut paper
+    growth: { color: theme === 'glas' ? 0x948b7a : hall ? 0x9a8668 : 0xad9673, amount: isBuilt(theme) ? 0.72 : 1.0 },
+    pools: arena === 'rotunde' ? { radius: 10, strength: 1, per100: 0.4, small: 0.8 } : arena ? { radius: 9.5, strength: 1, per100: 0.3, small: 0.7 } : hall ? { radius: 5.6, strength: 0.95, per100: 0.8, small: 0.85, onPath: 0.4 } : { radius: 11, strength: 1, per100: 2.4, small: 1 },
     atmosphere: {
       mist: theme === 'gruft' ? 0.12 : hall ? 0.35 : 0.22,
       mistColor: hall ? 0x9a8264 : 0xd0b684,
       shafts: hall ? (arena === 'rotunde' ? 5 : 8) : 0,
-      shaftStrength: theme === 'gruft' ? 0.07 : 0.2,
+      shaftStrength: theme === 'gruft' ? 0.06 : 0.09,
       motes: hall ? 60 : 16,
       moteColor: theme === 'archiv' ? 0x8fe8dc : 0xffdf9c,
       blink: 0,
@@ -75,6 +77,10 @@ function regionLook(l: RoomLayout, theme: VwTheme, arena: VwArena): RegionLook {
     tall: /^vw_(sandstone_pillar$|obelisk|tower|bookshelf|hourglass|glass_spire|statue|rib_arch|awning)/,
   };
 }
+
+/** Share of the cool back light that reaches level ground (ink/glsl.ts, fill): loose sand has to have the hue of the floor. */
+const FILL = 0.55;
+const fill = new Color();
 
 export class VwEnvironment implements EnvironmentInstance {
   readonly group = new Group();
@@ -135,9 +141,9 @@ export class VwEnvironment implements EnvironmentInstance {
     if (outside && c && !kind) for (const r of [3.3, 2.5]) if (!dial && this.level(c.x, c.y, r)) dial = { x: c.x, y: c.y, r };
     this.skin = new Skin(layout, this.light, {
       wind: WIND,
-      sand: theme === 'glas' ? 0xb8a785 : 0xc6ad7e,
+      sand: theme === 'glas' ? 0xa59c8a : 0xbfa886,
       dial,
-      loose: (_x, _y, t) => (kind === 'rotunde' ? (t === Tile.FloorAlt ? 0.36 : t === Tile.Floor ? 1 : 0) : !outside ? 0 : t === Tile.Floor || t === Tile.Wall ? 1 : t === Tile.FloorAlt ? (theme === 'stadt' ? 0.5 : 0.44) : 0),
+      loose: (x, y, t) => (kind === 'rotunde' ? (t === Tile.FloorAlt ? 0.36 : t === Tile.Floor ? this.loose(x, y) : 0) : !outside ? 0 : t === Tile.Wall ? 1 : t === Tile.Floor ? this.loose(x, y) : t === Tile.FloorAlt ? (theme === 'stadt' ? 0.5 : 0.44) : 0),
       shade: outside ? (x, y) => this.shadeAt(x, y) : undefined,
     });
     this.group.add(this.skin.mesh);
@@ -163,6 +169,16 @@ export class VwEnvironment implements EnvironmentInstance {
   private rest(): number {
     const w = this.layout.weather ?? '';
     return w === 'sandstorm' ? 0.16 : w === 'dust_devils' ? 0.1 : w === 'heat_shimmer' ? 0.05 : 0;
+  }
+  /** Loose sand of an open tile: 1 at the foot of a dune or wall, 0.82 where people fight (the skin draws no wind there). */
+  private loose(x: number, y: number): number {
+    const { w, h, tiles } = this.layout;
+    for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const cx = x + dx;
+      const cy = y + dy;
+      if (cx < 0 || cy < 0 || cx >= w || cy >= h || tiles[cy * w + cx] === Tile.Wall) return r === 1 ? 1 : 0.92;
+    }
+    return 0.82;
   }
   private level(x: number, y: number, r: number): boolean {
     for (let a = 0; a < 16; a++) for (const k of [0.5, 1]) {
@@ -194,7 +210,7 @@ export class VwEnvironment implements EnvironmentInstance {
   }
   private placeGears(): void {
     const { w, h, lake } = this.site;
-    const spots: [number, number, number][] = [[w * 0.12, -1, 3.2], [w * 0.86, 0, 3.8], [-2.5, h * 0.55, 3.4], [w + 2.4, h * 0.6, 3.2]];
+    const spots: [number, number, number][] = [[w * 0.12, -1, 3.2], [w * 0.86, 0, 3.8]];
     for (const [x, y, r] of spots) {
       const cx = Math.floor(x);
       const cy = Math.floor(y);
@@ -205,14 +221,14 @@ export class VwEnvironment implements EnvironmentInstance {
   }
 
   private *stand(): Steps {
-    const out = new ChunkedMesh(8);
+    // wide cells for the low pieces: fewer draw calls when thirty enemies are in the picture
+    const out = new ChunkedMesh(8, 16);
     const group = new Group();
     let ok = false;
     try {
       yield* buildStanding(out, this.layout, this.site, this.theme, this.dunes?.field ?? null, this.ctx.quality.envDetail);
       this.placeOnMass(out);
       this.arena?.build(out);
-      Signals.plates(out, this.layout);
       yield* out.buildSteps(group);
       if (this.ctx.gpu) for (const m of out.meshes) {
         this.ctx.gpu.uploadGeometry(m.geometry);
@@ -249,7 +265,7 @@ export class VwEnvironment implements EnvironmentInstance {
 
   /** Light terms of the kit's own shaders, from the profile (first frame) or the living rig. */
   private readLight(p: LightProfile): void {
-    this.light.uAmb.value.setHex(p.ambient.sky).multiplyScalar(p.ambient.intensity / Math.PI);
+    this.light.uAmb.value.setHex(p.ambient.sky).multiplyScalar(p.ambient.intensity / Math.PI).add(fill.setHex(p.rim.color).multiplyScalar((p.rim.intensity * FILL) / Math.PI));
     this.light.uKey.value.setHex(p.key.color).multiplyScalar(p.key.intensity / Math.PI);
   }
 
@@ -257,6 +273,7 @@ export class VwEnvironment implements EnvironmentInstance {
     const { lights } = this.ctx;
     if (lights.hemi && lights.key) {
       this.light.uAmb.value.copy(lights.hemi.color).multiplyScalar(lights.hemi.intensity / Math.PI);
+      if (lights.rim) this.light.uAmb.value.add(fill.copy(lights.rim.color).multiplyScalar((lights.rim.intensity * FILL) / Math.PI));
       this.light.uKey.value.copy(lights.key.color).multiplyScalar(lights.key.intensity / Math.PI);
     }
     this.ink.update(dt, time);
@@ -274,6 +291,7 @@ export class VwEnvironment implements EnvironmentInstance {
 
   handleEnv(change: string): boolean {
     this.arena?.handleEnv(change);
+    if (change === 'vw_traps_off' || change === 'vw_traps_on') this.signals.sleep(change === 'vw_traps_off');
     if (change === 'vw_storm_on' || change === 'vw_storm_off') {
       const on = change === 'vw_storm_on';
       this.storm?.set(on ? 1 : this.rest());
@@ -306,6 +324,7 @@ export class VwEnvironment implements EnvironmentInstance {
   dispose(): void {
     this.disposed = true;
     this.arena?.dispose();
+    this.signals.dispose();
     this.storm?.dispose();
     this.dunes?.dispose();
     this.skin.dispose();

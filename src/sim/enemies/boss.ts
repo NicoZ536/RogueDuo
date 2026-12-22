@@ -146,7 +146,7 @@ export function stepBosses(w: World, dt: number): void {
     addBuff(boss, 'boss_phase', ph.name, 'power', phaseStats(ph), 0, 1);
     w.emit({ t: 'bossPhase', boss: boss.id, phase, name: ph.name, music: ph.music });
     if (ph.music) w.emit({ t: 'music', id: ph.music });
-    if (ph.arenaState) w.emit({ t: 'env', change: ph.arenaState });
+    if (ph.arenaState) w.emit({ t: 'env', change: ph.arenaState, hold: 'arena' });
     const en = ph.onEnter;
     if (en) {
       if (en.announce) w.emit({ t: 'announce', text: en.announce, style: 'phase' });

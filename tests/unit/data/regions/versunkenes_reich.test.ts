@@ -52,7 +52,7 @@ const KING_BRIEF_ATTACKS = ['zepterstrahl', 'hofknicks', 'erlass', 'kronenklinge
 const PATTERN_LIBRARY = new Set([
   'melee_arc', 'thrust', 'slam', 'ground_aoe', 'charge', 'leap', 'shot', 'spread', 'burst', 'ring', 'spiral', 'mortar', 'beam', 'breath',
   'wave', 'trail', 'pull', 'push', 'teleport_strike', 'summon', 'heal_allies', 'buff_allies', 'shield_allies', 'mine', 'tether',
-  'mark_target', 'sweep', 'enrage',
+  'mark_target', 'sweep', 'enrage', 'line', 'cross',
 ]);
 const NON_DAMAGING_PATTERNS = new Set(['summon', 'heal_allies', 'buff_allies', 'shield_allies', 'enrage', 'vr_open_currents', 'vr_summon']);
 const MECHANIC_LIBRARY = new Set(['rune_channel', 'soul_tether', 'split_soak', 'add_waves', 'arena_hazard_cycle', 'weak_point']);
@@ -573,7 +573,7 @@ describe('versunkenes_reich: region and expeditions', () => {
   it('chains the three story expeditions', () => {
     const [e1, e2, e3] = VR_EXPEDITIONS;
     expect(VR_EXPEDITIONS.length).toBe(3);
-    expect(VR_EXPEDITIONS.map((e) => e.layers)).toEqual([8, 10, 11]);
+    expect(VR_EXPEDITIONS.map((e) => e.layers)).toEqual([9, 10, 11]);
     expect(VR_EXPEDITIONS.map((e) => e.finale)).toEqual(['miniboss', 'miniboss', 'boss']);
     expect(VR_EXPEDITIONS.map((e) => e.finaleEnemy)).toEqual([...WARDEN_IDS, BOSS_ID]);
     expect(e1?.requiresFlag).toBe(VR_REGION.unlockFlag);

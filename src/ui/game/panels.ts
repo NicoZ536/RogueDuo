@@ -13,7 +13,7 @@ import { fmtInt, fmtPercent } from '../core/format';
 import { icon } from '../core/icon';
 import { hasPanel } from '../core/registry';
 import { Panel } from '../core/view';
-import { itemIcon, itemLines, itemName, rarityColor } from '../hud/content';
+import { PLACE_NAMES, itemIcon, itemLines, itemName, rarityColor } from '../hud/content';
 import { dutiesOf } from './duties';
 import { shopDiscounts, shopPrice } from './shopPrice';
 
@@ -72,7 +72,7 @@ export class PausePanel extends Panel {
     if (run?.expedition) {
       info.append(h('span.rd-eyebrow', 'Expedition'), h('div.rdg-pause__name', run.expedition.name || 'Expedition'), h('div.rdg-pause__meta', `Raum ${run.expedition.roomIndex + 1} · ${fmtInt(run.expedition.shards)} Seelenscherben`));
     } else {
-      info.append(h('span.rd-eyebrow', 'Lager'), h('div.rdg-pause__name', run?.scene === 'training' ? 'Übungshalle' : 'Letztes Licht'));
+      info.append(h('span.rd-eyebrow', 'Ort'), h('div.rdg-pause__name', run?.scene === 'training' ? PLACE_NAMES.training : PLACE_NAMES.hub));
     }
     if (coop) info.appendChild(h('div.rdg-pause__meta.rd-soul', 'Das Spiel ist für euch beide pausiert.'));
     side.appendChild(info);
@@ -112,7 +112,7 @@ export class PausePanel extends Panel {
     this.abandonKey = key;
     this.abandonBtn.disabled = me;
     this.abandonNote.hidden = !me && !partner;
-    this.abandonNote.textContent = me ? 'Warte auf die Zustimmung deines Partners …' : partner ? 'Dein Partner möchte die Expedition aufgeben. Stimme zu, um zum Lager zurückzukehren.' : '';
+    this.abandonNote.textContent = me ? 'Warte auf die Zustimmung deines Partners …' : partner ? 'Dein Partner möchte die Expedition aufgeben. Stimme zu, um in die Zuflucht zurückzukehren.' : '';
   }
 
   private async abandon(): Promise<void> {
@@ -121,7 +121,7 @@ export class PausePanel extends Panel {
     const coop = client.role !== 'solo' && client.run.players[other(client.localPlayer)] !== null;
     const ok = await this.ctx.confirm({
       title: 'Expedition aufgeben?',
-      text: coop ? 'Ihr kehrt ins Lager zurück, sobald auch dein Partner zustimmt. Bereits erhaltene Beute bleibt euch erhalten.' : 'Du kehrst ins Lager zurück. Bereits erhaltene Beute bleibt dir erhalten.',
+      text: coop ? 'Ihr kehrt in die Zuflucht zurück, sobald auch dein Partner zustimmt. Bereits erhaltene Beute bleibt euch erhalten.' : 'Du kehrst in die Zuflucht zurück. Bereits erhaltene Beute bleibt dir erhalten.',
       ok: 'Aufgeben',
       cancel: 'Weiterkämpfen',
       danger: true,

@@ -53,8 +53,15 @@ export class SettingsBinder {
     }
   }
 
-  toggle(label: string, hint: string | undefined, get: Getter<boolean>, set: Setter<boolean>): HTMLElement {
-    const t = toggle({ label, value: get(this.settings), onChange: (v) => this.write((s) => set(s, v)) });
+  /** `unavailable`: why this device cannot do it; the switch is then shown off and locked, the stored choice stays. */
+  toggle(label: string, hint: string | undefined, get: Getter<boolean>, set: Setter<boolean>, unavailable?: string): HTMLElement {
+    const t = toggle({ label, value: !unavailable && get(this.settings), onChange: (v) => this.write((s) => set(s, v)) });
+    if (unavailable) {
+      t.el.disabled = true;
+      const locked = field({ label, hint: unavailable }, t.el);
+      locked.classList.add('is-unavailable');
+      return locked;
+    }
     return field({ label, hint }, t.el);
   }
 

@@ -15,6 +15,7 @@ import { addConsumables, addMaterials } from './costs';
 import { shardConversionFactor } from './flags';
 import { refreshQuests } from './quests';
 import type { QuestNotice } from './quests';
+import { noteDecisionPaid } from './decisions';
 import { applyReward, combineXp, emptyRewardResult, storeItem } from './rewards';
 import type { RewardResult } from './rewards';
 import { addXp } from './xp';
@@ -74,6 +75,7 @@ export function applyGrant(profile: Profile, ev: GrantEvent, sessionId: string, 
     return result;
   }
   result.applied = true;
+  if (ev.decision) noteDecisionPaid(profile, ev.decision);
   const classId = opts.classId ?? profile.activeClass;
   if (ev.items) {
     for (const it of ev.items) storeItem(profile, JSON.parse(JSON.stringify(it)) as ItemInstance, result);

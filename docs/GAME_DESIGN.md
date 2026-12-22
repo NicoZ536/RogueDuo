@@ -40,9 +40,11 @@ Punkte-Pools:
 - **Synergien** (`SynergyDef`): Status+Treffer, Zone+Fähigkeit, Status+Status, Zone+Zone, Fähigkeit+Fähigkeit.
   Im Koop müssen die Hälften von verschiedenen Spielern stammen; solo zünden „Elementarreaktionen" abgeschwächt.
 - **Wiederbelebung**: 0 LP → *kampfunfähig* (30 s Ausbluten, kriechen möglich). Partner kanalisiert 3 s in 2 m
-  Reichweite (verwurzelt, Schaden unterbricht). Kostet einen **Seelenfunken** (Start: 2 pro Expedition, geteilt);
+  Reichweite (verwurzelt, Schaden unterbricht). Kostet einen **Seelenfunken** (Start: 2 pro Expedition, geteilt; mehr
+  durch Portalstufen und Talente);
   Rückkehr mit 40 % LP und 2 s Unverwundbarkeit. Ohne Funken: nur per Seelenakt „Seelenübertragung" (opfert LP).
-  Beide kampfunfähig → Expedition gescheitert (Teilbelohnung bleibt). Solo: ein „Letzter Funke" (Selbstrettung) pro Run.
+  Beide kampfunfähig → Expedition gescheitert (Teilbelohnung bleibt). Solo: ein „Letzter Funke" (Selbstrettung) pro Run,
+  jeder zusätzliche Seelenfunke zählt als weiterer.
 - **Koop-Rätsel/-Mechaniken**: Doppel-Druckplatten, Barrierenhalter, Boss-Runen, Doppelkristalle. Solo-Ersatz:
   „Seelenecho" (Interaktion setzt ein Echo, das eine Platte 20 s hält).
 - **Loot**: Gold/Material/Scherben für beide; Ausrüstung pro Spieler für dessen Klasse gewürfelt.
@@ -53,7 +55,8 @@ Punkte-Pools:
 
 - Start am Portal im Hub: Gebiet → Expedition (Story-Etappe oder „Freie Expedition") → Schwierigkeit →
   optionale Modifikatoren (Risiko erhöht Belohnungsmultiplikator).
-- Karte: geschichteter Graph (8–12 Ebenen, 2–3 Knoten je Ebene, nur Nachbarverbindungen). Garantien: Händler oder
+- Karte: geschichteter Graph (9 Ebenen in freien, 10–13 in Story-Expeditionen, 2–3 Knoten je Ebene, nur
+  Nachbarverbindungen). Garantien: nie mehr als zwei gewöhnliche Kämpfe nacheinander auf einem Weg, Händler oder
   Rast vor dem Finale, mindestens ein Schrein, Elite-Anzahl nach Schwierigkeit, Story-Räume für offene Story-Beats.
 - Raumtypen: Kampf, Elite, Schatz, Händler, Ereignis, Schrein (Segen-Wahl), Geheim, Herausforderung, Rast,
   Seelenrätsel, Story, Siegelwächter (Mini-Boss), Boss.

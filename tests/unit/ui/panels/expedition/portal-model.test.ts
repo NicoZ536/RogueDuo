@@ -18,10 +18,11 @@ import {
   lootFactor,
   makeSetup,
   modifierOptions,
+  modifierPool,
   modifierSlots,
+  nextSparkUpgrade,
   proposalView,
   regionCards,
-  rewardMultiplier,
   rewardPreview,
   sanitizeModifiers,
   sameSetup,
@@ -29,6 +30,7 @@ import {
   summarize,
   toggleModifier,
 } from '@/ui/panels/expedition/portal/model';
+import { sparkText } from '@/ui/panels/expedition/portal/summary';
 import { seededProfile } from './fixtures';
 
 let rich: Profile;
@@ -110,27 +112,27 @@ describe('difficulties and modifiers', () => {
     const diff = difficultyOptions(rich.campaign).find((o) => o.unlocked)!.def;
     const slots = modifierSlots(rich.campaign, diff);
     expect(slots).toBeGreaterThanOrEqual(diff.modifierSlots);
-    const pool = modifierOptions(rich.campaign, diff, []);
+    const pool = modifierOptions(rich.campaign, diff, 'fluesterwald', []);
     expect(pool.length).toBeGreaterThan(slots);
     let sel: string[] = [];
     for (const opt of pool) {
-      const res = toggleModifier(rich.campaign, diff, sel, opt.def.id);
+      const res = toggleModifier(rich.campaign, diff, 'fluesterwald', sel, opt.def.id);
       if (res.ok) sel = res.selected;
       if (sel.length === slots) break;
     }
     expect(sel.length).toBe(slots);
-    const extra = modifierOptions(rich.campaign, diff, sel).find((o) => !o.selected)!;
+    const extra = modifierOptions(rich.campaign, diff, 'fluesterwald', sel).find((o) => !o.selected)!;
     expect(extra.selectable).toBe(false);
-    const refused = toggleModifier(rich.campaign, diff, sel, extra.def.id);
+    const refused = toggleModifier(rich.campaign, diff, 'fluesterwald', sel, extra.def.id);
     expect(refused.ok).toBe(false);
     if (!refused.ok) expect(refused.error).toMatch(/Plätze|kombinierbar/);
     // removing works and the reward follows the sum of the risks
     const risk = sel.reduce((s, id) => s + DB.modifiers.get(id).risk, 0);
-    expect(rewardMultiplier(sel)).toBeCloseTo(1 + risk, 6);
     const preview = rewardPreview(diff, sel);
-    expect(preview.xp).toBeCloseTo(diff.xpMul * (1 + risk), 6);
+    expect(preview.rewardMul - rewardPreview(diff, []).rewardMul).toBeCloseTo(risk, 6);
+    expect(preview.xp).toBeCloseTo(diff.xpMul * preview.rewardMul, 6);
     expect(preview.loot).toBeCloseTo(lootFactor(diff) * (1 + risk), 6);
-    const off = toggleModifier(rich.campaign, diff, sel, sel[0]!);
+    const off = toggleModifier(rich.campaign, diff, 'fluesterwald', sel, sel[0]!);
     expect(off.ok && off.selected.length).toBe(slots - 1);
   });
 
@@ -138,7 +140,7 @@ describe('difficulties and modifiers', () => {
     const withEx = DB.modifiers.all().find((m) => m.excludes?.length && DB.modifiers.has(m.excludes[0]!));
     if (!withEx) return;
     const diff = DB.difficulties.all().slice().sort((a, b) => b.modifierSlots - a.modifierSlots)[0]!;
-    const other = modifierOptions(rich.campaign, diff, [withEx.id]).find((o) => o.def.id === withEx.excludes![0]);
+    const other = modifierOptions(rich.campaign, diff, 'fluesterwald', [withEx.id]).find((o) => o.def.id === withEx.excludes![0]);
     expect(other?.selectable).toBe(false);
     expect(other?.blocked).toMatch(/kombinierbar/);
   });
@@ -147,10 +149,27 @@ describe('difficulties and modifiers', () => {
     const diffs = DB.difficulties.all().slice().sort((a, b) => a.modifierSlots - b.modifierSlots);
     const big = diffs[diffs.length - 1]!;
     const small = diffs[0]!;
-    const ids = DB.modifiers.all().filter((m) => !m.ngPlus && !m.excludes?.length).slice(0, modifierSlots(rich.campaign, big)).map((m) => m.id);
-    const kept = sanitizeModifiers(rich.campaign, small, ids);
+    const ids = modifierPool(small, 'fluesterwald').filter((m) => !m.excludes?.length).slice(0, modifierSlots(rich.campaign, big)).map((m) => m.id);
+    const kept = sanitizeModifiers(rich.campaign, small, 'fluesterwald', ids);
     expect(kept.length).toBeLessThanOrEqual(modifierSlots(rich.campaign, small));
     expect(ids.slice(0, kept.length)).toEqual(kept);
+  });
+
+  it('offers regional modifiers only in their region, except those that bring their danger along', () => {
+    const diff = difficultyOptions(rich.campaign).find((o) => o.unlocked)!.def;
+    const regional = (region: string): string[] => modifierPool(diff, region).map((m) => m.id).filter((id) => /^mod_(fw|al|vr|fk|vw|ab|fi)_/.test(id));
+    expect(regional('fluesterwald')).toEqual(['mod_fi_tiefe_sonne']);
+    expect(regional('aschelande').sort()).toEqual(['mod_al_die_zehntausend', 'mod_al_glutregen', 'mod_fi_tiefe_sonne']);
+    expect(regional('frostkrone').sort()).toEqual(['mod_fi_tiefe_sonne', 'mod_fk_duennes_eis', 'mod_fk_ewiger_winter']);
+    expect(regional('finsternis').sort()).toEqual(['mod_fi_hungrige_schwelle', 'mod_fi_tiefe_sonne']);
+    // a changed region throws the choice out, and neither the step nor the reward preview lets it through
+    expect(sanitizeModifiers(rich.campaign, diff, 'aschelande', ['mod_al_glutregen'])).toEqual(['mod_al_glutregen']);
+    expect(sanitizeModifiers(rich.campaign, diff, 'fluesterwald', ['mod_al_glutregen'])).toEqual([]);
+    expect(toggleModifier(rich.campaign, diff, 'fluesterwald', [], 'mod_al_glutregen').ok).toBe(false);
+    const sel = { ...initialSelection(rich.campaign), regionId: 'fluesterwald' as const, modifiers: ['mod_al_glutregen'] };
+    expect(stepError(rich.campaign, sel, 'modifiers')).toBe('„Glutregen“ wirkt in diesem Gebiet nicht.');
+    const s = summarize(rich.campaign, { regionId: 'fluesterwald', expeditionId: 'fw_exp1', difficulty: diff.id, modifiers: ['mod_al_glutregen'] }, { coop: true });
+    expect([s.modifiers.length, s.reward.rewardMul]).toEqual([0, 1]);
   });
 
   it('portal upgrades add modifier slots when the portal ladder grants them', () => {
@@ -191,13 +210,29 @@ describe('steps and setup', () => {
   it('summarises the recommended level including the difficulty bonus', () => {
     const sel = initialSelection(rich.campaign);
     const diff = difficultyOptions(rich.campaign).filter((d) => d.unlocked).at(-1)!.def;
-    const s = summarize(rich.campaign, { regionId: sel.regionId!, expeditionId: sel.expeditionId!, difficulty: diff.id, modifiers: [] });
+    const s = summarize(rich.campaign, { regionId: sel.regionId!, expeditionId: sel.expeditionId!, difficulty: diff.id, modifiers: [] }, { coop: true });
     const story = DB.regions.get(sel.regionId!).expeditions.find((e) => e.id === sel.expeditionId)!;
     expect(s.recommended[0]).toBe(Math.max(1, story.enemyLevel + diff.enemyLevelBonus));
     expect(s.reviveTokens).toBeGreaterThanOrEqual(2);
     expect(levelVerdict(s.recommended[0] - 5, s.recommended)).toBe('under');
     expect(levelVerdict(s.recommended[0], s.recommended)).toBe('ok');
     expect(levelVerdict(s.recommended[1] + 3, s.recommended)).toBe('over');
+  });
+});
+
+describe('Seelenfunken of the departure screen', () => {
+  it('counts portal levels, the session talents and the modifier; alone one less, in words that fit', () => {
+    const p = structuredClone(fresh);
+    applyHubLevel(p, 'portal', 3);
+    const setup = { regionId: 'fluesterwald' as const, expeditionId: 'fw_exp1', difficulty: 'wanderer', modifiers: [] as string[] };
+    expect(summarize(p.campaign, setup, { coop: true }).reviveTokens).toBe(3);
+    expect(summarize(p.campaign, setup, { coop: false }).reviveTokens).toBe(2);
+    // the running session knows the talents of both players
+    expect(summarize(p.campaign, { ...setup, modifiers: ['mod_schwindende_funken'] }, { coop: true, sparks: { coop: 5, solo: 4 } }).reviveTokens).toBe(4);
+    expect(nextSparkUpgrade(p.campaign)).toEqual({ level: 5, more: 1 });
+    expect(sparkText(3, true)).toBe('3 Seelenfunken für diese Expedition.');
+    expect(sparkText(1, false)).toBe('1 Seelenfunke für diese Expedition. Allein richtet dich ein Funke nach einem Sturz von selbst wieder auf.');
+    expect(sparkText(0, false)).toBe('Kein Seelenfunke für diese Expedition.');
   });
 });
 

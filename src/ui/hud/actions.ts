@@ -270,7 +270,7 @@ export class ActionBar {
     this.potion = make('potion');
     this.soul = make('soul');
     this.interact = make('interact');
-    this.potion?.setIcon('potion:blood', 'Trank');
+    this.potion?.setIcon('potion:#ff8389', 'Trank'); // the blood red of the panels sinks into the dark disc
     this.soul?.setIcon('eclipse:soul', 'Seelenakt');
     this.interact?.setIcon('hand:gold', 'Interagieren');
   }

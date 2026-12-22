@@ -331,7 +331,7 @@ const nodes: TalentNode[] = [
       },
     },
   ),
-  node('vnc_urgewalt', 'Urgewalt', 'mod', 2, [4, 6], 'quake:physical', 'Zerschmetterer ignoriert {v} % der gegnerischen Rüstung und kostet {v2} Wut weniger.', {
+  node('vnc_urgewalt', 'Urgewalt', 'mod', 2, [4, 6], 'quake:physical', 'Zerschmetterer ignoriert weitere {v} % der gegnerischen Rüstung und kostet {v2} Wut weniger.', {
     requires: ['vnc_zermalmer'],
     previewAbility: 'vn_zerschmetterer',
     v: { v: rk(15, 2), v2: rk(4, 2) },

@@ -16,7 +16,7 @@
   --u: calc(var(--rd-hud, 1) * 1px);
   --rdi-opacity: 0.8;
   /* resting opacity: the user's "Deckkraft" is the opacity of the picture, not of a pressed button */
-  --rdi-idle: calc(var(--rdi-opacity) * 0.8);
+  --rdi-idle: calc(var(--rdi-opacity) * 0.95);
   --rdi-gold: var(--rd-gold, #d9b36a);
   --rdi-bronze: var(--rd-bronze, #8a6a3a);
   --rdi-ink: var(--rd-ink, #0b0a10);
@@ -168,10 +168,11 @@
   display: grid;
   place-items: center;
   color: var(--rd-bone, #e8dfc8);
-  background: radial-gradient(circle at 50% 36%, rgba(38, 33, 50, 0.6), rgba(12, 10, 17, 0.72) 78%);
-  border: 1px solid rgba(217, 179, 106, 0.5);
-  /* a dark outer hairline keeps the bronze readable on bright ground */
-  box-shadow: 0 0 0 1px rgba(8, 7, 12, 0.4);
+  /* dark enough for the symbol on pale sand and snow, still a glass over dark ground */
+  background: radial-gradient(circle at 50% 36%, rgba(34, 29, 46, 0.8), rgba(12, 10, 17, 0.88) 78%);
+  border: 1px solid rgba(217, 179, 106, 0.7);
+  /* an ink line around the bronze: the rim reads on bright ground, too */
+  box-shadow: 0 0 0 1.5px rgba(8, 7, 12, 0.75);
   transition:
     transform 70ms ease-out,
     background 120ms ease,
@@ -180,7 +181,7 @@
 /* the attack button carries the corona: a bronze hairline that brightens to gold at the upper left */
 .rdi-btn[data-control='attack'] .rdi-btn__face {
   border-color: rgba(217, 179, 106, 0.28);
-  background: radial-gradient(circle at 50% 34%, rgba(74, 56, 44, 0.55), rgba(14, 11, 17, 0.72) 74%);
+  background: radial-gradient(circle at 50% 34%, rgba(66, 50, 40, 0.8), rgba(14, 11, 17, 0.88) 74%);
 }
 .rdi-btn[data-control='attack'] .rdi-btn__face::before {
   content: '';

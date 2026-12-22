@@ -213,4 +213,19 @@ const list: CutsceneDef[] = [
   ]),
 ];
 
+/** Every later victory: the question is answered, the short scene says so (CutsceneDef.repeatWith). */
+const deathRepeat = cs('cs_boss_stimme_der_leere_death_wieder', 'Der letzte Vers', [
+  { t: 'letterbox', on: true },
+  { t: 'sfx', id: 'sfx_ab_chain_snap' },
+  { t: 'shake', amount: 0.5, dur: 0.8 },
+  { t: 'anim', tag: 'boss', anim: 'death' },
+  cam('boss', 1.5, 1.2),
+  { t: 'sfx', id: 'sfx_ab_pipes_fade' },
+  { t: 'vfx', fx: 'fx_soul_absorb', at: { tag: 'boss' }, scale: 0.6 },
+  say('boss_stimme_der_leere', 'Den letzten Vers habt ihr schon entschieden. Hört ihr ihn?', 5),
+  { t: 'letterbox', on: false },
+], false);
+for (const c of list) if (c.id === 'cs_boss_stimme_der_leere_death') c.repeatWith = deathRepeat.id;
+list.push(deathRepeat);
+
 DB.cutscenes.addAll(list);

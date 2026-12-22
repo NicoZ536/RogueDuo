@@ -11,12 +11,12 @@ const f = (kind: FloorPattern['kind'], level: number, stone: string, stoneLight:
 /** [ground of the room, laid way, border stone] for the halls. */
 const HALL: Record<'gruft' | 'archiv', readonly [FloorPattern, FloorPattern]> = {
   gruft: [
-    f('ashlar', 1, '#a38c69', '#c4ad84', '#87714f', '#40342a', '#8d7350', 0),
-    f('ashlar', 2, '#7d6a54', '#c9a05a', '#66543f', '#2c231d', '#6b573d', 0.16),
+    f('ashlar', 1, '#b09c7c', '#bca786', '#a49070', '#87745c', '#a28c6b', 0),
+    f('ashlar', 1, '#a18d73', '#ab967a', '#968268', '#7d6b57', '#937d60', 0),
   ],
   archiv: [
-    f('marble', 1, '#86705a', '#a08a6e', '#5d4b3e', '#2a211c', '#5c4c3d', 0),
-    f('ashlar', 2, '#6d6153', '#c9a05a', '#574c42', '#251e1a', '#54483a', 0.16),
+    f('marble', 1, '#a5927b', '#aa9780', '#a08d76', '#7e6e5f', '#97846e', 0),
+    f('ashlar', 1, '#988a78', '#a0917e', '#8f8170', '#75675b', '#8b7c68', 0),
   ],
 };
 
@@ -40,7 +40,7 @@ export function floorPlan(l: RoomLayout, theme: VwTheme, arena: VwArena): Ground
     if (hash(n++ * 3 + x * 7) > (theme === 'gruft' ? 0.26 : 0.16)) continue;
     const r = 0.7 + hash(n * 5) * (theme === 'gruft' ? 1.7 : 1.2);
     if (spills.some((s) => Math.hypot(s.x - x, s.y - y) < s.r + r * 0.6)) continue;
-    spills.push({ x: x + 0.5, y: y + (mass(x, y - 1) ? 0.1 : 0.5), r, color: '#c4aa7b', dark: '#7d6440' });
+    spills.push({ x: x + 0.5, y: y + (mass(x, y - 1) ? 0.1 : 0.5), r, color: '#c0a87f', dark: '#a68d68' });
   }
   return { cells, floors: [a, b], seals: [], spills };
 }
@@ -49,31 +49,32 @@ export function groundStyle(theme: VwTheme, plan: GroundPlan | undefined): Groun
   const hall = theme === 'gruft' || theme === 'archiv';
   const glas = theme === 'glas';
   return {
-    earth: glas ? '#c0b297' : '#d4b98e',
-    earthDark: glas ? '#b3a589' : '#c8ab80',
-    earthLight: glas ? '#d6caad' : '#e4d0aa',
-    moss: glas ? '#d2c7a9' : '#dfc9a0',
-    mossDark: glas ? '#a89a80' : '#c0a274',
-    stone: glas ? '#a0937c' : '#a8916d',
-    stoneLight: '#bfa97f',
-    stoneDark: glas ? '#85796a' : '#8f7a5c',
+    earth: glas ? '#a59c8a' : '#bfa886',
+    earthDark: glas ? '#9d9481' : '#b59e7c',
+    earthLight: glas ? '#b0a794' : '#c8b290',
+    moss: glas ? '#aca390' : '#c4ad8a',
+    mossDark: glas ? '#978e7c' : '#b09977',
+    stone: glas ? '#968d7b' : '#ad9877',
+    stoneLight: glas ? '#a0967f' : '#b7a180',
+    stoneDark: glas ? '#8a816f' : '#a18c6c',
     root: '#8b7350',
     leaf: ['#e3d8bb', '#cdbf9b', '#b5a37d'],
     waterBed: '#7d6440',
     ink: '#241826',
     gold: '#c9a05a',
-    baseLight: hall ? 0.26 : 0.66,
+    baseLight: hall ? 0.4 : 0.66,
     tufts: 0,
     leaves: theme === 'archiv' ? 1.1 : hall ? 0.4 : theme === 'stadt' ? 0.18 : 0.05,
-    pebbles: glas ? 0.9 : 0.5,
+    pebbles: glas ? 0.5 : 0.3,
     puddles: 0,
     sigil: false,
     mossiness: 0.14,
-    dapples: hall ? 1.5 : 0,
+    dapples: 0,
     paving: 'ashlar',
     softEarth: 1,
     island: theme === 'archiv',
     bridge: ['#a58a5f', '#8b7048', '#3a2c20'],
+    pit: theme === 'archiv' ? { lip: '#86705a', floor: '#6a5a58', depth: 2.4 } : theme === 'gruft' ? { lip: '#947e60', floor: '#665856', depth: 2.0 } : { lip: '#a08a68', floor: '#6c5e5e', depth: 2.0 },
     plan,
   };
 }

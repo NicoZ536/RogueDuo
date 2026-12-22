@@ -56,7 +56,7 @@ export function trapsAsleep(w: World): boolean {
   if (safe !== s.safe) {
     s.safe = safe;
     if (s.it) s.it.on = safe;
-    w.emit({ t: 'env', change: safe ? 'vw_traps_off' : 'vw_traps_on' });
+    w.emit({ t: 'env', change: safe ? 'vw_traps_off' : 'vw_traps_on', hold: 'traps' });
   }
   return safe;
 }

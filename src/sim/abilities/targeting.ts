@@ -10,7 +10,7 @@
 import { angleDiff } from '../../shared/math';
 import type { ResolvedAbility } from '../build/ability';
 import { hasLos } from '../core/collision';
-import { type Actor } from '../core/entities';
+import { BLIND_SIGHT, CC, type Actor } from '../core/entities';
 import { S } from '../core/stats';
 import { World } from '../core/world';
 import { magnetReach } from './magnet';
@@ -45,13 +45,29 @@ function aimBias(w: World, a: Actor, e: Actor): number {
   return m;
 }
 
+/** How far the automatic aim looks: a blinded player only finds what is right in front of them. */
+function sight(a: Actor, range: number): number {
+  return a.player && (a.cc & CC.Blind) !== 0 && range > BLIND_SIGHT ? BLIND_SIGHT : range;
+}
+
+/** Stealthed enemies give themselves away to the automatic aim only up close (metres to their edge); area hits find them anyway. */
+export const STEALTH_NOTICE = 4;
+function hidden(a: Actor, e: Actor): boolean {
+  if ((e.cc & CC.Stealth) === 0) return false;
+  const dx = e.x - a.x;
+  const dy = e.y - a.y;
+  const r = STEALTH_NOTICE + e.radius;
+  return dx * dx + dy * dy > r * r;
+}
+
 /** Best enemy for single-target aiming, or null. */
 export function pickEnemy(w: World, a: Actor, range: number, prefDir: number, needLos: boolean): Actor | null {
-  const n = w.queryTargets(a.x, a.y, range, World.enemyTeam(a.team), scratch);
+  const n = w.queryTargets(a.x, a.y, sight(a, range), World.enemyTeam(a.team), scratch);
   let best: Actor | null = null;
   let bs = Infinity;
   for (let i = 0; i < n; i++) {
     const e = scratch[i];
+    if (hidden(a, e)) continue;
     const dx = e.x - a.x;
     const dy = e.y - a.y;
     const d = Math.sqrt(dx * dx + dy * dy);
@@ -71,7 +87,7 @@ export function pickEnemy(w: World, a: Actor, range: number, prefDir: number, ne
 /** Enemy whose surroundings (within `radius`) contain the most enemies; ties go to the nearest. */
 export function pickCluster(w: World, a: Actor, range: number, radius: number): Actor | null {
   const team = World.enemyTeam(a.team);
-  const n = w.queryTargets(a.x, a.y, range, team, cluster);
+  const n = w.queryTargets(a.x, a.y, sight(a, range), team, cluster);
   if (n === 0) return null;
   let best: Actor | null = null;
   let bc = -1;
@@ -79,6 +95,7 @@ export function pickCluster(w: World, a: Actor, range: number, radius: number): 
   const r2 = radius * radius;
   for (let i = 0; i < n; i++) {
     const e = cluster[i];
+    if (hidden(a, e)) continue;
     let c = 0;
     for (let k = 0; k < n; k++) {
       const o = cluster[k];

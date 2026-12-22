@@ -4,7 +4,7 @@
  */
 import type { AppContext } from '@/app/api';
 import { DB } from '@/data/registry';
-import { claimAchievement, claimQuest } from '@/meta';
+import { claimAchievement, claimDecision, claimQuest, owedDecisions } from '@/meta';
 import type { RewardResult } from '@/meta';
 import { entropyRng, noticeToasts, pushLoadout, rewardToasts, sessionInfo } from '../shared';
 import { seenKey } from './model';
@@ -72,6 +72,19 @@ export function claimAchievementReward(ctx: AppContext, achievementId: string): 
   }
   afterClaim(ctx, `Erfolg: ${def?.name ?? 'Erfolg'}`, res.reward, [], achievementId, res.notices);
   return true;
+}
+
+/** Rewards of story decisions this player was not there for; paid on arrival in the refuge (src/meta/decisions.ts). */
+export function claimOwedDecisions(ctx: AppContext): void {
+  if (!canClaimNow(ctx)) return;
+  const info = sessionInfo(ctx);
+  for (const { id, choice } of owedDecisions(ctx.profile.profile)) {
+    let reward: RewardResult | null = null;
+    ctx.profile.update('all', (p) => {
+      reward = claimDecision(p, id, entropyRng(), { classId: info.local?.classId ?? p.activeClass ?? undefined, coop: info.coop });
+    });
+    if (reward) afterClaim(ctx, `Eure Entscheidung: ${choice.text}`, reward, [], '', []);
+  }
 }
 
 /** Remember that an active quest was opened in the journal (clears its "Neu" marker). */

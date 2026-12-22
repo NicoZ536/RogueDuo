@@ -72,11 +72,12 @@ Kosten in Glaube (negativ = erzeugt). Skript = `AbilityDef.script`. Alle Zahlen 
 | `pa_heiliger_sturm` | Heiliger Sturm | ultimate | Vergeltung `pav_heiliger_sturm` | Ult 100 | 0 | `pa_heiliger_sturm` | beweglicher Wirbel, Lichtblitz zum Abschluss |
 
 Synergie-Tags: `holy_lance` nur auf `pa_lichtlanze` (und ihrem Projektil); `shield` auf Schildansturm, Klinge und
-Schild, Heiliger Schild, Schildwurf, Lichtwächter, Göttlicher Schutz; `holy` auf allen Lichtfähigkeiten.
+Schild, Heiliger Schild, Schildwurf, Lichtwächter, Göttlicher Schutz; `holy` auf allen Lichtfähigkeiten;
+`lightning` auf der Lichtlanze mit dem Talent „Gewitterlanze" (→ Kettenblitz, Splitterblitz, Gewittersturm).
 Zonen-Tag `heal_circle` auf `pa_weihe_zone` und `pa_geweihter_boden`.
 
 Hilfsdefinitionen (`defs.ts`): Projektile `pa_lichtlanze_proj`, `pa_lichtlanze_sonnenspeer`, `pa_lichtlanze_splitter`,
-`pa_schildwurf_proj`, `pa_schildwurf_richter`, `pa_richthammer_proj`, `pa_lichtfunke`; Zonen `pa_weihe_zone`,
+`pa_gewitterlanze_proj`, `pa_gewitterlanze_sonnenspeer`, `pa_gewitterlanze_splitter`, `pa_schildwurf_proj`, `pa_schildwurf_richter`, `pa_richthammer_proj`, `pa_lichtfunke`; Zonen `pa_weihe_zone`,
 `pa_weihe_sonnenfeuer_zone`, `pa_weihe_zuflucht_zone`, `pa_geweihter_boden`, `pa_goettlicher_schutz_zone`;
 Beschwörung `summon_lichtwaechter`.
 
@@ -86,13 +87,13 @@ Beschwörung `summon_lichtwaechter`.
 
 | Baum | id | Knoten | Ränge | reine Wertknoten |
 |---|---|---|---|---|
-| Klassenbaum „Eid des Paladins" | `paladin_class` | 28 | 52 | 5 |
+| Klassenbaum „Eid des Paladins" | `paladin_class` | 29 | 53 | 5 |
 | Licht | `pa_licht` | 20 | 35 | 2 |
 | Schutz | `pa_schutz` | 20 | 35 | 3 |
 | Vergeltung | `pa_vergeltung` | 20 | 36 | 3 |
 | Modifikationen „Formen des Lichts" | `paladin_mods` | 12 | 18 | 0 |
 | Passive „Tugenden" | `paladin_passives` | 12 | 39 | 4 |
-| **Summe** | | **112** | **215** | **17 (15,2 %)** |
+| **Summe** | | **113** | **216** | **17 (15,0 %)** |
 
 Ein Level-60-Charakter hat etwa 70 Punkte – rund ein Drittel aller Ränge.
 
@@ -556,8 +557,8 @@ Werte aus der `SummonDef`: LP = 70 % der max. LP des Paladins (× `minionHp`), S
 
 ### 5.6 Umsetzungsstand
 
-Alle Punkte aus 5.1–5.4 sind umgesetzt: **17/17** Fähigkeitsskripte, **21/21** AbilityMod-Flags, **9/9** Bundle-Flags,
-**1/1** Beschwörung mit drei Formen, 0 EffectOp-Skripte. Alle 112 Talentknoten bestehen
+Alle Punkte aus 5.1–5.4 sind umgesetzt: **17/17** Fähigkeitsskripte, **21/21** AbilityMod-Flags (dazu die Engine-Flags der Gewitterlanze), **9/9** Bundle-Flags,
+**1/1** Beschwörung mit drei Formen, 0 EffectOp-Skripte. Alle 113 Talentknoten bestehen
 `tests/unit/sim/talent-effects.test.ts`. Dateien relativ zu `src/sim/scripts/paladin/`.
 
 | Anforderung | Datei | Anmerkung |
@@ -566,6 +567,7 @@ Alle Punkte aus 5.1–5.4 sind umgesetzt: **17/17** Fähigkeitsskripte, **21/21*
 | `pa_dash` · `rammbock` / `lichtschritt` | `basics.ts` | eigenes Skript `pa_dash` statt Palette `dash` |
 | `pa_heiliger_schild` · `spiegel` / `aegis` / `zornesschild` | `shield.ts` | „Sprengen" über `AbilityScript.recast` |
 | `pa_lichtlanze` · `segnend` / `sonnenspeer` / `prisma` / `strahl` | `lance.ts` | Strahl: Param `channel` statt `beamDuration` |
+| `pa_lichtlanze` · `dtype:lightning` und `pa_lichtlanze` · `tag:lightning` (`pac_gewitterlanze`) | `lance.ts` | Engine-Flags: alle Formen folgen `ab.dtype` (Projektile `pa_gewitterlanze_*`, VFX `*_lightning`); Schockchance über `st_shock` |
 | `pa_vergeltungsschlag` · `parade` / `richthammer` / `erschuetterung` | `retribution.ts` | Schadensprotokoll in `state.ts` |
 | `pa_richtspruch` · `kettenurteil` | `retribution.ts` | Spott über `tauntEnemy` (Bosse und Siegelwächter immun) |
 | `pa_weihe` · `sonnenfeuer` / `zuflucht` | `light.ts` | eigenes Skript `pa_weihe` statt Palette `zone` |

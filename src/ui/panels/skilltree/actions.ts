@@ -4,10 +4,11 @@
  */
 import type { AppContext, ProfileStoreEvents } from '@/app/api';
 import { DB } from '@/data/registry';
-import { allocate, applyBuild, deleteBuild, refund, respecTree, setSkill, setSoulAct, setUltimate, storeBuild, treePool, type PoolId, type Result } from '@/meta';
+import { allocate, applyBuild, classTrees, deleteBuild, refund, refundCost, respecTree, setSkill, setSoulAct, setUltimate, storeBuild, treePool, type PoolId, type Result } from '@/meta';
 import type { Profile } from '@/save/schema';
 import type { ClassId } from '@/shared/ids';
 import { fmtInt } from '../../core/format';
+import type { FreshRanks } from './fresh_ranks';
 import { READ_ONLY_HINT, pointsWord } from './text';
 
 type What = ProfileStoreEvents['change']['what'];
@@ -68,10 +69,16 @@ function afterChange(ctx: AppContext, pool: PoolId | null): void {
   }
 }
 
-function mutate<T extends object>(ctx: AppContext, what: What, fn: (p: Profile) => Result<T>): Result<T> {
+/** `applied` runs once when the change went through, before the panel hears about it (the store may repeat `fn`). */
+function mutate<T extends object>(ctx: AppContext, what: What, fn: (p: Profile) => Result<T>, applied?: () => void): Result<T> {
   let res!: Result<T>;
+  let first = true;
   ctx.profile.update(what, (p) => {
-    res = fn(p);
+    const r = fn(p);
+    if (!first) return;
+    first = false;
+    res = r;
+    if (r.ok) applied?.();
   });
   if (!res.ok) ctx.toast(res.error, 'bad');
   return res;
@@ -82,13 +89,15 @@ function poolOf(treeId: string): PoolId | null {
   return tree ? treePool(tree) : null;
 }
 
-/** Buy one rank. */
-export function learn(ctx: AppContext, treeId: string, nodeId: string): Result<{ rank: number }> {
+/** Buy one rank. `fresh` notes it, so that taking it back is free while the panel is open. */
+export function learn(ctx: AppContext, treeId: string, nodeId: string, fresh?: FreshRanks): Result<{ rank: number }> {
   const edit = editState(ctx);
   if (!edit.editable) return refuse(ctx, edit.hint as string);
   const pool = poolOf(treeId);
-  const res = mutate(ctx, pool ? WHAT[pool] : 'character', (p) => allocate(p, treeId, nodeId));
+  const owned = ctx.profile.profile.cosmetics.owned.length;
+  const res = mutate(ctx, pool ? WHAT[pool] : 'character', (p) => allocate(p, treeId, nodeId), () => fresh?.learned(treeId, nodeId));
   if (res.ok) {
+    for (const id of ctx.profile.profile.cosmetics.owned.slice(owned)) ctx.toast(`Zierwerk freigeschaltet: „${DB.cosmetics.find(id)?.name ?? id}“`, 'loot');
     afterChange(ctx, pool);
     // Seelenscherben are spent for good: do not leave that to the debounced save
     if (pool === 'permanent') void ctx.profile.flush();
@@ -96,22 +105,31 @@ export function learn(ctx: AppContext, treeId: string, nodeId: string): Result<{
   return res;
 }
 
-/** Take one rank back. */
-export function unlearn(ctx: AppContext, treeId: string, nodeId: string): Result<{ rank: number }> {
+/** Gold for taking one rank back right now: nothing for a rank that was learned while the panel is open. */
+export function unlearnPrice(treeId: string, nodeId: string, fresh?: FreshRanks): number {
+  return fresh?.has(treeId, nodeId) ? 0 : refundCost(treeId, nodeId);
+}
+
+/** Take one rank back (see unlearnPrice). */
+export function unlearn(ctx: AppContext, treeId: string, nodeId: string, fresh?: FreshRanks): Result<{ rank: number; gold: number }> {
   const edit = editState(ctx);
   if (!edit.editable) return refuse(ctx, edit.hint as string);
   const pool = poolOf(treeId);
-  const res = mutate(ctx, pool ? WHAT[pool] : 'character', (p) => refund(p, treeId, nodeId));
-  if (res.ok) afterChange(ctx, pool);
+  const free = unlearnPrice(treeId, nodeId, fresh) === 0;
+  const res = mutate(ctx, free && pool ? WHAT[pool] : 'all', (p) => refund(p, treeId, nodeId, { free }), () => fresh?.takenBack(treeId, nodeId));
+  if (res.ok) {
+    afterChange(ctx, pool);
+    if (res.gold > 0) void ctx.profile.flush();
+  }
   return res;
 }
 
 /** Reset a whole tree (the caller has asked for confirmation). */
-export function resetTree(ctx: AppContext, treeId: string): Result<{ refunded: number; gold: number }> {
+export function resetTree(ctx: AppContext, treeId: string, fresh?: FreshRanks): Result<{ refunded: number; gold: number }> {
   const edit = editState(ctx);
   if (!edit.editable) return refuse(ctx, edit.hint as string);
   const pool = poolOf(treeId);
-  const res = mutate(ctx, 'all', (p) => respecTree(p, treeId));
+  const res = mutate(ctx, 'all', (p) => respecTree(p, treeId), () => fresh?.forget(treeId));
   if (res.ok) {
     const name = DB.talentTrees.find(treeId)?.name ?? 'Baum';
     const paid = res.gold > 0 ? ` für ${fmtInt(res.gold)} Gold` : '';
@@ -142,11 +160,13 @@ export function saveBuild(ctx: AppContext, classId: ClassId, name: string, index
   return res;
 }
 
-export function useBuild(ctx: AppContext, classId: ClassId, index: number): Result<{ gold: number }> {
+export function useBuild(ctx: AppContext, classId: ClassId, index: number, fresh?: FreshRanks): Result<{ gold: number }> {
   const edit = editState(ctx);
   if (!edit.editable) return refuse(ctx, 'Builds lassen sich nur in der Zuflucht oder in der Trainingshalle wechseln.');
   const name = ctx.profile.profile.characters[classId]?.builds[index]?.name ?? '';
-  const res = mutate(ctx, 'all', (p) => applyBuild(p, classId, index));
+  const res = mutate(ctx, 'all', (p) => applyBuild(p, classId, index), () => {
+    if (fresh) for (const tree of classTrees(classId)) fresh.forget(tree.id);
+  });
   if (res.ok) {
     ctx.toast(res.gold > 0 ? `Build „${name}“ angewendet (${fmtInt(res.gold)} Gold).` : `Build „${name}“ angewendet.`, 'good');
     afterChange(ctx, 'class');

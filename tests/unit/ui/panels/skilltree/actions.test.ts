@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import { applyBuildCost, availableSkills, nodeCost, poolPoints, respecCost, treeView, treesOfPool } from '@/meta';
-import { editState, equipAbility, inCoop, learn, removeBuild, resetTree, saveBuild, setSkilltreeHooks, unlearn, useBuild } from '@/ui/panels/skilltree/actions';
+import { editState, equipAbility, inCoop, learn, removeBuild, resetTree, saveBuild, setSkilltreeHooks, unlearn, unlearnPrice, useBuild } from '@/ui/panels/skilltree/actions';
+import { FreshRanks } from '@/ui/panels/skilltree/fresh_ranks';
 import { READ_ONLY_HINT } from '@/ui/panels/skilltree/text';
 import { makeCtx } from './fixtures';
 
@@ -46,6 +47,40 @@ describe('learn / unlearn through meta', () => {
     expect(unlearn(ctx, 'pa_licht', id).ok).toBe(true);
     expect(ctx.profile.profile.characters.paladin!.talents[id] ?? 0).toBe(rank);
     expect(ctx.game!.loadouts.length).toBe(2);
+  });
+
+  it('a rank from before the panel was opened costs 25 gold, one learned just now does not', async () => {
+    const ctx = await makeCtx({ scene: 'hub' });
+    const fresh = new FreshRanks();
+    const id = available(ctx, 'pa_licht');
+    const ranks = () => ctx.profile.profile.characters.paladin!.talents[id] ?? 0;
+    const start = ranks();
+    learn(ctx, 'pa_licht', id); // bought in an earlier visit: not noted
+    const gold = ctx.profile.profile.gold;
+    const price = 25 * nodeCost(DB.talentTrees.get('pa_licht').nodes.find((n) => n.id === id)!);
+    expect(unlearnPrice('pa_licht', id, fresh)).toBe(price);
+    expect(unlearn(ctx, 'pa_licht', id, fresh)).toMatchObject({ ok: true, gold: price });
+    expect(ctx.profile.profile.gold).toBe(gold - price);
+    learn(ctx, 'pa_licht', id, fresh);
+    expect(unlearnPrice('pa_licht', id, fresh)).toBe(0);
+    expect(unlearn(ctx, 'pa_licht', id, fresh)).toMatchObject({ ok: true, gold: 0 });
+    expect(ctx.profile.profile.gold).toBe(gold - price);
+    expect(unlearnPrice('pa_licht', id, fresh)).toBe(price);
+    expect(ranks()).toBe(start);
+    // without the gold nothing happens
+    learn(ctx, 'pa_licht', id);
+    ctx.profile.update('all', (p) => void (p.gold = price - 1));
+    expect(unlearn(ctx, 'pa_licht', id, fresh).ok).toBe(false);
+    expect([ranks(), ctx.profile.profile.gold]).toEqual([start + 1, price - 1]);
+  });
+
+  it('a reset settles the fresh ranks of the tree', async () => {
+    const ctx = await makeCtx({ scene: 'hub' });
+    const fresh = new FreshRanks();
+    const id = available(ctx, 'pa_licht');
+    learn(ctx, 'pa_licht', id, fresh);
+    expect(resetTree(ctx, 'pa_licht', fresh).ok).toBe(true);
+    expect(fresh.has('pa_licht', id)).toBe(false);
   });
 
   it('shows the German meta refusal as a bad toast and changes nothing', async () => {

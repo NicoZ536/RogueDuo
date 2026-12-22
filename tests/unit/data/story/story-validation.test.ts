@@ -23,7 +23,6 @@ import {
   enemyExists,
   flagReaders,
   flagSetters,
-  handedOutLore,
   speakerKnown,
   speakerShort,
   voicedLines,
@@ -219,7 +218,9 @@ describe('story references', () => {
       const ids = cutsceneDialogs(c);
       if (new Set(ids).size !== ids.length) bad.push(`cutscene ${c.id} plays a dialog twice`);
       for (const id of new Set(ids)) {
-        if (stepOwner.has(id)) bad.push(`dialog ${id} is a step of ${stepOwner.get(id)} and ${c.id}`);
+        const owner = stepOwner.get(id);
+        // (the short version of a death scene may ask the question of the full one again)
+        if (owner && DB.cutscenes.get(owner).repeatWith !== c.id && c.repeatWith !== owner) bad.push(`dialog ${id} is a step of ${stepOwner.get(id)} and ${c.id}`);
         stepOwner.set(id, c.id);
       }
     }
@@ -282,12 +283,14 @@ describe('story flags and reachability', () => {
     expect(DB.achievements.all().map((a) => a.id).filter((id) => !reach.achievements.has(id)), 'achievements').toEqual([]);
   });
 
-  it('hands out every lore entry and every cosmetic somewhere', () => {
-    const handed = handedOutLore();
-    const noSource = DB.lore.all().filter((l) => !handed.has(l.id) && !l.unlockFlag && !l.region && l.category !== 'chronik').map((l) => l.id);
-    expect(noSource, 'lore without beat, reward, unlock flag or region').toEqual([]);
+  // lore entries: sources.test.ts
+  it('hands out every cosmetic somewhere', () => {
     const granted = new Set(allRewards().flatMap((r) => r.reward.cosmetics ?? []));
     const START_COSMETICS = ['cos_banner_saumwacht'];
+    // bought in the legacy tree: flag cosmetic_<kind>_<name>
+    for (const t of DB.talentTrees.all().filter((x) => x.pool === 'permanent')) {
+      for (const n of t.nodes) for (const f of n.atRank1?.flags ?? []) if (f.startsWith('cosmetic_')) START_COSMETICS.push(`cos_${f.slice('cosmetic_'.length)}`);
+    }
     const neverGranted = DB.cosmetics.all().map((c) => c.id).filter((id) => !granted.has(id) && !START_COSMETICS.includes(id));
     expect(neverGranted, 'cosmetics no reward grants').toEqual([]);
     expect(DB.cosmetics.all().map((c) => c.id).filter((id) => !reach.cosmetics.has(id) && !START_COSMETICS.includes(id)), 'cosmetics out of reach').toEqual([]);

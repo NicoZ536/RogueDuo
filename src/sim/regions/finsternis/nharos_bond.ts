@@ -21,13 +21,21 @@ import { able, ablePlayers, addStatus, centerOf, dist2, putInFront, roomSpell, s
 
 const p = (atk: EnemyAttackDef, name: string, dflt: number): number => atk.params[name] ?? dflt;
 
+/** One of its rules has ended: the bond is what the ones that still run make of it. */
+function bondBack(w: World, s: NharosState): void {
+  if (s.swapT > 0) w.emit({ t: 'env', change: 'bond_knot', hold: 'bond', dur: s.swapT });
+  else if (s.strain === 1) w.emit({ t: 'env', change: s.far ? 'bond_far_warn' : 'bond_near_warn', hold: 'bond', dur: s.strainT });
+  else if (s.strain === 2) w.emit({ t: 'env', change: s.far ? 'bond_far' : 'bond_near', hold: 'bond', dur: s.strainT });
+  else w.emit({ t: 'env', change: s.fillWarn > 0 || s.fillT > 0 ? 'soul_overfill' : 'bond_crimson', hold: 'bond' });
+}
+
 // ── Bandriss: 2 s announcement on the bond, then 6 s in which it may not be too long (or too short) ───────────
 export function startStrain(w: World, s: NharosState, atk: EnemyAttackDef): void {
   s.far = !s.far;
   s.strain = 1;
   s.strainT = atk.windup;
   s.strainTick = 0;
-  w.emit({ t: 'env', change: s.far ? 'bond_far_warn' : 'bond_near_warn' });
+  w.emit({ t: 'env', change: s.far ? 'bond_far_warn' : 'bond_near_warn', hold: 'bond', dur: s.strainT });
   if (atk.audio) w.emit({ t: 'sfx', id: atk.audio });
   say(w, s.far ? 'Das Band strafft sich' : 'Das Band verknotet sich', s.far ? `Bleibt näher als ${p(atk, 'farDistance', 12)} Meter beieinander` : `Haltet mindestens ${p(atk, 'nearDistance', 4)} Meter Abstand`);
   // the forbidden closeness is drawn around everybody, the allowed distance around everybody too
@@ -43,8 +51,10 @@ export function endStrain(w: World, s: NharosState): void {
     if (s.strainTele[i]) w.telegraphEnd(s.strainTele[i]);
     s.strainTele[i] = 0;
   }
-  if (s.strain !== 0) w.emit({ t: 'env', change: 'bond_crimson' });
-  s.strain = 0;
+  if (s.strain !== 0) {
+    s.strain = 0;
+    bondBack(w, s);
+  }
   setBossSpecial(w, -1);
 }
 export function stepStrain(w: World, boss: Actor, s: NharosState, atk: EnemyAttackDef, dt: number): void {
@@ -55,7 +65,7 @@ export function stepStrain(w: World, boss: Actor, s: NharosState, atk: EnemyAtta
     if (s.strainT > 0) return;
     s.strain = 2;
     s.strainT = p(atk, 'modeDuration', 6);
-    w.emit({ t: 'env', change: s.far ? 'bond_far' : 'bond_near' });
+    w.emit({ t: 'env', change: s.far ? 'bond_far' : 'bond_near', hold: 'bond', dur: s.strainT });
     return;
   }
   setBossSpecial(w, Math.max(0, s.strainT) / p(atk, 'modeDuration', 6), s.far ? `Band: höchstens ${limit} m` : `Band: mindestens ${limit} m`);
@@ -83,7 +93,7 @@ export function startSwap(w: World, s: NharosState, atk: EnemyAttackDef, delay: 
     s.swapTele[i] = able(q) ? w.telegraph({ k: 'circle', r: p(atk, 'radius', 1.5) }, q.actor.x, q.actor.y, 0, delay, true, q.actor.id, 'boss') : 0;
   }
   if (atk.audio) w.emit({ t: 'sfx', id: atk.audio });
-  w.emit({ t: 'env', change: 'bond_knot' });
+  w.emit({ t: 'env', change: 'bond_knot', hold: 'bond', dur: delay });
   say(w, 'Vertauschung', w.playerCount() > 1 ? 'Gleich steht ihr, wo der andere steht' : 'Gleich steht ihr auf der anderen Seite der Mitte');
   return true;
 }
@@ -92,6 +102,7 @@ export function stepSwap(w: World, s: NharosState, atk: EnemyAttackDef, dt: numb
   s.swapT -= dt;
   if (s.swapT > 0) return;
   s.swapT = 0;
+  bondBack(w, s);
   const a = able(w.players[0]) ? w.players[0].actor : null;
   const b = able(w.players[1]) ? w.players[1].actor : null;
   const grace = p(atk, 'grace', 0.4);
@@ -122,7 +133,7 @@ export function startFill(w: World, s: NharosState, atk: EnemyAttackDef): void {
   s.fillT = 0;
   s.fillMark = 0;
   if (atk.audio) w.emit({ t: 'sfx', id: atk.audio });
-  w.emit({ t: 'env', change: 'soul_overfill' });
+  w.emit({ t: 'env', change: 'soul_overfill', hold: 'bond' });
   say(w, 'Überfüllung', 'Entladet das Seelenband mit einem Seelenakt, bevor es birst');
 }
 /** How long the burst is marked on the players before it may come, however full the bond already was. */
@@ -140,7 +151,7 @@ export function stepFill(w: World, boss: Actor, s: NharosState, atk: EnemyAttack
     const q = w.players[i];
     if (!q || Math.max(q.lastSoulActT, q.lastResonanceT) <= s.fillFrom) continue;
     s.fillT = 0;
-    w.emit({ t: 'env', change: 'bond_crimson' });
+    bondBack(w, s);
     say(w, 'Entladen', 'Das Band trägt wieder', 'success');
     return;
   }
@@ -157,11 +168,11 @@ export function stepFill(w: World, boss: Actor, s: NharosState, atk: EnemyAttack
     }
   }
   if (w.soulEnergy < limit - 1e-6 || w.time - s.fillMark < FILL_LEAD) {
-    if (s.fillT <= 0) w.emit({ t: 'env', change: 'bond_crimson' });
+    if (s.fillT <= 0) bondBack(w, s);
     return;
   }
   s.fillT = 0;
-  w.emit({ t: 'env', change: 'bond_crimson' });
+  bondBack(w, s);
   w.addSoulEnergy(p(atk, 'resetTo', 20) - w.soulEnergy);
   for (let i = 0; i < 2; i++) {
     const q = w.players[i];

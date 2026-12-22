@@ -18,6 +18,7 @@ import { DB } from '../../data/registry';
 import type { EnemyDef, RegionDef } from '../../data/types';
 import type { Rng } from '../../shared/rng';
 import { rollEliteAffixes } from '../ai/affixes';
+import type { RoomLayout } from '../api';
 import type { Actor, Delayed } from '../core/entities';
 import type { World } from '../core/world';
 import { getAttackPattern, hasAiArchetype } from '../enemies/ai';
@@ -93,15 +94,13 @@ export function encounterBudget(w: World, kind: EncounterKind, layer: number, mu
 
 /**
  * Placement rules of single enemies (regional specialities: divers need water, supports need company …), registered
- * by region scripts. All parts are optional.
+ * by region scripts. All parts are optional. How many of a kind may come is data: EnemyDef.spawnLimit.
  */
 export interface SpawnRule {
   /** May this enemy appear in the current room at all? Asked once per encounter. */
   allowed?(w: World): boolean;
   /** Only bought when the wave already holds this many other enemies. */
   minOthers?: number;
-  /** Never more than this many of the kind in one wave (default: no limit). */
-  maxPerWave?: number | ((w: World) => number);
   /** Move the entry point; must stay ≥ MIN_SPAWN_DIST from the players. `points` = prepared points of the room. */
   place?(w: World, at: Point, points: readonly Point[]): Point;
 }
@@ -150,8 +149,14 @@ export class Encounter {
   private readonly far: Point[] = [];
   /** Enemies already bought for the running wave (SpawnRule.minOthers). */
   private placed = 0;
-  /** … and how many of each kind (SpawnRule.maxPerWave). */
+  /** … and how many of each kind, elites included (SpawnLimit.perWave). */
   private readonly bought = new Map<string, number>();
+  /** The same for the whole room (SpawnLimit.perRoom); starts over with the next layout. */
+  private readonly inRoom = new Map<string, number>();
+  private room: RoomLayout | null = null;
+  /** Kinds chosen for an introductory room (RegionDef.earlyRooms). */
+  private readonly kinds: string[] = [];
+  private lateChallenge = false;
   /** Survivors of the current wave at which the next one starts. */
   private overlap = 0;
   /** Directions the packs of the current wave come from. */
@@ -162,7 +167,7 @@ export class Encounter {
     private readonly rng: Rng,
   ) {}
 
-  start(cfg: { budget: number; waves: number; elites?: number; extraAffixes?: number; eliteChance?: number; pool: PoolEntry[]; level: number; points: readonly Point[]; showWaves?: boolean }): void {
+  start(cfg: { budget: number; waves: number; elites?: number; extraAffixes?: number; eliteChance?: number; pool: PoolEntry[]; level: number; points: readonly Point[]; showWaves?: boolean; /** At most this many kinds of enemies. */ kinds?: number; /** Challenge room of the last stage. */ lateChallenge?: boolean }): void {
     this.serial++;
     this.active = true;
     this.wave = 0;
@@ -175,6 +180,13 @@ export class Encounter {
     this.level = cfg.level;
     this.pool = cfg.pool.filter((e) => spawnRules.get(e.def.id)?.allowed?.(this.w) ?? true);
     if (this.pool.length === 0) this.pool = cfg.pool;
+    if (this.room !== this.w.layout) {
+      this.room = this.w.layout;
+      this.inRoom.clear();
+      this.kinds.length = 0;
+    }
+    this.lateChallenge = cfg.lateChallenge === true;
+    if (cfg.kinds !== undefined) this.pool = this.fewKinds(this.pool, cfg.kinds);
     this.points = cfg.points;
     this.pause = 0;
     this.grace = 0;
@@ -280,11 +292,42 @@ export class Encounter {
     w.telegraph({ k: 'circle', r: opts.elite ? 1.4 : 0.9 }, d.x, d.y, 0, delay + SPAWN_TELEGRAPH, true, undefined, 'danger');
   }
 
+  /** The kinds this room shows: the first one can always be sent, whatever the others need. One choice per room. */
+  private fewKinds(pool: PoolEntry[], max: number): PoolEntry[] {
+    const kinds = this.kinds;
+    while (kinds.length < Math.min(max, pool.length)) {
+      const plain = kinds.length > 0 ? [] : pool.filter((e) => !e.def.spawnLimit && !spawnRules.get(e.def.id)?.minOthers);
+      const from = plain.length > 0 ? plain : pool.filter((e) => !kinds.includes(e.def.id));
+      const next = this.rng.weighted(from, (e) => e.weight);
+      if (!next) break;
+      kinds.push(next.def.id);
+    }
+    const out = pool.filter((e) => kinds.includes(e.def.id));
+    return out.length > 0 ? out : pool;
+  }
+
+  /** Does the kind still fit into this wave, this room and among those alive (EnemyDef.spawnLimit)? */
+  private fits(def: EnemyDef): boolean {
+    const l = def.spawnLimit;
+    if (!l) return true;
+    const wave = this.bought.get(def.id) ?? 0;
+    if (l.perWave !== undefined && wave >= l.perWave) return false;
+    const room = this.lateChallenge ? (l.perRoomLateChallenge ?? l.perRoom) : l.perRoom;
+    if (room !== undefined && (this.inRoom.get(def.id) ?? 0) >= room) return false;
+    const alive = this.w.playerCount() < 2 ? (l.aliveSolo ?? l.alive) : l.alive;
+    if (alive === undefined) return true;
+    let n = wave;
+    for (const a of this.w.actors) if (a.alive && a.enemyDef === def) n++;
+    return n < alive;
+  }
+  private count(def: EnemyDef): void {
+    this.bought.set(def.id, (this.bought.get(def.id) ?? 0) + 1);
+    this.inRoom.set(def.id, (this.inRoom.get(def.id) ?? 0) + 1);
+  }
+
   private affordable(e: PoolEntry, maxCost: number): boolean {
     const rule = spawnRules.get(e.def.id);
-    if (Math.max(0.5, e.def.threat) > maxCost || (rule?.minOthers ?? 0) > this.placed) return false;
-    const max = rule?.maxPerWave;
-    return max === undefined || (this.bought.get(e.def.id) ?? 0) < (typeof max === 'number' ? max : max(this.w));
+    return Math.max(0.5, e.def.threat) <= maxCost && (rule?.minOthers ?? 0) <= this.placed && this.fits(e.def);
   }
   private pick(maxCost: number): EnemyDef | null {
     let total = 0;
@@ -326,6 +369,7 @@ export class Encounter {
         if (!def) break;
         const affixes = rollEliteAffixes(w, this.rng, this.rng.int(range[0], range[1]) + this.extraAffixes, this.affixScratch).slice();
         this.spawn(def.id, null, { elite: true, affixes, level: this.level, how: 'portal', spawnDelay: SPAWN_FADE }, 0.4 + i * 0.3);
+        this.count(def);
         count++;
       }
     }
@@ -350,7 +394,7 @@ export class Encounter {
       packed++;
       count++;
       this.placed++;
-      this.bought.set(def.id, (this.bought.get(def.id) ?? 0) + 1);
+      this.count(def);
     }
     this.overlap = this.wave < this.waves ? Math.min(3, Math.floor(count * 0.25)) : 0;
   }

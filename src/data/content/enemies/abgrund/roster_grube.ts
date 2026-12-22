@@ -41,6 +41,25 @@ export const AB_SCHWERKRAFTWEBER: EnemyDef = {
       dmg: 0.55, dtype: 'physical', params: { count: 3, interval: 0.25, jitter: 4, retarget: 1 }, proj: 'ab_truemmerbrocken',
       anim: 'cast1', weight: 3, telegraph: 'line', vfx: 'cast_arcane', audio: 'sfx_ab_schwerkraftweber_wurf',
     },
+    {
+      id: 'truemmerschauer',
+      name: 'Trümmerschauer',
+      pattern: 'mortar',
+      cooldown: 11,
+      range: [4, 13],
+      windup: 0.9,
+      recover: 0.7,
+      dmg: 0.8,
+      dtype: 'physical',
+      params: { count: 4, radius: 1.9, airTime: 1.1, stagger: 0.3, spread: 4, lead: 0.3, initialCd: 4 },
+      proj: 'ab_truemmerbrocken',
+      anim: 'cast2',
+      weight: 1,
+      telegraph: 'circle',
+      vfx: 'shatter_arcane',
+      audio: 'sfx_ab_schwerkraftweber_wurf',
+      ngPlus: true,
+    },
   ],
   minStage: 2,
   flying: true,
@@ -66,6 +85,7 @@ export const AB_SPALTRUFER: EnemyDef = {
   statusImmune: ['bleed'],
   xp: 48,
   threat: 4,
+  spawnLimit: { perWave: 1 },
   ai: { archetype: 'summoner', params: { aggro: 20, min: 8, max: 12, hideBehindAllies: 1, stayNearRift: 6 } },
   attacks: [
     {
@@ -145,6 +165,7 @@ export const AB_NACHBILD: EnemyDef = {
   statusImmune: ['bleed', 'poison', 'blind'],
   xp: 36,
   threat: 3,
+  spawnLimit: { alive: 2, aliveSolo: 1 },
   // trailDelay: how old the copied position is. tearWindow: both players (solo: two different abilities) must hit within it.
   ai: { archetype: 'assassin', params: { aggro: 30, trailDelay: 2, tearWindow: 1, tearDamagePct: 1, fadeAfterStrike: 1.2, mimicPartner: 1 } },
   attacks: [
@@ -190,6 +211,7 @@ export const AB_KETTENSCHLEPPER: EnemyDef = {
   statusImmune: ['fear', 'confuse', 'freeze'],
   xp: 72,
   threat: 6,
+  spawnLimit: { perWave: 1 },
   // edgePushHpBelow: below this hp fraction knockback may carry him across hz_void_edge (instant death, full loot).
   ai: { archetype: 'charger', params: { aggro: 18, knockbackResist: 0.7, edgePushHpBelow: 0.3, edgeStagger: 1.5 } },
   attacks: [

@@ -42,11 +42,13 @@ export const HUB_BUILDINGS: readonly HubSpot[] = [
   { id: 'hub_training', building: 'training', npc: 'npc_reva', fx: 0.17, fy: 0.7, nx: 2.8, ny: 0.6 },
   { id: 'hub_trophy', building: 'trophy', npc: 'npc_fenn', fx: 0.83, fy: 0.7, nx: -2.8, ny: 0.6 },
 ];
-/** Guests of the gate yard in the south: they only live here after a campaign decision (story bible §17.6). */
+/** Guests of the gate yard in the south: the story brings them here and may take them away again (story bible §17.6). */
 export interface HubVisitor {
   npc: string;
   /** Campaign flag that brings the guest to the refuge. */
   flag: string;
+  /** Campaign flag that sends the guest on their way again. */
+  until?: string;
   /** Offset from the middle of the gate yard in metres. */
   dx: number;
   dy: number;
@@ -54,6 +56,7 @@ export interface HubVisitor {
 export const HUB_VISITORS: readonly HubVisitor[] = [
   { npc: 'npc_schoessling', flag: 'decision_wald_welken', dx: -2.1, dy: 0.7 },
   { npc: 'npc_emmerich', flag: 'decision_herold_dienst', dx: 2.2, dy: 0.2 },
+  { npc: 'npc_maren', flag: 'story_joss_gefunden', until: 'story_maren_brief', dx: 0.3, dy: 1.7 },
 ];
 export const HUB_NPCS: readonly string[] = HUB_BUILDINGS.map((b) => b.npc);
 

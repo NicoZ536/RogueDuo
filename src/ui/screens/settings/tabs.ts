@@ -6,7 +6,10 @@ import { clear, h, type Child } from '../../core/dom';
 import { fmtInt, fmtNum, fmtPercent } from '../../core/format';
 import type { Scope } from '../../core/lifecycle';
 import type { UiRoot } from '../../core/types';
+import { hapticsSupported } from '@/input/haptics';
 import { userHudScale } from '@/input/scale';
+import { PRESET_NAMES, deviceTestReport, runDeviceTest } from '../deviceTest';
+import { copyText } from '../shared';
 import { SETTING_RANGES as R, SettingsBinder } from './bindings';
 
 export interface TabContext {
@@ -15,8 +18,6 @@ export interface TabContext {
   scope: Scope;
   bind: SettingsBinder;
 }
-
-const PRESET_NAMES: Record<GraphicsPreset, string> = { low: 'Niedrig', medium: 'Mittel', high: 'Hoch', ultra: 'Ultra', auto: 'Automatisch' };
 
 /** The HUD agent provides '@/input/layoutEditor'; the glob resolves to nothing while that module does not exist. */
 const layoutEditors = import.meta.glob<{ openLayoutEditor(ctx: AppContext): void }>('/src/input/layoutEditor.ts');
@@ -70,7 +71,13 @@ export function controlsTab(t: TabContext): Child[] {
   out.push(
     sectionTitle('Kampf'),
     bind.toggle('Manuelles Zielen', 'Fähigkeitstaste ziehen, um die Richtung selbst zu bestimmen.', (s) => s.controls.manualAim, (s, v) => (s.controls.manualAim = v)),
-    bind.toggle('Vibration', 'Haptisches Feedback bei Treffern und Tasten (sofern das Gerät es unterstützt).', (s) => s.controls.haptics, (s, v) => (s.controls.haptics = v)),
+    bind.toggle(
+      'Vibration',
+      'Haptisches Feedback bei Treffern und Tasten.',
+      (s) => s.controls.haptics,
+      (s, v) => (s.controls.haptics = v),
+      hapticsSupported() ? undefined : 'Auf diesem Gerät nicht verfügbar: Der Browser gibt die Vibration nicht frei (gilt für alle iPhones und iPads).',
+    ),
   );
   return out;
 }
@@ -91,12 +98,42 @@ export function graphicsTab(t: TabContext): Child[] {
   };
 
   const result = h('div.rd-bench__result');
+  const details = h('div.rd-bench__details', { hidden: true });
+  const paintDetails = (open: boolean): void => {
+    const text = deviceTestReport();
+    details.hidden = !open || text === null;
+    clear(details);
+    if (details.hidden || text === null) return;
+    details.append(
+      h('pre.rd-bench__report', { tabIndex: 0, aria: { label: 'Bericht des Leistungstests' } }, text),
+      button({
+        label: 'Bericht kopieren',
+        icon: 'scroll',
+        size: 'sm',
+        onClick: async () => ((await copyText(text)) ? ctx.toast('Bericht kopiert.', 'good') : ctx.toast('Der Bericht konnte nicht kopiert werden.', 'bad')),
+      }),
+    );
+  };
   const paintResult = (): void => {
     const gs = g();
     clear(result);
     if (gs.benchmarkScore !== null && gs.benchmarkScore !== undefined) {
       result.append(h('span.rd-chip', h('span.rd-dim', 'Ergebnis'), ' ', `${fmtInt(gs.benchmarkScore)} Punkte`));
       if (gs.autoPreset) result.append(h('span.rd-chip', h('span.rd-dim', 'Empfohlen'), ' ', PRESET_NAMES[gs.autoPreset]));
+      if (deviceTestReport() !== null) {
+        const more = button({
+          label: 'Details',
+          icon: 'info',
+          variant: 'ghost',
+          size: 'sm',
+          onClick: () => {
+            paintDetails(details.hidden === true);
+            more.setAttribute('aria-expanded', String(!details.hidden));
+          },
+        });
+        more.setAttribute('aria-expanded', 'false');
+        result.append(more);
+      }
     } else {
       result.append(h('span.rd-note', 'Noch nicht durchgeführt.'));
     }
@@ -106,30 +143,20 @@ export function graphicsTab(t: TabContext): Child[] {
     label: 'Leistungstest starten',
     icon: 'stats',
     size: 'sm',
+    class: 'rd-bench__start',
     onClick: async () => {
       if (running) return;
       running = true;
       benchBtn.disabled = true;
+      paintDetails(false);
       clear(result);
       result.append(spinner(), h('span.rd-note', 'Leistungstest läuft – bitte das Gerät nicht bewegen …'));
-      try {
-        const r = await ctx.runBenchmark();
-        if (scope.disposed) return;
-        const name = PRESET_NAMES[r.preset as GraphicsPreset] ?? r.preset;
-        ctx.toast(`Leistungstest: ${fmtInt(r.score)} Punkte – empfohlen: ${name}`, 'good');
-      } catch (err) {
-        // the app explains expected endings itself (cancelled, app in the background, device too slow)
-        const notice = err instanceof Error && err.name === 'BenchmarkNotice' ? err.message : null;
-        if (!notice) console.error('[settings] benchmark failed', err);
-        if (!scope.disposed) ctx.toast(notice ?? 'Der Leistungstest konnte nicht abgeschlossen werden.', notice ? 'info' : 'bad');
-      } finally {
-        running = false;
-        if (!scope.disposed) {
-          benchBtn.disabled = false;
-          paintResult();
-          paintAuto();
-        }
-      }
+      await runDeviceTest(ctx, () => scope.disposed);
+      running = false;
+      if (scope.disposed) return;
+      benchBtn.disabled = false;
+      paintResult();
+      paintAuto();
     },
   });
   paintAuto();
@@ -146,7 +173,8 @@ export function graphicsTab(t: TabContext): Child[] {
       paintAuto,
     ),
     autoNote,
-    field({ label: 'Leistungstest', hint: 'Misst dein Gerät etwa 15 Sekunden lang und wählt die passende Stufe für „Automatisch“.', stack: true }, benchBtn, result),
+    field({ label: 'Leistungstest', hint: 'Misst dein Gerät etwa 25 Sekunden lang und wählt die passende Stufe für „Automatisch“.', stack: true }, benchBtn, result),
+    details,
     sectionTitle('Bildrate'),
     bind.segmented(
       'FPS-Begrenzung',

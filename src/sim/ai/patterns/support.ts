@@ -15,7 +15,7 @@ import { TEAM_ENEMY, type Actor, type Delayed } from '../../core/entities';
 import type { World } from '../../core/world';
 import { registerAttackPattern } from '../../enemies/ai';
 import { enemyStrike, enemyTelegraph } from '../../enemies/patterns';
-import { spawnEnemy } from '../../enemies/spawn';
+import { spawnEnemy, summonSpoils } from '../../enemies/spawn';
 import type { AiCtx, AttackCtx } from '../../enemies/types';
 import { brainOf } from '../brain';
 import { registerPatternCondition } from '../select';
@@ -74,8 +74,7 @@ registerAttackPattern('summon', {
         dmgMul: P(c, 'dmgMul', 1),
       });
       if (!add) break;
-      // summoned adds are not worth experience (no farming a summoner)
-      add.xp = 0;
+      summonSpoils(e, add);
       alive++;
     }
     w.vfx(c.atk.vfx ?? `summon_${c.atk.dtype}`, e.x, e.y, 0, radius, e.id);

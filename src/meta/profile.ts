@@ -11,6 +11,7 @@ import { ECONOMY } from '../data/content/items/economy';
 import type { CharacterSave, Profile, Settings } from '../save/schema';
 import type { PlayerLoadout } from '../sim/api';
 import { createCampaign } from './campaign';
+import { syncCollection } from './collection';
 import { equippedItems } from './inventory';
 import { classWeaponFamilies, generateItem } from './loot';
 
@@ -98,6 +99,8 @@ export function createProfile(name: string, init: ProfileInit = {}): Profile {
     mailbox: [],
     respecs: {},
     questClaims: {},
+    collection: [],
+    decisionClaims: [],
     classPointsGranted: 0,
   };
 }
@@ -190,6 +193,7 @@ export function buildLoadout(profile: Profile, classId: ClassId): PlayerLoadout 
     potion: potionOk ? character.potion : ECONOMY.defaultPotion,
     elixirs: profile.activeElixirs.slice(),
     cosmetics: { ...profile.cosmetics.equipped },
+    gold: profile.gold,
   };
 }
 
@@ -245,6 +249,8 @@ export function profileShapeError(raw: unknown): string | null {
  * defaults, numbers are clamped to sane values. Existing data is never removed. Mutates and returns `p`.
  */
 export function sanitizeProfile(p: Profile): Profile {
+  // decisions taken before the claims were counted were paid at the vote
+  if (!Array.isArray(p.decisionClaims)) p.decisionClaims = Object.keys(isPlainObject(p.campaign?.decisions) ? p.campaign.decisions : {});
   const defaults = createProfile(typeof p.name === 'string' && p.name ? p.name : 'Wanderer', { id: p.id, campaignId: p.campaign?.id, now: p.createdAt });
   fillDefaults(p as unknown as Record<string, unknown>, defaults as unknown as Record<string, unknown>);
   p.version = SAVE_VERSION;
@@ -271,5 +277,6 @@ export function sanitizeProfile(p: Profile): Profile {
     ch.xp = Math.floor(finite(ch.xp, 0));
   }
   if (p.activeClass && !p.characters[p.activeClass]) p.activeClass = null;
+  syncCollection(p);
   return p;
 }

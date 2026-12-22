@@ -15,13 +15,13 @@ import { enrageBoss, mechState, mp, setBossSpecial } from '../../bosses/framewor
 import { killActor } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { knockback, moveActor, teleportActor } from '../../core/collision';
-import type { Actor } from '../../core/entities';
+import type { Actor, AiState } from '../../core/entities';
 import type { World } from '../../core/world';
 import { aiCancelAttack, registerAttackPattern } from '../../enemies/ai';
 import { registerBossMechanic, registerBossPhaseScript } from '../../enemies/boss';
 import { enemyHitCircle, enemyStrike, enemyTelegraph } from '../../enemies/patterns';
 import { registerEnemyScript } from '../../enemies/scripts';
-import { spawnEnemy } from '../../enemies/spawn';
+import { spawnEnemy, summonSpoils } from '../../enemies/spawn';
 import type { AiArchetypeImpl, AiCtx } from '../../enemies/types';
 import type { HazardRuntime } from '../../world/hazards';
 import { EntFlag, Tile } from '../../api';
@@ -350,7 +350,7 @@ registerAttackPattern('ab_rift_brood', {
       const a = w.rng.spawn.range(0, Math.PI * 2);
       const r = P(c, 'spawnRadius', 2) * 0.6;
       const s = spawnEnemy(w, c.atk.summon ?? 'ab_splitterling', f.x + Math.cos(a) * r, f.y + Math.sin(a) * r, { level: w.enemyLevel, how: 'portal', spawnDelay: 0.6, spawnedBy: e.id });
-      if (s) s.xp *= 0.25;
+      if (s) summonSpoils(e, s);
     }
   },
 });
@@ -361,15 +361,23 @@ registerPatternCondition('ab_bond_line', (c, atk) => {
   const min = atk.params.minLength ?? 6;
   return c.e.s0 === BLADE && !!o && o.s2 === 0 && o.ai !== null && o.ai.state === 0 && dist2(o.x, o.y, c.e.x, c.e.y) >= min * min;
 });
+function markBond(ai: AiState, a: Actor, b: Actor): void {
+  ai.n[3] = a.x;
+  ai.n[4] = a.y;
+  ai.n[5] = b.x;
+  ai.n[6] = b.y;
+  ai.n[7] = 1;
+}
 registerAttackPattern('ab_bond_line', {
   begin(c) {
     const o = otherHalf(c.w, c.e);
     if (!o) return;
     const d = Math.sqrt(dist2(o.x, o.y, c.e.x, c.e.y));
     const dir = Math.atan2(o.y - c.e.y, o.x - c.e.x);
-    enemyTelegraph(c, { k: 'rect', len: d, width: P(c, 'width', 1.6) }, c.e.x, c.e.y, dir, c.atk.windup);
+    enemyTelegraph(c, { k: 'rect', len: d, width: P(c, 'width', 1.6) }, c.e.x, c.e.y, dir, c.atk.windup, true);
     o.s1 = c.w.time + c.atk.windup; // both stand still
     c.ai.n[0] = o.id;
+    c.ai.n[7] = 0;
   },
   fire(c) {
     c.ai.n[1] = P(c, 'duration', 4);
@@ -397,16 +405,17 @@ registerAttackPattern('ab_bond_line', {
     if (ai.n[2] > 0) return true;
     const tick = P(c, 'tickInterval', 0.4);
     ai.n[2] = tick;
-    const len = Math.sqrt(dist2(o.x, o.y, e.x, e.y));
-    const dir = Math.atan2(o.y - e.y, o.x - e.x);
+    // it burns where it was marked one beat ago (n[3]–n[6]: its two ends), then the mark moves on with the halves
+    if (ai.n[7] === 0) markBond(ai, e, o);
     const half = P(c, 'width', 1.6) / 2;
-    retele(c, { k: 'rect', len, width: half * 2 }, e.x, e.y, dir, tick);
-    w.emit({ t: 'vfx', fx: 'ab_bond_beam', x: e.x, y: e.y, x2: o.x, y2: o.y, dur: tick, ent: e.id });
+    w.emit({ t: 'vfx', fx: 'ab_bond_beam', x: ai.n[3], y: ai.n[4], x2: ai.n[5], y2: ai.n[6], dur: tick, ent: e.id });
     for (let i = 0; i < 2; i++) {
       const p = standing(w, i);
-      if (!p || distToSegment(p.x, p.y, e.x, e.y, o.x, o.y) > half + p.radius) continue;
+      if (!p || distToSegment(p.x, p.y, ai.n[3], ai.n[4], ai.n[5], ai.n[6]) > half + p.radius) continue;
       enemyStrike(c, p, 1, HF.Aoe);
     }
+    markBond(ai, e, o);
+    retele(c, { k: 'rect', len: Math.sqrt(dist2(o.x, o.y, e.x, e.y)), width: half * 2 }, e.x, e.y, Math.atan2(o.y - e.y, o.x - e.x), tick);
     return true;
   },
   end(c) {

@@ -669,6 +669,10 @@ describe('game screen', () => {
   it('results and failure: summary, loot in rarity colours, ready with partner state', () => {
     start('results');
     const res = q('.rdg-res');
+    // the heroes cheer first: the summary would cover them
+    expect(res.hidden).toBe(true);
+    expect(q('.rdh').classList.contains('is-cinematic')).toBe(false);
+    frames(32);
     expect(res.hidden).toBe(false);
     expect(res.classList.contains('is-failed')).toBe(false);
     expect(res.textContent).toContain('Expedition erfolgreich');
@@ -686,6 +690,9 @@ describe('game screen', () => {
     expect(ready.textContent).toBe('Bereit');
 
     start('failed', 'solo');
+    expect(q('.rdg-res').hidden).toBe(true);
+    expect(q('.rdh').classList.contains('is-cinematic')).toBe(true); // no "hold on" beside the last pose
+    frames(32);
     const failed = q('.rdg-res');
     expect(failed.classList.contains('is-failed')).toBe(true);
     expect(failed.textContent).toContain('Expedition gescheitert');
@@ -761,6 +768,7 @@ describe('game screen', () => {
   it('lost connection: the dialog lies above every other overlay', () => {
     for (const scenario of ['boon', 'event', 'results', 'cutscene'] as const) {
       start(scenario, 'client');
+      if (scenario === 'results') frames(32);
       game.setLink(false, true);
       frames(1);
       const dialog = q('.rdh-reconnect');
@@ -826,6 +834,7 @@ describe('game screen', () => {
 
   it('results on a guest: a new but equal summary keeps the list and its scroll position', () => {
     start('results', 'client');
+    frames(32);
     const body = q('.rdg-res__body');
     const row = q('.rdg-lootrow');
     body.scrollTop = 120;

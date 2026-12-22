@@ -231,7 +231,8 @@ describe('the way out of an unreadable save', () => {
     expect(s.profile).toMatchObject({ id, gold: 99999 });
     expect(s.profile.settings.audio.music).toBe(0.11);
     expect(changes).toContain('all');
-    expect(storageHealth()).toEqual({ problem: null, unsaved: false });
+    // the report follows the first write of the merged settings
+    await vi.waitFor(() => expect(storageHealth()).toEqual({ problem: null, unsaved: false }), 3000);
     setGold(s, 100_000);
     await s.flush();
     expect(await factory.read(KEY_PRIMARY)).toMatchObject({ id, gold: 100_000 });

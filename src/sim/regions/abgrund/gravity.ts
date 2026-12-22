@@ -29,7 +29,7 @@ export function startShift(w: World, dir: number, warn: number, dur: number, spe
   r.gSpeed = speed * modParam(w, 'ab_mod_gravity_storm', 'pullSpeedMul', 1);
   r.gFlyFactor = flyFactor;
   r.gBossFactor = bossFactor;
-  w.emit({ t: 'env', change: 'ab_gravity_warn' });
+  w.emit({ t: 'env', change: 'ab_gravity_warn', hold: 'gravity', dur: warn, dir });
   w.vfx('ab_gravity_arrow', w.layout.w / 2, w.layout.h / 2, dir, Math.min(w.layout.w, w.layout.h) / 2, undefined, warn);
   for (let i = 0; i < 2; i++) {
     const p = w.players[i];
@@ -42,7 +42,7 @@ export function endShift(w: World): void {
   if (r.gPhase === 0) return;
   r.gPhase = 0;
   r.gT = 0;
-  w.emit({ t: 'env', change: 'ab_gravity_off' });
+  w.emit({ t: 'env', change: 'ab_gravity_off', hold: 'gravity' });
 }
 
 /** Advance the running shift by one tick. */
@@ -54,7 +54,7 @@ export function stepShift(w: World, dt: number): void {
     if (r.gT > 0) return;
     r.gPhase = 2;
     r.gT = r.gDur;
-    w.emit({ t: 'env', change: 'ab_gravity_on' });
+    w.emit({ t: 'env', change: 'ab_gravity_on', hold: 'gravity', dur: r.gDur, dir: r.gDir });
     w.vfx('ab_gravity_pull', w.layout.w / 2, w.layout.h / 2, r.gDir, Math.min(w.layout.w, w.layout.h) / 2, undefined, r.gDur);
     return;
   }

@@ -9,6 +9,7 @@
  *    onEnter.announce texts of the brief).
  *  - cs_boss_nharos_death plays dlg_sb_fi_6 (bible §17.3 fallback for the after-boss beat) and then
  *    dlg_dec_schwelle, whose choices chain into dlg_ending_<name>.
+ *  - cs_boss_nharos_death_wieder replaces it on repeats (CutsceneDef.repeatWith) and asks D12 again.
  *  - The ending itself: dlg_ending_<name> (in the arena, the act) → cs_fi_exp3_outro → package-global
  *    cs_ending_<name> via fi_exp3.outroVariants (the consequences in the world) → cs_epilog. The former arena
  *    images cs_fi_ende_* were removed by the story edit: they repeated both (docs/STORY_INDEX.md).
@@ -116,4 +117,18 @@ const bossDeath = cutscene('cs_boss_nharos_death', 'Die Wahl', [
   { t: 'letterbox', on: false },
 ]);
 
-DB.cutscenes.addAll([bossIntro, phase2, phase3, phase4, phase5, bossDeath]);
+/** Every later victory: no breather any more, but the threshold asks again — each ending can be reached. */
+const bossDeathRepeat = cutscene('cs_boss_nharos_death_wieder', 'Die Wahl, noch einmal', [
+  { t: 'letterbox', on: true },
+  { t: 'music', id: 'music_fi_geleitlied' },
+  { t: 'camera', to: { tag: 'boss' }, zoom: 0.8, dur: 2, ease: 'inout' },
+  { t: 'vfx', fx: 'fx_door_still', at: { tag: 'boss' }, scale: 3 },
+  { t: 'anim', tag: 'boss', anim: 'idle' },
+  say(NHAROS, 'Ihr steht wieder hier. Die Frage ist dieselbe. Ihr dürft anders antworten.', 5),
+  { t: 'camera', to: { tag: 'center' }, zoom: 1, dur: 1.5, ease: 'out' },
+  { t: 'dialog', id: 'dlg_dec_schwelle' },
+  { t: 'letterbox', on: false },
+], false);
+bossDeath.repeatWith = bossDeathRepeat.id;
+
+DB.cutscenes.addAll([bossIntro, phase2, phase3, phase4, phase5, bossDeath, bossDeathRepeat]);

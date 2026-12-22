@@ -16,6 +16,11 @@ export interface FrameListener {
   event?(e: SimEvent, game: GameClient): void;
   /** Called once per rendered frame even without a session (menus), after rendering. */
   idle?(dt: number): void;
+  /**
+   * Called for every animation frame of the browser with the interval to the previous one in ms, also for frames the
+   * cap skips: the only place that sees the real rhythm of the display.
+   */
+  display?(intervalMs: number): void;
   /** Session started / ended. */
   session?(game: GameClient | null): void;
 }
@@ -28,6 +33,8 @@ export interface GameLoopOptions {
 }
 
 const MAX_DT = 0.1;
+/** A display frame that comes this much too early for the cap (in ms) still counts as on time: Safari rounds to 1 ms. */
+const CAP_TOLERANCE_MS = 1;
 
 export class GameLoop {
   private readonly listeners: FrameListener[] = [];
@@ -40,7 +47,10 @@ export class GameLoop {
   private visible = true;
   /** Minimum frame interval in ms (0 = display rate). */
   private minInterval = 0;
-  private lastDrawn = 0;
+  /** Start of the running cap interval (not the last drawn frame: the remainder carries over). */
+  private capStart = 0;
+  /** Time of the previous animation frame, drawn or not (0 = none since start / pause). */
+  private lastTick = 0;
   /** Measured frame delta of the last rendered frame in seconds. */
   frameDt = 0;
 
@@ -48,16 +58,39 @@ export class GameLoop {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.tick);
     if (!this.visible) return;
-    // frame cap: skip this vsync if the last drawn frame is too recent (small tolerance against jitter)
-    if (this.minInterval > 0 && t - this.lastDrawn < this.minInterval - 1.5) return;
+    const interval = this.lastTick > 0 ? t - this.lastTick : 0;
+    this.lastTick = t;
+    if (interval > 0) this.notifyDisplay(interval);
+    if (this.minInterval > 0 && !this.dueUnderCap(t)) return;
     let dt = (t - this.last) / 1000;
     this.last = t;
-    this.lastDrawn = t;
     if (dt <= 0) return;
     if (dt > MAX_DT) dt = MAX_DT;
     this.frameDt = dt;
     this.step(dt);
   };
+
+  /**
+   * Frame cap. The time a frame came too late is credited to the next interval, so the average reaches the chosen rate
+   * on displays whose refresh is no multiple of it (60 on 90 Hz: two of three frames, not every second one).
+   */
+  private dueUnderCap(t: number): boolean {
+    const cap = this.minInterval;
+    const elapsed = t - this.capStart;
+    if (elapsed < cap - CAP_TOLERANCE_MS) return false;
+    const rest = elapsed % cap;
+    // on time within the tolerance: a display that runs at the chosen rate must never build up a debt and skip a frame
+    this.capStart = cap - rest <= CAP_TOLERANCE_MS ? t : t - rest;
+    return true;
+  }
+
+  private notifyDisplay(intervalMs: number): void {
+    const ls = this.listeners;
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i]!;
+      if (l.display) l.display(intervalMs);
+    }
+  }
 
   constructor(opts: GameLoopOptions) {
     this.renderer = opts.renderer;
@@ -77,7 +110,8 @@ export class GameLoop {
     if (this.running) return;
     this.running = true;
     this.last = this.now();
-    this.lastDrawn = this.last;
+    this.capStart = this.last;
+    this.lastTick = 0;
     this.raf = requestAnimationFrame(this.tick);
   }
 
@@ -95,7 +129,8 @@ export class GameLoop {
     this.visible = visible;
     if (visible) {
       this.last = this.now();
-      this.lastDrawn = this.last;
+      this.capStart = this.last;
+      this.lastTick = 0;
     }
   }
 

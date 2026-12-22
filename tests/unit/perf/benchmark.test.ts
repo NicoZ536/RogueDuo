@@ -165,6 +165,8 @@ describe('runBenchmark', () => {
     expect(report.durationMs).toBeGreaterThan(15000);
     expect(report.device).toMatchObject({ canvasWidth: 1704, canvasHeight: 786, cssWidth: 852, cssHeight: 393, gpuTimer: false, softwareRenderer: false });
 
+    expect(report.memory).toEqual({ heapMb: 42, geometries: 10, textures: 5, programs: 12 });
+
     // the stages really changed the load and the settings
     const by = Object.fromEntries(report.stages.map((s) => [s.id, s]));
     expect(by.actors_10!.drawCalls).toBeLessThan(by.actors_30!.drawCalls);

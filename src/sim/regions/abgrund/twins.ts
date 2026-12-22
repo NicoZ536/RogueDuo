@@ -6,7 +6,7 @@
  * `Actor.s0` = bound player + 1, `s1` = time of a copied dash, `s2` = cross cut requested until, `s3` = AI state of
  * the last tick.
  */
-import { P } from '../../ai/patterns/lib';
+import { P, plant, stand } from '../../ai/patterns/lib';
 import { registerPatternCondition, startAttack } from '../../ai/select';
 import { steerBand, steerOrbit } from '../../ai/steer';
 import { brainOf } from '../../ai/brain';
@@ -18,10 +18,10 @@ import { HF } from '../../combat/flags';
 import { registerHitHook } from '../../combat/hitHooks';
 import type { StatMod } from '../../../data/types';
 import { teleportActor } from '../../core/collision';
-import type { Actor } from '../../core/entities';
+import type { Actor, Delayed } from '../../core/entities';
 import { DTYPE_INDEX } from '../../core/stats';
 import type { World } from '../../core/world';
-import { aiCancelAttack, registerAttackPattern } from '../../enemies/ai';
+import { aiAttackAllowed, aiCancelAttack, registerAttackPattern } from '../../enemies/ai';
 import { registerBossMechanic } from '../../enemies/boss';
 import { enemyTelegraph } from '../../enemies/patterns';
 import { registerEnemyScript } from '../../enemies/scripts';
@@ -32,7 +32,7 @@ import { bossThink, followPhase, laneBegin, laneStep, secondBody, tagAt } from '
 import { DRIVEN, dropPanel, panelData, panelShare, playerOnCells } from './floor';
 import { castGhost, newTake, record } from './ghost';
 import { slabsOf } from './room';
-import { ablePlayers, aiParam, attackIndex, daze, diffOrder, dist2, echoTime, lib, lockAttack, nearestPlayer, sidePlayer, standing } from './util';
+import { ablePlayers, aiParam, attackIndex, daze, dist2, echoTime, lib, lockAttack, nearestPlayer, sidePlayer, standing } from './util';
 
 const ID = 'ab_mb_spiegelzwilling';
 const RULE = 'ab_ueber_kreuz';
@@ -127,7 +127,7 @@ function glance(c: AiCtx): boolean {
   const other = standing(w, 2 - e.s0);
   if (idx < 0 || ai.cds[idx] > 0 || !other || !boundPlayer(w, e)) return false;
   const atk = c.def.attacks[idx];
-  if (diffOrder(w) < (atk.minDifficulty ?? 0) || w.rng.ai.next() > 0.02) return false;
+  if (!aiAttackAllowed(w, c.def, ai, atk) || w.rng.ai.next() > 0.02) return false;
   c.target = other;
   c.dist = Math.sqrt(dist2(other.x, other.y, e.x, e.y));
   c.dir = Math.atan2(other.y - e.y, other.x - e.x);
@@ -307,7 +307,9 @@ registerBossMechanic(RULE, {
 registerAttackPattern('ab_mirror_dash', {
   begin(c) {
     enemyTelegraph(c, { k: 'rect', len: P(c, 'length', 5.5) + c.e.radius, width: P(c, 'width', 1.2) }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup);
+    plant(c);
   },
+  windup: stand,
   fire(c) {
     laneBegin(c, P(c, 'length', 5.5));
     c.w.vfx(c.atk.vfx ?? 'ab_blink', c.e.x, c.e.y, c.ai.aimDir, 2, c.e.id);
@@ -337,7 +339,9 @@ registerAttackPattern('ab_cross_cut', {
     const d = t ? Math.sqrt(dist2(t.x, t.y, e.x, e.y)) : 8;
     ai.n[1] = Math.min(P(c, 'maxLength', 18), d + 4);
     enemyTelegraph(c, { k: 'rect', len: ai.n[1] + e.radius, width: P(c, 'width', 2) }, e.x, e.y, ai.aimDir, c.atk.windup);
+    plant(c);
   },
+  windup: stand,
   fire(c) {
     const len = c.ai.n[1];
     laneBegin(c, len);
@@ -380,6 +384,10 @@ registerPatternCondition('ab_mirror_resonance', (c) => {
   const o = otherTwin(c.w, c.e);
   return !o || (o.ai !== null && o.ai.state !== 2);
 });
+/** Delayed: n0 = slab that stands again. */
+function slabWhole(w: World, d: Delayed): void {
+  w.emit({ t: 'env', change: `ab_slab_whole_${d.n0}`, hold: `slab_${d.n0}` });
+}
 registerAttackPattern('ab_mirror_resonance', {
   begin(c) {
     const { w, e, ai } = c;
@@ -428,9 +436,11 @@ registerAttackPattern('ab_mirror_resonance', {
       if (!p) continue;
       const k = coverOf(w, p, P(c, 'coverDepth', 3));
       if (k >= 0) {
-        slabs[k].brokenUntil = w.time + P(c, 'slabRespawn', 20) + 0.001;
+        const down = P(c, 'slabRespawn', 20);
+        slabs[k].brokenUntil = w.time + down + 0.001;
+        w.schedule(down, slabWhole).n0 = k;
         w.vfx('ab_mirror_shatter', slabs[k].prop.x, slabs[k].prop.y, 0, 1.4);
-        w.emit({ t: 'env', change: `ab_slab_broken_${k}` });
+        w.emit({ t: 'env', change: `ab_slab_broken_${k}`, hold: `slab_${k}` });
         continue;
       }
       // after the player's armour: never more than the cap

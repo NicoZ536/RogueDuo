@@ -487,7 +487,7 @@ const permanentNodes: TalentNode[] = [
 
   // ── Zentrum: capstone ──
   node('prm_ewiger_pakt', 'Ewiger Pakt', 'mastery', 1, 4, 4, 'eclipse:legendary',
-    'Vorrat, Überleben, Expedition und Wissen sind gemeistert: +{v} % maximales Leben und +{v2} % Schaden. Schaltet das Banner „Ewiger Pakt“ frei.', { v: [3], v2: [3] },
+    'Vorrat, Überleben, Expedition und Wissen sind gemeistert: +{v} % maximales Leben und +{v2} % Schaden. Schaltet das „Banner des Ewigen Pakts“ für die Trophäenhalle frei.', { v: [3], v2: [3] },
     {
       cost: 300, requires: ['prm_trankguertel_2', 'prm_seelenwacht', 'prm_weitsicht_2', 'prm_goldene_haende'],
       atRank1: { stats: [inc('maxHp', 0.03), add('power', 0.03)], flags: ['cosmetic_banner_ewiger_pakt'] },

@@ -176,6 +176,11 @@ Heilung und Schilde wirken auf Siegelwächter und Bosse nur zu einem Zehntel.
 
 - **Ansage vor Schaden**, Form = Trefferform: `enemyTelegraph` (eine, wird automatisch beendet), `teleExtra` +
   `telesEnd` (mehrere), `scheduleBlast` / `scheduleLines` / `startWave` (unabhängig von der Angriffs-FSM).
+- **Die Ansage wandert mit:** Wird der Treffer von `e.x`/`e.y` aus berechnet, bekommt die Ansage `follow = true` (Flöße,
+  Strömung, Sog und Rückstoß bewegen Figuren auch in der Ausholzeit). Steht der Ort fest, wird er in `begin` gespeichert
+  und auch getroffen. Laufende Strahlen treffen die Linie, die mindestens 0,2 s vorher markiert wurde. Linien enden im
+  gezeichneten Streifen (`enemyHitLine`, `scheduleLines`). Geprüft für alle Bosse, Wächter und Gegner in
+  `tests/unit/sim/fairness` (voller Umfang: `FAIRNESS=full npx vitest run --maxWorkers=1 tests/unit/sim/fairness`).
 - `end(c, interrupted)` räumt auf – auch bei Betäubung, Taumeln und Tod.
 - Zahlen über `P(c, name, standard)` / `pp(c, name, alias, standard)` lesen (Phasen- und Koop-Varianten).
 - Keine Closures oder Arrays je Tick; Zwischenwerte in `ai.n[0..7]`, Trefferlisten über `hitsClear` / `hitOnce`.
@@ -219,7 +224,7 @@ Name, `dmg`, `dtype`, `status`, `zone`, `summon`, `vfx`.
 
 | Mechanik | Ablauf | Params (Standard) |
 |---|---|---|
-| `rune_channel` | Schild, der nur bricht, solange beide Spieler verschiedene Runen halten; solo eine Rune, länger | `runes` (2) · `hold` (3) · `soloHold` (hold × 1,6) · `radius` (1,7) · `firstDelay` (6) · `interval` (32) · `shieldTime` (22) · `decay` (0,5) · `stun` (5) · `vuln` (0,3) · `failPct` (0,35) · `failHeal` (0,03) · `ringRadius` (7) |
+| `rune_channel` | Schild, der nur bricht, solange beide Spieler verschiedene Runen halten; solo eine Rune, länger | `runes` (2) · `hold` (3) · `soloHold` (hold × 1,6) · `radius` (1,7) · `firstDelay` (6) · `interval` (32) · `shieldTime` (22) · `decay` (0,5) · `stun` (5) · `vuln` (0,3) · `failPct` (0,35) · `failHeal` (0,03) · `ringRadius` (7) · nur Ewige Finsternis: `ngRounds` (1) – nach jeder Runde außer der letzten leuchten andere Runen („Die Runen wandern!“), `ngShieldTime` (= `shieldTime`) |
 | `soul_tether` | zusammenbleiben (`mode` 0) oder trennen (1); solo ein Seelenanker | `dist` (8) · `warn` (2) · `duration` (8) · `tick` (0,5) · `dps` (0,08 der LP) · `firstDelay` (10) · `interval` (24) |
 | `split_soak` | Kreis auf einem Spieler, Schaden wird geteilt; solo trägt das Seelenecho die Hälfte | `radius` (3) · `delay` (3,5) · `dmg` (5) · `sharedMul` (1) · `soloMul` (0,5) · `firstDelay` (8) · `interval` (20) |
 | `add_waves` | Verstärkung (`summon`), an Tags `add1..4` oder um den Boss | `count` (3) · `cap` (6) · `waves` (0 = endlos) · `radius` (6) · `spawnDelay` (0,9) · `hpMul` (1) · `firstDelay` (6) · `interval` (25) |

@@ -8,13 +8,16 @@
  *    built-in default and is reported once in `lootWarnings`
  */
 import { DB } from '../../data/registry';
-import type { ItemInstance, LootTableDef, RewardDef } from '../../data/types';
-import { RARITIES, type ItemKind, type Rarity } from '../../shared/ids';
+import type { ConsumableDef, DifficultyDef, ItemInstance, LootTableDef, RewardDef } from '../../data/types';
+import { RARITIES, type ItemKind, type Rarity, type RegionId } from '../../shared/ids';
+import type { Rng } from '../../shared/rng';
 import { PickupKind, type LootRollOptions } from '../api';
 import type { Actor } from '../core/entities';
 import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { dropPickup, grantItem } from '../interact';
+import { lootQualityOf } from '../rewards';
+import type { ExpeditionScene } from './scene';
 
 /** Built-in fallbacks for the convention table ids. */
 const DEFAULTS: Record<string, LootTableDef> = {};
@@ -51,12 +54,23 @@ export function enemyLootTable(a: Actor): string {
   return d.loot ?? `loot_${d.category}`;
 }
 
+/** What a fallen enemy of the room leaves behind. */
+export function dropSpoils(s: ExpeditionScene, a: Actor): void {
+  const rng = s.w.rng.loot;
+  let shards = 0;
+  if (a.boss) shards = 60;
+  else if (a.miniboss) shards = 35;
+  else if (a.elite) shards = rng.int(6, 10);
+  else if (rng.next() < 0.14) shards = rng.int(1, 3);
+  s.dropLoot(enemyLootTable(a), a.x, a.y, { shards, items: a.boss ? 2 : a.miniboss ? 1 : 0, minRarity: a.boss ? 'rare' : undefined, boss: a.boss || a.miniboss ? a.enemyDef?.id : undefined });
+}
+
 export interface LootCtx {
   /** Item level / gold scaling level. */
   level: number;
   /** Extra multiplier on gold and shard amounts (reward multiplier of the run). */
   rewardMul: number;
-  /** Extra loot quality (difficulty + modifiers). */
+  /** Loot quality the modifiers add to the difficulty's (Σ risk, 0.2 = +20 %). */
   quality: number;
   /** Lowest rarity for item drops (bosses, rich chests). */
   minRarity?: Rarity;
@@ -79,13 +93,13 @@ function teamStat(w: World, stat: number): number {
   return v;
 }
 
-const DIFF_CACHE = { id: '', order: 0, quality: 0, gold: 1 };
+const DIFF_CACHE: { id: string; def: DifficultyDef | null; order: number; gold: number } = { id: '', def: null, order: 0, gold: 1 };
 function difficulty(w: World): typeof DIFF_CACHE {
   if (DIFF_CACHE.id !== w.difficultyId) {
     const d = DB.difficulties.find(w.difficultyId);
     DIFF_CACHE.id = w.difficultyId;
+    DIFF_CACHE.def = d ?? null;
     DIFF_CACHE.order = d ? d.order : 0;
-    DIFF_CACHE.quality = d ? d.lootQuality : 0;
     DIFF_CACHE.gold = d ? d.goldMul : 1;
   }
   return DIFF_CACHE;
@@ -103,7 +117,7 @@ export function rollItemsPerPlayer(w: World, table: LootTableDef, ctx: LootCtx, 
       ilvl: Math.max(1, Math.round(ctx.level)),
       rarityWeights: weights ?? table.rarityWeights,
       magicFind: p.actor.stats[S.magicFind],
-      lootQuality: diff.quality + ctx.quality,
+      lootQuality: lootQualityOf(diff.def, ctx.quality),
       minRarity: ctx.minRarity,
       kind: ctx.kind,
       region: w.run.expedition ? w.run.expedition.setup.regionId : undefined,
@@ -129,6 +143,32 @@ export function dropSharedItem(w: World, items: (ItemInstance | null)[], x: numb
   pk.perPlayer = items;
   pk.extra = bestRarity(items);
   pk.life = 600; // equipment never expires within a room visit
+}
+
+/** A region finds what belongs to it this many times as often. */
+export const REGIONAL_CONSUMABLE_WEIGHT = 4;
+
+function consumableWeight(c: ConsumableDef, level: number, region: RegionId | undefined): number {
+  const d = c.drop;
+  if (!d || level < d.minLevel) return 0;
+  return region && d.regions && d.regions.includes(region) ? d.weight * REGIONAL_CONSUMABLE_WEIGHT : d.weight;
+}
+
+/** A potion, elixir or scroll that can be found at this level (ConsumableDef.drop); null when there is none. */
+export function rollConsumable(rng: Rng, level: number, region?: RegionId): ConsumableDef | null {
+  const all = DB.consumables.all();
+  let total = 0;
+  for (let i = 0; i < all.length; i++) total += consumableWeight(all[i], level, region);
+  let x = rng.next() * total;
+  let last: ConsumableDef | null = null;
+  for (let i = 0; i < all.length; i++) {
+    const weight = consumableWeight(all[i], level, region);
+    if (weight <= 0) continue;
+    last = all[i];
+    x -= weight;
+    if (x < 0) break;
+  }
+  return last;
 }
 
 /** Roll a loot table at a position. */
@@ -164,16 +204,21 @@ export function dropLoot(w: World, tableId: string, x: number, y: number, ctx: L
       dropPickup(w, PickupKind.Material, tableId === 'loot_boss' ? rng.int(2, 4) : rng.int(1, 2), x, y, -1, null, region.materials[rare ? 1 : 0]);
     }
   }
-  if (t.consumableChance && rng.next() < t.consumableChance) dropPickup(w, PickupKind.Consumable, 1, x, y, -1, null, 'potion_heal');
+  if (t.consumableChance && rng.next() < t.consumableChance) {
+    const found = rollConsumable(rng, ctx.level, region?.id);
+    if (found) dropPickup(w, PickupKind.Consumable, 1, x, y, -1, null, found.id);
+  }
   let items = ctx.items ?? 0;
   if (items === 0 && rng.next() < t.itemChance * (1 + teamStat(w, S.magicFind) * 0.5)) items = 1;
   for (let i = 0; i < items; i++) dropSharedItem(w, rollItemsPerPlayer(w, t, ctx), x, y);
   if (t.artifactChance && rng.next() < t.artifactChance) {
+    // artifacts know no loot quality of their own: it goes into the magic find, (1 + mf) × quality − 1
+    const quality = lootQualityOf(diff.def, ctx.quality);
     const out: (ItemInstance | null)[] = [null, null];
     for (let i = 0; i < 2; i++) {
       const p = w.players[i];
       if (!p) continue;
-      out[i] = w.loot.rollArtifact(w.rng.loot, { rarityWeights: t.rarityWeights, magicFind: p.actor.stats[S.magicFind], region: region?.id, ilvl: Math.max(1, Math.round(ctx.level)) });
+      out[i] = w.loot.rollArtifact(w.rng.loot, { rarityWeights: t.rarityWeights, magicFind: (1 + p.actor.stats[S.magicFind]) * quality - 1, region: region?.id, ilvl: Math.max(1, Math.round(ctx.level)) });
     }
     dropSharedItem(w, out, x, y);
   }
@@ -184,7 +229,7 @@ export function dropLoot(w: World, tableId: string, x: number, y: number, ctx: L
  * on in one grant (applied by the meta layer on both devices); run shards go into the run purse; item specs are
  * rolled here per player so that the simulation stays the single source of items.
  */
-export function grantReward(w: World, reward: RewardDef, source: 'event' | 'quest' | 'chest', level: number): void {
+export function grantReward(w: World, reward: RewardDef, source: 'event' | 'quest' | 'chest', level: number, decision?: string): void {
   const ex = w.run.expedition;
   const rest: RewardDef = { ...reward };
   if (reward.soulShards && ex) {
@@ -227,5 +272,6 @@ export function grantReward(w: World, reward: RewardDef, source: 'event' | 'ques
   if (rest.materials) for (const k of Object.keys(rest.materials)) w.counters.materials[k] = (w.counters.materials[k] ?? 0) + rest.materials[k];
   let any = false;
   for (const k of Object.keys(rest)) if ((rest as Record<string, unknown>)[k] !== undefined) any = true;
-  if (any) w.emit({ t: 'grant', gid: w.nextGrantId(), player: -1, reward: rest, source });
+  // a decision is noted by the profiles even when its reward consists of items alone
+  if (any || decision) w.emit({ t: 'grant', gid: w.nextGrantId(), player: -1, reward: rest, source, ...(decision ? { decision } : null) });
 }

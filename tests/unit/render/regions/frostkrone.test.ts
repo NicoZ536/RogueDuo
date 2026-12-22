@@ -12,10 +12,12 @@ import { generateRoom } from '../../../../src/sim/world/roomgen';
 import { hasOwnClip } from '../../../../src/render/anim';
 import { sampleClip } from '../../../../src/render/anim/clip';
 import { getCompiledClip } from '../../../../src/render/anim/clipsets';
+import { bareGeometry, losesHeld } from '../../../../src/render/entities/disarm';
 import type { EnvContext } from '../../../../src/render/env/environment';
 import { hasEnvironmentKit } from '../../../../src/render/env/environment';
 import { interactableVisuals, propVisuals } from '../../../../src/render/env/props';
 import '../../../../src/render/env/kits/frostkrone';
+import { pine } from '../../../../src/render/env/kits/frostkrone/field';
 import { FrostkroneEnvironment } from '../../../../src/render/env/kits/frostkrone/environment';
 import { CHASM, CRACKS, ICE, RIME } from '../../../../src/render/env/kits/frostkrone/layer';
 import { TALL, frostkroneLook } from '../../../../src/render/env/kits/frostkrone/look';
@@ -106,9 +108,40 @@ describe('Frostkrone creatures', () => {
       }
     }
   });
+
+  it('puts the head of the Frostwyrm where the simulation looks for him', () => {
+    const { rig, scale } = getModel('fk_mb_frostwyrm');
+    const def = DB.enemies.get('fk_mb_frostwyrm');
+    const z = (rig.restWorld[(rig.index.get('head') as number) * 3 + 2] as number) * scale * def.scale;
+    expect(Math.abs(z)).toBeLessThan(def.radius * 0.5);
+  });
+
+  it('takes the slab from the shield bearer when it melts and leaves the man', () => {
+    expect(losesHeld('fk_shield_melt')).toBe(true);
+    expect(losesHeld('fk_shatter')).toBe(false);
+    const t = getModel('fk_gletscherschild');
+    const bare = bareGeometry(t);
+    const n = bare?.getAttribute('position').count as number;
+    expect(n).toBe(t.heldFrom);
+    expect(n).toBeGreaterThan(600);
+    expect(n).toBeLessThan(t.geometry.getAttribute('position').count - 300);
+    expect(bareGeometry(t)).toBe(bare);
+    // a creature without a held part has nothing to lose
+    expect(bareGeometry(getModel('fk_frostling'))).toBeNull();
+  });
 });
 
 describe('Frostkrone props', () => {
+  it('shows the snowy side of the frozen pine to the sky', () => {
+    const snow = pine(1).filter((p) => p.shape === 'tris').pop();
+    if (snow?.shape !== 'tris') throw new Error('snow');
+    const t = snow.tris as number[];
+    for (let i = 0; i < t.length; i += 9) {
+      const [ax, , az, bx, , bz, cx, , cz] = t.slice(i, i + 9) as [number, number, number, number, number, number, number, number, number];
+      expect((bz - az) * (cx - ax) - (bx - ax) * (cz - az)).toBeGreaterThan(0);
+    }
+  });
+
   it('covers every prop of the region with finite, unit normals and a phone sized mesh', () => {
     const named = DB.props.all().filter((p) => p.region === 'frostkrone').map((p) => p.visual);
     expect(named.length).toBeGreaterThan(15);

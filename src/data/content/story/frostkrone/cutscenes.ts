@@ -296,6 +296,20 @@ defs.push(
 
 );
 
+/** Every later victory: the question is answered, the short scene says so (CutsceneDef.repeatWith). */
+const deathRepeat = cutscene('cs_boss_ylvara_death_wieder', 'Leise', [
+  { t: 'letterbox', on: true },
+  { t: 'music', id: 'music_boss_ylvara_end' },
+  { t: 'anim', tag: 'boss', anim: 'downed' },
+  { t: 'sfx', id: 'sfx_fk_ice_crack' },
+  { t: 'camera', to: { tag: 'boss' }, zoom: 1.4, dur: 1.5, ease: 'inout' },
+  { t: 'vfx', fx: 'fx_ice_glint', at: { tag: 'seal' } },
+  say(S.ylvara, 'Ihr habt schon geantwortet. Zu zweit. Fragt mich nicht noch einmal.', 5),
+  { t: 'letterbox', on: false },
+], false);
+for (const c of defs) if (c.id === 'cs_boss_ylvara_death') c.repeatWith = deathRepeat.id;
+defs.push(deathRepeat);
+
 DB.cutscenes.addAll(defs);
 
 export const FK_CUTSCENE_IDS: readonly string[] = defs.map((d) => d.id);

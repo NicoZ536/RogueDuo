@@ -10,7 +10,7 @@ verwendete Script-id, jedes Flag, jeder Buff und jeder Talentknoten in diesem Do
 ## 1. Klassenfantasie und Spielgefühl
 
 Der Nekromant ist der letzte Totenwächter von Morvain. Er kämpft nie allein: Skelette halten die Front, Geister
-jagen, Flüche zermürben — und er selbst erntet, was dabei stirbt. Er ist zerbrechlich (160 LP auf Stufe 1, +16 pro
+jagen, Flüche zermürben — und er selbst erntet, was dabei stirbt. Er ist zerbrechlich (172 LP auf Stufe 1, +17 pro
 Stufe, 14 Rüstung), aber mit Vorbereitung beherrscht er den ganzen Raum.
 
 **Kernschleife:** vorbereiten (Diener rufen, Flüche legen) → Tode ernten (Seelenkraft + Seelenfragmente) →
@@ -33,7 +33,7 @@ solange er nah dran bleibt, und mehrere Talente (`nec_gemeinsame_ernte`, `nese_g
 
 | Waffe | Grundangriff | Gefühl | Besonderheit |
 |---|---|---|---|
-| Knochensense | Sensenhieb (`ne_basic_knochensense`) | Nahkampf, weiter 140°-Bogen, 0,38 s pro Hieb | Jeder 3. Hieb ist ein Ernteschnitt (200°, 0,9×, +3 Seelenkraft pro Ziel, höchstens 4) |
+| Knochensense | Sensenhieb (`ne_basic_knochensense`) | Nahkampf, weiter 140°-Bogen, 0,38 s pro Hieb | Jeder 3. Hieb ist ein Ernteschnitt (200°, 0,98×, +3 Seelenkraft pro Ziel, höchstens 4) |
 | Seelenstab | Seelenbolzen (`ne_basic_seelenstab`) | Fernkampf, schnell (0,26 s), leicht zielsuchend, mobil | Jeder 4. Schuss durchschlägt alles, trifft auf dem Rückweg erneut und bringt 5 Seelenkraft |
 | Ritualbuch | Fluchrune (`ne_basic_ritualbuch`) | Mittel (0,38 s), kleine Flächenexplosion mit 0,22 s Verzögerung | 25 % Chance, Getroffene 3 s zu verfluchen — Zünder für alle Fluch-Talente |
 
@@ -141,12 +141,12 @@ einen perfekten Moment; C spielt um Dauer und Fläche, wechselt ständig Ziele u
 
 Parameter mit Basiswert 0 sind inaktiv und werden erst durch einen Talentknoten (Flag + Param-Mod) eingeschaltet.
 
-- `ne_basic_knochensense` (Sensenhieb): coeff 0,5 · arc 140 · comboHits 3 · comboWindow 1,2 · finisherCoeff 0,9 · finisherArc 200 · finisherResource 3 · finisherMaxTargets 4 · lunge 0,6 · knockback 4 · finisherKnockback 7
+- `ne_basic_knochensense` (Sensenhieb): coeff 0,53 · arc 140 · comboHits 3 · comboWindow 1,2 · finisherCoeff 0,98 · finisherArc 200 · finisherResource 3 · finisherMaxTargets 4 · lunge 0,6 · knockback 4 · finisherKnockback 7
 - `ne_basic_seelenstab` (Seelenbolzen): coeff 0,36 · comboHits 4 · comboWindow 2 · finisherCoeff 0,35 · finisherResource 5 · knockback 2
 - `ne_basic_ritualbuch` (Fluchrune): coeff 0,52 · radius 1,8 · delay 0,22 · st_curse 0,25 · st_curse_dur 3 · knockback 3
 - `ne_dash` (Grabeswandel): distance 6 · duration 0,2 · iframes 0,25 · trailCoeff 0 · trailResource 0
 - `ne_skelettbeschwoerung` (Skelettbeschwörung): count 2 · cap 4 · duration 40 · dmgMul 1 · hpMul 1 · impactCoeff 0,6 · impactRadius 2 · cleaveRadius 0 · archerRange 0 · explodeCoeff 0 · explodeRadius 0 · hitResource 0
-- `ne_seelenraub` (Seelenraub): coeff 1,5 · resourceGain 18 · healPct 0,04 · rotDuration 4 · killMul 2 · chains 0 · chainRange 6 · chainFalloff 0,8 · channel 0 · tick 0,25 · tickCoeff 0 · tickResource 0 · partnerRange 12 · partnerHealPct 0
+- `ne_seelenraub` (Seelenraub): coeff 1,5 · resourceGain 18 · healPct 0,06 · rotDuration 4 · killMul 2 · chains 0 · chainRange 6 · chainFalloff 0,8 · channel 0 · tick 0,25 · tickCoeff 0 · tickResource 0 · partnerRange 12 · partnerHealPct 0
 - `ne_todesfluch` (Todesfluch): radius 3 · duration 8 · tickCoeff 0,24 · jumps 2 · jumpRange 5 · maxJumpGeneration 3 · spreadInterval 0 · spreadRadius 0 · doomDelay 0 · doomCoeff 0 · doomLowHpBonus 0 · sigilRoot 0 · maxSigils 2
 - `ne_knochenpanzer` (Knochenpanzer): shieldPct 0,2 · duration 6 · burstCoeff 1,4 · burstRadius 4 · minionShieldPct 0
 - `ne_opferritual` (Opferritual): hpCostPct 0,12 · resourceGain 40 · buffPct 0,2 · duration 6

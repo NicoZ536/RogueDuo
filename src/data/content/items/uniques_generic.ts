@@ -274,6 +274,53 @@ unique(
   },
 );
 
+unique(
+  { id: 'schlundpfad', name: 'Schlundpfad', base: 'base_boots_heavy_t2', region: 'vergessene_wueste', boss: 'boss_sandverschlinger', fixedAffixes: ['afx_gewandtheit'], lore: 'Unter diesen Sohlen wartet noch immer etwas. Es hat nur den Besitzer gewechselt.' },
+  'Der Boden hat Hunger',
+  'Weichst du aus, bricht hinter dir der Sand ein: Gegner im Umkreis von 5 m werden zu der Stelle gerissen, die du verlässt, erleiden 110 % Waffenschaden und sind 2,5 s lang verlangsamt (3 s Abklingzeit).',
+  {
+    triggers: [
+      trig('schlundpfad_maw', 'onDash', [
+        { op: 'script', id: 'item_pull', args: { radius: 5 } },
+        { op: 'damage', coeff: 1.1, dtype: 'physical', target: 'aoeSelf', radius: 5, tags: ['aoe'], vfx: 'fx_quake' },
+        { op: 'status', status: 'slow', duration: 2.5, target: 'aoeSelf', radius: 5 },
+      ], { icd: 3 }),
+    ],
+  },
+);
+
+unique(
+  { id: 'kehle_der_leere', name: 'Kehle der Leere', base: 'base_amulet_soul', region: 'abgrund', boss: 'boss_stimme_der_leere', fixedAffixes: ['afx_entfesselung'], lore: 'Sie sprach mit tausend Stimmen. Diese hier hat nie gelernt zu schweigen.' },
+  'Das letzte Wort',
+  'Jede vierte gewirkte Fähigkeit hallt nach: Gegner im Umkreis von 6 m erleiden 160 % Waffenschaden als Arkanschaden und verstummen für 2,5 s – sie greifen dann nur noch mit ihrem einfachsten Angriff an. Verkürzt deine Abklingzeiten um 1,5 s.',
+  {
+    triggers: [
+      trig('kehle_echo', 'onCast', [
+        { op: 'damage', coeff: 1.6, dtype: 'arcane', target: 'aoeSelf', radius: 6, tags: ['aoe', 'spell'], vfx: 'fx_shadow_burst' },
+        { op: 'status', status: 'silence', duration: 2.5, target: 'aoeSelf', radius: 6 },
+        { op: 'cooldown', seconds: 1.5 },
+      ], { cond: { everyNth: 4 } }),
+    ],
+  },
+);
+
+unique(
+  { id: 'verschlungene_sonne', name: 'Verschlungene Sonne', base: 'base_ring_onyx', region: 'finsternis', boss: 'boss_nharos', fixedAffixes: ['afx_henkers'], lore: 'Nharos trug sie im Bauch wie andere ein schlechtes Gewissen. Sie glimmt noch.' },
+  'Ereignishorizont',
+  'Deine Ultimate öffnet unter dir 5 s lang einen Leerenriss, reißt Gegner im Umkreis von 8 m zu dir und macht sie leerenberührt. Stirbt ein leerenberührter Gegner, heilst du dich um 3 % und deine Ultimate lädt sich um 2 auf.',
+  {
+    triggers: [
+      trig('sonne_horizon', 'onUltimate', [
+        { op: 'script', id: 'item_pull', args: { radius: 8 } },
+        { op: 'status', status: 'voidtouched', stacks: 1, target: 'aoeSelf', radius: 8 },
+        { op: 'zone', zone: 'item_void_rift', at: 'self', duration: 5 },
+        { op: 'vfx', fx: 'fx_devour', at: 'self', scale: 1.4 },
+      ]),
+      trig('sonne_feast', 'onKill', [{ op: 'heal', pctMaxHp: 0.03, target: 'self' }, { op: 'ultCharge', amount: 2, target: 'self' }], { cond: { targetStatus: 'voidtouched' } }),
+    ],
+  },
+);
+
 // ── Mythics ──────────────────────────────────────────────────────────────────
 
 unique(

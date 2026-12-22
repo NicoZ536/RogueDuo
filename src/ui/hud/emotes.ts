@@ -2,6 +2,7 @@
  * Calling out to the partner: a small row of signs (opened from the quick buttons, co-op only) and the sign above
  * the figure of whoever sent one. "Hierher" and "Ziel" also mark a place in the world (`ping`).
  */
+import type { InputDevice, PickTarget } from '@/input';
 import type { CameraControl, FrameView, ViewEntity } from '@/render/api';
 import { EntFlag, EntKind, type PlayerCommand } from '@/sim/api';
 import { h } from '../core/dom';
@@ -52,15 +53,24 @@ export function pingTarget(frame: FrameView, me: ViewEntity): ViewEntity | null 
   return best;
 }
 
-export class EmoteMenu {
+export class EmoteMenu implements PickTarget {
   readonly el = h('div.rdh-emotes', { hidden: true, role: 'menu', aria: { label: 'Zurufen' } });
+  private readonly cKeys = new ClassCell(this.el, 'is-keys');
+  private readonly marks: ClassCell[] = [];
+  /** Sign the gamepad points at (-1 = none: touch and keyboard pick directly). */
+  private at = -1;
   private readonly cShow = new ShowCell(this.el);
   private t = 0;
   private cd = 0;
 
-  constructor(private readonly pick: (e: EmoteDef) => void) {
+  /** `onOpen` = opened / closed: number keys and D-pad belong to the row while it is up (InputSystem.setPicker). */
+  constructor(
+    private readonly send: (e: EmoteDef) => void,
+    private readonly onOpen?: (open: boolean) => void,
+  ) {
     for (const e of EMOTES) {
-      const b = h('button.rdh-emotes__btn', { type: 'button', role: 'menuitem', data: { emote: String(e.id) } }, icon(e.icon, 18), h('span', e.text));
+      const b = h('button.rdh-emotes__btn', { type: 'button', role: 'menuitem', data: { emote: String(e.id) } }, icon(e.icon, 18), h('span', e.text), h('kbd.rdh-emotes__key', { aria: { hidden: true } }, String(e.id + 1)));
+      this.marks.push(new ClassCell(b, 'is-focus'));
       b.addEventListener('click', () => this.choose(e));
       this.el.appendChild(b);
     }
@@ -70,20 +80,51 @@ export class EmoteMenu {
     return this.cShow.visible;
   }
 
-  toggle(): void {
-    this.t = this.open ? 0 : MENU_SECONDS;
-    this.cShow.set(this.t > 0);
+  /** `device` decides how the row is operated: digits on a keyboard, a marked sign on a gamepad. */
+  toggle(device: InputDevice = 'touch'): void {
+    if (this.open) return this.close();
+    this.t = MENU_SECONDS;
+    this.cKeys.set(device === 'keyboard');
+    this.focus(device === 'gamepad' ? 0 : -1);
+    this.cShow.set(true);
+    this.onOpen?.(true);
   }
 
   close(): void {
     this.t = 0;
+    if (!this.open) return;
     this.cShow.set(false);
+    this.onOpen?.(false);
+  }
+
+  pick(index: number): void {
+    const e = EMOTES[index];
+    if (e) this.choose(e);
+  }
+
+  move(step: 1 | -1): void {
+    this.t = MENU_SECONDS;
+    this.focus(this.at < 0 ? 0 : (this.at + step + EMOTES.length) % EMOTES.length);
+  }
+
+  confirm(): void {
+    if (this.at < 0) this.focus(0);
+    else this.pick(this.at);
+  }
+
+  cancel(): void {
+    this.close();
+  }
+
+  private focus(index: number): void {
+    this.at = index;
+    for (let i = 0; i < this.marks.length; i++) (this.marks[i] as ClassCell).set(i === index);
   }
 
   private choose(e: EmoteDef): void {
     if (this.cd <= 0) {
       this.cd = COOLDOWN;
-      this.pick(e);
+      this.send(e);
     }
     this.close();
   }

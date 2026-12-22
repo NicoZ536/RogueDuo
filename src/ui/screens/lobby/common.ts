@@ -7,6 +7,9 @@ import { button, panelFrame } from '../../core/components';
 import { h, type Child } from '../../core/dom';
 import { icon } from '../../core/icon';
 
+/** The iPhone camera opens links in Safari: an installed app has to scan by itself to join with its own save. */
+export const JOIN_QR_CAPTION = 'Installierte App: in „Lobby beitreten“ scannen – sonst mit der Kamera';
+
 /** QR code on a bone-coloured card (dark-on-light, quiet zone included) so that any scanner reads it. */
 export function qrCard(text: string, caption?: string): HTMLElement {
   return h(

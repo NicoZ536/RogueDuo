@@ -18,10 +18,14 @@ import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange } from '../render/inde
 import type { GameRenderer, QualitySettings } from '../render/api';
 import { LADDER_LABELS, ROOM_STEPS, QualityGovernor, buildLadder, ladderQuality } from './governor';
 import type { GovernorConfig, LadderStep, ScaleMode } from './governor';
-import type { PerfMonitor } from './monitor';
+import type { PerfMonitor, PerfSnapshot } from './monitor';
+import { snapRefreshRate } from './ring';
 
 export interface DynamicQualityOptions {
-  /** Frame-rate target. 0 = follow the display: the highest vsync-locked rate the monitor has observed (60 until known). */
+  /**
+   * Frame-rate target. 0 = follow the display. While its rate is unknown (PerfSnapshot.displayHz) the controller aims for
+   * UNKNOWN_DISPLAY_FPS: a rate reached under load is no proof that the display cannot do more.
+   */
   targetFps: number;
   /** Base quality: a preset name or explicit settings (e.g. a preset with user overrides). */
   preset: QualitySettings['preset'] | QualitySettings;
@@ -71,6 +75,8 @@ export interface DynamicQualityListener {
   idle(dt: number): void;
 }
 
+/** Target without a frame cap while the display rate is unknown: the fastest rate common on phones. */
+export const UNKNOWN_DISPLAY_FPS = 120;
 /** Tolerance when comparing the render scale with its limits (half a quantisation step of the renderer). */
 const SCALE_EPS = 0.026;
 /** Time a room must have missed the target with every live step used before a room step is given up. */
@@ -160,12 +166,13 @@ class Controller implements DynamicQuality {
       this.sinceInfo = 0;
       const snap = monitor.snapshot();
       this.frameCpu = snap.frameCpuMs;
-      // The monitor's estimate is the highest vsync-locked rate it has seen (menus and light scenes show the
-      // true display rate). Aiming above it would only burn quality: Safari capped at 60 fps, Low Power Mode …
-      if (this.requestedFps <= 0 && snap.refreshHz > 0) this.governor.setTargetFps(snap.refreshHz);
-      this.governor.setDisplayHz(snap.refreshHz);
+      // Aiming above the display would only burn quality (Safari held at 60 fps), so an ESTABLISHED display rate limits
+      // the target. A rate merely seen under load does not: an overloaded device locks to 60 or 30 fps just as steadily.
+      if (this.requestedFps <= 0) this.governor.setTargetFps(this.uncappedGoal(snap));
+      this.governor.setDisplayHz(snap.displayHz);
       this.syncDynres();
       if (this.governor.capped !== this.shownCapped) this.publish();
+      if (snap.displayHz <= 0) this.learnFromExhaustion(snap.refreshHz);
     }
     const stats = this.renderer.stats();
     // CPU and GPU overlap in time, so their sum is a conservative "busy" estimate; without a GPU timer it is unknown
@@ -176,8 +183,29 @@ class Controller implements DynamicQuality {
     const before = this.governor.level;
     const cpu = this.frameCpu > stats.cpuMs ? this.frameCpu : stats.cpuMs;
     const level = this.governor.update(frameMs, frameMs / 1000, canStepDown, busy, cpu, this.canStepUp(stats.scale));
+    if (this.governor.lastChange === 'cap') this.learnFromCap();
     if (level !== before) this.apply();
     else if (level >= this.live && canStepDown && this.governor.missing) this.roomMissT += frameMs / 1000;
+  }
+
+  private uncappedGoal(snap: PerfSnapshot): number {
+    if (snap.displayHz > 0) return snap.displayHz;
+    return snap.windowFrames >= 30 ? Math.max(UNKNOWN_DISPLAY_FPS, snap.refreshHz) : 60;
+  }
+
+  /** Reductions did not make the device any faster: with an unknown display its steady rate is now taken for the display's. */
+  private learnFromCap(): void {
+    if (this.monitor.snapshot().displayHz <= 0) this.monitor.acceptDisplayHz(snapRefreshRate(this.governor.effectiveTargetMs));
+  }
+
+  /**
+   * Everything is reduced and the goal is still missed. The futility guard exempts devices with much CPU work, so without
+   * this a healthy 60 Hz display that was never seen in a menu would keep its picture reduced for good, chasing 120 fps.
+   */
+  private learnFromExhaustion(seenHz: number): void {
+    if (seenHz <= 0 || this.roomMissT < ROOM_MISS_S) return;
+    this.monitor.acceptDisplayHz(seenHz);
+    this.roomMissT = 0;
   }
 
   /**

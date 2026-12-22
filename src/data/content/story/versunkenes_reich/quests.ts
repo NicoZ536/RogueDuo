@@ -79,7 +79,7 @@ const Q: QuestDef[] = [
     desc: 'Emmerich hat einen Erlass nie zu Ende gerufen, und es lässt ihn nicht los. Irgendwo in den Kronschleusen liegt seine Ausruferrolle.',
     objectives: [
       { t: 'lore', ids: ['lore_vr_08'], text: 'Findet Emmerichs Ausruferrolle' },
-      { t: 'room', roomType: 'story', region: R, count: 1, text: 'Betretet im versunkenen Königreich einen Raum, in dem sich Erinnerung zeigt' },
+      { t: 'room', roomType: 'event', region: R, count: 2, text: 'Geht im versunkenen Königreich zwei Ereignissen nach – irgendwo hallt der Erlass noch' },
     ],
     rewards: { gold: 500, xp: 1500, materials: { mat_vr_korallenstahl: 2 } },
     completeDialog: 'dlg_emmerich_letzter_erlass',

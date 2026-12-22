@@ -159,7 +159,7 @@ export class VrEnvironment implements EnvironmentInstance {
   }
 
   private *stand(): Steps {
-    const out = new ChunkedMesh(8);
+    const out = new ChunkedMesh(11, 16);
     const group = new Group();
     let ok = false;
     try {

@@ -11,7 +11,7 @@
 import type { ClassId, Rarity } from '../../../../shared/ids';
 import type { BoonDef, EffectOp, ModBundle, StatMod, TriggerDef } from '../../../types';
 
-type Extra = Partial<Pick<BoonDef, 'maxStacks' | 'classes' | 'tags' | 'duoWith'>>;
+type Extra = Partial<Pick<BoonDef, 'maxStacks' | 'classes' | 'tags' | 'duoWith' | 'needsPartner'>>;
 
 function boon(id: string, name: string, desc: string, icon: string, rarity: Rarity, bundle: ModBundle, extra: Extra = {}): BoonDef {
   return { id: `boon_${id}`, name, desc, icon, rarity, bundle, ...extra };
@@ -292,7 +292,7 @@ const CLASS: BoonDef[] = [
   ),
 ];
 
-const duo = (other: string): Extra => ({ maxStacks: 2, duoWith: `boon_${other}`, tags: ['duo', 'coop'] });
+const duo = (other: string): Extra => ({ maxStacks: 2, duoWith: `boon_${other}`, tags: ['duo', 'coop'], needsPartner: true });
 
 const DUO: BoonDef[] = [
   boon(

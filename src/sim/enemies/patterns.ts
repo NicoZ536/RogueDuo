@@ -67,8 +67,12 @@ export function enemyHitArc(c: AttackCtx, x: number, y: number, dir: number, r: 
 }
 
 export function enemyHitLine(c: AttackCtx, x: number, y: number, dir: number, len: number, halfWidth: number, mul = 1, hf: number = HF.Aoe): number {
-  const ex = x + Math.cos(dir) * len;
-  const ey = y + Math.sin(dir) * len;
+  // the strike is rounded at both ends: they lie inside the drawn strip, not beyond it
+  const cut = Math.min(halfWidth, len / 2);
+  const ex = x + Math.cos(dir) * (len - cut);
+  const ey = y + Math.sin(dir) * (len - cut);
+  x += Math.cos(dir) * cut;
+  y += Math.sin(dir) * cut;
   const n = c.w.queryTargets((x + ex) / 2, (y + ey) / 2, len / 2 + halfWidth, enemyHitTeam(c.e), scratch);
   let k = 0;
   for (let i = 0; i < n; i++) {

@@ -12,7 +12,8 @@
  *               per rank. Ranks also live in Profile.characterTalents. They use no character points and can
  *               never be refunded or reset (docs/classes/character-trees.md §4.6).
  *
- * Respec: 25 gold per point spent in the tree; the first reset of each tree is free (Profile.respecs).
+ * Taking points back costs 25 gold per point, one rank at a time (refund) as well as for a whole tree (respecTree);
+ * the first reset of each tree is free (Profile.respecs).
  */
 import type { ClassId } from '../shared/ids';
 import { DB } from '../data/registry';
@@ -257,17 +258,30 @@ export function canRefund(profile: Profile, treeId: string, nodeId: string): Res
   return ok();
 }
 
-/** Take back one rank (free of charge; full resets go through respecTree). */
-export function refund(profile: Profile, treeId: string, nodeId: string): Result<{ rank: number }> {
+/** Gold for taking one rank back: the respec rate per talent point of the rank. */
+export function refundCost(treeId: string, nodeId: string): number {
+  const tree = DB.talentTrees.find(treeId);
+  const node = tree ? findNode(tree, nodeId) : undefined;
+  return node ? nodeCost(node) * RESPEC_GOLD_PER_POINT : 0;
+}
+
+/**
+ * Take back one rank for refundCost() gold. `opts.free` waives the price: correcting a rank that was learned just
+ * now (the skill-tree panel knows which ones) costs nothing.
+ */
+export function refund(profile: Profile, treeId: string, nodeId: string, opts: { free?: boolean } = {}): Result<{ rank: number; gold: number }> {
   const check = canRefund(profile, treeId, nodeId);
   if (!check.ok) return check;
+  const gold = opts.free ? 0 : refundCost(treeId, nodeId);
+  if (profile.gold < gold) return fail(`Nicht genug Gold (benötigt: ${gold}).`);
+  profile.gold -= gold;
   const loc = locate(profile, treeId, nodeId) as Extract<Result<Located>, { ok: true }>;
   const rank = (loc.ranks[nodeId] ?? 0) - 1;
   if (rank > 0) loc.ranks[nodeId] = rank;
   else delete loc.ranks[nodeId];
   touch(profile, loc.pool);
   if (loc.pool === 'class' && loc.tree.classId) sanitizeLoadout(profile, loc.tree.classId);
-  return ok({ rank });
+  return ok({ rank, gold });
 }
 
 export interface RespecCost {

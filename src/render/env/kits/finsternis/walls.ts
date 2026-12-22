@@ -55,7 +55,7 @@ function house(w: number, cls: WallClass, h: number, v: number): P[] {
     if (v === 1) out.push(...candle(-w * 0.24, 0.02, 0.16, seed, true, h), ...candle(-w * 0.24 + 0.14, -0.08, 0.1, seed + 1, true, h));
     return out;
   }
-  const plaster = [FI.plaster, FI.plasterDark, 0x8c8390, 0x9b8c84][(v + w) % 4]!;
+  const plaster = [FI.plaster, FI.plasterDark, 0x9a9082, 0xa69a86][(v + w) % 4]!;
   const lit = v === 0 && w >= 2;
   const base = cls === 'full' ? 0.62 : 0.5;
   const out: P[] = [plane(w, 0, h, 0.05, plaster, 'stone'), panel({ w, y1: base, seed, course: 0.31, bond: 0.56, z: 0.13, color: FI.stoneDark })];
@@ -112,7 +112,7 @@ function court(w: number, cls: WallClass, h: number, v: number): P[] {
         // pointed blind arch in every upper field
         const y0 = rail + 0.12;
         const top = h - 0.62;
-        out.push({ shape: 'extrude', bone: B, outline: [[-0.4, 0], [0.4, 0], [0.4, top - y0 - 0.56], [0.24, top - y0 - 0.2], [0, top - y0], [-0.24, top - y0 - 0.2], [-0.4, top - y0 - 0.56]], depth: 0.07, bevel: 0.02, pos: [x, y0, 0.07], color: FI.wood, shade: 0.9 + hash(seed + i * 3) * 0.2, mat: 'wood', smooth: 0 }, { shape: 'extrude', bone: B, outline: [[-0.27, 0.12], [0.27, 0.12], [0.27, top - y0 - 0.62], [0, top - y0 - 0.2], [-0.27, top - y0 - 0.62]], depth: 0.04, pos: [x, y0, 0.12], color: v === 2 && i === 1 ? FI.cloth : 0x2f2536, mat: 'wood', smooth: 0 });
+        out.push({ shape: 'extrude', bone: B, outline: [[-0.4, 0], [0.4, 0], [0.4, top - y0 - 0.56], [0.24, top - y0 - 0.2], [0, top - y0], [-0.24, top - y0 - 0.2], [-0.4, top - y0 - 0.56]], depth: 0.07, bevel: 0.02, pos: [x, y0, 0.07], color: FI.wood, shade: 0.9 + hash(seed + i * 3) * 0.2, mat: 'wood', smooth: 0 }, { shape: 'extrude', bone: B, outline: [[-0.27, 0.12], [0.27, 0.12], [0.27, top - y0 - 0.62], [0, top - y0 - 0.2], [-0.27, top - y0 - 0.62]], depth: 0.04, pos: [x, y0, 0.12], color: v === 2 && i === 1 ? FI.cloth : 0x3b352f, mat: 'wood', smooth: 0 });
       } else field(x, 1, rail, h - 0.34, 0.9 + hash(seed + i + 9) * 0.2);
     }
   }
@@ -160,7 +160,7 @@ function palace(w: number, cls: WallClass, h: number, v: number): P[] {
   if (cls === 'full') {
     if (w === 3) {
       for (const x of [-1.2, 1.2]) out.push(...pilaster(x, 0.16, 0.42, h - 1.0, 0.17, FI.stone, FI.goldLight));
-      if (v < 2) out.push(lunette(0, 0.42, 1.9, 0.66, 0.03, v === 0 ? FI.void : 0x2a2240, 'metal', 0, 10), archRing(0, 1.9, 0.07, 0.66, 0.2, 0.16, 11, seed, FI.stoneLight), ...sunRelief([0, 1.86, 0.14], 0.32, { rays: 16, ray: 0.24, depth: 0.05, sides: 16 }), ...(v === 1 ? [turn([[0.2, 0], [0.13, 0.1], [0.24, 0.5], [0.15, 0.78], [0.2, 0.86], [0, 0.8]], [0, 0.42, 0.24], FI.verdi, 'metal', 10)] : candle(-0.2, 0.3, 0.3, 3, true, 0.42).concat(candle(0.14, 0.34, 0.2, 5, true, 0.42), candle(0.32, 0.26, 0.26, 7, true, 0.42))));
+      if (v < 2) out.push(lunette(0, 0.42, 1.9, 0.66, 0.03, v === 0 ? FI.void : 0x2e2e35, 'metal', 0, 10), archRing(0, 1.9, 0.07, 0.66, 0.2, 0.16, 11, seed, FI.stoneLight), ...sunRelief([0, 1.86, 0.14], 0.32, { rays: 16, ray: 0.24, depth: 0.05, sides: 16 }), ...(v === 1 ? [turn([[0.2, 0], [0.13, 0.1], [0.24, 0.5], [0.15, 0.78], [0.2, 0.86], [0, 0.8]], [0, 0.42, 0.24], FI.verdi, 'metal', 10)] : candle(-0.2, 0.3, 0.3, 3, true, 0.42).concat(candle(0.14, 0.34, 0.2, 5, true, 0.42), candle(0.32, 0.26, 0.26, 7, true, 0.42))));
       else out.push(...sunRelief([0, 2.05, 0.14], 0.5, { rays: 16, ray: 0.4, depth: 0.06, sides: 18 }));
     } else if (w === 2) out.push(...sunRelief([0, 2.3, 0.13], 0.3, { rays: 12, ray: 0.24, depth: 0.05, sides: 14 }));
     else out.push(...pilaster(0, 0.16, 0.42, h - 1.0, 0.17, FI.stone, FI.goldLight));

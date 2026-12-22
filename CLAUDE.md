@@ -65,4 +65,4 @@ bestehende Felder umbenennen/entfernen.
 ## Dokumente
 
 `docs/ARCHITECTURE.md`, `docs/GAME_DESIGN.md`, `docs/ART_DIRECTION.md`, `docs/NETWORKING.md`, `docs/PERFORMANCE.md`,
-`docs/TEST_PLAN.md`, `docs/AUDIO_PLAN.md`, `docs/DEVELOPMENT_ROADMAP.md` (zentrale Fortschrittsübersicht), `docs/AGENTS.md`.
+`docs/TEST_PLAN.md`, `docs/AUDIO_SYSTEM.md`, `docs/DEVELOPMENT_ROADMAP.md` (zentrale Fortschrittsübersicht), `docs/AGENTS.md`.

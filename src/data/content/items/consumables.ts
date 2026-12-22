@@ -1,13 +1,15 @@
 /**
  * Consumables.
  *  - potion: equipped per character (CharacterSave.potion); `effects` fire on use, `cooldown` between uses.
- *    'potion_heal' is the default potion every character owns; other potions use up one unit per expedition.
+ *    'potion_heal' is the default potion every character owns without limit — it never drops and is never a reward;
+ *    other potions use up one unit per expedition.
  *  - elixir: queued at the Alchemist for the next expedition (Profile.activeElixirs); `bundle` is active for the
  *    whole expedition.
  *  - scroll: used in the hub. Their effects are `script` ops handled by the meta layer (src/meta/crafting.ts),
  *    ids `meta_*`.
+ * What chests and strong enemies leave behind, from which enemy level on and where: DROPS at the end of the file.
  */
-import type { Rarity } from '../../../shared/ids';
+import type { Rarity, RegionId } from '../../../shared/ids';
 import { DB } from '../../registry';
 import type { ConsumableDef, EffectOp, ModBundle } from '../../types';
 import { add, inc, more, trig } from './helpers';
@@ -86,5 +88,41 @@ scroll('vergessen', 'Schriftrolle des Vergessens', 'rare', 'Setzt einen Talentba
 scroll('erkenntnis', 'Schriftrolle der Erkenntnis', 'rare', 'Gewährt deiner aktiven Klasse Erfahrung in Höhe von 40 % der aktuellen Stufe.', 'meta_class_xp', { levelFraction: 0.4 });
 scroll('neuschmiedung', 'Schriftrolle der Neuschmiedung', 'epic', 'Würfelt die Werte aller Affixe eines Gegenstands neu aus (die Affixe selbst bleiben).', 'meta_reroll_affixes');
 scroll('seelenkunde', 'Schriftrolle der Seelenkunde', 'epic', 'Gewährt Seelenrang-Erfahrung in Höhe von 30 % des aktuellen Rangs.', 'meta_soul_xp', { levelFraction: 0.3 });
+
+// ── Finds ────────────────────────────────────────────────────────────────────
+/** [enemy level from which it is found, weight, regions where it turns up far more often] */
+const DROPS: Record<string, [minLevel: number, weight: number, ...regions: RegionId[]]> = {
+  potion_regen: [1, 12, 'fluesterwald'],
+  potion_laeuterung: [1, 10, 'vergessene_wueste'],
+  potion_steinhaut: [4, 10, 'fluesterwald', 'frostkrone'],
+  potion_raserei: [10, 8, 'aschelande'],
+  potion_seele: [14, 7, 'finsternis'],
+  potion_zwilling: [18, 6, 'versunkenes_reich'],
+  elixir_macht: [6, 6],
+  elixir_eisenhaut: [6, 6],
+  elixir_schnelligkeit: [6, 6, 'fluesterwald'],
+  elixir_weisheit: [6, 5],
+  elixir_glut: [10, 5, 'aschelande'],
+  elixir_seelenband: [18, 4, 'versunkenes_reich'],
+  elixir_scharfsinn: [18, 4],
+  elixir_frost: [22, 5, 'frostkrone'],
+  elixir_vampir: [26, 3, 'finsternis'],
+  elixir_riese: [26, 3, 'versunkenes_reich'],
+  elixir_glueck: [34, 3, 'vergessene_wueste'],
+  elixir_waechter: [34, 3, 'vergessene_wueste'],
+  elixir_gewitter: [40, 2, 'abgrund'],
+  elixir_berserker: [40, 2, 'abgrund', 'finsternis'],
+  scroll_identifikation: [8, 5],
+  scroll_vergessen: [14, 2],
+  scroll_erkenntnis: [20, 2],
+  scroll_neuschmiedung: [34, 1.5],
+  scroll_seelenkunde: [40, 1, 'finsternis'],
+};
+for (const c of list) {
+  const d = DROPS[c.id];
+  if (!d) continue;
+  const [minLevel, weight, ...regions] = d;
+  c.drop = regions.length > 0 ? { minLevel, weight, regions } : { minLevel, weight };
+}
 
 DB.consumables.addAll(list);

@@ -153,6 +153,17 @@ describe('audio director: music state machine', () => {
     ]);
   });
 
+  it('a restored seal replaces the ambience of the region, scripts still win', () => {
+    director.handleRun(run(FX.region, 'idle', 'combat'));
+    expect(bus.amb).toBe('ambient_fx_region');
+    const after = run(FX.region, 'idle', 'combat');
+    after.expedition!.ambience = 'ambient_fx_after';
+    director.handleRun(after);
+    expect(bus.amb).toBe('ambient_fx_after');
+    director.handleRun(run('hub', 'idle'));
+    expect(bus.amb).toBe('ambient_hub');
+  });
+
   it('falls back along the chains to the first id that has a file', () => {
     bus.files.add('music_boss_phase_2');
     bus.files.add('music_combat');

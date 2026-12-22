@@ -1,0 +1,103 @@
+/* ── soul energy: a small eclipse ───────────────────────────────────────── */
+.rdh-soul {
+  position: relative;
+  width: calc(34 * var(--u));
+  height: calc(34 * var(--u));
+  --soul: 0;
+  transition: opacity 400ms ease;
+}
+.rdh-soul.is-empty {
+  opacity: 0.75;
+}
+.rdh.is-hub .rdh-soul {
+  display: none;
+}
+.rdh-soul > * {
+  position: absolute;
+  border-radius: 50%;
+}
+/* light spilling past the moon, stronger with more energy */
+.rdh-soul__glow {
+  inset: -35%;
+  background: radial-gradient(closest-side, transparent 52%, rgba(111, 227, 225, 0.5) 60%, rgba(217, 179, 106, 0.16) 76%, transparent);
+  opacity: calc(var(--soul) * 0.75);
+}
+.rdh-soul__corona {
+  inset: 0;
+  background: conic-gradient(from 0deg, var(--rd-gold-hi), var(--rd-soul) calc(var(--soul) * 360deg), rgba(232, 223, 200, 0.4) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+}
+.rdh-soul__disc {
+  inset: 3px;
+  background: radial-gradient(circle at 36% 30%, rgba(40, 35, 54, 0.74), rgba(8, 7, 12, 0.84) 70%);
+  box-shadow: 0 0 0 4px rgba(8, 7, 12, 0.5);
+}
+.rdh-soul__value {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone);
+}
+.rdh-soul.is-empty .rdh-soul__value {
+  visibility: hidden;
+}
+.rdh-soul.is-ready .rdh-soul__glow {
+  animation: rdh-soul-pulse 1.8s ease-in-out infinite;
+}
+.rdh-soul.is-ready .rdh-soul__value {
+  color: var(--rd-soul);
+}
+@keyframes rdh-soul-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+.rdh-soul__window {
+  inset: -4px;
+  border: 1.5px solid var(--rd-soul);
+  opacity: 0;
+}
+.rdh-soul.is-resonance .rdh-soul__window {
+  animation: rdh-resonance 2s linear 1 both;
+}
+@keyframes rdh-resonance {
+  0% {
+    opacity: 1;
+    transform: scale(2);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.rdh-soul > .rdh-soul__label {
+  left: 50%;
+  bottom: calc(100% + 7 * var(--u));
+  transform: translateX(-50%);
+  border-radius: 0;
+  white-space: nowrap;
+  font-size: var(--rdh-xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: var(--rd-soul);
+  animation: rdh-fade-in 300ms ease both;
+}
+@keyframes rdh-fade-in {
+  0% {
+    opacity: 0;
+  }
+}

@@ -9,6 +9,7 @@ import { featureOpen, featureRequirement } from '../shared/building';
 import { COSMETIC_KIND_NAMES } from '../shared/names';
 import { codexRow, emptyState, lockedFeature, markActiveRow, splitView, type SplitView } from '../shared/widgets';
 import { toggleCosmeticAction } from './actions';
+import { bannerArt } from './bannerArt';
 import { cosmeticGroups, type CosmeticGroupVm, type CosmeticVm } from './model';
 
 export class CosmeticsTab extends TabView {
@@ -96,7 +97,7 @@ export class CosmeticsTab extends TabView {
     const preview =
       c.def.kind === 'title'
         ? h('div.rd-cx-cosmetic__titlepreview', { class: c.owned ? undefined : 'is-locked' }, h('span.rd-eyebrow', 'Titel unter eurem Namen'), h('span.rd-cx-cosmetic__titletext', c.owned ? c.def.value : '???'))
-        : h('div.rd-cx-cosmetic__preview', this.swatch(c, 84));
+        : h('div.rd-cx-cosmetic__preview', c.def.kind === 'banner' && c.owned ? bannerArt(c.def.value, 108) : this.swatch(c, 84));
     let action: Node | null = null;
     if (c.owned && !c.equipBlocked) {
       const btn = button({ label: c.equipped ? 'Ablegen' : 'Anlegen', icon: c.equipped ? 'close' : 'check', variant: c.equipped ? 'secondary' : 'primary', block: true, onClick: () => toggleCosmeticAction(this.ctx, c.def.id) });

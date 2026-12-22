@@ -204,7 +204,7 @@ export const BOSS_MALGRATH: BossDef = {
   statusImmune: ['burn', 'fear', 'confuse', 'freeze', 'stun', 'root', 'blind'],
   xp: 480,
   threat: 40,
-  ai: { archetype: 'boss', params: { turnRate: 140, walkOnly: 1, comboGap: 1.2 } },
+  ai: { archetype: 'boss', params: { turnRate: 140, comboGap: 1.2 } },
   attacks: ATTACKS,
   phases: [
     {

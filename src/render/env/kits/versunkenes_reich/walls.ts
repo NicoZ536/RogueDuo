@@ -197,7 +197,7 @@ function works(w: number, cls: WallClass, h: number, v: number): P[] {
   const plate = (y0: number, y1: number, z: number, color: number, s: number): P => panel({ w, y0, y1, seed: s, course: 0.9, bond: 1.1, z, relief: 0.03, bevel: 0.03, color, mat: 'metal', joint: 0.02 });
   const rivets = (y: number, z: number): P[] => Array.from({ length: Math.round(w / 0.3) }, (_, i): P => ({ shape: 'sphere', bone: B, r: 0.03, detail: 0, pos: [-w / 2 + 0.15 + i * 0.3, y, z], color: VR.bronzeLight, mat: 'metal' }));
   if (cls === 'low') return [plate(0, h - 0.14, 0.08, VR.bronzeDark, seed), capstones(w, h - 0.16, 0, 0.18, 0.34, seed, VR.verdiDark, 1.0, 'metal'), ...rivets(h - 0.26, 0.14), ...pipe([[-w / 2, 0.22, 0.22], [w / 2, 0.22, 0.22]], 0.09, { color: VR.verdi })];
-  const out: P[] = [plate(0, h - 0.3, 0.07, v % 2 === 0 ? VR.bronzeDark : 0x4a544e, seed), ...rivets(0.12, 0.13), ...rivets(h - 0.42, 0.13)];
+  const out: P[] = [plate(0, h - 0.3, 0.07, v % 2 === 0 ? 0x71675a : 0x66716a, seed), ...rivets(0.12, 0.13), ...rivets(h - 0.42, 0.13)];
   out.push(...pilaster(-w / 2 + 0.02, 0.1, 0, h - 0.1, 0.13, VR.verdiDark, VR.bronze));
   // horizontal mains run through every bay, so the lines join up along the wall
   out.push(...pipe([[-w / 2, 0.42, 0.34], [w / 2, 0.42, 0.34]], 0.17, { color: VR.bronze, sides: 10, subdiv: 0 }));

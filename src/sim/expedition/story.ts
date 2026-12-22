@@ -13,6 +13,9 @@
  *     votes → the host's soul die picks one of them at random (RunState.voteResult.tie, 'announce' event)
  *   - setFlags of the dialog and of the chosen option are applied through the host, rewards granted, `next`
  *     continues with another dialog
+ *   - a decision (src/data/decisions.ts) that was taken before is not asked again: the runner goes on with the branch
+ *     of the option that counts, without flags or reward. StoryHost.reopens lists the exceptions; even then the
+ *     reward of an option is paid only the first time. Branches follow exactly one option per decision
  *
  * Cutscene (RunState.cutscene = id, event 'cutscene'): the presentation runs on the clients, which report
  * `cutsceneDone` (or `skipCutscene` for skippable ones). The runner continues when all connected players
@@ -20,6 +23,7 @@
  * player; afterwards the runner applies their flags and — if such a dialog has choices — opens the vote, so
  * decisions placed in cutscenes cannot be skipped.
  */
+import { choiceOpen, countingOption, decisionOf, decisionsIn, flagCounts, optionOf, type Decision } from '../../data/decisions';
 import { DB } from '../../data/registry';
 import type { CutsceneDef, DialogChoice, DialogDef, RewardDef } from '../../data/types';
 import type { Rng } from '../../shared/rng';
@@ -37,7 +41,10 @@ export interface StoryHost {
   readonly w: World;
   hasFlag(flag: string): boolean;
   setFlag(flag: string): void;
-  grantReward(reward: RewardDef): void;
+  /** `decision`: dialog id of the decision that is being paid. */
+  grantReward(reward: RewardDef, decision?: string): void;
+  /** May a decision that was already taken be asked again? Missing = never. */
+  reopens?(d: Decision): boolean;
   /** Rng of the host's soul die. */
   readonly die: Rng;
 }
@@ -96,6 +103,10 @@ export class StoryRunner {
   private choosing = false;
   private resolved = -1;
   private readonly avail: number[] = [];
+  /** Decisions taken since the runner was created: decision id -> option flag. */
+  private readonly taken = new Map<string, string>();
+  private readonly has = (flag: string): boolean => this.host.hasFlag(flag);
+  private readonly chosen = (id: string): string | undefined => this.taken.get(id) ?? this.host.w.campaign.decisions?.[id];
 
   // cutscene
   private cs: string | null = null;
@@ -112,6 +123,25 @@ export class StoryRunner {
 
   get active(): boolean {
     return this.running;
+  }
+
+  // ── decisions ──────────────────────────────────────────────────────────────
+  /** Is the flag set and, when it belongs to a decision, the option that counts (this run's choice first)? */
+  counts(flag: string): boolean {
+    return flagCounts(flag, this.has, this.chosen);
+  }
+  /** Was the option this flag belongs to chosen in this run? */
+  choseNow(flag: string): boolean {
+    const o = optionOf(flag);
+    return !!o && this.taken.get(o.decision.id) === o.option;
+  }
+  /** Would this decision be put to the players? */
+  asks(d: Decision): boolean {
+    return countingOption(d, this.has, this.chosen) === null || (!!this.host.reopens && this.host.reopens(d));
+  }
+  /** Decisions of a cutscene that would be put to the players. */
+  questions(def: CutsceneDef): Decision[] {
+    return decisionsIn(def).filter((d) => this.asks(d));
   }
 
   /** Queue story items. `onDone` replaces a pending callback (callers chain themselves). */
@@ -252,18 +282,17 @@ export class StoryRunner {
     w.touchRun();
   }
 
-  private choiceAvailable(c: DialogChoice): boolean {
-    if (c.requiresFlag && !this.host.hasFlag(c.requiresFlag)) return false;
-    if (c.notFlag && this.host.hasFlag(c.notFlag)) return false;
-    return true;
-  }
-
   private finishLines(): void {
     const w = this.host.w;
     const def = this.dlg as DialogDef;
     if (def.setFlags) for (const f of def.setFlags) this.host.setFlag(f);
+    const decision = decisionOf(def.id);
+    if (decision && !this.asks(decision)) {
+      this.keepDecision(def, countingOption(decision, this.has, this.chosen));
+      return;
+    }
     this.avail.length = 0;
-    if (def.choices) for (let i = 0; i < def.choices.length; i++) if (this.choiceAvailable(def.choices[i])) this.avail.push(i);
+    if (def.choices) for (let i = 0; i < def.choices.length; i++) if (choiceOpen(def, i, this.has, this.chosen)) this.avail.push(i);
     if (this.avail.length === 0) {
       this.endDialog(null);
       return;
@@ -274,6 +303,20 @@ export class StoryRunner {
     w.run.voteResult = null;
     w.run.dialog = { id: def.id, line: this.line, choosing: true };
     w.touchRun();
+  }
+
+  /** The question was answered in an earlier run: say so and go on with that branch. Nothing is set or paid again. */
+  private keepDecision(def: DialogDef, option: string | null): void {
+    const w = this.host.w;
+    const choice = def.choices?.find((c) => c.setFlags?.[0] === option);
+    this.dlg = null;
+    w.run.dialog = null;
+    if (choice) {
+      w.emit({ t: 'announce', text: 'Eure Entscheidung steht', sub: choice.text, style: 'objective' });
+      if (choice.next) this.queue.unshift({ k: 'dialog', id: choice.next });
+    }
+    w.touchRun();
+    this.advance();
   }
 
   private resolveVote(): void {
@@ -295,13 +338,22 @@ export class StoryRunner {
 
   private endDialog(choice: DialogChoice | null): void {
     const w = this.host.w;
+    const decision = choice && this.dlg ? decisionOf(this.dlg.id) : undefined;
     this.dlg = null;
     this.choosing = false;
     w.run.dialog = null;
     w.run.votes[0] = w.run.votes[1] = -1;
     if (choice) {
+      const option = choice.setFlags?.[0];
+      let known = false;
+      if (decision && option !== undefined && decision.options.includes(option)) {
+        known = this.host.hasFlag(option);
+        this.taken.set(decision.id, option);
+        // the flag is on record, but the campaigns have to learn that this option counts now
+        if (known) w.emit({ t: 'progress', ev: { p: 'flag', flag: option } });
+      }
       if (choice.setFlags) for (const f of choice.setFlags) this.host.setFlag(f);
-      if (choice.reward) this.host.grantReward(choice.reward);
+      if (choice.reward && !known) this.host.grantReward(choice.reward, decision?.id);
       if (choice.next) this.queue.unshift({ k: 'dialog', id: choice.next });
     }
     w.touchRun();
@@ -344,6 +396,8 @@ export class StoryRunner {
     for (let i = 0; i < 2; i++) if (this.connected(i) && w.run.votes[i] < 0) all = false;
     // the limit only protects a partner who is waiting: alone, a decision takes as long as it takes
     const waiting = this.connected(0) && this.connected(1);
+    // … and it starts anew when the partner is back, or an undecided pair would lose the choice at that very moment
+    if (!waiting) this.t = 0;
     if (all || (waiting && this.t >= VOTE_TIMEOUT)) this.resolveVote();
   }
 

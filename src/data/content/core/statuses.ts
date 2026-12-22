@@ -289,7 +289,7 @@ const STATUSES: StatusDef[] = [
   {
     id: 'blind',
     name: 'Blendung',
-    desc: 'Die Hälfte aller Angriffe geht daneben; Gegner bemerken Ziele erst aus der Nähe.',
+    desc: 'Die Hälfte aller Angriffe geht daneben. Geblendete Spieler treffen und zielen nur auf bis zu 4 m sicher; geblendete Gegner bemerken Ziele erst aus der Nähe.',
     kind: 'cc',
     duration: 3,
     stacking: 'refresh',

@@ -79,7 +79,7 @@ export {
   rerollBoonChoice,
   pickBoon,
 } from './coop/runflags';
-export { xpFor, goldFor, magicFindOf, grantXp, grantGold, lootRollOptions } from './rewards';
+export { xpFor, goldFor, magicFindOf, grantXp, grantGold, lootQualityOf, lootRollOptions, modifierRisk } from './rewards';
 export { tetherActive } from './coop/tether';
 export { fireTriggers, fireTriggersAll, TE } from './combat/triggers';
 export { addBuff, removeBuff, buffStacks } from './combat/buffs';

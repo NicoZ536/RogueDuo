@@ -9,8 +9,8 @@ die Klasse erst mit der Freigabe in `src/data/playable.ts` (Lead).
 ## 1. Klassenfantasie und Spielmuster
 
 Der Schatten gewinnt Kämpfe über Position und Timing: hinein, zuschlagen, verschwinden. Er hält wenig aus
-(170 LP auf Stufe 1, +17 pro Stufe, 18 Rüstung +1,6; Angriffskraft 12 +1,2 wie alle Klassen), hat dafür 8 % kritische
-Trefferchance, 5 % Ausweichen, zwei Dash-Aufladungen und eine Ressource, die aus Zeit **und** Treffern kommt.
+(205 LP auf Stufe 1, +20 pro Stufe, 22 Rüstung +1,6, 1,4 LP/s; Angriffskraft 12 +1,2 wie alle Klassen), hat dafür 8 % kritische
+Trefferchance, 10 % Ausweichen, zwei Dash-Aufladungen und eine Ressource, die aus Zeit **und** Treffern kommt.
 
 - **Ressource Fokus:** 100 Maximum, 6 pro Sekunde, +2 pro Grundangriff mit Treffer, +12 pro Hinterhalt, startet
   jeden Raum voll, kein Verfall. Wer zuschlägt, hält seine Rotation durch; wer nur Fähigkeiten drückt, läuft leer. Fokus ist nie lange leer — die Frage ist nicht „habe ich Fokus", sondern „wofür gebe ich ihn *jetzt* aus".
@@ -35,12 +35,12 @@ Zahlen = Basiswerte; Koeffizienten sind Vielfache des Waffenschadens. AZ = Abkli
 
 | id | Name | Slot | Quelle | AZ / Kosten | Skript | Kurzbeschreibung |
 |---|---|---|---|---|---|---|
-| `sc_basic_dolche` | Zwillingsstiche | Grundangriff | Dolche | – / 0 | `sc_basic_dolche` | 0,5 / 0,5 / 0,9; Abschluss: 1 Blutungsstapel (4 s) |
+| `sc_basic_dolche` | Zwillingsstiche | Grundangriff | Dolche | – / 0 | `sc_basic_dolche` | 0,5 / 0,5 / 0,85; Abschluss: 1 Blutungsstapel (4 s) |
 | `sc_basic_katanas` | Mondsichel | Grundangriff | Katanas | – / 0 | `sc_basic_katanas` | 0,8 / 0,8 / 1,25 im 150°-Bogen; Abschluss 300° und +15 % Krit |
 | `sc_basic_armbrust` | Bolzenschuss | Grundangriff | Armbrust | – / 0 | `sc_basic_armbrust` | 0,95, Durchschlag 1; jeder 4. Schuss explodiert (1,3 Schatten, 2,2 m) |
 | `sc_dash` | Schemenlauf | Dash | Stufe 1 | 5 s, 2 Aufladungen | `dash` | 5,5 m, 0,25 s unverwundbar, bereitet Hinterhalt vor |
-| `sc_schattenschritt` | Schattenschritt | Skill | Start | 7 s / 25 | `sc_schattenschritt` | Teleport hinter das Ziel (9 m), 1,6 Schatten, immer Hinterhalt |
-| `sc_sprengbolzen` | Sprengbolzen | Skill | Start | 6 s / 30 | `sc_sprengbolzen` | 0,6 direkt + Explosion 1,5 Schatten in 2,8 m; Tag `explosive` |
+| `sc_schattenschritt` | Schattenschritt | Skill | Start | 7 s / 25 | `sc_schattenschritt` | Teleport hinter das Ziel (9 m), 1,4 Schatten, immer Hinterhalt |
+| `sc_sprengbolzen` | Sprengbolzen | Skill | Start | 6 s / 30 | `sc_sprengbolzen` | 0,5 direkt + Explosion 1,3 Schatten in 2,8 m; Tag `explosive` |
 | `sc_schattenfalle` | Schattenfalle | Skill | Start | 12 s / 25 | `sc_schattenfalle` | Falle: 1,2 Schatten, 1,8 s Verwurzeln in 2,5 m, danach 4 s Schattenfeld; Zone `shadow_trap` |
 | `sc_klingenfaecher` | Klingenfächer | Skill | Klassenbaum | 5 s / 25 | `sc_klingenfaecher` | 5 Wurfmesser (50°), je 0,6, Durchschlag 1 |
 | `sc_verschwinden` | Verschwinden | Skill | Klassenbaum | 16 s / 0 | `sc_verschwinden` | 3 s Tarnung, +30 % Tempo, 2 Debuffs entfernt, Hinterhalt |

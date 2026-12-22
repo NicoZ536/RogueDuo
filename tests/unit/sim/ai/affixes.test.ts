@@ -177,7 +177,7 @@ describe('elite affix behaviour', () => {
     expect(adds.length).toBe(3);
     for (const a of adds) {
       expect(a.elite).toBe(false);
-      expect(a.xp).toBe(0);
+      expect(a.xp).toBeLessThan(boss.xp / 4);
       expect(a.level).toBe(4);
       expect(a.maxHp).toBeLessThan(boss.maxHp * 0.1);
     }

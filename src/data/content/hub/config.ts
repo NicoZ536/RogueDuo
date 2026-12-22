@@ -51,10 +51,9 @@ export const FEATURE = {
   PORTAL_FREE: 'portal.free',
   /** Ladder: 'portal.modifiers.<1|2|3>' = additional voluntary modifier slots on top of the difficulty's. */
   PORTAL_MODIFIERS: 'portal.modifiers',
-  /** Ladder: 'portal.sparks.<3|4>' = Seelenfunken per expedition (base 2). */
+  /** Ladder: 'portal.sparks.<3|4>' = Seelenfunken per expedition (base 2; alone one less, as Letzte Funken). */
   PORTAL_SPARKS: 'portal.sparks',
   PORTAL_SEED: 'portal.seed',
-  PORTAL_NGPLUS: 'portal.ngplus',
   // Trophäenhalle (Fenn)
   TROPHY_HALL: 'trophy.hall',
   TROPHY_STATS: 'trophy.stats',

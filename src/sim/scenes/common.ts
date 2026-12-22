@@ -37,6 +37,7 @@ export function beginScene(w: World, rules: Partial<World['rules']>): void {
   w.soulEnergy = 0;
   w.reviveTokens = 0;
   w.lastSparkUsed = false;
+  w.soloSparks = 1;
   w.modifiers = [];
   w.enemyLevel = 1;
   w.ngPlus = false;

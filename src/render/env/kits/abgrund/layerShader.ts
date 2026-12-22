@@ -3,12 +3,22 @@
  * ray is followed below the ground, first past the broken edge, then between columns of crystal that taper into
  * hanging wedges, and finally down to what lies under everything — the black sun, held by six chains, engraved in
  * gold. Everything keeps the grammar of the plate: flat bands, inked contours, tone made of lines.
+ *
+ * The drop has to be told from the ground at a glance and in motion: it is one quiet, dusky tone, two steps darker than
+ * any floor, and everything in it (rays, chains, broken plates) stays within a narrow range around that tone. The only
+ * strong contrast is the lip, the bright broken edge where the ground ends.
+ *
+ * Cost: the march under the ground runs only where a plate lies behind the pixel (`aNear`, set per tile by layer.ts)
+ * and stops at the depth at which the rock has faded into the haze anyway.
  */
 export const LAYER_VERT = /* glsl */ `
 #include <common>
 #include <fog_pars_vertex>
+attribute float aNear;
 varying vec3 vWorld;
+varying float vNear;
 void main() {
+  vNear = aNear;
   vec4 wp = modelMatrix * vec4( position, 1.0 );
   vWorld = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
@@ -34,15 +44,16 @@ uniform vec3 uGlowB;
 uniform vec3 uEclipseDirW;
 uniform float uTime;
 varying vec3 vWorld;
+varying float vNear;
 
-const vec3 CRYSTAL = vec3( 0.105, 0.078, 0.185 );
-const vec3 CRYSTAL_DARK = vec3( 0.022, 0.016, 0.043 );
-const vec3 CRYSTAL_LIGHT = vec3( 0.29, 0.235, 0.43 );
-const vec3 STONE = vec3( 0.235, 0.21, 0.27 );
-const vec3 STONE_DARK = vec3( 0.075, 0.064, 0.098 );
-const vec3 STEEL = vec3( 0.17, 0.185, 0.24 );
+const vec3 CRYSTAL = vec3( 0.088, 0.075, 0.118 );
+const vec3 CRYSTAL_DARK = vec3( 0.036, 0.030, 0.050 );
+const vec3 CRYSTAL_LIGHT = vec3( 0.20, 0.178, 0.245 );
+const vec3 STONE = vec3( 0.300, 0.272, 0.268 );
+const vec3 STONE_DARK = vec3( 0.075, 0.066, 0.085 );
+const vec3 STEEL = vec3( 0.19, 0.188, 0.205 );
 const vec3 LINE = vec3( 0.80, 0.73, 0.56 );
-const vec3 NIGHT = vec3( 0.011, 0.0075, 0.021 );
+const vec3 NIGHT = vec3( 0.0235, 0.0205, 0.0315 );
 const vec3 MAGENTA = vec3( 0.62, 0.11, 0.72 );
 const float CELL = 1.75;
 
@@ -77,16 +88,16 @@ vec3 deep( vec2 p, vec2 slope ) {
   float oct = floor( log2( max( R, 1.0 ) / 7.0 ) );
   float fine = an / 6.2831853 * 72.0 * exp2( clamp( oct, 0.0, 3.0 ) );
   float ln = lineOf( fine + ( noise( r * 0.012 ).r - 0.5 ) * 0.5, clamp( tone * 0.72, 0.02, 0.8 ) );
-  vec3 col = mix( NIGHT, NIGHT + uGold * 0.075, smoothstep( 0.1, 0.12, tone ) * 0.7 + smoothstep( 0.3, 0.33, tone ) );
-  col += uGold * ln * ( 0.035 + 0.3 * tone * tone + 0.06 * tone ) * uSun.z;
+  vec3 col = NIGHT + uGold * 0.013 * ( smoothstep( 0.1, 0.12, tone ) * 0.7 + smoothstep( 0.3, 0.33, tone ) );
+  col += uGold * ln * ( 0.006 + 0.04 * tone ) * uSun.z;
   // wide rings, barely there
-  col = mix( col, NIGHT * 0.6, 0.5 * lineOf( R * 0.115 + ragged * 0.5, 0.05 ) * step( S, R ) );
+  col = mix( col, NIGHT * 0.7, 0.35 * lineOf( R * 0.115 + ragged * 0.5, 0.05 ) * step( S, R ) );
   // the crown and the black disc
-  float crown = 1.0 - smoothstep( 0.0, 0.55 + 2.6 * beam, out1 );
-  col += uGold * crown * 1.15 * uSun.z;
+  float crown = 1.0 - smoothstep( 0.0, 0.45 + 1.8 * beam, out1 );
+  col += uGold * crown * 0.6 * uSun.z;
   float disc = 1.0 - smoothstep( S - 0.12, S, R );
-  col = mix( col, vec3( 0.004, 0.003, 0.009 ), disc );
-  col += uGold * 0.1 * lineOf( R * 0.8, 0.05 ) * disc * smoothstep( S * 0.3, S, R );
+  col = mix( col, NIGHT * 0.5, disc );
+  col += uGold * 0.03 * lineOf( R * 0.8, 0.05 ) * disc * smoothstep( S * 0.3, S, R );
 
   // six chains hold it; higher up, so that they glide over it
   vec2 k = p + slope * uVoid.z * 0.74 - uSun.xy - vec2( 0.0, uVoid.z * 0.17 );
@@ -108,10 +119,10 @@ vec3 deep( vec2 p, vec2 slope ) {
   float s = mix( min( ring, max( nb, - 1.0 ) ), bar, odd );
   if ( holds > 0.5 && s < 0.3 ) {
     float face = step( 0.0, v * 0.8 - lu * 0.15 + ( odd - 0.5 ) * 0.2 );
-    vec3 c = mix( vec3( 0.018, 0.016, 0.032 ), vec3( 0.055, 0.052, 0.085 ), face );
+    vec3 c = mix( NIGHT * 0.8, NIGHT * 1.55, face );
     float near = exp( - max( 0.0, KR - S ) / 13.0 );
-    c += uGold * smoothstep( - 0.2, - 0.17, s ) * ( 0.1 + 0.85 * near ) * 0.6 * uSun.z;
-    c = mix( c, uInk * 0.5, smoothstep( 0.0, 0.06, s ) );
+    c += uGold * smoothstep( - 0.2, - 0.17, s ) * ( 0.03 + 0.16 * near ) * uSun.z;
+    c = mix( c, NIGHT * 0.45, smoothstep( 0.0, 0.06, s ) );
     col = mix( col, c, ( 1.0 - smoothstep( 0.2, 0.3, s ) ) * smoothstep( 80.0, 42.0, KR ) );
   }
   return col;
@@ -124,11 +135,11 @@ vec4 debris( vec2 q, vec2 away, float cut, float dim ) {
   float a = c.a * 6.2831853;
   float face = dot( vec2( cos( a ), sin( a ) ), away );
   float top = smoothstep( 0.17, 0.18, body );
-  vec3 col = mix( CRYSTAL_DARK * 1.4, CRYSTAL * 1.1, step( - 0.1, face ) );
-  col = mix( col, CRYSTAL_LIGHT * 0.62, top );
-  col += uGold * 0.5 * step( 0.55, - face ) * ( 1.0 - top ) * uSun.z;
-  col = mix( col, uInk, inkEdge( body, 0.0, 1.8 ) );
-  return vec4( mix( col, NIGHT + uGold * 0.03, dim ), smoothstep( - 0.015, 0.0, body ) );
+  vec3 col = mix( NIGHT * 0.9, NIGHT * 1.7, step( - 0.1, face ) );
+  col = mix( col, NIGHT * 2.2, top );
+  col += uGold * 0.07 * step( 0.55, - face ) * ( 1.0 - top ) * uSun.z;
+  col = mix( col, NIGHT * 0.45, inkEdge( body, 0.0, 1.3 ) );
+  return vec4( mix( col, NIGHT + uGold * 0.01, dim ), smoothstep( - 0.015, 0.0, body ) );
 }
 /** Chain decking: slabs in rows across the way. x > 0 = on a slab, y = tone, z = in a gap where a link runs. */
 vec3 deck( vec2 p, float dir ) {
@@ -176,20 +187,18 @@ void main() {
     float body = smoothstep( 0.44, 0.47, dk );
     if ( k.x > 0.0 ) {
       onDeck = true;
-      vec3 c = mix( STONE * 0.62, STONE * 0.98, k.y );
-      c = mix( c, STEEL * 0.72, step( 0.78, k.y ) );
-      c *= 0.9 + 0.22 * step( 0.5, nz.r + ( fine - 0.5 ) * 0.5 );
-      c = mix( c, c * 0.62, lineOf( ( p.x + p.y ) * 2.6 + fine, 0.16 ) * smoothstep( 0.5, 0.44, nz.b ) );
-      c = mix( c, LINE * 0.62, 0.55 * ( 1.0 - smoothstep( 0.025, 0.05, k.x ) ) );
-      c = c * lit + c * warm * 1.1;
-      col = mix( c, uInk, inkEdge( k.x, 0.0, 1.5 ) * 0.9 );
-      a = 0.9 * body;
+      vec3 c = STONE * ( 0.84 + 0.2 * k.y );
+      c *= 0.95 + 0.08 * step( 0.5, nz.r + ( fine - 0.5 ) * 0.5 );
+      c = mix( c, LINE * 0.62, 0.3 * ( 1.0 - smoothstep( 0.025, 0.05, k.x ) ) );
+      c = c * lit + c * warm * 0.8;
+      col = mix( c, STONE_DARK, inkEdge( k.x, 0.0, 1.2 ) * 0.8 );
+      a = 0.96 * body;
       open = false;
     } else if ( under.x > 0.0 || k.z > 0.0 ) {
       onDeck = true;
       // the thickness of a slab, or a link between two rows
-      vec3 c = k.z > 0.0 ? STEEL * 1.5 : mix( STONE_DARK, STONE_DARK + uGold * 0.12 * uSun.z, step( 0.5, under.y ) );
-      col = mix( c * lit, uInk, k.z > 0.0 ? inkEdge( k.z, 0.0, 1.3 ) * 0.9 : 0.0 );
+      vec3 c = k.z > 0.0 ? STEEL * 0.95 : STONE_DARK * 1.9;
+      col = mix( c * lit, STONE_DARK, k.z > 0.0 ? inkEdge( k.z, 0.0, 1.0 ) * 0.7 : 0.0 );
       a = body;
       open = false;
     } else open = top.x < 0.0 || dk > 0.46;
@@ -209,17 +218,18 @@ void main() {
 
   if ( open ) {
     // ── over the void ──
-    float D = uVoid.x;
-    int N = uDetail.x > 0.5 ? 22 : 13;
+    // (below 5.4 m the rock has faded into the haze, see 'gone')
+    float D = min( uVoid.x, 5.4 );
+    int N = vNear < 0.5 ? 0 : uDetail.x > 0.5 ? 13 : 9;
     float lo = 0.0;
     float hi = D;
     bool hit = false;
     // stride by the distance to the next face: clean silhouettes with few samples
     float stride = 1.0 / ( length( slope ) + 0.25 );
     float gapTo = max( - max( top.x, - 0.9 ), 0.03 );
-    for ( int i = 0; i < 22; i ++ ) {
+    for ( int i = 0; i < 13; i ++ ) {
       if ( i >= N ) break;
-      float d = lo + max( gapTo * stride, 0.05 + 0.035 * lo );
+      float d = lo + max( gapTo * stride, 0.07 + 0.09 * lo );
       if ( d > D ) break;
       vec2 s = solid( p + slope * d, d );
       float m = min( s.x, s.y );
@@ -228,20 +238,22 @@ void main() {
       lo = d;
     }
     vec2 toSun = normalize( uSun.xy + vec2( 0.0, uVoid.z * 0.7 ) - p + 0.01 );
-    vec3 haze = NIGHT + uGold * 0.05;
+    vec3 haze = NIGHT + uGold * 0.012;
     // far down the rock is engraved away: every line of depth thinner than the one above it
-    float gone = hit ? smoothstep( 1.7, min( D, 7.0 ) * 0.76, hi ) : 1.0;
+    float gone = hit ? smoothstep( 1.5, 5.2, hi ) : 1.0;
     vec3 back = vec3( 0.0 );
     if ( gone > 0.0 ) {
       back = deep( p, slope );
       float rise = uTime * 0.05;
       vec4 d3 = debris( ( p + slope * 22.0 ) * 0.42 + vec2( 3.1, 0.6 * rise ), - toSun, 0.8, 0.55 );
       back = mix( back, d3.rgb, d3.a );
-      vec4 d2 = debris( ( p + slope * 13.0 ) * 0.68 + vec2( 9.4, rise ), - toSun, 0.84, 0.25 );
-      back = mix( back, d2.rgb, d2.a );
+      if ( uDetail.x > 0.5 ) {
+        vec4 d2 = debris( ( p + slope * 13.0 ) * 0.68 + vec2( 9.4, rise ), - toSun, 0.84, 0.35 );
+        back = mix( back, d2.rgb, d2.a );
+      }
     }
     if ( hit ) {
-      for ( int i = 0; i < 5; i ++ ) { float m = 0.5 * ( lo + hi ); vec2 s = solid( p + slope * m, m ); if ( min( s.x, s.y ) > 0.0 ) hi = m; else lo = m; }
+      for ( int i = 0; i < 4; i ++ ) { float m = 0.5 * ( lo + hi ); vec2 s = solid( p + slope * m, m ); if ( min( s.x, s.y ) > 0.0 ) hi = m; else lo = m; }
       float d = hi;
       vec2 q = p + slope * d;
       vec4 c = cells( q );
@@ -268,13 +280,13 @@ void main() {
       }
       // light from below: flat, on the faces that look at it, more the further down
       float glow = smoothstep( 0.1, 0.12, dot( n2, toSun ) * 0.75 + ( c.b - 0.5 ) * 0.6 ) * smoothstep( 0.6, D * 0.75, d );
-      w += uGold * ( glow * 0.42 + 0.03 * smoothstep( 1.0, 4.0, d ) ) * uSun.z;
+      w += uGold * glow * 0.055 * uSun.z;
       // fractures between the columns, a vein in some
       float seamW = c.r * CELL;
       w = mix( w, uInk, 0.8 * ( 1.0 - smoothstep( 0.03, 0.05, seamW ) ) * ( column ? 0.0 : 1.0 ) );
       w = mix( w, MAGENTA, ( 1.0 - smoothstep( 0.02, 0.045, seamW ) ) * step( 0.80, noise( q * 0.045 + 0.2 ).b + 0.22 ) * smoothstep( 0.2, 0.6, d ) * ( column ? 0.0 : 0.85 ) );
       // hatching in the shade
-      w = mix( w, uInk, 0.4 * lineOf( ( d * 1.6 + dot( q, facet.yx ) * 1.1 ) * 1.7, 0.2 ) * ( 1.0 - up ) * ( 1.0 - glow ) * step( d, 3.6 ) );
+      w = mix( w, uInk, 0.25 * lineOf( ( d * 1.6 + dot( q, facet.yx ) * 1.1 ) * 1.7, 0.2 ) * ( 1.0 - up ) * ( 1.0 - glow ) * step( d, 2.4 ) );
       col = mix( w, haze, 0.8 * smoothstep( 1.6, D, d ) );
       // the lip: a bright broken edge that says "here it ends"
       float lip = 1.0 - smoothstep( 0.075, 0.095, d + ( c.b - 0.5 ) * 0.05 );
@@ -311,7 +323,7 @@ void main() {
       c = mix( c, CRYSTAL_LIGHT * 1.4, 0.55 * ( 1.0 - smoothstep( 0.008, 0.016, cr.r ) ) * step( 0.45, nz.b ) );
       c = c * mix( 0.8, 1.05, lit ) + warm * 0.12;
       float frame = smoothstep( 0.44, 0.45, gw ) * ( 1.0 - smoothstep( 0.52, 0.53, gw ) );
-      c = mix( c, MAGENTA * 0.9, frame * 0.8 );
+      c = mix( c, mix( CRYSTAL_LIGHT * 1.6, MAGENTA, 0.3 ), frame * 0.7 );
       c = mix( c, uInk, inkEdge( gw, 0.44, 1.5 ) * 0.85 );
       float on = smoothstep( 0.42, 0.44, gw );
       col = mix( col, c, on );
@@ -328,12 +340,13 @@ void main() {
       float halo = 1.0 - smoothstep( 0.05 + 0.06 * cr, 0.12 + 0.12 * cr, n );
       float beat = 0.75 + 0.25 * sin( uTime * mix( 1.6, 9.0, hot ) + c1.g * 6.0 );
       float core = 1.0 - smoothstep( 0.0, 0.012 + 0.05 * cr * ( 0.35 + 0.65 * hot ), n );
-      vec3 glow = mix( MAGENTA, uGold * 1.7, hot );
+      // a plate about to fall speaks the red of every other warning, whatever colour the light below has
+      vec3 glow = mix( MAGENTA, vec3( 1.0, 0.20, 0.13 ), hot );
       vec3 c = mix( mix( CRYSTAL * lit, glow * 0.5, 0.35 + 0.4 * hot ), uInk * 0.7, gap );
       c = mix( c, glow * 1.25 * beat, core );
       float ca = max( gap, halo * ( 0.42 + 0.3 * hot ) ) * min( 1.0, cr * 1.7 );
       // single plates have already sunk a little
-      float sunk = step( 0.62, c1.g ) * ( 0.22 + 0.3 * hot ) * min( 1.0, cr * 1.6 );
+      float sunk = max( step( 0.62, c1.g ), 0.55 * hot ) * ( 0.22 + 0.3 * hot ) * min( 1.0, cr * 1.6 );
       col = mix( mix( col, uInk, sunk * ( 1.0 - a ) ), c, ca );
       a = max( max( a, ca ), sunk );
     }

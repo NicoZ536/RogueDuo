@@ -57,10 +57,10 @@ function rebaseRegen(l: ReturnType<typeof lab>): void {
 }
 
 describe('basic attacks', () => {
-  it('daggers: 50 / 50 / 90 %, the finisher bleeds', () => {
+  it('daggers: 50 / 50 / 85 %, the finisher bleeds', () => {
     const l = lab();
     const e = foe(l, 9.4, 5);
-    for (const want of [50, 100, 190]) {
+    for (const want of [50, 100, 185]) {
       castRaw(l, Slot.Basic, 0.24);
       expect(lost(e)).toBeGreaterThanOrEqual(want - 0.5);
       expect(lost(e)).toBeLessThan(want + 1);
@@ -109,8 +109,8 @@ describe('starter skills', () => {
     const n = foe(l, 14.4, 6.2);
     cast(l, Slot.Skill1, 0.2);
     expect(l.a.x).toBeGreaterThan(e.x);
-    expect(lost(e)).toBeCloseTo(160 * AMBUSH, 0);
-    expect(lost(n)).toBeCloseTo(160 * AMBUSH, 0);
+    expect(lost(e)).toBeCloseTo(140 * AMBUSH, 0);
+    expect(lost(n)).toBeCloseTo(140 * AMBUSH, 0);
     expect(Math.abs(l.a.facing)).toBeGreaterThan(2);
   });
   it('Schattenschritt without a target blinks forward and still prepares the ambush', () => {
@@ -134,8 +134,8 @@ describe('starter skills', () => {
     const n = foe(l, 14.5, 7);
     const far = foe(l, 14, 11);
     cast(l, Slot.Skill2, 1);
-    expect(lost(e)).toBeCloseTo(60 + 150, 0);
-    expect(lost(n)).toBeCloseTo(150, 0);
+    expect(lost(e)).toBeCloseTo(50 + 130, 0);
+    expect(lost(n)).toBeCloseTo(130, 0);
     expect(lost(far)).toBe(0);
   });
 

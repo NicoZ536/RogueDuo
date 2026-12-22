@@ -9,9 +9,11 @@
  *                                          Σ flagCount − (players − 1) × co-op share.
  * "Present" = a player slot is filled (disconnected players still count: their unlocks stay with the run).
  *
- * `syncTeamState` mirrors the flag-driven shared state (maximum soul energy, secret reveal) into the World /
- * RunState whenever a build changes or a player joins / leaves.
+ * `syncTeamState` mirrors the flag-driven shared state (maximum soul energy, secret reveal, the Seelenfunken the
+ * next run starts with) into the World / RunState whenever a build changes or a player joins / leaves.
  */
+import { FEATURE } from '../../data/content/hub/config';
+import { hubLadder } from '../../data/hub';
 import { SOUL_ENERGY_MAX, type World } from '../core/world';
 import type { PlayerState } from '../players/player';
 
@@ -22,6 +24,13 @@ export const TETHER_RANGE = 14;
 export const TETHER_RANGE_PER_FLAG = 6;
 /** Seconds per `resonance_window_+1` count. */
 export const RESONANCE_PER_FLAG = 1;
+/** Seelenfunken of a run before portal levels and talents. */
+export const START_REVIVE_TOKENS = 2;
+
+/** Seelenfunken the portal grants a run of two (talents and modifiers come on top). */
+export function portalSparks(w: World): number {
+  return hubLadder(w.campaign.hubLevels, FEATURE.PORTAL_SPARKS, START_REVIVE_TOKENS);
+}
 
 export function playerFlagCount(p: PlayerState | null, flag: string): number {
   return p ? p.build.flagCount(flag) : 0;
@@ -82,9 +91,11 @@ export function syncTeamState(w: World): void {
   t.tetherRange = TETHER_RANGE + TETHER_RANGE_PER_FLAG * teamFlagMax(w, 'coop_tether_range_+6');
   t.tetherRoot = teamHasFlag(w, 'coop_tether_root');
   t.resonanceBonus = RESONANCE_PER_FLAG * teamFlagMax(w, 'resonance_window_+1');
-  if (run.soulEnergyMax !== max || run.revealSecrets !== reveal) {
+  const sparks = portalSparks(w) + teamFlagSum(w, 'revive_token_+1');
+  if (run.soulEnergyMax !== max || run.revealSecrets !== reveal || run.startSparks?.coop !== sparks) {
     run.soulEnergyMax = max;
     run.revealSecrets = reveal;
+    run.startSparks = { coop: sparks, solo: sparks - 1 };
     run.rev++;
   }
 }

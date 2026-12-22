@@ -6,6 +6,7 @@
 import { downedSign } from '../fx/markers';
 import { SHIELD_NONE, altSign, armourSigns, shieldLook, shieldTint, statusSigns, weakSide } from '../fx/condition';
 import { Color, Vector4 } from 'three';
+import type { BufferGeometry } from 'three';
 import { DB, isBossDef } from '../../data/registry';
 import { statusBit } from '../../shared/ids';
 import { angleDiff, clamp01 } from '../../shared/math';
@@ -20,6 +21,7 @@ import type { MotionSample } from '../fx/trails';
 import { ART } from '../visualIds';
 import { DecalShape } from './batches';
 import { drawAura } from './aura';
+import { bareGeometry } from './disarm';
 import { ImpactClock } from './impact';
 import type { ActorLods } from './lod';
 import type { HealthBarBatch } from './overlays';
@@ -127,6 +129,12 @@ export class ActorVisual {
   /** Still animating after the entity was removed (death + dissolve). */
   ghost = false;
   isPlayer = false;
+  /** Stand-in of a cutscene (stage.ts): no rings, marks or bars around it. */
+  staged = false;
+  /** The body stays until the scene is over. */
+  hold = false;
+  /** A stand-in that is no longer needed fades away. */
+  leaving = false;
 
   private readonly input: AnimInput = createAnimInput();
   private yaw = 0;
@@ -169,6 +177,8 @@ export class ActorVisual {
   private throwDir = 0;
   private throwForce = 0;
   private throwT = 1;
+  /** Drawn instead of the whole figure once it lost what it held (disarm.ts). */
+  private bare: BufferGeometry | null = null;
   /** Shape of a boss that changes with its phases; never goes back when it heals. */
   private form = 0;
 
@@ -180,7 +190,7 @@ export class ActorVisual {
     this.instance = instance;
     this.resKey = resKey;
     this.defScale = defScale;
-    this.ghost = false;
+    this.ghost = this.staged = this.hold = this.leaving = false;
     this.first = true;
     this.flash = 0;
     this.alpha = 1;
@@ -201,6 +211,7 @@ export class ActorVisual {
     this.throwForce = 0;
     this.throwT = 1;
     this.form = 0;
+    this.bare = null;
     this.spawnFade = 1;
     this.accentOverride = false;
     this.yaw = Math.PI / 2 - e.facing;
@@ -256,6 +267,25 @@ export class ActorVisual {
     this.dying = true;
   }
 
+  /** Part of a scene from here on; a living figure is no longer dying, whatever the fight said. */
+  act(id: number, alive: boolean): void {
+    this.entId = id;
+    this.staged = this.hold = true;
+    if (alive && this.dying) {
+      this.dying = false;
+      this.throwT = 1;
+    }
+  }
+  /** Nothing to be seen yet: the figure fades in. */
+  appear(): void {
+    this.alpha = 0;
+  }
+
+  /** From here on the figure stands without what it held. */
+  dropHeld(): void {
+    if (this.instance) this.bare = bareGeometry(this.instance.template);
+  }
+
   /** The sim announced an action of this actor with its wind-up in seconds. */
   castStarted(windup: number, recover = -1): void {
     this.contact.cast(windup, recover);
@@ -273,6 +303,7 @@ export class ActorVisual {
   /** Called once when the entity left the frame. Returns true when the visual must stay as a ghost. */
   release(): boolean {
     if (!this.instance) return false;
+    if (this.leaving) return (this.ghost = true);
     if ((this.dying || (this.flags & EntFlag.Dead) !== 0) && this.dissolve < 1) {
       this.ghost = true;
       this.dying = true;
@@ -369,16 +400,16 @@ export class ActorVisual {
     inp.forward = 0;
     inp.side = 0;
     inp.turnRate = 0;
-    inp.mode = AnimMode.Dead;
+    inp.mode = this.leaving ? AnimMode.Normal : AnimMode.Dead;
     inp.frozen = false;
     inp.stunned = false;
     this.present(ctx, info, ctx.feel ? dt * ctx.feel.worldRate : dt, dt, 0, 0, 1, 0);
-    return this.dissolve < 1;
+    return this.leaving ? this.alpha > 0.03 : this.dissolve < 1;
   }
 
   /** Height of the head above the ground when this is a living boss or warden, else 0 (camera framing). */
   get bossTop(): number {
-    if ((this.flags & (EntFlag.Boss | EntFlag.Miniboss)) === 0 || (this.flags & (EntFlag.Dead | EntFlag.Hidden)) !== 0 || this.dying || !this.instance) return 0;
+    if ((this.flags & (EntFlag.Boss | EntFlag.Miniboss)) === 0 || (this.flags & (EntFlag.Dead | EntFlag.Hidden)) !== 0 || this.dying || this.staged || !this.instance) return 0;
     return this.instance.template.height * (this.scale / Math.max(1e-3, this.instance.template.scale));
   }
 
@@ -388,7 +419,8 @@ export class ActorVisual {
     const tpl = inst.template;
     const flags = this.flags;
     // an image without substance: `ghost` (repeated attack, untouchable phase) is plainly one, a mirage almost real
-    const phantom = this.kind === EntKind.Enemy && (flags & EntFlag.Ghost) !== 0;
+    const enemy = this.kind === EntKind.Enemy && !this.staged;
+    const phantom = enemy && (flags & EntFlag.Ghost) !== 0;
     const mirage = this.kind === EntKind.Enemy && !phantom && (flags & EntFlag.Illusion) !== 0;
     const dead = this.input.mode === AnimMode.Dead;
     const rel = this.scale / Math.max(1e-3, tpl.scale);
@@ -412,13 +444,15 @@ export class ActorVisual {
     }
     this.visible = visible;
     // crowds of ordinary enemies use the simplified figure (heroes, elites and bosses never do)
-    if (info.lods && this.kind === EntKind.Enemy) inst.mesh.geometry = flags & (EntFlag.Boss | EntFlag.Miniboss | EntFlag.Elite) ? tpl.geometry : info.lods.pick(tpl.geometry);
+    if (this.bare) inst.mesh.geometry = this.bare;
+    else if (info.lods && this.kind === EntKind.Enemy) inst.mesh.geometry = flags & (EntFlag.Boss | EntFlag.Miniboss | EntFlag.Elite) ? tpl.geometry : info.lods.pick(tpl.geometry);
 
     // ── death / dissolve ──────────────────────────────────────────────────────────────────────────────
     if (dead) {
       this.deadTime += dt;
       const start = inst.animator.deathLength * 0.8 + 0.25;
-      if (this.deadTime > start) this.dissolve = Math.min(1, this.dissolve + dt / 0.75);
+      if (this.hold) this.dissolve = Math.max(0, this.dissolve - dt * 4);
+      else if (this.deadTime > start) this.dissolve = Math.min(1, this.dissolve + dt / 0.75);
     } else if (this.dissolve > 0) {
       // revived / reused
       this.dissolve = Math.max(0, this.dissolve - dt * 4);
@@ -429,7 +463,7 @@ export class ActorVisual {
     const wantBurrow = flags & EntFlag.Burrowed ? 1 : 0;
     this.burrow += (wantBurrow - this.burrow) * (1 - Math.exp(-9 * dt));
     if (this.spawnFade < 1) this.spawnFade = Math.min(1, this.spawnFade + dt / 0.4);
-    let wantAlpha = 1;
+    let wantAlpha = this.leaving ? 0 : 1;
     if ((flags & EntFlag.Stealthed) !== 0 || (status & S_STEALTH) !== 0) {
       wantAlpha = this.kind === EntKind.Enemy ? 0.1 : 0.42;
     }
@@ -531,7 +565,7 @@ export class ActorVisual {
       glow = 0.75 + 0.35 * (Math.sin(ctx.time * 13 + this.entId) > 0 ? 1 : 0);
       glowColor = COL_EXPOSED;
     }
-    if (dead || phantom) glow = 0;
+    if (dead || phantom || this.staged) glow = 0;
     this.glow += (glow - this.glow) * (1 - Math.exp(-8 * dt));
     const D = fx.uFxD.value;
     D.x = glowColor.r;
@@ -573,11 +607,11 @@ export class ActorVisual {
       const a = (info.blobShadows ? 0.62 : 0.34) * presence * weight;
       ctx.shadows.push(DecalShape.Blob, this.x, this.y, r * 1.25, r * 1.25, 0, 0x000000, 1, a);
     }
-    if (!dead && !phantom && (flags & (EntFlag.Elite | EntFlag.Boss | EntFlag.Miniboss)) !== 0) {
+    if (!dead && !phantom && !this.staged && (flags & (EntFlag.Elite | EntFlag.Boss | EntFlag.Miniboss)) !== 0) {
       const r = Math.max(0.7, tpl.shadowRadius * rel * 1.7);
       tmpColor.copy(flags & EntFlag.Elite ? this.eliteColor : COL_BOSS);
       ctx.decals.push(DecalShape.Rune, this.x, this.y, r, r, 0, tmpColor.getHex(), 1.2, 0.85 * presence, 1, 0, 0.03, 0.03, 0.6, this.entId);
-    } else if (this.kind === EntKind.Enemy && !dead && !phantom && presence > 0.05) {
+    } else if (enemy && !dead && !phantom && presence > 0.05) {
       const r = Math.max(0.5, tpl.shadowRadius * rel) * 1.45;
       ctx.decals.push(DecalShape.Corona, this.x, this.y, r, r, Math.PI / 2 - this.yaw, RING_ENEMY, 1, 0.9 * presence, 1, 0, 0.03, 0.03, 0.75, this.entId);
     }
@@ -592,7 +626,7 @@ export class ActorVisual {
     if (this.isPlayer && flags & EntFlag.Downed && this.input.mode !== AnimMode.Normal && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
 
     // ── condition: armour, open side, beacon ──────────────────────────────────────────────────────────
-    if (this.kind === EntKind.Enemy && !dead && !phantom && presence > 0.3) {
+    if (enemy && !dead && !phantom && presence > 0.3) {
       const foot = Math.max(0.55, tpl.shadowRadius * rel);
       if (armour !== SHIELD_NONE) armourSigns(ctx, armour, this.x, this.y, this.z, foot, height, this.entId);
       if (exposed || (flags & (EntFlag.WeakBack | EntFlag.WeakFront)) !== 0) weakSide(ctx, flags, this.x, this.y, foot, height, Math.PI / 2 - this.yaw, this.entId, (flags & (EntFlag.Boss | EntFlag.Miniboss | EntFlag.Elite)) !== 0);
@@ -606,7 +640,7 @@ export class ActorVisual {
 
     // ── health bar ────────────────────────────────────────────────────────────────────────────────────
     this.barFlash = Math.max(0, this.barFlash - real * 5);
-    if (info.showHealthBars && !dead && !phantom && !this.isPlayer && (flags & EntFlag.Boss) === 0 && maxHp > 0 && presence > 0.3) {
+    if (info.showHealthBars && !dead && !phantom && !this.staged && !this.isPlayer && (flags & EntFlag.Boss) === 0 && maxHp > 0 && presence > 0.3) {
       const frac = clamp01(hp / maxHp);
       const special = (flags & (EntFlag.Elite | EntFlag.Miniboss)) !== 0;
       this.barHold -= real;

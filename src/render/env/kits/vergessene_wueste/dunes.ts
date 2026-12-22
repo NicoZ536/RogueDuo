@@ -45,6 +45,8 @@ export interface DuneLook {
   glass: number;
   color: number;
   dark: number;
+  /** Height the sand sinks to where it stands between the camera and a hero. */
+  knee: number;
   /** Buried architecture: cells that carry masonry stay free, the sand behind stands at this height. */
   brim?: number;
   /** Lattice cells kept free (masonry, wall cells); 1 = nothing grows here. */
@@ -111,6 +113,28 @@ export class DuneField {
 }
 const tmp = { f: 0, k: 0 };
 
+/**
+ * The stage has an open front: sand between the camera and a hero (or the middle of the picture) sinks to knee height,
+ * point by point, together with the walls that hold it (INK_CUT in ink/glsl.ts, `stump` in env/ink/chunks.ts).
+ */
+const SINK = /* glsl */ `
+uniform vec4 uHero[ 2 ];
+uniform float uKnee;
+float roomFor( vec2 at, vec2 p, vec2 south, vec2 span ) {
+  vec2 d = p - at;
+  return smoothstep( span.x, span.y, dot( d, south ) ) * ( 1.0 - smoothstep( 29.0, 30.0, abs( d.x * south.y - d.y * south.x ) ) );
+}
+vec4 sink( vec4 wp ) {
+  if ( wp.y <= uKnee ) return wp;
+  vec3 fwd = - vec3( viewMatrix[ 0 ].z, viewMatrix[ 1 ].z, viewMatrix[ 2 ].z );
+  vec2 south = - normalize( fwd.xz + vec2( 0.0, - 1e-4 ) );
+  vec2 focus = cameraPosition.xz + fwd.xz * ( ( cameraPosition.y - 0.7 ) / max( 0.2, - fwd.y ) );
+  float gone = smoothstep( 1.4, 3.2, dot( wp.xz - focus, south ) );
+  for ( int i = 0; i < 2; i ++ ) gone = max( gone, uHero[ i ].w * roomFor( uHero[ i ].xy, wp.xz, south, vec2( 0.5, 1.7 ) ) );
+  wp.y = uKnee + ( wp.y - uKnee ) * ( 1.0 - 0.96 * gone );
+  return wp;
+}
+`;
 const FRAG_HEAD = /* glsl */ `
 #include <common>
 #include <fog_pars_fragment>
@@ -160,7 +184,7 @@ void main() {
     vec2 c = floor( q );
     float tri = step( fract( q.x ) + fract( q.y ), 1.0 );
     vec2 r = texture2D( tInkNoise, ( c + tri * 0.5 ) * 0.219 ).rb - 0.5;
-    N = normalize( N + vec3( r.x, 0.0, r.y ) * 0.9 );
+    N = normalize( N + vec3( r.x, 0.0, r.y ) * 0.6 );
   }
   float ndl = dot( N, uEclipseDirW ) * 0.5 + 0.5;
   vec2 uv = p * uRoom.xy;
@@ -170,7 +194,8 @@ void main() {
   float sun = band( vDune.x + ( n2 - 0.5 ) * 0.24, 0.5 );
   float mid = band( ndl, 0.72 ) * sun;
   float lit = band( ndl, 0.86 ) * sun;
-  float level = mid * 0.45 + lit * 0.55;
+  // fused sand lies outside the fighting ground: its planes stay below the brightness of the floor
+  float level = ( mid * 0.45 + lit * 0.55 ) * ( glass > 0.5 ? 0.42 : 1.0 );
   vec3 alb = mix( uSand, uDark, 0.34 * smoothstep( 0.45, 0.6, n1 ) );
   alb *= 0.94 + 0.12 * texture2D( tInkNoise, p * 0.41 ).g;
   float up = N.y;
@@ -187,26 +212,26 @@ void main() {
     // ripples of the wind, bent by the ground; they thin out on the bright crests
     float bend = ( texture2D( tInkNoise, p * 0.043 ).b - 0.5 ) * 3.2 + ( n2 - 0.5 ) * 0.7;
     float rp = strokes( a * 3.1 + bend, b, 0.2, 0.36 ) * ( 1.0 - slip ) * smoothstep( 0.7, 0.9, up );
-    col = mix( col, alb * light * vec3( 0.52, 0.44, 0.42 ), rp * 0.72 );
+    col = mix( col, alb * light * vec3( 0.52, 0.44, 0.42 ), rp * 0.42 );
     float rl = strokes( a * 3.1 + bend + 0.2, b, 0.1, 0.4 ) * ( 1.0 - slip ) * level;
-    col = mix( col, alb * light * 1.22, rl * 0.7 );
+    col = mix( col, alb * light * 1.14, rl * 0.45 );
     // slip face and shaded flanks: grains run down the slope, so do the lines
     float along = abs( N.x ) > abs( N.z ) ? p.y : p.x;
     float fall = strokes( along * 6.5 + ( n2 - 0.5 ) * 0.8, vDune.w * 3.0 + along * 0.2, 0.34, 0.3 );
     float shade = ( 1.0 - level ) * smoothstep( 0.98, 0.86, up );
-    col = mix( col, pen, fall * shade * 0.62 );
+    col = mix( col, pen, fall * shade * 0.34 );
     float flat1 = strokes( a * 4.2 + bend * 1.2, b, 0.24, 0.46 ) * ( 1.0 - sun ) * smoothstep( 0.86, 0.96, up );
-    col = mix( col, pen, flat1 * 0.4 );
+    col = mix( col, pen, flat1 * 0.28 );
     float cr = smoothstep( 0.93, 0.97, vDune.y ) * smoothstep( 0.35, 0.6, vDune.z ) * smoothstep( 0.3, 0.7, vDune.w );
-    col = mix( col, pen, cr * 0.7 * step( 0.3, texture2D( tInkNoise, vec2( b * 0.06, 0.3 ) ).r ) );
+    col = mix( col, pen, cr * 0.5 * step( 0.3, texture2D( tInkNoise, vec2( b * 0.06, 0.3 ) ).r ) );
     float hi = smoothstep( 0.82, 0.9, vDune.y ) * vDune.z * sun * ( 1.0 - slip );
-    col += uKey * alb * hi * 0.35;
+    col += uKey * alb * hi * 0.22;
   } else {
     vec3 V = normalize( cameraPosition - vWorld );
     float gl = pow( max( 0.0, dot( N, normalize( V + uEclipseDirW ) ) ), 26.0 ) * sun;
-    col += uKey * smoothstep( 0.3, 0.36, gl ) * 0.5;
+    col += uKey * smoothstep( 0.42, 0.48, gl ) * 0.16;
     float fall = strokes( ( p.x + p.y * 0.4 ) * 5.0, p.y, 0.3, 0.36 ) * ( 1.0 - level );
-    col = mix( col, pen, fall * 0.5 );
+    col = mix( col, pen, fall * 0.32 );
     float rim = 1.0 - max( 0.0, dot( N, V ) );
     col += uGlowA * smoothstep( 0.62, 0.8, rim ) * 0.18;
   }
@@ -230,8 +255,8 @@ export class Dunes {
     this.storm.set(Math.cos(look.wind), Math.sin(look.wind), look.glass, 0);
     const s = new Color(look.color);
     const d = new Color(look.dark);
-    this.mat = liquidMaterial(FRAG, light, { uRoom: { value: new Vector4(1 / l.w, 1 / l.h, l.w, l.h) }, uSand: { value: s }, uDark: { value: d }, uWind: { value: this.storm } }, false);
-    this.mat.vertexShader = 'attribute vec4 aDune;\nvarying vec4 vDune;\nvarying vec3 vNrm;\n' + this.mat.vertexShader.replace('void main() {', 'void main() {\n  vDune = aDune;\n  vNrm = normal;');
+    this.mat = liquidMaterial(FRAG, light, { uRoom: { value: new Vector4(1 / l.w, 1 / l.h, l.w, l.h) }, uSand: { value: s }, uDark: { value: d }, uWind: { value: this.storm }, uKnee: { value: look.knee } }, false);
+    this.mat.vertexShader = 'attribute vec4 aDune;\nvarying vec4 vDune;\nvarying vec3 vNrm;\n' + SINK + this.mat.vertexShader.replace('void main() {', 'void main() {\n  vDune = aDune;\n  vNrm = normal;').replace('vec4( position, 1.0 );', 'vec4( position, 1.0 );\n  wp = sink( wp );');
     this.trash.push(this.mat);
   }
   private readonly mat;

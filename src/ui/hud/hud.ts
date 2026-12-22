@@ -92,6 +92,7 @@ export class Hud {
   readonly actions: ActionBar;
 
   private readonly cCinematic: ClassCell;
+  private readonly cWorldCinematic: ClassCell;
   private readonly cBossMode: ClassCell;
   private readonly cHub: ClassCell;
   private readonly cThreat: ClassCell;
@@ -162,7 +163,10 @@ export class Hud {
     });
     this.actions = new ActionBar(o.input, o.tips ?? null);
     this.lessons = new LessonNote(o.tips ?? null);
-    this.emotes = new EmoteMenu((e) => emoteCommands(e, this.frame, this.me, (c) => this.client?.command(c)));
+    this.emotes = new EmoteMenu(
+      (e) => emoteCommands(e, this.frame, this.me, (c) => this.client?.command(c)),
+      (open) => o.input.setPicker(open ? this.emotes : null),
+    );
     this.elite.onAffix = (id) => this.lessons.offer({ key: `lesson:affix_${id}`, icon: affixIcon(id), text: affixAdvice(id) });
     this.player.cold.onShow = () => this.lessons.offer(this.client?.role === 'solo' ? LESSONS.coldSolo : LESSONS.cold);
     // what the room and the elite in front are up to belongs to the lines at the top centre
@@ -184,6 +188,7 @@ export class Hud {
     );
     this.worldEl = h('div.rdh-world', this.vignette.el, this.marks.el, this.floats.el, this.arrow.el, this.signs.el, this.aim.el);
     this.cCinematic = new ClassCell(this.el, 'is-cinematic');
+    this.cWorldCinematic = new ClassCell(this.worldEl, 'is-cinematic');
     this.cBossMode = new ClassCell(this.el, 'is-boss');
     this.cHub = new ClassCell(this.el, 'is-hub');
     this.cThreat = new ClassCell(this.el, 'has-threat');
@@ -207,9 +212,16 @@ export class Hud {
     this.scale = scale;
   }
 
-  /** Hide the HUD chrome during cutscenes / dialogs (the overlays draw above it). */
+  /** Keyboard / gamepad: open or close the signs for the partner (co-op only, like the horn). */
+  toggleEmotes(): void {
+    if (this.cCallShow.visible && !this.reconnect.visible) this.emotes.toggle(this.o.input.device);
+  }
+
+  /** Hide the HUD and its labels in the world during cutscenes / dialogs (the overlays draw above them). */
   setCinematic(on: boolean): void {
     this.cCinematic.set(on);
+    this.cWorldCinematic.set(on);
+    if (on) this.emotes.close();
   }
 
   private bind(client: GameClient): void {
@@ -225,12 +237,19 @@ export class Hud {
     this.link.reconnecting = session ? session.state.link === 'reconnecting' : false;
     this.link.stats = session ? session.state.stats : null;
     this.linkAcc = 1;
-    this.unbind = client.on('link', (l) => {
+    const offLink = client.on('link', (l) => {
       this.link.connected = l.connected;
       this.link.reconnecting = l.reconnecting;
       this.link.stats = l.stats;
       this.linkAcc = 1; // refresh the indicator on the next frame
     });
+    // a room that is entered late already has its lasting dangers
+    const offLayout = client.on('layout', (l) => this.threat.enter(l));
+    if (client.layout) this.threat.enter(client.layout);
+    this.unbind = () => {
+      offLink();
+      offLayout();
+    };
   }
 
   /** Another room: nothing that hung in the old one stays. */
@@ -321,7 +340,7 @@ export class Hud {
     this.arrow.update(frame, camera, this.vw, this.vh, partnerDowned, this.scale);
     this.doors.update(frame, camera, this.vw, this.vh, this.scale);
     this.floats.update(wdt, me, camera, this.vw, this.vh, this.scale);
-    this.threat.update(wdt, me, camera);
+    this.threat.update(wdt, me, camera, frame?.simTime);
     this.cThreat.set(this.threat.visible);
     this.elite.update(dt, frame, me);
     this.cAlert.set(this.threat.visible || this.elite.visible);
@@ -348,7 +367,7 @@ export class Hud {
       this.conn.set(coop, this.link.connected, stats);
       this.partner.setQuality(!coop ? -1 : !this.link.connected ? 0 : stats ? Math.max(0, Math.min(4, Math.round(stats.quality))) : -1);
     }
-    this.reconnect.set(this.absence(client, run), client.role, this.o.reconnectWindow ?? 60);
+    this.reconnect.set(this.absence(client, run), client.role, this.o.reconnectWindow ?? 60, run.expedition !== null);
     this.reconnect.update(dt);
     this.pauseNote.set(client.role !== 'solo' && run.paused && run.pauseReason === 'menu');
   }
@@ -378,8 +397,7 @@ export class Hud {
     const secs = `${Math.ceil(e.dur)} s`;
     if (e.kind === 'soulAct') this.callouts.show('Seelenakt gesperrt', DENY_COLOR, secs, DENY_SECONDS);
     else this.callouts.show(`${e.kind === 'skill' ? 'Vergessen' : 'Gestrichen'}: ${name}`, DENY_COLOR, secs, DENY_SECONDS);
-    if (e.kind === 'boon') this.player.buffRow.strike(e.dur);
-    else this.actions.denied(e.kind === 'skill' ? e.slot : undefined);
+    if (e.kind !== 'boon') this.actions.denied(e.kind === 'skill' ? e.slot : undefined);
     this.o.input.haptic([18, 40, 18]);
     this.lessons.offer(LESSONS[e.kind]);
   }
@@ -447,6 +465,7 @@ export class Hud {
         break;
       case 'room':
         this.clearWorld();
+        if (client.layout) this.threat.enter(client.layout);
         this.announcer.clear();
         break;
       default:

@@ -260,14 +260,14 @@ export function markWater(w: World, dur: number, minArea = 6): void {
 registerAttackPattern('vr_arena_lightning', {
   begin(c) {
     markWater(c.w, c.atk.windup);
-    c.w.emit({ t: 'env', change: 'lk_blitz_warn' });
+    c.w.emit({ t: 'env', change: 'lk_blitz_warn', hold: 'charge', dur: c.atk.windup });
     c.w.emit({ t: 'announce', text: 'Die Leitungen laden sich auf!', sub: 'Auf die Plattformen – oder an beide Schleusenräder', style: 'warning' });
   },
   fire(c) {
     c.ai.n[0] = P(c, 'duration', 5);
     c.ai.n[1] = 0;
     markWater(c.w, c.ai.n[0]);
-    c.w.emit({ t: 'env', change: 'lk_blitz_an' });
+    c.w.emit({ t: 'env', change: 'lk_blitz_an', hold: 'charge', dur: c.ai.n[0] });
   },
   active(c) {
     const w = c.w;
@@ -289,7 +289,7 @@ registerAttackPattern('vr_arena_lightning', {
     return ai.n[0] > 0;
   },
   end(c) {
-    c.w.emit({ t: 'env', change: 'lk_blitz_aus' });
+    c.w.emit({ t: 'env', change: 'lk_blitz_aus', hold: 'charge' });
   },
 });
 
@@ -309,15 +309,21 @@ class Audience {
   vertical = true;
   amount = 0;
   width = 7;
+  /** Announced: the hall wears its light until the audience is over. */
+  held = false;
 }
 const audiences = new WeakMap<Actor, Audience>();
 export function audienceRunning(e: Actor, _w: World): boolean {
   const a = audiences.get(e);
   return !!a && a.id === e.id && a.left > 0;
 }
-export function endAudience(e: Actor): void {
+export function endAudience(w: World, e: Actor): void {
   const a = audiences.get(e);
-  if (a) a.left = 0;
+  if (!a) return;
+  a.left = 0;
+  if (!a.held) return;
+  a.held = false;
+  w.emit({ t: 'env', change: 'lk_ewige_audienz_ende', hold: 'audience' });
 }
 registerPatternCondition('vr_eternal_audience', (c) => !decreeActive(c.w) && !audienceRunning(c.e, c.w));
 
@@ -367,7 +373,8 @@ registerAttackPattern('vr_eternal_audience', {
     a.at = Math.max(lo, Math.min(hi, n > 0 ? mid : (lo + hi) / 2));
     a.amount = c.amount;
     audienceMarks(w, a, c.atk.windup, 'boss');
-    w.emit({ t: 'env', change: 'lk_ewige_audienz' });
+    a.held = true;
+    w.emit({ t: 'env', change: 'lk_ewige_audienz', hold: 'audience' });
     w.emit({ t: 'announce', text: 'Ewige Audienz', sub: 'Bleibt in der Gasse des Hofstaats', style: 'warning' });
     courtRows(w, a, Math.round(P(c, 'courtiers', 12)));
   },
@@ -380,7 +387,7 @@ registerAttackPattern('vr_eternal_audience', {
     audienceMarks(c.w, a, a.tick, 'boss');
   },
   end(c, interrupted) {
-    if (interrupted) endAudience(c.e);
+    if (interrupted) endAudience(c.w, c.e);
   },
 });
 /** The courtiers are scenery: the renderer places its figures at these points. */
@@ -419,7 +426,11 @@ export function stepAudience(w: World, e: Actor, dt: number): void {
   }
   a.left -= dt;
   a.tick -= dt;
-  if (a.tick > 0) return;
+  // the last beat and the end need not fall into the same tick
+  if (a.tick > 0) {
+    if (a.left <= 0) endAudience(w, e);
+    return;
+  }
   const step = Math.max(0.2, atk.params.tick ?? 0.5);
   a.tick += step;
   const n = livingPlayers(w) > 0 ? playerTargets(w, players) : 0;
@@ -431,5 +442,5 @@ export function stepAudience(w: World, e: Actor, dt: number): void {
   if (a.left > 0) {
     audienceMarks(w, a, step, 'boss');
     courtRows(w, a, atk.params.courtiers ?? 12);
-  } else w.emit({ t: 'env', change: 'lk_ewige_audienz_ende' });
+  } else endAudience(w, e);
 }

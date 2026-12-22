@@ -8,7 +8,9 @@
  */
 import { FI_PROP_RULES } from '../../../data/content/world/finsternis/props';
 import type { RoomLayout } from '../../api';
+import { clearPath } from '../../ai/nav';
 import { registerKnownFlags } from '../../combat/flags';
+import { isFree } from '../../core/collision';
 import type { Actor, Interactable, InteractFn } from '../../core/entities';
 import type { World } from '../../core/world';
 import { spawnInteractable } from '../../interact';
@@ -262,6 +264,36 @@ export function soloEcho(w: World, ago: number, seconds: number): void {
       const k = (r.histN - back + HIST * 4) % HIST;
       leaveEcho(w, r.hx[i * HIST + k], r.hy[i * HIST + k], seconds);
     }
+    return;
+  }
+}
+
+const AWAY_STEPS = 16;
+/**
+ * The deep sun tears the echo away: it waits `dist` metres from the lone player at the end of a walk without detours,
+ * towards the open side of the room. Where the room is too narrow for that, as far away as it allows.
+ */
+export function soloEchoAway(w: World, dist: number, seconds: number): void {
+  if (!alone(w) || echoStands(w)) return;
+  const c = w.layout.tags.center;
+  for (let i = 0; i < 2; i++) {
+    const p = w.players[i];
+    if (!able(p)) continue;
+    const a = p.actor;
+    const home = Math.atan2((c ? c.y : w.layout.h / 2) - a.y, (c ? c.x : w.layout.w / 2) - a.x);
+    for (let d = dist; d >= 1; d -= 1) {
+      for (let k = 0; k < AWAY_STEPS; k++) {
+        // the way to the centre first, then further and further to both sides
+        const turn = ((k + 1) >> 1) * (k % 2 === 0 ? 1 : -1);
+        const dir = home + (turn * Math.PI * 2) / AWAY_STEPS;
+        const x = a.x + Math.cos(dir) * d;
+        const y = a.y + Math.sin(dir) * d;
+        if (!isFree(w, x, y, a.radius, false) || !clearPath(w, a.x, a.y, x, y, a.radius, false)) continue;
+        leaveEcho(w, x, y, seconds);
+        return;
+      }
+    }
+    leaveEcho(w, a.x, a.y, seconds);
     return;
   }
 }

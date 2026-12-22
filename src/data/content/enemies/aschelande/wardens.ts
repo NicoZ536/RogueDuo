@@ -71,12 +71,18 @@ export const AL_SCHLACKENBESTIE: BossDef = {
     // ── mechanic carriers ──
     mechanic(BESTIE, 'al_geysir_zyklus', 'Geysire der Halde', { interval: 4, interval_p2: 3, simultaneous: 1, simultaneous_p2: 2, clockwise: 1, clockwise_p2: 0, preGlow: 1 }),
     mechanic(BESTIE, 'al_geysir_panzerbruch', 'Panzerbruch', { armorBreak: 6, stun: 2, stun_p2: 1, hitRadius: 2.2, bossDamagePct: 0.02, icd: 8 }, { vfx: 'al_armor_shatter', audio: 'sfx_al_mb_schlackenbestie_panzerbruch' }),
+    atk(BESTIE, 'schlackenkreuz', 'Schlackenkreuz', 'cross', T(14, 0, 10, 1.1, 0.9), 1.2, 'fire', 'attack_heavy', { atSelf: 1, length: 11, width: 1.6, delay: 0.9, waves: 2, waveInterval: 1.2, rotateEach: 45, firstDelay: 6 }, {
+      telegraph: 'line',
+      vfx: 'ground_crack_lava',
+      audio: 'sfx_al_mb_schlackenbestie_stampfen',
+      ngPlus: true,
+    }),
   ],
   phases: [
     {
       name: 'Erstarrt',
       hpBelow: 1,
-      attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`],
+      attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`, `${BESTIE}_schlackenkreuz`],
       mechanics: ['al_geysir_zyklus', 'al_geysir_panzerbruch'],
       music: 'music_boss_schlackenbestie_p1',
       arenaState: 'al_halde_ruhig',
@@ -84,7 +90,7 @@ export const AL_SCHLACKENBESTIE: BossDef = {
     {
       name: 'Aufgebrochen',
       hpBelow: 0.5,
-      attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`, `${BESTIE}_kettenpeitsche`, `${BESTIE}_glutspur`, `${BESTIE}_kettenwurf`],
+      attacks: [`${BESTIE}_prankenhieb`, `${BESTIE}_sturmlauf`, `${BESTIE}_schlackespucken`, `${BESTIE}_stampfen`, `${BESTIE}_schlackenkreuz`, `${BESTIE}_kettenpeitsche`, `${BESTIE}_glutspur`, `${BESTIE}_kettenwurf`],
       mechanics: ['al_geysir_zyklus', 'al_geysir_panzerbruch'],
       onEnter: {
         announce: 'Die Kruste bricht auf.',
@@ -123,7 +129,7 @@ export const AL_ASCHEPRIESTER: BossDef = {
   lore: '„Asche zu Asche. Und nichts dazwischen.“ Vorn glaubt nicht an Erlösung, nur an Ordnung: Wer verbrannt ist, bekommt sein Gebet. Den Segen des Feuers bietet er jedem an, der müde aussieht.',
   model: PRIESTER,
   scale: 1.7,
-  radius: 0.8,
+  radius: 1.05,
   hp: 2800,
   damage: 24,
   speed: 3,
@@ -182,19 +188,25 @@ export const AL_ASCHEPRIESTER: BossDef = {
     }),
     // solo form of the mark: step into the ash of a heap
     mechanic(PRIESTER, 'al_mal_anker', 'Asche der Haufen', { anchors: 4, radius: 1.6 }),
+    atk(PRIESTER, 'kehrvers', 'Kehrvers', 'wave', T(16, 0, 12, 1.2, 0.8), 1.1, 'fire', 'roar', { radius: 12, speed: 6, count: 2, interval: 1.6, gaps: 2, gapDeg: 55, rotateEach: 60, firstDelay: 6 }, {
+      telegraph: 'ring',
+      vfx: 'wave_ash',
+      audio: 'sfx_al_mb_aschepriester_letzte_seite',
+      ngPlus: true,
+    }),
   ],
   phases: [
     {
       name: 'Litanei',
       hpBelow: 1,
-      attacks: [`${PRIESTER}_feuersaeulen`, `${PRIESTER}_fassschwung`, `${PRIESTER}_aschlinge`, `${PRIESTER}_weihrauch`],
+      attacks: [`${PRIESTER}_feuersaeulen`, `${PRIESTER}_fassschwung`, `${PRIESTER}_aschlinge`, `${PRIESTER}_weihrauch`, `${PRIESTER}_kehrvers`],
       music: 'music_boss_aschepriester_p1',
       arenaState: 'al_kapelle_litanei',
     },
     {
       name: 'Letzte Ölung',
       hpBelow: 0.5,
-      attacks: [`${PRIESTER}_feuersaeulen`, `${PRIESTER}_fassschwung`, `${PRIESTER}_weihrauch`, `${PRIESTER}_feuerstrahlen`, `${PRIESTER}_letzte_seite`],
+      attacks: [`${PRIESTER}_feuersaeulen`, `${PRIESTER}_fassschwung`, `${PRIESTER}_weihrauch`, `${PRIESTER}_feuerstrahlen`, `${PRIESTER}_letzte_seite`, `${PRIESTER}_kehrvers`],
       mechanics: ['al_mal_anker', 'split_soak'],
       onEnter: {
         announce: 'Asche zu Asche. Und nichts dazwischen.',

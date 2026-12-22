@@ -236,6 +236,27 @@ const nodes: TalentNode[] = [
     atRank1: { abilityMods: [param('dr_sturmboee', 'poisonStacks', 'add', 1)] },
     previewAbility: 'dr_sturmboee',
   },
+  {
+    id: 'drn_gewitterfront',
+    name: 'Gewitterfront',
+    desc: 'Sturmböe wird zur Blitzfähigkeit: Böe und Windzone verursachen Blitzschaden statt Naturschaden, und die Böe schockt getroffene Gegner mit {v} % Wahrscheinlichkeit.',
+    descValues: { v: [40] },
+    icon: 'storm:lightning',
+    kind: 'mod',
+    maxRank: 1,
+    pos: { x: 4, y: 5 },
+    requires: ['drn_sturmboee'],
+    requiredPoints: 10,
+    atRank1: {
+      abilityMods: [
+        flag('dr_sturmboee', 'gewitter'),
+        flag('dr_sturmboee', 'dtype:lightning'),
+        flag('dr_sturmboee', 'tag:lightning'),
+        param('dr_sturmboee', 'st_shock', 'add', 0.4),
+      ],
+    },
+    previewAbility: 'dr_sturmboee',
+  },
 
   // ── Tier 6: branch "Herrschaft" + co-op ───────────────────────────────────
   {

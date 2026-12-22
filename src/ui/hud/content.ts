@@ -89,8 +89,12 @@ export function roomName(type: RoomType): string {
   return ROOM_TYPE_NAMES[type] ?? 'Unbekannt';
 }
 
-/** Risk / reward hints of map nodes (MapNode.hint) → short German label. Unknown hints are shown as they are. */
+/** Names of the two places between the expeditions: the only ones the interface uses. */
+export const PLACE_NAMES = { hub: 'Die Letzte Zuflucht', training: 'Trainingshalle' } as const;
+
+/** Risk / reward hints of map nodes (MapNode.hint) → short German label. An unknown hint says nothing: ids are not for players. */
 const HINT_TEXT: Record<string, string> = {
+  danger: 'Gefährlich',
   elite: 'Hohes Risiko',
   rich: 'Reiche Beute',
   safe: 'Sicher',
@@ -102,7 +106,11 @@ const HINT_TEXT: Record<string, string> = {
 };
 export function hintText(hint: string | undefined): string {
   if (!hint) return '';
-  return HINT_TEXT[hint] ?? hint;
+  return HINT_TEXT[hint] ?? '';
+}
+/** Hints that warn: the door says so by colour and symbol, too. */
+export function hintWarns(hint: string | undefined): boolean {
+  return hint === 'danger' || hint === 'elite' || hint === 'cursed';
 }
 
 // ── synergies, soul acts, boons, materials ───────────────────────────────────

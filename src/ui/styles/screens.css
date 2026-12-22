@@ -281,6 +281,31 @@
 .rd-main__install {
   display: flex;
 }
+.rd-main__offer {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rd-root .rd-main__offerbtn {
+  min-width: 0;
+  min-height: var(--rd-tap);
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: 0 var(--rd-s1);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rd-root .rd-main__offerbtn:disabled {
+  opacity: 0.5;
+}
+.rd-main__offerlink {
+  text-decoration: underline;
+  text-decoration-color: var(--rd-bronze);
+  text-underline-offset: 3px;
+}
 .rd-steps {
   margin: 0;
   padding-left: 1.3em;
@@ -292,6 +317,10 @@
 }
 .rd-steps b {
   color: var(--rd-gold-hi);
+}
+.rd-steps .rd-steps__action {
+  display: flex;
+  margin-top: 4px;
 }
 
 /* ── settings ───────────────────────────────────────────────────────────── */
@@ -338,6 +367,34 @@
   flex-wrap: wrap;
   gap: var(--rd-s2);
 }
+.rd-bench__start {
+  flex: none;
+}
+.rd-bench__details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rd-s2);
+  padding: var(--rd-s2) 0;
+}
+/* the report is a table in plain text: it scrolls sideways instead of breaking its columns */
+.rd-bench__report {
+  align-self: stretch;
+  margin: 0;
+  padding: var(--rd-s2);
+  overflow-x: auto;
+  touch-action: pan-x pan-y;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: pre;
+  color: var(--rd-bone);
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.6);
+}
+.is-unavailable .rd-toggle {
+  opacity: 0.35;
+}
 .rd-settingspanel .rd-settings {
   padding-top: 0;
 }
@@ -378,6 +435,20 @@
   right: var(--rd-pad-r);
   display: flex;
   gap: var(--rd-s2);
+}
+
+/* landscape with the browser's bars (iPhone Safari): the menu must not run into the footer */
+@media (max-height: 350px) {
+  .rd-root .rd-main__entry {
+    min-height: 52px;
+  }
+  .rd-main__emblem svg {
+    width: 82px;
+    height: 82px;
+  }
+  .rd-root .rd-profile {
+    margin-top: 0;
+  }
 }
 
 /* small phones (≤ 700 px wide): tighter columns */

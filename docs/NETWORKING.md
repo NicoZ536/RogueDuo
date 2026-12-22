@@ -235,6 +235,36 @@ Fehlerzuordnung (`LobbyError`):
 - **Seitenneuladen** auf dem Client beendet dessen Sitzung; tritt er mit demselben Ticket wieder bei, ersetzt er den
   Platz, auf den der Host noch wartet (`disconnected {final:true, reason:'replaced'}`, dann neue Sitzung).
 
+### 4.1 Der Host fällt aus
+
+**Es gibt keine Übergabe des Hosts.** Simulation, Karte, Segen und Gegner leben nur im Arbeitsspeicher des Host-Geräts und werden
+nirgends gespeichert. Endet die App des Hosts, ist die laufende Expedition für beide verloren. Dasselbe gilt im Solospiel. Der Gast
+kann das Spiel nicht übernehmen, und auch der Host kann es nach einem Neustart nicht fortsetzen.
+
+| Was passiert | Was der Gast erlebt |
+|---|---|
+| Host verlässt das Spiel, lädt neu oder schließt die Seite | Die Seite schickt beim Schließen noch ein `bye`. Kommt es an, endet die Sitzung sofort: „Der Host hat die Sitzung beendet.“ |
+| Das System verwirft die App des Hosts, Absturz, Akku leer | Kein `bye`. Nach höchstens 6 s Funkstille beginnt die Wiederverbindung, sie läuft bis zum Ende des Fensters (60 s, offline länger). Dann: „Die Verbindung zum Host ist verloren.“ |
+| App des Hosts nur im Hintergrund | Das Spiel pausiert. Kommt der Host innerhalb des Fensters zurück, geht es weiter. Später ist der Gast fort, und der Host spielt allein weiter |
+
+In den ersten beiden Fällen landet der Gast im Hauptmenü. Nach einem Ausfall ohne `bye` steht dort noch bis zu 15 min
+„Zurück zu deinem Partner“. Das führt nur zurück, wenn dieselbe Sitzung des Hosts noch läuft; nach einem Neustart der App
+hat der Host eine neue Lobby mit neuem Code.
+
+| Bleibt (auf beiden Geräten im eigenen Profil) | Geht verloren |
+|---|---|
+| jede schon gutgeschriebene Belohnung (`grant`): Gegenstände, Gold, Material, Tränke, Erfahrung aus Ereignissen und Quests | Raum, Karte, Segen, Lebenspunkte |
+| Fortschritt (`progress`): Kills für Quests, besiegte Bosse, Story-Flags, Lore, Ausbau der Zuflucht | alles, was erst `finishRun` vergibt: Erfahrung aus Kämpfen, Seelenscherben, Abschluss der Expedition und das Siegel des Gebiets |
+| die bisher erreichten Klassen-, Seelen- und Paktstufen | Beute am Boden, die zu Beginn verbrauchten Elixiere und Tränke |
+
+Wer eine Expedition aufgibt oder scheitert, bekommt dagegen die Hälfte der Kampferfahrung und der Scherben. Gespeichert wird
+spätestens etwa eine Sekunde nach jeder Änderung, bei Boss- und Questbelohnungen, beim Wechsel in den Hintergrund und beim
+Schließen sofort. Was in der letzten Sekunde vor einem Absturz passiert, kann fehlen, und ein Ereignis, das den Gast nicht mehr
+erreicht hat, fehlt nur bei ihm.
+
+Danach kann jeder der beiden eine neue Lobby erstellen: Jedes Gerät hat den vollständigen Kampagnenstand, beim Verbinden werden
+beide zusammengeführt. Geprüft mit `tests/unit/docs/host-loss.test.ts` (Spielsitzung im Speicher), nicht mit echten Geräten.
+
 ## 5. Replikation
 
 ### 5.1 Snapshots (Host → Client, 20 Hz, Kanal `u`)
@@ -396,7 +426,10 @@ ohne Isolation ist TURN unnötig. Ohne TURN endet so ein Fall mit `ice_failed`. 
   ] }
   ```
 
-  Achtung: Die Datei ist öffentlich. Zugangsdaten darin kann jeder lesen und das Kontingent verbrauchen.
+  **Achtung: Die Datei ist öffentlich.** Zugangsdaten darin kann jeder lesen und das Kontingent verbrauchen, auch nach dem
+  Löschen noch über die Git-Historie. Für zwei Spieler ist der Eintrag in den Einstellungen der bessere Weg: Er bleibt auf dem
+  Gerät und wird auch nicht mit der Sicherung exportiert. Eine Liste in der Datei ersetzt die eingebaute vollständig,
+  also die STUN-Server mit aufführen.
   In `network.json` lassen sich außerdem `mqttBrokers`, `topicPrefix`, `lobbyTtl`, `heartbeatMs`, `timeoutMs` und
   `reconnectWindowMs` überschreiben; fehlt die Datei, gelten die eingebauten Werte.
 
@@ -475,7 +508,7 @@ Verbindungsweg gefunden" → `ice_failed`.
 
 ```bash
 npx tsc --noEmit -p tsconfig.net.json           # Typprüfung des Bereichs
-npx vitest run tests/unit/net tests/multiplayer  # 25 Dateien, 269 Tests (Node), ~25–60 s
+npx vitest run tests/unit/net tests/multiplayer  # 28 Dateien, 295 Tests (Node), 1–2 min
 node tests/e2e/net/run.mjs                       # 50 Schritte mit echtem WebRTC in Chromium, ~2,5 min
 node tests/e2e/net/run.mjs --no-mdns             # dasselbe mit echten statt mDNS-Adressen
 npx vitest run tests/unit/net/measure.test.ts tests/unit/net/interpolator.adversarial.test.ts --reporter verbose   # Messwerte ausgeben
@@ -558,7 +591,7 @@ letzten Zeilen des Verbindungsprotokolls in der Lobby.
 | 9 | Kamera-Erlaubnis verweigern | Meldung „Kein Kamerazugriff …“, Code-Eingabe bleibt möglich |
 | 10 | 20 min spielen, dabei auf Ruckeln der Partnerfigur und der Gegner achten (B = Client) | flüssig; Balken bleiben bei 3–4; kein Springen zurück |
 | 11 | Gast-WLAN oder B im Mobilfunk | erwartet `ice_failed` mit Hinweis; mit eingetragenem TURN-Server Weg „über TURN-Relay“ |
-| 12 | A schließt den Tab / beendet die App | B: „Der Host hat die Lobby geschlossen.“ oder nach 60 s Zeitüberschreitung |
+| 12 | A schließt den Tab / beendet die App | in der Lobby bei B: „Der Host hat die Lobby geschlossen.“; im Spiel: „Der Host hat die Sitzung beendet.“ oder nach etwa 60 s „Die Verbindung zum Host ist verloren.“, dann Hauptmenü. Erhaltene Beute ist bei beiden noch da (Abschnitt 4.1) |
 
 Wenn Schritt 1 scheitert, zuerst Abschnitt 8 (Client-Isolation, mDNS) durchgehen und Schritt 8 (Offline-Modus)
 probieren — er umgeht die Broker, nicht aber ein Netz, das Geräte voneinander trennt.
@@ -602,7 +635,8 @@ noch im Spiel und nur die Verbindung kommt von selbst zurück, meldet er dem Hos
 
 **Expedition.** `scene` trägt bei einer laufenden Expedition `setup` und ihre Nummer `run`. Der Gast bezahlt Elixiere und
 Trankvorrat einmal je Nummer, auch bei späterem Beitritt. Sein `loadout` schickt er neu, wenn er ins Lager zurückkehrt, eine
-Expedition vorschlägt oder zustimmt. Ein Vorschlag wartet bei einem kurzen Abbruch auf den Partner; erst wenn dieser
+Expedition vorschlägt oder zustimmt oder in einem Ereignis eine Wahl trifft (sein Gold kann sich geändert haben). Ein
+Vorschlag wartet bei einem kurzen Abbruch auf den Partner; erst wenn dieser
 endgültig weg ist, wird er verworfen. Hat ein Spieler dem Aufgeben zugestimmt und der andere verlässt das Spiel, endet die
 Expedition.
 

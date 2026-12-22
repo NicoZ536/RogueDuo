@@ -67,6 +67,17 @@ export interface RoomStat {
   kills: number;
 }
 
+/** How well a bot plays. Default: a decent player. */
+export interface BotSkill {
+  /** Seconds before it reacts to something new on the ground. */
+  reaction: number;
+  /** Ticks between two looks at the skill bar. */
+  skillTicks: number;
+}
+export const DECENT: BotSkill = { reaction: REACTION, skillTicks: 12 };
+/** Somebody in the first hour: slow to react, often forgets a ready skill — but careful (steps out, drinks in time). */
+export const BEGINNER: BotSkill = { reaction: 0.45, skillTicks: 48 };
+
 /** Player-like bot: navigation, puzzles and doors come from the expedition kit, fighting is implemented here. */
 export class PlayerBots extends Bots {
   private live: Tele[] = [];
@@ -84,6 +95,7 @@ export class PlayerBots extends Bots {
   private room: RoomStat | null = null;
   private serialSeen = -1;
   private readonly strafe = [1, -1];
+  skill: BotSkill = DECENT;
 
   override step(): void {
     const w = this.sim.world;
@@ -167,7 +179,7 @@ export class PlayerBots extends Bots {
   }
 
   private danger(t: Tele, x: number, y: number): boolean {
-    if (!t.hostile || t.soul || this.sim.time < t.t + REACTION) return false;
+    if (!t.hostile || t.soul || this.sim.time < t.t + this.skill.reaction) return false;
     const f = t.follow ? this.sim.world.getActor(t.follow) : null;
     if (f && f.player) return false;
     return shapeContains(t.shape, f ? f.x : t.x, f ? f.y : t.y, t.dir, x, y, 0.6);
@@ -285,7 +297,7 @@ export class PlayerBots extends Bots {
     if (fd < reach && see) {
       buttons |= Btn.Attack;
       const hud = sim.hud(i);
-      for (let s = 1; s <= 5; s++) if (s !== 4 && hud.slots[s]?.usable && (this.tick + s * 7 + i * 3) % 12 === 0) sim.command(i, { c: 'cast', slot: s });
+      for (let s = 1; s <= 5; s++) if (s !== 4 && hud.slots[s]?.usable && (this.tick + s * 7 + i * 3) % this.skill.skillTicks === 0) sim.command(i, { c: 'cast', slot: s });
       if (sim.run.soulEnergy >= 60 && this.tick % 60 === i * 30) {
         buttons |= Btn.Soul;
         this.soulActs++;
@@ -422,7 +434,7 @@ export interface RunResult {
 }
 
 /** One expedition with the heroes' current builds. */
-export function playExpedition(heroes: Hero[], expedition: string, attempt: number, seed: number, over: Partial<ExpeditionSetup> = {}, maxMinutes = 45): RunResult {
+export function playExpedition(heroes: Hero[], expedition: string, attempt: number, seed: number, over: Partial<ExpeditionSetup> = {}, maxMinutes = 45, skill: BotSkill = DECENT): RunResult {
   for (const h of heroes) h.prepare();
   const session = `${expedition}#${attempt}#${seed}`;
   const levels = heroes.map((h) => h.level);
@@ -431,6 +443,7 @@ export function playExpedition(heroes: Hero[], expedition: string, attempt: numb
   sim.drainEvents(boot);
   sim.startExpedition({ regionId: 'fluesterwald', expeditionId: expedition, difficulty: 'wanderer', modifiers: [], seed, ngPlus: false, ...over });
   const bots = new PlayerBots(sim, { patient: true, door: (_s, choices) => (attempt + choices.length) % choices.length });
+  bots.skill = skill;
   let summary: Extract<SimEvent, { t: 'runEnd' }>['summary'] | null = null;
   bots.onEvent = (e) => {
     heroes.forEach((h, i) => h.handle(e, session, i, heroes.length > 1));

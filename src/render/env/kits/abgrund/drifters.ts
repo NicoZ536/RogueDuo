@@ -3,10 +3,11 @@
  * breathe. They are taken out of the baked scenery and drawn as a few instanced meshes; when gravity tips, all of them
  * lean and slide the same way. No allocations per frame.
  */
-import { DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { Color, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import type { PropInst } from '../../../../sim/api';
 import { getInstancedPropMaterial } from '../../../models/material';
 import { propVisuals } from '../../props';
+import { DUSK } from './look';
 import { hash } from './shapes';
 
 interface Way {
@@ -34,6 +35,8 @@ interface Item {
   yaw: number;
   scale: number;
   phase: number;
+  /** Brightness: over the drop everything sinks into the dusk, so that no boulder passes for a piece of the way. */
+  tone: number;
 }
 interface Batch {
   mesh: InstancedMesh;
@@ -47,6 +50,7 @@ const AXIS = new Vector3();
 const P = new Vector3();
 const S = new Vector3();
 const M = new Matrix4();
+const C = new Color();
 
 export class Drifters {
   readonly group = new Group();
@@ -60,7 +64,7 @@ export class Drifters {
   private flowTo = 1;
   private clock: number;
 
-  constructor(props: readonly PropInst[], seed: number) {
+  constructor(props: readonly PropInst[], seed: number, over: (x: number, y: number) => boolean = () => false) {
     this.group.name = 'ab.drifters';
     this.clock = hash(seed) * 40;
     const by = new Map<string, { id: string; v: number; items: Item[] }>();
@@ -70,13 +74,14 @@ export class Drifters {
       const key = p.def + '|' + v;
       let b = by.get(key);
       if (!b) by.set(key, (b = { id: p.def, v, items: [] }));
-      b.items.push({ x: p.x, y: p.y, yaw: Math.PI / 2 - p.rot, scale: p.scale > 0 ? p.scale : 1, phase: hash(p.x * 3.1 + p.y * 7.7 + seed) });
+      b.items.push({ x: p.x, y: p.y, yaw: Math.PI / 2 - p.rot, scale: p.scale > 0 ? p.scale : 1, phase: hash(p.x * 3.1 + p.y * 7.7 + seed), tone: /_far$/.test(p.def) ? 0.42 : over(p.x, p.y) ? DUSK : 1 });
     }
     for (const b of by.values()) {
       const g = propVisuals.geometry(b.id, b.v);
       if (!g) continue;
       const mesh = new InstancedMesh(g, getInstancedPropMaterial(), b.items.length);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+      b.items.forEach((it, i) => mesh.setColorAt(i, C.setRGB(it.tone, it.tone, it.tone)));
       mesh.frustumCulled = false;
       mesh.castShadow = false;
       mesh.name = b.id;

@@ -1,19 +1,30 @@
 /** Main menu. */
 import { installState, onInstallChange, promptInstall } from '@/pwa/install';
-import { button } from '../core/components';
+import { button, iconButton } from '../core/components';
 import { clear, h } from '../core/dom';
 import { emblemEl } from '../core/emblem';
 import { fmtInt } from '../core/format';
 import { icon } from '../core/icon';
 import { Screen } from '../core/view';
+import { declineDeviceTest, runDeviceTest, shouldOfferDeviceTest } from './deviceTest';
 import { hasJoinLink, takeJoinLink } from './joinLink';
 import { rejoinText } from './rejoin';
+import { backupInput, exportBackup, hasProgress } from './settings/backup';
 import { classDef, classIcon, localName } from './shared';
+
+/** "Neu anfangen" holds until the app is started again; the first chosen class ends the offer anyway. */
+let importDeclined = false;
+
+/** One quiet line of text to tap; the framed buttons beside it stay the menu. */
+function offerButton(label: string, glyph: string, question: string, onClick: () => void): HTMLButtonElement {
+  return h('button.rd-main__offerbtn', { type: 'button', onclick: onClick, aria: { label: question + label } }, icon(glyph, 18), h('span.rd-ellipsis', question ? h('span.rd-dim', question) : null, h('span.rd-main__offerlink', label)));
+}
 
 export class MainScreen extends Screen {
   override backTarget = null;
   private profileEl = h('button.rd-profile', { type: 'button' });
   private installEl = h('div.rd-main__install');
+  private offerEl = h('div.rd-main__offer');
 
   mount(): void {
     const { ctx } = this;
@@ -51,16 +62,27 @@ export class MainScreen extends Screen {
     const footer = h(
       'footer.rd-main__footer',
       this.installEl,
-      h('div.rd-grow'),
-      button({ label: `Version ${ctx.version} · Credits`, variant: 'ghost', size: 'sm', icon: 'info', onClick: () => ctx.navigate('credits') }),
+      this.offerEl,
+      button({ label: 'Credits', variant: 'ghost', size: 'sm', icon: 'info', onClick: () => ctx.navigate('credits') }),
     );
 
     this.el.append(h('div.rd-main__cols', brand, menu), footer);
 
     this.renderProfile();
     this.renderInstall();
-    this.sub(ctx.profile.on('change', () => this.renderProfile()));
-    this.sub(onInstallChange(() => this.renderInstall()));
+    this.renderOffer();
+    this.sub(
+      ctx.profile.on('change', () => {
+        this.renderProfile();
+        this.renderOffer();
+      }),
+    );
+    this.sub(
+      onInstallChange(() => {
+        this.renderInstall();
+        this.renderOffer();
+      }),
+    );
     ctx.audio.music('music_main_menu', 1.5);
   }
 
@@ -79,6 +101,40 @@ export class MainScreen extends Screen {
       ),
       icon('swap', 18),
     );
+  }
+
+  /** At most one short offer beside the menu; it never stands in the way of playing and can be waved off for good. */
+  private renderOffer(): void {
+    const { ctx } = this;
+    const p = ctx.profile.profile;
+    clear(this.offerEl);
+    const st = installState();
+    if (st.standalone && st.ios && !hasProgress(p) && !importDeclined) {
+      // the home-screen app has a storage of its own: whoever played in the browser starts from nothing here
+      const file = backupInput(ctx, { gone: () => this.scope.disposed, report: (text, ok) => ok || ctx.toast(text, 'bad') });
+      this.offerEl.append(
+        offerButton('Spielstand importieren', 'journal', 'Schon im Browser gespielt? ', () => file.click()),
+        iconButton({
+          icon: 'close',
+          label: 'Neu anfangen',
+          size: 16,
+          variant: 'plain',
+          onClick: () => {
+            importDeclined = true;
+            this.renderOffer();
+          },
+        }),
+        file,
+      );
+      return;
+    }
+    if (!shouldOfferDeviceTest(p.settings)) return;
+    const start = offerButton('Grafik an dein Gerät anpassen', 'stats', '', async () => {
+      start.disabled = true;
+      await runDeviceTest(ctx, () => this.scope.disposed);
+      start.disabled = false;
+    });
+    this.offerEl.append(start, iconButton({ icon: 'close', label: 'Nicht anpassen', size: 16, variant: 'plain', onClick: () => declineDeviceTest(ctx) }));
   }
 
   private renderInstall(): void {
@@ -105,13 +161,23 @@ export class MainScreen extends Screen {
   }
 
   private showIosHint(otherBrowser: boolean): void {
+    const save = hasProgress(this.ctx.profile.profile);
     const steps = h(
       'ol.rd-steps',
+      save
+        ? h(
+            'li',
+            h('b', 'Sichere zuerst deinen Spielstand'),
+            ' – die App auf dem Home-Bildschirm hat einen eigenen Speicher und beginnt leer.',
+            button({ label: 'Sicherung exportieren', icon: 'scroll', size: 'sm', class: 'rd-steps__action', onClick: () => void exportBackup(this.ctx) }),
+          )
+        : null,
       otherBrowser ? h('li', 'Öffne diese Seite in ', h('b', 'Safari'), '.') : null,
-      h('li', 'Tippe unten in der Leiste auf ', h('b', 'Teilen'), ' (Quadrat mit Pfeil nach oben).'),
-      h('li', 'Wähle ', h('b', '„Zum Home-Bildschirm“'), '.'),
-      h('li', 'Starte Rogue Duo über das neue Symbol – im Vollbild und auch offline.'),
+      h('li', 'Tippe in Safari auf ', h('b', 'Teilen'), ' (Quadrat mit Pfeil nach oben) und wähle ', h('b', '„Zum Home-Bildschirm“'), '.'),
+      save
+        ? h('li', 'Starte Rogue Duo über das neue Symbol, tippe auf ', h('b', '„Spielstand importieren“'), ' und wähle die gesicherte Datei.')
+        : h('li', 'Starte Rogue Duo über das neue Symbol – im Vollbild und auch offline.'),
     );
-    this.ui.modal({ title: 'Als App installieren', icon: 'home:gold', body: steps, actions: [{ label: 'Verstanden', variant: 'primary' }] });
+    this.ui.modal({ title: 'Als App installieren', icon: save ? undefined : 'home:gold', body: steps, actions: [{ label: 'Verstanden', variant: 'primary' }] });
   }
 }

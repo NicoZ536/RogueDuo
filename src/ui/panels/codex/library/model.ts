@@ -59,7 +59,9 @@ export interface LoreGroupVm {
   sections: LoreSectionVm[];
 }
 
+/** Entries with an `unlockFlag` are revealed by their event; those of NG+ still have to be found, the flag only opens the search. */
 export function loreFound(c: CampaignState, def: LoreDef): boolean {
+  if (def.ngPlus) return c.lore.includes(def.id);
   return c.lore.includes(def.id) || (!!def.unlockFlag && hasFlag(c, def.unlockFlag));
 }
 

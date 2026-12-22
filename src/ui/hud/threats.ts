@@ -1,15 +1,16 @@
 /**
- * What the whole room is about to do or doing right now (eclipse pulse, tilting gravity, sandstorm, sleeping traps):
- * one small chip with symbol, seconds and direction. The simulation announces a state with an 'env' event; seconds
+ * What the whole room is about to do or doing right now (eclipse pulse, tilting gravity, sandstorm, sleeping traps,
+ * rising water, current in the water, the bond turned against the two): one small chip with symbol, seconds and direction. The simulation announces a state with an 'env' event; seconds
  * and direction come with the events around it ('telegraph', 'vfx', 'hazard'), so an unknown time shows no number.
  */
 import type { CameraControl, ViewEntity } from '@/render/api';
+import { simAdvance } from '@/shared/math';
 import type { RoomLayout, SimEvent } from '@/sim/api';
 import { h } from '../core/dom';
 import { icon } from '../core/icon';
 import { ClassCell, IntCell, ShowCell, TextCell, VarCell, domStats } from './patch';
 
-export type ThreatKind = 'eclipse' | 'gravity' | 'storm' | 'traps';
+export type ThreatKind = 'eclipse' | 'gravity' | 'storm' | 'traps' | 'tide' | 'charge' | 'bond';
 type Phase = 0 | 1 | 2 | 3;
 const NONE = 0;
 const WARN = 1;
@@ -17,15 +18,20 @@ const ON = 2;
 /** The good time is over (traps awake again): said for a moment. */
 const OVER = 3;
 
-const KINDS: readonly ThreatKind[] = ['eclipse', 'gravity', 'storm', 'traps'];
+const KINDS: readonly ThreatKind[] = ['eclipse', 'gravity', 'storm', 'traps', 'tide', 'charge', 'bond'];
 const INFO: Record<ThreatKind, { icon: string; warn: string; on: string; over: string }> = {
   eclipse: { icon: 'eclipse', warn: 'Finsternispuls', on: 'Finsternispuls', over: '' },
   gravity: { icon: 'spiral', warn: 'Schwerkraft kippt', on: 'Schwerkraft', over: '' },
   storm: { icon: 'wind', warn: 'Sandsturm', on: 'Sandsturm', over: '' },
   traps: { icon: 'trap', warn: 'Fallen', on: 'Fallen schlafen', over: 'Fallen wieder scharf' },
+  tide: { icon: 'wave', warn: 'Wasser steigt', on: 'Hochwasser', over: '' },
+  charge: { icon: 'bolt', warn: 'Blitz ins Wasser', on: 'Wasser unter Strom', over: '' },
+  bond: { icon: 'link', warn: 'Seelenband', on: 'Seelenband', over: '' },
 };
-/** 'env' change → state. */
-const ENV: Record<string, [ThreatKind, Phase]> = {
+/** Water that is falling again: still high, but no longer a threat to run from. */
+const EBB = 'Wasser fällt';
+/** 'env' change → state, with its own words where a kind has several rules. */
+const ENV: Record<string, [ThreatKind, Phase, string?]> = {
   eclipse_warn: ['eclipse', WARN],
   eclipse_strike: ['eclipse', NONE],
   ab_gravity_warn: ['gravity', WARN],
@@ -35,7 +41,31 @@ const ENV: Record<string, [ThreatKind, Phase]> = {
   vw_storm_off: ['storm', NONE],
   vw_traps_off: ['traps', ON],
   vw_traps_on: ['traps', OVER],
+  vr_flood_high: ['tide', ON],
+  vr_flood_low: ['tide', NONE],
+  gw_hochwasser: ['tide', ON],
+  gw_niedrigwasser: ['tide', NONE],
+  gw_abgelassen: ['tide', NONE],
+  lk_flut: ['tide', ON],
+  lk_knietief: ['tide', NONE],
+  lk_abgelassen: ['tide', NONE],
+  lk_vater: ['tide', NONE],
+  lk_blitz_warn: ['charge', WARN],
+  lk_blitz_an: ['charge', ON],
+  lk_blitz_aus: ['charge', NONE],
+  bond_far_warn: ['bond', WARN, 'Band strafft sich'],
+  bond_far: ['bond', ON, 'Nah beieinander'],
+  bond_near_warn: ['bond', WARN, 'Band verknotet sich'],
+  bond_near: ['bond', ON, 'Abstand halten'],
+  bond_knot: ['bond', WARN, 'Vertauschung'],
+  soul_overfill: ['bond', WARN, 'Band entladen'],
+  bond_crimson: ['bond', NONE],
+  bond_normal: ['bond', NONE],
 };
+/** The fight is over: what it did to the room ends with it. */
+const ALL_CLEAR: ReadonlySet<string> = new Set(['normal', 'seal_restored']);
+/** Kinds whose warning gets its seconds (and direction) from the telegraph that follows it. */
+const BY_TELEGRAPH: ReadonlySet<ThreatKind> = new Set<ThreatKind>(['eclipse', 'gravity']);
 /** Effects that carry direction and duration of a state. */
 const FX: Record<string, [ThreatKind, Phase]> = {
   ab_gravity_arrow: ['gravity', WARN],
@@ -43,7 +73,7 @@ const FX: Record<string, [ThreatKind, Phase]> = {
   wind_warn_sand: ['storm', WARN],
 };
 /** Room hazards (HazardDef id) that are such a state themselves. */
-const HAZARDS: Record<string, ThreatKind> = { hz_sandstorm: 'storm', hz_eclipse_pulse: 'eclipse' };
+const HAZARDS: Record<string, ThreatKind> = { hz_sandstorm: 'storm', hz_eclipse_pulse: 'eclipse', hz_flood: 'tide' };
 
 /** A warning whose time ran out waits this long for the strike, then it is taken down. */
 const GRACE = 1.5;
@@ -58,6 +88,8 @@ interface State {
   timed: boolean;
   dir: number;
   hasDir: boolean;
+  /** Words of this state instead of those of its kind ('' = none). */
+  text: string;
   /** Telegraph that belongs to the warning (its end cancels it). */
   tele: number;
 }
@@ -79,11 +111,13 @@ export class ThreatChip {
   private readonly cRot = new VarCell(this.arrowEl, '--rot', 20);
   private readonly cWarn: ClassCell;
   private readonly cCalm: ClassCell;
-  private readonly states: State[] = KINDS.map(() => ({ phase: NONE, t: 0, timed: false, dir: 0, hasDir: false, tele: 0 }));
+  private readonly states: State[] = KINDS.map(() => ({ phase: NONE, t: 0, timed: false, dir: 0, hasDir: false, tele: 0, text: '' }));
   /** Kind whose warning still waits for a telegraph with its duration (-1 = none). */
   private pending = -1;
   private shownIcon = -1;
   private live = 0;
+  /** Simulation time of the frame before, -1 = none. */
+  private simT = -1;
 
   constructor() {
     this.el = h('div.rdh-threat', { hidden: true, role: 'status' }, this.iconHost, this.textEl, this.timeEl, this.arrowEl);
@@ -96,8 +130,13 @@ export class ThreatChip {
     return this.cShow.visible;
   }
 
-  private set(kind: ThreatKind, phase: Phase, dur?: number, dir?: number): void {
+  private set(kind: ThreatKind, phase: Phase, dur?: number, dir?: number, text = ''): void {
     const s = this.states[KINDS.indexOf(kind)] as State;
+    if (text !== s.text) {
+      // another rule of the same kind: its clock starts anew
+      s.text = text;
+      s.timed = false;
+    }
     if (phase !== s.phase) {
       s.phase = phase;
       s.timed = false;
@@ -126,10 +165,14 @@ export class ThreatChip {
   handleEvent(e: SimEvent, layout: RoomLayout | null): void {
     switch (e.t) {
       case 'env': {
+        if (ALL_CLEAR.has(e.change)) {
+          this.clear();
+          return;
+        }
         const c = ENV[e.change];
         if (!c) return;
-        this.set(c[0], c[1]);
-        this.pending = c[1] === WARN ? KINDS.indexOf(c[0]) : -1;
+        this.set(c[0], c[1], e.dur, e.dir, c[2]);
+        this.pending = c[1] === WARN && BY_TELEGRAPH.has(c[0]) ? KINDS.indexOf(c[0]) : -1;
         return;
       }
       case 'vfx': {
@@ -168,6 +211,11 @@ export class ThreatChip {
           if (inst.id !== e.id) continue;
           const kind = HAZARDS[inst.def];
           if (!kind) return;
+          // a warning while the water is high: it falls
+          if (kind === 'tide' && e.state === 'warn' && (this.states[KINDS.indexOf('tide')] as State).phase === ON) {
+            this.set('tide', ON, e.dur, undefined, EBB);
+            return;
+          }
           // the pulse strikes at once: only its warning is a state
           const phase = e.state === 'warn' ? WARN : e.state === 'on' && kind !== 'eclipse' ? ON : NONE;
           this.set(kind, phase, phase === NONE ? undefined : e.dur, phase === NONE ? undefined : e.dir);
@@ -189,8 +237,17 @@ export class ThreatChip {
     for (let i = 0; i < KINDS.length; i++) this.set(KINDS[i] as ThreatKind, NONE);
   }
 
-  /** `dt` = 0 while the game is paused. */
-  update(dt: number, me: ViewEntity | null, camera: CameraControl): void {
+  /** A room somebody enters late: what lasts in it (RoomLayout.holds, HazardInst.state) counts as if it had just begun. */
+  enter(layout: RoomLayout): void {
+    this.clear();
+    for (const h of layout.holds ?? []) if (ENV[h.change]?.[1] !== OVER) this.handleEvent({ t: 'env', change: h.change, dir: h.dir }, layout);
+    for (const h of layout.hazards) if (h.state !== undefined) this.handleEvent({ t: 'hazard', id: h.id, state: h.state, dir: h.stateDir }, layout);
+  }
+
+  /** `frameDt` = 0 while the game is paused; `simTime` = FrameView.simTime: the seconds of the chip are seconds of the world. */
+  update(frameDt: number, me: ViewEntity | null, camera: CameraControl, simTime?: number): void {
+    const dt = simAdvance(this.simT, simTime, frameDt);
+    this.simT = simTime ?? -1;
     if (this.live === 0) {
       this.cShow.set(false);
       return;
@@ -202,13 +259,15 @@ export class ThreatChip {
       if (s.phase === NONE) continue;
       if (s.timed || s.phase === OVER) {
         s.t -= dt;
-        if (s.t < (s.phase === OVER ? 0 : i === 0 ? -PULSE_GRACE : -GRACE)) {
+        if (s.t < (s.phase === OVER ? 0 : KINDS[i] === 'eclipse' ? -PULSE_GRACE : -GRACE)) {
           s.phase = NONE;
           this.count();
           continue;
         }
       }
-      const r = s.phase === WARN ? 3 : i === 3 ? 1 : 2;
+      const kind = KINDS[i] as ThreatKind;
+      // the water of a whole phase of a fight gives way to whatever has a clock
+      const r = s.phase === WARN ? 3 : kind === 'traps' ? 1 : kind === 'tide' && !s.timed ? 1.5 : 2;
       if (r > rank) {
         rank = r;
         best = i;
@@ -223,9 +282,9 @@ export class ThreatChip {
       this.iconHost.replaceChildren(icon(info.icon, 14));
       domStats.writes++;
     }
-    this.cText.set(s.phase === WARN ? info.warn : s.phase === OVER ? info.over : info.on);
+    this.cText.set(s.text !== '' ? s.text : s.phase === WARN ? info.warn : s.phase === OVER ? info.over : info.on);
     this.cWarn.set(s.phase === WARN);
-    this.cCalm.set(best === 3 && s.phase === ON);
+    this.cCalm.set((KINDS[best] === 'traps' || s.text === EBB) && s.phase === ON);
     const time = s.timed && s.t > 0;
     this.cTimeShow.set(time);
     if (time) this.cTime.set(Math.ceil(s.t));

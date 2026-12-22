@@ -21,6 +21,11 @@ const HEAD_LINE = 0.78;
 const HERO_LINE = 0.62;
 const FEET_LINE = 0.78;
 const BOSS_ZOOM_MAX = 1.45;
+/** Share of the half picture width a boss may fill: up to the rim on the left, up to the thumb buttons on the right. */
+const BOSS_LEFT = 0.88;
+const BOSS_RIGHT = 0.52;
+/** The hero keeps this far inside both rims. */
+const HERO_SIDE = 0.8;
 const DEG = Math.PI / 180;
 
 type Ease = 'linear' | 'inout' | 'out';
@@ -278,7 +283,11 @@ export class CameraRig implements CameraControl {
         const headFree = t / headK;
         const headCost = (hh * (cp + t * sp)) / headK;
         const needDist = (north + headCost) / (perDist + headFree);
-        wantPair = Math.max(wantPair, clamp(1 + (needDist / d0 - 1) * near, 1, BOSS_ZOOM_MAX));
+        // sideways: the whole figure stands between the left rim and the thumb buttons, the hero beside it
+        const body = clamp(this.bossTop * 0.36, 0.8, 2.6);
+        const spanNeed = dx > 0 ? (dx + body) / (HERO_SIDE + BOSS_RIGHT) : (body - dx) / (HERO_SIDE + BOSS_LEFT);
+        const needWide = spanNeed / (tanV * aspect);
+        wantPair = Math.max(wantPair, clamp(1 + (Math.max(needDist, needWide) / d0 - 1) * near, 1, BOSS_ZOOM_MAX));
         const dist = d0 * wantPair;
         const maxNorth = perDist * dist;
         const minNorth = north + headCost - headFree * dist;
@@ -287,10 +296,10 @@ export class CameraRig implements CameraControl {
         const f = FEET_LINE * tanV;
         const hi = north + (f / (sp + f * cp)) * dist;
         shiftY = -clamp(-shiftY, lo, near > 0 ? Math.max(lo, hi) : Infinity);
-        // sideways: half way towards the boss, as far as both fit
-        const halfW = dist * tanV * aspect * 0.8;
-        const wantX = clamp(dx * 0.5, -5, 5) * near;
-        if (Math.abs(dx - shiftX) + 1.5 > halfW) shiftX = wantX;
+        // no further than needed, so the picture rests while the hero circles the boss; the hero comes first
+        const half = dist * tanV * aspect;
+        const side = clamp(shiftX, dx + body - BOSS_RIGHT * half, Math.max(dx + body - BOSS_RIGHT * half, dx - body + BOSS_LEFT * half));
+        shiftX += (clamp(side, -HERO_SIDE * half, HERO_SIDE * half) - shiftX) * near;
       }
       this.bossBlend = damp(this.bossBlend, this.bossOn ? 1 : 0, 2, dt);
       this.pairShiftX = damp(this.pairShiftX, shiftX, 2.6, dt);
@@ -311,7 +320,13 @@ export class CameraRig implements CameraControl {
     if (this.boundsW > 0 && this.boundsH > 0) {
       const halfW = dist * tanV * aspect * 0.62;
       const halfH = ((dist * tanV) / Math.sin(CAMERA_PITCH_DEG * DEG)) * 0.55;
-      fx = this.boundsW > halfW * 2 ? clamp(fx, halfW, this.boundsW - halfW) : this.boundsW * 0.5;
+      // a boss at the eastern or western wall: the picture may follow it beyond the wall, as far as the figure needs
+      const wide = dist * tanV * aspect;
+      const body = clamp(this.bossTop * 0.36, 0.8, 2.6);
+      const slack = this.bossBlend * halfW * 0.6;
+      const west = halfW - clamp(halfW - (this.bossX - body + BOSS_LEFT * wide), 0, slack);
+      const east = this.boundsW - halfW + clamp(this.bossX + body - BOSS_RIGHT * wide - (this.boundsW - halfW), 0, slack);
+      fx = this.boundsW > halfW * 2 ? clamp(fx, west, east) : this.boundsW * 0.5;
       // a boss at the northern wall needs the air above the wall
       const north = halfH * (1 - 0.6 * this.bossBlend);
       fy = this.boundsH > halfH * 2 ? clamp(fy, north, this.boundsH - halfH) : fy;

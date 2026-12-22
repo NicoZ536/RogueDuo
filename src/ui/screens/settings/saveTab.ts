@@ -2,40 +2,8 @@
 import { button, field, kv, sectionTitle } from '../../core/components';
 import { clear, h, type Child } from '../../core/dom';
 import { fmtBytes, fmtDate, fmtDuration, fmtInt } from '../../core/format';
+import { backupInput, exportBackup } from './backup';
 import type { TabContext } from './tabs';
-
-function backupFileName(now = new Date()): string {
-  const p = (n: number): string => (n < 10 ? '0' + n : String(n));
-  return `rogue-duo-sicherung-${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}.json`;
-}
-
-/** Share the backup as a file where the platform can (iOS / Android share sheet), otherwise download it. */
-async function deliverBackup(json: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
-  const name = backupFileName();
-  const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean; share?: (data: ShareData) => Promise<void> };
-  if (typeof File !== 'undefined' && typeof nav.canShare === 'function' && typeof nav.share === 'function') {
-    try {
-      const file = new File([json], name, { type: 'application/json' });
-      if (nav.canShare({ files: [file] })) {
-        await nav.share({ files: [file], title: 'ROGUE DUO – ECLIPSE · Sicherung' });
-        return 'shared';
-      }
-    } catch (err) {
-      if ((err as DOMException)?.name === 'AbortError') return 'cancelled';
-      // fall through to the download
-    }
-  }
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.style.display = 'none';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return 'downloaded';
-}
 
 export function saveTab(t: TabContext): Child[] {
   const { ctx, scope, ui } = t;
@@ -104,68 +72,17 @@ export function saveTab(t: TabContext): Child[] {
   );
 
   // ── export ────────────────────────────────────────────────────────────────
-  const exportBtn = button({
-    label: 'Sicherung exportieren',
-    icon: 'scroll',
-    size: 'sm',
-    onClick: async () => {
-      try {
-        await ctx.profile.flush();
-        const json = ctx.profile.exportBackup();
-        const how = await deliverBackup(json);
-        if (how === 'downloaded') ctx.toast('Sicherung als Datei gespeichert.', 'good');
-        else if (how === 'shared') ctx.toast('Sicherung geteilt.', 'good');
-      } catch (err) {
-        console.error('[settings] export failed', err);
-        ctx.toast('Die Sicherung konnte nicht erstellt werden.', 'bad');
-      }
-    },
-  });
+  const exportBtn = button({ label: 'Sicherung exportieren', icon: 'scroll', size: 'sm', onClick: () => void exportBackup(ctx) });
 
   // ── import ────────────────────────────────────────────────────────────────
   const feedback = h('div.rd-settings__feedback', { role: 'status' });
-  const setFeedback = (text: string, ok: boolean): void => {
-    clear(feedback);
-    feedback.append(h('span', { class: ok ? 'rd-good' : 'rd-bad' }, text));
-  };
-  const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, aria: { label: 'Sicherungsdatei auswählen' } });
-  file.addEventListener('change', async () => {
-    const f = file.files?.[0];
-    file.value = '';
-    if (!f) return;
-    if (f.size > 20 * 1024 * 1024) {
-      setFeedback('Die Datei ist zu groß für eine Sicherung von Rogue Duo.', false);
-      return;
-    }
-    let text: string;
-    try {
-      text = await f.text();
-    } catch {
-      setFeedback('Die Datei konnte nicht gelesen werden.', false);
-      return;
-    }
-    const ok = await ctx.confirm({
-      title: 'Sicherung einspielen?',
-      text: `„${f.name}“ ersetzt den aktuellen Spielstand auf diesem Gerät. Das lässt sich nicht rückgängig machen.`,
-      ok: 'Einspielen',
-      danger: true,
-    });
-    if (!ok || scope.disposed) return;
-    try {
-      const res = await ctx.profile.importBackup(text);
-      if (scope.disposed) return;
-      if (res.ok) {
-        setFeedback('Die Sicherung wurde geprüft und eingespielt.', true);
-        ctx.toast('Spielstand wiederhergestellt.', 'good');
-        paintInfo();
-      } else {
-        setFeedback(`Die Sicherung wurde abgelehnt: ${res.error ?? 'Die Datei ist keine gültige Sicherung.'}`, false);
-        ctx.audio.play('ui_error');
-      }
-    } catch (err) {
-      console.error('[settings] import failed', err);
-      setFeedback('Beim Einspielen ist ein Fehler aufgetreten. Der bisherige Spielstand bleibt erhalten.', false);
-    }
+  const file = backupInput(ctx, {
+    gone: () => scope.disposed,
+    report: (text, ok) => {
+      clear(feedback);
+      feedback.append(h('span', { class: ok ? 'rd-good' : 'rd-bad' }, text));
+      if (ok) paintInfo();
+    },
   });
   const importBtn = button({ label: 'Sicherung importieren', icon: 'journal', size: 'sm', disabled: inSession, onClick: () => file.click() });
 

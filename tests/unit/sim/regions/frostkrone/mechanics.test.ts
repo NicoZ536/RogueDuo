@@ -537,6 +537,26 @@ describe('Ylvara: the freezing gaze', () => {
     expect(s.until(() => mine() > 0, 2, hold)).toBe(true);
     expect(w.time - t0).toBeGreaterThan(0.19);
   });
+  it('strikes the line that was drawn a beat earlier, however he runs', () => {
+    const s = stage(YLVARA, 1, 0.6);
+    const b = s.boss;
+    s.force('ylvara_gefrierblick');
+    expect(s.until(() => b.ai!.state === 1, 8, () => s.force('ylvara_gefrierblick'))).toBe(true);
+    // round her at 8 m, first slower than she turns, then faster
+    let ang = 0;
+    const circle = (rate: number) => (): void => {
+      ang += rate / 60;
+      put(s.sim, 0, b.x + Math.cos(ang) * 8, b.y + Math.sin(ang) * 8);
+    };
+    expect(s.until(() => b.ai!.state === 2, 4, circle(0.4))).toBe(true);
+    s.rec.damage.length = 0;
+    s.rec.run(3, circle(0.4));
+    s.rec.run(3, circle(0.7));
+    const hits = s.rec.damage.filter((d) => d.source === b.id && !d.dot);
+    expect(hits.length).toBeGreaterThan(3);
+    // his own radius (0.4 m) and next to nothing else
+    expect(hits.filter((d) => !s.rec.announced(d, 0.45, 0.2, 0.05)).map((d) => d.t.toFixed(2))).toEqual([]);
+  });
 });
 
 describe('enrage', () => {

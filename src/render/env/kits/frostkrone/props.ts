@@ -12,7 +12,7 @@ import { banner, brazier, sarcophagus, statueKing, steelCurb, steelGate, steelPi
 import { cliffCurb, cliffWall, coffin, floeCurb, frostCrystal, glacierWall, iceBridge, iceWall, icicles, pillar, pillarCracked, serac } from './ice';
 import { FK } from './palette';
 
-const WARM = (intensity: number, radius: number, z: number, flicker = 0.22): StaticVisualDef['light'] => ({ color: 0xffa866, intensity, radius, z, flicker });
+const WARM = (intensity: number, radius: number, z: number, flicker = 0.22): StaticVisualDef['light'] => ({ color: 0xffbe78, intensity, radius, z, flicker });
 
 /** Every piece this kit registered (tests, gallery). */
 export const FK_PROP_IDS: string[] = [];
@@ -28,12 +28,12 @@ export function registerFrostkroneProps(): void {
   const solid = { castShadow: true };
 
   // ── the ids of the region ──────────────────────────────────────────────────────────────────────────────
-  prop('fk_ice_pillar', pillar, 5, 4, solid);
-  prop('fk_ice_pillar_cracked', pillarCracked(true), 4.6, 4, solid);
+  prop('fk_ice_pillar', pillar, 3.7, 4, solid);
+  prop('fk_ice_pillar_cracked', pillarCracked(true), 3.5, 4, solid);
   prop('fk_frozen_figure', frozenFigure, 1.8, 6);
   prop('fk_snow_drift', drift, 0.35, 5);
   prop('fk_rock_frost', frostRock, 1.8, 5);
-  prop('fk_pine_frozen', pine, 6, 4);
+  prop('fk_pine_frozen', pine, 4.8, 4);
   prop('fk_brazier', brazier(1), 1.9, 1, { light: WARM(1.2, 7, 1.6) });
   prop('fk_steel_gate', steelGate, 4.9, 1);
   prop('fk_banner_hochfirn', banner, 3.4, 4);
@@ -60,9 +60,9 @@ export function registerFrostkroneProps(): void {
     lightByVariant: [0, 1],
     castShadow: true,
     height: 1.9,
-    glow: FK.fire,
+    glow: FK.hearth,
     light: WARM(1.5, 8, 1.7),
-    shelter: { radius: 5, color: FK.fire },
+    shelter: { radius: 5, color: FK.hearth },
   });
   registerInteractableVisual('fk_lantern_procession', {
     parts: (v) => lanternStaff(v === 1)(1),
@@ -71,13 +71,13 @@ export function registerFrostkroneProps(): void {
     lightByVariant: [0, 1],
     castShadow: true,
     height: 1.85,
-    glow: FK.fire,
+    glow: FK.hearth,
     light: WARM(1.0, 5, 1.5, 0.12),
-    shelter: { radius: 3, color: FK.fire },
+    shelter: { radius: 3, color: FK.hearth },
   });
 
   // ── the kit's own dressing ─────────────────────────────────────────────────────────────────────────────
-  prop('fk_ice_pillar_empty', pillarCracked(false), 4.6, 4, solid);
+  prop('fk_ice_pillar_empty', pillarCracked(false), 3.5, 4, solid);
   prop('fk_brazier_frozen', brazier(2), 1.6, 1);
   prop('fk_stones', stones, 0.3, 5);
   prop('fk_cairn', cairn, 1.2, 3);

@@ -189,6 +189,22 @@ export const DRUIDIN_ZONES: ZoneDef[] = [
     visual: 'storm_nature_vortex',
   },
   {
+    // Sturmböe variant 'gewitter': still a wind zone, but its ticks are lightning (the pull of 'sog' comes from the script).
+    id: 'dr_sturmboee_gewitter',
+    name: 'Gewitterfront',
+    shape: 'circle',
+    radius: 3.5,
+    duration: 6,
+    tickInterval: 1,
+    enemyTick: [
+      { op: 'damage', coeff: 0.16, dtype: 'lightning', target: 'target', tags: ['aoe', 'lightning', 'wind'], vfx: 'hit_lightning' },
+      { op: 'status', status: 'slow', duration: 1.2, target: 'target' },
+    ],
+    allyTick: [{ op: 'status', status: 'haste', duration: 1.5, target: 'target' }],
+    tags: ['wind', 'nature', 'lightning'],
+    visual: 'storm_lightning',
+  },
+  {
     // Zorn des Waldes: the primeval forest (thorn spears are driven by the ability script).
     id: 'dr_urwald',
     name: 'Urwald',
@@ -281,7 +297,7 @@ export const DRUIDIN_SUMMONS: SummonDef[] = [
     scale: 1,
     radius: 0.5,
     hpPct: 0.4,
-    damageCoeff: 0.4,
+    damageCoeff: 0.46,
     speed: 7.5,
     duration: 30,
     cap: 2,

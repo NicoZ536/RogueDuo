@@ -14,6 +14,7 @@ const entries: LoreDef[] = [
     category: 'bossakte',
     region: R,
     order: 20,
+    unlockFlag: 'exp_vw_exp1_done',
     text:
       'Siegelwächter des fünften Siegels, erstes Schloss. Ein Stundenwerk-Wächter aus der Werkmeisterei des Archivs, vier Meter hoch, gebaut, um die Gruft unter dem Stundenarchiv zu hüten. Wo bei anderen Werken ein Gesicht sitzt, trägt er eine glatte Platte aus Messing, gefasst wie der Deckel eines Kontobuchs. Seine Hellebarde endet in einem Schlüsselbart.\n\n' +
       'Seine Anweisung war einfach: Er lässt nur ein, wer seinen Namen nennt, und trägt den Namen ins Gruftbuch ein. Das Gruftbuch ist seit Jahrhunderten voll. Der Wächter nimmt trotzdem weiter Namen an. Er hat keinen Ort mehr, an dem er sie ablegen kann, also behält er sie, und was er behält, hat der Nennende nicht mehr.\n\n' +
@@ -27,6 +28,7 @@ const entries: LoreDef[] = [
     category: 'bossakte',
     region: R,
     order: 21,
+    unlockFlag: 'exp_vw_exp2_done',
     text:
       'Siegelwächterin des fünften Siegels, zweites Schloss. Die Buchkäfer von Sahrem waren einmal eine Plage, wie Motten eine sind: fingerlang, gierig auf Leim und Pergament, bekämpft mit Zedernöl und Geduld. Die Archivare nannten die Königin eines Nests scherzhaft „die Leserin“.\n\n' +
       'Nach dem Tag der Schwarzen Sonne mahlte der Erzarchivar die Bücher, und was er nicht schnell genug zu Sand bekam, warf er ihr vor. Sie fraß sieben Jahrhunderte lang Chroniken, Briefe, Gedichte, Rechnungen, Kinderfibeln. Sie wuchs, bis sie nicht mehr durch die Türen der Magazine passte, und baute die Buchrücken in ihren Panzer ein, wie Schnecken Steine einbauen.\n\n' +

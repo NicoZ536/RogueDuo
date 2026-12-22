@@ -16,7 +16,7 @@ import { benchContentFromRegistry } from './benchContent';
 import { BENCH_SEED, BenchScene } from './benchScene';
 import type { BenchContent } from './benchScene';
 import { MAX_SUSPENDED_FRAMES, MIN_STAGE_FRAMES, PRESET_ORDER, analyzeBenchmark, createStageResult, summarizeStage } from './benchScore';
-import type { BenchDeviceInfo, BenchmarkReport, PresetName, StageResult } from './benchScore';
+import type { BenchDeviceInfo, BenchMemory, BenchmarkReport, PresetName, StageResult } from './benchScore';
 
 /** Everything the runner needs from the browser — injectable so the sequencing is testable without one. */
 export interface BenchEnv {
@@ -242,6 +242,7 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
   let aborted = false;
   let stalledMs = 0;
   let gpuTimer = false;
+  const memory: BenchMemory = { heapMb: -1, geometries: 0, textures: 0, programs: 0 };
   let raf = 0;
   let lastTickWall = env.now();
   let bail: (() => void) | null = null;
@@ -302,6 +303,10 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
         result.height = s.height;
         result.scale = s.scale;
         if (s.gpuMs >= 0) gpuTimer = true;
+        memory.heapMb = Math.max(memory.heapMb, s.heapMb);
+        memory.geometries = Math.max(memory.geometries, s.geometries);
+        memory.textures = Math.max(memory.textures, s.textures);
+        memory.programs = Math.max(memory.programs, s.programs);
         resolve(result);
       };
       bail = finish;
@@ -401,5 +406,5 @@ export async function runBenchmark(renderer: GameRenderer, opts: BenchmarkOption
   device.gpuTimer = gpuTimer;
   device.canvasVisible = shown.visible;
   opts.onProgress?.(1, 'Fertig');
-  return { version: 1, seed, ...analysis, stages, presets: presetResults, device, durationMs, finishedAt: Date.now() };
+  return { version: 1, seed, ...analysis, stages, presets: presetResults, device, memory, durationMs, finishedAt: Date.now() };
 }

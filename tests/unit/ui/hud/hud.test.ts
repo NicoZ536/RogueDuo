@@ -294,6 +294,22 @@ describe('HUD patching', () => {
     expect(alone2.hidden).toBe(true);
   });
 
+  it('a guest is told what is at stake while the host is gone, the host is not', () => {
+    const stake = (): HTMLElement => root.querySelector('.rdh-reconnect__stake') as HTMLElement;
+    boot('reconnect', 'client');
+    for (let i = 0; i < 20; i++) hud.update(0.05, game, game.update(0.05));
+    expect(stake().hidden).toBe(false);
+    expect(stake().textContent).toBe('Kommt der Host nicht zurück, endet die Expedition. Beute, die du schon erhalten hast, behältst du.');
+    boot('reconnect', 'client');
+    game.run.expedition = null; // in the refuge there is no expedition to lose
+    hud.update(0.05, game, game.update(0)); // the link is still up: the overlay closes
+    for (let i = 0; i < 20; i++) hud.update(0.05, game, game.update(0.05));
+    expect(stake().textContent).toMatch(/endet die Sitzung/);
+    boot('reconnect', 'host');
+    for (let i = 0; i < 40; i++) hud.update(0.05, game, game.update(0.05));
+    expect(stake().hidden).toBe(true);
+  });
+
   it('off-screen partner arrow appears only when the partner leaves the view', () => {
     boot('fight');
     const arrow = root.querySelector('.rdh-parrow') as HTMLElement;

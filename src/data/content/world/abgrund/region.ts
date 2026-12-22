@@ -6,7 +6,7 @@ import type { RegionDef, StoryExpeditionDef } from '../../../types';
 
 export const AB_THEMES = ['ab_rand', 'ab_schwebende_ruinen', 'ab_kettengrube', 'ab_spiegelhalle', 'ab_kanzel'] as const;
 export const AB_WEATHER = ['void_drift', 'gravity_storm', 'echo_rain', 'stillness'] as const;
-/** Second ambience event used once `seal_6_restored` is set (RegionDef only carries one; see docs). */
+/** Second ambience event used once `seal_6_restored` is set (RegionDef.ambienceAfter). */
 export const AB_AMBIENCE_AFTER_SEAL = 'ambient_ab_stille';
 
 export const AB_EXPEDITIONS: StoryExpeditionDef[] = [
@@ -14,7 +14,7 @@ export const AB_EXPEDITIONS: StoryExpeditionDef[] = [
     id: 'ab_exp1',
     name: 'Der Rand',
     desc: 'Der Boden endet. Darunter hängen Ruinen im Nichts, und sechs Ketten führen straff in die Tiefe. Findet den Abstieg in die Kettengrube.',
-    layers: 8,
+    layers: 9,
     finale: 'miniboss',
     finaleEnemy: 'ab_mb_risswandler',
     requiresFlag: 'region_abgrund_unlocked',
@@ -77,6 +77,7 @@ export const AB_REGION: RegionDef = {
     { id: 'ab_spaltrufer', weight: 6 },
     { id: 'ab_kettenschlepper', weight: 5 },
   ],
+  earlyRooms: { layers: 2, kinds: 2 },
   minibosses: ['ab_mb_risswandler', 'ab_mb_spiegelzwilling'],
   boss: 'boss_stimme_der_leere',
   hazards: ['hz_distortion', 'hz_gravity_shift', 'hz_teleport_field', 'hz_shifting_arena', 'hz_void_edge', 'hz_echo_zone'],
@@ -89,6 +90,8 @@ export const AB_REGION: RegionDef = {
   ],
   music: { explore: 'music_ab_explore', combat: 'music_ab_combat', elite: 'music_ab_elite' },
   ambience: 'ambient_ab',
+  shrineBoons: { tag: 'abgrund', mul: 2 },
+  ambienceAfter: { flag: 'seal_6_restored', id: AB_AMBIENCE_AFTER_SEAL },
   unlockFlag: 'region_abgrund_unlocked',
   materials: ['mat_ab_leerensplitter', 'mat_ab_rissgewebe'],
   enemyMods: [

@@ -44,6 +44,8 @@ export interface StaticVisualDef {
   glow?: number;
   /** Do not render anything (markers such as 'npc_spot'). */
   hidden?: boolean;
+  /** Small, but not a plant: keeps its ink contour at every size (grass and fern lose theirs, see measureShape). */
+  inked?: boolean;
   /**
    * Interactables with visible states (open / closed, building levels): maps the entity's EntFlag bits and `extra` to
    * a geometry variant. The mesh is exchanged when the result changes; without it the variant is fixed by the id.
@@ -416,6 +418,7 @@ class StaticRegistry {
       console.warn(`[render] static visual "${id}" failed to build`, err);
       geo = buildStaticGeometry([{ shape: 'box', bone: B, size: [0.6, 0.6, 0.6], pos: [0, 0.3, 0] }], paletteFor(id));
     }
+    if (def.inked) geo.userData.inked = true;
     this.geometries.set(key, geo);
     return geo;
   }

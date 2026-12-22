@@ -1,10 +1,11 @@
 /**
  * Keyboard for desktop testing: WASD / arrows move, J or Space attack (hold), 1/2/3 or K/L/Ö skills, Shift dash,
- * R ultimate, F interact (hold), Q potion, G soul act; Tab map, I inventory, C character, O journal, T talents, P pause.
+ * R ultimate, F interact (hold), Q potion, G soul act; Tab map, I inventory, C character, O journal, T talents, P pause,
+ * V signs for the partner (then 1–6 to pick one).
  * Escape is left to the UI's back handling (the game screen opens the pause menu on "back").
  */
 import type { ActionCore } from './core';
-import type { ButtonId, UiAction } from './types';
+import type { ButtonId, PickTarget, UiAction } from './types';
 
 /** KeyboardEvent.code → button. */
 export const KEY_BUTTONS: Record<string, ButtonId> = {
@@ -30,7 +31,10 @@ export const KEY_BUTTONS: Record<string, ButtonId> = {
 /** KeyboardEvent.key (lower case) fallbacks for layouts where `code` differs or is missing. */
 const KEY_FALLBACK: Record<string, ButtonId> = { ö: 'skill3', j: 'attack', ' ': 'attack', k: 'skill1', l: 'skill2', r: 'ultimate', f: 'interact', q: 'potion', g: 'soul', shift: 'dash' };
 
-export const KEY_ACTIONS: Record<string, UiAction> = { Tab: 'map', KeyM: 'map', KeyI: 'inventory', KeyC: 'character', KeyO: 'quests', KeyT: 'skilltree', KeyP: 'pause' };
+export const KEY_ACTIONS: Record<string, UiAction> = { Tab: 'map', KeyM: 'map', KeyI: 'inventory', KeyC: 'character', KeyO: 'quests', KeyT: 'skilltree', KeyP: 'pause', KeyV: 'emotes' };
+
+/** Number keys while a choice is open (InputSystem.setPicker). */
+const PICK_KEY = /^(?:Digit|Numpad)([1-9])$/;
 
 const MOVE: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8 };
 
@@ -54,6 +58,8 @@ export class Keyboard {
   private dirs = 0;
   private readonly down = new Map<string, ButtonId>();
   private readonly target: EventTarget;
+  /** Open choice that takes the number keys. */
+  picker: PickTarget | null = null;
 
   constructor(private readonly o: KeyboardOptions) {
     this.target = o.target ?? window;
@@ -80,7 +86,17 @@ export class Keyboard {
     const act = KEY_ACTIONS[code];
     if (act) {
       e.preventDefault();
-      if (!e.repeat) this.o.action(act);
+      if (!e.repeat) {
+        this.o.activity();
+        this.o.action(act);
+      }
+      return;
+    }
+    const digit = this.picker ? PICK_KEY.exec(code) : null;
+    if (digit) {
+      e.preventDefault();
+      // a skill key that was already down keeps its release
+      if (!e.repeat && !this.down.has(code)) this.picker!.pick(Number(digit[1]) - 1);
       return;
     }
     const id = buttonForKey(code, e.key || '');

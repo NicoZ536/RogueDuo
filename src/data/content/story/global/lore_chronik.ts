@@ -3,16 +3,13 @@
  *
  * 01–10 are the official chronicle of the Saumwacht as it stands in the library at the start – the legend, written
  * in one hand for seven hundred years. They must not reveal anything early; their seeds are in what they leave out.
+ * They open with the first arrival in the refuge (story_prolog_seen, set by the hub scene after the prologue).
  * 11–15 are Selma's corrections, unlocked by flags, in her own voice.
  */
 import { DB } from '../../../registry';
 import type { LoreDef } from '../../../types';
 
-const chronik = (id: string, order: number, title: string, text: string, unlockFlag?: string): LoreDef => {
-  const def: LoreDef = { id, title, category: 'chronik', text, order };
-  if (unlockFlag) def.unlockFlag = unlockFlag;
-  return def;
-};
+const chronik = (id: string, order: number, title: string, text: string, unlockFlag = 'story_prolog_seen'): LoreDef => ({ id, title, category: 'chronik', text, order, unlockFlag });
 
 const list: LoreDef[] = [
   chronik(

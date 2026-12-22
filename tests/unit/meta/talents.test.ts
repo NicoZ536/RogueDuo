@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import {
-  allocate, availableSkills, availableUltimates, canAllocate, canRefund, nodeRank, poolPoints, refund, respecCost, respecTree, setSkill, setSoulAct, setUltimate,
+  allocate, availableSkills, availableUltimates, canAllocate, canRefund, nodeRank, poolPoints, refund, refundCost, respecCost, respecTree, setSkill, setSoulAct, setUltimate,
   treeView, validateTalents,
 } from '@/meta/talents';
 import { applyBuild, applyBuildCost, buildSlots, deleteBuild, storeBuild } from '@/meta/talent_builds';
@@ -73,7 +73,7 @@ describe('point pools', () => {
     expect(inventoryCapacity(p)).toBe(p.inventoryCapacity + 40);
     expect(accountFlagBonus(p, 'elixir_slot')).toBe(1);
     expect(accountFlagCount(p, 'cosmetic_title_testtitel')).toBe(1);
-    expect(p.cosmetics.owned).toEqual(['title_testtitel']); // CosmeticDef unlocked by the flag
+    expect(p.cosmetics.owned).toEqual(['cos_title_testtitel']); // CosmeticDef unlocked by the flag
     expect(shardConversionFactor(p)).toBe(1);
   });
 });
@@ -155,6 +155,19 @@ describe('refund', () => {
     expect(err(canRefund(p, TREE, 't_mid'))).toBe('„Talent t_ult“ baut auf diesem Talent auf.');
     must(refund(p, TREE, 't_ult'));
     must(refund(p, TREE, 't_mid'));
+  });
+
+  it('costs 25 gold per point like a respec; correcting a fresh rank is free', () => {
+    const p = makeProfile(12, 60);
+    alloc(p, 't_root', 3);
+    expect(refundCost(TREE, 't_root')).toBe(25);
+    expect(refund(p, TREE, 't_root')).toEqual({ ok: true, rank: 2, gold: 25 });
+    must(refund(p, TREE, 't_root'));
+    expect(p.gold).toBe(10);
+    expect(err(refund(p, TREE, 't_root'))).toBe('Nicht genug Gold (benötigt: 25).');
+    expect([p.gold, nodeRank(p, TREE, 't_root')]).toEqual([10, 1]);
+    expect(refund(p, TREE, 't_root', { free: true })).toEqual({ ok: true, rank: 0, gold: 0 });
+    expect(p.gold).toBe(10);
   });
 
   it('never refunds permanent unlocks', () => {

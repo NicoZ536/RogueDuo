@@ -29,11 +29,13 @@ import type { ActorFrameInfo } from './actors';
 import { DecalBatch, GlowBatch, ShapeBatch } from './batches';
 import './defaults';
 import { drawPickup } from './defaults';
+import { losesHeld } from './disarm';
 import { HealthBarBatch, NumberBatch } from './overlays';
 import { ActorLods, drawShadowRange } from './lod';
 import { projectileVisuals, zoneVisuals } from './registries';
 import { RelicBatch } from './relics';
 import type { EntityVisual, VisualContext } from './registries';
+import { Stage } from './stage';
 import { StaticEntities } from './statics';
 
 export interface PlayerAppearance {
@@ -82,6 +84,8 @@ export class EntityLayer {
   readonly numbers = new NumberBatch(21);
   private readonly ctx: VisualContext;
   private readonly info: ActorFrameInfo;
+  /** Acting in cutscenes (stage.ts). */
+  readonly stage = new Stage({ adopt: (old, id) => this.adopt(old, id), dismiss: (id, body) => this.dismiss(id, body) });
   /** Crowd geometries of the enemies (see lod.ts). */
   readonly lods = new ActorLods();
   // actors
@@ -278,6 +282,10 @@ export class EntityLayer {
   onDeath(ent: number, dir?: number, force?: number): void {
     this.actorById.get(ent)?.markDying(dir, force);
   }
+  /** A shield melted, a weapon broke: the figure loses what it held. */
+  onVfx(fx: string, ent: number | undefined): void {
+    if (ent && losesHeld(fx)) this.actorById.get(ent)?.dropHeld();
+  }
   /** An action started ('cast' event): its wind-up tells the animation when the contact is due. */
   onCast(ent: number, windup: number, ability: string): void {
     this.actorById.get(ent)?.castStarted(windup, castRecover(ability, windup));
@@ -333,6 +341,8 @@ export class EntityLayer {
     this.relics.begin();
     this.bars.begin();
 
+    const stage = this.stage;
+    stage.frameStart(frame, dt);
     let visible = 0;
     let enemies = 0;
     for (let i = 0; i < frame.count; i++) {
@@ -342,9 +352,11 @@ export class EntityLayer {
         case EntKind.Enemy:
         case EntKind.Summon:
         case EntKind.Npc: {
-          const a = this.actorFor(e);
+          const v = stage.shown(e, dt);
+          if (!v) break;
+          const a = this.actorFor(v);
           a.stamp = stamp;
-          a.update(e, ctx, info, dt);
+          a.update(v, ctx, info, dt);
           if (a.wasVisible) {
             visible++;
             if (e.kind === EntKind.Enemy) enemies++;
@@ -369,6 +381,7 @@ export class EntityLayer {
           break;
       }
     }
+    if (stage.active) this.drawStandIns(stamp, dt);
     this.visibleActors = visible;
     this.lods.count(enemies);
     this.lods.tick(LOD_BUDGET_MS);
@@ -506,6 +519,48 @@ export class EntityLayer {
     a.auraColor = hexColor(app?.aura);
   }
 
+  // ── cutscenes ───────────────────────────────────────────────────────────────────────────────────────
+
+  private drawStandIns(stamp: number, dt: number): void {
+    for (const p of this.stage.parts) {
+      if (!p.standIn) continue;
+      const known = this.actorById.has(p.id);
+      const a = this.actorFor(p.view);
+      if (!known) a.appear();
+      a.act(p.id, (p.view.flags & EntFlag.Dead) === 0);
+      a.stamp = stamp;
+      a.update(p.view, this.ctx, this.info, dt);
+    }
+  }
+
+  /** A stand-in takes over the body of an entity, even when it has begun to dissolve. */
+  private adopt(oldId: number, id: number): boolean {
+    let a = this.actorById.get(oldId);
+    if (a) this.actorById.delete(oldId);
+    else {
+      const i = this.ghosts.findIndex((g) => g.entId === oldId);
+      if (i < 0) return false;
+      a = this.ghosts[i] as ActorVisual;
+      this.ghosts.splice(i, 1);
+      a.ghost = false;
+      a.slot = this.actors.length;
+      this.actors.push(a);
+    }
+    a.act(id, false);
+    a.stamp = this.stamp;
+    this.actorById.set(id, a);
+    return true;
+  }
+
+  private dismiss(id: number, body: boolean): void {
+    const a = this.actorById.get(id);
+    if (!a) return;
+    a.hold = false;
+    if (body) a.markDying();
+    else a.leaving = true;
+    this.removeEntity(id);
+  }
+
   // ── projectiles / zones ─────────────────────────────────────────────────────────────────────────────
 
   private simpleFor(e: ViewEntity): SimpleEntry {
@@ -584,6 +639,7 @@ export class EntityLayer {
 
   /** Drop every visual immediately (room change, renderer deactivation). */
   clear(): void {
+    this.stage.clear();
     for (let i = this.actors.length - 1; i >= 0; i--) {
       const a = this.actors[i] as ActorVisual;
       this.releaseInstance(a.end());

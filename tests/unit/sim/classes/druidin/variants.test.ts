@@ -294,7 +294,7 @@ describe('dr_natur talents', () => {
     z.active = false;
     setInput(l.sim, 0, 0, 0, Btn.Attack);
     stepSec(l.sim, 0.6);
-    expect(hitsOn(drain(l.sim), e)[0]!.amount).toBeCloseTo(35, 0);
+    expect(Math.abs(hitsOn(drain(l.sim), e)[0]!.amount - 31.5)).toBeLessThan(0.6);
     setInput(l.sim, 0);
     cast(l, Slot.Ultimate, 1);
     expect(zones(l, 'dr_urwald')[0]!.n1).toBe(5);

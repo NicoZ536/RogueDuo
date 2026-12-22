@@ -124,6 +124,16 @@ export interface EventDeps {
   gold(): number;
 }
 
+interface EventOption {
+  el: HTMLButtonElement;
+  votes: [HTMLElement, HTMLElement];
+  price: HTMLElement | null;
+  hint: HTMLElement;
+  hintText: HTMLElement;
+  /** Reason on display; undefined until the first sync. */
+  reason: string | null | undefined;
+}
+
 export class EventRoom {
   readonly el: HTMLElement;
   private readonly titleEl = h('h2.rdg-title');
@@ -131,7 +141,7 @@ export class EventRoom {
   private readonly optionsEl = h('div.rdg-event__options');
   private readonly resultEl = h('div.rdg-event__result', { hidden: true });
   private readonly resultText = h('p.rdg-event__text');
-  private options: { el: HTMLButtonElement; votes: [HTMLElement, HTMLElement] }[] = [];
+  private options: EventOption[] = [];
   private key = '';
   private shown = false;
 
@@ -166,35 +176,36 @@ export class EventRoom {
       this.textEl.textContent = def?.text ?? 'Etwas regt sich in der Dunkelheit.';
       this.options = [];
       this.optionsEl.replaceChildren();
-      const flags = this.d.flags();
       (def?.options ?? []).forEach((o, i) => {
-        const lockedFlag = !!o.requiresFlag && flags.indexOf(o.requiresFlag) < 0;
-        const lockedGold = !!o.requiresGold && this.d.gold() < o.requiresGold;
+        const price = o.requiresGold ? h('span.rdg-choice__hint', icon('coins:gold', 12), `Kostet ${fmtInt(o.requiresGold)} Gold`) : null;
+        const hintText = h('span');
+        const hint = h('span.rdg-choice__hint.is-bad', { hidden: true }, icon('lock', 12), hintText);
         const v0 = h('i.rdg-vote');
         const v1 = h('i.rdg-vote');
         const el = h(
           'button.rdg-choice',
-          { type: 'button', disabled: lockedFlag || lockedGold, data: { sfx: 'ui_confirm' } },
+          { type: 'button', data: { sfx: 'ui_confirm' } },
           h('span.rdg-choice__index', h('b', String(i + 1))),
           h(
             'span.rdg-choice__body',
             h('span.rdg-choice__text', o.text),
-            o.requiresGold ? h('span.rdg-choice__hint', { class: lockedGold ? 'is-bad' : undefined }, icon('coins:gold', 12), `Kostet ${fmtInt(o.requiresGold)} Gold`) : null,
-            lockedFlag ? h('span.rdg-choice__hint', icon('lock', 12), 'Nicht verfügbar') : null,
+            price,
+            hint,
           ),
           h('span.rdg-choice__votes', v0, v1),
         ) as HTMLButtonElement;
         el.addEventListener('click', () => this.d.send({ c: 'eventPick', option: i }));
         this.optionsEl.appendChild(el);
-        this.options.push({ el, votes: [v0, v1] });
+        this.options.push({ el, votes: [v0, v1], price, hint, hintText, reason: undefined });
       });
     }
+    this.syncLocks(ev);
     const result = ev.resultText;
     this.optionsEl.hidden = result !== null;
     this.resultEl.hidden = result === null;
     if (result !== null) this.resultText.textContent = result;
     for (let i = 0; i < this.options.length; i++) {
-      const o = this.options[i] as { el: HTMLButtonElement; votes: [HTMLElement, HTMLElement] };
+      const o = this.options[i] as EventOption;
       for (let p = 0; p < 2; p++) {
         const pip = o.votes[p] as HTMLElement;
         const info = run.players[p];
@@ -203,6 +214,27 @@ export class EventRoom {
         pip.classList.toggle('is-on', run.votes[p] === i);
       }
     }
+  }
+
+  /** The simulation names the closed options and changes them while the vote runs (gold, partner); own check as fallback. */
+  private syncLocks(ev: NonNullable<RunState['event']>): void {
+    const options = DB.events.find(ev.id)?.options;
+    for (let i = 0; i < this.options.length; i++) {
+      const o = this.options[i] as EventOption;
+      const reason = ev.locked ? (ev.locked[i] ?? null) : this.ownLock(options?.[i]);
+      if (reason === o.reason) continue;
+      o.reason = reason;
+      o.el.disabled = reason !== null;
+      o.hint.hidden = reason === null;
+      o.hintText.textContent = reason ?? '';
+      o.price?.classList.toggle('is-bad', reason !== null);
+    }
+  }
+
+  private ownLock(o: { requiresFlag?: string; requiresGold?: number } | undefined): string | null {
+    if (o?.requiresFlag && this.d.flags().indexOf(o.requiresFlag) < 0) return 'Nicht verfügbar';
+    if (o?.requiresGold && this.d.gold() < o.requiresGold) return 'Nicht genug Gold';
+    return null;
   }
 }
 
@@ -288,7 +320,7 @@ export class ResultsOverlay {
     this.readyKey = key;
     this.ready = me;
     this.readyBtn.classList.toggle('is-on', me);
-    setButtonLabel(this.readyBtn, me ? (partner === 0 ? 'Warte auf Partner …' : 'Bereit') : 'Bereit – zurück zum Lager');
+    setButtonLabel(this.readyBtn, me ? (partner === 0 ? 'Warte auf Partner …' : 'Bereit') : 'Bereit – zurück in die Zuflucht');
     this.partnerEl.hidden = partner < 0;
     this.partnerEl.classList.toggle('is-ready', partner === 1);
     this.partnerEl.textContent = partner === 1 ? `${run.players[other(local)]?.name ?? 'Partner'} ist bereit` : `${run.players[other(local)]?.name ?? 'Partner'} sieht sich noch um`;
@@ -305,7 +337,7 @@ export class ResultsOverlay {
         'div.rdg-res__headline',
         h('span.rd-eyebrow', [run.expedition?.name || region, diff].filter(Boolean).join(' · ')),
         h('h2.rdg-res__title', s.success ? 'Expedition erfolgreich' : 'Expedition gescheitert'),
-        h('p.rdg-res__sub', s.success ? (boss ? `${boss} ist gefallen. Das Licht kehrt ein Stück zurück.` : 'Ihr kehrt mit Beute ins Lager zurück.') : 'Die Finsternis hat euch verschlungen. Was ihr gefunden habt, bleibt euch erhalten.'),
+        h('p.rdg-res__sub', s.success ? (boss ? `${boss} ist gefallen. Das Licht kehrt ein Stück zurück.` : 'Ihr kehrt mit Beute in die Zuflucht zurück.') : 'Die Finsternis hat euch verschlungen. Was ihr gefunden habt, bleibt euch erhalten.'),
       ),
       h('div.rdg-res__stats', stat('Zeit', fmtClock(s.duration), 'hourglass'), stat('Räume', fmtInt(s.rooms), 'door'), stat('Besiegt', fmtInt(s.kills), 'skull'), stat('Elite', fmtInt(s.elites), 'crown'), stat('Synergien', fmtInt(s.synergies), 'duo:soul')),
     );
@@ -340,7 +372,8 @@ export class ResultsOverlay {
     const partnerLoot = s.loot.length - mine.length;
 
     const col = (title: string, ...children: (Node | null)[]): HTMLElement => h('section.rdg-res__section', h('h3.rdg-res__h', title), ...children);
-    const quests = s.quests.map((id) => DB.quests.find(id)?.name ?? id);
+    // the summary lists every campaign flag of the run; only quests have a name for players
+    const quests = s.quests.flatMap((id) => DB.quests.find(id)?.name ?? []);
     const lore = s.newLore.map((id) => DB.lore.find(id)?.title ?? id);
     this.body.replaceChildren(
       h(

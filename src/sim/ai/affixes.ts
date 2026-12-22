@@ -31,7 +31,7 @@ import { DTYPE_INDEX, S } from '../core/stats';
 import type { World } from '../core/world';
 import { aiCancelAttack } from '../enemies/ai';
 import { registerEliteAffixScript } from '../enemies/elite';
-import { spawnEnemy } from '../enemies/spawn';
+import { spawnEnemy, summonSpoils } from '../enemies/spawn';
 import { addSpot, countAdds, countZones, rawBlast, spot } from './patterns/lib';
 
 const BURN = STATUS_IDS.indexOf('burn');
@@ -221,7 +221,7 @@ registerEliteAffixScript('elite_beschwoerend', {
       addSpot(w, e.x, e.y, a, 2);
       const add = spawnEnemy(w, def.id, spot.x, spot.y, { level, spawnedBy: e.id, hpMul: 0.35, dmgMul: 0.6, how: 'summon', spawnDelay: 0.8 });
       if (!add) break;
-      add.xp = 0;
+      summonSpoils(e, add);
       alive++;
     }
     w.vfx('summon_shadow', e.x, e.y, 0, 2.5, e.id);

@@ -34,15 +34,17 @@ export const BOON_RARITY_WEIGHT: Readonly<Record<Rarity, number>> = { common: 10
 
 /**
  * Apply the start-of-expedition flags exactly once per expedition (idempotent). Needs `w.run.expedition`.
- * Adds to what the scene already set (`w.reviveTokens`, `expedition.shards`).
+ * Adds to what the scene already set (`w.reviveTokens`, `w.soloSparks`, `expedition.shards`).
  */
 export function ensureRunInit(w: World): void {
   const ex = w.run.expedition;
   if (w.runInit || !ex) return;
   w.runInit = true;
   syncTeamState(w);
-  // revive tokens: team_sum, shared co-op talents counted once (solo: extra Letzte Funken instead, see coop/revive)
-  w.reviveTokens += teamFlagSum(w, 'revive_token_+1');
+  // revive tokens: team_sum, shared co-op talents counted once; alone they are extra Letzte Funken (coop/revive)
+  const sparks = teamFlagSum(w, 'revive_token_+1');
+  w.reviveTokens += sparks;
+  w.soloSparks += sparks;
   // start shards: team_sum; remembered so the end-of-run conversion can exclude them
   const start = START_SHARDS_PER_FLAG * teamFlagSum(w, 'start_shards_+25');
   w.startShards = start;
@@ -110,29 +112,35 @@ export function boonOptionCount(w: World, player: number): number {
 }
 
 const pool: BoonDef[] = [];
+const weights: number[] = [];
 /**
  * Roll `count` distinct boons for a player from DB.boons (deterministic: `w.rng.loot`). Candidates match the
  * player's class, are below their max stacks and not in `exclude`; `rarities` restricts the rarity.
- * Returns fewer ids when the pool is too small.
+ * Boons that need a partner are left out for a player who runs alone. `shrine`: at a shrine the boons of the region
+ * weigh more (RegionDef.shrineBoons). Returns fewer ids when the pool is too small.
  */
-export function rollBoons(w: World, p: PlayerState, count: number, rarities: readonly Rarity[] | null = null, exclude: readonly string[] | null = null): string[] {
-  pool.length = 0;
+export function rollBoons(w: World, p: PlayerState, count: number, rarities: readonly Rarity[] | null = null, exclude: readonly string[] | null = null, shrine = false): string[] {
+  pool.length = weights.length = 0;
+  const alone = !w.players[0] || !w.players[1];
+  const own = shrine && w.run.expedition ? DB.regions.find(w.run.expedition.setup.regionId)?.shrineBoons : undefined;
   for (const b of DB.boons.all()) {
     if (b.classes && !b.classes.includes(p.loadout.classId)) continue;
     if ((p.boons[b.id] ?? 0) >= (b.maxStacks ?? 1)) continue;
     if (rarities && !rarities.includes(b.rarity)) continue;
     if (exclude && exclude.includes(b.id)) continue;
+    if (alone && b.needsPartner) continue;
     pool.push(b);
+    weights.push((BOON_RARITY_WEIGHT[b.rarity] ?? 1) * (own && b.tags?.includes(own.tag) ? own.mul : 1));
   }
   const out: string[] = [];
   const rng = w.rng.loot;
   while (out.length < count && pool.length > 0) {
     let total = 0;
-    for (let i = 0; i < pool.length; i++) total += BOON_RARITY_WEIGHT[pool[i].rarity] ?? 1;
+    for (let i = 0; i < pool.length; i++) total += weights[i];
     let r = rng.next() * total;
     let pick = pool.length - 1;
     for (let i = 0; i < pool.length; i++) {
-      r -= BOON_RARITY_WEIGHT[pool[i].rarity] ?? 1;
+      r -= weights[i];
       if (r < 0) {
         pick = i;
         break;
@@ -140,6 +148,7 @@ export function rollBoons(w: World, p: PlayerState, count: number, rarities: rea
     }
     out.push(pool[pick].id);
     pool.splice(pick, 1);
+    weights.splice(pick, 1);
   }
   pool.length = 0;
   return out;
@@ -152,7 +161,7 @@ export function rollBoons(w: World, p: PlayerState, count: number, rarities: rea
 export function openBoonChoice(w: World, player: number, source: 'shrine' | 'event' | 'reward', rarities: readonly Rarity[] | null = null): boolean {
   const p = w.players[player];
   if (!p) return false;
-  const options = rollBoons(w, p, boonOptionCount(w, player), rarities);
+  const options = rollBoons(w, p, boonOptionCount(w, player), rarities, null, source === 'shrine');
   if (options.length === 0) return false;
   w.run.boonChoice[player] = { options, picked: -1, rerolls: source === 'shrine' ? p.boonRerolls : 0 };
   w.run.rev++;
@@ -167,7 +176,7 @@ export function rerollBoonChoice(w: World, player: number): boolean {
   const p = w.players[player];
   const ch = w.run.boonChoice[player];
   if (!p || !ch || ch.picked >= 0 || !((ch.rerolls ?? 0) > 0) || p.boonRerolls <= 0) return false;
-  const options = rollBoons(w, p, ch.options.length, null, ch.options);
+  const options = rollBoons(w, p, ch.options.length, null, ch.options, true); // only shrines grant rerolls
   if (options.length === 0) return false;
   p.boonRerolls--;
   ch.options = options;

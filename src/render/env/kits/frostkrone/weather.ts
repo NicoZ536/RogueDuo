@@ -31,7 +31,8 @@ void main() {
   vec2 wind = vec2( 0.97, 0.24 );
   if ( storm ) {
     p.xz += wind * uRun * ( k > 2.5 ? 0.55 : 0.8 + 0.5 * r );
-    p.y = k > 2.5 ? 0.4 + aSeed.y * 2.4 : 0.15 + aSeed.y * 5.0 + 0.35 * sin( uTime * 2.3 + r * 40.0 );
+    p.y = k > 2.5 ? 2.5 + aSeed.y * 1.6 : // (a bank is a flat card: it must not dip into the ground)
+      0.15 + aSeed.y * 5.0 + 0.35 * sin( uTime * 2.3 + r * 40.0 );
   }
   vec2 c = uFocus - BOX.xz * 0.5;
   p.xz = mod( p.xz - c, BOX.xz ) + c;
@@ -46,6 +47,11 @@ void main() {
     p.y = 0.25 + p.y * 0.8 - near * fall * ( 1.6 + r );
     p.x += near * 0.35 * sin( uTime * 0.9 + r * 50.0 );
     fade *= mix( 1.0, smoothstep( 0.0, 0.15, fall ) * ( 1.0 - smoothstep( 0.75, 1.0, fall ) ), near ) * smoothstep( 0.0, 0.2, p.y );
+  } else if ( storm ) {
+    // the storm opens around the heroes: strokes thin out, the banks stay outside
+    vec2 h = vec2( length( p.xz - uHero[ 0 ].xy ) + 60.0 * step( uHero[ 0 ].w, 0.01 ), length( p.xz - uHero[ 1 ].xy ) + 60.0 * step( uHero[ 1 ].w, 0.01 ) );
+    float d = min( min( h.x, h.y ), length( p.xz - uFocus ) + 1.5 );
+    fade *= k > 2.5 ? smoothstep( 5.5, 10.0, d ) : mix( 0.45, 1.0, smoothstep( 3.0, 7.0, d ) );
   } else if ( k > 1.5 && k < 2.5 ) {
     p.y = 0.3 + 5.0 * fract( aSeed.y - uTime * 0.012 * ( 0.5 + r ) );
     float tw = sin( uTime * ( 1.2 + 2.0 * r ) + r * 90.0 );
@@ -92,8 +98,8 @@ void main() {
   } else {
     float n = texture2D( tInkNoise, vec2( vUv.x * 0.32 - uTime * 0.32 + vTone.z, vUv.y * 0.12 + vTone.z * 3.0 ) ).r;
     float body = ( 1.0 - vUv.x * vUv.x ) * ( 1.0 - vUv.y * vUv.y );
-    a = smoothstep( 0.42, 0.66, n * ( 0.55 + 0.5 * body ) + 0.18 * body ) * body * 0.42;
-    c *= 0.82;
+    a = smoothstep( 0.42, 0.66, n * ( 0.55 + 0.5 * body ) + 0.18 * body ) * body * 0.4;
+    c = vec3( 0.5, 0.61, 0.76 );
   }
   a *= vTone.y;
   gl_FragColor = vec4( c * a, a );

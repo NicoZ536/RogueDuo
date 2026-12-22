@@ -164,7 +164,8 @@ export const sandverschlinger: ModelRecipe = {
   palette: { ...VW_PALETTE, base: WM.stone, secondary: WM.paper, dark: WM.stoneDeep },
   scale: 0.98,
   glow: 1.7,
-  height: 1.95,
+  // camera framing: the maw rears above the shoulders of the archivist
+  height: 2.3,
   shadowRadius: 0.95,
   anim: { set: 'vw_sv_archiv', phases: ['vw_sv_wurm', 'vw_sv_archiv', 'vw_sv_strudel'], walkSpeed: 0.8, runSpeed: 2, lean: 0, tempo: 1, idleScale: 0.5 },
   spinners: [

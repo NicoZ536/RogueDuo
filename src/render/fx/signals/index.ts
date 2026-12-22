@@ -4,21 +4,25 @@
  * ./data.ts, what a region kit does itself is told by EnvironmentInstance.owns.
  */
 import type { Object3D } from 'three';
+import { simAdvance } from '../../../shared/math';
 import type { RoomLayout, SimEvent } from '../../../sim/api';
 import type { VisualContext } from '../../entities/registries';
 import type { FrameView } from '../../api';
 import type { EnvironmentInstance } from '../../env/environment';
 import { inkShared } from '../../ink/shared';
 import { Bond } from './bond';
-import { ECLIPSE, STANDERS, STANDERS_LEAVE, TRAPS_ASLEEP, bondState, darknessChange, flowCue, poolChange, weatherChange } from './data';
+import { ECLIPSE, SEALED, STANDERS, STANDERS_LEAVE, TRAPS_ASLEEP, bondState, darknessChange, flowCue, poolChange, weatherChange } from './data';
 import { Flow } from './flow';
 import { Gloom } from './gloom';
 import { HazardLayer } from './hazards';
+import { sightOf } from './lasting';
+import { Omens, omenElement } from './omens';
 import { Standing } from './standing';
 import { Weather } from './weather';
 
 export { registerBondState, registerFlow, registerHazardLook, registerWeather } from './data';
 export type { BondLook, FlowLook, HazardLook, WeatherLook } from './data';
+export { lastingEvents } from './lasting';
 
 const ALL = (): boolean => true;
 const NOTHING = (): boolean => false;
@@ -30,9 +34,15 @@ export class RoomSignals {
   readonly gloom = new Gloom();
   readonly bond = new Bond();
   readonly standing = new Standing();
+  readonly omens = new Omens();
   private layout: RoomLayout | null = null;
   private env: EnvironmentInstance | null = null;
-  private lastDarkness = 0;
+  /** Mood of the room and the share of it that limits the sight; sight limited as a rule. */
+  private mood = 0;
+  private share = 1;
+  private rule = 0;
+  /** Simulation time of the frame before, -1 = none in this room. */
+  private simT = -1;
   /** The ring of an eclipse: -1 its telegraph comes next (place, reach, seconds), > 0 that telegraph, 0 none. */
   private ringTele = 0;
   private ownAir = false;
@@ -56,19 +66,23 @@ export class RoomSignals {
     this.flow.begin(layout);
     this.weather.set(this.ownAir ? '' : layout.weather, true);
     for (const z of layout.hazards) if (z.dir !== undefined && z.r * 2 >= layout.w * 0.8) this.weather.turn(z.dir);
-    this.lastDarkness = layout.darkness;
+    this.mood = layout.darkness;
+    this.share = own?.sight ?? 1;
+    this.rule = layout.limitedSight ?? 0;
     const c = layout.tags.center;
-    this.gloom.begin(layout.darkness * (own?.sight ?? 1), c?.x ?? layout.w / 2, c?.y ?? layout.h / 2, Math.hypot(layout.w, layout.h) / 2);
+    this.gloom.begin(sightOf(this.mood, this.share, this.rule), c?.x ?? layout.w / 2, c?.y ?? layout.h / 2, Math.hypot(layout.w, layout.h) / 2);
   }
 
   clear(): void {
     this.layout = null;
     this.env = null;
+    this.simT = -1;
     this.hazards.list.length = 0;
     this.flow.look = null;
     this.flow.stop();
     this.bond.clear();
     this.standing.clear();
+    this.omens.clear();
     this.weather.set('', true);
     this.ringTele = 0;
   }
@@ -86,7 +100,7 @@ export class RoomSignals {
         return false;
       }
       case 'env':
-        this.change(e.change);
+        this.change(e.change, e.dir, e.dur);
         return false;
       case 'telegraph':
         if (this.ringTele === -1 && e.shape.k === 'ring' && e.dur > 0) {
@@ -107,6 +121,11 @@ export class RoomSignals {
         if (cue) {
           this.flow.set(cue.flow, cue.phase, e.dir, e.dur);
           this.turnAir(e.dir);
+          return true;
+        }
+        const omen = omenElement(id);
+        if (omen) {
+          this.omens.add(omen, e);
           return true;
         }
         switch (STANDERS[id]) {
@@ -134,7 +153,7 @@ export class RoomSignals {
     this.env?.handleWind?.(dir);
   }
 
-  private change(id: string): void {
+  private change(id: string, dir?: number, dur?: number): void {
     const pool = poolChange(id);
     if (pool) {
       this.hazards.resize(pool.id, pool.r);
@@ -142,12 +161,18 @@ export class RoomSignals {
     }
     const dark = darknessChange(id);
     if (dark >= 0) {
-      this.gloom.room = this.lastDarkness = dark;
+      this.mood = this.rule = dark;
       if (this.layout) this.layout.darkness = dark;
+      this.gloom.room = sightOf(this.mood, this.share, this.rule);
       return;
     }
     const cue = flowCue(id);
-    if (cue) this.flow.set(cue.flow, cue.phase, undefined, undefined);
+    if (cue) {
+      this.flow.set(cue.flow, cue.phase, dir, dur);
+      this.turnAir(dir);
+    }
+    const sealed = SEALED[id];
+    if (sealed !== undefined) this.standing.sealed = sealed;
     const bond = bondState(id);
     if (bond !== undefined) this.bond.set(bond);
     const sky = ECLIPSE[id];
@@ -168,10 +193,16 @@ export class RoomSignals {
   update(dt: number, frame: FrameView, ctx: VisualContext, fx: number, fy: number): void {
     const l = this.layout;
     // the host shares its layout object with the simulation, which may change the sight without an event
-    if (l && l.darkness !== this.lastDarkness) this.gloom.room = this.lastDarkness = l.darkness;
-    this.hazards.update(ctx, frame);
-    this.flow.update(ctx, fx, fy, !this.ownWind);
+    if (l && l.darkness !== this.mood) {
+      this.mood = this.rule = l.darkness;
+      this.gloom.room = sightOf(this.mood, this.share, this.rule);
+    }
+    const sdt = simAdvance(this.simT, frame.simTime, dt);
+    this.simT = frame.simTime ?? -1;
+    this.hazards.update(ctx, sdt, frame);
+    this.flow.update(ctx, sdt, fx, fy, !this.ownWind);
     this.standing.update(ctx, frame);
+    this.omens.update(ctx, sdt, frame);
     this.bond.update(ctx, frame, this.standing.activeEcho);
     this.gloom.update(dt, this.flow.gloom, inkShared.uGloom.value, inkShared.uGloomRing.value);
     const q = ctx.quality;

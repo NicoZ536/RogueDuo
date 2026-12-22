@@ -1178,7 +1178,7 @@ Objektiv-Typen laut `QuestObjective`. „Geber“ = `QuestDef.giver`. Alle Texte
 | `sq_al_marens_bitte` | Was eine Halbe braucht | `npc_maren` | `al` | verlangt `decision_maren_verschweigen`; `craft` ×3, `event ev_al_marens_versteck` | Vertrauen zu Maren |
 | `sq_al_heerliste` | Zehntausend Namen | `npc_fenn` | `al` | `lore ids [lore_al_01, lore_al_04, lore_al_12]` | Fenn lernt, was Zahlen sind |
 | `sq_al_schmiedezeichen` | Meister Branns Hammer | `npc_brannok` | `al` | `kill` Elite ×5 in den Aschelanden, `lore ids [lore_al_07]` | Brannoks Herkunft |
-| `sq_vr_ausruferrolle` | Der letzte Erlass | `npc_emmerich` | `vr` | `lore ids [lore_vr_08]`, `room story` ×1 | Emmerichs unvollendete Verkündung |
+| `sq_vr_ausruferrolle` | Der letzte Erlass | `npc_emmerich` | `vr` | `lore ids [lore_vr_08]`, `room event` ×2 | Emmerichs unvollendete Verkündung |
 | `sq_vr_irmelines_gebet` | Für das Kind | `npc_selma` | `vr` | `lore ids [lore_vr_07]`, `event ev_vr_spieluhr` | die Amme |
 | `sq_vr_sonnenglas` | Licht auf Vorrat | `npc_orrin` | `vr` | Material `mat_vr_tiefenperle`-Abgabe (`flag`), `hub artifact 2` | Orrins Sammelwut, Sonnenglas erklärt |
 | `sq_ysolde_fieber` | Befund | `npc_ysolde` | `fk` | `flag story_tauherz`, `talk npc_ysolde` | führt zu D9 |
@@ -1191,7 +1191,7 @@ Objektiv-Typen laut `QuestObjective`. „Geber“ = `QuestDef.giver`. Alle Texte
 | `sq_ab_erstes_paar` | Hedda und Corvin | `npc_fenn` | `ab` | `kill ab_mb_risswandler`, `lore ids [lore_ab_02, lore_ab_12]` | das erste Paar bekommt ein Fach mit Namen |
 | `sq_ab_geleitlied` | Das andere Lied | `npc_selma` | `ab` | `lore ids [lore_fw_09, lore_ab_08, lore_fi_09]` | das Geleitlied wird vollständig (Bonus-Lore, kein Schlüssel) |
 | `sq_dritter_weg` | Der dritte Weg | `npc_selma` | `global` | vier `flag`-Ziele (§6) → `durchlass_bereit` | Voraussetzung für „Morgengrauen“ |
-| `sq_fi_brief_des_koenigs` | An meine Tochter | `npc_liora` | `fi` | `lore ids [lore_fi_13]`, `room story` ×1 | Oswins Brief erreicht sie |
+| `sq_fi_brief_des_koenigs` | An meine Tochter | `npc_liora` | `fi` | `lore ids [lore_fi_13]`, `room event` ×1 | Oswins Brief erreicht sie |
 | `sq_fi_richterbuch` | Zwei Einträge | `npc_reva` | `fi` | `flag story_e3_buch`, `talk npc_reva` | Revas letztes Stück Wahrheit |
 | `sq_fi_baecker` | Brot für niemanden | `npc_brannok` | `fi` | `event ev_fi_baeckerei` | Alltag in Auren |
 | `sq_zuflucht_ausbau` | Mauern, die bleiben | `npc_brannok` | `global` | `hub` alle Gebäude Stufe 3 | Hub-Fortschritt |
@@ -1690,7 +1690,8 @@ Konventionen aus `CONTENT_IDS.md`.
 | `story_heerliste` | `sq_al_heerliste.completeFlags` | `ach_al_heerliste` |
 | `story_brief_an_die_sieben` | `sb_vr_4` | Wissensstand für `vr_exp3` |
 | `story_e1` | `sb_vr_6` | `ev_any_schrein_der_sieben` (Zusatztext), Wissensstand |
-| `story_joss_gefunden` | `sb_fk_4` | `sq_fk_joss_brief.requiresFlag` |
+| `story_joss_gefunden` | `sb_fk_4` | `sq_fk_joss_brief.requiresFlag`, Maren steht am Tor der Zuflucht |
+| `story_maren_brief` | `sq_fk_joss_brief` | Maren geht wieder |
 | `story_liora_erkannt` | `sb_fk_6` | `cos_aura_laternenlicht`; ab hier Sprecher `npc_liora` |
 | `story_ysolde_fieber` | `dlg_ysolde_fieber` | `sq_ysolde_fieber.requiresFlag` |
 | `story_tauherz` | `dlg_dec_eis` (*tauen*) oder `ev_any_quendels_sonderangebot` | `dlg_ysolde_tauherz`, `sq_ysolde_fieber` |

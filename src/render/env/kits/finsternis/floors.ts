@@ -1,6 +1,6 @@
 /**
  * Floors of the realm of darkness (LOOK.md, row Finsternis: "Knochenmosaik, kaum Erde"). The way through every room is
- * bone, set in small stones; what lies beside it is dyed violet by the black sun.
+ * bone, set in small stones; what lies beside it is ash-grey limestone.
  */
 import { Tile } from '../../../../sim/api';
 import type { RoomLayout } from '../../../../sim/api';
@@ -11,38 +11,41 @@ import type { Site } from './site';
 
 const f = (kind: FloorPattern['kind'], level: number, stone: string, stoneLight: string, stoneDark: string, bed: string, stain: string, ink: string, edging = 0): FloorPattern => ({ kind, level, stone, stoneLight, stoneDark, bed, stain, ink, edging });
 
-/** [trim (stone of every kerb), floor, way, bed of a mirror pool]. */
-const POOL = f('ashlar', 0, '#3e3a46', '#474350', '#35313d', '#242129', '#33303b', '#1e1b24');
-const bones = (edging: number): FloorPattern => f('cobble', 2, '#b9af9a', '#c9bfa8', '#a69c89', '#7c747a', '#978e88', '#6a626a', edging);
+/**
+ * [trim (stone of every kerb), floor, way, bed of a mirror pool]. The floor carries the figures: stone, joint and stain
+ * lie close together, the way is one step lighter. What is loud stands at the walls.
+ */
+const POOL = f('ashlar', 0, '#4a4a50', '#525258', '#424248', '#333338', '#404046', '#2b2b30');
+const bones = (edging: number): FloorPattern => f('cobble', 2, '#c6bca6', '#d1c7b0', '#bab09b', '#a0978a', '#b2a895', '#8c8377', edging);
 const FLOORS: Record<FiTheme, readonly [FloorPattern, FloorPattern, FloorPattern, FloorPattern]> = {
   gassen: [
-    f('ashlar', 3, '#a39a8b', '#b3aa99', '#928a7f', '#625c64', '#8a8482', '#514a56'),
-    f('setts', 1, '#8f8988', '#9d9692', '#827c7e', '#67616a', '#7b767a', '#565059'),
+    f('ashlar', 3, '#aea48f', '#bcb29b', '#9f9582', '#7d766c', '#948b7d', '#6a645d'),
+    f('setts', 1, '#a19b90', '#aba599', '#979186', '#857f77', '#938d82', '#756f68'),
     bones(0.2),
     POOL,
   ],
   richthof: [
-    f('ashlar', 3, '#a88d5e', '#bda274', '#8d7650', '#5a5048', '#958261', '#4a423f'),
-    f('diagonal', 1, '#8d8788', '#9a9391', '#827c7f', '#676169', '#7c7679', '#544e58'),
-    f('diagonal', 2, '#6a4346', '#75504e', '#5f3b40', '#4a3037', '#654146', '#452b32', 0.16),
+    f('ashlar', 3, '#ab9468', '#bda679', '#937e58', '#6e6354', '#988668', '#5e564b'),
+    f('diagonal', 1, '#a39b8d', '#ada596', '#999183', '#878075', '#958d80', '#756e65'),
+    f('diagonal', 2, '#c0ad86', '#cab790', '#b4a17c', '#9b8d74', '#ae9d7e', '#857a68', 0.16),
     POOL,
   ],
   knochenfeld: [
-    f('ashlar', 3, '#aca28e', '#bcb29d', '#9a917f', '#6e676a', '#8d857c', '#575056'),
-    f('crazy', 1, '#8b857e', '#99928a', '#7f7974', '#6d676a', '#847e7a', '#655f64'),
+    f('ashlar', 3, '#b4aa96', '#c1b7a2', '#a49a87', '#857e73', '#998f80', '#6f6961'),
+    f('crazy', 1, '#a09a8d', '#a9a396', '#979184', '#898378', '#958f83', '#7b766d'),
     bones(0.2),
     POOL,
   ],
   sonnenhof: [
-    f('ashlar', 3, '#ab8f5c', '#c2a673', '#8f774d', '#5a5048', '#978360', '#4a423f'),
-    f('diagonal', 1, '#87818a', '#958e95', '#7c767f', '#625c67', '#777179', '#504a56'),
+    f('ashlar', 3, '#b09768', '#c2aa7a', '#978059', '#6e6454', '#9b8868', '#5e574c'),
+    f('diagonal', 1, '#9f9a92', '#a9a49b', '#959088', '#827d77', '#918c84', '#716d68'),
     bones(0.18),
     POOL,
   ],
   schwelle: [
-    f('ashlar', 3, '#8f8989', '#a09a96', '#7f797d', '#5b555f', '#7f797d', '#48424d'),
-    f('crazy', 1, '#827c82', '#918b8f', '#767076', '#c49a54', '#797378', '#5a4c4a'),
-    f('crazy', 1, '#827c82', '#918b8f', '#767076', '#c49a54', '#797378', '#5a4c4a'),
+    f('ashlar', 3, '#a09a90', '#aea79b', '#918b82', '#6f6963', '#8d877e', '#5b5651'),
+    f('crazy', 1, '#a19a8f', '#aba498', '#979085', '#c0a26c', '#948d82', '#857a6b'),
+    f('crazy', 1, '#a19a8f', '#aba498', '#979085', '#c0a26c', '#948d82', '#857a6b'),
     POOL,
   ],
 };
@@ -50,9 +53,9 @@ const FLOORS: Record<FiTheme, readonly [FloorPattern, FloorPattern, FloorPattern
 export function groundStyle(theme: FiTheme, plan: GroundPlan): GroundStyle {
   const field = theme === 'knochenfeld';
   return {
-    earth: '#7a7470', earthDark: '#56504f', earthLight: '#948c80', moss: '#6b656b', mossDark: '#4d484f', stone: '#8f8988', stoneLight: '#aba49e', stoneDark: '#686267',
-    root: '#4a4250', leaf: ['#8a8070', '#6e6660', '#5c5460'], waterBed: '#1c1728', ink: '#150f20', gold: '#cfa85e',
-    baseLight: theme === 'schwelle' ? 0.34 : field ? 0.36 : theme === 'richthof' ? 0.27 : 0.3,
+    earth: '#8f897f', earthDark: '#6e6962', earthLight: '#a39b8c', moss: '#7d7870', mossDark: '#625e58', stone: '#a09a90', stoneLight: '#b8b1a4', stoneDark: '#7c766e',
+    root: '#5a554f', leaf: ['#8a8070', '#746d62', '#625e5a'], waterBed: '#2a2a2f', ink: '#1a181d', gold: '#cfa85e',
+    baseLight: theme === 'schwelle' ? 0.38 : field ? 0.42 : 0.36,
     tufts: 0, leaves: 0, pebbles: field ? 0.9 : 0.3, puddles: 0, sigil: false, mossiness: 0.12, dapples: 0, plan, island: true,
   };
 }

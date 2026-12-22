@@ -176,6 +176,7 @@ export const VR_BOONS: BoonDef[] = [
     },
     maxStacks: 1,
     tags: ['coop', 'soul'],
+    needsPartner: true,
   },
   {
     id: 'boon_vr_hofetikette',

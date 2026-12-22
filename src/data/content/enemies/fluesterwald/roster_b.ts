@@ -49,6 +49,12 @@ export const FW_ROSTER_B: EnemyDef[] = [
         weight: 0.6,
         minDifficulty: DIFF_ALBTRAUM,
       }),
+      atk(HEXE, 'nebelreigen', 'Nebelreigen', 'wave', T(13, 0, 9, 1.1, 0.7), 0.9, 'shadow', 'cast2', { radius: 9, speed: 5.5, count: 2, interval: 1.4, gaps: 2, gapDeg: 60, rotateEach: 45, initialCd: 5 }, {
+        telegraph: 'ring',
+        vfx: 'explosion_shadow',
+        audio: 'sfx_fw_nebelhexe_dreiklang',
+        ngPlus: true,
+      }),
     ],
     minStage: 1,
     flying: true,

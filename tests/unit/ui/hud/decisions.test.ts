@@ -15,6 +15,7 @@ const DT = 0.05;
 /** Host + n clients, wired like GameScreen does it. */
 class Table {
   readonly flags: string[] = [];
+  readonly decisions: Record<string, string> = {};
   readonly run = { rev: 0, phase: 'idle', dialog: null, cutscene: null, votes: [-1, -1], voteResult: null, players: [] } as unknown as RunState;
   readonly runner: StoryRunner;
   readonly clients: Client[] = [];
@@ -35,6 +36,7 @@ class Table {
       },
       touchRun: () => run.rev++,
       emit: () => undefined,
+      campaign: { decisions: this.decisions },
     };
     const host = {
       w,
@@ -106,7 +108,7 @@ class Client {
         voice: () => undefined,
         stopVoice: () => undefined,
         world: (e) => void (e.t === 'vfx' && this.steps.push(e.fx)),
-        openChoices: (d) => openChoices(d, t.flags),
+        openChoices: (d) => openChoices(d, t.flags, t.decisions),
       }),
     );
     this.box = new DialogBox(
@@ -118,6 +120,7 @@ class Client {
         textSpeed: () => 1,
         autoAdvance: () => false,
         flags: () => t.flags,
+        decisions: () => t.decisions,
       }),
     );
   }
@@ -227,6 +230,32 @@ describe('decision inside a cutscene (cs_boss_waldhueter_death → dlg_dec_wald)
     expect(b.seen).toContain('dlg_sb_fw_6_a:0');
   });
 
+  it('a decision that was already taken is not asked again: its branch follows and the rest of the scene plays', () => {
+    const t = new Table(1);
+    const c = t.clients[0]!;
+    t.flags.push('decision_wald_bewahren');
+    t.play(CS);
+    t.until(() => t.finished === 1 && c.cut.ctl.mode === 'idle', read);
+    expect(c.seen).not.toContain('dlg_dec_wald:choice');
+    expect(c.seen).toContain('dlg_dec_wald_bewahren:0');
+    expect(t.flags).not.toContain('decision_wald_welken');
+    expect(c.steps[c.steps.length - 1]).toBe('release');
+  });
+
+  it('a campaign with the flags of two endings follows one branch: the option on record, else the first', () => {
+    for (const [record, ending] of [[undefined, 'ending_siegel'], ['decision_schwelle_aufreissen', 'ending_durchlass']] as const) {
+      const t = new Table(1);
+      const c = t.clients[0]!;
+      t.flags.push('decision_schwelle_tragen', 'ending_siegel', 'decision_schwelle_aufreissen', 'ending_durchlass');
+      if (record) t.decisions.dlg_dec_schwelle = record;
+      const def = DB.dialogs.get('dlg_epilog');
+      expect(openChoices(def, t.flags, t.decisions)).toBe(1);
+      t.play('cs_epilog');
+      t.until(() => t.finished === 1, read);
+      expect(c.seen.filter((x) => x.startsWith('dlg_epilog_') && x.endsWith(':0'))).toEqual([`${def.choices!.find((x) => x.requiresFlag === ending)!.next}:0`]);
+    }
+  });
+
   it('warns when the vote is about to close', () => {
     const t = new Table(1);
     const c = t.clients[0]!;
@@ -272,7 +301,8 @@ describe('every cutscene of the story with choices', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = new Table(1);
     // flags as after a full campaign (one side of every decision)
-    t.flags.push('ngplus_unlocked', 'decision_ilm_vergeben', 'decision_tauherz_ysolde', 'decision_herold_dienst', 'ending_siegel');
+    t.flags.push('ngplus_unlocked', 'decision_ilm_vergeben', 'decision_tauherz_ysolde', 'ending_siegel');
+    if (id !== 'cs_vr_exp3_outro') t.flags.push('decision_herold_dienst'); // asked in this very scene
     for (const f of ['decision_eis_bewahren', 'decision_wald_welken']) if (!/ylvara|waldhueter/.test(id)) t.flags.push(f);
     const c = t.clients[0]!;
     const decided: string[] = [];
@@ -297,7 +327,7 @@ describe('every cutscene of the story with choices', () => {
     for (const s of DB.cutscenes.get(id).steps) {
       if (s.t !== 'dialog') continue;
       const d = DB.dialogs.get(s.id);
-      if (d.choices?.length && openChoices(d, t.flags) > 0) expect(c.seen, s.id).toContain(`${s.id}:choice`);
+      if (d.choices?.length && openChoices(d, t.flags, t.decisions) > 0) expect(c.seen, s.id).toContain(`${s.id}:choice`);
     }
     if (/_dec_/.test(JSON.stringify(DB.cutscenes.get(id)))) expect(decided.length).toBeGreaterThan(0);
     expect(c.sent.filter((x) => x.c === 'cutsceneDone')).toHaveLength(1);

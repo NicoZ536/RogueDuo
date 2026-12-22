@@ -25,7 +25,7 @@ import { Nothing } from './liquid';
 import type { WaterLight } from './liquid';
 import { WAY, buildMasonry, inlays } from './masonry';
 import { profileOf } from './moods';
-import { fiArena, fiTheme } from './palette';
+import { FI, fiArena, fiTheme } from './palette';
 import type { FiArena, FiTheme } from './palette';
 import { GROUND_INFO } from './props';
 import { forecourt, plateTiles, readSite } from './site';
@@ -41,16 +41,16 @@ function regionLook(l: RoomLayout, s: Site, theme: FiTheme, arena: FiArena): Reg
   return {
     profile: profileOf(theme, arena),
     ground: groundStyle(theme, floorPlan(l, s, theme, arena)),
-    bank: { top: 0x67625f, topDark: 0x4a4648, rock: 0x7d7776, rockDark: 0x524d52, soft: false, flat: true },
+    bank: { top: 0x7a756c, topDark: 0x5c5852, rock: 0x8d877c, rockDark: 0x625e59, soft: false, flat: true },
     species: [],
     groundInfo: GROUND_INFO,
     groundShade: SHADE[theme],
     sight: 0.35,
     // ash lies on everything that is old (a higher amount means barer stone)
-    growth: { color: theme === 'knochenfeld' ? 0xa79f94 : 0x9c968f, amount: theme === 'knochenfeld' ? 1.15 : 1.35 },
+    growth: { color: theme === 'knochenfeld' ? 0xaea698 : 0xa39c90, amount: theme === 'knochenfeld' ? 1.15 : 1.35 },
     pools: arena ? { radius: 6.4, strength: 0.95, per100: 0.2, small: 0.7 } : { radius: 6, strength: 0.95, per100: 0.34, small: 0.75, onPath: 0.85 },
     atmosphere: {
-      mist: theme === 'knochenfeld' ? 0.5 : theme === 'schwelle' || arena === 'nharos' ? 0 : 0.45, mistColor: theme === 'knochenfeld' ? 0x8d8494 : 0x6a6478,
+      mist: theme === 'knochenfeld' ? 0.5 : theme === 'schwelle' || arena === 'nharos' ? 0 : 0.45, mistColor: theme === 'knochenfeld' ? 0x9a968e : 0x84807a,
       shafts: theme === 'schwelle' || arena === 'nharos' ? 0 : theme === 'richthof' || theme === 'sonnenhof' ? 7 : 4, shaftStrength: 0.17,
       motes: 44, moteColor: 0xffce86, blink: 0.3, leaves: 0, leafColor: 0xffffff,
     },
@@ -60,10 +60,18 @@ function regionLook(l: RoomLayout, s: Site, theme: FiTheme, arena: FiArena): Reg
   };
 }
 
-/** The violet of the last arena hangs where Nharos wears his face and would bleach it: it shines up from the floor instead. */
-function underlit(l: RoomLayout): RoomLayout['lights'] {
-  const c = l.tags.center;
-  return c ? l.lights.map((s) => (Math.hypot(s.x - c.x, s.y - c.y) < 2 ? { ...s, z: 0.8, intensity: s.intensity * 0.5 } : s)) : l.lights;
+/**
+ * Lamps of a room as they are drawn. Red on the floor is a warning and nothing else, so the fires of the court burn pale;
+ * the light in the middle of the last arena hangs where Nharos wears his face and would bleach it: it shines up from the
+ * floor instead.
+ */
+function lampsOf(l: RoomLayout, arena: FiArena): RoomLayout['lights'] {
+  const c = arena === 'nharos' ? l.tags.center : undefined;
+  return l.lights.map((s) => {
+    if (c && Math.hypot(s.x - c.x, s.y - c.y) < 2) return { ...s, color: FI.linen, z: 0.8, intensity: s.intensity * 0.4 };
+    const red = s.color >> 16 > ((s.color >> 8) & 255) * 2.5;
+    return red ? { ...s, color: arena === 'richter' && s.radius > 6 ? FI.corona : FI.ash, intensity: s.intensity * 0.65 } : s;
+  });
 }
 
 export class FiEnvironment implements EnvironmentInstance {
@@ -106,7 +114,7 @@ export class FiEnvironment implements EnvironmentInstance {
     this.seals = kind === 'nharos' ? [] : (look.ground.plan?.seals ?? []);
     this.readLight(look.profile);
     const plate = plateTiles(layout, site);
-    this.ink = new InkEnvironment({ ...layout, tiles: plate, lights: kind === 'nharos' ? underlit(layout) : layout.lights }, ctx, look);
+    this.ink = new InkEnvironment({ ...layout, tiles: plate, lights: lampsOf(layout, kind) }, ctx, look);
     this.group.add(this.ink.group);
     this.nothing = new Nothing(layout, theme, kind, this.light);
     this.group.add(this.nothing.mesh);

@@ -192,8 +192,7 @@ Seeds 1–7 und 11, Nharos dazu 14. Alle gewerteten Kämpfe gewonnen.
   1,5 s vor dem Bersten). Danach liefen nur die drei Kämpfe aus `nharos.test.ts` noch einmal, alle gewonnen.
 - Dass kein Treffer ohne Ankündigung fällt, prüfen `bosses.test.ts` und `nharos.test.ts` nur für ihre eigenen Seeds
   und `patterns.test.ts` je Angriff.
-- **Kürzer als der Entwurf** („Verlauf“ unten): Seelenrichter 4–5 min, Koloss 5 min, Nharos 12–15 min. Nur der
-  Vernichter allein kommt beim Richter und annähernd bei Nharos in die Nähe. Menschen zielen und laufen schlechter als
+- **Länger als das Ziel** aus `docs/BALANCE.md` §1 (Wächter 60–90 s, Hauptboss 2,5–4 min), Nharos am deutlichsten. Menschen zielen und laufen schlechter als
   diese Bots und brauchen länger; Talente und Segen verkürzen. Beides ist nicht gemessen.
 - Während der Abstimmung gab es Niederlagen (Richter und Nharos gegen den Vernichter allein, Koloss gegen die
   Arkanistin allein). Daraufhin geändert: Schaden von Urteilsstrahl, Namen schreiben, Seelensog und Zwillingshieb;
@@ -205,7 +204,7 @@ Seeds 1–7 und 11, Nharos dazu 14. Alle gewerteten Kämpfe gewonnen.
 
 ## Engine-Anforderungen
 
-Nummerierung `E-…` zum Abhaken: 18 eigene Angriffsmuster (E-A), 23 Bibliotheksmuster (E-B), 15 Mechanik- und
+Nummerierung `E-…` zum Abhaken: 18 eigene Angriffsmuster (E-A), 25 Bibliotheksmuster (E-B), 15 Mechanik- und
 Phasenregeln (E-C; 12 Mechanik-ids in 13 Konfigurationen, Wächter-Raserei, 5 Phasen-Skripte), 16 Regeln für
 Gefahren, Prop-Rollen, Zonen-Tags, Flags und Modifikator-Skripte (E-D), 12 KI-Einträge (E-E), 9 Generator-Einträge
 (E-F; 5 Themen, Raumtypen, 3 Arenen) = **93 Anforderungen**.
@@ -361,6 +360,20 @@ Grad (voller Öffnungswinkel), Längen in Metern.
 | E-B21 | `mark_target` | Totenrufer, Seelenrichter | Markiert einen Spieler (`status` = `mark`). Mit `delay`/`radius`: Marker-Kreis folgt dem Spieler, rastet `lockTime` s vor dem Einschlag ein, Einschlag nach `delay` s (`dmg`). `alternateTarget`: wechselt das Ziel je Einsatz; `allPlayers`: beide zugleich. `focusTag = 1` (ohne Schaden): alle Gegner mit Tag `queue_spawn` bevorzugen `duration` s das markierte Ziel |
 | E-B22 | `sweep` | Seelenrichter | rotierender Strahl `length` × `width`, überstreicht `arcDeg` in `duration` s; `direction` 0 = zufällig, 1/−1 = im/gegen den Uhrzeigersinn; Start 90° neben dem Ziel; Telegraph zeigt die Startlinie und einen Richtungspfeil |
 | E-B23 | `enrage` | Wächter, Nharos | dauerhafter Selbst-Buff: Schaden × `dmgMul`, Tempo × `speedMul`, Cooldowns × `cooldownMul`. Wird nie aus der Rotation gewählt, sondern von `enrageAfter` bzw. `fi_draengen` ausgelöst (E-C13, E-C14) |
+| E-B24 | `burst` | Rippenschütze (NG+) | `count` Schüsse im Takt `interval`, `jitter` Grad Streuung, `retarget = 1`: jeder zielt neu |
+| E-B25 | `line` | Gebeinriese (NG+) | `arms` Linien der Länge `length` und Breite `width`, `delay` s angekündigt; `waves` Durchgänge im Abstand `waveInterval`, je um `rotateEach` Grad gedreht |
+
+#### Neue Angriffe gewöhnlicher Gegner
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Hohle Stadtwache | `wachwechsel` „Wachwechsel“ | `charge` | stürmt aus der Formation |
+| Rippenschütze | `pfeilkette` „Pfeilkette“ | `burst` | vier Pfeile nacheinander (`interval` s, `jitter` Grad Streuung, `retarget` = jeder zielt neu) |
+| Gebeinriese | `grabreihe` „Grabreihe“ | `line` | zwei Bodenlinien, dann zwei quer dazu (`arms`, `waves`, `waveInterval`, `rotateEach`, `delay`) |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
 
 ### (c) Boss-Mechaniken
 
@@ -524,7 +537,10 @@ Brennend: `LightInst` Koronagold, Licht für alle Regeln oben. Löschen: `fi_kla
 **E-D13 Bundle-Flag `fi_own_light`** (`boon_fi_eigenes_licht`): Träger ist eine Lichtquelle mit 4 m Radius.
 **E-D14 `fi_mod_deep_sun`** (`mod_fi_tiefe_sonne`): `hz_eclipse_pulse` in jedem Kampfraum jeder Region
 (`allRegions`), Periode × `periodMul`; Laternenpfahl-Dichte × `lanternDensityMul`, aber mindestens
-`guaranteedLanterns` je Kampfraum (außerhalb der Finsternis wird `fi_lantern_post` dafür eingestreut).
+`guaranteedLanterns` je Kampfraum (außerhalb der Finsternis wird `fi_lantern_post` dafür eingestreut). Stehenbleiben
+genügt nicht: Allein erscheint das Seelenecho `soloEchoDist` (9) m entfernt am Ende eines freien Weges statt dort, wo
+der Spieler stand, und jeder Laternenpfahl, in dessen
+Reichweite jemand verschont wurde, bleibt `spentLanternTime` (26) s dunkel (alle, sonst wäre die Mitte zwischen zweien sicher).
 **E-D15 `fi_mod_hungry_threshold`** (`mod_fi_hungrige_schwelle`): im Kampf Seelenenergie −`drainPerSec`/s; steht
 sie auf 0 (`enrageAtZero`), erhalten alle Gegner im Raum `enrage` für `enrageDuration` s, erneute Prüfung alle `recheckInterval` s.
 
@@ -797,7 +813,7 @@ Richtung der nächsten Reihe, bevor sie verblassen.
 
 ### Schwierigkeitskurve
 
-- **`fi_exp1` „Auren“ (Stufe 52, 8 Ebenen)** – Gassen und Richthof, nur die vier Etappe-1-Gegner. Gelernt wird die
+- **`fi_exp1` „Auren“ (Stufe 52, 9 Ebenen)** – Gassen und Richthof, nur die vier Etappe-1-Gegner. Gelernt wird die
   Grundregel des Gebiets: zusammenbleiben oder ins Licht (Finsternispuls ab dem zweiten Kampfraum, großzügig mit
   Laternen), und Flächenschaden mit Bedacht (Reihen). Der Richthof bringt Sichtachsen (Rippenschützen) und
   Siegelrisse. Finale Seelenrichter: prüft genau diese beiden Dinge – Nähe (Fürsprache) und Gleichgewicht (Waage).
@@ -829,50 +845,50 @@ vor dem Finale.
   Sog herausziehen; kein Seelenakt ohne Energie.
 - **Stadtwachen + Siegelrisse:** viele lebende Wachen = häufige Risse. Erst ausdünnen, dann die Schützen.
 
-### `fi_mb_seelenrichter` – Verlauf (ca. 4–5 Minuten)
+### `fi_mb_seelenrichter` – Verlauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:30** Er schwebt auf Abstand. `namen_schreiben` (drei Sekunden hinauslaufen), `paragraphen`.
-- **0:30–2:00** `urteilsstrahl` trifft, wer mehr Leben hat: Das Paar merkt, dass der Verletzte verschont bleibt
+- **0:00–0:10** Er schwebt auf Abstand. `namen_schreiben` (drei Sekunden hinauslaufen), `paragraphen`.
+- **0:10–0:35** `urteilsstrahl` trifft, wer mehr Leben hat: Das Paar merkt, dass der Verletzte verschont bleibt
   und der Gesunde die Pfeiler braucht. Zwei Büttel binden einen Spieler; der Richter weicht Nahkämpfern aus und
   antwortet mit `federhieb`.
-- **2:00 (50 %)** „Das Urteil ergeht.“ Rückstoß, die Waagschalen heben sich.
-- **2:00–4:30** Alle 30 s `fuersprache`: Acht Sekunden, der Partner muss drei davon mit in den Kreis – während
+- **0:35 (50 %)** „Das Urteil ergeht.“ Rückstoß, die Waagschalen heben sich.
+- **0:35–1:25** Alle 30 s `fuersprache`: Acht Sekunden, der Partner muss drei davon mit in den Kreis – während
   `aktenwirbel` oder `namen_schreiben` laufen. Erfolg = sechs Sekunden Schadensfenster (der Höhepunkt jeder
   Runde). Zwischendurch die Platten: gleiche LP-Anteile abwarten, Strahl für zehn Sekunden stumm.
 - **Gefühl:** ein Verfahren, kein Gemetzel. Ruhig, präzise, jede Ansage hat eine richtige Antwort. Nach dem Kampf
   liegt das Buch offen.
 
-### `fi_mb_knochenkoloss` – Verlauf (ca. 5 Minuten)
+### `fi_mb_knochenkoloss` – Verlauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:20** Stille. Der Koloss steht auf; keine Stimme, nur Knochen.
-- **0:20–2:30** Rhythmus aus drei Takten: ausweichen (`stampfer` durchdashen, `knochenregen` verlassen), Seite
+- **0:00–0:05** Stille. Der Koloss steht auf; keine Stimme, nur Knochen.
+- **0:05–0:45** Rhythmus aus drei Takten: ausweichen (`stampfer` durchdashen, `knochenregen` verlassen), Seite
   lesen (`armfeger` trifft eine Arenahälfte), zuschlagen (vier Sekunden Laternenkerne). Dazwischen alle 28 s der
   Finsternispuls: zurück zu einer der vier Laternen oder zueinander.
-- **2:30 (50 %)** Er bricht entzwei. Becken in der Mitte.
-- **2:30–5:00** Zwei schnelle Hälften, je eine pro Spieler. Die Aufgabe ist Absprache: beide gleichmäßig
+- **0:45 (50 %)** Er bricht entzwei. Becken in der Mitte.
+- **0:45–1:25** Zwei schnelle Hälften, je eine pro Spieler. Die Aufgabe ist Absprache: beide gleichmäßig
   herunterspielen, dann innerhalb von sechs Sekunden beenden. Wer eine Hälfte zu früh fällt, sieht sie sich wieder
   zusammensetzen – so, wie die Hohlen alles wiederholen.
 - **Gefühl:** Wucht und Geduld; am Ende kein Triumph, sondern Einzelne, die sich wieder in die Schlange stellen.
 
-### `boss_nharos` – Verlauf (ca. 12–15 Minuten)
+### `boss_nharos` – Verlauf (Ziel laut `docs/BALANCE.md`: 2,5–4 min)
 
-- **I „Der Verschlinger“ (100–80 %, ~2 min)** – bewusst der klassische Bosskampf: große Kegel, ein Atem, der
+- **I „Der Verschlinger“ (100–80 %, ~35 s)** – bewusst der klassische Bosskampf: große Kegel, ein Atem, der
   Becken hinterlässt, ein Brüllen. Einziger Koop-Moment: `verschlingen` – der Partner schlägt den Schlund frei.
   Musik bombastisch und „falsch“.
-- **II „Der Chor“ (80–60 %, ~2,5 min)** – die Maske fällt, „Wir sind es.“ Der Boden wird zum Problem
+- **II „Der Chor“ (80–60 %, ~40 s)** – die Maske fällt, „Wir sind es.“ Der Boden wird zum Problem
   (Becken, Schachbrett der Hände), `chorwelle` verlangt Dashs durch rotierende Lücken, `seelensog` nimmt
   Seelenenergie, die Schemen geben sie zurück. Erster `finsternispuls`: zueinander oder zum leeren Anker.
-- **III „Sieben Ketten“ (60–35 %, ~3 min)** – er hängt ortsfest in der Mitte. Die Spieler entscheiden: Boss
+- **III „Sieben Ketten“ (60–35 %, ~50 s)** – er hängt ortsfest in der Mitte. Die Spieler entscheiden: Boss
   schlagen oder Anker brechen (je −3 % und ein Echo weniger – aber auch ein sicherer Ort weniger). Jedes Echo ist
   ein Wiedersehen mit einem früheren Boss; wer den Trägern das Geleit gab, findet deren Anker schon gelöst.
   Liegende Ketten zerschneiden den Hof.
-- **IV „Das zerrissene Band“ (35–12 %, ~3,5 min)** – die Umkehrung. Das Band wird karmesin; Nähe ist nicht mehr
+- **IV „Das zerrissene Band“ (35–12 %, ~1 min)** – die Umkehrung. Das Band wird karmesin; Nähe ist nicht mehr
   einfach gut. `bandriss` verlangt abwechselnd Abstand und Nähe, `vertauschung` wirft jeden in den Telegraph des
   anderen, `ueberfuellung` zwingt zu Seelenakten, `falsches_echo` trennt das Paar für 15 Sekunden – die einzigen
   im Spiel, in denen man den Partner nicht sieht. Der Finsternispuls verlangt weiterhin Nähe: Die Phase lebt
   davon, dass sich diese Forderungen überlagern.
 - **Übergang (12 %)** – „Macht auf.“ Acht Sekunden: Der Boden fällt.
-- **V „Die Schwelle“ (~2–3 min)** – kein Lebensbalken mehr, nur der Halte-Balken. Beide halten ihren Stein;
+- **V „Die Schwelle“ (~40 s)** – kein Lebensbalken mehr, nur der Halte-Balken. Beide halten ihren Stein;
   Schemen drängen heran, Wellen laufen über den Ring, der Puls kommt. Abwechselnd lässt einer los, kämpft den
   anderen frei und kehrt zurück. `heimruf` reißt beide los. Die Musik ist nur noch das Geleitlied.
   Wenn der Balken voll ist, hört alles auf.

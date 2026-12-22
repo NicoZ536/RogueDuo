@@ -41,6 +41,7 @@ Netz-Snapshots. Es gibt genau einen Darstellungsweg — was der Host sieht, sieh
 3. **Host-autoritatives P2P über WebRTC-DataChannels.** Kanal `r` (reliable/ordered, JSON) für Lobby, Kommandos,
    Events, Layouts, Grants; Kanal `u` (unreliable/unordered, binär) für Snapshots (20 Hz) und Eingaben (30 Hz).
    Client-Prediction nur für die eigene Bewegung/Dash, Reconciliation über `ackSeq`.
+   Keine Übergabe des Hosts und keine gespeicherte Expedition: Fällt der Host aus, endet der Lauf (`NETWORKING.md`, 4.1).
 4. **Raum-Layouts werden übertragen, nicht deterministisch nachgerechnet** (JS-Engines unterscheiden sich bei
    `Math.sin` & Co. → kein Lockstep, kein Determinismus-Zwang zwischen Geräten).
 5. **Signalisierung ohne eigenen Server:** öffentlicher MQTT-Broker über WSS als Rendezvous (verschlüsselte

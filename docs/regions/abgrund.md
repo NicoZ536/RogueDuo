@@ -18,14 +18,14 @@ Registrierung: `import './abgrund'` in `content/enemies/index.ts` und `content/w
 `src/sim/index.ts`.
 
 Zählung: 9 reguläre Gegner + 2 Hilfsgegner (`ab_spaltriss`, `ab_resonanzkristall`), 2 Siegelwächter, 1 Hauptboss ·
-68 Angriffe (25 Roster, 1 Hilfsgegner, 25 Wächter, 17 Boss) · 21 Bibliotheksmuster, 21 eigene Muster · 7 eigene Bossmechaniken ·
+71 Angriffe (28 Roster, 1 Hilfsgegner, 25 Wächter, 17 Boss) · 22 Bibliotheksmuster, 21 eigene Muster · 7 eigene Bossmechaniken ·
 6 Gefahren · 20 Props · 8 Segen · 2 Modifikatoren.
 
 Die Anforderungen sind durchnummeriert (**E-…** Engine, **A-…** Art), damit die Verdrahtung sie abhaken kann.
 
 **Stand der Umsetzung (Engine):** „**Umgesetzt**“ nennt die Datei (relativ zu `src/sim/regions/abgrund/`), „**Abweichung**“
-alles, was anders gelöst ist als hier ursprünglich gefordert. Nicht umgesetzt sind drei Kleinigkeiten außerhalb der Region:
-E-10 (25 % XP für Beschworene), die doppelte Schrein-Gewichtung aus E-d10 und E-d12 (Ambiente nach dem Siegel).
+alles, was anders gelöst ist als hier ursprünglich gefordert. Die gemeinsamen Teile (E-10, E-d8, E-d10,
+E-d12, E-f8) sind über Datenfelder gelöst und gelten für jedes Gebiet.
 Der Art-Teil (A-…) ist nicht Gegenstand dieser Verdrahtung.
 
 ### Tests
@@ -61,8 +61,7 @@ Bots auf Gebietsstufe (42 / 46 / 50), Wanderer, echte Regeln, Ausrüstung nach `
 
 Die Siegzeiten nennen nur gewonnene Kämpfe. Die vier Niederlagen: Risswandler zu zweit bei 16 % und 0 %, Sereth zweimal bei
 6 % Rest-LP. Zu zweit liegt Sereth im Fenster von `docs/BALANCE.md` (Hauptboss 2,5–4 min), die Wächter
-liegen darüber (60–90 s), aber unter den Zielen in „Begegnungsdesign“ (3–4, 4 und 6–7 min); nur der Vernichter allein erreicht
-diese annähernd. Menschen zielen und laufen schlechter als diese Bots; das ist nicht gemessen. Auf Albtraum (Stufe 54) verloren
+liegen darüber (60–90 s); der Vernichter allein braucht noch länger. Menschen zielen und laufen schlechter als diese Bots; das ist nicht gemessen. Auf Albtraum (Stufe 54) verloren
 dieselben Bots ohne Talente alle drei Versuche gegen Sereth. Angepasste Werte: LP 5000 / 4200 / 8000, Schaden 14 / 12 / 11.
 
 ---
@@ -106,8 +105,9 @@ dieselben Bots ohne Talente alle drei Versuche gegen Sereth. Angepasste Werte: L
 **Umgesetzt (E-01 … E-12):** Zeitachse, Parameter, Schwierigkeit und Verkettung sind Teil der gemeinsamen Engine. E-03: Filter
 in `risswandler.ts` (`half`), `twins.ts` (`mirror`), `sereth.ts` (`quote`). E-04: Die beiden Hintergrund-Angriffe treibt die
 Mechanik `ab_kanzel_kippt` an, sie belegen das Gehirn des Bosses nie. E-06: `sereth.ts` (`beginVerse`). E-11: `enemies.ts`
-(`breakSpell`). **Abweichungen:** E-07 – Hilfsgegner sind `passive` und halten so keine Tür zu. E-10 – die gemeinsame Engine
-gibt beschworenen Gegnern volle XP; nur die zweite Generation des Splitterlings gibt keine. E-12 – statt `introDialog` tragen
+(`breakSpell`). **Abweichungen:** E-07 – Hilfsgegner sind `passive` und halten so keine Tür zu. E-10 – 25 % XP
+(`summonSpoils`), alle Beschworenen eines Rufers zusammen höchstens dessen eigene XP; keine Beute, keine Seelenenergie, kein
+Auftragsfortschritt; die zweite Generation des Splitterlings gibt gar nichts. E-12 – statt `introDialog` tragen
 alle drei Bosse eine `introCutscene`, in der das Vorgespräch läuft.
 
 ### Angriffsübersicht
@@ -465,12 +465,25 @@ Arena (`atTeleportFields`). **Umgesetzt:** `risswandler.ts`.
 | E-b19 | `shield_allies` | `radius` · `shieldPct` Schild in Anteil der MaxLP des Verbündeten · `duration` s · `minAllies` nur wählbar ab so vielen Verbündeten im Radius |
 | E-b20 | `sweep` | rotierende Klingenlinie um den Gegner: `radius` Länge · `width` Breite · `angle` überstrichener Winkel · `duration` s; Telegraph: Kreis plus Drehsinn-Pfeil |
 | E-b21 | `enrage` | `dmgMul` · `speedMul` · `cdMul` · `duration` (0 = dauerhaft) · `segmentInterval` s (nur Sereth: danach fällt alle so viele Sekunden ein Segment, c7) |
+| E-b22 | `cross` | vier Bodenlinien durch einen Punkt am Ziel: `length` · `width` · `delay` s bis zum Einschlag; nur `kreuzriss` (NG+) |
 
 **Umgesetzt (E-b1 … E-b21):** Die Daten benutzen die Parameternamen der Bibliothek (`docs/ENEMY_GUIDE.md` §3); wo die Tabelle
 oben andere nennt, gelten die Daten. Zusätzlich verwendet: `rings` (Anzahl Ringe einer Ringwelle), `rotateEach` (° Drehung der
 Lücken von Ring zu Ring), `zoneDuration` (s Lebensdauer der hinterlassenen Zone), `countCoop` / `spreadCoop` (ersetzen `count` /
 `spread`, wenn zwei Spieler leben: `schweigen` legt zu zweit eine Zone je Spieler, solo zwei). Jede Stoßwelle trifft einen Spieler höchstens einmal
 (`src/sim/ai/patterns/lib.ts`, `waveStep`). E-b18: `atTeleportFields` ist jetzt `ab_rift_brood`.
+
+#### Neue Angriffe gewöhnlicher Gegner
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Leerenklinge | `kreuzriss` „Kreuzriss“ | `cross` | schneidet vier Linien durch den Standort des Ziels |
+| Kristallhüter | `klirren` „Klirren“ | `wave` | Schockring um sich mit drei Lücken (`gaps`, `gapDeg`, `gapShift`: keine Lücke zeigt auf das Ziel) |
+| Schwerkraftweber | `truemmerschauer` „Trümmerschauer“ | `mortar` | vier Trümmer im Takt `stagger` |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
 
 ### c) Bossmechaniken
 
@@ -679,7 +692,7 @@ am Trefferort wiederholt (halber Schaden im kleinen Kreis), nicht als ganze Fäh
 Gegner, Beschwörungen); `target: 'aoeSelf'` meint „um das Prop“. `ab_crystal_cluster`: 10 % MaxLP physisch + Blutung,
 r 2 m. `ab_song_pipes`: `silence` 2 s, r 3 m. Prop-LP skalieren wie bei generischen Props mit der Raumstufe.
 
-**Umgesetzt (E-d8):** gemeinsame Prop-Engine, Daten in `world/abgrund/props.ts`.
+**Umgesetzt (E-d8):** gemeinsame Prop-Engine, Daten in `world/abgrund/props.ts`; die LP wachsen mit der Gegnerstufe des Raums.
 
 **E-d9 Welt-Skripte.**
 - `ab_pylon_suppress` (EffectOp-Skript, Args `duration`): siehe E-d2.
@@ -697,18 +710,19 @@ Bezugspunkt (`boon_ab_implosion`); (2) Flag `gravity_resist` halbiert erzwungene
 `ab_gravity_flip` und Sog-Mustern (`boon_ab_schwerelos`). `duoWith`: `boon_ab_zweistimmig` ↔ `boon_ab_kanon`.
 Segen des Gebiets erscheinen an Schreinen im Abgrund mit doppeltem Gewicht (Tag `abgrund`).
 
-**Umgesetzt (E-d10):** negative `force` und `duoWith` in der gemeinsamen Engine, `gravity_resist` in `gravity.ts` und `patterns.ts`. **Offen:** Das
-doppelte Gewicht der Gebietssegen an Schreinen fehlt (gemeinsame Segenauswahl).
+**Umgesetzt (E-d10):** negative `force` und `duoWith` in der gemeinsamen Engine, `gravity_resist` in `gravity.ts` und `patterns.ts`. Das
+doppelte Gewicht an Schreinen steht in `RegionDef.shrineBoons` (`rollBoons`).
 
 **E-d11 Zonen-Tag `no_soul_act`.** Wer in einer Zone mit diesem Tag steht (`ab_stillezone`), kann keinen Seelenakt
 auslösen; der Knopf ist ausgegraut. Ein Seelenakt des Partners außerhalb der Zone bleibt möglich, eine Resonanz nicht.
 
 **Umgesetzt (E-d11):** `modifiers.ts` (`soulActLock`). Keine Abweichung in der Regel.
 
-**E-d12 Zweite Ambiente-id.** `RegionDef.ambience` kennt nur eine id. Ist `seal_6_restored` gesetzt, spielt der
+**E-d12 Zweite Ambiente-id.** Ist `seal_6_restored` gesetzt, spielt der
 Abgrund `ambient_ab_stille` (Export `AB_AMBIENCE_AFTER_SEAL`) statt `ambient_ab`.
 
-**Umgesetzt (E-d12):** **nicht umgesetzt** – betrifft Audio und Bootstrap, nicht die Simulation. Der Export `AB_AMBIENCE_AFTER_SEAL` steht bereit.
+**Umgesetzt (E-d12):** `RegionDef.ambienceAfter`; die Expedition meldet die id in `RunState.expedition.ambience` (auch wenn das
+Siegel erst im laufenden Lauf gesetzt wird), der Audio-Director spielt sie. Ohne Datei bleibt `ambient_ab`.
 
 ### e) KI-Bedarf je Gegner über den Archetyp hinaus
 
@@ -737,8 +751,9 @@ abfängt), `rushRange` / `rush` (m, Tempofaktor des Keims in der Nähe). Sie ers
 `guardRadius`, `nearRange` und `nearSpeedMul`.
 
 **Umgesetzt (E-e1 … E-e13):** `enemies.ts` (Gegner), `mirrors.ts` (Frontspiegel), `risswandler.ts`, `twins.ts`, `sereth.ts` (Bosse).
-Spawn-Regeln (höchstens ein Kettenschlepper und ein Spaltrufer je Welle, Keime in Gruppen, Nachbilder zwei / solo eines) in
-`enemies.ts`. **Abweichungen:** Das Puls-Tempo des Keims und die Modellvarianten (E-e9, E-e11, E-e12) sind Sache des Renderers.
+Obergrenzen (höchstens ein Kettenschlepper und ein Spaltrufer je Welle, fünf Keime, Nachbilder zwei / solo eines gleichzeitig)
+stehen in den Gegnerdaten (`EnemyDef.spawnLimit`), höchstens zwei Gegnertypen je Raum auf den Ebenen 1–2 in
+`RegionDef.earlyRooms`; „nie als Erster“ des Kristallhüters in `enemies.ts`. **Abweichungen:** Das Puls-Tempo des Keims und die Modellvarianten (E-e9, E-e11, E-e12) sind Sache des Renderers.
 Zurückgeworfene Geschosse des Hüters sind gedeckelt. E-e8: Der Riss ist `passive` (zählt nicht, hält keine Tür zu).
 
 ### f) Raumgenerator `gen_abgrund`
@@ -820,7 +835,7 @@ Wetter: `void_drift` 55 %, `echo_rain` 20 %, `gravity_storm` 15 % (nicht in Etap
 Intervall von `hz_gravity_shift`, fügt in Räumen ohne die Gefahr eine Instanz hinzu), `stillness` 10 % (immer in
 Story-, Rast- und Schreinräumen; 40 % nach `seal_6_restored`).
 
-**Umgesetzt (E-f8):** `gen/build.ts`, `gen/themes.ts`. **Abweichung:** kein höherer Anteil `stillness` nach `seal_6_restored`.
+**Umgesetzt (E-f8):** `gen/build.ts` (`WEATHER_AFTER` nach `seal_6_restored`), `gen/themes.ts`.
 
 **E-f9 Staging je Raumtyp.**
 - `start`: Terrasse am Rand (Thema `ab_rand` bzw. Ankerring/Plattform), `campfire` + `banner`, kein Gegner, keine Gefahr.
@@ -909,7 +924,7 @@ Umkreisradius 17 m, `Floor`; ringsum `Pit` mit `hz_void_edge`, **kein Geländer,
 ### Offene Punkte an Lead und Engine
 
 Erledigt durch die Verdrahtung: E-o4 (bleibt bei `HazardInst.phase`), E-o5, E-o6, E-o7, E-o8 (Rückfall, siehe E-a18), E-o10.
-Offen: E-o2, E-o3 und E-o9.
+E-o9 (Prop-LP wachsen mit der Raumstufe). Offen: E-o2 und E-o3.
 
 - **E-o1 Stufenbereich.** `REGION_BRIEFS` §0 nennt 40–50, der Auftrag 42–50. Umgesetzt: `RegionDef.levels = [40, 50]`
   (empfohlene Charakterstufe), `enemyLevel` der Expeditionen 42 / 46 / 50.
@@ -927,8 +942,8 @@ Offen: E-o2, E-o3 und E-o9.
   Sim-Zustände; beide müssen deterministisch und im Snapshot unnötig sein (nur Host).
 - **E-o8 Gegnerkopien von Seelenakten** (E-a18) hängen davon ab, ob Seelenakt-Skripte einen gegnerischen Besitzer
   zulassen. Sonst gilt überall der Rückfall (Ringwelle).
-- **E-o9 Prop-Lebenspunkte.** `destructible.hp` (40/50/60) ist als Basiswert gedacht; ob Props mit der Raumstufe
-  skalieren, entscheidet die Engine (E-d8 nimmt es an).
+- **E-o9 Prop-Lebenspunkte.** `destructible.hp` (40/50/60) ist der Wert auf Stufe 1 und wächst wie Gegner-LP mit
+  der Raumstufe (`destructible.scaling`).
 - **E-o10 Nach-Boss-Szene.** `sb_ab_6` spielt in der Arena im Endzustand (E-f10); dafür muss der Raum nach dem
   Bosstod bestehen bleiben (siehe `STORY_BIBLE` §17.3).
 - **E-o11 Wächter-Inszenierung.** Die Wächter tragen `introDialog` (`dlg_mb_*`), aber keine `introCutscene`: Die
@@ -1194,7 +1209,7 @@ Segmentsturz und Schwerkraftpfeil nutzen den Stil `hazard`.
 Leitsatz: **Der Abgrund tötet selten durch Schaden und oft durch Ort.** Jede Etappe nimmt den Spielern ein Stück
 Verlass auf den Boden unter ihren Füßen.
 
-| | `ab_exp1` Der Rand (Stufe 42, 8 Ebenen) | `ab_exp2` Die Kettengrube (Stufe 46, 10 Ebenen) | `ab_exp3` Das Siegel des Wortes (Stufe 50, 11 Ebenen) |
+| | `ab_exp1` Der Rand (Stufe 42, 9 Ebenen) | `ab_exp2` Die Kettengrube (Stufe 46, 10 Ebenen) | `ab_exp3` Das Siegel des Wortes (Stufe 50, 11 Ebenen) |
 |---|---|---|---|
 | Gegner | Splitterling, Leerenklinge, Kristallhüter, Echoschütze, Implosionskeim | + Schwerkraftweber, Spaltrufer, Nachbild, Kettenschlepper | alle neun, Budget +25 %, mehr gemischte Gruppen |
 | Neue Regel | **Kante und Echo.** Rückstoß ist eine Waffe – für beide Seiten. Schüsse kommen zweimal | **Oben ist verhandelbar.** Schwerewechsel in jedem Kettenraum, Teleportfelder, Nachbilder testen die Abstimmung | **Alles zugleich**, dazu Echozonen und schnelle Verzerrungen; Geländer als letzter Halt |
@@ -1238,17 +1253,17 @@ gemeinsam auslösen** (Spiegelzwilling) → **an zwei Orten gleichzeitig treffen
 Spawn-Regeln dazu: höchstens ein Kettenschlepper und ein Spaltrufer je Welle; höchstens zwei Nachbilder gleichzeitig
 (solo: eines); Implosionskeime in Gruppen von zwei bis drei, nie mehr als fünf.
 
-### `ab_mb_risswandler` – wie sich der Kampf anfühlen soll (Entwurf 3–4 Minuten; gemessen siehe „Bosskämpfe – gemessen“; Enrage 4:00)
+### `ab_mb_risswandler` – wie sich der Kampf anfühlen soll (Ziel laut `docs/BALANCE.md`: 60–90 s; gemessen siehe „Bosskämpfe – gemessen“; Enrage 4:00)
 
-- **0:00–0:20** Das Wesen dreht sich in der Plattenmitte. Die Klingenhälfte eröffnet mit `ausfall` quer über die
+- **0:00–0:10** Das Wesen dreht sich in der Plattenmitte. Die Klingenhälfte eröffnet mit `ausfall` quer über die
   Platte, dann `klingenwirbel`. Die Spieler lernen: vorn gefährlich, hinten offen (+25 % Schaden).
-- **0:20–1:00** Alle acht Sekunden die Drehung: Jetzt schaut der Weber. `rissbolzen` und `leerenfeld` drängen vom
+- **0:10–0:25** Alle acht Sekunden die Drehung: Jetzt schaut der Weber. `rissbolzen` und `leerenfeld` drängen vom
   Rand weg – die Felder bleiben fünf Sekunden liegen und teilen die Platte. Erste `rissbrut` aus den Teleportfeldern.
-- **1:00–1:40** `risssprung`: Es versinkt und taucht am Feld neben dem ferneren Spieler auf. Die Spieler beginnen,
+- **0:25–0:45** `risssprung`: Es versinkt und taucht am Feld neben dem ferneren Spieler auf. Die Spieler beginnen,
   die Felder selbst zu benutzen, um den Leerenfeldern zu entgehen. Rhythmus: Einer vorn als Köder, einer im Rücken.
-- **50 % – Teilung (ca. 1:40).** Rückstoß, der Riss in der Mitte reißt auf, zwei Stimmen beenden einen Satz. Kurze
+- **50 % – Teilung (ca. 0:45).** Rückstoß, der Riss in der Mitte reißt auf, zwei Stimmen beenden einen Satz. Kurze
   Stille. Das mittlere Feldpaar erlischt.
-- **1:40–3:00** Zwei Gegner: Die Klinge jagt (`klingensturm` als Flächensperre), der Weber hält Abstand
+- **0:45–1:20** Zwei Gegner: Die Klinge jagt (`klingensturm` als Flächensperre), der Weber hält Abstand
   (`rissgewitter`). `bandriss` spannt alle 16 s eine Linie zwischen beiden – wer dazwischen steht, wird langsam.
   Die Spieler teilen sich auf, müssen aber die LP beider Hälften im Blick halten.
 - **Finale.** Die erste Hälfte kniet, der Sieben-Sekunden-Ring läuft. Jetzt alles auf die zweite – Ultimates,
@@ -1256,53 +1271,53 @@ Spawn-Regeln dazu: höchstens ein Kettenschlepper und ein Spaltrufer je Welle; h
   beide gleichzeitig fallen, ist der Lehrsatz des Kapitels: *So endet ein Band, wenn man es gemeinsam löst.*
 - **Solo:** Schaden überträgt sich zur Hälfte; der Spieler bleibt an der Klinge und meidet das Band.
 
-### `ab_mb_spiegelzwilling` – (Entwurf 4 Minuten; gemessen siehe oben; Enrage 4:30)
+### `ab_mb_spiegelzwilling` – (Ziel laut `docs/BALANCE.md`: 60–90 s; gemessen siehe oben; Enrage 4:30)
 
-- **0:00–0:30** Zwei Umrisse treten aus dem Glas, jeder vor „seinen“ Spieler, fünf Meter Abstand, jede seitliche
+- **0:00–0:10** Zwei Umrisse treten aus dem Glas, jeder vor „seinen“ Spieler, fünf Meter Abstand, jede seitliche
   Bewegung gespiegelt. Der erste eigene Treffer wirft die Hälfte zurück – der Bodenring in Spielerfarbe erklärt es.
-- **0:30–1:30** Die Spieler tauschen die Ziele. Das ist unbequem: Der eigene Zwilling folgt einem weiter und schlägt
+- **0:10–0:30** Die Spieler tauschen die Ziele. Das ist unbequem: Der eigene Zwilling folgt einem weiter und schlägt
   mit einer Kopie des eigenen Grundangriffs, während man den anderen angreift. Wer dasht, wird eine halbe Sekunde
   später nachgedasht (`spiegelschritt`). `kreuzschnitt` zwingt beide, gleichzeitig aus zwei sich kreuzenden Bahnen
   zu gehen; `scherbenregen` hält sie in Bewegung.
 - **50 % – Bruch.** Die Wandspiegel springen, die Bodenplatten beginnen zu schalten (alle neun Sekunden drei
   Platten).
-- **ca. 2:00 Erste Spiegelresonanz.** Beide Zwillinge heben die Hände – so, wie die Spieler es beim Seelenakt tun.
+- **ca. 0:45 Erste Spiegelresonanz.** Beide Zwillinge heben die Hände – so, wie die Spieler es beim Seelenakt tun.
   Drei Sekunden. Entweder beide Seelenakte binnen zwei Sekunden (dann liegen die Zwillinge fünf Sekunden offen, ohne
   Rückwurf: das große Schadensfenster) oder hinter die Spiegelplatten (die danach zerspringen und zwanzig Sekunden
   fehlen). Die Halle hat vier Platten; wer nur Deckung nutzt, dem gehen sie aus.
-- **2:00–4:00** Wechsel aus Schattenkampf, `bruchlinie` (schiebt auf geschaltete Platten zu), `splitterfaecher` und
+- **0:45–1:25** Wechsel aus Schattenkampf, `bruchlinie` (schiebt auf geschaltete Platten zu), `splitterfaecher` und
   der Resonanz alle dreißig Sekunden. Seelenenergie wird zur Ressource des Kampfes: sparen für die Resonanz oder
   jetzt heilen?
 - **Gefühl:** ein Tanz mit sich selbst. Der Kampf ist leicht, sobald die beiden einander vertrauen, und zäh, solange
   jeder „seinen“ Gegner erledigen will.
 - **Solo:** ein Zwilling und sein Echo – jede Bahn kommt 1,5 s später noch einmal; Resonanz per Seelenakt + Seelenecho.
 
-### `boss_stimme_der_leere` – (Entwurf 6–7 Minuten; gemessen siehe oben; Enrage 8:00)
+### `boss_stimme_der_leere` – (Ziel laut `docs/BALANCE.md`: 2,5–4 min; gemessen siehe oben; Enrage 8:00)
 
-- **0:00–0:20 Der Vers.** Sie schwebt vor der Orgel und singt. `silbe` in Vierergruppen, abwechselnd auf beide
+- **0:00–0:10 Der Vers.** Sie schwebt vor der Orgel und singt. `silbe` in Vierergruppen, abwechselnd auf beide
   Spieler. Die Plattform ist groß, ganz und ohne Geländer. Ruhe vor allem.
-- **0:20–1:15** `klangring`: drei Ringe, die Lücken wandern um 60° – man läuft im Kreis mit. `versstrahl`: zwei
+- **0:10–0:45** `klangring`: drei Ringe, die Lücken wandern um 60° – man läuft im Kreis mit. `versstrahl`: zwei
   Strahlen drehen sich fünf Sekunden über die Plattform, die Spieler laufen mit dem Drehsinn. Dann zum ersten Mal
   `widerhall`: Die Ringe kommen noch einmal, von derselben Stelle, während schon die nächsten Silben fliegen.
   Lektion: *Merk dir, wo es war.*
-- **80 % – erster Schlussvers (ca. 1:15).** Sieben Sekunden. Beide Kristalle leuchten cyan, links und rechts, 24 m
+- **80 % – erster Schlussvers (ca. 0:45).** Sieben Sekunden. Beide Kristalle leuchten cyan, links und rechts, 24 m
   auseinander. Die Spieler trennen sich, weichen den Einzelringen aus und treffen binnen zwei Sekunden. Der Vers
   bricht, sie fasst sich an den Hals: sechs Sekunden stumm, +30 % Schaden. Das erste Scheitern kostet 60 % LP und
   ein Segment – niemand vergisst es.
-- **65 % – Stimmen (ca. 2:00).** „Neuntausendvierhundertdreizehn. Das wärt ihr gewesen, Rekruten.“ Die Pfeifen
+- **65 % – Stimmen (ca. 1:10).** „Neuntausendvierhundertdreizehn. Das wärt ihr gewesen, Rekruten.“ Die Pfeifen
   färben sich. Jetzt zitiert sie die fünf gefallenen Träger, jedes Zitat einmal, bevor eines wiederkehrt – die Spieler
   erkennen die Angriffe aus den früheren Kapiteln wieder: Wurzellinien (Urdan), vier Glutkreise (Malgrath), die
   Flutwand zur Kante (Oswin), der Frostkegel (Ylvara), der Sandsog (Merek). Dazwischen weiter Ringe, Strahlen,
   Widerhall. Ab Veteran hallen auch die Zitate nach.
-- **50 % – zweiter Schlussvers (ca. 3:15).** Dieselbe Aufgabe, aber meist liegt noch eine Glutfläche oder ein
+- **50 % – zweiter Schlussvers (ca. 1:55).** Dieselbe Aufgabe, aber meist liegt noch eine Glutfläche oder ein
   Sandstrudel im Weg. Abstimmung über Entfernung: „Ich links.“
-- **30 % – Das Schweigen (ca. 4:30).** Kein Wort mehr. Zwei Ketten reißen, die Plattform ruckt, der Ton fällt aus dem
+- **30 % – Das Schweigen (ca. 2:35).** Kein Wort mehr. Zwei Ketten reißen, die Plattform ruckt, der Ton fällt aus dem
   Ambiente. Ab jetzt alle zwölf Sekunden ein Pfeil: drei Sekunden Ansage, sechs Sekunden Zug zur Kante.
   `leerensturz` nimmt Außensegmente, zwei bis drei auf einmal, für immer. `schweigen` legt zwei Stillezonen – darin
   kein Seelenakt, keine Fähigkeit. Die Spieler kämpfen auf schrumpfendem Boden gegen den Zug an.
-- **20 % – dritter Schlussvers (ca. 5:30).** Der schwerste: Schwerewechsel läuft, der Weg zum Kristall führt
+- **20 % – dritter Schlussvers (ca. 3:10).** Der schwerste: Schwerewechsel läuft, der Weg zum Kristall führt
   vielleicht über eine Lücke. Wer es schafft, hat sechs Sekunden für alles, was er hat.
-- **Ende (6–7 Min.).** Höchstens 40 % der Plattform fehlen. Der letzte Treffer fällt in Stille; die Pfeifen
+- **Ende (ca. 3:45).** Höchstens 40 % der Plattform fehlen. Der letzte Treffer fällt in Stille; die Pfeifen
   verstummen einzeln, und sie berührt zum ersten Mal den Boden. Danach `sb_ab_6`: ihr einziger eigener Satz.
 - **Gefühl je Phase:** I – lernen und mitlaufen (Rhythmusspiel). II – wiedererkennen (ein Rückblick auf fünf Kapitel
   in fünf Angriffen). III – standhalten (der Boden geht, die Sprache geht, es bleibt das Paar).

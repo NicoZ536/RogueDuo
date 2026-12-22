@@ -53,7 +53,7 @@
 .rdh-bar__text > i + span {
   font-style: normal;
   font-weight: 500;
-  opacity: 0.6;
+  color: #d3cab4;
 }
 .rdh-bar--res {
   height: calc(3 * var(--u));
@@ -146,7 +146,7 @@
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
-  color: var(--rd-gold);
+  color: var(--rd-gold-hi);
 }
 .rdh-crest--sm {
   width: calc(22 * var(--u));
@@ -174,7 +174,7 @@
   color: var(--rd-bone);
 }
 .rdh-stat.is-empty {
-  opacity: 0.45;
+  color: #b9b09b;
 }
 .rdh-stat--soul {
   color: var(--rd-soul);
@@ -195,13 +195,13 @@
 .rdh-buff__icon svg {
   width: calc(15 * var(--u));
   height: calc(15 * var(--u));
-  filter: drop-shadow(0 0 2px #000);
+  filter: var(--rdh-outline-icon);
 }
 .rdh-buff.is-debuff {
   color: #ff9aa0;
 }
 .rdh-buff.is-full .rdh-buff__icon svg {
-  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 5px currentColor) brightness(1.35);
+  filter: var(--rdh-outline-icon) drop-shadow(0 0 5px currentColor) brightness(1.35);
 }
 .rdh-buff.is-full .rdh-buff__stacks {
   color: var(--rd-gold-hi);
@@ -217,11 +217,9 @@
 }
 .rdh-buff__stacks::before {
   content: '×';
-  opacity: 0.6;
 }
 .rdh-buff__time {
-  font-weight: 500;
-  color: var(--rd-bone-dim);
+  color: var(--rd-bone);
 }
 /* one number per effect is enough: stacks win over seconds */
 .rdh-buff__stacks:not([hidden]) + .rdh-buff__time {

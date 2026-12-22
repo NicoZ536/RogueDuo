@@ -120,6 +120,28 @@ describe('dialogs', () => {
     expect(seen.size).toBe(2);
   });
 
+  it('a decision is taken once; where the host asks again, an option pays only the first time', () => {
+    const { sim, s } = ready();
+    const vote = (choice: number): void => {
+      s.story.play([{ k: 'dialog', id: 'tk_dlg', choiceOnly: true }]);
+      if (!sim.run.dialog?.choosing) return;
+      for (const i of [0, 1]) sim.command(i, { c: 'vote', choice });
+      stepSec(sim, 2);
+    };
+    vote(1);
+    expect(sim.run.expedition!.shards).toBe(15);
+    vote(0); // not asked: the answer stands
+    expect(s.hasFlag('tk_left')).toBe(false);
+    s.reopens = () => true;
+    vote(1);
+    expect(s.newFlags.filter((f) => f === 'tk_right')).toHaveLength(1);
+    expect(sim.run.expedition!.shards).toBe(15);
+    expect(s.story.counts('tk_right')).toBe(true);
+    vote(0);
+    expect(s.hasFlag('tk_right')).toBe(true); // nothing is taken away …
+    expect([s.story.counts('tk_left'), s.story.counts('tk_right')]).toEqual([true, false]); // … but this run's answer counts
+  });
+
   it('never deadlocks: silent clients are timed out for lines and votes', () => {
     const { sim, s } = ready();
     let done = false;

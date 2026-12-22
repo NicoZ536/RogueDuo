@@ -235,15 +235,23 @@ Alles Gefährliche oder Wirksame, das zu keiner Entity gehört, zeichnet `RoomSi
 | `hazards` | `RoomLayout.hazards`, `hazard`-Events (`warn/on/off`, `dir`), `env pool_<id>_<Radius·10>` | `registerHazardLook(visual, look)` |
 | `flow` | Schwerkraft- und Windansagen (`ab_gravity_arrow`, `wind_warn_sand` …): Pfeile in der Warnung, Striche solange es zieht | `registerFlow(look, when)` |
 | `weather` | `RoomLayout.weather`, `env weather_<id>`; Qualitätsschalter `quality.weather` | `registerWeather(id, look)` |
-| `gloom` | `RoomLayout.darkness`, `env darkness_<0..100>`, `eclipse_warn` / `eclipse_strike` (Ring von außen) | `ECLIPSE`, `EnvOwned.sight` |
+| `gloom` | `RoomLayout.darkness` (Stimmung), `RoomLayout.limitedSight` und `env darkness_<0..100>` (Sicht als Regel), `eclipse_warn` / `eclipse_strike` (Ring von außen) | `ECLIPSE`, `EnvOwned.sight` |
 | `bond` | `env bond_*`, `soul_overfill` | `registerBondState(change, look)` |
 | `standing` | `vfx court_row`, `soul_echo` (Dauer in `dur`), `shield_holy_seal` | `STANDERS`, `STANDERS_LEAVE` |
+| `omens` | `vfx omen_<element>` (Ort, Radius in `scale`, Sekunden in `dur`, Absender in `ent`): Spur vom Boss zur Markierung | Element der Sprache |
 
 **Wer zeichnet?** `EnvironmentInstance.owns = { hazards, weather, wind, sight }`. Ohne Angabe gilt: Ein Kit mit `handleHazard`
 zeichnet Gefahren, Wetter und Sturmmaterie selbst, eines ohne nichts davon. `hazards` darf eine Prüfung je `HazardDef.id` sein.
 Richtungspfeile bleiben immer bei der gemeinsamen Schicht; `handleWind(dir)` sagt dem Kit, wohin sein Sturm zeigen muss.
 `handleHazard` erhält als vierten Wert `dir`, `handlePropMove(index, x, y, rot)` meldet bewegte Requisiten (während des
 Raumaufbaus gesammelt und danach nachgereicht).
+
+**Stimmung oder Regel:** `EnvOwned.sight` mildert nur die Stimmung eines Raums (`darkness`). Sicht als Regel (`limitedSight`,
+gesetzt durch `env darkness_<n>`) gilt immer voll, sonst spielten zwei Leute nach verschiedenen Regeln (`sightOf`).
+
+**Wer später kommt:** Das Layout merkt sich, was bleibt (`sim/core/room_state.ts`): `HazardInst.state`, Poolgröße, Wetter, `limitedSight` und jede
+`env`-Änderung mit `hold`. Der Renderer spielt das nach dem Raumaufbau einmal ab (`lastingEvents`), bevor er die während des
+Aufbaus gesammelten Ereignisse nachholt. Ein Kit muss dafür nichts tun, außer dieselbe Änderung zweimal zu vertragen.
 
 **Stimmungen:** `lighting/moods.ts`. Jede `env`-Änderung sucht zuerst ein Profil `'<scene>[/<theme>]:<change>'`, dann eine
 `Mood` aus der Tabelle (`registerMood`), die auf das Grundprofil angewandt wird, ohne die Sonne zu bewegen. `seal_restored`

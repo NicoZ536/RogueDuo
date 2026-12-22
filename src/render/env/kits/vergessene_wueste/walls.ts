@@ -179,7 +179,7 @@ function corner(theme: Built, cls: WallClass, v: number): P[] {
   if (theme === 'archiv') return [
     { shape: 'rbox', bone: B, segs: 0, size: [s, h, s], round: 0.14, pos: [0, h / 2, 0], color: VW.wood, mat: 'wood', smooth: 20 },
     { shape: 'rbox', bone: B, segs: 0, size: [s + 0.16, 0.26, s + 0.16], round: 0.25, pos: [0, 0.13, 0], color: VW.woodDark, mat: 'wood', smooth: 20 },
-    { shape: 'rbox', bone: B, segs: 0, size: [s + 0.22, 0.16, s + 0.22], round: 0.3, pos: [0, h, 0], color: VW.brass, mat: 'metal', smooth: 20 },
+    { shape: 'rbox', bone: B, segs: 0, size: [s + 0.22, 0.16, s + 0.22], round: 0.3, pos: [0, h, 0], color: VW.woodLight, mat: 'wood', smooth: 20 },
     ...(cls === 'low' ? [] : [{ shape: 'lathe', bone: B, profile: [[0.16, 0], [0.2, 0.06], [0.1, 0.14], [0.22, 0.34], [0.24, 0.46], [0.12, 0.62], [0.03, 0.8], [0, 0.82]], sides: 10, subdiv: 1, pos: [0, h + 0.06, 0], color: VW.brassLight, mat: 'metal' } as P, { shape: 'sphere', bone: B, r: 0.1, detail: 1, pos: [0, h * 0.62, s / 2 + 0.03], color: VW.teal, emissive: 0.75 } as P]),
   ];
   const n = Math.max(2, Math.round(h / 0.5));
@@ -227,9 +227,9 @@ function rooftop(v: number): P[] {
   return [{ shape: 'lathe', bone: B, profile: [[0.2, 0], [0.34, 0.3], [0.3, 0.52], [0.16, 0.62], [0.2, 0.68]], sides: 10, pos: [-0.3, 0, 0], color: VW.band, mat: 'stone' }, { shape: 'lathe', bone: B, profile: [[0.16, 0], [0.26, 0.24], [0.22, 0.4], [0.13, 0.48], [0.16, 0.52]], sides: 10, pos: [0.36, 0, 0.2], color: VW.stoneMid, mat: 'stone' }, drift(0, 0.3, 0.8, 0.5, 0.2, 5)];
 }
 
-export function placeBay(out: ChunkedMesh, id: string, variant: number, x: number, y: number, z: number, yaw: number, scale = 1, tint = 1, tall = false): void {
+export function placeBay(out: ChunkedMesh, id: string, variant: number, x: number, y: number, z: number, yaw: number, scale = 1, tint = 1, tall = false, stump?: number): void {
   const geo = propVisuals.geometry(id, propVisuals.variantOf(propVisuals.resolve(id), variant));
-  if (geo) out.add(geo, x, y, z, yaw, scale, scale, tint, tall);
+  if (geo) out.add(geo, x, y, z, yaw, scale, scale, tint, tall, stump);
 }
 
 let done = false;

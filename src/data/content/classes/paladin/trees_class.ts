@@ -1,5 +1,5 @@
 /**
- * 'paladin_class' — general class tree (node prefix `pac_`, 28 nodes, 52 ranks).
+ * 'paladin_class' — general class tree (node prefix `pac_`, 29 nodes, 53 ranks).
  *
  * Lanes: left (x 0–2) holy offence / Lichtlanze, middle (x 3–5) Glaube & Inbrunst / Richtspruch / Vergeltungsschlag,
  * right (x 6–8) shields & toughness. Two exclusive choices: the dash form (tier 2) and the oath (tier 5).
@@ -197,6 +197,23 @@ const nodes: TalentNode[] = [
             icd: 0.5,
           }),
         ],
+      },
+    },
+  ),
+  node(
+    'pac_gewitterlanze',
+    'Gewitterlanze',
+    'mod',
+    1,
+    [1, 4],
+    'bolt:lightning',
+    'Lichtlanze wird zur Blitzfähigkeit: Alle ihre Formen verursachen Blitzschaden statt Heiligschaden und schocken getroffene Gegner mit {v} % Wahrscheinlichkeit. Ihre Heilung und die Göttliche Nova bleiben erhalten.',
+    {
+      requires: ['pac_lanzenmeister'],
+      previewAbility: 'pa_lichtlanze',
+      v: { v: [40] },
+      atRank1: {
+        abilityMods: [aflag('pa_lichtlanze', 'dtype:lightning'), aflag('pa_lichtlanze', 'tag:lightning'), pmod('pa_lichtlanze', 'st_shock', 'add', 0.4)],
       },
     },
   ),

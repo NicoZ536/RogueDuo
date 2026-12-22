@@ -375,7 +375,7 @@ export class CharacterPanel extends Panel {
   private toggleCosmetic(c: CosmeticVm): void {
     let res!: CosmeticResult;
     this.ctx.profile.update('character', (p) => {
-      res = c.equipped ? unequipCosmetic(p, c.def.kind) : equipCosmetic(p, c.def.id);
+      res = c.equipped ? unequipCosmetic(p, c.kind) : equipCosmetic(p, c.def.id);
     });
     if (!res.ok) {
       this.ctx.toast(res.error, 'bad');
@@ -388,7 +388,7 @@ export class CharacterPanel extends Panel {
   private renderCosmetics(el: HTMLElement): void {
     const groups = cosmeticGroups(this.ctx.profile.profile);
     if (groups.length === 0) {
-      el.appendChild(emptyState('crown', 'Noch keine Zier', 'Titel, Auren und Banner verdienst du dir durch Erfolge, Bosse und die Geschichte der Kampagne.'));
+      el.appendChild(emptyState('crown', 'Noch keine Zier', 'Titel, Auren und Spuren verdienst du dir durch Erfolge, Bosse und die Geschichte der Kampagne.'));
       return;
     }
     for (const g of groups) {

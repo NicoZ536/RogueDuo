@@ -1,7 +1,7 @@
 /** Colours of the forgotten desert: bleached sandstone and linen, dull brass, sunglass; turquoise is the only light. */
 export const VW = {
-  sand: 0xd3b48a,
-  sandLight: 0xe8d2ac,
+  sand: 0xbda27a,
+  sandLight: 0xcfb68e,
   sandDark: 0xa9835f,
   stone: 0xb79a6c,
   stoneLight: 0xd2ba8d,
@@ -17,11 +17,12 @@ export const VW = {
   linenDark: 0x8f866f,
   paper: 0xe6dcc2,
   paperDark: 0xbcae8c,
-  wood: 0x6a5140,
-  woodDark: 0x46372e,
+  wood: 0x80674f,
+  woodDark: 0x655146,
   woodLight: 0x8b6c50,
   ink: 0x3a2f26,
-  black: 0x17120f,
+  /** Openings and backs of shelves: the darkest tone, still brown. */
+  black: 0x4a3c36,
   glass: 0xe6c987,
   glassDark: 0xb08e52,
   bone: 0xe6dcc4,

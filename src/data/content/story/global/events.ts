@@ -75,7 +75,7 @@ const events: EventRoomDef[] = [
         text: 'Nur schauen.',
         outcomes: [
           { weight: 2, text: 'Quendel deckt das Tuch wieder zu. „Schauen kostet nichts. Das ist das Einzige hier, was nichts kostet.“' },
-          { weight: 1, text: '„Ihr seid höflich. Das ist selten.“ Er schiebt euch ein Fläschchen über den Tisch und trägt es in sein Buch ein, unter „Verluste“.', reward: { consumables: { potion_heal: 1 } } },
+          { weight: 1, text: '„Ihr seid höflich. Das ist selten.“ Er schiebt euch ein Fläschchen über den Tisch und trägt es in sein Buch ein, unter „Verluste“.', reward: { consumables: { potion_regen: 1 } } },
         ],
       },
     ],

@@ -6,7 +6,7 @@
  */
 import { DB } from '@/data/registry';
 import type { SynergyDef } from '@/data/types';
-import { FEATURE, featureLevel, setSoulAct } from '@/meta';
+import { setSoulAct } from '@/meta';
 import type { LinkStats } from '@/net/api';
 import { badge, button, progressBar, scrollArea, segmented, signalBars, tabs } from '../../../core/components';
 import { append, clear, h } from '../../../core/dom';
@@ -15,7 +15,7 @@ import { icon } from '../../../core/icon';
 import type { Scope } from '../../../core/lifecycle';
 import { Panel } from '../../../core/view';
 import { ROUTE_TEXT, classIcon } from '../../../screens/shared';
-import { BASE_REVIVE_TOKENS } from '../portal/model';
+import { startSparks } from '../portal/model';
 import { compactTabs, emptyState, headerRow, pushLoadout, sessionInfo, statTile, type PlayerInfo, type SessionInfo } from '../shared';
 import { linkQualityText, pactView, soulActOptions, synergyCodex, type SoulActOption, type SynergyEntry } from './model';
 
@@ -91,7 +91,7 @@ export class CoopPanel extends Panel {
   private computeRunKey(): string {
     const run = this.ctx.game?.run;
     if (!run) return '';
-    return [run.scene, Math.floor(run.soulEnergy), run.soulEnergyMax, this.ctx.game?.hud.reviveTokens ?? '', run.players.map((p) => (p ? `${p.name}/${p.classId}/${p.level}/${p.connected}/${p.soulAct ?? ''}` : '-')).join('|')].join(';');
+    return [run.scene, Math.floor(run.soulEnergy), run.soulEnergyMax, this.ctx.game?.hud.reviveTokens ?? '', run.startSparks?.coop ?? '', run.players.map((p) => (p ? `${p.name}/${p.classId}/${p.level}/${p.connected}/${p.soulAct ?? ''}` : '-')).join('|')].join(';');
   }
 
   private onRun(): void {
@@ -152,14 +152,14 @@ export class CoopPanel extends Panel {
     const soloHint = game ? 'Du bist allein unterwegs. Über „Lobby erstellen“ im Hauptmenü lädst du jemanden ein.' : 'Starte ein Spiel im Hauptmenü, um dein Seelenband zu knüpfen.';
     const duo = h('div.rdx-duo', info.local ? this.playerCard(info.local, '') : h('div.rdx-pcard.is-empty', icon('user', 34, { frame: 'round', dim: true }), h('div.rdx-pcard__name', 'Kein Charakter'), h('div.rd-note', 'Wähle zuerst eine Klasse.')), linkEl, this.playerCard(info.partner, soloHint));
 
-    const base = Math.max(BASE_REVIVE_TOKENS, featureLevel(profile.campaign, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS));
+    const base = startSparks(profile.campaign, { coop: info.coop, sparks: info.run?.startSparks });
     const inRun = !!info.run?.expedition && !!game;
     const rules = h(
       'div.rdx-rules',
       h('div.rdx-rules__head', icon('revive:soul', 22), h('span.rd-h2', 'Seelenfunken'), inRun ? badge(`${fmtInt(game!.hud.reviveTokens)} übrig`, { tone: game!.hud.reviveTokens > 0 ? 'soul' : 'bad' }) : badge(`${fmtInt(base)} pro Expedition`, { tone: 'soul' })),
       h(
         'p.rd-text-sm.rd-dim',
-        `Fällt einer von euch, bleibt er 30 s kampfunfähig am Boden. Der Partner belebt ihn in 3 s wieder (2 m Reichweite, Schaden unterbricht) – das kostet einen geteilten Seelenfunken. Ohne Funken hilft nur der Seelenakt „Seelenübertragung“. Liegt ihr beide am Boden, ist die Expedition gescheitert.${info.coop ? '' : ' Allein rettet dich einmal pro Expedition der „Letzte Funke“.'}`,
+        `Fällt einer von euch, bleibt er 30 s kampfunfähig am Boden. Der Partner belebt ihn in 3 s wieder (2 m Reichweite, Schaden unterbricht) – das kostet einen geteilten Seelenfunken. Ohne Funken hilft nur der Seelenakt „Seelenübertragung“. Liegt ihr beide am Boden, ist die Expedition gescheitert.${info.coop ? '' : ' Allein richtet dich ein Funke nach einem Sturz von selbst wieder auf.'}`,
       ),
     );
 

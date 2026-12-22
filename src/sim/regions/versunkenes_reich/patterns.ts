@@ -18,7 +18,7 @@ import type { Actor } from '../../core/entities';
 import type { World } from '../../core/world';
 import { registerAttackPattern } from '../../enemies/ai';
 import { enemyHitCircle, enemyHitTeam, enemyShoot, enemyStrike, enemyTelegraph, enemyTrackTarget } from '../../enemies/patterns';
-import { spawnEnemy } from '../../enemies/spawn';
+import { spawnEnemy, summonSpoils } from '../../enemies/spawn';
 import type { AiCtx, AttackCtx } from '../../enemies/types';
 import { ablePlayers, clearOfChair, strikesRope, stunBoss } from './util';
 import { deepAhead, dunk, nearestWater, playerWithin } from './water';
@@ -336,7 +336,7 @@ registerAttackPattern('vr_summon', {
       if (!entryPoint(c, i, base)) break;
       const add = spawnEnemy(w, id, spot.x, spot.y, { level, spawnedBy: e.id, spawnDelay: delay, how: 'summon', hpMul: P(c, 'hpMul', 1), dmgMul: P(c, 'dmgMul', 1) });
       if (!add) break;
-      add.xp = 0; // nobody farms a bell
+      summonSpoils(e, add);
       alive++;
       w.vfx(c.atk.vfx ?? 'spawn_water', add.x, add.y, 0, add.radius * 2, add.id);
     }

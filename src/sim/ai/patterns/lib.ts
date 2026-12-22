@@ -15,7 +15,7 @@ import { spawnZone } from '../../abilities/zones';
 import { dealDamage, lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { landHit } from '../../combat/hits';
-import { knockback } from '../../core/collision';
+import { knockback, moveActor } from '../../core/collision';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type AiState, type Delayed, type StatusOnHit, type Zone } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
@@ -222,6 +222,9 @@ function linesFire(w: World, d: Delayed): void {
   const len = d.n0;
   const arms = Math.max(1, d.n1);
   const half = d.radius;
+  // the arms are rounded at their ends: these lie inside the drawn strips, not beyond them
+  const cut = Math.min(half, len / 2);
+  const from = arms > 1 ? 0 : cut;
   const n = w.queryTargets(d.x, d.y, len + half, d.team, scratch);
   const dt = DTYPE_INDEX[d.dtype];
   for (let i = 0; i < n; i++) {
@@ -230,7 +233,7 @@ function linesFire(w: World, d: Delayed): void {
     let inside = false;
     for (let k = 0; k < arms && !inside; k++) {
       const a = d.dir + (k * Math.PI * 2) / arms;
-      inside = distToSegment(t.x, t.y, d.x, d.y, d.x + Math.cos(a) * len, d.y + Math.sin(a) * len) <= half + t.radius;
+      inside = distToSegment(t.x, t.y, d.x + Math.cos(a) * from, d.y + Math.sin(a) * from, d.x + Math.cos(a) * (len - cut), d.y + Math.sin(a) * (len - cut)) <= half + t.radius;
     }
     if (!inside) continue;
     dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
@@ -385,6 +388,9 @@ class PatternMem {
   hitN = 0;
   readonly teles = new Int32Array(8);
   teleN = 0;
+  /** Where the figure dug itself in (`plant`). */
+  standX = 0;
+  standY = 0;
 }
 // AiState objects are pooled with their actors: one PatternMem per pooled enemy slot, allocated on first use.
 const mems = new WeakMap<AiState, PatternMem>();
@@ -434,6 +440,26 @@ export function telesEnd(c: AttackCtx): void {
 /** Forget the extra telegraphs without ending them (they run out on their own). */
 export function telesForget(c: AttackCtx): void {
   mem(c.ai).teleN = 0;
+}
+const STAND_SLACK = 0.25;
+/**
+ * Before a run along a fixed lane: the figure digs itself in where the lane was drawn. Call `plant` when the lane is
+ * final and `stand` on every windup tick after that — rafts, pulls and blows no longer carry it off its warning.
+ */
+export function plant(c: AttackCtx): void {
+  const m = mem(c.ai);
+  m.standX = c.e.x;
+  m.standY = c.e.y;
+}
+export function stand(c: AttackCtx): void {
+  const m = mem(c.ai);
+  const e = c.e;
+  const dx = m.standX - e.x;
+  const dy = m.standY - e.y;
+  // (the jostling of a crowd is less than anybody sees)
+  if (dx * dx + dy * dy <= STAND_SLACK * STAND_SLACK) return;
+  e.kx = e.ky = 0;
+  moveActor(c.w, e, dx, dy);
 }
 /** Replace the tracked windup telegraph (aim changed). */
 export function retele(c: AttackCtx, shape: TelegraphShape, x: number, y: number, dir: number, dur: number, follow = false): number {

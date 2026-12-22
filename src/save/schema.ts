@@ -70,6 +70,8 @@ export interface CampaignState {
   };
   /** Story decisions: decision id -> chosen option id. */
   decisions: Record<string, string>;
+  /** Decision id -> how often its answer changed; the campaign merge keeps the answer given last. */
+  decisionRevs?: Record<string, number>;
   trophies: string[];
   /** Statistics shown in the trophy hall. */
   stats: { expeditions: number; successes: number; synergies: number; revives: number; fastestBoss: Record<string, number> };
@@ -186,6 +188,13 @@ export interface Profile {
   respecs?: Record<string, number>;
   /** Quest id -> how often this profile claimed the quest's reward (a merged campaign may be 'done' without a local claim). */
   questClaims?: Record<string, number>;
+  /** Ids of unique items and artifacts this player has ever owned (collection in the trophy hall; survives salvaging). */
+  collection?: string[];
+  /**
+   * Story decisions (dialog ids) whose reward this profile has received. Like quests, decisions pay once per profile:
+   * who missed the vote gets the reward of the answer that counts on the next arrival in the refuge.
+   */
+  decisionClaims?: string[];
   /** Class talent points granted account-wide by rewards so far (characters created later start with them). */
   classPointsGranted?: number;
 }

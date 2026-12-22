@@ -76,18 +76,18 @@ class StruckChip {
   private readonly timeShow = new ShowCell(this.timeEl);
   private id = '';
   private t = 0;
+  /** Last value received. */
+  private left: number | undefined = undefined;
 
   constructor() {
     this.el.style.order = '-1';
   }
 
-  /** From the 'denied' event: PlayerHud only says which boon, not for how long. */
-  start(dur: number): void {
-    this.t = dur;
-  }
-
-  set(id: string | undefined, dt: number): void {
-    if (this.t > 0) this.t -= dt;
+  /** `left` = seconds from the simulation; between two states of the host the chip counts on by itself. */
+  set(id: string | undefined, left: number | undefined, dt: number): void {
+    if (left !== undefined && left !== this.left) this.t = left;
+    else if (this.t > 0) this.t -= dt;
+    this.left = left;
     this.show.set(id !== undefined);
     if (id === undefined) return;
     if (id !== this.id) {
@@ -121,12 +121,8 @@ export class BuffRow {
     this.el.append(this.struck.el, this.moreEl); // placed by CSS order
   }
 
-  strike(dur: number): void {
-    this.struck.start(dur);
-  }
-
-  update(buffs: readonly BuffHud[], struck: string | undefined, dt: number): void {
-    this.struck.set(struck, dt);
+  update(buffs: readonly BuffHud[], struck: string | undefined, struckT: number | undefined, dt: number): void {
+    this.struck.set(struck, struckT, dt);
     const pick = this.picked;
     let n = 0;
     let total = 0;
@@ -301,7 +297,7 @@ export class PartnerMarks {
       if (list) this.effects(list, true);
       if (p.locked !== undefined && p.locked > 0) this.add('#skill', 'lock', 'Fähigkeit vergessen', Math.ceil(p.locked), true, false);
       if (p.soulActLock !== undefined && p.soulActLock > 0) this.add('#soul', 'eclipse', 'Seelenakt gesperrt', Math.ceil(p.soulActLock), true, false);
-      if (p.boonStruck !== undefined) this.add(p.boonStruck, boonInfo(p.boonStruck).icon, 'Segen gestrichen', -1, true, false);
+      if (p.boonStruck !== undefined) this.add(p.boonStruck, boonInfo(p.boonStruck).icon, 'Segen gestrichen', p.boonStruckT !== undefined ? Math.ceil(p.boonStruckT) : -1, true, false);
       if (list) this.effects(list, false);
     }
     for (let i = this.n; i < MAX_MARKS; i++) (this.marks[i] as PartnerMark).hide();

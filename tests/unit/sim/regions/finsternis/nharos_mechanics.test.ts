@@ -253,7 +253,10 @@ describe('phase IV: the bond', () => {
     const [a, b] = s.p.map((q) => ({ x: q.x, y: q.y }));
     expect(s.until(() => s.nh().swapT > 0, 4, 'vertauschung')).toBe(true);
     expect(s.rec.teles.filter((t) => t.follow === s.p[0].id || t.follow === s.p[1].id).length).toBeGreaterThanOrEqual(2);
+    const bond = (): string | undefined => s.w.layout.holds?.find((h) => h.key === 'bond')?.change;
+    expect(bond()).toBe('bond_knot');
     s.until(() => s.nh().swapT <= 0, 4);
+    expect(bond()).toBe('bond_crimson'); // the knot is undone, for whoever joins later as well
     expect(Math.hypot(s.p[0].x - b.x, s.p[0].y - b.y)).toBeLessThan(0.5);
     expect(Math.hypot(s.p[1].x - a.x, s.p[1].y - a.y)).toBeLessThan(0.5);
     expect(s.p[0].invulnT).toBeGreaterThan(0.3);
@@ -278,8 +281,11 @@ describe('phase IV: the bond', () => {
     s.rec.run(0.6);
     expect(s.nh().strain).toBe(1);
     expect(s.nh().swapT).toBeGreaterThan(0);
+    const bond = (): string | undefined => s.w.layout.holds?.find((h) => h.key === 'bond')?.change;
+    expect(bond()).toBe('bond_knot');
     s.until(() => s.nh().strain === 2, 3);
     s.run(1 / 30);
+    expect(bond(), 'the rule that runs now').toBe(s.nh().far ? 'bond_far' : 'bond_near');
     expect(Math.abs(s.p[0].x - x)).toBeGreaterThan(6);
   });
   it('Überfüllung: the bond bursts at both when it is full, a soul act discharges it', () => {

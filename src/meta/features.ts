@@ -1,4 +1,5 @@
 /** Hub feature queries (see src/data/content/hub/config.ts for the key list). */
+import { hubLadder } from '../data/hub';
 import { DB } from '../data/registry';
 import type { CampaignState } from '../save/schema';
 
@@ -25,18 +26,5 @@ export function hasFeature(campaign: CampaignState, key: string): boolean {
  * highest unlocked key of that ladder. Returns `fallback` when no step is unlocked.
  */
 export function featureLevel(campaign: CampaignState, ladder: string, fallback = 0): number {
-  const prefix = ladder + '.';
-  let best = -Infinity;
-  for (const b of DB.hubBuildings.all()) {
-    const level = campaign.hubLevels[b.id] ?? 0;
-    for (const l of b.levels) {
-      if (l.level > level) continue;
-      for (const key of l.unlocks) {
-        if (!key.startsWith(prefix)) continue;
-        const n = Number(key.slice(prefix.length));
-        if (Number.isFinite(n) && n > best) best = n;
-      }
-    }
-  }
-  return best === -Infinity ? fallback : best;
+  return hubLadder(campaign.hubLevels, ladder, fallback);
 }

@@ -11,7 +11,7 @@ import { DB } from '../../data/registry';
 import type { SceneId } from '../../shared/ids';
 import { EntKind } from '../../sim/api';
 import type { RoomLayout, SimEvent } from '../../sim/api';
-import type { CameraControl, FrameView, GameRenderer, PortraitOptions, QualitySettings, RenderStats, ViewEntity } from '../api';
+import type { CameraControl, FrameView, GameRenderer, PortraitOptions, QualitySettings, RenderStats, SceneStage, ViewEntity } from '../api';
 import { CameraRig } from '../camera/cameraRig';
 import { EntityLayer } from '../entities/layer';
 import type { PlayerAppearance } from '../entities/layer';
@@ -23,12 +23,13 @@ import '../env/kits/shared';
 import '../env/kits/hub';
 import '../env/kits/training';
 import '../env/kits/versunkenes_reich';
-import '../env/kits/frostkrone';
 import '../env/kits/vergessene_wueste';
+import '../env/kits/frostkrone';
 import '../env/kits/abgrund';
 import '../env/kits/finsternis';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
+import { lastingEvents } from '../fx/signals';
 import { MoodDirector } from '../lighting/moods';
 import { getLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
@@ -235,6 +236,10 @@ export class Renderer implements GameRendererInternals {
     this.entities.setOptions(o.showHealthBars, o.reducedEffects);
   }
 
+  get stage(): SceneStage {
+    return this.entities.stage;
+  }
+
   setPlayerAppearance(player: number, appearance: PlayerAppearance): void {
     this.entities.setPlayerAppearance(player, appearance);
   }
@@ -268,6 +273,8 @@ export class Renderer implements GameRendererInternals {
     const token = ++this.layoutToken;
     this.layout = layout;
     this.building = true;
+    // what has happened to the room so far; the layout lives on while it is built, and those changes arrive as events
+    const lasting = lastingEvents(layout);
     this.post.fade = 1;
     // everything that referenced the old room goes first
     this.roomSteps?.cancel();
@@ -277,6 +284,7 @@ export class Renderer implements GameRendererInternals {
     this.dropRoom();
     this.lights.clearLights();
     this.entities.setNpcSpots(layout.tags);
+    this.entities.stage.enter(layout);
     const steps = new StepRunner({ budgetMs: BUILD_BUDGET_MS });
     this.roomSteps = steps;
     const alive = (): boolean => token === this.layoutToken && !this.disposed;
@@ -333,6 +341,8 @@ export class Renderer implements GameRendererInternals {
       if (env.setQuality) env.setQuality(this.quality);
       else return this.setLayout(layout);
     }
+    // first what has happened to the room before it was built (late join, restored renderer), then what is new
+    for (const e of lasting) this.handleEvent(e);
     const late = this.deferred.splice(0);
     for (const e of late) this.handleEvent(e);
   }
@@ -437,6 +447,9 @@ export class Renderer implements GameRendererInternals {
         break;
       case 'spawn':
         this.entities.onSpawn(e.ent, e.how);
+        break;
+      case 'vfx':
+        this.entities.onVfx(e.fx, e.ent);
         break;
       case 'revived':
         this.entities.onRevived(e.player, this.lastFrame);

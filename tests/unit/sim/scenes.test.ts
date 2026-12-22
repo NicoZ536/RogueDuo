@@ -143,6 +143,37 @@ describe('basic arena expedition', () => {
     expect(sim.run.scene).toBe('hub');
   });
 
+  it('a partner who leaves for good no longer blocks what the other one agreed to', () => {
+    const sim = mkSim([loadout('vernichter'), loadout('arkanistin')]);
+    sim.startExpedition(SETUP);
+    sim.command(0, { c: 'abandon' });
+    stepN(sim, 5);
+    expect(sim.run.scene).toBe('fluesterwald');
+    expect(sim.run.abandon).toEqual([true, false]);
+    sim.setPlayer(1, null);
+    stepN(sim, 1);
+    expect(sim.run.scene).toBe('hub');
+
+    // the same on the results screen; the vote of the one who left is void for whoever takes the seat
+    const two = mkSim([loadout('vernichter'), loadout('arkanistin')]);
+    two.startExpedition(SETUP);
+    two.command(1, { c: 'abandon' });
+    stepN(two, 2);
+    two.setPlayer(1, null);
+    stepN(two, 2);
+    expect(two.run.abandon).toEqual([false, false]);
+    two.setPlayer(1, loadout('arkanistin'));
+    stepN(two, 2);
+    two.world.scene.onAllDown?.();
+    expect(two.run.phase).toBe('failed');
+    two.command(0, { c: 'ready', ready: true });
+    stepN(two, 2);
+    expect(two.run.scene).toBe('fluesterwald');
+    two.setPlayer(1, null);
+    stepN(two, 1);
+    expect(two.run.scene).toBe('hub');
+  });
+
   it('applies expedition modifiers to enemies and player builds', () => {
     if (!DB.modifiers.has('ts_mod')) {
       DB.modifiers.add({ id: 'ts_mod', name: 'Test', desc: '', icon: 'curse', risk: 0.25, enemyHpMul: 2, playerBundle: { stats: [{ stat: 'maxHp', op: 'inc', value: -0.5 }] } });

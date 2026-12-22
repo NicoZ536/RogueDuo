@@ -1,8 +1,9 @@
 /** What an enemy takes from one player shows up in the partner view of the other device, in both directions. */
 import { describe, expect, it } from 'vitest';
 import type { SimEvent } from '../../../src/sim/api';
+import { DB } from '../../../src/data/registry';
 import { addBuff } from '../../../src/sim/combat/buffs';
-import { lockSlot, lockSoulAct } from '../../../src/sim/players/denials';
+import { lockSlot, lockSoulAct, strikeBoon } from '../../../src/sim/players/denials';
 import { Duo } from './helpers/duo';
 
 describe('partner view', () => {
@@ -29,6 +30,24 @@ describe('partner view', () => {
     d.play(1.6);
     expect(d.guest.partnerHud!.locked).toBeUndefined();
     expect(d.host.partnerHud!.soulActLock).toBeUndefined();
+    d.dispose();
+  });
+
+  it('a guest who loses the link while a boon is struck out still knows for how long', () => {
+    const d = new Duo();
+    d.play(0.5);
+    const w = d.world;
+    const p = w.players[1]!;
+    const boon = DB.boons.all()[0]!.id;
+    p.boons[boon] = 1;
+    d.link.drop();
+    strikeBoon(w, p, boon, 30);
+    d.play(0.5);
+    d.link.restore();
+    d.play(1);
+    expect(d.guest.hud.boonStruck).toBe(boon);
+    expect(d.guest.hud.boonStruckT).toBeGreaterThan(20);
+    expect(d.guest.hud.boonStruckT).toBeCloseTo(p.struckUntil - w.time, 0);
     d.dispose();
   });
 });

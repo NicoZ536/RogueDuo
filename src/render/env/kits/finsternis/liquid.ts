@@ -30,21 +30,21 @@ void main() {
   vec3 col;
   if ( vKind > 0.5 ) {
     // polished night: the sky in it is the black sun and nothing else
-    col = vec3( 0.012, 0.011, 0.016 ) + uAmb * ( 0.02 + 0.03 * smoothstep( 0.5, 0.53, n ) );
+    col = vec3( 0.022, 0.022, 0.026 ) + uAmb * ( 0.02 + 0.03 * smoothstep( 0.5, 0.53, n ) );
     float still = ripples( p, 2.1, uTime * 0.35, 0.3 );
     col += uAmb * 0.2 * still;
     vec2 e = eclipseMirror( vWorld, 0.012 );
-    col = mix( col, vec3( 0.004, 0.002, 0.01 ), e.x );
+    col = mix( col, vec3( 0.008, 0.007, 0.010 ), e.x );
     col += uCorona.rgb * e.y * ( 0.9 + 0.25 * uMood.y + uMood.x );
     // two gold reflections of the kerb, drawn like contour lines
     col += uKey * 0.05 * edgeLine( n, 0.62, 1.2 );
   } else {
-    // the nothing: three flat darknesses with a slow engraved contour between them
+    // the nothing is a haze of ash, not black paint: three flat slate tones with a slow engraved contour between them
     float a = n * 0.7 + m * 0.3;
-    col = vec3( 0.008, 0.007, 0.012 );
-    col = mix( col, vec3( 0.018, 0.015, 0.026 ), smoothstep( 0.44, 0.46, a ) );
-    col = mix( col, vec3( 0.032, 0.026, 0.044 ), smoothstep( 0.56, 0.58, a ) * 0.8 );
-    col += uAmb * 0.05 * ( edgeLine( a, 0.45, 1.1 ) + edgeLine( a, 0.57, 1.0 ) );
+    col = vec3( 0.0200, 0.0196, 0.0226 );
+    col = mix( col, vec3( 0.0290, 0.0284, 0.0320 ), smoothstep( 0.44, 0.46, a ) );
+    col = mix( col, vec3( 0.0410, 0.0400, 0.0440 ), smoothstep( 0.56, 0.58, a ) * 0.8 );
+    col += uAmb * 0.035 * ( edgeLine( a, 0.45, 1.1 ) + edgeLine( a, 0.57, 1.0 ) );
     if ( uRing.w > 0.0 ) {
       vec2 q = p - uRing.xy;
       float r = length( q );
@@ -67,7 +67,7 @@ void main() {
       vec3 gold = vec3( 1.0, 0.62, 0.22 );
       col += gold * uRing.w * flare * ( stroke * ( 0.5 - 0.3 * t ) + halo * 0.3 + rim * 0.9 );
       // inside the ring: the disc itself, blacker than the rest
-      col *= mix( 1.0, 0.35, smoothstep( 0.4, - 1.5, o ) );
+      col *= mix( 1.0, 0.62, smoothstep( 0.4, - 1.5, o ) );
     }
   }
   gl_FragColor = vec4( col, 1.0 );

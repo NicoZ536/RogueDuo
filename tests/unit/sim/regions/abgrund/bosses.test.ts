@@ -23,7 +23,7 @@ function sound(r: Fight, window: readonly [number, number], phases: number[], wo
 
 describe('Der Risswandler (level 42)', () => {
   for (const [team, seed, window] of [
-    ['solo_nah', 1, [180, 300]],
+    ['solo_nah', 1, [130, 300]], // 145–207 s over six seeds since the Vernichter ignores part of the armour
     ['solo_fern', 2, [90, 200]],
     ['duo', 1, [100, 240]],
     ['duo', 3, [100, 240]],
@@ -39,7 +39,7 @@ describe('Der Risswandler (level 42)', () => {
 
 describe('Der Spiegelzwilling (level 46)', () => {
   for (const [team, seed, window] of [
-    ['solo_nah', 1, [150, 270]],
+    ['solo_nah', 1, [110, 270]], // the mirror slabs hold on this level: fewer detours, a shorter fight
     ['solo_fern', 1, [100, 220]],
     ['duo', 1, [80, 220]],
     ['duo', 3, [80, 220]],
@@ -54,7 +54,7 @@ describe('Der Spiegelzwilling (level 46)', () => {
 
 describe('Die Stimme der Leere (level 50)', () => {
   for (const [team, seed, window] of [
-    ['solo_nah', 1, [330, 480]],
+    ['solo_nah', 1, [260, 480]], // 294–335 s over six seeds
     ['solo_fern', 1, [200, 420]],
     ['duo', 1, [180, 420]],
     ['duo', 3, [180, 420]],

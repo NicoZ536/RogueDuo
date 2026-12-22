@@ -383,7 +383,8 @@ function* town(out: ChunkedMesh, l: RoomLayout, s: Site, theme: FiTheme, arena: 
       }
     }
     const gap = gapNorth(x, y, 2);
-    if (gap < p.h * 0.72 + p.r * 0.5) p = small;
+    // between the camera and the room nothing rises above the edge of the floor, however far away it is
+    if (gap < 24) p = small;
     if (gap < 1.6 + p.r * 0.4) continue;
     const scale = 0.88 + rnd() * 0.24;
     // the old town stands wall to wall, everything else keeps its distance
@@ -392,7 +393,7 @@ function* town(out: ChunkedMesh, l: RoomLayout, s: Site, theme: FiTheme, arena: 
     placed.push([x, y, r]);
     const square = p.id === FAR.house || p.id === FAR.shelves || p.id === FAR.columns;
     const yaw = p.id === FAR.queue ? (rnd() - 0.5) * 0.5 : square ? (rnd() < 0.72 ? 0 : Math.PI / 2) + (rnd() - 0.5) * 0.12 : p.id === FAR.ribs ? (rnd() - 0.5) * 1.2 : rnd() * Math.PI * 2;
-    place(out, p.id, Math.floor(rnd() * 8), x, base - (nothing ? rnd() * 1.2 : rnd() * 0.3), y, yaw, scale, nothing ? 0.8 : 0.8 + rnd() * 0.14);
+    place(out, p.id, Math.floor(rnd() * 8), x, base - (nothing ? rnd() * 1.2 : rnd() * 0.3), y, yaw, scale, nothing ? 0.8 : 0.8 + rnd() * 0.14, !p.low, STUMP);
     if (i % 24 === 0) yield;
   }
   // closed blocks inside the room carry something of their own
@@ -404,7 +405,7 @@ function* town(out: ChunkedMesh, l: RoomLayout, s: Site, theme: FiTheme, arena: 
     const px = x + 0.5;
     const py = y + 0.5;
     const top = WALL_HEIGHT[theme][CLS[s.block[y * w + x] ? 1 : Math.min(3, shade(l, x, y))] as WallClass];
-    if (!ok || !clear(px, py, 1.8) || (!s.block[y * w + x] && gapNorth(px, py, 2) < top * 0.7 + 1.8)) continue;
+    if (!ok || !clear(px, py, 1.8) || (!s.block[y * w + x] && gapNorth(px, py, 2) < 12)) continue;
     placed.push([px, py, 1.8]);
     if (theme === 'gassen') place(out, FAR.house, x + y, px, top - 3.0, py, 0, 0.84, 1, true, STUMP);
     else if (theme === 'knochenfeld') place(out, 'fi_bone_pile', x + y, px, top - 0.3, py, x, 1.2, 1, true, STUMP);

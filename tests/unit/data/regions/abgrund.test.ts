@@ -503,7 +503,7 @@ describe('abgrund: region and world', () => {
   it('story expeditions follow the flag chain of the story bible', () => {
     expect(AB_REGION.expeditions).toBe(AB_EXPEDITIONS);
     expect(AB_EXPEDITIONS.map((e) => e.id)).toEqual(['ab_exp1', 'ab_exp2', 'ab_exp3']);
-    expect(AB_EXPEDITIONS.map((e) => e.layers)).toEqual([8, 10, 11]);
+    expect(AB_EXPEDITIONS.map((e) => e.layers)).toEqual([9, 10, 11]);
     expect(AB_EXPEDITIONS.map((e) => e.finale)).toEqual(['miniboss', 'miniboss', 'boss']);
     expect(AB_EXPEDITIONS.map((e) => e.finaleEnemy)).toEqual([...WARDENS, BOSS]);
     expect(AB_EXPEDITIONS.map((e) => e.storyBeats)).toEqual([['sb_ab_1', 'sb_ab_2'], ['sb_ab_3', 'sb_ab_4'], ['sb_ab_5', 'sb_ab_6']]);

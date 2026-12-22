@@ -16,6 +16,7 @@ import { spawnEnemy } from '../enemies/spawn';
 import { fillRect, randomFreeCell, simpleRoom } from '../world/grid';
 import { Tile } from '../api';
 import { basicDrops, beginScene, buildSummary, loadRoom, resetPlayersForRun, rewardMultiplier, setModifiers } from './common';
+import { RunConsent } from './consent';
 import { registerScene, type Scene, type SceneHost } from './scene';
 
 export const ARENA_WAVES = 3;
@@ -45,19 +46,21 @@ export class BasicArenaScene implements Scene {
   private wave = 0;
   private timer = 0;
   private waiting = false;
-  private done = false;
-  private readonly abandon: [boolean, boolean] = [false, false];
+  done = false;
+  private readonly consent: RunConsent;
 
   constructor(
-    private readonly host: SceneHost,
+    host: SceneHost,
     private readonly setup: ExpeditionSetup,
   ) {
     this.w = host.w;
+    this.consent = new RunConsent(this.w, host, this);
   }
 
   enter(): void {
     const w = this.w;
     const setup = this.setup;
+    this.consent.reset();
     beginScene(w, { downed: 'coop', aiEnabled: true, combat: true, loadoutChange: false });
     w.rng.spawn = w.rng.spawn.fork(setup.seed);
     w.difficultyId = setup.difficulty;
@@ -143,6 +146,7 @@ export class BasicArenaScene implements Scene {
 
   step(dt: number): void {
     const w = this.w;
+    if (this.consent.step()) return;
     const ex = w.run.expedition;
     if (!ex || this.done) return;
     ex.time += dt;
@@ -165,7 +169,7 @@ export class BasicArenaScene implements Scene {
     }
   }
 
-  private finish(success: boolean): void {
+  finish(success: boolean): void {
     const w = this.w;
     const ex = w.run.expedition;
     if (this.done || !ex) return;
@@ -203,7 +207,7 @@ export class BasicArenaScene implements Scene {
   }
 
   onActorDeath(a: Actor): void {
-    if (a.enemyDef && !a.passive) basicDrops(this.w, a);
+    if (a.enemyDef && !a.passive && a.spawnedBy === 0) basicDrops(this.w, a);
   }
 
   onAllDown(): void {
@@ -211,37 +215,7 @@ export class BasicArenaScene implements Scene {
   }
 
   command(player: number, cmd: PlayerCommand): boolean {
-    const w = this.w;
-    if (cmd.c === 'ready') {
-      if (!this.done) return true;
-      w.run.ready[player] = cmd.ready;
-      w.touchRun();
-      let all = true;
-      for (let i = 0; i < 2; i++) {
-        const p = w.players[i];
-        if (p && p.connected && !w.run.ready[i]) all = false;
-      }
-      if (all) {
-        w.emit({ t: 'toHub' });
-        this.host.enterHub();
-      }
-      return true;
-    }
-    if (cmd.c === 'abandon') {
-      this.abandon[player] = true;
-      let all = true;
-      for (let i = 0; i < 2; i++) {
-        const p = w.players[i];
-        if (p && p.connected && !this.abandon[i]) all = false;
-      }
-      if (all) {
-        if (!this.done) this.finish(false);
-        w.emit({ t: 'toHub' });
-        this.host.enterHub();
-      }
-      return true;
-    }
-    return false;
+    return this.consent.command(player, cmd);
   }
 
   onPlayerJoined(): void {

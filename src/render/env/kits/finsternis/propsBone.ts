@@ -97,7 +97,7 @@ const out2 = (out: P[], a: V, b: V, r: number): void => void out.push({ shape: '
 export function voidGrowth(v: number): P[] {
   const r = seq(v * 17 + 3);
   const skin = 0x3a3050;
-  const out: P[] = [{ shape: 'sphere', bone: B, r: 0.92, detail: 2, squash: [1, 0.2, 0.94], pos: [0, 0.0, 0], noise: [0.16, 3, v], color: 0x2c2440, mat: 'leather' }];
+  const out: P[] = [{ shape: 'sphere', bone: B, r: 0.92, detail: 2, squash: [1, 0.2, 0.94], pos: [0, 0.0, 0], noise: [0.16, 3, v], color: 0x3a2f4e, mat: 'leather' }];
   const blobs: [number, number, number, number][] = [[0, 0.42, -0.08, 0.48]];
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * 6.283 + r() * 0.4;

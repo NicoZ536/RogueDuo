@@ -52,8 +52,8 @@ registerAttackPattern('fk_twin_rings', {
     const e = c.e;
     const r = P(c, 'outerRadius', 17);
     const band = P(c, 'ringWidth', 1.5);
-    teleExtra(c, { k: 'ring', r: e.radius + band, inner: e.radius }, e.x, e.y, 0, c.atk.windup);
-    teleExtra(c, { k: 'ring', r, inner: r - band }, e.x, e.y, 0, c.atk.windup + P(c, 'delayIn', 0.4));
+    teleExtra(c, { k: 'ring', r: e.radius + band, inner: e.radius }, e.x, e.y, 0, c.atk.windup, true);
+    teleExtra(c, { k: 'ring', r, inner: r - band }, e.x, e.y, 0, c.atk.windup + P(c, 'delayIn', 0.4), true);
   },
   fire(c) {
     const e = c.e;
@@ -83,7 +83,7 @@ registerAttackPattern('fk_twin_rings', {
 });
 
 // ── fk_gefrierblick ──────────────────────────────────────────────────────────
-// n[3], n[1], n[0] length of the beam as shown now and in the two pictures before · n[2] its direction · n[4] seconds left · n[5] next tick · n[6], n[7] exposure per player · Actor.s2 1 = the wall comes first
+// n[2] marked line that is struck next, n[0] its length · n[1] line struck last · n[3] 1 = aim locked (windup) · n[4] seconds left · n[5] next tick · n[6], n[7] exposure per player · Actor.s2 1 = the wall comes first
 
 /** The player without cover, otherwise the nearer one. */
 function gazeTarget(c: AttackCtx): Actor | null {
@@ -104,11 +104,13 @@ function gazeTarget(c: AttackCtx): Actor | null {
   }
   return best;
 }
-/** Length of the beam from the boss' centre. */
-function gazeLen(c: AttackCtx): number {
+/** Length of the beam from the boss' centre in this direction. */
+function gazeLen(c: AttackCtx, dir: number): number {
   const max = P(c, 'length', 26);
-  return P(c, 'blockedByTall', 1) > 0 ? coverRay(c.w, c.e.x, c.e.y, c.ai.aimDir, max) : max;
+  return P(c, 'blockedByTall', 1) > 0 ? coverRay(c.w, c.e.x, c.e.y, dir, max) : max;
 }
+/** The gaze holds still for the last moment before it strikes: the first beam lies where the line was drawn. */
+const GAZE_LOCK = 0.25;
 function gazeTurn(c: AttackCtx): void {
   const t = gazeTarget(c);
   if (t) c.ai.aimDir = turnBy(c.ai.aimDir, Math.atan2(t.y - c.e.y, t.x - c.e.x), P(c, 'turnRate', 28) * DEG * c.dt);
@@ -119,6 +121,7 @@ registerAttackPattern('fk_gefrierblick', {
     const t = gazeTarget(c);
     if (t) c.e.facing = c.ai.aimDir = Math.atan2(t.y - c.e.y, t.x - c.e.x);
     c.e.s2 = 0;
+    c.ai.n[3] = 0;
     c.ai.n[6] = c.ai.n[7] = 0;
     if (P(c, 'wallFirst', 0) > 0) {
       c.e.s2 = 1;
@@ -128,7 +131,7 @@ registerAttackPattern('fk_gefrierblick', {
       aimWall(c, 0, P(c, 'wallThickness', 1.4), lead);
       return;
     }
-    enemyTelegraph(c, { k: 'rect', len: gazeLen(c), width: P(c, 'width', 1.6) }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, false);
+    enemyTelegraph(c, { k: 'rect', len: gazeLen(c, c.ai.aimDir), width: P(c, 'width', 1.6) }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, true);
   },
   windup(c, remaining) {
     if (c.e.s2 > 0) {
@@ -136,18 +139,24 @@ registerAttackPattern('fk_gefrierblick', {
       c.e.s2 = 0;
       telesEnd(c);
       buildWall(c, P(c, 'wallThickness', 1.4), P(c, 'wallDuration', 8), P(c, 'wallHits', 6), P(c, 'wallFireHitMul', 3));
+      c.ai.n[3] = 0;
       c.ai.n[6] = c.ai.n[7] = 0;
       const t = gazeTarget(c);
       if (t) c.e.facing = c.ai.aimDir = Math.atan2(t.y - c.e.y, t.x - c.e.x);
     }
+    if (c.ai.n[3] > 0) return;
     gazeTurn(c);
-    if (c.w.tick % 6 === 0 && remaining > 0.05) retele(c, { k: 'rect', len: gazeLen(c), width: P(c, 'width', 1.6) }, c.e.x, c.e.y, c.ai.aimDir, remaining, false);
+    const lock = remaining <= GAZE_LOCK;
+    if (lock) {
+      c.ai.n[3] = 1;
+      c.ai.n[0] = gazeLen(c, c.ai.aimDir);
+    }
+    if (lock || c.w.tick % 6 === 0) retele(c, { k: 'rect', len: gazeLen(c, c.ai.aimDir), width: P(c, 'width', 1.6) }, c.e.x, c.e.y, c.ai.aimDir, remaining, true);
   },
   fire(c) {
     c.ai.n[4] = P(c, 'duration', 5);
     c.ai.n[5] = 0;
-    c.ai.n[0] = c.ai.n[1] = gazeLen(c);
-    c.ai.n[3] = 0;
+    c.ai.n[1] = c.ai.n[2] = c.ai.aimDir;
   },
   active(c) {
     const w = c.w;
@@ -155,23 +164,17 @@ registerAttackPattern('fk_gefrierblick', {
     const e = c.e;
     gazeTurn(c);
     const width = P(c, 'width', 1.6);
-    if (w.tick % 6 === 0 || ai.n[3] === 0) {
-      if (ai.n[3] > 0) {
-        ai.n[0] = ai.n[1];
-        ai.n[1] = ai.n[3];
-      }
-      ai.n[2] = ai.aimDir;
-      ai.n[3] = gazeLen(c);
-      retele(c, { k: 'rect', len: ai.n[3], width }, e.x, e.y, ai.aimDir, 0.16, false);
-      w.vfx(c.atk.vfx ?? 'beam_frost', e.x, e.y, ai.aimDir, ai.n[3], e.id);
-    }
-    // the beam turns on every tick but is drawn on every sixth: what is drawn is what hits, and where a broken cover
-    // lets it through it has to be seen for 0.2 s before it hurts
-    const len = Math.min(ai.n[0], ai.n[1], ai.n[3]);
     const every = Math.max(0.05, P(c, 'tickInterval', 0.25));
     ai.n[5] -= c.dt;
+    if (w.tick % 6 === 0) {
+      // the light glides from the line it struck last to the marked one and is there when it strikes
+      const dir = turnBy(ai.n[1], ai.n[2], Math.abs(ai.n[2] - ai.n[1]) * Math.min(1, 1 - ai.n[5] / every));
+      w.vfx(c.atk.vfx ?? 'beam_frost', e.x, e.y, dir, gazeLen(c, dir), e.id);
+    }
     if (ai.n[5] <= 0) {
       ai.n[5] += every;
+      // like every beam it strikes the line that was marked one beat earlier, and no further than it was drawn
+      const len = Math.min(ai.n[0], gazeLen(c, ai.n[2]));
       const cx = Math.cos(ai.n[2]);
       const cy = Math.sin(ai.n[2]);
       const n = playerTargets(w, players);
@@ -191,6 +194,10 @@ registerAttackPattern('fk_gefrierblick', {
         applyStatusId(w, t, 'freeze', 1, P(c, 'freezeDuration', 2), e);
       }
       for (let k = 0; k < 2; k++) if ((inside & (1 << k)) === 0) ai.n[6 + k] = Math.max(0, ai.n[6 + k] - P(c, 'exposureDecay', 1) * every);
+      ai.n[1] = ai.n[2];
+      ai.n[2] = ai.aimDir;
+      ai.n[0] = gazeLen(c, ai.aimDir);
+      if (ai.n[4] > every) retele(c, { k: 'rect', len: ai.n[0], width }, e.x, e.y, ai.aimDir, every, true);
     }
     ai.n[4] -= c.dt;
     return ai.n[4] > 0;

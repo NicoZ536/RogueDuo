@@ -9,7 +9,7 @@ export const VW_EXPEDITIONS: StoryExpeditionDef[] = [
     id: 'vw_exp1',
     name: 'Land ohne Namen',
     desc: 'Findet die begrabene Stadt – in einem Land, dessen Karte beim Hinsehen leer wird. Vor der Archivgruft steht ein Wächter, der nur eine Frage kennt.',
-    layers: 8,
+    layers: 9,
     finale: 'miniboss',
     finaleEnemy: 'vw_mb_grabwaechter',
     requiresFlag: 'region_vergessene_wueste_unlocked',

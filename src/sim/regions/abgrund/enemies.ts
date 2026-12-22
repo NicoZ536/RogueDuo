@@ -253,9 +253,5 @@ registerEnemyScript('ab_kettenschlepper', {
 });
 
 // ── waves ────────────────────────────────────────────────────────────────────
-registerSpawnRule('ab_kettenschlepper', { maxPerWave: 1 });
-registerSpawnRule('ab_spaltrufer', { maxPerWave: 1 });
-registerSpawnRule('ab_implosionskeim', { maxPerWave: 5 });
-registerSpawnRule('ab_kristallhueter', { maxPerWave: 2, minOthers: 1 });
-/** Mirror images: two of them, one against a single player. */
-registerSpawnRule('ab_nachbild', { maxPerWave: (w) => (w.playerCount() >= 2 ? 2 : 1) });
+// how many of a kind come: EnemyDef.spawnLimit
+registerSpawnRule('ab_kristallhueter', { minOthers: 1 });

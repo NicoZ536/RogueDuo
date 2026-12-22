@@ -85,10 +85,9 @@ export function setArena(w: World, id: string, announce = true): void {
     wash(w, a.low, s.low ? Tile.Water : -1);
   }
   if (s.darkness !== undefined && s.darkness !== w.layout.darkness && !w.modifiers.some((m) => m.def.script === 'mod_darkness')) {
-    w.layout.darkness = s.darkness;
     w.emit({ t: 'env', change: `darkness_${Math.round(s.darkness * 100)}` });
   }
-  if (announce) w.emit({ t: 'env', change: id });
+  if (announce) w.emit({ t: 'env', change: id, hold: 'arena' });
 }
 
 /** Every tick of the fight: wading speed, rafts stay on top of returning water. */

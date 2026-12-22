@@ -9,7 +9,7 @@ export const FI_EXPEDITIONS: StoryExpeditionDef[] = [
     id: 'fi_exp1',
     name: 'Auren',
     desc: 'Die Sonnenstadt steht unversehrt. Durch jede Gasse zieht eine Schlange von Menschen in dieselbe Richtung. Geht mit ihr – bis zum Richthof.',
-    layers: 8,
+    layers: 9,
     finale: 'miniboss',
     finaleEnemy: 'fi_mb_seelenrichter',
     requiresFlag: 'story_ilm_gestanden',

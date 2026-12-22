@@ -85,7 +85,7 @@ const EXPECTED_THEMES = ['al_aschefeld', 'al_lavastrom', 'al_glutwerke', 'al_ket
 const LIBRARY_PATTERNS = new Set([
   'melee_arc', 'thrust', 'slam', 'ground_aoe', 'charge', 'leap', 'shot', 'spread', 'burst', 'ring', 'spiral', 'mortar',
   'beam', 'breath', 'wave', 'trail', 'pull', 'push', 'teleport_strike', 'summon', 'heal_allies', 'buff_allies',
-  'shield_allies', 'mine', 'tether', 'mark_target', 'sweep', 'enrage',
+  'shield_allies', 'mine', 'tether', 'mark_target', 'sweep', 'enrage', 'line', 'cross',
 ]);
 const LIBRARY_MECHANICS = new Set(['rune_channel', 'soul_tether', 'split_soak', 'add_waves', 'arena_hazard_cycle', 'weak_point']);
 /** Custom attack patterns / mechanics documented in docs/regions/aschelande.md. */
@@ -465,7 +465,7 @@ describe('aschelande: region', () => {
   it('has a consistent expedition chain', () => {
     const ex = AL_REGION.expeditions;
     expect(ex.map((e) => e.id)).toEqual(['al_exp1', 'al_exp2', 'al_exp3']);
-    expect(ex.map((e) => e.layers)).toEqual([8, 10, 11]);
+    expect(ex.map((e) => e.layers)).toEqual([10, 10, 11]);
     expect(ex.map((e) => e.finale)).toEqual(['miniboss', 'miniboss', 'boss']);
     expect(ex.map((e) => e.finaleEnemy)).toEqual(['al_mb_schlackenbestie', 'al_mb_aschepriester', 'boss_malgrath']);
     expect(ex.map((e) => e.storyBeats)).toEqual([['sb_al_1', 'sb_al_2'], ['sb_al_3', 'sb_al_4'], ['sb_al_5', 'sb_al_6']]);

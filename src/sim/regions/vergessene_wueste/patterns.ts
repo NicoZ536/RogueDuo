@@ -103,7 +103,7 @@ function drawStrike(c: AttackCtx, dur: number): void {
     const t = scratch[i];
     const len = Math.sqrt(dist2(t.x, t.y, c.e.x, c.e.y));
     m.who[i] = t.player ? t.player.index : -1;
-    m.tele[i] = c.w.telegraph({ k: 'rect', len, width: STRIKE_WIDTH }, c.e.x, c.e.y, Math.atan2(t.y - c.e.y, t.x - c.e.x), dur, true, undefined, c.e.boss || c.e.miniboss ? 'boss' : 'danger');
+    m.tele[i] = c.w.telegraph({ k: 'rect', len, width: STRIKE_WIDTH }, c.e.x, c.e.y, Math.atan2(t.y - c.e.y, t.x - c.e.x), dur, true, c.e.id, c.e.boss || c.e.miniboss ? 'boss' : 'danger');
     m.n = i + 1;
   }
   m.draw = c.w.time + REDRAW;

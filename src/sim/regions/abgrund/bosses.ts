@@ -47,6 +47,7 @@ export function secondBody(w: World, boss: Actor, def: BossDef, x: number, y: nu
   const o = spawnEnemy(w, def.id, x, y, { level: w.enemyLevel, how: 'portal', spawnDelay: 0.1 });
   if (!o || !o.ai || !boss.ai) return o;
   o.xp = 0;
+  o.spawnedBy = -1; // one warden, one reward: the second body leaves no spoils
   followPhase(boss, o);
   o.invulnT = Math.max(o.invulnT, boss.invulnT);
   return o;

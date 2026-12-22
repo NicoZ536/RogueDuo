@@ -116,11 +116,14 @@ export function stageLayout(src: RoomLayout, abyss = abyssOf(src)): RoomLayout {
   for (let i = props.length - 1; i >= 0; i--) {
     const p = props[i] as PropInst;
     if (p.def !== 'fk_snow_drift') continue;
-    if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < (isInside(theme) ? 6.5 : 3.4))) props.splice(i, 1);
+    // (and only where a wall holds the snow: the open floor belongs to the fight)
+    const m = wall.at(p.x, p.y);
+    const held = isInside(theme) ? m > 0.28 && m < 0.6 : m > 0.1 || drop.at(p.x, p.y) > 0.1;
+    if (!held || kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < (isInside(theme) ? 6.5 : 3.4))) props.splice(i, 1);
     else kept.push(p);
   }
   const tiles = plateTiles(src, abyss);
-  const lights = src.lights.map((li) => ({ ...li, intensity: li.intensity * ((li.color & 0xff) < 0x80 ? 0.75 : 0.42), color: (li.color & 0xff) < 0x80 ? 0xffa866 : li.color }));
+  const lights = src.lights.map((li) => ({ ...li, intensity: li.intensity * ((li.color & 0xff) < 0x80 ? 0.75 : 0.42), color: (li.color & 0xff) < 0x80 ? 0xffbe78 : li.color }));
   const l: RoomLayout = { ...src, tiles, props, lights };
   const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= w || y >= h ? Tile.Void : (src.tiles[Math.floor(y) * w + Math.floor(x)] as number));
   const f: Fields = {
@@ -143,7 +146,7 @@ const peopled = (l: RoomLayout, theme: FkTheme): boolean => theme === 'fk_stille
 /** Would a full wall here hide walkable ground from the pitched camera? */
 function lowAt(f: Fields, x: number, y: number, s: { ny: number }): boolean {
   if (s.ny < -0.35) return true;
-  for (let d = 0.5; d <= 2.7; d += 0.7) if (f.floorAt(x, y - d)) return true;
+  for (let d = 0.5; d <= 4; d += 0.7) if (f.floorAt(x, y - d)) return true;
   return false;
 }
 

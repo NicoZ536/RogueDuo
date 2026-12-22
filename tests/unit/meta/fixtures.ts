@@ -113,7 +113,7 @@ export function registerFixtures(): void {
   DB.regions.addAll([region('fluesterwald', 1, 'fw'), region('aschelande', 2, 'al', 'region_aschelande_unlocked')]);
   DB.difficulties.addAll([difficulty('wanderer', 0), difficulty('veteran', 1, { unlockFlag: 'diff_veteran' }), difficulty('ewige_finsternis', 4, { unlockFlag: 'ngplus_unlocked', ngPlus: true })]);
   DB.soulActs.addAll(soulActs);
-  DB.cosmetics.add({ id: 'title_testtitel', name: 'Testtitel', desc: '', kind: 'title', value: 'Testtitel', unlockDesc: '' });
+  DB.cosmetics.add({ id: 'cos_title_testtitel', name: 'Testtitel', desc: '', kind: 'title', value: 'Testtitel', unlockDesc: '' });
   DB.enemies.addAll([enemy, boss]);
 }
 

@@ -278,6 +278,7 @@ Die Hainpriester schreiben, er habe immer Ja gesagt. Die Saumgänger, die heute 
     category: 'bossakte',
     region: R,
     order: 13,
+    unlockFlag: 'exp_fw_exp1_done',
     text: `Geführt im Archiv der Letzten Zuflucht, nach dem Bericht des Paares und der Überlieferung der Hainpriester.
 
 Wesen: Altwesen. Nach der Legende der erste Schössling des Hüters. Die Erstgeborenen nennen sie mit einem Wort, das „Tochter“ und „Zaun“ zugleich bedeutet.
@@ -300,6 +301,7 @@ Vermerk: In den Dornen hängen Stofffetzen. Reisemäntel, nach Schnitt und Farbe
     category: 'bossakte',
     region: R,
     order: 14,
+    unlockFlag: 'exp_fw_exp2_done',
     text: `Geführt im Archiv der Letzten Zuflucht, nach dem Bericht des Paares; Kampfbeobachtungen ergänzt durch Reva.
 
 Wesen: Hohler. Rüstung der Kronwache, zweite Lanze, nach dem Zeichen auf der Brustplatte. Darin kein Leib. Laub.

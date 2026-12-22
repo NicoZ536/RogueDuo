@@ -4,7 +4,7 @@
  *
  * Convention (docs/classes/character-trees.md §4): a flag ending in `_+<n>` is a counter — every source adds
  * <n> per rank (`perRank` flags count once per rank, `atRank1` once, `atMax` once when maxed).
- * Flags `cosmetic_<kind>_<name>` unlock the CosmeticDef `<kind>_<name>`.
+ * Flags `cosmetic_<kind>_<name>` unlock the CosmeticDef `cos_<kind>_<name>`.
  */
 import { DB } from '../data/registry';
 import type { ModBundle, TalentTreeDef } from '../data/types';
@@ -54,13 +54,22 @@ export function accountFlagBonus(profile: Profile, family: string): number {
   return total;
 }
 
-/** Add the cosmetics unlocked by `cosmetic_<kind>_<name>` flags to the owned list. Returns the new ids. */
+/** CosmeticDef id a `cosmetic_<kind>_<name>` flag unlocks (null: another flag, or no such cosmetic). */
+export function cosmeticOfFlag(flag: string): string | null {
+  if (!flag.startsWith('cosmetic_')) return null;
+  const id = 'cos_' + flag.slice('cosmetic_'.length);
+  return DB.cosmetics.has(id) ? id : null;
+}
+
+/**
+ * Add the cosmetics unlocked by `cosmetic_<kind>_<name>` flags to the owned list. Runs after every purchase in the
+ * account trees and on load (validateTalents). Returns the new ids.
+ */
 export function syncCosmeticFlags(profile: Profile): string[] {
   const added: string[] = [];
   forEachActiveFlag(profile, (f) => {
-    if (!f.startsWith('cosmetic_')) return;
-    const id = f.slice('cosmetic_'.length);
-    if (!DB.cosmetics.has(id) || profile.cosmetics.owned.includes(id)) return;
+    const id = cosmeticOfFlag(f);
+    if (id === null || profile.cosmetics.owned.includes(id)) return;
     profile.cosmetics.owned.push(id);
     added.push(id);
   });

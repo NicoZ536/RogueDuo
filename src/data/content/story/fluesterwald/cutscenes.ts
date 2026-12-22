@@ -199,6 +199,19 @@ const bossDeath = cutscene('cs_boss_waldhueter_death', 'Lasst den Wald welken', 
   { t: 'letterbox', on: false },
 ]);
 
+/** Every later victory: his question is answered, the short scene says so (CutsceneDef.repeatWith). */
+const bossDeathRepeat = cutscene('cs_boss_waldhueter_death_wieder', 'Der Wald weiß es noch', [
+  { t: 'letterbox', on: true },
+  { t: 'camera', to: { tag: 'boss' }, zoom: 1.3, dur: 1.5, ease: 'inout' },
+  { t: 'anim', tag: 'boss', anim: 'downed' },
+  { t: 'sfx', id: 'sfx_fw_roots_release' },
+  { t: 'vfx', fx: 'fx_fw_leaf_fall', at: { tag: 'boss' }, scale: 2 },
+  say('boss_waldhueter', 'Zweiherz. Ihr habt schon geantwortet. Der Wald hat es nicht vergessen.', 5),
+  { t: 'letterbox', on: false },
+]);
+bossDeathRepeat.codex = false;
+bossDeath.repeatWith = bossDeathRepeat.id;
+
 // ── Seal wardens ─────────────────────────────────────────────────────────────
 
 const dornenIntro = cutscene('cs_fw_mb_dornenkoenigin_intro', 'Die Tochter des Hüters', [
@@ -232,4 +245,4 @@ const ritterIntro = cutscene('cs_fw_mb_hohler_ritter_intro', 'Bis zur Ablösung'
   { t: 'letterbox', on: false },
 ]);
 
-DB.cutscenes.addAll([exp1Intro, exp1Outro, exp2Intro, exp2Outro, exp3Intro, exp3Outro, bossIntro, bossDeath, dornenIntro, ritterIntro]);
+DB.cutscenes.addAll([exp1Intro, exp1Outro, exp2Intro, exp2Outro, exp3Intro, exp3Outro, bossIntro, bossDeath, bossDeathRepeat, dornenIntro, ritterIntro]);

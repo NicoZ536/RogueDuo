@@ -83,10 +83,10 @@ Zusätzlich eigene Fassungen, wo das Bibliotheksmuster die Parameter nicht kannt
 | `al_aschling`, `al_schlackenschild`, `al_zundertraeger`, `al_aschenseherin`, `al_glutrufer`, `al_mb_schlackenbestie` | erledigt | |
 | `al_glutsoldat` | abweichend | ab drei Soldaten Linie im Marsch, unter 3,2 m löst sie sich auf; kein eigener Versatz der Angriffe, dafür gelten die Angriffsregeln der gemeinsamen KI |
 | `al_funkenschleuderer` | erledigt | steht in `al_scheiterfeste` bevorzugt in den Schützennischen (`generator.ts`, Spawn-Regel) |
-| `al_russklinge` | abweichend | unsichtbar über das gemeinsame `stealth`; das automatische Zielen erfasst sie weiterhin |
-| `al_magmakoloss` | abweichend | „höchstens einer je Raum“ wird nicht erzwungen |
+| `al_russklinge` | erledigt | unsichtbar über das gemeinsame `stealth`; das automatische Zielen erfasst Getarnte erst ab 4 m |
+| `al_magmakoloss` | erledigt | höchstens einer je Raum, zwei in Herausforderungen der Etappe 3 (`EnemyDef.spawnLimit`) |
 | `al_mb_aschepriester` | abweichend | hält 4,5–7,5 m Abstand über `style: 1` statt `keepRange` |
-| `boss_malgrath` | abweichend | `comboGap` wirkt; `walkOnly` wertet die Sim nicht aus (sein Tempo kommt aus `speed`) |
+| `boss_malgrath` | erledigt | `comboGap` wirkt; im Schritt geht er über `speed` und sein Modell (`run` zeigt den Clip `walk`) |
 
 ### (f) Raumgenerator und Arenen
 
@@ -305,7 +305,21 @@ danach verfallen die Aufladungen. Der Scheiterhaufen und Malgrath werden dadurch
 | `sweep` | `radius` · `arc` · `sweepTime` Dauer des Durchziehens · `knockback` | Malgrath `rundschlag` (ab Albtraum) |
 | `enrage` | `dmgMul` · `speedMul` · `auraDmg` je `auraTick` an alle Spieler in `auraRadius` · `channelsAll: 1` sendet Arenazustand `channels_all` | Malgrath `letzter_befehl` |
 
-Nicht benutzt: `burst`, `push`, `heal_allies`, `buff_allies`, `tether`, `mark_target`.
+Nicht benutzt: `burst`, `push`, `heal_allies`, `buff_allies`, `tether`.
+
+#### Neue Angriffe gewöhnlicher Gegner und der Siegelwächter
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Glutsoldat | `al_glutsoldat_glutriss` „Glutriss“ | `line` | zwei glühende Linien durch den eigenen Standort (`atSelf`), `delay` s angekündigt |
+| Funkenschleuderer | `al_funkenschleuderer_glutregen` „Glutregen“ | `mortar` | vier Schlackebrocken |
+| Aschenseherin | `al_aschenseherin_brandzeichen` „Brandzeichen“ | `mark_target` | ein Kreis folgt dem Spieler und schlägt nach `delay` s ein |
+| Schlackenbestie (I, II) | `al_mb_schlackenbestie_schlackenkreuz` „Schlackenkreuz“ | `cross` | vier Risse um sich, danach vier um `rotateEach` 45° gedreht (`waves` 2) |
+| Aschepriester (I, II) | `al_mb_aschepriester_kehrvers` „Kehrvers“ | `wave` | zwei Feuerringe, deren Lücken (`gaps`, `gapDeg`) von Ring zu Ring wandern |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
 
 ### (c) Bossmechaniken
 
@@ -421,7 +435,7 @@ Gegner erleiden stattdessen `enemyPctMaxHp` ihrer max. LP je Treffer (Bosse 1/10
 | `al_magmakoloss` | `charger` (`chargeMin`, `turnRate`) | Nach `sturmlauf` für `exposeAfterCharge` s kein Drehen; `backDamageTaken: 0.5` aus dem hinteren Halbkreis. `frostSlow` / `frostSlowDuration`: `chill`/`freeze` verlangsamt zusätzlich um 30 % für 5 s (gehärteter Kern, dunklere Optik). Tag `heavy`: Brücken stürzen unter ihm sofort ein; er wird nicht hochgeschleudert |
 | `al_mb_schlackenbestie` | `boss` (`turnRate`) | `preferFarTarget: 0.35`: Sturmlauf und Schlackespucken wählen mit 35 % den entfernteren Spieler. Weicht Geysiren nie aus |
 | `al_mb_aschepriester` | `boss` (`turnRate`) | `keepRange`: hält ~6 m Abstand, nutzt `fassschwung`, wenn ein Spieler näher kommt. Während `feuerstrahlen` steht er in der Arenamitte (geht vorher zum Tag `center`) |
-| `boss_malgrath` | `boss` (`turnRate`) | `walkOnly: 1`: bewegt sich außerhalb von `sturmangriff` nur im Schritt (Anim `walk`, nie `run`). `comboGap`: mindestens 1,2 s zwischen dem Ende eines Angriffs und dem nächsten großen Angriff (`windup` ≥ 0,9). Appell-Soldaten marschieren in Linie (Formation wie `al_glutsoldat`) |
+| `boss_malgrath` | `boss` (`turnRate`) | Bewegt sich außerhalb von `sturmangriff` nur im Schritt: niedriges `speed`, der Clip `run` des Modells ist `walk`. `comboGap`: mindestens 1,2 s zwischen dem Ende eines Angriffs und dem nächsten großen Angriff (`windup` ≥ 0,9). Appell-Soldaten marschieren in Linie (Formation wie `al_glutsoldat`) |
 
 ### (f) Raumgenerator `gen_aschelande`
 
@@ -618,7 +632,7 @@ Audio: nur Event-ids, Schema `sfx_<gegnerId>_<angriff|aggro|hit|death>`, `music_
 
 | Etappe | Stufe | Themen | Roster | Lernziel |
 |---|---|---|---|---|
-| `al_exp1` Das Aschefeld (8 Ebenen) | 10 | `al_aschefeld`, `al_lavastrom` | Aschling, Glutsoldat, Schlackenschild, Funkenschleuderer, Zunderträger | Feuer am Boden lesen: Glutnester, Geysir-Takt, Brücken gemeinsam überqueren. Finale lehrt „Umgebung als Waffe“ |
+| `al_exp1` Das Aschefeld (10 Ebenen) | 10 | `al_aschefeld`, `al_lavastrom` | Aschling, Glutsoldat, Schlackenschild, Funkenschleuderer, Zunderträger | Feuer am Boden lesen: Glutnester, Geysir-Takt, Brücken gemeinsam überqueren. Finale lehrt „Umgebung als Waffe“ |
 | `al_exp2` Die Kettenschmiede (10 Ebenen) | 14 | `al_glutwerke`, `al_kettenschmiede`, `al_lavastrom` | + Aschenseherin, Glutrufer, Rußklinge, Magmakoloss | Prioritäten setzen (Rufer, Seherin), Enge + Fässer, zusammenbleiben gegen die Rußklinge. Finale lehrt „gemeinsam im Kreis stehen“ |
 | `al_exp3` Das Siegel der Glut (11 Ebenen) | 18 | `al_scheiterfeste`, `al_aschefeld`, `al_glutwerke` | alles, mehr Formationen und Schützenstände | Alles zusammen unter Beschuss; Finale verlangt getrennte Aufgaben mit Zeitfenster (Löschketten) |
 
@@ -644,43 +658,43 @@ Gegner mit Bedrohung ≥ 2. Magmakoloss höchstens einer pro Raum (Etappe 3: zwe
 
 ### Bosskämpfe im Minutenverlauf
 
-**Die Schlackenbestie (gemessen 1–2 Minuten; Fenster für Wächter laut `docs/BALANCE.md`: 60–90 s).** Die Zeitmarken
-unten stammen aus dem Entwurf und sind entsprechend gestaucht.
-- *0:00–0:30* Sie steht, bis man sie angreift; fast kein Schaden kommt durch (Rüstung 150). Die Geysire brechen im
+Die Zeitmarken folgen den Zielen aus `docs/BALANCE.md`.
+
+**Die Schlackenbestie (Ziel 60–90 s, gemessen 1–2 Minuten).**
+- *0:00–0:10* Sie steht, bis man sie angreift; fast kein Schaden kommt durch (Rüstung 150). Die Geysire brechen im
   Uhrzeigersinn aus – das ist der Hinweis.
-- *0:30–1:45* Lernphase: Sturmlauf-Linie lesen, sich so stellen, dass die Linie über den vorglühenden Geysir führt.
+- *0:10–0:40* Lernphase: Sturmlauf-Linie lesen, sich so stellen, dass die Linie über den vorglühenden Geysir führt.
   Panzerbruch: 2 s Betäubung, 6 s ohne Rüstung – das Paar entlädt alles. Dazwischen Schlackespucken (Lachen
   schränken die Laufwege ein) und Stampfen (Ring durchdashen).
-- *1:45* 50 %: „Die Kruste bricht auf.“ Rückstoß, Panzer bleibt ab, sie wird 30 % schneller.
-- *1:45–3:30* Umgekehrte Rollen: jetzt jagt sie. Kettenpeitsche (160° – hinter sie gehen), Glutspur (nicht
+- *0:40* 50 %: „Die Kruste bricht auf.“ Rückstoß, Panzer bleibt ab, sie wird 30 % schneller.
+- *0:40–1:25* Umgekehrte Rollen: jetzt jagt sie. Kettenpeitsche (160° – hinter sie gehen), Glutspur (nicht
   hinterherlaufen), zwei Geysire gleichzeitig. Geysire bleiben nützlich (1 s Betäubung). Gefühl: ein Erdrutsch, den
   man zuerst aufbrechen und dann überleben muss.
 
-**Aschepriester Vorn (gemessen 1–2 Minuten; Zeitmarken unten aus dem Entwurf, gestaucht).**
-- *0:00–0:20* `dlg_mb_aschepriester`, dann Litanei: gleichmäßiger, fast ruhiger Takt – Feuersäule unter jedem
+**Aschepriester Vorn (Ziel 60–90 s, gemessen 1–2 Minuten).**
+- *0:00–0:05* `dlg_mb_aschepriester`, dann Litanei: gleichmäßiger, fast ruhiger Takt – Feuersäule unter jedem
   Spieler, Weihrauch, dazwischen Fassschwung, wenn man zu nah steht.
-- *0:20–2:00* Entscheidung: Aschehaufen zerschlagen (weniger Aschlinge) oder Schaden auf Vorn. Weihrauchschwaden
+- *0:05–0:45* Entscheidung: Aschehaufen zerschlagen (weniger Aschlinge) oder Schaden auf Vorn. Weihrauchschwaden
   nehmen Sicht und Platz; die Gussformen geben Deckung.
-- *2:00* 50 %: „Asche zu Asche. Und nichts dazwischen.“ Die Formen laufen über, der Raum wird schmaler.
-- *2:00–4:00* Letzte Ölung: zwei rotierende Strahlen (mitlaufen oder hinter einer Form warten), alle 16 s das
+- *0:45* 50 %: „Asche zu Asche. Und nichts dazwischen.“ Die Formen laufen über, der Raum wird schmaler.
+- *0:45–1:25* Letzte Ölung: zwei rotierende Strahlen (mitlaufen oder hinter einer Form warten), alle 16 s das
   Geteilte Mal: der Markierte ruft, der Partner kommt in den Kreis – während der Strahl weiterdreht. Gefühl: ein
   Gottesdienst, dessen Takt man mitgehen muss; der Höhepunkt ist das erste gemeinsam getragene Mal.
 
-**Malgrath, der Flammenfürst (gemessen 3–5 Minuten; Wutanfall nach 8).** `docs/BALANCE.md` gibt 2,5–4 Minuten vor, das
-geht den Zeitmarken des Entwurfs unten vor.
-- *0:00–0:30* `cs_boss_malgrath_intro`, `dlg_boss_malgrath_pre`. „Stillgestanden.“ Er geht im Schritt auf das Paar zu.
-- *0:30–2:15 – I „Der Marschall“:* ein Duell. Marschallshieb in zwei Schlägen (der zweite kommt 0,7 s später –
+**Malgrath, der Flammenfürst (Ziel 2,5–4 Minuten, gemessen 3–5; Wutanfall als Sicherheitsnetz nach 8).**
+- *0:00–0:15* `cs_boss_malgrath_intro`, `dlg_boss_malgrath_pre`. „Stillgestanden.“ Er geht im Schritt auf das Paar zu.
+- *0:15–1:15 – I „Der Marschall“:* ein Duell. Marschallshieb in zwei Schlägen (der zweite kommt 0,7 s später –
   nicht nach dem ersten zurück in den Kegel), Zählstab-Stoß gegen Fernkämpfer, Glutwelle zum Durchdashen,
   Feuersäulen-Paare. Der Sturmangriff ist der einzige Moment, in dem er schnell ist, und endet im Ring. Die Arena
   ist ruhig, damit man sein Tempo lernt.
-- *2:15 – 65 %:* „Antreten.“ Die Rinnen öffnen sich, der Hof zerfällt in Viertel mit Steinplatten als Übergängen.
-- *2:15–4:30 – II „Appell“:* Er führt jetzt. Vier bis sechs Glutsoldaten marschieren in Linie aus den Toren;
+- *1:15 – 65 %:* „Antreten.“ Die Rinnen öffnen sich, der Hof zerfällt in Viertel mit Steinplatten als Übergängen.
+- *1:15–2:25 – II „Appell“:* Er führt jetzt. Vier bis sechs Glutsoldaten marschieren in Linie aus den Toren;
   „Feuer!“ legt Bahnen quer durch den Hof, deren Lücken wandern; der Kettenwurf zieht einen Spieler vor sein
   Schwert (der Partner kann den Hieb nicht verhindern, aber den Gezogenen aus dem zweiten Schlag holen); das
   Brandmal zwingt den Markierten, vom Partner **weg** zu laufen – das Gegenteil des Geteilten Mals. Aufgabenteilung:
   einer räumt die Linie, einer hält Malgrath.
-- *4:30 – 30 %:* „Ich bin der Letzte in der Reihe.“ Er entzündet sich; die Trommel der Musik setzt aus.
-- *4:30–7:00 – III „Der Scheiterhaufen“:* Der Hof brennt vom Rand her zu. Nach 8 s der erste Scheiterhaufen:
+- *2:25 – 30 %:* „Ich bin der Letzte in der Reihe.“ Er entzündet sich; die Trommel der Musik setzt aus.
+- *2:25–3:45 – III „Der Scheiterhaufen“:* Der Hof brennt vom Rand her zu. Nach 8 s der erste Scheiterhaufen:
   sechs Sekunden, in denen sich das Paar trennen muss – je einer zu jeder Winde, drei Sekunden Fenster. Gelingt
   es, fällt die Glocke, Malgrath kniet fünf Sekunden (+50 % Schaden): das ist der Moment des Kampfes. Misslingt
   es, bleibt nur der Kegel hinter einem Becken. Dazwischen alles aus II ohne Appell, schneller. Zwei bis drei
@@ -704,9 +718,9 @@ geht den Zeitmarken des Entwurfs unten vor.
 6. **Trophäen der Wächter:** `trophy` ist Pflichtfeld; gesetzt `trophy_schlackenbestie`, `trophy_aschepriester`.
 7. **`smoke_wall` / `heat_haze`** sind hier reine Darstellung. Soll `smoke_wall` die Sichtweite auch in der Sim
    begrenzen, braucht es eine sechste Gefahr (`cloud`-Skript) – das Brief sieht nur fünf vor.
-8. **`blind` auf Spielern** (Aschewand, Weihrauch, Rußwolke): erwartet wird ein verkleinerter Sichtradius /
-   Vignette und kein automatisches Zielen über 4 m; `StatusDef` beschreibt bisher nur die Wirkung auf Gegner. **Offen:** Auf Spielern wirkt `blind` in der Sim
-   derzeit nur als 50 % Fehlschläge; Vignette und kürzeres Zielen fehlen.
+8. **`blind` auf Spielern** (Aschewand, Weihrauch, Rußwolke): **Geklärt:** Geblendete Spieler zielen automatisch nur bis 4 m
+   und treffen so weit auch sicher; weiter entfernte Angriffe gehen zur Hälfte daneben („Verfehlt“ am Ziel, nicht
+   „Ausgewichen“). Gegenmittel ist also: herangehen. **Offen** ist nur die Vignette (Darstellung).
 9. **Neutrale Besitzer:** Explodierende Props (`explodes: true`) und Prop-Zonen müssen `aoeSelf`, `enemyTick` und
    `allyTick` auf **alle** Akteure im Radius anwenden (Spieler und Gegner). **Geklärt:** `damageProp` löst sie ohne Besitzer aus;
    für das Pulverfass getestet (`roster.test.ts`).
@@ -718,8 +732,8 @@ geht den Zeitmarken des Entwurfs unten vor.
 12. **Generische Props** (`urn`, `crate`, `banner`, `bones`, `tent`, `campfire`) werden vom Generator benutzt, aber
     nicht hier registriert.
 13. **Prop-Lebenspunkte** (`destructible.hp`: Fass 12, Trog 40, Haufen 60) sind Werte auf Stufe 1 und sollten wie
-    Gegner-LP mit der Gegnerstufe der Expedition skalieren (Fass: ein Treffer, Haufen: drei bis vier). **Offen:** Die gemeinsame
-    Engine skaliert Prop-LP nicht; auf Stufe 10–18 zerbricht alles nach einem Treffer oder wenigen.
+    Gegner-LP mit der Gegnerstufe der Expedition skalieren (Fass: ein Treffer, Haufen: drei bis vier). **Geklärt:** Das tut
+    jetzt der gemeinsame Raumaufbau (`PropDef.destructible.scaling`).
 14. **Loot/XP beschworener Gegner:** `al_asche_wecken`, `summon` und `al_appell_scheiterhaufen` erwarten, dass
     beschworene Gegner weder Loot noch XP geben (sonst lassen sich Rufer und Appell ausnutzen). **Geklärt:** `noSpoils` in
     `enemies.ts`, `xp = 0` beim Beschwören.

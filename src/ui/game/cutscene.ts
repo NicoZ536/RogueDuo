@@ -18,10 +18,15 @@
  *
  * A skipped cutscene drops its remaining steps, never its decisions: the host still presents them.
  *
+ * 'anim' steps go to the renderer's stage (SceneStage); it lets go of the figures again when the scene ends for any
+ * reason.
+ *
  * CutsceneController is the DOM-free state machine (unit-tested); CutscenePlayer (cutsceneView.ts) renders it.
  */
 import type { CutsceneDef, CutsceneStep, DialogDef } from '@/data/types';
+import type { SceneStage, StageCue } from '@/render/api';
 import type { PlayerCommand, SimEvent } from '@/sim/api';
+import { stageCues } from './acting';
 import { lineSeconds } from './dialog';
 
 /** Seconds the skip button must be held. */
@@ -34,6 +39,8 @@ export const HOLD_LIMIT = 18;
 export const HOLD_LIMIT_BRANCH = 32;
 /** Camera moves, waits and fades run this much shorter while the host waits. */
 const HOLD_PACE = 0.6;
+/** Distance of the camera's target from the edge of the room in metres. */
+const CAMERA_MARGIN = 5;
 
 export interface CutsceneDeps {
   find(id: string): CutsceneDef | undefined;
@@ -44,12 +51,16 @@ export interface CutsceneDeps {
   cameraShake(amount: number, dur: number): void;
   /** Resolve a named point ('boss', 'center', 'p1' …) of the current room; null when unknown. */
   tag(name: string): { x: number; y: number } | null;
+  /** Size of the current room (missing = camera points are not limited). */
+  room?(): { w: number; h: number } | null;
   music(id: string): void;
   sfx(id: string): void;
   voice(id: string | undefined, fallbackSeconds: number): void;
   stopVoice(): void;
   /** Forward an environment / vfx event to the renderer. */
   world(e: SimEvent): void;
+  /** Acting of the figures ('anim' steps); missing = the scene plays without them (library). */
+  stage?: SceneStage;
   /** How many answers of a dialog are open with the current campaign flags (missing = all of them). */
   openChoices?(def: DialogDef): number;
 }
@@ -93,10 +104,12 @@ export class CutsceneController {
   /** Bumped on every visible change. */
   rev = 0;
 
-  /** Remaining seconds of the blocking step. */
   /** This cutscene changed the light of the room; it has to be given back at the end. */
   private lit = false;
+  /** Remaining seconds of the blocking step. */
   private wait = 0;
+  /** Cues of the running scene by step; empty = nobody acts. */
+  private cues: (StageCue | null)[] = [];
   private lineOpen = false;
   private skipHeld = false;
   /** 'cutsceneDone' was sent for the running cutscene. */
@@ -200,6 +213,9 @@ export class CutsceneController {
       this.finish();
       return;
     }
+    this.cues = this.d.stage ? stageCues(this.def, this.d.findDialog) : [];
+    if (this.cues.some((c) => c !== null)) this.d.stage?.begin(this.cues.filter((c): c is StageCue => c !== null), ambient);
+    else this.cues = [];
     this.advance();
   }
 
@@ -282,9 +298,19 @@ export class CutsceneController {
     this.hold = { id, step, left: def && this.open(def) === 1 ? HOLD_LIMIT_BRANCH : HOLD_LIMIT };
   }
 
+  /** Points of a scene are offsets from the middle of the room: the same scene plays in rooms of any size. */
   private resolve(at: { x: number; y: number } | { tag: string }): { x: number; y: number } | null {
     if ('tag' in at) return this.d.tag(at.tag);
-    return at;
+    const mid = this.d.tag('center');
+    return mid ? { x: mid.x + at.x, y: mid.y + at.y } : at;
+  }
+
+  /** The camera never looks at what lies outside of the room. */
+  private inRoom(p: { x: number; y: number }): { x: number; y: number } {
+    const room = this.d.room?.();
+    if (!room) return p;
+    const keep = (v: number, size: number): number => Math.max(Math.min(CAMERA_MARGIN, size / 2), Math.min(size - Math.min(CAMERA_MARGIN, size / 2), v));
+    return { x: keep(p.x, room.w), y: keep(p.y, room.h) };
   }
 
   private pace(seconds: number): number {
@@ -405,7 +431,8 @@ export class CutsceneController {
         return false;
       case 'camera': {
         if (this.ambient) return false;
-        const p = this.resolve(s.to);
+        let p = this.resolve(s.to);
+        if (p && !('tag' in s.to)) p = this.inRoom(p);
         const dur = this.pace(s.dur);
         if (p) this.d.cameraMove(p.x, p.y, s.zoom ?? 1, dur, s.ease);
         this.wait = dur;
@@ -454,9 +481,11 @@ export class CutsceneController {
         this.lit = true;
         this.d.world({ t: 'env', change: s.change, cut: true });
         return false;
-      case 'anim':
-        // staged character animations are driven by the simulation; nothing to do on the presentation side
+      case 'anim': {
+        const cue = this.cues[this.step];
+        if (cue) this.d.stage?.cue(cue);
         return false;
+      }
       default:
         return false;
     }
@@ -473,6 +502,10 @@ export class CutsceneController {
     if (this.lit) {
       this.lit = false;
       this.d.world({ t: 'env', change: 'cutscene_end', cut: true });
+    }
+    if (this.cues.length > 0) {
+      this.cues = [];
+      this.d.stage?.end();
     }
     const { ambient, reported } = this;
     this.reset();

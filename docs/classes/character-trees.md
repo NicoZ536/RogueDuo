@@ -258,10 +258,11 @@ aktuellen Engine bereits vollständig und 2 teilweise umgesetzt sind.
 | `cosmetic_banner_ewiger_pakt` | Meta | player | Zier-Marker. Quelle: `prm_ewiger_pakt`. |
 
 **Zier-Marker:** Flags der Form `cosmetic_<kind>_<name>` (`kind` ∈ aura, trail, tint, title, banner, weapon_glow).
-Die Meta-Schicht trägt beim Kauf die `CosmeticDef`-id `<kind>_<name>` (z. B. `aura_seelenflamme`) in
+Die Meta-Schicht trägt beim Kauf die `CosmeticDef`-id `cos_<kind>_<name>` (z. B. `cos_aura_seelenflamme`) in
 `Profile.cosmetics.owned` ein, sofern `DB.cosmetics` sie kennt; sonst bleibt das Flag ein folgenloser Marker.
-Die vier `CosmeticDef`s (`title_scherbensammler`, `aura_seelenflamme`, `trail_sternenspur`,
-`banner_ewiger_pakt`) gehören in das Kosmetik-Modul dieses Inhaltsbereichs und sind **noch nicht angelegt**.
+Die vier `CosmeticDef`s (`cos_title_scherbensammler`, `cos_aura_seelenflamme`, `cos_trail_sternenspur`,
+`cos_banner_ewiger_pakt`) stehen in `src/data/content/progression/story.ts`. Wer die Knoten schon besitzt, erhält sie
+beim nächsten Laden. Banner werden nicht getragen, sie hängen in der Trophäenhalle.
 
 ### 4.4 Effekt-Skript
 

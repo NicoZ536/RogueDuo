@@ -295,6 +295,8 @@ export class Interactable {
   readonly hold: [number, number] = [0, 0];
   /** Reason shown when the interaction is blocked (e.g. "Partner fehlt"). */
   blocked = '';
+  /** Set by the room logic: a mere touch does nothing while this is not empty; the prompt shows it as the reason. */
+  lock = '';
   /** Prompt override. */
   prompt = '';
   /** Player who cannot use it (-1 = everybody can): rescues are the partner's job. */
@@ -320,6 +322,7 @@ export class Interactable {
     this.state = 0;
     this.hold[0] = this.hold[1] = 0;
     this.blocked = '';
+    this.lock = '';
     this.prompt = '';
     this.onUse = null;
     this.tag = '';

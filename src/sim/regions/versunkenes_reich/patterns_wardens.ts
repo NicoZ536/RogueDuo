@@ -7,7 +7,7 @@ import { ANIM_IDS } from '../../../data/types';
 import { Slot } from '../../api';
 import { brainOf } from '../../ai/brain';
 import { registerPatternCondition } from '../../ai/select';
-import { P, playerTargets, teleExtra, telesEnd } from '../../ai/patterns/lib';
+import { P, plant, playerTargets, stand, teleExtra, telesEnd } from '../../ai/patterns/lib';
 import { HF } from '../../combat/flags';
 import { hasStatus } from '../../combat/status';
 import { setBossSpecial } from '../../bosses/framework';
@@ -140,16 +140,17 @@ registerAttackPattern('vr_hold_under', {
     c.ai.n[3] = 0;
     c.ai.n[4] = 0;
     c.ai.n[6] = 0;
-    enemyTelegraph(c, { k: 'rect', len: P(c, 'length', 9) + c.e.radius + 0.6, width: P(c, 'width', 2) }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, false);
+    enemyTelegraph(c, { k: 'rect', len: P(c, 'length', 9) + c.e.radius + 0.6, width: P(c, 'width', 2) }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, true);
     holdRecord(c.e, c.w.time).t = c.w.time;
   },
   windup(c, remaining) {
-    if (c.ai.n[6] !== 0) return;
+    if (c.ai.n[6] !== 0) return stand(c);
     if (remaining > P(c, 'lockTime', 0.5)) {
       enemyTrackTarget(c);
       return;
     }
     c.ai.n[6] = 1;
+    plant(c);
     if (c.ai.teleId) c.w.telegraphEnd(c.ai.teleId);
     enemyTelegraph(c, { k: 'rect', len: P(c, 'length', 9) + c.e.radius + 0.6, width: P(c, 'width', 2) }, c.e.x, c.e.y, c.ai.aimDir, remaining, false);
   },

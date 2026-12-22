@@ -10,6 +10,7 @@ import type { Actor, PropEnt } from '../../core/entities';
 import { DTYPE_INDEX } from '../../core/stats';
 import type { World } from '../../core/world';
 import { AI_ACTIVE } from '../../enemies/ai';
+import { propHpMul } from '../../enemies/scaling';
 import { spawnEnemy } from '../../enemies/spawn';
 import type { Point } from '../../world/grid';
 
@@ -220,8 +221,8 @@ export function breakProp(w: World, index: number): void {
   w.vfx('shatter_physical_wood', p.x, p.y, 0, p.radius);
   w.emit({ t: 'death', ent: p.id, kind: 7, def: p.defIndex, x: p.x, y: p.y, elite: false, boss: false });
 }
-/** Place a new destructible prop at run time (brood urns, egg sacs that grow back). */
-export function placeProp(w: World, defId: string, x: number, y: number, hpMul = 1): PropEnt | null {
+/** Place a new destructible prop at run time (brood urns, egg sacs that grow back). `hpMul` replaces the level scaling. */
+export function placeProp(w: World, defId: string, x: number, y: number, hpMul?: number): PropEnt | null {
   const def = DB.props.find(defId);
   if (!def || !def.destructible) return null;
   const l = w.layout;
@@ -231,7 +232,7 @@ export function placeProp(w: World, defId: string, x: number, y: number, hpMul =
   p.x = x;
   p.y = y;
   p.radius = def.radius;
-  p.hp = p.maxHp = def.destructible.hp * hpMul;
+  p.hp = p.maxHp = Math.max(1, Math.round(def.destructible.hp * (hpMul ?? propHpMul(def, w.enemyLevel))));
   p.propIndex = l.props.length;
   l.props.push({ def: defId, x, y, rot: 0, scale: 1, variant: p.id & 255, ent: p.id });
   w.vfx('spawn_sand_urn', x, y, 0, def.radius);

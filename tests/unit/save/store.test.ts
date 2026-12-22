@@ -16,6 +16,7 @@ import { generateItem } from '@/meta/loot';
 import type { Profile } from '@/save/schema';
 import { SAVE_VERSION } from '@/shared/ids';
 import { Rng } from '@/shared/rng';
+import { syncCollection } from '@/meta/collection';
 import { registerFixtures } from '../meta/fixtures';
 
 class FakeStorage implements StorageLike {
@@ -95,6 +96,7 @@ describe('start-up and round trip', () => {
       p.soulShards = 12;
       p.materials = { mat_runenstaub: 9 };
       p.inventory.push(item);
+      syncCollection(p); // items normally arrive through addItem(), which keeps the collection
       p.campaign.flags.push('seal_1_restored');
       p.campaign.quests.q1 = { progress: [1, 2], state: 'ready' };
       p.characters.vernichter!.talents = { t_root: 2 };

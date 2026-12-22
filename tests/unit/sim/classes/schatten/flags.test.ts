@@ -15,7 +15,7 @@ describe('Schattenschritt variants', () => {
     cast(l, Slot.Skill1, 0.2);
     expect(l.a.invulnT).toBeGreaterThan(0);
     stepSec(l.sim, 0.5);
-    expect(es.map((e) => Math.round(lost(e)))).toEqual([Math.round(160 * AMBUSH), 96, 96, 0]);
+    expect(es.map((e) => Math.round(lost(e)))).toEqual([Math.round(140 * AMBUSH), 84, 84, 0]);
     expect(vfx(drain(l.sim))).toContain('chain_shadow');
   });
   it('rift_line: cuts everyone on the way, all of them ambushed, 20 % less damage', () => {
@@ -23,7 +23,7 @@ describe('Schattenschritt variants', () => {
     const es = [foe(l, 10, 5.3), foe(l, 13, 4.8), foe(l, 13, 8)];
     cast(l, Slot.Skill1, 0.2);
     expect(l.a.x).toBeCloseTo(15, 0);
-    expect(es.map((e) => Math.round(lost(e)))).toEqual([Math.round(128 * AMBUSH), Math.round(128 * AMBUSH), 0]);
+    expect(es.map((e) => Math.round(lost(e)))).toEqual([Math.round(112 * AMBUSH), Math.round(112 * AMBUSH), 0]);
     expect(vfx(drain(l.sim))).toContain('slash_shadow_line');
   });
   it('phantom: two free charges, a free point, the partner, stealth afterwards, half damage on a target', () => {
@@ -40,7 +40,7 @@ describe('Schattenschritt variants', () => {
     const e = foe(l, 18, 9);
     stepSec(l.sim, 1.2);
     cast(l, Slot.Skill1, 0.15);
-    expect(lost(e)).toBeCloseTo(80 * AMBUSH, 0);
+    expect(lost(e)).toBeCloseTo(70 * AMBUSH, 0);
   });
   it('leaves_field: shadow field at the starting point for 3 s', () => {
     const l = lab({ talents: { scm_nachhall: 1 } });
@@ -84,20 +84,20 @@ describe('Sprengbolzen variants', () => {
     const l = lab({ talents: { scm_streubolzen: 1 } });
     cast(l, Slot.Skill2, 0.25);
     expect(l.w.projectiles.filter((p) => p.active)).toHaveLength(3);
-    expect(l.pl.slots[Slot.Skill2].ab!.params.coeff).toBeCloseTo(0.825, 5);
+    expect(l.pl.slots[Slot.Skill2].ab!.params.coeff).toBeCloseTo(0.715, 5);
   });
   it('sticky: slows the carrier, follows it, detonates after 1.5 s with 60 % more damage', () => {
     const l = lab({ talents: { scm_haftladung: 1 } });
     const e = foe(l, 13, 5);
     cast(l, Slot.Skill2, 0.7);
-    expect(lost(e)).toBeCloseTo(60, 0);
+    expect(lost(e)).toBeCloseTo(50, 0);
     expect(has(e, 'slow')).toBe(true);
     e.x = 16;
     e.y = 8;
     const n = foe(l, 16, 11);
     stepSec(l.sim, 1.6);
-    expect(lost(e)).toBeCloseTo(60 + 240, 0);
-    expect(lost(n)).toBeCloseTo(240, 0);
+    expect(lost(e)).toBeCloseTo(50 + 208, 0);
+    expect(lost(n)).toBeCloseTo(208, 0);
   });
   it('sticky: goes off at once when the carrier dies', () => {
     const l = lab({ talents: { scm_haftladung: 1 } });
@@ -106,7 +106,7 @@ describe('Sprengbolzen variants', () => {
     cast(l, Slot.Skill2, 0.7);
     dealDamage(l.w, null, e, 1e5, 0, 0, null, null);
     stepSec(l.sim, 0.15);
-    expect(lost(n)).toBeCloseTo(240, 0);
+    expect(lost(n)).toBeCloseTo(208, 0);
   });
   it('Kettenreaktion refunds half the cooldown for three different targets, not for two', () => {
     const l = lab({ talents: { scm_kettenreaktion: 1 } });

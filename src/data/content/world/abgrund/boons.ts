@@ -108,6 +108,7 @@ export const AB_BOONS: BoonDef[] = [
       ],
     },
     tags: ['abgrund', 'coop', 'soul'],
+    needsPartner: true,
     duoWith: 'boon_ab_kanon',
   },
   {
@@ -134,6 +135,7 @@ export const AB_BOONS: BoonDef[] = [
       ],
     },
     tags: ['abgrund', 'coop', 'spell'],
+    needsPartner: true,
     duoWith: 'boon_ab_zweistimmig',
   },
   {

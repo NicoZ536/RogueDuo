@@ -4,8 +4,21 @@
  *
  * Sizes: `calc(<px on the 393 px reference phone> * var(--u))`, where --u carries the global HUD scale
  * (`--rd-hud`, src/input/scale.ts). Text never drops below 12 px. Visual rule: hairlines instead of frames,
- * no boxes behind text (shadow only), everything that does not change fades away.
+ * no boxes behind text, everything that does not change fades away.
+ *
+ * Every free text and symbol carries an ink outline, because the ground can be pale sand, snow or stone; lines that
+ * have to be found at a glance also lie on a soft dark wash without edges (--rdh-wash). Quiet parts are quiet by
+ * colour, never by opacity: that would thin out the ink as well.
  */
+.rdg-game,
+.rdg-replay,
+.rdh,
+.rdh-world {
+  --rdh-ink: #0b0a10;
+  --rdh-outline: 1px 1px 0 var(--rdh-ink), -1px 1px 0 var(--rdh-ink), 1px -1px 0 var(--rdh-ink), -1px -1px 0 var(--rdh-ink), 1.5px 0 0 var(--rdh-ink), -1.5px 0 0 var(--rdh-ink), 0 1.5px 0 var(--rdh-ink), 0 -1.5px 0 var(--rdh-ink), 0 0 4px rgba(11, 10, 16, 0.9);
+  --rdh-outline-icon: drop-shadow(1px 0 0 var(--rdh-ink)) drop-shadow(-1px 0 0 var(--rdh-ink)) drop-shadow(0 1px 0 var(--rdh-ink)) drop-shadow(0 -1px 0 var(--rdh-ink));
+  --rdh-wash: radial-gradient(closest-side, rgba(11, 10, 16, 0.62), rgba(11, 10, 16, 0.44) 55%, transparent);
+}
 .rdh,
 .rdh-world {
   position: absolute;
@@ -29,17 +42,23 @@
   --rdh-class: var(--rd-gold);
   --rdh-res: #7fd4ff;
   --rdh-accent: var(--rd-gold);
-  text-shadow:
-    0 0 3px rgba(0, 0, 0, 0.9),
-    0 1px 2px rgba(0, 0, 0, 0.9);
+  text-shadow: var(--rdh-outline);
+  word-spacing: 0.14em; /* the ink eats into the gaps */
 }
 .rdh > * {
   transition: opacity var(--rd-t-slow) var(--rd-ease);
 }
-.rdh.is-cinematic > :not(.rdh-reconnect) {
+/* a scene or a conversation owns the picture: `visibility`, because a running animation (title cards) wins over opacity */
+.rdh.is-cinematic > :not(.rdh-reconnect),
+.rdh-world.is-cinematic {
   opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--rd-t-slow) var(--rd-ease),
+    visibility 0s var(--rd-t-slow);
 }
-.rdh.is-cinematic .rdh-buttons {
+.rdh.is-cinematic .rdh-buttons,
+.rdh.is-cinematic .rdh-emotes {
   pointer-events: none;
 }
 /* on the ground only the countdown matters */
@@ -103,7 +122,6 @@
   background: none;
   box-shadow: none;
   color: var(--rd-gold-hi);
-  opacity: 0.62;
 }
 .rdh-buttons .rd-iconbtn.rd-iconbtn:first-child {
   margin-left: 0;
@@ -111,11 +129,44 @@
 .rdh-buttons .rd-iconbtn.rd-iconbtn svg {
   width: calc(19 * var(--u));
   height: calc(19 * var(--u));
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.9)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+  filter: var(--rdh-outline-icon);
 }
 .rdh-buttons .rd-iconbtn.rd-iconbtn:active {
-  opacity: 1;
+  color: #fff;
   box-shadow: none;
+}
+/* symbols on the bare ground; those on a chip, a disc or a sigil have their own */
+.rdh-room__icon svg,
+.rdh-left svg,
+.rdh-challenge__head svg,
+.rdh-chip svg,
+.rdh-gain svg,
+.rdh-stat svg,
+.rdh-cold > svg,
+.rdh-partner__down svg,
+.rdh-conn .rd-bars {
+  overflow: visible;
+  filter: var(--rdh-outline-icon);
+}
+/* the wash reaches past the letters without moving anything */
+.rdh-room,
+.rdh-objective,
+.rdh-info__row,
+.rdh-chips,
+.rdh-loot__list:not(:empty),
+.rdh-callout {
+  background: var(--rdh-wash);
+}
+.rdh-room,
+.rdh-objective,
+.rdh-info__row {
+  padding: calc(2 * var(--u)) calc(26 * var(--u));
+  margin: calc(-2 * var(--u)) 0;
+}
+/* lines without a word */
+.rdh-info__row:not(:has(> :not([hidden]))),
+.rdh-objective:empty {
+  background: none;
 }
 .rdh-bc {
   position: absolute;
@@ -189,7 +240,7 @@
 }
 .rdh-boss__title {
   font-style: italic;
-  color: var(--rd-bone-dim);
+  color: var(--rd-bone);
 }
 .rdh-boss__phase {
   letter-spacing: 0.06em;
@@ -253,7 +304,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: var(--rd-gold);
+  color: var(--rd-gold-hi);
 }
 .rdh-room[data-room='elite'],
 .rdh-room[data-room='boss'],
@@ -261,7 +312,7 @@
   color: #ff9aa0;
 }
 .rdh-room__index {
-  color: var(--rd-bone-dim);
+  color: var(--rd-bone);
   letter-spacing: 0.04em;
 }
 .rdh-room__index:empty {
@@ -273,9 +324,9 @@
   display: none;
 }
 .rdh-objective {
-  max-width: 100%;
+  max-width: calc(100% + 52 * var(--u));
   font-size: var(--rdh-sm);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.15;
   color: var(--rd-bone);
 }
@@ -288,8 +339,7 @@
   font-size: var(--rdh-xs);
   font-weight: 700;
   line-height: 1.1;
-  color: var(--rd-bone-dim);
-  opacity: 0.85;
+  color: var(--rd-bone);
 }
 .rdh.is-boss .rdh-info__row {
   display: none;
@@ -351,7 +401,8 @@
 .rdh-chips {
   display: flex;
   gap: calc(11 * var(--u));
-  margin: calc(-6 * var(--u)) 12px 0 0;
+  padding: calc(4 * var(--u)) calc(12 * var(--u));
+  margin: calc(-10 * var(--u)) calc(12px - 12 * var(--u)) 0 0;
 }
 .rdh-chip {
   display: inline-flex;
@@ -361,7 +412,6 @@
   font-weight: 700;
   line-height: 1;
   color: var(--rd-bone);
-  opacity: 0.8;
 }
 .rdh-chip--soul {
   color: var(--rd-soul);
@@ -380,7 +430,6 @@
   align-items: center;
   gap: 4px;
   margin-right: calc(4 * var(--u));
-  opacity: 0.7;
 }
 .rdh-conn .rd-bars {
   height: 9px;
@@ -407,9 +456,6 @@
   font-size: 12px;
   line-height: 1;
   color: var(--rd-ember);
-}
-.rdh-conn.is-bad {
-  opacity: 1;
 }
 .rdh-conn.is-bad .rdh-conn__ms {
   display: inline;
@@ -470,7 +516,7 @@
   display: none;
   font-size: 12px;
   line-height: 1.1;
-  color: var(--rd-bone-dim);
+  color: var(--rd-bone);
 }
 .rdh-lootrow.is-high .rdh-lootrow__sub {
   display: block;
@@ -497,107 +543,4 @@
 }
 .rdh-gain--xp {
   color: #e2a8ff;
-}
-
-/* ── soul energy: a small eclipse ───────────────────────────────────────── */
-.rdh-soul {
-  position: relative;
-  width: calc(34 * var(--u));
-  height: calc(34 * var(--u));
-  --soul: 0;
-  transition: opacity 400ms ease;
-}
-.rdh-soul.is-empty {
-  opacity: 0.45;
-}
-.rdh.is-hub .rdh-soul {
-  display: none;
-}
-.rdh-soul > * {
-  position: absolute;
-  border-radius: 50%;
-}
-/* light spilling past the moon, stronger with more energy */
-.rdh-soul__glow {
-  inset: -35%;
-  background: radial-gradient(closest-side, transparent 52%, rgba(111, 227, 225, 0.5) 60%, rgba(217, 179, 106, 0.16) 76%, transparent);
-  opacity: calc(var(--soul) * 0.75);
-}
-.rdh-soul__corona {
-  inset: 0;
-  background: conic-gradient(from 0deg, var(--rd-gold-hi), var(--rd-soul) calc(var(--soul) * 360deg), rgba(232, 223, 200, 0.22) 0);
-  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-  mask: radial-gradient(closest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
-}
-.rdh-soul__disc {
-  inset: 3px;
-  background: radial-gradient(circle at 36% 30%, rgba(40, 35, 54, 0.62), rgba(8, 7, 12, 0.72) 70%);
-}
-.rdh-soul__value {
-  inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--rd-bone);
-}
-.rdh-soul.is-empty .rdh-soul__value {
-  visibility: hidden;
-}
-.rdh-soul.is-ready .rdh-soul__glow {
-  animation: rdh-soul-pulse 1.8s ease-in-out infinite;
-}
-.rdh-soul.is-ready .rdh-soul__value {
-  color: var(--rd-soul);
-}
-@keyframes rdh-soul-pulse {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(0.95);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-}
-.rdh-soul__window {
-  inset: -4px;
-  border: 1.5px solid var(--rd-soul);
-  opacity: 0;
-}
-.rdh-soul.is-resonance .rdh-soul__window {
-  animation: rdh-resonance 2s linear 1 both;
-}
-@keyframes rdh-resonance {
-  0% {
-    opacity: 1;
-    transform: scale(2);
-  }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-.rdh-soul > .rdh-soul__label {
-  left: 50%;
-  bottom: calc(100% + 7 * var(--u));
-  transform: translateX(-50%);
-  border-radius: 0;
-  white-space: nowrap;
-  font-size: var(--rdh-xs);
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: 0.04em;
-  color: var(--rd-soul);
-  animation: rdh-fade-in 300ms ease both;
-}
-@keyframes rdh-fade-in {
-  0% {
-    opacity: 0;
-  }
 }

@@ -13,6 +13,7 @@ import type { ItemInstance, StatId, StatOp } from '../data/types';
 import { ECONOMY } from '../data/content/items/economy';
 import { FEATURE } from '../data/content/hub/config';
 import type { CharacterSave, Profile } from '../save/schema';
+import { recordItem } from './collection';
 import { addMaterials } from './costs';
 import { hasFeature } from './features';
 import { inventoryCapacity } from './flags';
@@ -117,13 +118,17 @@ function uidTaken(profile: Profile, uid: string): boolean {
   return findItem(profile, uid) !== null;
 }
 
-/** Add an item to the stash; when full it goes to the mailbox. A colliding uid gets a numeric suffix. */
+/**
+ * Add an item to the stash; when full it goes to the mailbox. A colliding uid gets a numeric suffix. Every item a
+ * player receives comes through here, so this is where the collection learns about it.
+ */
 export function addItem(profile: Profile, item: ItemInstance): 'inventory' | 'mailbox' {
   if (uidTaken(profile, item.uid)) {
     let n = 2;
     while (uidTaken(profile, `${item.uid}-${n}`)) n++;
     item.uid = `${item.uid}-${n}`;
   }
+  recordItem(profile, item);
   if (profile.inventory.length < inventoryCapacity(profile)) {
     profile.inventory.push(item);
     return 'inventory';

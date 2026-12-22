@@ -53,6 +53,8 @@ export class PlayerState {
   bufManual = false;
   bufGround = false;
 
+  /** Gold of the profile, followed through every grant; below zero = unknown (loadout without `gold`). */
+  gold = -1;
   resource = 0;
   /** 0..100 */
   ultCharge = 0;
@@ -262,6 +264,12 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
   syncTeamState(w);
 }
 
+/** Take over the gold a loadout reports (the profile knows best); loadouts without the field leave the count alone. */
+export function takeGold(p: PlayerState, loadout: PlayerLoadout): void {
+  const g = loadout.gold;
+  if (typeof g === 'number' && Number.isFinite(g)) p.gold = Math.max(0, Math.floor(g));
+}
+
 /** Recompile the build from the loadout, the campaign, run boons and active expedition modifiers. */
 export function recompilePlayer(w: World, p: PlayerState): void {
   const mods: string[] = [];
@@ -277,6 +285,7 @@ export function recompilePlayer(w: World, p: PlayerState): void {
 export function createPlayer(w: World, index: number, loadout: PlayerLoadout): PlayerState {
   if (!DB.classes.has(loadout.classId)) throw new Error(`[sim] unknown class "${loadout.classId}" — no ClassDef registered`);
   const p = new PlayerState(index, loadout);
+  takeGold(p, loadout);
   const a = w.spawnActor(EntKind.Player, TEAM_PLAYER);
   p.actor = a;
   a.player = p;

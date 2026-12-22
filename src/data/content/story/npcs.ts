@@ -330,12 +330,18 @@ const maren: NpcDef = {
   id: 'npc_maren',
   name: 'Maren',
   title: 'Die Halbe',
-  desc: 'Eine Saumgängerin, die allein in der Finsternis lebt und zwei Eisenringe an einer Schnur trägt. Sie meidet die Zuflucht.',
+  desc: 'Eine Saumgängerin, die allein in der Finsternis lebt und zwei Eisenringe an einer Schnur trägt. Sie meidet die Zuflucht – weiter als bis zum Tor käme sie nie.',
   model: 'npc_maren',
   color: '#8aa3b8',
   voiceProfile:
     'Frau, Mitte 30. Heiser, tief. Schnell und flach, als spare sie Atem; bricht Sätze ab. Leichte norddeutsche Kante. Kein Selbstmitleid, keine Wärme – bis Kapitel 4.',
-  dialogs: [{ id: 'dlg_maren_default', requiresFlag: 'story_maren_getroffen' }], // global — fallback outside story beats
+  // at the gate of the refuge from story_joss_gefunden until she has the letter (world/hub_layout HUB_VISITORS)
+  dialogs: [
+    { id: 'dlg_maren_abschied', requiresFlag: 'story_maren_brief' },
+    { id: 'dlg_maren_tor_verraten', requiresFlag: 'decision_maren_verraten', once: true },
+    { id: 'dlg_maren_tor', requiresFlag: 'story_joss_gefunden', notFlag: 'decision_maren_verraten', once: true },
+    { id: 'dlg_maren_default', requiresFlag: 'story_maren_getroffen' }, // global — the repeatable loop
+  ],
   barks: ['Hört zu.', 'Nicht stehen bleiben.', 'Zählt eure Funken. Dann zählt nochmal.', 'Er ist kalt. Ich merke es bis hier.'],
 };
 

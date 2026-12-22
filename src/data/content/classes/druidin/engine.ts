@@ -85,7 +85,13 @@ export const DRUIDIN_WIRING: Record<string, AbilityWiring> = {
   dr_wurzelgefaengnis: {},
   dr_sturmboee: {
     zone: 'dr_sturmboee_zone',
-    flags: { sog: { zone: 'dr_sturmboee_sog', vfx: { zone: 'storm_nature_vortex' } } },
+    flags: {
+      sog: { zone: 'dr_sturmboee_sog', vfx: { zone: 'storm_nature_vortex' } },
+      gewitter: { zone: 'dr_sturmboee_gewitter', vfx: { cast: 'burst_lightning_wind', impact: 'hit_lightning', zone: 'storm_lightning' } },
+      // engine-generic flags (build/ability.ts): damage type and tag of the resolved ability
+      'dtype:lightning': {},
+      'tag:lightning': {},
+    },
   },
   dr_zorn_des_waldes: { zone: 'dr_urwald' },
   dr_naturgeist: { summon: ['summon_naturgeist'] },

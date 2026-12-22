@@ -7,7 +7,7 @@
 /** Library attack patterns the roster relies on (param vocabulary: docs → Engine-Anforderungen (b)). */
 export const AB_LIBRARY_PATTERNS = [
   'melee_arc', 'thrust', 'slam', 'ground_aoe', 'charge', 'leap', 'shot', 'spread', 'burst', 'ring', 'spiral', 'mortar',
-  'beam', 'breath', 'wave', 'pull', 'teleport_strike', 'summon', 'shield_allies', 'sweep', 'enrage',
+  'beam', 'breath', 'wave', 'pull', 'teleport_strike', 'summon', 'shield_allies', 'sweep', 'enrage', 'cross',
 ] as const;
 
 /** Bespoke attack patterns (behavioural spec: docs → Engine-Anforderungen (a)). */

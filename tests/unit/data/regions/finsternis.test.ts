@@ -474,7 +474,7 @@ describe('finsternis: world', () => {
   it('chains the three story expeditions consistently', () => {
     expect(FI_REGION.expeditions).toBe(FI_EXPEDITIONS);
     expect(FI_EXPEDITIONS.map((e) => e.id)).toEqual(['fi_exp1', 'fi_exp2', 'fi_exp3']);
-    expect(FI_EXPEDITIONS.map((e) => e.layers)).toEqual([8, 10, 11]);
+    expect(FI_EXPEDITIONS.map((e) => e.layers)).toEqual([9, 10, 11]);
     expect(FI_EXPEDITIONS.map((e) => e.finale)).toEqual(['miniboss', 'miniboss', 'boss']);
     expect(FI_EXPEDITIONS.map((e) => e.finaleEnemy)).toEqual([...WARDEN_IDS, BOSS_ID]);
     expect(FI_EXPEDITIONS.map((e) => e.storyBeats)).toEqual([

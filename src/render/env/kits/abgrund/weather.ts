@@ -82,7 +82,7 @@ void main() {
     a = ( 1.0 - abs( vUv.x ) ) * smoothstep( 1.0, 0.0, abs( vUv.y - 0.2 ) ) * 0.85;
     c = vec3( 0.72, 0.62, 1.0 );
   } else {
-    a = ( 1.0 - abs( vUv.y ) ) * ( 1.0 - vUv.x * vUv.x ) * 0.7;
+    a = ( 1.0 - abs( vUv.y ) ) * ( 1.0 - vUv.x * vUv.x ) * 0.42;
     c = vec3( 0.86, 0.62, 0.98 );
   }
   a *= vTone.y;

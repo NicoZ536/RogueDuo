@@ -41,7 +41,7 @@ const THEMES: Record<VrTheme, LightProfile> = {
   }),
   gaerten: mood(SCENE + '/gaerten', SCENE, {
     key: { color: 0xfaf3d4, intensity: 4.0 } as LightProfile['key'],
-    ambient: { sky: 0x8aa89c, ground: 0x4f665e, intensity: 1.75 },
+    ambient: { sky: 0x96a6a4, ground: 0x586661, intensity: 1.75 },
     rim: { color: 0x9cc4b0, intensity: 1.0, azimuth: 58, elevation: 28 },
     fog: { color: 0x14302e, density: 0.018 },
     background: 0x0b1e1c,
@@ -54,7 +54,7 @@ const THEMES: Record<VrTheme, LightProfile> = {
     rim: { color: 0x74b8cc, intensity: 1.15, azimuth: 58, elevation: 28 },
     fog: { color: 0x12303a, density: 0.018 },
     background: 0x0a1a20,
-    grading: { exposure: 1.16, lift: [0.006, 0.012, 0.018], gamma: [1, 1, 1], gain: [1.0, 1.0, 1.0], tint: 0xffffff, saturation: 0.9, contrast: 1.08 },
+    grading: { exposure: 1.24, lift: [0.008, 0.014, 0.02], gamma: [1, 1, 1], gain: [1.0, 1.0, 1.0], tint: 0xffffff, saturation: 0.9, contrast: 1.08 },
     bloom: { threshold: 1.0, knee: 0.5, intensity: 1.0 },
     vignette: { intensity: 0.54, color: 0x061218 },
     ink: { ...INK, color: 0x0a1118, glowA: 0x74cfe8, glowB: 0xffa040 },

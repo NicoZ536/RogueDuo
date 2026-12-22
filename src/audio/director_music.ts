@@ -11,7 +11,7 @@
  * Overlay (regions only, never during boss fights / results):
  *   combat phase (plus a short hold) -> RegionDef.music.combat -> music_combat_<regionId> -> music_combat
  *   in elite / miniboss rooms        -> RegionDef.music.elite -> music_elite
- * Ambience: scripted ambient id -> RegionDef.ambience -> ambient_<regionId>; hub: ambient_hub.
+ * Ambience: scripted ambient id -> RunState.expedition.ambience (after a seal) -> RegionDef.ambience -> ambient_<regionId>; hub: ambient_hub.
  *
  * Each list is a fallback chain (most specific first); the director plays the first id that has a file.
  */
@@ -33,6 +33,8 @@ export interface MusicState {
   bossPhase: number;
   scripted: string | null;
   scriptedAmbient: string | null;
+  /** Ambience of the region changed by the story (RunState.expedition.ambience). */
+  regionAmbient: string | null;
   /** Combat phase active or just over (overlay hold). */
   combatHot: boolean;
 }
@@ -47,7 +49,7 @@ export interface MusicPlan {
 }
 
 export function createMusicState(): MusicState {
-  return { scene: null, inRun: false, phase: 'idle', roomType: '', bossId: null, bossPhase: 0, scripted: null, scriptedAmbient: null, combatHot: false };
+  return { scene: null, inRun: false, phase: 'idle', roomType: '', bossId: null, bossPhase: 0, scripted: null, scriptedAmbient: null, regionAmbient: null, combatHot: false };
 }
 
 const regionCache = new Map<string, { ids: RegionAudioIds; hasDef: boolean }>();
@@ -92,7 +94,7 @@ export function planMusic(s: MusicState): MusicPlan {
   } else if (scene !== 'benchmark') {
     region = regionIds(scene);
     explore = region.explore;
-    ambient = region.ambient;
+    ambient = s.regionAmbient ? withHead(s.regionAmbient, region.ambient) : region.ambient;
   }
 
   if (s.phase === 'results' || s.phase === 'failed') {

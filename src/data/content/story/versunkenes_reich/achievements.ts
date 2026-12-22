@@ -55,7 +55,7 @@ const C: CosmeticDef[] = [
     name: 'Banner des Hauses Elar',
     desc: 'Fahlgoldene Sonne auf nachtblauem Grund. Wer es trägt, trägt auch, was es verschweigt.',
     kind: 'banner',
-    value: '#1f3d42',
+    value: 'banner_haus_elar',
     unlockDesc: 'Lasst dem letzten König seine Legende.',
   },
 ];

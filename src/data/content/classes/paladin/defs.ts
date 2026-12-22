@@ -43,6 +43,37 @@ export const PALADIN_PROJECTILES: ProjectileDef[] = [
     visual: 'spear_holy_small',
     tags: ['holy'],
   },
+  // Gewitterlanze (class tree): the same three lances as lightning.
+  {
+    id: 'pa_gewitterlanze_proj',
+    speed: 32,
+    radius: 0.5,
+    lifetime: 0.45,
+    pierce: -1,
+    hitsWalls: true,
+    visual: 'spear_lightning',
+    tags: ['lightning', 'holy_lance'],
+  },
+  {
+    id: 'pa_gewitterlanze_sonnenspeer',
+    speed: 28,
+    radius: 0.6,
+    lifetime: 0.5,
+    pierce: 0,
+    hitsWalls: true,
+    visual: 'spear_lightning_big',
+    tags: ['lightning', 'holy_lance'],
+  },
+  {
+    id: 'pa_gewitterlanze_splitter',
+    speed: 26,
+    radius: 0.3,
+    lifetime: 0.35,
+    pierce: 1,
+    hitsWalls: true,
+    visual: 'spear_lightning_small',
+    tags: ['lightning'],
+  },
   {
     // Schildwurf: bounces between enemies, then flies back to the paladin (steered by the script).
     id: 'pa_schildwurf_proj',

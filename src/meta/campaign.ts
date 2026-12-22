@@ -6,13 +6,15 @@
  *  - id: lexicographically smaller id (both devices end up with the same shared id)
  *  - flags / lore / seenEvents / seenCutscenes / expeditions / difficulties / trophies: sorted union
  *  - hubLevels, bossKills, bestiary, ngPlusLevel, stats counters: maximum; stats.fastestBoss: minimum
- *  - decisions: union; a conflicting decision resolves to the lexicographically smaller option id
+ *  - decisions (decision dialog -> option flag that counts, src/data/decisions.ts): union; of two answers the newer
+ *    one (highest `decisionRevs`), then the lexicographically smaller option id — the flags of both options stay
  *  - pact: (level, xp) by lexicographic maximum, bonusPoints maximum, talents = newest allocation
  *    (highest `rev`, then more ranks, then a canonical string comparison)
  *  - quests: furthest progress — higher completion count, then done > ready > active, then per-objective maximum
  */
 import { HUB_BUILDING_IDS } from '../shared/ids';
 import type { RegionId } from '../shared/ids';
+import { optionOf } from '../data/decisions';
 import { DB } from '../data/registry';
 import { FEATURE, HUB_START_LEVELS } from '../data/content/hub/config';
 import type { CampaignState, QuestState } from '../save/schema';
@@ -37,6 +39,7 @@ export function createCampaign(id: string): CampaignState {
     ngPlusLevel: 0,
     pact: { level: 1, xp: 0, talents: {}, bonusPoints: 0, rev: 0 },
     decisions: {},
+    decisionRevs: {},
     trophies: [],
     stats: { expeditions: 0, successes: 0, synergies: 0, revives: 0, fastestBoss: {} },
   };
@@ -138,7 +141,8 @@ export function mergeCampaigns(a: CampaignState, b: CampaignState): CampaignStat
   for (const id of union(Object.keys(a.decisions), Object.keys(b.decisions))) {
     const da = a.decisions[id];
     const db = b.decisions[id];
-    decisions[id] = da === undefined ? (db as string) : db === undefined ? da : da <= db ? da : db;
+    const newer = (a.decisionRevs?.[id] ?? 0) - (b.decisionRevs?.[id] ?? 0);
+    decisions[id] = da === undefined ? (db as string) : db === undefined ? da : newer !== 0 ? (newer > 0 ? da : db) : da <= db ? da : db;
   }
 
   return {
@@ -156,6 +160,7 @@ export function mergeCampaigns(a: CampaignState, b: CampaignState): CampaignStat
     ngPlusLevel: Math.max(a.ngPlusLevel, b.ngPlusLevel),
     pact: mergePact(a.pact, b.pact),
     decisions,
+    decisionRevs: mergeNumbers(a.decisionRevs, b.decisionRevs, Math.max),
     trophies: union(a.trophies, b.trophies),
     stats: {
       expeditions: Math.max(a.stats.expeditions, b.stats.expeditions),
@@ -182,6 +187,8 @@ export function toCampaignView(c: CampaignState): CampaignView {
     lore: c.lore.slice(),
     seenEvents: c.seenEvents.slice(),
     ngPlusLevel: c.ngPlusLevel,
+    seenCutscenes: c.seenCutscenes.slice(),
+    decisions: { ...c.decisions },
   };
 }
 
@@ -193,6 +200,15 @@ export function hasFlag(c: CampaignState, flag: string): boolean {
 export function setFlag(c: CampaignState, flag: string): boolean {
   // unlocking Ewige Finsternis starts its first cycle
   if (flag === FLAG_NGPLUS && c.ngPlusLevel < 1) c.ngPlusLevel = 1;
+  // the option of a story decision taken last is the one that counts (also when its flag was held before)
+  const o = flag ? optionOf(flag) : undefined;
+  if (o && o.option === flag && c.decisions[o.decision.id] !== flag) {
+    const id = o.decision.id;
+    c.decisions[id] = flag;
+    // … and a partner who was away meanwhile must not bring the old answer back
+    const revs = (c.decisionRevs ??= {});
+    revs[id] = (revs[id] ?? 0) + 1;
+  }
   if (!flag || c.flags.includes(flag)) return false;
   c.flags.push(flag);
   return true;

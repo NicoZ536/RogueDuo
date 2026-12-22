@@ -16,7 +16,7 @@ und umgekehrt. Messwerte: Abschnitt 9.
 
 ## 1. Klassenfantasie und Spielmuster
 
-Die Arkanistin ist die zerbrechlichste Klasse (150 LP auf Stufe 1) und die mit der größten Reichweite. Sie gewinnt
+Die Arkanistin ist die zerbrechlichste Klasse (170 LP auf Stufe 1) und die mit der größten Reichweite. Sie gewinnt
 Kämpfe nicht über Zähigkeit, sondern über **Abstand, Fläche und Reihenfolge**: Gegner bündeln (Frostnova,
 Dimensionsriss, Blizzard), dann die Fläche entladen (Feuerball, Meteor, Inferno) – und rechtzeitig mit dem
 Flimmerschritt (Teleport, zwei Aufladungen, auch über Abgründe) verschwinden.
@@ -76,7 +76,7 @@ Skript unter der id der Fähigkeit). „Quelle" nennt den Talentknoten, der die 
 | `ar_basic_runenbuch` | Runenentladung | basic | Waffe Runenbuch | – | 0 | eigenes | Rune am Ziel 75 % (1,6 m), dritte Rune 125 % (2,4 m) |
 | `ar_basic_magierstab` | Arkane Lanze | basic | Waffe Magierstab | – | 0 | `projectile` | durchschlagende Lanze 85 %, dritte 140 % |
 | `ar_dash` | Flimmerschritt | dash | Klasse | 6 s, 2 Aufl. | 0 | `blink` | Teleport 6 m, 0,25 s unverwundbar |
-| `ar_feuerball` | Feuerball | skill | Start | 3 s | 15 | eigenes | 180 % am Ziel, Explosion 2,2 m; Varianten Meteor / Seelenflamme / Flammenwirbel im Modifikationsbaum |
+| `ar_feuerball` | Feuerball | skill | Start | 3 s | 15 | eigenes | 180 % am Ziel, Explosion 2,2 m; Varianten Meteor / Seelenflamme / Flammenwirbel im Modifikationsbaum (Meteor mit Zauberpose `cast_ground`, Flammenwirbel mit `cast2`) |
 | `ar_frostnova` | Frostnova | skill | Start | 9 s | 20 | `nova` | 100 % im Umkreis 4,5 m, Rückstoß, 3 Stapel Unterkühlung |
 | `ar_arkaner_strahl` | Arkaner Strahl | skill | Start | 7 s | 10 + 8/s | `beam` | 2 s Kanal, alle 0,2 s 36 % auf einer Linie |
 | `ar_meteor` | Meteor | skill | Feuer `arf_meteor` | 12 s | 35 | eigenes | nach 1,1 s 300 % im Umkreis 3,8 m, 2 Stapel Brand, Feuerfeld |

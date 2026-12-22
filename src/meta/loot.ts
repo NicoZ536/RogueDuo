@@ -210,6 +210,18 @@ function pickBase(rng: Rng, kind: ItemKind, classId: ClassId, ilvl: number): Ite
   return rng.weighted(eligible, (b) => TIER_WEIGHTS[eligible.indexOf(b)] ?? 1) ?? (eligible[0] as ItemBaseDef);
 }
 
+/**
+ * Weapon bases of the class that open between two class levels (base tiers by `minIlvl`: forged items and quest
+ * rewards have the class level as item level). In the order of the class's weapon families.
+ */
+export function weaponTierUnlocks(classId: ClassId, fromLevel: number, toLevel: number): ItemBaseDef[] {
+  const families = classWeaponFamilies(classId);
+  return DB.itemBases
+    .all()
+    .filter((b) => b.kind === 'weapon' && baseUsableBy(b, classId) && (b.minIlvl ?? 1) > fromLevel && (b.minIlvl ?? 1) <= toLevel)
+    .sort((a, b) => (a.minIlvl ?? 1) - (b.minIlvl ?? 1) || families.indexOf(a.weaponFamily!) - families.indexOf(b.weaponFamily!));
+}
+
 /** Random equipment slot (weighted); only slots for which the class has at least one base are considered. */
 function pickKind(rng: Rng, classId: ClassId): ItemKind {
   const present = new Set<ItemKind>();

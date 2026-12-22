@@ -1,13 +1,16 @@
 /**
  * Training hall: 26×18 room with target dummies and a live dps meter (RunState.training).
  * Commands ({ c: 'training', action, arg }):
- *   spawn <enemyId> | dummy   spawn an enemy (AI as toggled) or another dummy
+ *   spawn <enemyId> | dummy   spawn an enemy (AI as toggled) or another dummy; `affixes` makes a regular enemy an elite
  *   clear                     remove all enemies
  *   reset                     clear, restore the default dummies, reset meters / cooldowns / hp
  *   toggleAi                  enemy brains on / off
  *   godmode                   players take no damage on / off
+ * Kills in here report no progress (combat/damage.ts reportKill): summoned elites and bosses would fill every bounty.
  */
 import { DB } from '../../data/registry';
+import type { EliteAffixDef, EnemyDef } from '../../data/types';
+import { affixesCompatible } from '../ai';
 import type { PlayerCommand } from '../api';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import type { World } from '../core/world';
@@ -25,6 +28,22 @@ const DUMMY_SPOTS: readonly (readonly [number, number])[] = [
   [17, 6.5],
 ];
 const WINDOW = 5;
+
+/**
+ * Affixes a summoned enemy gets: known ones, each once, no forbidden pair, never more than the hardest difficulty
+ * puts on an elite. The list comes from a client. Wardens and bosses carry none, as in the expeditions.
+ */
+function eliteAffixes(def: EnemyDef, wanted: unknown): string[] | undefined {
+  if (!Array.isArray(wanted) || def.category === 'miniboss' || def.category === 'boss') return undefined;
+  let max = 1;
+  for (const d of DB.difficulties.all()) max = Math.max(max, d.eliteAffixes[1]);
+  const out: EliteAffixDef[] = [];
+  for (const id of wanted) {
+    const affix = typeof id === 'string' ? DB.eliteAffixes.find(id) : undefined;
+    if (affix && out.length < max && out.every((o) => affixesCompatible(o, affix))) out.push(affix);
+  }
+  return out.length > 0 ? out.map((a) => a.id) : undefined;
+}
 
 export class TrainingScene implements Scene {
   readonly id = 'training';
@@ -133,7 +152,10 @@ export class TrainingScene implements Scene {
         const y = Math.min(w.layout.h - 2, Math.max(2, fy));
         const id = !cmd.arg || cmd.arg === 'dummy' ? TRAINING_DUMMY : cmd.arg;
         if (id === TRAINING_DUMMY) this.spawnDummy(x, y);
-        else if (DB.enemies.has(id)) spawnEnemy(w, id, x, y, { level: p ? p.loadout.level : 1 });
+        else {
+          const def = DB.enemies.find(id);
+          if (def) spawnEnemy(w, id, x, y, { level: p ? p.loadout.level : 1, affixes: eliteAffixes(def, cmd.affixes) });
+        }
         break;
       }
       case 'clear':

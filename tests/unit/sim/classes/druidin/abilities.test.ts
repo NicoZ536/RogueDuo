@@ -9,7 +9,7 @@ const BESTIEN: [string, string, string] = ['dr_bestienruf', 'dr_naturgeist', 'dr
 const HEILUNG: [string, string, string] = ['dr_lebensbluete', 'dr_rindenhaut', 'dr_heilkreis'];
 
 describe('basic attacks and dash', () => {
-  it('Samenschuss: seed hits for 0.7 and mends the weakest ally', () => {
+  it('Samenschuss: seed hits for 0.63 and mends the weakest ally', () => {
     const l = lab({ partner: { classId: 'vernichter' } });
     const e = bag(l, 14, 5);
     l.pa!.hp = l.pa!.maxHp * 0.5;
@@ -19,7 +19,7 @@ describe('basic attacks and dash', () => {
     setInput(l.sim, 0);
     stepSec(l.sim, 0.6);
     const ev = drain(l.sim);
-    expect(hitsOn(ev, e)[0]!.amount).toBeCloseTo(70, 0);
+    expect(hitsOn(ev, e)[0]!.amount).toBeCloseTo(63, 0);
     expect(hitsOn(ev, e)[0]!.dtype).toBe('nature');
     expect(l.pa!.hp).toBeCloseTo(before + 6 * hitsOn(ev, e).length, 0);
   });
@@ -107,7 +107,7 @@ describe('starter skills', () => {
     stepSec(l.sim, 5);
     const bites = hitsBy(drain(l.sim), wolf);
     expect(bites.length).toBeGreaterThanOrEqual(4);
-    expect(bites[0]!.amount).toBeCloseTo(40, 0);
+    expect(bites[0]!.amount).toBeCloseTo(46, 0);
     cast(l, Slot.Skill3, 0.5);
     cast(l, Slot.Skill3, 0.5);
     expect(minions(l, 'summon_wolf').length).toBe(2);
@@ -171,7 +171,7 @@ describe('dr_natur', () => {
     stepSec(l.sim, 5);
     const spears = hitsOn(drain(l.sim), e);
     expect(spears.length).toBeGreaterThanOrEqual(5);
-    expect(spears[0]!.amount).toBeCloseTo(75, 0);
+    expect(spears[0]!.amount).toBeCloseTo(60, 0);
     expect(hasStatus(l.a, 'fortify')).toBe(true);
     stepSec(l.sim, 7);
     expect(l.w.zones.length).toBe(0);

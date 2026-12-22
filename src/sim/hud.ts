@@ -6,7 +6,7 @@ import { statusInfo } from './combat/status';
 import { CC } from './core/entities';
 import { S } from './core/stats';
 import type { World } from './core/world';
-import { REVIVE_RANGE, REVIVE_TIME, lastStandActive } from './coop/revive';
+import { REVIVE_RANGE, REVIVE_TIME, isSolo, lastStandActive, soloSparksLeft } from './coop/revive';
 import { soulActUsable } from './coop/soul';
 import { playerMoveSpeed } from './players/control';
 import type { PlayerState } from './players/player';
@@ -105,7 +105,9 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   hud.soulActUsable = soulActUsable(w, p);
   hud.soulActLock = p.soulActLock > w.time ? p.soulActLock - w.time : undefined;
   hud.boonStruck = p.struckBoon !== '' ? p.struckBoon : undefined;
-  hud.reviveTokens = w.reviveTokens;
+  hud.boonStruckT = p.struckBoon !== '' ? Math.max(0, p.struckUntil - w.time) : undefined;
+  // alone the Seelenfunken are Letzte Funken: they work by themselves, and there is one less of them
+  hud.reviveTokens = w.rules.downed === 'coop' && isSolo(w, p) ? soloSparksLeft(w) : w.reviveTokens;
   hud.downedT = a.downed ? (p.autoReviveT >= 0 ? p.autoReviveT : p.downedT) : -1;
   hud.lastStand = a.downed && !p.lastStandUsed && lastStandActive(w, p);
   const partner = w.partnerOf(p.index);

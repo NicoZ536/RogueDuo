@@ -219,6 +219,25 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
       minDifficulty: 3,
     },
     {
+      id: 'springflut',
+      name: 'Springflut',
+      pattern: 'wave',
+      cooldown: 15,
+      range: [0, 14],
+      windup: 1.2,
+      recover: 1,
+      dmg: 1.1,
+      dtype: 'frost',
+      params: { radius: 13, speed: 6, count: 2, interval: 1.6, gaps: 2, gapDeg: 55, rotateEach: 70, firstDelay: 6 },
+      status: { id: 'wet', chance: 1, duration: 6 },
+      anim: 'roar',
+      weight: 1.5,
+      telegraph: 'ring',
+      vfx: 'nova_water_big',
+      audio: 'sfx_vr_gezeitenwaechter_pressure',
+      ngPlus: true,
+    },
+    {
       id: 'ueberhitzung',
       name: 'Kesselbruch',
       pattern: 'enrage',
@@ -240,7 +259,7 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
     {
       name: 'Niedrigwasser',
       hpBelow: 1,
-      attacks: ['armschlag', 'ventilwirbel', 'dampfstrahl', 'zahnradwurf', 'stroemung_oeffnen', 'kreuzstrahl', 'ueberhitzung'],
+      attacks: ['armschlag', 'ventilwirbel', 'dampfstrahl', 'zahnradwurf', 'stroemung_oeffnen', 'kreuzstrahl', 'springflut', 'ueberhitzung'],
       mechanics: ['vr_rueckenventile'],
       music: 'music_boss_gezeitenwaechter_p1',
       arenaState: 'gw_niedrigwasser',
@@ -248,7 +267,7 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
     {
       name: 'Fluten',
       hpBelow: 0.5,
-      attacks: ['armschlag', 'ventilwirbel', 'dampfstrahl', 'stroemung_oeffnen', 'zahnradsalve', 'druckwelle', 'ueberdruck', 'kreuzstrahl', 'ueberhitzung'],
+      attacks: ['armschlag', 'ventilwirbel', 'dampfstrahl', 'stroemung_oeffnen', 'zahnradsalve', 'druckwelle', 'ueberdruck', 'kreuzstrahl', 'springflut', 'ueberhitzung'],
       mechanics: ['vr_rueckenventile', 'vr_becken_zyklus', 'vr_zwei_raeder'],
       onEnter: {
         announce: '„Fluten.“',

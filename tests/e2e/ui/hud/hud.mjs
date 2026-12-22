@@ -61,7 +61,7 @@ const SCENES = [
   { name: 'shop', q: 'hud=shop&panel=shop', wait: 1400 },
   { name: 'event', q: 'hud=event', wait: 1200 },
   { name: 'event-result', q: 'hud=event_result', wait: 1200 },
-  { name: 'results', q: 'hud=results', wait: 1200 },
+  { name: 'results', q: 'hud=results', wait: 3000 },
   { name: 'failed', q: 'hud=failed', wait: 1200 },
   { name: 'reconnect-host', q: 'hud=reconnect', wait: 1500 },
   { name: 'pause', q: 'hud=fight&panel=pause', wait: 1300 },

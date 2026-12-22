@@ -48,7 +48,7 @@ const quests: QuestDef[] = [
     order: 1,
     desc: 'Ihr seid im Ritualkreis erwacht, mit einem Atem für zwei und einem Ring aus Eisen am Finger. Die Zuflucht soll euch kennenlernen, bevor ihr hinausgeht – und ihr sie.',
     objectives: HUB_NPCS.map(([npc, text]): QuestObjective => ({ t: 'talk', npc, text })),
-    rewards: { gold: 150, xp: 300, consumables: { potion_heal: 3 }, cosmetics: ['cos_banner_saumwacht'] },
+    rewards: { gold: 150, xp: 300, consumables: { potion_regen: 3 }, cosmetics: ['cos_banner_saumwacht'] },
     completeDialog: 'dlg_ilm_ankunft',
   },
   {
@@ -212,7 +212,7 @@ const quests: QuestDef[] = [
     order: 5,
     desc: 'Ysolde misst nach jeder Rückkehr, was es kostet, einen Partner von der Schwelle zu ziehen. Ihr fehlen noch Werte, und sie verlangt sie mit derselben Ruhe, mit der sie Pulse zählt.',
     objectives: [{ t: 'revive', count: 15, text: 'Holt euch gegenseitig 15-mal zurück' }],
-    rewards: { coopPoints: 1, consumables: { potion_heal: 4, potion_seele: 2 } },
+    rewards: { coopPoints: 1, consumables: { potion_regen: 3, potion_seele: 2 } },
   },
   {
     id: 'cq_seelenwuerfel',

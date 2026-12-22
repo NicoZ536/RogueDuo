@@ -1,15 +1,16 @@
 /**
  * Gamepad API (standard mapping), polled from InputSystem.sample():
  *   left stick move · right stick manual aim · A attack (hold) · B dash · X / Y / RB skills 1–3 · RT ultimate ·
- *   LB potion · LT soul act · D-pad up interact (hold) · Start pause · Back map · D-pad right inventory.
+ *   LB potion · LT soul act · D-pad up interact (hold) · Start pause · Back map · D-pad right inventory ·
+ *   D-pad down signs for the partner (then D-pad left / right to choose, A to send, B or down again to close).
  */
 import type { ActionCore } from './core';
 import { applyDeadzone } from './stick';
-import type { ButtonId, UiAction } from './types';
+import type { ButtonId, PickTarget, UiAction } from './types';
 
 /** Standard-mapping button index → action button. */
 export const PAD_BUTTONS: readonly (ButtonId | null)[] = ['attack', 'dash', 'skill1', 'skill2', 'potion', 'skill3', 'soul', 'ultimate', null, null, null, null, 'interact'];
-export const PAD_ACTIONS: Partial<Record<number, UiAction>> = { 9: 'pause', 8: 'map', 15: 'inventory' };
+export const PAD_ACTIONS: Partial<Record<number, UiAction>> = { 9: 'pause', 8: 'map', 13: 'emotes', 15: 'inventory' };
 
 const STICK_DEADZONE = 0.18;
 
@@ -41,6 +42,8 @@ export class GamepadInput {
   aimY = 0;
   /** Number of connected pads (0 = poll() is a no-op). */
   connected = 0;
+  /** Open choice that takes A, B and D-pad left / right. */
+  picker: PickTarget | null = null;
 
   private prev = 0;
   private readonly tmp = { x: 0, y: 0, mag: 0 };
@@ -101,12 +104,15 @@ export class GamepadInput {
     }
     const changed = mask ^ this.prev;
     if (changed !== 0) {
+      this.o.activity(); // first: whoever opens on an action asks which device it was
       const core = this.o.core;
       const now = this.o.now();
       for (let i = 0; i < n; i++) {
         const bit = 1 << i;
         if (!(changed & bit)) continue;
         const pressed = (mask & bit) !== 0;
+        // releases always reach the core: a button may have been down before the choice opened
+        if (pressed && this.picker && this.pick(this.picker, i)) continue;
         const id = PAD_BUTTONS[i];
         if (id) {
           if (pressed) core.press(id, now, false);
@@ -117,10 +123,19 @@ export class GamepadInput {
         }
       }
       this.prev = mask;
-      this.o.activity();
     } else if (this.x !== 0 || this.y !== 0) {
       this.o.activity();
     }
+  }
+
+  /** True = the button belonged to the open choice. */
+  private pick(target: PickTarget, i: number): boolean {
+    if (i === 0) target.confirm();
+    else if (i === 1) target.cancel();
+    else if (i === 14) target.move(-1);
+    else if (i === 15) target.move(1);
+    else return false;
+    return true;
   }
 
   /** Neutral again: buttons that were held are let go without casting. */

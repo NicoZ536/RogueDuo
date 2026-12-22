@@ -33,7 +33,7 @@ const BASICS: AbilityDef[] = [
     dtype: 'nature',
     tags: ['ranged', 'projectile', 'spell', 'nature'],
     anim: 'shoot',
-    params: { coeff: 0.7, count: 1 },
+    params: { coeff: 0.63, count: 1 },
     script: 'dr_basic_naturstab',
     unlockLevel: 1,
     vfx: { cast: 'cast_nature', impact: 'hit_nature', trail: 'aura_nature_small' },
@@ -283,8 +283,9 @@ const NATUR: AbilityDef[] = [
       duration: 6,
       tickInterval: 1,
       tickCoeff: 0.16,
-      // talent hook (inactive at 0)
+      // talent hooks (inactive at 0)
       poisonStacks: 0,
+      st_shock: 0,
     },
     script: 'dr_sturmboee',
     vfx: { cast: 'burst_nature_wind', impact: 'hit_nature', zone: 'storm_nature' },
@@ -315,7 +316,7 @@ const NATUR: AbilityDef[] = [
       rootDuration: 2,
       tickInterval: 0.8,
       spearCount: 3,
-      spearCoeff: 0.75,
+      spearCoeff: 0.6,
       spearRadius: 1.6,
     },
     script: 'dr_zorn_des_waldes',

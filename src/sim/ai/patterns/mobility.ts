@@ -11,7 +11,7 @@ import { enemyHitCircle, enemyHitTeam, enemyStrike, enemyTelegraph } from '../..
 import type { AttackCtx } from '../../enemies/types';
 import { circleBlocked } from '../../movement';
 import { brainOf } from '../brain';
-import { P, hitOnce, hitsClear, playerTargets, pp, retele, teleExtra, telesEnd } from './lib';
+import { P, hitOnce, hitsClear, plant, playerTargets, pp, retele, stand, teleExtra, telesEnd } from './lib';
 
 const scratch: Actor[] = [];
 const players: Actor[] = [];
@@ -91,8 +91,9 @@ registerAttackPattern('charge', {
       }
     } else if (ai.n[4] === 0) {
       ai.n[4] = 1;
+      plant(c);
       retele(c, chargeShape(c), c.e.x, c.e.y, ai.aimDir, remaining, false);
-    }
+    } else stand(c);
   },
   fire(c) {
     const ai = c.ai;

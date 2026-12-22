@@ -6,7 +6,7 @@
 import type { TalentKind } from '@/data/types';
 import { badge, button, scrollArea } from '../../core/components';
 import { clear, h } from '../../core/dom';
-import { fmtDesc } from '../../core/format';
+import { fmtDesc, fmtInt } from '../../core/format';
 import { icon } from '../../core/icon';
 import type { Scope } from '../../core/lifecycle';
 import { descParts, rankTable, type NodeDetail, type VisualState } from './model';
@@ -26,6 +26,9 @@ export interface DetailContext {
   readOnlyHint: string | null;
   /** The shared co-op tree: changes apply to both players. */
   shared: boolean;
+  /** Gold for taking one rank back (0 = free) and the gold the player has. */
+  unlearnGold: number;
+  gold: number;
   /** Why no ability preview can be shown although the node has one (no character yet). */
   previewNote: string | null;
 }
@@ -148,7 +151,7 @@ export class NodeDetailView {
   ) {
     this.body = scrollArea(scope, { class: 'st-detail' });
     this.learnBtn = button({ label: 'Lernen', variant: 'primary', class: 'st-detail__learn' });
-    this.unlearnBtn = button({ label: 'Verlernen', class: 'st-detail__unlearn' });
+    this.unlearnBtn = button({ label: 'Verlernen', sub: ' ', class: 'st-detail__unlearn' });
     scope.add(
       holdRepeat(this.learnBtn, () => {
         if (this.learnReason !== null) {
@@ -256,7 +259,10 @@ export class NodeDetailView {
     // foot
     const maxed = v.rank >= node.maxRank;
     this.learnReason = !c.editable ? c.readOnlyHint : d.learn.ok ? null : (d.learn.reason ?? 'Dieses Talent kann gerade nicht gelernt werden.');
-    this.unlearnReason = !c.editable ? c.readOnlyHint : d.refund.ok ? null : (d.refund.reason ?? 'Dieses Talent kann nicht verlernt werden.');
+    const poor = c.unlearnGold > c.gold ? `Verlernen kostet ${fmtInt(c.unlearnGold)} Gold, du hast ${fmtInt(c.gold)}.` : null;
+    this.unlearnReason = !c.editable ? c.readOnlyHint : d.refund.ok ? poor : (d.refund.reason ?? 'Dieses Talent kann nicht verlernt werden.');
+    const price = this.unlearnBtn.querySelector('.rd-btn__sub');
+    if (price) price.textContent = d.pool === 'permanent' ? 'endgültig' : c.unlearnGold > 0 ? `${fmtInt(c.unlearnGold)} Gold` : 'kostenlos';
     setOff(this.learnBtn, this.learnReason !== null);
     setOff(this.unlearnBtn, this.unlearnReason !== null);
     this.unlearnBtn.hidden = v.rank === 0; // nothing to take back yet

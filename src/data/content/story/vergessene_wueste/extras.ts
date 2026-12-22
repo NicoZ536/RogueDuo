@@ -64,7 +64,7 @@ const cosmetics: CosmeticDef[] = [
     name: 'Banner der vierzehn Ringe',
     desc: 'Vierzehn Paar schlichte Eisenringe auf nachtviolettem Grund. Dreizehn sind ausgefüllt.',
     kind: 'banner',
-    value: '#16131f',
+    value: 'banner_vierzehn',
     unlockDesc: 'Bringt mit Fenn die Namen der Dreizehn an die Wand.',
   },
 ];

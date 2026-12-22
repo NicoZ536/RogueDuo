@@ -41,7 +41,7 @@ export const BRIEF_DECOR = ['fk_snow_drift', 'fk_banner_hochfirn', 'fk_ice_bridg
 export const LIBRARY_PATTERNS = new Set([
   'melee_arc', 'thrust', 'slam', 'ground_aoe', 'charge', 'leap', 'shot', 'spread', 'burst', 'ring', 'spiral', 'mortar', 'beam', 'breath',
   'wave', 'trail', 'pull', 'push', 'teleport_strike', 'summon', 'heal_allies', 'buff_allies', 'shield_allies', 'mine', 'tether',
-  'mark_target', 'sweep', 'enrage',
+  'mark_target', 'sweep', 'enrage', 'line', 'cross',
 ]);
 export const LIBRARY_MECHANICS = new Set(['rune_channel', 'soul_tether', 'split_soak', 'add_waves', 'arena_hazard_cycle', 'weak_point']);
 export const GENERIC_HAZARD_SCRIPTS = new Set([

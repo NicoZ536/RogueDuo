@@ -272,10 +272,10 @@ describe('flags from item content', () => {
 });
 
 describe('loot and hub conventions', () => {
-  it('lootQuality is a multiplier (1 = neutral) and difficulty the 0-based DifficultyDef.order', () => {
+  it('the loot quality is 1 + the difficulty bonus and difficulty the 0-based DifficultyDef.order', () => {
     DB.difficulties.addAll([
-      { id: 't_easy', order: 0, name: 'E', desc: '', enemyHp: 1, enemyDmg: 1, enemyLevelBonus: 0, lootQuality: 1, xpMul: 1, goldMul: 1, eliteAffixes: [0, 1], eliteChance: 0, modifierSlots: 0, forcedModifiers: 0, color: '#fff' },
-      { id: 't_hard', order: 2, name: 'H', desc: '', enemyHp: 2, enemyDmg: 2, enemyLevelBonus: 2, lootQuality: 1.5, xpMul: 1, goldMul: 1, eliteAffixes: [1, 2], eliteChance: 0.1, modifierSlots: 1, forcedModifiers: 0, color: '#f00' },
+      { id: 't_easy', order: 0, name: 'E', desc: '', enemyHp: 1, enemyDmg: 1, enemyLevelBonus: 0, lootQuality: 0, xpMul: 1, goldMul: 1, eliteAffixes: [0, 1], eliteChance: 0, modifierSlots: 0, forcedModifiers: 0, color: '#fff' },
+      { id: 't_hard', order: 2, name: 'H', desc: '', enemyHp: 2, enemyDmg: 2, enemyLevelBonus: 2, lootQuality: 0.5, xpMul: 1, goldMul: 1, eliteAffixes: [1, 2], eliteChance: 0.1, modifierSlots: 1, forcedModifiers: 0, color: '#f00' },
     ]);
     const { sim } = lab([]);
     const w = sim.world;

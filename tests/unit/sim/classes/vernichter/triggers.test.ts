@@ -149,7 +149,7 @@ describe('damage and defence nodes', () => {
     const e = foe(l, 9.8, 5);
     rebase(e, S.armor, 300);
     cast(l, Slot.Skill1, 0.4);
-    expect(lost(e)).toBeCloseTo(240, 0);
+    expect(lost(e)).toBeCloseTo(280, 0);
     kill(l);
     expect(buff(l.a, 'vns_seelenfresser')).toBe(1);
     l.a.hp = 100;

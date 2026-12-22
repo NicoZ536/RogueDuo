@@ -58,7 +58,8 @@ function checkTemplate(t: ModelTemplate): void {
   expect(t.height).toBeGreaterThan(0.25);
   expect(t.height).toBeLessThan(boss ? 8 : 6);
   expect(t.radius).toBeGreaterThan(0.05);
-  expect(t.radius).toBeLessThan(boss ? 5 : 4);
+  // measured from the origin: a warden like the Frostwyrm trails its long body behind the head
+  expect(t.radius).toBeLessThan(boss || t.id.includes('_mb_') ? 5 : 4);
   expect(t.shadowRadius).toBeGreaterThan(0.05);
   expect(g.boundingSphere).not.toBeNull();
   expect(t.rig.count).toBeLessThanOrEqual(64);

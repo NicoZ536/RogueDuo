@@ -24,6 +24,7 @@ import type { FrameView } from '../../render/api';
 import type { NetMessage, NetSession, PartnerHud, WireRoomLayout } from '../../net/api';
 import { InputEncoder, MovePredictor, SnapshotDecoder, SnapshotInterpolator, createFrameView, decodeLayout, encodeLayout } from '../../net/replication';
 import { DB } from '../../data/registry';
+import { keepRoomState } from '../../sim/core/room_state';
 import { consumeExpeditionSupplies, mergeCampaigns } from '../../meta';
 import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
@@ -277,6 +278,7 @@ export class ClientGame implements GameClient {
 
   updateLoadout(loadout: PlayerLoadout): void {
     this.session.send({ m: 'loadout', loadout });
+    this.meta.announceWeaponTiers(); // a reward claimed in a panel may have raised the level
   }
 
   reportProgress(ev: ProgressEvent): void {
@@ -401,6 +403,9 @@ export class ClientGame implements GameClient {
         p.y = e.y;
         p.rot = e.rot;
       }
+    } else if ((e.t === 'hazard' || e.t === 'env') && this.layout) {
+      // like the host's: a reconnect into this room finds the same layout, a restored renderer its state
+      keepRoomState(this.layout, e);
     } else this.props.handle(e);
     this.meta.handle(e);
     this.emitter.emit('event', e);

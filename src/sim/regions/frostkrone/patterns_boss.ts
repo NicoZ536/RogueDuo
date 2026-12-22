@@ -37,7 +37,7 @@ registerAttackPattern('fk_tail_sweep', {
   begin(c) {
     c.e.facing = c.ai.aimDir + Math.PI; // he does not turn round for this
     const r = P(c, 'radius', 5) + c.e.radius;
-    enemyTelegraph(c, { k: 'cone', r, half: (P(c, 'arc', 200) * DEG) / 2 }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, false);
+    enemyTelegraph(c, { k: 'cone', r, half: (P(c, 'arc', 200) * DEG) / 2 }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, true);
   },
   fire(c) {
     const e = c.e;
@@ -216,7 +216,7 @@ function advance(c: AttackCtx): void {
 registerAttackPattern('fk_halberd_combo', {
   begin(c) {
     advance(c);
-    enemyTelegraph(c, { k: 'cone', r: P(c, 'radius', 4.2) + c.e.radius, half: (P(c, 'arc1', 120) * DEG) / 2 }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, false);
+    enemyTelegraph(c, { k: 'cone', r: P(c, 'radius', 4.2) + c.e.radius, half: (P(c, 'arc1', 120) * DEG) / 2 }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup, true);
   },
   fire(c) {
     beatHit(c, 0);
@@ -245,8 +245,8 @@ function startBeat(c: AttackCtx, beat: number): void {
   c.ai.n[0] = beat;
   c.ai.n[1] = gap;
   advance(c);
-  if (beat === 1) enemyTelegraph(c, { k: 'cone', r: P(c, 'radius', 4.2) + e.radius, half: (P(c, 'arc2', 170) * DEG) / 2 }, e.x, e.y, c.ai.aimDir, gap, false);
-  else enemyTelegraph(c, { k: 'rect', len: P(c, 'thrustLength', 7.5) + e.radius, width: P(c, 'thrustWidth', 1.4) }, e.x, e.y, c.ai.aimDir, gap, false);
+  if (beat === 1) enemyTelegraph(c, { k: 'cone', r: P(c, 'radius', 4.2) + e.radius, half: (P(c, 'arc2', 170) * DEG) / 2 }, e.x, e.y, c.ai.aimDir, gap, true);
+  else enemyTelegraph(c, { k: 'rect', len: P(c, 'thrustLength', 7.5) + e.radius, width: P(c, 'thrustWidth', 1.4) }, e.x, e.y, c.ai.aimDir, gap, true);
 }
 function beatHit(c: AttackCtx, beat: number): void {
   const e = c.e;

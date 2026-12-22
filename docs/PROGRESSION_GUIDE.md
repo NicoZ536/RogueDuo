@@ -72,7 +72,9 @@ Mythisch ohne Kandidat → Legendär, Legendär ohne Kandidat → Episch.
 
 **Seltenheitsverschiebung:** `bonus = (1 + magicFind) × lootQuality − 1`; Gewicht × `max(0,05; 1 + bonus × k)` mit
 k = −0,4 / 0,2 / 0,6 / 1,0 / 1,3 / 1,5 (Gewöhnlich … Mythisch). **`lootQuality` ist ein Multiplikator, 1 = neutral**
-(Werte ≤ 0 werden wie 1 behandelt); `magicFind` ist der Stat-Anteil (0,5 = +50 %).
+(Werte ≤ 0 werden wie 1 behandelt); `magicFind` ist der Stat-Anteil (0,5 = +50 %). Die Sim übergibt
+`(1 + DifficultyDef.lootQuality) × (1 + Σ risk der aktiven Modifikatoren)` (`sim/rewards.lootQualityOf`) – dieselbe
+Zahl zeigt das Portal als „Beute“. In den Daten steht nur der Bonus (Wanderer 0, Veteran 0,25 …).
 
 ### 2.2 Inventar — `inventory.ts`
 
@@ -97,13 +99,25 @@ betroffenen Items – die UI sollte „Postfach (n)“ anzeigen. Regeln beim Aus
 → erster freier Slot, sonst Slot 1; dasselbe Artefakt bzw. dasselbe Unique nicht doppelt; unidentifizierte
 Artefakte nicht ausrüstbar.
 
+**Sammlung** (`collection.ts`): `Profile.collection` merkt sich die ids aller Uniques, Set-Teile und Artefakte, die der
+Spieler je besessen hat – auch nach dem Zerlegen. `addItem` trägt jeden Zugang ein, das Identifizieren ein bis dahin
+unbekanntes Artefakt, und `sanitizeProfile` gleicht bei jedem Laden mit Truhe, Postfach und Ausrüstung ab
+(`syncCollection`, füllt auch ältere Spielstände). Anzeige: Trophäenhalle, Reiter „Sammlung“.
+
+**Waffenstufen:** `weaponTierUnlocks(classId, fromLevel, toLevel)` (`loot.ts`) nennt die Waffenbasen, die zwischen zwei
+Klassenstufen dazukommen (`minIlvl` 20 und 40); die Sitzung meldet sie beim Stufenaufstieg, auch wenn eine im Panel
+abgeholte Belohnung die Stufe gebracht hat (`MetaApplier.announceWeaponTiers`).
+
+**Trainingshalle:** Siege dort melden keinen Fortschritt (`kill`, `boss`): Aufträge, Kopfgelder, Trophäen und
+Bestzeiten zählen nur echte Kämpfe.
+
 ### 2.3 Talente — `talents.ts`, `talent_builds.ts`, `flags.ts`
 
 | Funktion | Zweck |
 |---|---|
 | `poolPoints(p, pool, classId?)` → `{ total, spent, free }` | Pools `'class'` (Stufe − 1 + Bonus), `'character'` (Seelenrang − 1 + Bonus), `'coop'` (Paktstufe − 1 + Bonus), `'permanent'` (Einheit **Seelenscherben**: `free` = Besitz) |
 | `canAllocate(p, treeId, nodeId)` / `allocate` | prüft `maxRank`, `requiredLevel`, `requiredPoints`, `requires` / `requiresAny`, `exclusiveGroup`, Kosten; `error` = Grund |
-| `canRefund` / `refund` | einen Rang zurücknehmen, nur wenn kein anderes Talent dadurch ungültig wird (kostenlos) |
+| `canRefund` / `refund` | einen Rang zurücknehmen, nur wenn kein anderes Talent dadurch ungültig wird. Kostet 25 Gold je Punkt (`refundCost(treeId, nodeId)`), `error` bei zu wenig Gold; `refund(…, { free: true })` erlässt den Preis – der Fähigkeitenbaum nutzt das nur für Ränge, die seit dem Öffnen des Panels gelernt wurden |
 | `respecCost(p, treeId)` → `{ points, gold, free }` · `respecTree(p, treeId)` | 25 Gold × Punkte im Baum, **erste Rücksetzung je Baum gratis** (`Profile.respecs`) |
 | `validateTalents(p)` | nach Inhaltsänderungen: unbekannte Knoten entfernen, Ränge kappen, inkonsistente / überzogene Bäume leeren |
 | `treeView(p, treeId)` | pro Knoten `{ node, rank, state: 'maxed' \| 'allocated' \| 'available' \| 'locked', reason?, canRefund }` |
@@ -123,7 +137,8 @@ Details:
   sich zwei tiefe Knoten gegenseitig stützen.
 - Meta-gelesene Flags: `inventory_capacity_+<n>` (Lagerplätze), `elixir_slot_+<n>` (Elixierplätze, nur wenn die
   Alchemistin Elixiere anbietet), `shard_conversion_+<pct>` (wirkt in `applyGrant` auf `soulShards` von
-  `run_end`-Grants), `cosmetic_<kind>_<name>` (trägt die `CosmeticDef` `<kind>_<name>` in `cosmetics.owned` ein).
+  `run_end`-Grants), `cosmetic_<kind>_<name>` (trägt die `CosmeticDef` `cos_<kind>_<name>` in `cosmetics.owned` ein;
+  `cosmeticOfFlag`; läuft beim Kauf und über `validateTalents` bei jedem Laden).
 
 ### 2.4 Fortschritt — `xp.ts`, `rewards.ts`, `progression.ts`
 
@@ -169,7 +184,8 @@ Kampagnen-Merge schon `'done'` ist, auf diesem Gerät noch einmal abgeholt werde
 
 Merge-Regeln: Listen (Flags, Lore, Events, Cutscenes, Expeditionen, Schwierigkeiten, Trophäen) = sortierte
 Vereinigung; Hub-Stufen, Bosskills, Bestiarium, `ngPlusLevel`, Statistik = Maximum (`fastestBoss` = Minimum);
-`id` = lexikografisch kleinere; Entscheidungen = Vereinigung, bei Konflikt die lexikografisch kleinere Option;
+`id` = lexikografisch kleinere; Entscheidungen = Vereinigung, bei Konflikt die neuere Antwort (höchstes
+`decisionRevs`), dann die lexikografisch kleinere Option;
 Pakt = (Stufe, XP) lexikografisches Maximum, `bonusPoints` Maximum, Talente = neueste Verteilung (höchstes `rev`,
 dann mehr Ränge, dann kanonischer Vergleich); Quests = mehr Abschlüsse, dann `done > ready > active`, dann
 Maximum je Ziel. „Freie Expedition“ braucht `portal.free` und ein vollständig abgeschlossenes Gebiet.
@@ -222,12 +238,12 @@ eine Leiter: `featureLevel(c, 'smith.upgrade')` liefert die höchste freigeschal
 | `artifact` (npc_orrin), Start 0 | `artifact.identify`, `artifact.upgrade.1` | `artifact.craft`, `artifact.upgrade.2` | `artifact.resonance`, `artifact.upgrade.3` | `artifact.upgrade.4` | `artifact.upgrade.5`, `artifact.craft.legendary` |
 | `library` (npc_selma), Start 1 | `library.lore` | `library.bestiary` | `library.weaknesses`, `library.cutscenes` | `library.bossfiles` | `library.ngplus` |
 | `training` (npc_reva), Start 1 | `training.dummy` | `training.dps_meter`, `training.builds.3` | `training.enemies`, `training.builds.4` | `training.elites` | `training.bosses`, `training.builds.6` |
-| `portal` (npc_ilm), Start 1 | `portal.story` | `portal.free`, `portal.modifiers.1` | `portal.sparks.3`, `portal.modifiers.2` | `portal.seed`, `portal.modifiers.3` | `portal.sparks.4`, `portal.ngplus` |
+| `portal` (npc_ilm), Start 1 | `portal.story` | `portal.free`, `portal.modifiers.1` | `portal.sparks.3`, `portal.modifiers.2` | `portal.seed`, `portal.modifiers.3` | `portal.sparks.4` |
 | `trophy` (npc_fenn), Start 0 | `trophy.hall` | `trophy.stats`, `trophy.cosmetics` | `trophy.bounties` | `trophy.titles` | `trophy.ngplus` |
 
 Wer liest was: `smith.*`, `alchemist.*`, `artifact.identify/upgrade/craft*`, `training.builds`, `portal.free`,
-`trophy.bounties` prüft `src/meta`. `portal.sparks.<n>` (Seelenfunken pro Expedition, Basis 2), `portal.modifiers.<n>`
-(zusätzliche freiwillige Modifikator-Plätze), `portal.seed`, `portal.ngplus`, `training.*`, `library.*`,
+`trophy.bounties` prüft `src/meta`. `portal.sparks.<n>` (Seelenfunken pro Expedition, Basis 2; allein je einer weniger, als Letzte Funken), `portal.modifiers.<n>`
+(zusätzliche freiwillige Modifikator-Plätze), `portal.seed`, `training.*`, `library.*`,
 `artifact.resonance`, `trophy.hall/stats/cosmetics/titles/ngplus` sind Schalter für Sim bzw. UI.
 
 Story-Gates der Stufen: `exp_fw_exp1_done`, `exp_fw_exp3_done`, `seal_<1..7>_restored`, `ngplus_unlocked`.
@@ -285,6 +301,7 @@ Fast alles ist mit Standard-Triggern und `EffectOp`s ausgedrückt. Zusätzliche 
 | Kennung | Art | Erwartetes Verhalten | Quelle |
 |---|---|---|---|
 | `item_spawn_soul_fragment` | Skript-Effekt (`args: count, lifetime`) | lässt am Ziel ein Seelenfragment fallen; Einsammeln zählt als Kugel (`onPickup`) | Seelenschneider |
+| `item_pull` | Skript-Effekt (`args: radius, to`) | reißt Gegner bis auf `to` m (Rand zu Rand, Standard 0,4) zum Träger, nie an ihm vorbei; Elite und Bosse halten stand | Schlundpfad, Verschlungene Sonne |
 | `consume_buff_on_attack:<buffId>` | Flag | nach dem nächsten schädigenden Angriff alle Stapel des Buffs entfernen („nächster Angriff“) | Seelenschneider, Nachtgespinst (4) |
 | `minions_inherit_onhit` | Flag | Angriffe der Diener lösen die `onHit`-Trigger des Besitzers aus | Chor der Toten, Grabesfürst (4), Hand des Puppenspielers, Resonanz „Unendlicher Spiegel“ |
 | `minions_root_on_hit` | Flag | Diener verwurzeln getroffene Gegner mit 20 % Chance | Rosenkönigin |
@@ -343,8 +360,8 @@ store.storage; // { kind: 'indexeddb' | 'localstorage' | 'memory', persisted, lo
   `CampaignState.pact.rev`.
 - `GAME_DESIGN.md` §2 nennt Charakterpunkte auch für permanente Freischaltungen; umgesetzt ist die Regel aus
   `docs/classes/character-trees.md` (Seelenscherben). Bitte §2 angleichen.
-- `lootQuality` wird als Multiplikator (1 = neutral) verstanden, `minDifficulty` als 0-basierte
-  `DifficultyDef.order` — beides sind Annahmen, solange Schwierigkeits-Inhalte und Sim-Aufrufer fehlen.
+- `LootRollOptions.lootQuality` ist ein Multiplikator (1 = neutral), `DifficultyDef.lootQuality` der Bonus darauf
+  (0 = neutral); `minDifficulty` ist die 0-basierte `DifficultyDef.order`.
 - Hub-Bundles sind kumulativ über alle erreichten Stufen (die Sim muss sie so anwenden).
 - `coopPoints` aus Belohnungen erhöhen `pact.bonusPoints`; beim Merge gilt das Maximum. Holen zwei Spieler
   **verschiedene** Koop-Punkt-Belohnungen getrennt voneinander ab, geht beim Merge einer der Punkte verloren.

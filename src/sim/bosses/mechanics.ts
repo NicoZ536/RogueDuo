@@ -24,7 +24,7 @@ import { DTYPE_INDEX, S } from '../core/stats';
 import type { World } from '../core/world';
 import { aiCancelAttack } from '../enemies/ai';
 import { registerBossMechanic, type BossMechanicCtx } from '../enemies/boss';
-import { spawnEnemy } from '../enemies/spawn';
+import { spawnEnemy, summonSpoils } from '../enemies/spawn';
 import { MechState, mechCarrier, mechState, mp, setBossSpecial } from './framework';
 
 const ANIM_STUNNED = ANIM_IDS.indexOf('stunned');
@@ -105,7 +105,42 @@ function runeClear(c: BossMechanicCtx, s: MechState): void {
   s.step = IDLE;
 }
 
-/** n[0] progress · n[1] shield time · n[2] active rune count · n[3] vfx timer · ids[0..3] telegraphs · ids[4..7] rune index */
+/** Light runes for one round: as many distinct ones as there are players for (at most `runes`), none of the mask `used` if others remain. */
+function lightRunes(c: BossMechanicCtx, s: MechState, total: number, used: number): void {
+  const w = c.w;
+  // co-op: N runes at once; solo (or with a downed partner): a single rune, held longer
+  const alive = Math.max(1, livingPlayers(w));
+  const want = Math.min(total, Math.max(1, Math.min(Math.round(mp(c, RUNE, 'runes', 2)), alive)));
+  let left = total;
+  for (let i = 0; i < total; i++) if ((used & (1 << i)) !== 0) left--;
+  let mask = left >= want ? used : 0;
+  const radius = mp(c, RUNE, 'radius', 1.7);
+  const life = runeTime(c) - s.n[1];
+  for (let k = 0; k < 4; k++) {
+    if (s.ids[k]) w.telegraphEnd(s.ids[k]);
+    s.ids[k] = 0;
+    if (k >= want) continue;
+    let idx = w.rng.ai.int(0, total - 1);
+    while ((mask & (1 << idx)) !== 0) idx = (idx + 1) % total;
+    mask |= 1 << idx;
+    s.ids[4 + k] = idx;
+    s.ids[k] = w.telegraph({ k: 'circle', r: radius }, s.pts[idx * 2], s.pts[idx * 2 + 1], 0, life, false, undefined, 'soul');
+  }
+  s.n[0] = 0;
+  s.n[2] = want;
+  s.n[3] = 0;
+}
+/** Seconds the shield stands; `ngShieldTime` in New Game Plus. */
+function runeTime(c: BossMechanicCtx): number {
+  const t = mp(c, RUNE, 'shieldTime', 22);
+  return c.w.ngPlus ? mp(c, RUNE, 'ngShieldTime', t) : t;
+}
+const runeCall = (want: number): string => (want > 1 ? 'Haltet gemeinsam die leuchtenden Runen!' : 'Haltet die leuchtende Rune!');
+
+/**
+ * n[0] progress · n[1] shield time · n[2] active rune count · n[3] vfx timer · n[4] rounds done · n[5] rune count of
+ * the arena · ids[0..3] telegraphs · ids[4..7] rune index
+ */
 registerBossMechanic(RUNE, {
   onEnter(c) {
     const s = mechState(c.boss, RUNE);
@@ -122,28 +157,13 @@ registerBossMechanic(RUNE, {
     if (s.step === IDLE) {
       s.t -= c.dt;
       if (s.t > 0 || boss.invulnT > 0.3) return;
-      const total = runePoints(c, s);
-      const alive = Math.max(1, livingPlayers(w));
-      // co-op: N runes at once; solo (or with a downed partner): a single rune, held longer
-      const want = Math.min(total, Math.max(1, Math.min(Math.round(mp(c, RUNE, 'runes', 2)), alive)));
-      const radius = mp(c, RUNE, 'radius', 1.7);
-      const limit = mp(c, RUNE, 'shieldTime', 22);
-      // pick `want` distinct runes
-      let mask = 0;
-      for (let k = 0; k < want; k++) {
-        let idx = w.rng.ai.int(0, total - 1);
-        while ((mask & (1 << idx)) !== 0) idx = (idx + 1) % total;
-        mask |= 1 << idx;
-        s.ids[4 + k] = idx;
-        s.ids[k] = w.telegraph({ k: 'circle', r: radius }, s.pts[idx * 2], s.pts[idx * 2 + 1], 0, limit, false, undefined, 'soul');
-      }
-      s.n[0] = 0;
       s.n[1] = 0;
-      s.n[2] = want;
-      s.n[3] = 0;
+      s.n[4] = 0;
+      s.n[5] = runePoints(c, s);
+      lightRunes(c, s, s.n[5], 0);
       s.step = ACTIVE;
       boss.flags |= EntFlag.Shielded;
-      w.emit({ t: 'announce', text: label, sub: want > 1 ? 'Haltet gemeinsam die leuchtenden Runen!' : 'Haltet die leuchtende Rune!', style: 'warning' });
+      w.emit({ t: 'announce', text: label, sub: runeCall(s.n[2]), style: 'warning' });
       w.vfx(car?.vfx ?? 'rune_shield', boss.x, boss.y, 0, boss.radius * 2, boss.id);
       setBossSpecial(w, 0, label);
       return;
@@ -172,7 +192,18 @@ registerBossMechanic(RUNE, {
     if (held >= need) s.n[0] += c.dt;
     else if (s.n[0] > 0) s.n[0] = Math.max(0, s.n[0] - c.dt * mp(c, RUNE, 'decay', 0.5));
     s.n[1] += c.dt;
-    setBossSpecial(w, s.n[0] / hold, label);
+    // New Game Plus: the runes wander — every round but the last only lights others (`ngRounds`)
+    const rounds = w.ngPlus ? Math.max(1, Math.round(mp(c, RUNE, 'ngRounds', 1))) : 1;
+    setBossSpecial(w, Math.min(1, (s.n[4] + s.n[0] / hold) / rounds), label);
+    if (s.n[0] >= hold && s.n[4] + 1 < rounds) {
+      s.n[4]++;
+      let used = 0;
+      for (let k = 0; k < want; k++) used |= 1 << s.ids[4 + k];
+      lightRunes(c, s, s.n[5], used);
+      w.emit({ t: 'announce', text: 'Die Runen wandern!', sub: runeCall(s.n[2]), style: 'warning' });
+      w.vfx(car?.vfx ?? 'rune_shield', boss.x, boss.y, 0, boss.radius * 2, boss.id);
+      return;
+    }
     if (s.n[0] >= hold) {
       // the shield shatters: the boss reels and takes extra damage
       runeClear(c, s);
@@ -187,7 +218,7 @@ registerBossMechanic(RUNE, {
       s.t = mp(c, RUNE, 'interval', 32);
       return;
     }
-    if (s.n[1] >= mp(c, RUNE, 'shieldTime', 22)) {
+    if (s.n[1] >= runeTime(c)) {
       // too slow: the stored force discharges into everyone, then the shield collapses on its own
       runeClear(c, s);
       boss.invulnT = 0;
@@ -437,7 +468,7 @@ registerBossMechanic(ADDS, {
       if (!tag) addSpot(w, boss.x, boss.y, a, radius);
       const add = spawnEnemy(w, id, tag ? tag.x : spot.x, tag ? tag.y : spot.y, { level, spawnedBy: boss.id, how: 'summon', spawnDelay: mp(c, ADDS, 'spawnDelay', 0.9), hpMul: mp(c, ADDS, 'hpMul', 1) });
       if (!add) break;
-      add.xp = 0;
+      summonSpoils(boss, add);
       alive++;
     }
     if (car?.name) w.emit({ t: 'announce', text: car.name, style: 'warning' });
@@ -454,9 +485,12 @@ function hazardStrike(c: BossMechanicCtx, x: number, y: number, zone: ZoneDef | 
   const boss = c.boss;
   const car = mechCarrier(c.def, HAZ);
   const wd = boss.stats[S.weaponDamage];
+  const warn = Math.max(0.6, mp(c, HAZ, 'warn', 1.5));
+  // what is coming is on its way from the boss to the spot while the warning runs
+  w.vfx(`omen_${car?.dtype ?? 'nature'}`, x, y, 0, mp(c, HAZ, 'radius', 2.5), boss.id, warn);
   const d = rawBlast(
     w,
-    Math.max(0.6, mp(c, HAZ, 'warn', 1.5)),
+    warn,
     boss,
     TEAM_PLAYER,
     x,

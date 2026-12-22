@@ -210,7 +210,7 @@ export type NetMessage =
   | { m: 'pong'; t: number };
 
 /** The slice of the partner's HUD that each device shows in its partner frame. */
-export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge' | 'soulActLock' | 'boonStruck'> & {
+export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge' | 'soulActLock' | 'boonStruck' | 'boonStruckT'> & {
   /** Optional, additive: the partner's most important debuffs, worst first (at most four). */
   debuffs?: PlayerHud['buffs'];
   /** Optional, additive: seconds until the partner has every ability back; undefined = none is taken away. */

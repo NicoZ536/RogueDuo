@@ -189,7 +189,7 @@ DB.cutscenes.addAll([
     { t: 'letterbox', on: false },
   ]),
 
-  cutscene('cs_boss_sandverschlinger_death', 'Der Rest', [
+  { ...cutscene('cs_boss_sandverschlinger_death', 'Der Rest', [
     { t: 'letterbox', on: true },
     { t: 'camera', to: { tag: 'boss' }, zoom: 1.3, dur: 2, ease: 'out' },
     { t: 'anim', tag: 'boss', anim: 'death' },
@@ -210,7 +210,18 @@ DB.cutscenes.addAll([
     { t: 'camera', to: { tag: 'npc' }, zoom: 1.3, dur: 2, ease: 'inout' },
     { t: 'dialog', id: 'dlg_sb_vw_6' },
     { t: 'letterbox', on: false },
-  ]),
+  ]), repeatWith: 'cs_boss_sandverschlinger_death_wieder' },
+
+  // Every later victory: the question is answered, the short scene says so.
+  cutscene('cs_boss_sandverschlinger_death_wieder', 'Das reicht', [
+    { t: 'letterbox', on: true },
+    { t: 'camera', to: { tag: 'boss' }, zoom: 1.6, dur: 1.5, ease: 'out' },
+    { t: 'anim', tag: 'boss', anim: 'death' },
+    { t: 'sfx', id: 'sfx_vw_boss_collapse' },
+    { t: 'vfx', fx: 'fx_vw_sand_collapse', at: { tag: 'boss' }, scale: 1.6 },
+    { t: 'line', speaker: 'boss_sandverschlinger', text: 'Da war eine Antwort. Sie kam von euch. Das … reicht.', dur: 5 },
+    { t: 'letterbox', on: false },
+  ], false),
 
   // ───────────────────────────────────────────────────────────── seal wardens
   cutscene('cs_vw_mb_grabwaechter_intro', 'Der Grabwächter', [

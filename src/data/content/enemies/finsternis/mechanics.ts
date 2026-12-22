@@ -158,6 +158,8 @@ export const FI_LIBRARY_PATTERNS: readonly string[] = [
   'charge',
   'shot',
   'spread',
+  'burst',
+  'line',
   'ring',
   'spiral',
   'mortar',

@@ -383,7 +383,7 @@ describe('vernichter trees: mod bundles (stats, ability mods, triggers, effects)
     expect(at('vn_kriegsschrei', 'cooldown', 'vnc_hallender_schrei')).toBeCloseTo(18 * 0.76);
     expect(at('vn_kriegsschrei', 'ally_might_stacks', 'vnc_kriegsherr')).toBe(2);
     expect(at('vn_zerschmetterer', 'cost', 'vnc_urgewalt')).toBeCloseTo(17);
-    expect(at('vn_zerschmetterer', 'coeff', 'vnc_zertruemmern')).toBeCloseTo(2.4 * 1.24);
+    expect(at('vn_zerschmetterer', 'coeff', 'vnc_zertruemmern')).toBeCloseTo(2.8 * 1.24);
     expect(at('vn_dash', 'charges', 'vnw_koloss')).toBe(1);
     expect(at('vn_dash', 'charges', 'vnw_koloss', 'vnm_dash_ladung')).toBe(2);
     expect(at('vn_dash', 'distance', 'vnc_ansturm_eisenschritt')).toBeCloseTo(4);
@@ -404,7 +404,7 @@ describe('vernichter trees: mod bundles (stats, ability mods, triggers, effects)
     expect(at('vn_todesurteil', 'executeBelow', 'vns_richtspruch')).toBeCloseTo(0.44);
     expect(at('vn_todesurteil', 'st_soulrot_stacks', 'vns_urteil_verdammnis')).toBe(2);
     expect(at('vn_basic_grossschwert', 'arc', 'vnc_waffenmeister')).toBeCloseTo(160);
-    expect(at('vn_basic_grossschwert', 'armorPen', 'vns_brechende_hiebe')).toBeCloseTo(0.18);
+    expect(at('vn_basic_grossschwert', 'armorPen', 'vns_brechende_hiebe')).toBeCloseTo(0.35 + 0.18);
   });
   it('does not repeat what the existing mods tree already offers', () => {
     const concrete = (nodes: TalentNode[]): Map<string, string> => {

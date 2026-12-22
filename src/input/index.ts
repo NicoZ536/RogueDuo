@@ -18,7 +18,7 @@ import { HAPTIC, vibrate } from './haptics';
 import { Keyboard } from './keyboard';
 import { screenToWorld } from './stick';
 import { TouchControls } from './touch';
-import type { ButtonId, ControlId, InputContext, InputDevice, InputSystem, UiAction } from './types';
+import type { ButtonId, ControlId, InputContext, InputDevice, InputSystem, PickTarget, UiAction } from './types';
 
 export * from './types';
 export { ActionCore, ATTACK_HOLD_MS, ATTACK_LATCH_MS, AIM_THRESHOLD_PX, AIM_FULL_PX, BUTTON_SLOT } from './core';
@@ -209,6 +209,11 @@ class InputImpl implements InputSystem {
     this.core.enabled = on;
     this.touch.el.classList.toggle('is-off', !on);
     if (on) this.touch.resume();
+  }
+
+  setPicker(target: PickTarget | null): void {
+    this.keys.picker = target;
+    this.pad.picker = target;
   }
 
   setContext(c: InputContext): void {

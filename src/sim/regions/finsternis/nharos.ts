@@ -359,7 +359,7 @@ function loseHold(w: World, boss: Actor, s: NharosState, n: number): void {
   a.actor = 0;
   boss.hp = Math.max(1, boss.hpFloor, boss.hp - boss.maxHp * A_LOSS);
   removeProp(w, 'fi_chain_anchor', a.x, a.y);
-  w.emit({ t: 'env', change: `anchor_broken_${n}` });
+  w.emit({ t: 'env', change: `anchor_broken_${n}`, hold: `anchor_${n}` });
   w.vfx('burst_physical', a.x, a.y, Math.atan2(boss.y - a.y, boss.x - a.x), 4);
 }
 registerEnemyScript(ANCHOR, {
@@ -422,7 +422,7 @@ registerBossPhaseScript('fi_nharos_chains_taut', (c) => {
 // ── phase IV: the bond ───────────────────────────────────────────────────────────────────────────────────────
 registerBossMechanic('fi_seelenband', {
   onEnter(c) {
-    c.w.emit({ t: 'env', change: 'bond_crimson' });
+    c.w.emit({ t: 'env', change: 'bond_crimson', hold: 'bond' });
   },
   tick(c) {
     const { w, boss, def, dt } = c;
@@ -442,7 +442,7 @@ registerBossMechanic('fi_seelenband', {
     for (let i = 0; i < 2; i++) if (s.swapTele[i]) c.w.telegraphEnd(s.swapTele[i]);
     s.swapT = s.fillT = s.fillWarn = 0;
     s.pair[0] = s.pair[1] = 0;
-    c.w.emit({ t: 'env', change: 'bond_normal' });
+    c.w.emit({ t: 'env', change: 'bond_normal', hold: 'bond' });
   },
 });
 registerBossMechanic('fi_geliehener_funke', {

@@ -188,7 +188,7 @@ describe('F5 Henkersbeil (execute_reset)', () => {
     const e = foe(l, 9.8, 5, 1000);
     e.hp = 700;
     cast(l, Slot.Skill2, 0.32);
-    expect(e.hp).toBeCloseTo(400, 0); // above 35 %: plain 300 %
+    expect(e.hp).toBeCloseTo(440, 0); // above 35 %: plain 260 %
     expect(l.pl.slots[Slot.Skill2].cd).toBeGreaterThan(11);
     e.hp = 340;
     stepSec(l.sim, 0.5);
@@ -202,10 +202,10 @@ describe('F5 Henkersbeil (execute_reset)', () => {
   it('a kill by something else does not count, nor does a kill without the talent', () => {
     const l = lab({ skills: SOUL, talents: { ...T, vns_wucht_des_richters: 1 } });
     rebase(l.a, S.critChance, 1);
-    const e = foe(l, 9.8, 5, 2000);
+    const e = foe(l, 9.8, 5, 1500);
     applyStatusId(l.w, e, 'mark', 1, 8, l.a);
-    // the crit on the marked target deals ≈ 707; the extra soul hit of Wucht des Richters (≈ 86) finishes it
-    e.hp = 750;
+    // the crit on the marked target deals ≈ 613; the extra soul hit of Wucht des Richters (≈ 86) finishes it
+    e.hp = 650;
     e.maxHp = 1200;
     cast(l, Slot.Skill2, 0.32);
     expect(e.alive).toBe(false);
@@ -219,7 +219,7 @@ describe('F5 Henkersbeil (execute_reset)', () => {
     const l = lab({ skills: SOUL, talents: { vns_urteil_verdammnis: 1 } });
     const e = bag(l, 9.8, 5);
     cast(l, Slot.Skill2, 0.32);
-    expect(lost(e)).toBeCloseTo(255, 0);
+    expect(lost(e)).toBeCloseTo(221, 0);
     expect(hasStatus(e, 'vulnerable')).toBe(true);
     expect(statusStacks(e, 'soulrot')).toBe(2);
   });
@@ -329,8 +329,8 @@ describe('other forms and the mods tree', () => {
     const front = bag(w, 10, 5);
     const side = bag(w, 8.7, 7.7);
     cast(w, Slot.Skill1, 0.25, 5, 0);
-    expect(lost(front)).toBeCloseTo(260, 0);
-    expect(lost(side)).toBeCloseTo(260, 0);
+    expect(lost(front)).toBeCloseTo(230, 0);
+    expect(lost(side)).toBeCloseTo(230, 0);
   });
 
   it('Todesrausch: three might stacks, 5 s, shorter cooldown', () => {
@@ -365,11 +365,11 @@ describe('other forms and the mods tree', () => {
     const n = lab({ talents: { vnm_zs_nachbeben: 1, vnc_zertruemmern: 3 } });
     const t = bag(n, 10, 5);
     cast(n, Slot.Skill1, 1.2);
-    expect(hitsOn(drain(n.sim), t).map((h) => Math.round(h.amount))).toEqual([298, 149]);
+    expect(hitsOn(drain(n.sim), t).map((h) => Math.round(h.amount))).toEqual([347, 149]);
     const j = lab({ talents: { vnm_zs_sprung: 1 } });
     const far = bag(j, 14, 5);
     cast(j, Slot.Skill1, 1);
-    expect(lost(far)).toBeCloseTo(240, 0);
+    expect(lost(far)).toBeCloseTo(280, 0);
     expect(j.a.x).toBeGreaterThan(12.5);
   });
 });

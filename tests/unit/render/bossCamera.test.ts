@@ -40,6 +40,12 @@ describe('boss framing', () => {
     });
   }
 
+  it('keeps a boss at the eastern wall left of the thumb buttons and the hero in the picture', () => {
+    const rig = settle([36, 18, HEAD], [30, 19]);
+    expect(at(rig, 36 + HEAD * 0.36, 18, 0).x).toBeLessThan(0.6);
+    expect(at(rig, 30, 19, 0).x).toBeGreaterThan(-0.9);
+  });
+
   it('leaves the picture alone without a boss and when the boss is far away', () => {
     expect(settle(null, [20, 18]).distance).toBeCloseTo(CAMERA_DISTANCE, 3);
     const far = settle([20, 2, HEAD], [20, 26]);

@@ -21,9 +21,11 @@ import { tileAt, tileBlocksShot, type PropRadiusFn } from '../movement';
 import { Actor, AiState, Delayed, Interactable, Pickup, Projectile, PropEnt, TEAM_ENEMY, TEAM_PLAYER, Zone, type DelayedFn } from './entities';
 import { stepKnockback } from './collision';
 import { FeelState } from './feel';
+import { keepRoomState } from './room_state';
 import { SpatialHash } from './spatial';
 import { S } from './stats';
 import { Nav } from './nav';
+import { propHpMul } from '../enemies/scaling';
 import type { DamageWatcher } from '../combat/hitHooks';
 import type { PlayerState } from '../players/player';
 import type { Scene } from '../scenes/scene';
@@ -172,7 +174,9 @@ export class World {
   /** Current maximum of the shared soul energy (100 + 25 per `soul_energy_max_+25`; see coop/teamflags). */
   soulEnergyMax = SOUL_ENERGY_MAX;
   reviveTokens = 0;
-  /** Solo self-rescues ("Letzter Funke") used this run; the allowance is 1 + `revive_token_+1` counts. */
+  /** Solo self-rescues ("Letzter Funke") this run allows: 1 + portal levels + `revive_token_+1` counts. */
+  soloSparks = 1;
+  /** Solo self-rescues used this run. */
   lastSparksUsed = 0;
   /** Run shards granted at the start by `start_shards_+25` — excluded from the end-of-run conversion. */
   startShards = 0;
@@ -232,7 +236,17 @@ export class World {
   // ── events ────────────────────────────────────────────────────────────────
   emit(ev: SimEvent): void {
     if (ev.t === 'shake') this.feel.shakeTick = this.tick;
+    else if (ev.t === 'grant') this.countGold(ev.player, (ev.gold ?? 0) + (ev.reward?.gold ?? 0));
+    else if (ev.t === 'hazard' || ev.t === 'env') keepRoomState(this.layout, ev);
     this.events.push(ev);
+  }
+  /** Follow the gold of the profiles, with their rule: never into debt (meta/progression `applyGrant`). */
+  private countGold(player: number, gold: number): void {
+    if (gold === 0) return;
+    for (let i = 0; i < 2; i++) {
+      const p = this.players[i];
+      if (p && p.gold >= 0 && (player === -1 || player === i)) p.gold = Math.max(0, p.gold + gold);
+    }
   }
   /** True when cosmetic high-volume events should be skipped (nobody drains the queue). */
   get eventsSaturated(): boolean {
@@ -558,7 +572,7 @@ export class World {
       p.x = inst.x;
       p.y = inst.y;
       p.radius = Math.max(0.3, def.radius * inst.scale);
-      p.hp = p.maxHp = def.destructible.hp;
+      p.hp = p.maxHp = Math.max(1, Math.round(def.destructible.hp * propHpMul(def, this.enemyLevel)));
       p.propIndex = i;
       p.facing = inst.rot;
       inst.ent = p.id;

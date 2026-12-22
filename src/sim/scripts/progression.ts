@@ -5,6 +5,7 @@
  *  coop_reunion            co-op tree "Wiedervereinigung"     (docs/classes/coop-tree.md §4.4)
  *  coop_combined_ultimate  co-op tree "Verschmolzene Seelen"  (docs/classes/coop-tree.md §4.4)
  *  item_spawn_soul_fragment  items, e.g. Seelenschneider      (docs/PROGRESSION_GUIDE.md §4.4)
+ *  item_pull               items, e.g. Schlundpfad            (docs/PROGRESSION_GUIDE.md §4.4)
  *
  * All scripts run through normal triggers, i.e. once per player with that player's actor as the source. State
  * lives on the PlayerState (no allocation per call); buff stat lists are reused module arrays.
@@ -14,6 +15,7 @@ import { PickupKind } from '../api';
 import { addBuff } from '../combat/buffs';
 import { dealDamage } from '../combat/damage';
 import { registerEffectScript, type EffectCtx } from '../combat/effects';
+import { KB_FORCE_PER_METRE, pushDir } from '../core/collision';
 import { HF } from '../combat/flags';
 import { TEAM_ENEMY, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
@@ -140,5 +142,22 @@ registerEffectScript('item_spawn_soul_fragment', (c: EffectCtx, args: Args) => {
     // bound to the owner: the fragments belong to the wielder of the item
     const pk = dropPickup(c.w, PickupKind.SoulOrb, SOUL_FRAGMENT_ENERGY, x, y, src.ownerPlayer, null, SOUL_FRAGMENT_REF);
     pk.life = life;
+  }
+});
+
+// ── item_pull ────────────────────────────────────────────────────────────────
+// args: radius, to — drags the enemies within `radius` to `to` metres (rim to rim) from the wielder, never past him.
+// Moves like every push: elites, wardens and bosses stand their ground unless their stagger bar is broken.
+registerEffectScript('item_pull', (c: EffectCtx, args: Args) => {
+  const a = c.src;
+  if (!a) return;
+  const n = c.w.queryTargets(a.x, a.y, num(args, 'radius', 5), TEAM_ENEMY, scratch);
+  for (let i = 0; i < n; i++) {
+    const e = scratch[i];
+    const dx = a.x - e.x;
+    const dy = a.y - e.y;
+    const d = Math.sqrt(dx * dx + dy * dy);
+    const metres = d - a.radius - e.radius - num(args, 'to', 0.4);
+    if (metres > 0) pushDir(e, dx / d, dy / d, metres * KB_FORCE_PER_METRE);
   }
 });

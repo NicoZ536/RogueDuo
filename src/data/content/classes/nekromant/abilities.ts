@@ -38,7 +38,7 @@ const BASICS: AbilityDef[] = [
     dtype: 'physical',
     tags: ['melee', 'aoe', 'physical'],
     anim: 'attack1',
-    params: { coeff: 0.5, arc: 140, comboHits: 3, comboWindow: 1.2, finisherCoeff: 0.9, finisherArc: 200, finisherResource: 3, finisherMaxTargets: 4, lunge: 0.6, knockback: 4, finisherKnockback: 7 },
+    params: { coeff: 0.53, arc: 140, comboHits: 3, comboWindow: 1.2, finisherCoeff: 0.98, finisherArc: 200, finisherResource: 3, finisherMaxTargets: 4, lunge: 0.6, knockback: 4, finisherKnockback: 7 },
     script: 'ne_basic_knochensense',
     unlockLevel: 1,
     vfx: { cast: 'slash_shadow', impact: 'hit_physical' },
@@ -197,7 +197,7 @@ const STARTERS: AbilityDef[] = [
     params: {
       coeff: 1.5,
       resourceGain: 18,
-      healPct: 0.04,
+      healPct: 0.06,
       rotDuration: 4,
       killMul: 2,
       // variant params (0 = inactive)

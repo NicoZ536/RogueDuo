@@ -273,16 +273,23 @@ describe('settings integration', () => {
 
 describe('report text', () => {
   const device = { userAgent: 'UA', devicePixelRatio: 3, cssWidth: 852, cssHeight: 393, canvasWidth: 1704, canvasHeight: 786, webglRenderer: 'Apple GPU', webglVendor: 'Apple', softwareRenderer: false, gpuTimer: false, canvasVisible: true, hardwareConcurrency: 6, deviceMemory: 0 };
+  let memory = { heapMb: 61.7, geometries: 120, textures: 40, programs: 12 };
   const make = (d: Device, extra: Partial<AnalyzeInput> = {}, dev = device): BenchmarkReport => {
     const inp = input(d, extra);
-    return { version: 1, seed: 1, ...analyzeBenchmark(inp), stages: inp.stages as StageResult[], presets: inp.presets as Record<PresetName, StageResult | null>, device: dev, durationMs: 21000, finishedAt: 0 };
+    return { version: 1, seed: 1, ...analyzeBenchmark(inp), stages: inp.stages as StageResult[], presets: inp.presets as Record<PresetName, StageResult | null>, device: dev, memory, durationMs: 21000, finishedAt: 0 };
   };
+
+  it('names the memory use, and says so when the browser hides the heap', () => {
+    expect(formatReportText(make({ base: 5, refresh: 120 }))).toContain('Speicher: JS-Heap bis 62 MB · Grafik 120 Geometrien, 40 Texturen, 12 Shader');
+    memory = { ...memory, heapMb: -1 };
+    expect(formatReportText(make({ base: 5, refresh: 120 }))).toContain('Speicher: JS-Heap nicht messbar');
+  });
 
   it('summarises valid and invalid reports in German and labels software rendering', () => {
     const ok = make({ base: 5, refresh: 120 });
     expect(describeReport(ok)).toBe(`${ok.score} Punkte · Empfehlung ultra · ~120 Hz · Bildschirm-begrenzt`);
     const text = formatReportText(ok);
-    expect(text).toContain('Empfohlene Stufe: ultra');
+    expect(text).toContain('Empfohlene Stufe: Ultra');
     expect(text).toContain('preset_ultra');
     expect(text).toContain('Apple GPU');
     expect(text).not.toContain('Software-Renderer');

@@ -46,6 +46,8 @@ export interface ModelTemplate {
   weapon: WeaponFamilyId | null;
   /** Clip set of the held item (HeldSet.set), if it brings its own. */
   clipSet?: string;
+  /** First vertex of the held part (0 / absent = it holds nothing); everything before it is the body. */
+  heldFrom?: number;
 }
 
 interface Sink {
@@ -624,6 +626,7 @@ export function* buildTemplateSteps(id: string, recipe: ModelRecipe, weapon: Wea
     grip: held ? held.grip : 'none',
     weapon: usedWeapon,
     clipSet: held?.set,
+    heldFrom: held ? bodyEnd / 4 : 0,
   };
   return template;
 }

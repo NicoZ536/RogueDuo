@@ -4,7 +4,7 @@
 
 | Panel | Tabs (`tab` param) | NPC |
 |---|---|---|
-| `library` | `chronik` · `bestiarium` · `gebiete` · `sequenzen` · `statistik` · `ausbau` | Archivarin Selma |
+| `library` | `chronik` · `bestiarium` · `zustaende` · `gebiete` · `sequenzen` · `statistik` · `ausbau` | Archivarin Selma |
 | `trophy` | `trophaeen` · `erfolge` · `zierwerk` · `kopfgelder` · `chronik` · `ausbau` | Chronist Fenn |
 | `training` | `halle` · `gegner` · `ausbau` | Reva |
 

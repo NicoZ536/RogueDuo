@@ -69,7 +69,8 @@ export type PlayerCommand =
   | { c: 'pause'; on: boolean }
   | { c: 'emote'; id: number }
   | { c: 'ping'; x: number; y: number } // map ping for the partner
-  | { c: 'training'; action: 'spawn' | 'clear' | 'reset' | 'toggleAi' | 'godmode'; arg?: string }
+  | { c: 'training'; action: 'spawn' | 'clear' | 'reset' | 'toggleAi' | 'godmode'; arg?: string; affixes?: string[] } // affixes: elite affix ids for 'spawn' (hall level 4)
+  | { c: 'questReport'; quest: string } // refuge only: the giver answers a quest that was just handed in (QuestDef.completeDialog)
   | { c: 'abandon' }; // give up the expedition (both must send it)
 
 /** Which abilities sit in the slots, plus everything the sim needs to compile a player's build. */
@@ -91,6 +92,11 @@ export interface PlayerLoadout {
   potion: string;
   elixirs: string[];
   cosmetics: { aura?: string; trail?: string; tint?: string; title?: string; weaponGlow?: string };
+  /**
+   * Gold of the profile (optional, additive). The simulation keeps the count up to date during a run and refuses
+   * event options a player cannot pay in full; without it nothing is refused.
+   */
+  gold?: number;
 }
 
 export interface ExpeditionSetup {
@@ -113,6 +119,10 @@ export interface CampaignView {
   /** One-time events already seen. */
   seenEvents: string[];
   ngPlusLevel: number;
+  /** Cutscenes already seen (missing = unknown): endings are told once each. */
+  seenCutscenes?: string[];
+  /** Option flag that counts per decision dialog, see src/data/decisions.ts (missing = none recorded). */
+  decisions?: Record<string, string>;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -164,6 +174,13 @@ export interface HazardInst {
   dir?: number;
   /** Phase offset for periodic hazards (seconds). */
   phase?: number;
+  /**
+   * Optional, additive: what its last 'hazard' event said, for whoever builds the room later (late join, restored
+   * renderer). Missing = as at the start; 'off' = gone out although it is one that always burns (a dead rift).
+   */
+  state?: 'warn' | 'on' | 'off';
+  /** Direction that came with that event (storm, moving raft). */
+  stateDir?: number;
 }
 
 export interface LightInst {
@@ -197,8 +214,18 @@ export interface RoomLayout {
   /** Player spawn points (index = player index). */
   spawns: { x: number; y: number }[];
   weather: string;
-  /** 0 = normal, 1 = deep darkness (limited sight radius). */
+  /** Mood of the room: 0 = normal, 1 = deep darkness. A region's art may draw it in its own colours. */
   darkness: number;
+  /**
+   * Optional, additive: sight limited as a rule of the game (modifier, phase of a fight), 0..1. Never softened by the
+   * art of a region: every player gets the same radius, whenever he comes in.
+   */
+  limitedSight?: number;
+  /**
+   * Optional, additive: lasting changes since the room began, one per thing that changed (SimEvent 'env' with `hold`), in
+   * the order in which they happened. Whoever builds the room later replays them.
+   */
+  holds?: { key: string; change: string; dir?: number }[];
   /** Hub only: building levels for the visual growth of the hub. */
   hubLevels?: Record<string, number>;
   /** Named points for cutscene camera targets, e.g. 'boss', 'seal', 'center'. */
@@ -432,7 +459,9 @@ export interface PlayerHud {
   /** Optional, additive: seconds the soul act is still taken away; BoonDef id of a boon struck out of the build. */
   soulActLock?: number;
   boonStruck?: string;
-  /** Remaining revive tokens (Seelenfunken). */
+  /** Optional, additive: seconds until the struck boon is given back (a guest who reconnects never saw the event). */
+  boonStruckT?: number;
+  /** Remaining revive tokens (Seelenfunken); for a player alone the Letzte Funken left. */
   reviveTokens: number;
   /** >= 0 while downed: seconds until death. */
   downedT: number;
@@ -585,6 +614,8 @@ export interface RunState {
     revealLayers?: number;
     /** Optional, additive: run shards granted at the start (not converted into permanent shards at the end). */
     startShards?: number;
+    /** Optional, additive: ambience event of the region while a story flag has changed it (RegionDef.ambienceAfter). */
+    ambience?: string;
   } | null;
   objective: string;
   wave: number;
@@ -597,6 +628,11 @@ export interface RunState {
    * flagged Hidden stay closed, only their position is shown) and health / soul orbs of the current room.
    */
   revealSecrets?: boolean;
+  /**
+   * Optional, additive: Seelenfunken the next expedition starts with (portal levels and talents of both players,
+   * before modifiers) — for two, and for a player alone, whose Letzte Funken work by themselves.
+   */
+  startSparks?: { coop: number; solo: number };
   boss: BossBar | null;
   /** Votes of both players for the current choice (-1 = none yet). Used for doors, dialog choices, events. */
   votes: [number, number];
@@ -623,7 +659,11 @@ export interface RunState {
   proposal?: { setup: ExpeditionSetup; /** Player index of the proposer. */ by: number } | null;
   dialog: { id: string; line: number; choosing: boolean } | null;
   cutscene: string | null;
-  event: { id: string; resultText: string | null } | null;
+  /**
+   * Running event room. `locked` (optional, additive): per option the German reason why the group cannot choose it
+   * right now (e.g. the partner lacks the gold), null = open. Absent = every option is open.
+   */
+  event: { id: string; resultText: string | null; locked?: (string | null)[] } | null;
   shop: { offers: ShopOffer[] } | null;
   /**
    * Pending boon choice per player (null = none). `rerolls` (optional, additive) = rerolls this player may still
@@ -746,7 +786,14 @@ export type SimEvent =
   | { t: 'music'; id: string } // request a music state change (audio event id)
   | { t: 'dialog'; id: string } // RunState.dialog carries the progress
   | { t: 'cutscene'; id: string }
-  | { t: 'env'; change: string; cut?: boolean } // environment change (eclipse, flooding, arena state) for the renderer; `cut`: set by a running cutscene, its light ends with 'cutscene_end'
+  /**
+   * Environment change (eclipse, flooding, arena state) for the renderer. `cut`: set by a running cutscene, its light
+   * ends with 'cutscene_end'. `hold` (optional, additive): the change stays, and it replaces the last one with the same
+   * key (the thing it is about: 'arena', 'slab_2' …); it is kept in RoomLayout.holds for players who join later.
+   * `dur` (optional, additive): seconds it lasts, where the simulation knows. `dir` (optional, additive): direction of
+   * a force that grips the whole room.
+   */
+  | { t: 'env'; change: string; cut?: boolean; hold?: string; dur?: number; dir?: number }
   | { t: 'interact'; ent: number; player: number; kind: string }
   | { t: 'pickup'; player: number; kind: number; amount: number; x: number; y: number }
   // meta progression (reliable; applied to save profiles)
@@ -764,6 +811,8 @@ export type SimEvent =
       consumables?: Record<string, number>;
       reward?: RewardDef;
       source: 'drop' | 'chest' | 'boss' | 'quest' | 'event' | 'shop' | 'run_end' | 'pickup';
+      /** Decision (dialog id) this pays for: noted in Profile.decisionClaims, so nobody is paid for it a second time. */
+      decision?: string;
     }
   | { t: 'progress'; ev: ProgressEvent }
   | { t: 'runEnd'; summary: RunSummary }

@@ -1,10 +1,12 @@
 /** Join a lobby: in-app QR scanner, manual code entry, offline (two-way QR) flow. */
+import { installState } from '@/pwa/install';
 import type { LobbyError, LobbyState, LobbyTicket, ManualHandshake, NetSession } from '@/net/api';
 import { button, panelFrame, spinner, topBar } from '../../core/components';
 import { clear, h, setText } from '../../core/dom';
 import { fmtLobbyCode } from '../../core/format';
 import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
+import { hasProgress } from '../settings/backup';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
 import { dropJoinLink, keepJoinLink } from '../joinLink';
 import { reloadApp } from '../reload';
@@ -226,6 +228,9 @@ export class LobbyJoinScreen extends Screen {
     const title = h('div.rd-h2', 'Suche die Lobby …');
     const sub = h('p.rd-text-sm.rd-dim', ticket.secret ? 'Verbinde über den Vermittlungsdienst.' : 'Ohne QR-Code muss der Host deinen Beitritt bestätigen.');
     const log = h('ul.rd-lobby__log');
+    // the iPhone camera opens links in Safari, whose storage the installed app does not share
+    const st = installState();
+    const wrongPlace = st.ios && !st.standalone && !hasProgress(this.ctx.profile.profile);
     this.body.append(
       h(
         'div.rd-lobby__busy',
@@ -233,6 +238,7 @@ export class LobbyJoinScreen extends Screen {
         spinner(true),
         title,
         sub,
+        wrongPlace ? h('p.rd-note.rd-lobby__appnote', 'App schon installiert? Scanne den Code dort unter „Lobby beitreten“ – hier im Browser beginnt ein eigener Spielstand.') : null,
         log,
         button({ label: 'Abbrechen', variant: 'ghost', size: 'sm', onClick: () => this.onBack() }),
       ),

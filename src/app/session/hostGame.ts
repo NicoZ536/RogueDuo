@@ -242,6 +242,7 @@ export class HostGame implements GameClient {
 
   updateLoadout(loadout: PlayerLoadout): void {
     this.sim.setLoadout(0, loadout);
+    this.meta.announceWeaponTiers(); // a reward claimed in a panel may have raised the level
   }
 
   reportProgress(ev: ProgressEvent): void {

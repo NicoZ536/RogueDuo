@@ -262,8 +262,11 @@ function block(c: MoveContext): PoseClip {
   return { dur: 0.75, impact: 0.08, keys: [rest(c.st, 0), g, { ...g, t: 0.4, e: 'io', hp: [0, -0.16, -0.03] }, rest(c.st, 0.75)] };
 }
 
+/** Bent over something with the free hand at work; goes on for as long as the sim says so (hold button, revive). */
 function interact(c: MoveContext): PoseClip {
-  return { dur: 0.6, impact: 0.22, keys: [rest(c.st, 0), { t: 0.22, e: 'out', hp: [0, -0.1, 0.06], hr: [8, 14, 0], tb: [16, 14, 0], lk: [20, 0], on: 0, L: [8, -26, 1.02], Ld: [0, -10], ...feet('L', 0.26) }, { t: 0.36, e: 'io', L: [10, -22, 0.98] }, rest(c.st, 0.6)] };
+  const w = 0.24;
+  const at = (t: number, az: number, el: number, r: number, nod: number): PoseKey => ({ t, e: 'io', hp: [0, -0.2, 0.08], hr: [14, 16, 0], tb: [24 + nod * 0.4, 16, 0], lk: [22 + nod, 0], on: 0, L: [az, el, r], Ld: [az * 0.6, -16], ...feet('L', 0.3) });
+  return { dur: w + 1.2, impact: w, loopFrom: w, keys: [rest(c.st, 0), { ...at(w, 6, -36, 1, 0), e: 'out' }, at(w + 0.35, 22, -30, 0.86, 4), at(w + 0.7, -8, -40, 0.96, -2), at(w + 0.95, 12, -34, 0.88, 2), at(w + 1.2, 6, -36, 1, 0)] };
 }
 
 function spawn(c: MoveContext): PoseClip {

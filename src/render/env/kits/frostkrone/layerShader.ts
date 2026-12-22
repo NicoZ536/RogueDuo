@@ -36,10 +36,11 @@ varying vec3 vWorld;
 const vec3 SNOW = vec3( 0.62, 0.74, 0.84 );
 const vec3 ICE_TOP = vec3( 0.34, 0.60, 0.74 );
 const vec3 ICE_MID = vec3( 0.075, 0.205, 0.33 );
-const vec3 ICE_DEEP = vec3( 0.012, 0.03, 0.062 );
+const vec3 ICE_DEEP = vec3( 0.026, 0.052, 0.108 );
 const vec3 ROCK = vec3( 0.092, 0.115, 0.155 );
 const vec3 ROCK_DARK = vec3( 0.038, 0.05, 0.076 );
-const vec3 MIST = vec3( 0.115, 0.17, 0.24 );
+// (violet, not blue: blue is ice and can be walked on)
+const vec3 MIST = vec3( 0.15, 0.172, 0.262 );
 const vec3 GLOW = vec3( 0.42, 0.74, 1.0 );
 
 vec4 noise( vec2 p ) { return texture2D( tInkNoise, p ); }
@@ -87,6 +88,9 @@ void main() {
   vec3 ray = normalize( vWorld - cameraPosition );
   vec2 slope = ray.xz / max( 0.2, - ray.y );   // ground metres per metre of depth
   float lit = mix( 0.62, 1.12, smoothstep( 0.2, 0.62, lm.r ) );
+  // the light map ends with the room: its last texels must not run out over the drop as stripes
+  vec2 rim2 = min( p, uRoom.zw - p );
+  lit = mix( 0.8, lit, smoothstep( - 0.2, 2.0, min( rim2.x, rim2.y ) ) );
   vec3 warm = uGlowB * lm.b;
   vec3 col = vec3( 0.0 );
   float a = 0.0;
@@ -157,7 +161,7 @@ void main() {
       col = mix( col, SNOW * mix( 0.72, 1.05, band ), lip );
       col = mix( col, uInk, 0.55 * inkEdge( d + ( fc.r - 0.5 ) * 0.22, 0.24, 1.2 ) );
     } else {
-      col = uDepth.y > 0.5 ? ICE_DEEP * 0.55 : ROCK_DARK * 0.4;
+      col = uDepth.y > 0.5 ? ICE_DEEP * 0.92 : ROCK_DARK * 0.9;
     }
     // ── mist: two banks that drift against each other, drawn with long strokes ──
     if ( uDepth.z > 0.0 ) {
@@ -169,26 +173,27 @@ void main() {
       vec3 floorMist = mix( MIST * 0.42, MIST * 0.72, smoothstep( 0.46, 0.5, b2 ) );
       floorMist = mix( floorMist, MIST * 1.02, smoothstep( 0.585, 0.615, b2 ) );
       floorMist = mix( floorMist, uInk * 1.6, 0.35 * inkEdge( b2, 0.48, 1.1 ) );
-      floorMist = mix( floorMist, uInk * 1.6, 0.28 * lineOf( ( m2.y + ( b2 - 0.5 ) * 9.0 ) * 0.9, 0.06 ) * smoothstep( 0.56, 0.45, b2 ) );
       col = mix( col, floorMist * uDepth.w, h2 * uDepth.z );
       float top = smoothstep( 0.565, 0.59, b1 ) * smoothstep( 0.3, 0.62, d / D ) * uDepth.z;
-      vec3 bank = mix( MIST * 0.95, MIST * 1.4, smoothstep( 0.64, 0.66, b1 ) ) * uDepth.w;
+      vec3 bank = mix( MIST * 0.9, MIST * 1.22, smoothstep( 0.64, 0.66, b1 ) ) * uDepth.w;
       col = mix( col, bank, top * 0.8 );
       col = mix( col, uInk * 1.4, 0.3 * inkEdge( b1, 0.575, 1.2 ) * step( 0.55, d / D ) * uDepth.z );
     }
     col = col * lit + col * warm * 0.4;
+    // the plate throws its shadow into the depth: a dark seam under the edge says "below", nothing else on the floor does
+    col *= mix( 0.45, 1.0, smoothstep( 0.04, 0.42, open ) );
     // contour of the rim
     col = mix( col, uInk, 0.85 * inkEdge( open, 0.0, 2.2 ) );
     a = 1.0;
   } else {
     // ── sheet of clear ice ──
-    float w = f.g + ( nz.b - 0.5 ) * 0.3 + ( fine - 0.5 ) * 0.1;
+    float w = f.g + ( ( nz.b - 0.5 ) * 0.62 + ( noise( p * 0.055 ).r - 0.5 ) * 0.4 ) * smoothstep( 0.0, 0.3, f.g ) + ( fine - 0.5 ) * 0.1;
     if ( w > 0.42 ) {
       float body = smoothstep( 0.52, 0.54, w );
       vec2 q2 = p + slope * 0.95;
       float depth = noise( q2 * 0.045 ).r * 0.65 + noise( q2 * 0.11 ).b * 0.35;
-      vec3 c = mix( vec3( 0.045, 0.125, 0.2 ), vec3( 0.105, 0.255, 0.37 ), smoothstep( 0.42, 0.46, depth ) );
-      c = mix( c, vec3( 0.19, 0.4, 0.53 ), smoothstep( 0.585, 0.61, depth ) );
+      vec3 c = mix( vec3( 0.04, 0.135, 0.19 ), vec3( 0.075, 0.225, 0.3 ), smoothstep( 0.42, 0.46, depth ) );
+      c = mix( c, vec3( 0.125, 0.315, 0.4 ), smoothstep( 0.585, 0.61, depth ) );
       // fractures: a deep dim net, a fine white one at the surface that only runs here and there
       vec2 low = plates( q2, 0.36 );
       vec2 top = plates( p + 17.0, 0.21 );
@@ -198,10 +203,10 @@ void main() {
       float white = 1.0 - smoothstep( 0.02, 0.034, top.x + 0.05 * smoothstep( 0.5, 0.36, run ) );
       float shade = ( 1.0 - smoothstep( 0.035, 0.06, top.x + 0.06 * smoothstep( 0.5, 0.36, run ) ) );
       c = mix( c, ICE_MID * 0.8, shade * 0.6 );
-      c = mix( c, SNOW * 1.05, white * 0.95 );
+      c = mix( c, SNOW * 0.9, white * 0.6 );
       // blown snow lies in tongues on it
       float drift = noise( vec2( p.x * 0.05 + p.y * 0.02, p.y * 0.16 ) + 0.2 ).r * 0.7 + fine * 0.3;
-      c = mix( c, SNOW * 0.78, 0.8 * smoothstep( 0.6, 0.625, drift ) );
+      c = mix( c, SNOW * 0.6, 0.4 * smoothstep( 0.6, 0.66, drift ) );
       // the black sun stands in it, its crown broken into rays
       vec3 V = - ray;
       float bend = ( noise( p * 0.09 ).r - 0.5 ) * 0.05;
@@ -224,7 +229,7 @@ void main() {
       float rim = body * ( 1.0 - smoothstep( 0.585, 0.605, w ) );
       c = mix( c, SNOW * 0.95 * lit, rim * 0.9 );
       col = mix( SNOW * 0.8 * lit, c, body );
-      a = max( smoothstep( 0.42, 0.5, w ) * 0.25, body * 0.86 );
+      a = max( smoothstep( 0.42, 0.5, w ) * 0.25, body * 0.93 );
       float ink = inkEdge( w, 0.53, 1.6 );
       col = mix( col, uInk, ink * 0.8 );
       a = max( a, ink * 0.8 );

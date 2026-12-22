@@ -7,7 +7,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export interface InstallState {
-  /** Running as an installed app (home screen / standalone / fullscreen display mode). */
+  /** Started as an installed app (home screen / standalone / fullscreen display mode), or installed just now. */
   standalone: boolean;
   /** A native install prompt is available (Chromium / Android). */
   canPrompt: boolean;
@@ -53,11 +53,17 @@ export function isIos(): boolean {
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
+/**
+ * Taken once at the start: the title asks for full screen in a browser tab, and from then on the display mode there reads
+ * 'fullscreen' as well. The tab would pass for the installed app: no way to install, but an offer to import a save.
+ */
+const startedStandalone = isStandalone();
+
 export function installState(): InstallState {
   const ios = isIos();
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   return {
-    standalone: installed || isStandalone(),
+    standalone: installed || startedStandalone,
     canPrompt: deferred !== null,
     ios,
     iosOtherBrowser: ios && /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua),

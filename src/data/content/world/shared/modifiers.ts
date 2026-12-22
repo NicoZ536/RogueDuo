@@ -4,7 +4,11 @@
  * implemented in src/sim/expedition/modifiers.ts, where the scene-read parameters are documented as well.
  * `risk` is added to the reward multiplier. Four modifiers are exclusive to Ewige Finsternis (ngPlus).
  */
-import type { ExpeditionModifierDef, HazardDef } from '../../../types';
+import type { ExpeditionModifierDef, HazardDef, StatMod } from '../../../types';
+
+/** Everything that is not a plain blow: the elements of both sides (Entfesselte Elemente). */
+const elements = (value: number): StatMod[] =>
+  (['dmg_fire', 'dmg_frost', 'dmg_lightning', 'dmg_poison', 'dmg_shadow', 'dmg_holy', 'dmg_soul', 'dmg_arcane', 'dmg_nature'] as const).map((stat) => ({ stat, op: 'more', value }));
 
 export const MODIFIERS: ExpeditionModifierDef[] = [
   {
@@ -151,6 +155,37 @@ export const MODIFIERS: ExpeditionModifierDef[] = [
     risk: 0.1,
     script: 'mod_prices',
     params: { priceMul: 1.5 },
+  },
+  {
+    id: 'mod_welkes_fleisch',
+    name: 'Welkes Fleisch',
+    desc: 'Ihr erhaltet 45 % weniger Heilung: durch Tränke, Lebenskugeln, Lebensraub, Fähigkeiten und Regeneration.',
+    icon: 'heart_broken:poison',
+    risk: 0.2,
+    playerBundle: {
+      stats: [
+        { stat: 'healTaken', op: 'more', value: -0.45 },
+        { stat: 'hpRegen', op: 'more', value: -0.45 },
+      ],
+    },
+  },
+  {
+    id: 'mod_entfesselte_elemente',
+    name: 'Entfesselte Elemente',
+    desc: 'Feuer, Frost, Blitz und jede andere Magie verursachen 35 % mehr Schaden – eure ebenso wie die der Gegner. Körperliche Hiebe bleiben, wie sie sind.',
+    icon: 'storm:arcane',
+    risk: 0.15,
+    enemyStats: elements(0.35),
+    playerBundle: { stats: elements(0.35) },
+  },
+  {
+    id: 'mod_entsiegelte_macht',
+    name: 'Entsiegelte Macht',
+    desc: 'Siegelwächter und Bosse zeigen schon jetzt, was sie sonst erst auf der nächsten Schwierigkeit dazulernen, und greifen 15 % häufiger an.',
+    icon: 'unlock:blood',
+    risk: 0.25,
+    script: 'mod_boss_gate',
+    params: { levels: 1, attackSpeed: 0.15 },
   },
   // ── Ewige Finsternis only ──────────────────────────────────────────────────
   {

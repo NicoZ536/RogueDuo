@@ -38,7 +38,7 @@ import { createHud, updateHud } from './hud';
 import { stepPickups } from './interact';
 import { pushOutOfTiles } from './movement';
 import { stepPlayer, usePotion } from './players/control';
-import { createPlayer, recompilePlayer, resetPlayerForRun, type PlayerState } from './players/player';
+import { createPlayer, recompilePlayer, resetPlayerForRun, takeGold, type PlayerState } from './players/player';
 import { restoreSeat, saveSeat, type SeatState } from './players/seat';
 import { getSceneFactory, NULL_SCENE, type Scene, type SceneHost } from './scenes/scene';
 import { writeSnapshot } from './snapshot';
@@ -340,6 +340,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     const w = this.w;
     const classChanged = p.loadout.classId !== loadout.classId;
     p.loadout = loadout;
+    takeGold(p, loadout);
     if (classChanged) p.actor.defIndex = DB.classes.index(loadout.classId);
     recompilePlayer(w, p);
     if (classChanged) resetPlayerForRun(w, p);
@@ -351,7 +352,9 @@ export class GameSimImpl implements GameSim, SceneHost {
   setLoadout(player: number, loadout: PlayerLoadout): boolean {
     const w = this.w;
     const p = w.players[player];
-    if (!p || !w.rules.loadoutChange || !DB.classes.has(loadout.classId)) return false;
+    if (!p) return false;
+    takeGold(p, loadout); // also during a run, when the rest of the loadout is locked
+    if (!w.rules.loadoutChange || !DB.classes.has(loadout.classId)) return false;
     if (w.enemiesAlive > 0 && w.run.phase === 'combat') return false;
     this.applyLoadout(p, loadout);
     return true;

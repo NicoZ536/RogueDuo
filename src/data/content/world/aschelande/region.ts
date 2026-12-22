@@ -9,7 +9,7 @@ const EXPEDITIONS: StoryExpeditionDef[] = [
     id: 'al_exp1',
     name: 'Das Aschefeld',
     desc: 'Überquert das Aschefeld der Zehntausend und findet die Glutwerke. Irgendwo vorn ruft eine Stimme Zahlen.',
-    layers: 8,
+    layers: 10,
     finale: 'miniboss',
     finaleEnemy: 'al_mb_schlackenbestie',
     requiresFlag: 'region_aschelande_unlocked',

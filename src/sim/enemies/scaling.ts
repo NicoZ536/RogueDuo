@@ -2,7 +2,7 @@
  * Enemy scaling (see docs/BALANCE.md). EnemyDef.hp / damage are values at enemy level 1; they are scaled by
  * level, difficulty, player count, elite status and expedition modifiers.
  */
-import type { DifficultyDef, EnemyDef } from '../../data/types';
+import type { DifficultyDef, EnemyDef, PropDef } from '../../data/types';
 
 export const TWO_PLAYER_HP_MUL = 1.6;
 export const ELITE_HP_MUL = 9;
@@ -18,6 +18,10 @@ export const ELITE_XP_MUL = 4;
 export function enemyHpLevelMul(level: number): number {
   const l = Math.max(1, level) - 1;
   return (1 + 0.16 * l) * Math.pow(1.022, l);
+}
+/** hp multiplier of a destructible prop in a room of this enemy level (PropDef.destructible). */
+export function propHpMul(def: PropDef, level: number): number {
+  return def.destructible?.scaling === 'fixed' ? 1 : enemyHpLevelMul(level);
 }
 /** damage multiplier at an enemy level: (1 + 0.10·(L−1)) · 1.02^(L−1)  → ×1 at L1, ×2.3 at L10, ×6.9 at L30, ×22.2 at L60 */
 export function enemyDmgLevelMul(level: number): number {
@@ -39,6 +43,12 @@ export function scaledEnemyDamage(def: EnemyDef, level: number, difficulty: Diff
 export function scaledEnemyXp(def: EnemyDef, level: number, difficulty: DifficultyDef | null | undefined, elite: boolean): number {
   return Math.round(def.xp * (1 + 0.12 * (Math.max(1, level) - 1)) * (difficulty ? difficulty.xpMul : 1) * (elite ? ELITE_XP_MUL : 1));
 }
+/**
+ * Share of its experience a summoned enemy (Actor.spawnedBy) is worth. All other spoils (loot, shards, soul energy,
+ * kill progress) belong to enemies that came with the room: a summoner must not be worth keeping alive.
+ */
+export const SUMMON_XP_MUL = 0.25;
+
 /** Effective enemy level for a base level on a difficulty. */
 export function enemyLevelFor(baseLevel: number, difficulty: DifficultyDef | null | undefined): number {
   return Math.max(1, Math.round(baseLevel + (difficulty ? difficulty.enemyLevelBonus : 0)));

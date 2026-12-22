@@ -19,7 +19,7 @@ import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { lastStandActive, stepDowned, stepReviveChannel } from '../coop/revive';
 import { useSoulAct } from '../coop/soul';
-import { stepInteract } from '../interact';
+import { reviveWork, stepInteract } from '../interact';
 import { circleBlocked, moveCircle, pushOutOfTiles, stepMovement, type MoveParams } from '../movement';
 import { BASE_POTION_COOLDOWN, type PlayerState } from './player';
 import { restoreBoon } from './denials';
@@ -157,6 +157,8 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   if (reviving) {
     if (p.cast.state !== CAST_IDLE) interruptCast(w, p);
     p.bufSlot = -1;
+    const target = w.partnerOf(p.index);
+    if (target) reviveWork(p, target.actor, dt);
   } else if (!locked) {
     const manual = inp.ax !== 0 || inp.ay !== 0;
     if (pressed & Btn.Dash) requestCast(w, p, Slot.Dash, manual, inp.ax, inp.ay);

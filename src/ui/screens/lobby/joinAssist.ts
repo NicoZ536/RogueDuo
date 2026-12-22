@@ -14,7 +14,7 @@ import { clear, h, setText } from '../../core/dom';
 import { fmtLobbyCode } from '../../core/format';
 import { icon } from '../../core/icon';
 import type { ModalHandle, UiRoot } from '../../core/types';
-import { qrCard } from './common';
+import { JOIN_QR_CAPTION, qrCard } from './common';
 
 export interface JoinAssistOptions {
   /** May the "bring the partner back" button be shown right now? Default: never. */
@@ -78,7 +78,7 @@ export function attachJoinAssist(ui: UiRoot, session: NetSession, opts: JoinAssi
       actions: [],
       body: h(
         'div.rd-joinassist__invite',
-        panelFrame({ ornate: true, tight: true, class: 'rd-lobby__qrpanel' }, h('div.rd-lobby__qr', qrCard(joinUrl, 'Mit der Kamera oder in „Lobby beitreten“ scannen'))),
+        panelFrame({ ornate: true, tight: true, class: 'rd-lobby__qrpanel' }, h('div.rd-lobby__qr', qrCard(joinUrl, JOIN_QR_CAPTION))),
         h(
           'div.rd-joinassist__side',
           h('div.rd-eyebrow', 'Lobbycode'),

@@ -311,6 +311,98 @@ describe('event rooms', () => {
     expect(t.sim.run.voteResult).toEqual({ choice: 2, tie: false });
   });
 
+  it('an option somebody cannot pay in full is closed for the group, says why and never wins by default', () => {
+    const id = 'ev_any_test_preis';
+    if (!DB.events.has(id)) {
+      DB.events.add({
+        ...DB.events.get('ev_any_namenloses_grab'),
+        id,
+        requiresFlag: 't_never',
+        options: [
+          { text: 'Zahlen', requiresGold: 100, outcomes: [{ weight: 1, goldCost: 100, text: 'Bezahlt.' }] },
+          { text: 'Gehen', outcomes: [{ weight: 1, text: 'Weiter.' }] },
+        ],
+      });
+    }
+    const { sim } = atAltar(4, id);
+    const w = sim.world;
+    const run = sim.run;
+    const floats = (): string[] => drain(sim).flatMap((e) => (e.t === 'float' && e.style === 'bad' ? [e.text] : []));
+    const pay = (gold0: number, gold1: number): string[] => {
+      expect(sim.setLoadout(0, { ...w.players[0]!.loadout, gold: gold0 })).toBe(false); // gear stays locked, gold is heard
+      sim.setLoadout(1, { ...w.players[1]!.loadout, gold: gold1 });
+      run.votes[0] = -1;
+      sim.command(0, { c: 'eventPick', option: 0 });
+      return floats();
+    };
+    floats();
+    const partner = w.players[1]!.loadout.name;
+    expect(pay(500, 99)).toEqual([`${partner} hat nicht genug Gold`]);
+    expect(run.votes[0]).toBe(-1);
+    expect(run.event!.locked).toEqual([`${partner} hat nicht genug Gold`, null]);
+    expect(pay(10, 10)).toEqual(['Ihr habt beide nicht genug Gold']);
+    // nobody votes: the default is the first option the group can choose, not the first of the list
+    stepSec(sim, 31);
+    expect(run.voteResult).toEqual({ choice: 1, tie: false });
+
+    // both can pay: open, and the sum follows the grants of the run without going below zero
+    const t = atAltar(4, id);
+    t.sim.setLoadout(0, { ...t.sim.world.players[0]!.loadout, gold: 130 });
+    t.sim.setLoadout(1, { ...t.sim.world.players[1]!.loadout, gold: 100 });
+    t.sim.command(0, { c: 'eventPick', option: 0 });
+    t.sim.command(1, { c: 'eventPick', option: 0 });
+    stepSec(t.sim, 2);
+    expect(t.sim.run.event!.resultText).toBe('Bezahlt.');
+    expect(t.sim.world.players.map((p) => p!.gold)).toEqual([30, 0]);
+    applyOutcome(t.s, { weight: 1, text: '', goldCost: 20, reward: { gold: 5 } });
+    expect(t.sim.world.players.map((p) => p!.gold)).toEqual([15, 5]);
+  });
+
+  it('an open vote follows the group: reasons and votes change when somebody leaves or the gold does, nobody pays by default', () => {
+    const { sim } = atAltar(5, 'ev_any_test_preis');
+    const w = sim.world;
+    const run = sim.run;
+    const gold = (player: number, n: number): boolean => sim.setLoadout(player, { ...w.players[player]!.loadout, gold: n });
+    gold(0, 200);
+    gold(1, 20);
+    stepN(sim, 1); // without any further command
+    expect(run.event!.locked).toEqual([`${w.players[1]!.loadout.name} hat nicht genug Gold`, null]);
+    gold(1, 100);
+    stepN(sim, 1);
+    expect(run.event!.locked).toEqual([null, null]);
+    sim.command(0, { c: 'eventPick', option: 0 });
+    gold(1, 99);
+    stepN(sim, 1);
+    expect(run.votes).toEqual([-1, -1]); // the vote is taken back, not turned into another option
+    expect(run.voteResult ?? null).toBeNull();
+
+    // the poor partner leaves for good: what only they could not pay is open again
+    sim.command(1, { c: 'eventPick', option: 1 });
+    sim.setPlayer(1, null);
+    stepN(sim, 1);
+    expect(run.votes).toEqual([-1, -1]);
+    expect(run.event!.locked).toEqual([null, null]);
+    expect(run.voteResult ?? null).toBeNull();
+    // both options are open and nobody votes: the free one, although the paid one comes first
+    stepSec(sim, 31);
+    expect(run.voteResult).toEqual({ choice: 1, tie: false });
+    expect(w.players[0]!.gold).toBe(200);
+  });
+
+  it('alone the own gold decides', () => {
+    const sim = mkSim([loadout('vernichter', { gold: 5 })]);
+    begin(sim, { expeditionId: 'free' });
+    const s = gotoRoom(sim, 'event');
+    s.pendingEvent = DB.events.get('ev_any_test_preis');
+    drain(sim);
+    use(sim, 0, 'altar');
+    expect(sim.run.event!.locked).toEqual(['Nicht genug Gold', null]);
+    sim.command(0, { c: 'eventPick', option: 0 });
+    expect(sim.run.votes[0]).toBe(-1);
+    sim.command(0, { c: 'eventPick', option: 1 });
+    expect(sim.run.votes[0]).toBe(1);
+  });
+
   it('applies every outcome mechanic: hp cost, rewards, boons, curses, flags, ambush', () => {
     const sim = duo();
     begin(sim, { expeditionId: 'free' });
@@ -422,9 +514,11 @@ describe('soul puzzles', () => {
     stepN(sim, 3);
     expect(s.rt.gates.get('gate')!.open).toBe(true);
 
+    // the plain rules: a room of this seed that is no Zweiklang (chord.test.ts covers those)
     const b = duo();
-    begin(b, { expeditionId: 'free', seed: 17 });
+    begin(b, { expeditionId: 'free', seed: 2 });
     s = gotoRoom(b, 'puzzle', { variant: 'crystals' });
+    expect([s.rt.n[3], s.rt.n[4]]).toEqual([0, 0]);
     b.command(0, { c: 'interact' });
     const c1 = s.it('crystal1')!;
     const c2 = s.it('crystal2')!;

@@ -190,11 +190,11 @@ describe('taken away by an enemy', () => {
     expect(q('.rdh-soul__label').textContent).toContain('Seelenakt bereit');
   });
 
-  it('a struck boon stands first in the row, with the seconds of the event', () => {
+  it('a struck boon stands first in the row and counts down, even for somebody who never saw the event (reconnect)', () => {
     boot('fight');
     const boon = DB.boons.all()[0]!;
     game.hud.boonStruck = boon.id;
-    send({ t: 'denied', player: 0, kind: 'boon', id: boon.id, dur: 12 });
+    game.hud.boonStruckT = 12;
     frame(0.016);
     const chip = q('.rdh-buff.is-struck');
     expect(chip.hidden).toBe(false);
@@ -202,7 +202,11 @@ describe('taken away by an enemy', () => {
     expect(chip.textContent).toBe('12');
     frame(0.5, 4);
     expect(chip.textContent).toBe('10');
+    game.hud.boonStruckT = 7.4; // the simulation has the last word
+    frame();
+    expect(chip.textContent).toBe('8');
     game.hud.boonStruck = undefined;
+    game.hud.boonStruckT = undefined;
     frame();
     expect(chip.hidden).toBe(true);
   });
@@ -284,6 +288,7 @@ describe('effects', () => {
     h.slots[1]!.locked = 3;
     h.slots[2]!.locked = 7;
     h.boonStruck = 'b1';
+    h.boonStruckT = 4.5;
     const view = createPartnerView();
     const list = view.debuffs;
     fillPartnerView(view, h);
@@ -291,6 +296,7 @@ describe('effects', () => {
     expect(view.debuffs!.map((b) => b.id)).toEqual(['vw_versunken', 'hz_darkness', 'burn']);
     expect(view.locked).toBe(7);
     expect(view.boonStruck).toBe('b1');
+    expect(view.boonStruckT).toBe(4.5);
     h.buffs = [];
     h.slots[1]!.locked = h.slots[2]!.locked = undefined;
     fillPartnerView(view, h);

@@ -15,7 +15,7 @@ import { DTYPE_INDEX } from '../../core/stats';
 import type { World } from '../../core/world';
 import { actorsInHazard, registerHazardScript, type HazardRuntime } from '../../world/hazards';
 import { registerWorldStep } from '../../world/steps';
-import { fiRoom, inCompany, inLight, soloEcho, stepRoom } from './room';
+import { fiRoom, inCompany, inLight, lanternNear, snuff, soloEcho, soloEchoAway, stepRoom } from './room';
 import { DEEP_SUN, addStatus, dist2, modParam, roomSpell, say } from './util';
 
 const inside: Actor[] = [];
@@ -108,6 +108,17 @@ export function strikePulse(w: World, p: Record<string, number>): number {
   w.emit({ t: 'shake', amount: 0.35, dur: 0.3 });
   return n;
 }
+/**
+ * „Tiefe Sonne“: the light that has just saved somebody goes out and comes back on its own after `seconds` — every
+ * lantern in reach, or a place between two of them would be safe for good.
+ */
+function spendLanterns(w: World, radius: number, seconds: number): void {
+  for (let i = 0; i < 2; i++) {
+    const a = w.playerActor(i);
+    if (!a || !a.alive || a.downed || inCompany(w, a, radius)) continue;
+    for (let k = lanternNear(w, a.x, a.y, radius); k >= 0; k = lanternNear(w, a.x, a.y, radius)) snuff(w, k, seconds, true);
+  }
+}
 registerHazardScript('fi_eclipse_pulse', {
   init(_w, h) {
     h.t = h.def.params.firstDelay ?? 12;
@@ -127,6 +138,9 @@ registerHazardScript('fi_eclipse_pulse', {
     if (h.state === 0) {
       h.state = 1;
       h.t = warn;
+      // „Tiefe Sonne“: standing still is no answer, the echo has to be reached
+      const away = modParam(w, DEEP_SUN, 'soloEchoDist', 0);
+      if (away > 0) soloEchoAway(w, away, warn + 0.3);
       announcePulse(w, w.layout.w / 2, w.layout.h / 2, Math.max(w.layout.w, w.layout.h) / 2, warn, 'hazard');
       w.emit({ t: 'hazard', id: h.inst.id, state: 'warn', dur: warn });
       if (h.n[0] === 0) say(w, 'Finsternispuls', w.playerCount() > 1 ? 'Zusammen – oder ins Licht' : 'Ins Licht – oder zu eurem Seelenecho');
@@ -137,6 +151,8 @@ registerHazardScript('fi_eclipse_pulse', {
     h.t = pulsePeriod(w, h);
     w.emit({ t: 'hazard', id: h.inst.id, state: 'on', dur: 0.4 });
     strikePulse(w, p);
+    const spent = modParam(w, DEEP_SUN, 'spentLanternTime', 0);
+    if (spent > 0) spendLanterns(w, p.lightRadius ?? 6, spent);
   },
 });
 

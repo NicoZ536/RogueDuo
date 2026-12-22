@@ -267,9 +267,10 @@ input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegun
 - **Joystick:** schwebend = unsichtbar, bis der Daumen aufsetzt; fest = kaum sichtbar im Ruhezustand.
 - **Angriff:** Halten greift immer weiter an. Ohne „Dauerangriff" bleibt ein kurzer Tipp (< 240 ms) genau ein Schlag.
 - **Fähigkeit ziehen** = manuell zielen, loslassen = auslösen; Abbruch durch das System löst nie aus.
-- Tasten ruhen bei `buttonOpacity × 0,8` und sind beim Berühren, kurz nach Ablauf der Abklingzeit (`is-fresh`) und wenn sie
+- Tasten ruhen bei `buttonOpacity × 0,95` und sind beim Berühren, kurz nach Ablauf der Abklingzeit (`is-fresh`) und wenn sie
   gebraucht werden wollen (`is-lit`: Ultimate voll, Seelenakt möglich) voll sichtbar.
-- Tastatur und Gamepad: Belegung in `keyboard.ts` / `gamepad.ts`. Layout-Editor: `openLayoutEditor(ctx)`.
+- Tastatur und Gamepad: Belegung in `keyboard.ts` / `gamepad.ts`. `setPicker(ziel)` gibt einer offenen kurzen Auswahl die
+  Zifferntasten sowie Steuerkreuz links/rechts, A und B; `null` gibt sie zurück. Layout-Editor: `openLayoutEditor(ctx)`.
 
 ## 13. HUD (`src/ui/hud`)
 
@@ -279,10 +280,14 @@ input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegun
 - **Maße:** nur `calc(<px bei 393> * var(--u))`; `--u` trägt die globale Skala (`--rd-hud`, gesetzt von `GameScreen`).
   Schrift mit `max(12px, …)`. Feste px sind Haarlinien und Trefferflächen vorbehalten.
 - **Ränder:** `--rdh-l/r/t/b` = kleiner Eigenrand oder Safe Area, je nachdem, was größer ist.
-- **Optik:** Haarlinien statt Rahmen, keine Kästen hinter Text (nur Schatten), Symbole ohne Sockel. Was gelesen ist, blendet
+- **Lesbarkeit:** Jeder freie Text trägt den Tuschrand `--rdh-outline`, jedes freie Symbol `--rdh-outline-icon`; die Zeilen oben
+  liegen zusätzlich auf einem weichen dunklen Hauch ohne Kante (`--rdh-wash`). Leise wird Text über die Farbe, nie über `opacity`:
+  Das würde auch den Rand ausdünnen. `legible.test.ts` prüft das.
+- **Szenen und Gespräche:** `setCinematic` nimmt HUD und Weltbeschriftungen per `visibility` weg, `input.setEnabled(false)` die Tasten.
+- **Optik:** Haarlinien statt Rahmen, keine Kästen hinter Text, Symbole ohne Sockel. Was gelesen ist, blendet
   aus (`is-faded`: Raumtitel und Ziel nach 5 s, Bossuntertitel nach 6 s, „Seelenakt bereit" nach 4 s).
 - **Freie Mitte:** 55 % × 55 % der Safe Area bleiben im Kampf leer; das prüfen `mapping.test.ts` und das E2E-Skript.
-- Dateien: `hud.css` (Aufteilung, oben Mitte/rechts, Beute, Seelenenergie), `frames.css`, `feedback.css`, `world.css`, `actions.css`,
+- Dateien: `hud.css` (Aufteilung, oben Mitte/rechts, Beute), `soul.css` (Seelenenergie), `frames.css`, `feedback.css`, `world.css`, `actions.css`,
   `signals.css` und `marks.css` (alles aus der Tabelle unten).
 
 **Signale.** Jedes hat neben der Farbe ein Symbol oder eine Form.
@@ -293,7 +298,7 @@ input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegun
 | Gesperrte Fähigkeit | `SlotHud.locked` | Schraffur, Strich durchs Symbol, Sekunden am Rand, schließender Ring; geht vor Abklingzeit | `actions.ts` |
 | Gesperrter Seelenakt | `soulActLock` | Siegel mit Schloss, „Seelenakt gesperrt n s" | `meters.ts` |
 | Entzug | `denied` | kurzer Ruf, Haptik, einmalige Erklärung; beim Partner blitzt dessen Rahmen | `hud.ts`, `feed.ts` |
-| Getroffener Segen | `boonStruck` | durchgestrichene Marke in der Buffreihe | `buffs.ts` |
+| Getroffener Segen | `boonStruck`, `boonStruckT` | durchgestrichene Marke mit Restsekunden in der Buffreihe | `buffs.ts` |
 | Buffs, Kälte | `buffs`, `fk_cold` | Schwächungen zuerst (Pfeil nach unten), Rest als `+n`; Kälte als eigene Leiste mit Marken bei 50 und 80 | `buffs.ts`, `effects.ts` |
 | Partner | `PartnerHud.debuffs/locked/soulActLock/boonStruck` | höchstens 3 Marken unter dem Partnerrahmen | `buffs.ts` |
 | Boss | Taumelwert, offenes Fenster | gegliederte Leiste unter dem Leben, „Wehrlos", die Leiste zeigt die Restzeit | `meters.ts` |
@@ -303,7 +308,9 @@ input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegun
 
 - **Einmalige Erklärungen** (`lessons.ts`): eine kurze Notiz beim ersten Auftreten, hält das Spiel nicht an und nimmt keine Berührung
   an. Gesehenes steht als `lesson:<id>` in `settings.gameplay.hints`; `hintsOff` schaltet sie ab.
-- **Zurufe:** Das Horn oben rechts gibt es nur im Koop. Tastatur und Gamepad haben dafür noch keine Belegung.
+- **Zurufe:** Das Horn oben rechts gibt es nur im Koop. Tastatur: V öffnet die Reihe, 1–6 wählt.
+  Gamepad: Steuerkreuz unten öffnet, links/rechts wählt, A sendet, B schließt.
+- **Rufe über der Figur:** höchstens zwei zugleich (`MAX_CALLOUTS`), der dritte ersetzt den ältesten.
 - **Harness:** `stage=<beat>,<beat>` spielt Signale ab (`src/ui/harness/hud/mockSignals.ts`), `lessons=1` lässt Erklärungen zu.
 
 ## 14. Spielbildschirm und Overlays (`src/ui/game`)

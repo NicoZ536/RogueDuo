@@ -34,7 +34,8 @@ src/sim/
            Händler/Schrein/Karten-Helfer)
   rewards.ts          xpGain / goldFind / magicFind in Grants und Loot-Würfen
   world/   grid.ts (Layout-Baukasten) · hazards.ts · tiles.ts
-  scenes/  scene.ts (Scene, registerScene, registerArena) · common.ts · hub.ts · training.ts · benchmark.ts · arena.ts
+  scenes/  scene.ts (Scene, registerScene, registerArena) · common.ts · hub.ts · training.ts · benchmark.ts · arena.ts ·
+           consent.ts (RunConsent: Abbruch / Rückkehr der Gruppe für Expedition und Arena)
   scripts/ index.ts · vernichter.ts · arkanistin.ts · soulacts.ts · progression.ts (Effekt-Skripte der geteilten
            Bäume und Items)                                           ← Inhalts-Skripte (hier dürfen ids stehen)
 ```
@@ -169,7 +170,8 @@ Beispiel (siehe `arkanistin_mods.ts`, `scripts/arkanistin.ts`): Feuerball-Flags 
 **Schaden** (`combat/damage.ts`): `dealDamage(w, src, tgt, base, dtIndex, hf, abilityId, tags)` mit
 `base = Angriffskraft × coeff`. Quelle: `(1 + power + passende dmg_*) × Π more`, Krit × `(1,5 + critDamage)`;
 Ziel: Rüstung `100/(100+armor)` (physisch), Resistenz, `damageTaken`; Schilde zuerst. Direkte Treffer können
-ausgewichen (`dodge`), von `barrier` geblockt oder bei Blendung verfehlt werden. Danach: Lebensraub, Dornen,
+ausgewichen (`dodge`), von `barrier` geblockt oder bei Blendung verfehlt werden (50 %; geblendete Spieler treffen bis `BLIND_SIGHT` =
+4 m sicher und zielen nur so weit automatisch, getarnte Gegner erfasst das Zielen erst ab `STEALTH_NOTICE` = 4 m). Danach: Lebensraub, Dornen,
 Ressource/Ultimate-Ladung, Trigger, Status-Interaktionen, Synergien, Tod. Hit-Flags `HF` (`combat/flags.ts`):
 `Melee Ranged Spell Aoe Basic Skill Ultimate` (aus Tags/Slot), `Dot`, `NoCrit`, `ForceCrit`, `Proc` (keine
 onHit-Trigger), `NoLifesteal`, `NoReact` (keine Interaktionen/Synergien), `Unavoidable`, `True`, `Thorns`, `Zone`.
@@ -262,6 +264,11 @@ idle → windup → fire → [active] → recover, Abklingzeiten, Unterbrechung 
 **Boss:** `BossDef.phases` wird generisch ausgewertet (`enemies/boss.ts`): Phasenwechsel nach `hpBelow`,
 `bossPhase`-Event, `announce`, Übergangs-Unverwundbarkeit (`onEnter.duration`), `onEnter.effects`,
 `speedMul`/`dmgMul`, Musik, `arenaState` (als `env`-Event), `RunState.boss`, Angriffe nur aus `phase.attacks`.
+**Was bleibt, bekommt `hold`:** Ändert ein `env`-Event den Raum auf Dauer, trägt es den Namen der Sache, um die es geht
+(`{ t: 'env', change: 'ab_slab_broken_2', hold: 'slab_2' }`); `World.emit` merkt es sich im Layout (`core/room_state.ts`),
+eine spätere Änderung mit demselben `hold` ersetzt es und rückt ans Ende, die Reihenfolge ist also die, in der es geschah. Was sich
+nicht ablöst, braucht verschiedene Namen: `fight` (Kampf beginnt), `arena` (Phase), `outcome` (Kampf ist aus). Kräfte im ganzen Raum
+geben `dir` mit. Ohne `hold` erfährt ein Spieler, der später beitritt, nichts davon.
 Mechaniken: `registerBossMechanic(id, { onEnter?, tick?, onLeave? })`; Phasen-Skripte:
 `registerBossPhaseScript(id, fn)`. Der Archetyp `boss` selbst ist noch nicht implementiert.
 
@@ -282,8 +289,9 @@ als Entitäten, Schuss-Blocker-Gitter, `room`-Event) + Gefahren + Spieler-Reset 
 **Gefahr:** `HazardDef.script` → `registerHazardScript(id, { init?, step })` (`world/hazards.ts`), Helfer
 `hazardContains`, `actorsInHazard`, `hazardHit`. Eingebaut: `damage_zone`, `periodic` (warn → on → off mit
 `hazard`-Events). **Kacheln** (`world/tiles.ts`): Wasser → `wet`, Lava → Brand + Schaden, `Cracked` stürzt ein.
-**Zerstörbare Props:** `PropDef.destructible` (LP, `onDestroy` wirkt neutral auf alle; `coeff` = Vielfache eines
-Standard-Gegnertreffers der Raumstufe).
+**Zerstörbare Props:** `PropDef.destructible` (LP auf Gegnerstufe 1, wachsen wie Gegner-LP; `scaling: 'fixed'` = immer ein paar
+Schläge; `onDestroy` wirkt neutral auf alle; `coeff` = Vielfache eines Standard-Gegnertreffers der Raumstufe). Wände, die
+Treffer zählen, setzen ihre LP selbst.
 
 **Szene:** `Scene` (`scenes/scene.ts`): `enter`, `step(dt)`, `command?`, `leave?`, `onActorDeath?`,
 `onPropDestroyed?`, `onAllDown?`, `onInteract?`, `onPlayerJoined?`. Registrierung:
@@ -296,7 +304,8 @@ die frühere (so tauscht der World-Agent `BasicArenaScene`/`HubScene` aus). `hos
 `w.damageHook` (von der Szene gesetzt, in `leave` wieder leeren) beobachtet jede Schadensinstanz (DPS-Anzeige).
 
 **Interaktion / Pickups** (`interact.ts`): `spawnInteractable(w, defId, x, y, onUse, tag)` (liefert `null`, wenn die
-Def nicht registriert ist), Felder `usable`, `on`, `highlight`, `hidden`, `state`, `blocked`, `prompt`;
+Def nicht registriert ist), Felder `usable`, `on`, `highlight`, `hidden`, `state`, `blocked`, `prompt`, `lock` (Grund,
+warum bloßes Berühren nichts bewirkt, z. B. „Braucht Nahkampf"; steht rot neben dem Prompt);
 `dropPickup(w, PickupKind, amount, x, y, ownerPlayer?, item?, ref?)`. Grants: `w.emit({ t: 'grant', gid:
 w.nextGrantId(), … })`.
 
@@ -309,7 +318,7 @@ w.nextGrantId(), … })`.
   `soulEnergy`, Events `synergy` + `progress`, `onSynergy`-Trigger für Beteiligte. Zonen des Partners gehen eigenen vor;
   ein tödlicher Treffer zählt mit den Status, mit denen das Ziel starb. Ohne lebenden Gegner laufen Effekte und
   Trigger, aber es gibt keine Seelenenergie und keinen Auftragsfortschritt.
-- **Seelenenergie / Seelenakte** (`coop/soul.ts`): Kills (2 / Elite 8 / Siegelwächter 15 / Boss 30, solo ×1,5),
+- **Seelenenergie / Seelenakte** (`coop/soul.ts`): Kills (2 / Elite 8 / Siegelwächter 15 / Boss 30, solo ×1,5; Beschworene 0),
   Synergien, Nähe (0,5/s unter 8 m im Kampf), `soulEnergy`-Ops, Kugeln; alles × (1 + höchstes `soulGain`)
   über `w.gainSoulEnergy`. Maximum `w.soulEnergyMax` (100 + Koop-Talent).
   `registerSoulActScript(script, (c) => …)` mit `c.resonance`, `c.partner`, `c.p()`. Resonanz = Partner hat im
@@ -317,7 +326,7 @@ w.nextGrantId(), … })`.
   (`SoulActDef.unlockNode`) fallen auf den Startakt zurück.
 - **Kampfunfähig / Wiederbelebung** (`coop/revive.ts`): 30 s Ausbluten, Kriechen (25 %), 3 s Kanal in 2 m mit
   gehaltenem `Btn.Interact` (verwurzelt, Schaden setzt zurück), 1 Seelenfunke, 40 % LP + 2 s unverwundbar; alle am
-  Boden → `scene.onAllDown`; solo „Letzter Funke" (1 + `revive_token_+1`). `reviveBy(w, helfer, ziel, hpPct)` für
+  Boden → `scene.onAllDown`; solo „Letzter Funke" (`w.soloSparks` = 1 + Portalstufen + `revive_token_+1` − „Schwindende Funken“). `reviveBy(w, helfer, ziel, hpPct)` für
   Skripte.
 - **Geteilte Flags** der Charakter-, Permanent- und Koop-Bäume: §15 (Zählregeln `coop/teamflags.ts`,
   Pipeline-Mechaniken `coop/pact.ts`, Seelenstrang `coop/tether.ts`, Run-Helfer `coop/runflags.ts`).
@@ -379,7 +388,7 @@ Klassendokument (dort steht, was anzupassen ist). Tests: `tests/unit/sim/semanti
 | B8 | Trankladungen | Jede Klasse hat mindestens `DEFAULT_POTION_CHARGES` = 3 (Engine-Grundwert, `ClassDef.baseStats.potionCharges` kann nur erhöhen). | neu |
 | B9 | Tooltip-Platzhalter | `{param%}` → Bruch als Prozent („25 %“). `{param}` roh mit Dezimalkomma — außer Namen auf `Pct` / `Chance`: ×100 mit „ %“; ein im Text folgendes %-Zeichen wird nicht verdoppelt. Eingebaut: `cooldown`, `cost` (Betrag), `range`, `charges`. Unbekannte Namen bleiben stehen. Talentknoten: `{v}` / `{v2}` aus `descValues` (UI). | neu |
 | B10 | Stat-Operatoren | wie §2 (Bruch-Stats `add`, `maxHp`/`armor` `inc`, echte Multiplikatoren `more`). `thorns add x` = x × Waffenschaden an Nahkampfangreifer. | war so |
-| B11 | Hub-Bundles, Loot | Hub-Stufen wirken kumulativ (alle erreichten Stufen). `DifficultyDef.lootQuality` ist ein Multiplikator (1 = neutral), `minDifficulty` vergleicht gegen die 0-basierte `DifficultyDef.order`. | war so / neu (`lootRollOptions`) |
+| B11 | Hub-Bundles, Loot | Hub-Stufen wirken kumulativ (alle erreichten Stufen). `DifficultyDef.lootQuality` ist ein Bonus (0 = neutral); gewürfelt wird mit `(1 + Bonus) × (1 + Σ Modifikator-Risiko)` (`lootQualityOf`), `minDifficulty` vergleicht gegen die 0-basierte `DifficultyDef.order`. | war so / neu (`lootRollOptions`) |
 
 ### 14.2 Trigger
 
@@ -480,7 +489,7 @@ den Test nicht abschwächen.
 | `consume_buff_on_attack:<buffId>` | player | `combat/damage.ts` markiert die Buffs beim nächsten direkten, schädigenden Treffer; `players/control.ts` entfernt sie beim nächsten Spielerschritt (Mehrfachtreffer desselben Ticks profitieren alle) |
 | `minions_inherit_onhit`, `minions_root_on_hit` | player | `combat/damage.ts` (direkte Treffer der eigenen Beschwörungen; 20 % Verwurzelung) |
 | AbilityMod-Flag `meteor` auf `tag:fire` | – | Selektor `tag:` trägt Flags bereits; `ar_feuerball` liest es (weitere Feuer-Fähigkeiten brauchen eine eigene Meteor-Variante im Skript) |
-| Skripte `char_momentum`, `coop_reunion`, `coop_combined_ultimate`, `item_spawn_soul_fragment` | – | `scripts/progression.ts` (Fragmente = besitzergebundene Seelenkugel mit 1 Energie, `onPickup` feuert) |
+| Skripte `char_momentum`, `coop_reunion`, `coop_combined_ultimate`, `item_spawn_soul_fragment`, `item_pull` | – | `scripts/progression.ts` (Fragmente = besitzergebundene Seelenkugel mit 1 Energie, `onPickup` feuert) |
 
 Nur von Meta/UI gelesen (für den Lead, im Register als `[meta]` geführt): `inventory_capacity_+20`,
 `elixir_slot_+1`, `shard_conversion_+10`, `cosmetic_*` (alle bereits in `src/meta/flags.ts`). UI-Anteile der
@@ -509,7 +518,8 @@ Der Kern stellt die Regeln bereit; diese Aufrufe gehören in `src/sim/expedition
 5. **Händler:** Angebotszahl `merchantOfferCount(w, basis)`; in `shopBuy` den Preis des Käufers mit
    `merchantPrice(w, spieler, offer.price)` berechnen und abbuchen.
 6. **Schrein / Segen:** `openBoonChoice(w, spieler, 'shrine' | 'event' | 'reward')` öffnet die Wahl (3 +
-   `boon_options_+1` Optionen, Neuwürfe nur am Schrein). `boonReroll` und `boonPick` behandelt der Kern
+   `boon_options_+1` Optionen, Neuwürfe nur am Schrein). Segen mit `needsPartner` gibt es allein nicht; `RegionDef.shrineBoons`
+   gewichtet die eigenen Segen eines Gebiets an seinen Schreinen. `boonReroll` und `boonPick` behandelt der Kern
    (`rerollBoonChoice`, `pickBoon`), solange die Szene die Kommandos nicht selbst konsumiert; die Szene räumt
    `run.boonChoice[i]` ab, sobald `picked ≥ 0`.
 7. **Rast / Brunnen:** `restHeal(w, p, basisAnteil)`.

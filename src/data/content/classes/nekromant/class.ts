@@ -66,7 +66,7 @@ export const NEKROMANT: ClassDef = {
     decay: 0,
   },
   baseStats: {
-    maxHp: 160,
+    maxHp: 172,
     hpRegen: 0.7,
     armor: 14,
     weaponDamage: 12,
@@ -77,7 +77,7 @@ export const NEKROMANT: ClassDef = {
     moveSpeed: 0,
   },
   perLevel: {
-    maxHp: 16,
+    maxHp: 17,
     hpRegen: 0.08,
     armor: 1.3,
     weaponDamage: 1.2,

@@ -6,7 +6,12 @@
  * Using one emits an 'interact' event whose `kind` is the interactable id (buildings, portal) or the NPC id
  * (NPC spots) — the UI turns it into a panel. NPC spots additionally start the NPC's dialog (first matching
  * entry of NpcDef.dialogs) as shared RunState.dialog and report 'talk' progress.
- * Guests (HUB_VISITORS) join them in the gate yard once their campaign flag is set.
+ * Guests (HUB_VISITORS) join them in the gate yard between their campaign flags.
+ *
+ * Quest reports: after a hand-in the app sends 'questReport' and the giver answers with QuestDef.completeDialog. The
+ * reports wait in a queue, so each one plays on its own and never over a running conversation or cutscene. Both
+ * players may report the same quest: a report plays once per campaign (remembered in CampaignView.seenEvents like a
+ * `once` dialog), that of a repeatable quest once per stay in the refuge.
  *
  * Portal: RunState.ready mirrors the 'ready' commands; a player who walks away from the portal is no longer
  * ready. Starting the expedition is the app's job (GameSim.startExpedition) — the scene only exposes state.
@@ -43,6 +48,10 @@ export class HubScene implements Scene, StoryHost {
   private portalX = 0;
   private portalY = 0;
   private acc = 0;
+  /** Quests whose report waits for its turn. */
+  private readonly reports: string[] = [];
+  /** Report dialogs already accepted during this stay. */
+  private readonly reported = new Set<string>();
 
   constructor(host: SceneHost) {
     this.w = host.w;
@@ -60,9 +69,9 @@ export class HubScene implements Scene, StoryHost {
     this.flags.add(flag);
     this.w.emit({ t: 'progress', ev: { p: 'flag', flag } });
   }
-  grantReward(reward: RewardDef): void {
+  grantReward(reward: RewardDef, decision?: string): void {
     if (reward.flags) for (const f of reward.flags) this.setFlag(f);
-    grantReward(this.w, reward, 'quest', 1);
+    grantReward(this.w, reward, 'quest', 1, decision);
   }
 
   enter(): void {
@@ -81,7 +90,7 @@ export class HubScene implements Scene, StoryHost {
       }
       this.placeNpc(layout, b.npc);
     }
-    for (const v of HUB_VISITORS) if (this.hasFlag(v.flag)) this.placeNpc(layout, v.npc);
+    for (const v of HUB_VISITORS) if (this.hasFlag(v.flag) && !(v.until && this.hasFlag(v.until))) this.placeNpc(layout, v.npc);
     this.portalX = layout.tags.portal.x;
     this.portalY = layout.tags.portal.y;
     w.setObjective('Die Letzte Zuflucht');
@@ -108,22 +117,47 @@ export class HubScene implements Scene, StoryHost {
       this.story.play(items, () => {
         w.setPhase('idle');
         this.setFlag(s.seen);
-        if (s.dialog) {
-          this.seen.add(s.dialog);
-          w.emit({ t: 'progress', ev: { p: 'event', id: s.dialog } });
-        }
+        if (s.dialog) this.remember(s.dialog);
       });
       return;
     }
   }
 
+  /** A `once` dialog has been heard: kept in the campaign (progress 'event') and locally for this stay. */
+  private remember(dialog: string): void {
+    this.seen.add(dialog);
+    this.w.emit({ t: 'progress', ev: { p: 'event', id: dialog } });
+  }
+  private heard(dialog: string): boolean {
+    return this.seen.has(dialog) || this.w.campaign.seenEvents.includes(dialog);
+  }
+
+  private queueReport(quest: string): void {
+    const q = DB.quests.find(quest);
+    const id = q?.completeDialog;
+    if (!q || !id || !DB.dialogs.has(id) || this.reported.has(id) || (!q.repeatable && this.heard(id))) return;
+    this.reported.add(id);
+    this.reports.push(quest);
+  }
+  private playReport(): void {
+    const w = this.w;
+    const q = DB.quests.get(this.reports.shift() as string);
+    const id = q.completeDialog as string;
+    this.story.play([{ k: 'dialog', id }], () => {
+      w.setPhase('idle');
+      if (!q.repeatable) this.remember(id);
+    });
+  }
+
   leave(): void {
+    this.reports.length = 0;
     this.story.reset();
   }
 
   step(dt: number): void {
     const w = this.w;
     this.story.step(dt);
+    if (this.reports.length > 0 && !this.story.active) this.playReport();
     // portal readiness needs presence (checked a few times per second)
     this.acc += dt;
     if (this.acc < 0.25) return;
@@ -141,6 +175,10 @@ export class HubScene implements Scene, StoryHost {
   }
 
   command(player: number, cmd: PlayerCommand): boolean {
+    if (cmd.c === 'questReport') {
+      this.queueReport(cmd.quest);
+      return true;
+    }
     if (this.story.command(player, cmd)) return true;
     if (cmd.c === 'ready') {
       const w = this.w;
@@ -156,17 +194,13 @@ export class HubScene implements Scene, StoryHost {
     if (it.def.kind !== 'npc' || this.story.active) return;
     const npc = it.tag;
     w.emit({ t: 'progress', ev: { p: 'talk', npc } });
-    const id = pickNpcDialog(npc, (f) => this.hasFlag(f), (d) => this.seen.has(d) || w.campaign.seenEvents.includes(d));
+    const id = pickNpcDialog(npc, (f) => this.hasFlag(f), (d) => this.heard(d));
     if (!id) return;
     const def = DB.npcs.find(npc);
     const once = !!def && def.dialogs.some((d) => d.id === id && d.once);
     this.story.play([{ k: 'dialog', id }], () => {
       w.setPhase('idle');
-      if (once) {
-        // remembered through CampaignView.seenEvents (progress 'event') and locally for this session
-        this.seen.add(id);
-        w.emit({ t: 'progress', ev: { p: 'event', id } });
-      }
+      if (once) this.remember(id);
     });
   }
 }

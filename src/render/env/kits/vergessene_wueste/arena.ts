@@ -26,7 +26,7 @@ import type { P } from './pieces';
 import type { Skin } from './skin';
 import { placeBay } from './walls';
 
-const A = { gate: 'vwa_gate', gateGear: 'vwa_gate_gear', slit: 'vwa_slit', ring: 'vwa_key_ring', basin: 'vwa_basin', flames: 'vwa_flames', rubble: 'vwa_rubble', papers: 'vwa_papers', isle: 'vwa_isle', plate: 'vwa_trap_plate', signal: 'vwa_signal' } as const;
+const A = { gate: 'vwa_gate', gateGear: 'vwa_gate_gear', slit: 'vwa_slit', ring: 'vwa_key_ring', basin: 'vwa_basin', flames: 'vwa_flames', rubble: 'vwa_rubble', papers: 'vwa_papers', isle: 'vwa_isle' } as const;
 
 /** Gate of the tomb, 6 m wide: an open ledger in stone relief, its lines empty, seven bolts across it. */
 function gate(): P[] {
@@ -86,35 +86,28 @@ function papers(v: number): P[] {
   }
   return out;
 }
-/** Piece of the reading room's parquet, 6.6 m across: the only ground that remembers it is ground. */
+/** Piece of the reading room's floor, 6.6 m across: closed pale slabs, the only ground that remembers it is ground. */
 function isle(): P[] {
   const out: P[] = [
-    { shape: 'cyl', bone: B, r: 3.2, r2: 3.28, h: 0.34, sides: 40, pos: [0, -0.12, 0], color: VW.stoneDark, mat: 'stone', smooth: 20 },
+    { shape: 'cyl', bone: B, r: 3.2, r2: 3.28, h: 0.34, sides: 40, pos: [0, -0.13, 0], color: VW.stoneMid, mat: 'stone', smooth: 20 },
     { shape: 'torus', bone: B, r: 3.18, tube: 0.07, segs: 44, sides: 4, pos: [0, 0.05, 0], color: VW.brassLight, mat: 'metal' },
-    { shape: 'torus', bone: B, r: 1.1, tube: 0.045, segs: 26, sides: 4, pos: [0, 0.055, 0], scale: [1, 0.5, 1], color: VW.gold, mat: 'metal' },
-    { shape: 'cyl', bone: B, r: 1.04, h: 0.03, sides: 26, pos: [0, 0.055, 0], color: VW.stoneLight, mat: 'stone' },
   ];
-  // herring bone in three tones, clipped to the disc
-  for (let i = -7; i <= 7; i++) for (let k = -7; k <= 7; k++) {
-    const x = (i + k) * 0.36;
-    const z = (i - k) * 0.36;
-    const r = Math.hypot(x, z);
-    if (r > 2.95 || r < 1.2) continue;
-    out.push({ shape: 'box', bone: B, size: [0.23, 0.02, 0.7], pos: [x, 0.055, z], rot: [0, (i + k) % 2 === 0 ? 45 : -45, 0], color: hash(i * 9 + k) < 0.5 ? VW.woodLight : VW.stoneMid, shade: 0.86 + hash(i * 3 + k * 7) * 0.32, mat: 'wood' });
+  // rings of slabs around a middle stone: thin joints, no gap one could take for a hole
+  // (parquet, not 'stone': sand settles on every level stone and would swallow the pale ground)
+  const slab = (r0: number, r1: number, a0: number, a1: number, k: number): void => {
+    const steps = r0 === 0 ? 20 : 3;
+    const line: [number, number][] = [];
+    for (let i = 0; i < (r0 === 0 ? steps : steps + 1); i++) line.push([Math.cos(a0 + ((a1 - a0) * i) / steps) * r1, Math.sin(a0 + ((a1 - a0) * i) / steps) * r1]);
+    if (r0 > 0) for (let i = steps; i >= 0; i--) line.push([Math.cos(a0 + ((a1 - a0) * i) / steps) * r0, Math.sin(a0 + ((a1 - a0) * i) / steps) * r0]);
+    out.push({ shape: 'extrude', bone: B, outline: line, depth: 0.03, pos: [0, 0.05, 0], rot: [-90, 0, 0], color: k % 3 === 0 ? VW.sandLight : VW.stoneLight, shade: 1.1 + hash(k * 7) * 0.14, mat: 'wood', smooth: 0 });
+  };
+  slab(0, 0.98, 0, Math.PI * 2, 0);
+  for (const [r0, r1, n] of [[1.01, 2.03, 8], [2.06, 3.12, 14]] as const) for (let i = 0; i < n; i++) {
+    const gap = 0.014 / r1;
+    slab(r0, r1, (i / n) * Math.PI * 2 + gap, ((i + 1) / n) * Math.PI * 2 - gap, i + n);
   }
   return out;
 }
-const trapPlate = (): P[] => [
-  stone([1.5, 0.05, 1.5], [0, 0.0, 0], 3, { color: VW.stoneMid, round: 0.5 }),
-  { shape: 'torus', bone: B, r: 0.55, tube: 0.022, segs: 24, sides: 3, pos: [0, 0.026, 0], scale: [1, 0.5, 1], color: VW.brass, mat: 'metal' },
-  ...pair({ shape: 'box', bone: B, size: [0.02, 0.012, 1.4], pos: [0.7, 0.028, 0], color: VW.teal, emissive: 0.3 }),
-  { shape: 'extrude', bone: B, outline: [[-0.16, 0], [0, -0.2], [0.16, 0], [0, 0.2]], depth: 0.014, pos: [0, 0.03, 0], rot: [90, 0, 0], color: VW.teal, emissive: 0.32, smooth: 0 },
-];
-const signal = (): P[] => [
-  { shape: 'torus', bone: B, r: 0.62, tube: 0.05, segs: 26, sides: 4, pos: [0, 0.06, 0], scale: [1, 0.5, 1], color: VW.teal, emissive: 1 },
-  { shape: 'extrude', bone: B, outline: [[-0.2, 0], [0, -0.25], [0.2, 0], [0, 0.25]], depth: 0.02, pos: [0, 0.06, 0], rot: [90, 0, 0], color: VW.teal, emissive: 1, smooth: 0 },
-];
-
 let done = false;
 export function registerArenaProps(): void {
   if (done) return;
@@ -129,8 +122,6 @@ export function registerArenaProps(): void {
   reg(A.rubble, rubble, 3);
   reg(A.papers, papers, 2);
   reg(A.isle, isle);
-  reg(A.plate, trapPlate);
-  reg(A.signal, signal);
 }
 
 /** One movable piece of scenery. */
@@ -144,36 +135,6 @@ export function solo(id: string, group: Group, x: number, y: number, z: number, 
   m.name = id;
   group.add(m);
   return m;
-}
-
-/** Floor plates of the hidden traps and the signals that light up before a trap or a rail moves. */
-export class Signals {
-  private readonly items = new Map<number, Mesh>();
-  private readonly list: { m: Mesh; t: number }[] = [];
-  constructor(l: RoomLayout, group: Group) {
-    for (const hz of l.hazards) {
-      if (!/^hz_(hidden_trap|shifting_room)/.test(hz.def)) continue;
-      const m = solo(A.signal, group, hz.x, 0, hz.y, 1);
-      if (!m) continue;
-      m.visible = false;
-      this.items.set(hz.id, m);
-      this.list.push({ m, t: 0 });
-    }
-  }
-  static plates(out: ChunkedMesh, l: RoomLayout): void {
-    for (const hz of l.hazards) if (/^hz_hidden_trap/.test(hz.def)) placeBay(out, A.plate, 0, hz.x, 0, hz.y, 0, 1);
-  }
-  handle(id: number, state: 'warn' | 'on' | 'off', dur: number): void {
-    const m = this.items.get(id);
-    if (!m) return;
-    for (const s of this.list) if (s.m === m) s.t = state === 'warn' ? Math.max(0.4, dur) : 0;
-  }
-  update(dt: number): void {
-    for (const s of this.list) {
-      if (s.t > 0) s.t -= dt;
-      s.m.visible = s.t > 0 && Math.sin(s.t * 22) > -0.35;
-    }
-  }
 }
 
 /** First open cell from the north in a column. */

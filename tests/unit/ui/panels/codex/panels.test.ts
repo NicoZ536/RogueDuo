@@ -5,6 +5,8 @@
  * the training hall controls (commands, scene requests, live meter).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DB } from '@/data/registry';
+import { addItem } from '@/meta';
 import { registerScreen } from '@/ui/core/registry';
 import type { UiRoot } from '@/ui/core/types';
 import { createUi } from '@/ui/core/ui';
@@ -56,6 +58,38 @@ afterEach(() => {
   ui = null;
   root?.remove();
   vi.useRealTimers();
+});
+
+describe('trophy hall: collection and banners', () => {
+  it('shows found pieces in rarity colour with their source, the others as silhouettes', async () => {
+    const { ctx, el } = await open('trophy', { tab: 'sammlung', seed: 'rich' });
+    const u = DB.uniques.all().find((x) => !x.set && !(ctx.profile.profile.collection ?? []).includes(x.id))!;
+    expect(el.querySelector(`[data-item="${u.id}"]`)!.textContent).toContain('???');
+    ctx.profile.update('inventory', (p) => void addItem(p, { uid: 'x1', base: u.base, rarity: u.rarity, ilvl: 1, plus: 0, affixes: [], unique: u.id } as never));
+    await flush();
+    const tile = el.querySelector<HTMLElement>(`[data-item="${u.id}"]`)!;
+    expect(tile.classList.contains('is-owned')).toBe(true);
+    expect(tile.textContent).toContain(u.name);
+    tap(tile);
+    expect(root.textContent).toContain(u.lore);
+    expect(root.textContent).toContain('Fundort');
+    tap(btn(el, 'Artefakte'));
+    expect(el.querySelectorAll('[data-item]').length).toBe(DB.artifacts.size);
+  });
+
+  it('stays closed until the hall exists', async () => {
+    const { el } = await open('trophy', { tab: 'sammlung', seed: 'fresh' });
+    expect(el.querySelector('[data-item]')).toBeNull();
+    expect(el.textContent).toContain('Trophäenhalle Stufe');
+  });
+
+  it('hangs owned banners on the wall', async () => {
+    const { ctx, el } = await open('trophy', { tab: 'trophaeen', seed: 'rich' });
+    ctx.profile.update('all', (p) => void (p.cosmetics.owned = ['cos_banner_zuflucht']));
+    await flush();
+    expect(Array.from(el.querySelectorAll<HTMLElement>('.rd-cx-hung'), (b) => b.dataset.cosmetic)).toEqual(['cos_banner_zuflucht']);
+    expect(el.querySelector('[data-banner="banner_zuflucht"] svg')).not.toBeNull();
+  });
 });
 
 describe('library panel', () => {
@@ -251,6 +285,34 @@ describe('training panel', () => {
     ({ ctx, el } = await open('training', { scene: 'hub', tab: 'gegner' }));
     expect(el.querySelector('[data-action="summon"]')).toBeNull();
     expect(el.querySelector('.rd-cx-beast__gate')!.textContent).toContain('Trainingshalle');
+  });
+
+  it('training level 4: the picked affixes are sent with the summon, excluded ones explain themselves', async () => {
+    let { ctx, el } = await open('training', { scene: 'training', tab: 'gegner' }); // rich seed: level 3
+    expect(el.querySelector('[data-affix]')).toBeNull();
+    expect(el.querySelector('.rd-cx-detail, .rd-cx')!.textContent).toContain('Trainingshalle Stufe 4');
+    ui?.dispose();
+    root.remove();
+    ({ ctx, el } = await open('training', { scene: 'training', tab: 'gegner', seed: 'ngplus' }));
+    const opt = () => el.querySelector<HTMLElement>('[data-affix]:not(.is-on):not(.is-blocked)')!;
+    const first = opt().dataset.affix!;
+    tap(opt());
+    const second = opt().dataset.affix!;
+    tap(opt());
+    expect(el.querySelectorAll('[data-affix].is-on').length).toBe(2);
+    tap(btn(el, 'Elite beschwören'));
+    expect(ctx.game!.commands.at(-1)).toMatchObject({ c: 'training', action: 'spawn', affixes: [first, second] });
+    tap(el.querySelector(`[data-affix="${first}"]`));
+    tap(el.querySelector(`[data-affix="${second}"]`));
+    tap(el.querySelector('[data-action="summon"]'));
+    expect(ctx.game!.commands.at(-1)).not.toHaveProperty('affixes');
+    const rival = DB.eliteAffixes.all().find((a) => a.excludes?.length)!;
+    tap(el.querySelector(`[data-affix="${rival.id}"]`));
+    const shut = el.querySelector(`[data-affix="${rival.excludes![0]}"]`)!;
+    expect(shut.classList.contains('is-blocked')).toBe(true);
+    tap(shut);
+    expect(ctx.toasts.at(-1)!.text).toContain('schließt sich');
+    expect(el.querySelectorAll('[data-affix].is-on').length).toBe(1);
   });
 
   it('without a session or during an expedition the hall explains why it is closed', async () => {

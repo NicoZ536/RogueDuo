@@ -20,14 +20,14 @@ describe('Grundangriffe', () => {
     const flank = foe(l, 7.9, 7.6); // ~92° off the swing: only inside the 200° arc
     l.pl.resource = 0;
     swing(l, 0.3);
-    expect(lost(front)).toBeCloseTo(50, 0);
+    expect(lost(front)).toBeCloseTo(53, 0);
     expect(lost(flank)).toBe(0);
     const one = l.pl.resource;
     expect(one).toBeGreaterThanOrEqual(3);
     expect(one).toBeLessThan(3.5);
     swing(l, 0.88);
-    expect(lost(front)).toBeCloseTo(50 + 50 + 90, 0);
-    expect(lost(flank)).toBeCloseTo(90, 0);
+    expect(lost(front)).toBeCloseTo(53 + 53 + 98, 0);
+    expect(lost(flank)).toBeCloseTo(98, 0);
     // three swings × 3 + two enemies × 3 (+ regeneration)
     expect(l.pl.resource).toBeGreaterThanOrEqual(15);
     expect(l.pl.resource).toBeLessThan(16.5);

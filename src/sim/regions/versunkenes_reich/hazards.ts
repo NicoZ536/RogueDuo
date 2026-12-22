@@ -17,6 +17,7 @@ import { applyStatus, hasStatus } from '../../combat/status';
 import { moveActor } from '../../core/collision';
 import { TEAM_ENEMY, type Actor, type Interactable } from '../../core/entities';
 import { DTYPE_INDEX } from '../../core/stats';
+import { keepRoomState } from '../../core/room_state';
 import type { World } from '../../core/world';
 import { enemyDmgLevelMul } from '../../enemies/scaling';
 import { circleBlocked, pushOutOfTiles } from '../../movement';
@@ -237,6 +238,9 @@ registerHazardScript('vr_flood', {
     if ((p.startHigh ?? 0) > 0 || h.t >= d.low) {
       h.t = Math.max(0, h.t - d.low);
       h.state = FLOOD_HIGH;
+      // nobody saw it rise: the layout says so, and the next warning means falling water
+      inst.state = 'on';
+      keepRoomState(l, { t: 'env', change: 'vr_flood_high', hold: 'water' });
       washNow(w, d.plan, Tile.Water);
     }
   },
@@ -250,14 +254,14 @@ registerHazardScript('vr_flood', {
       h.t = 0;
       wash(w, d.plan, Tile.Water);
       w.emit({ t: 'hazard', id: h.inst.id, state: 'on', dur: d.high });
-      w.emit({ t: 'env', change: 'vr_flood_high' });
+      w.emit({ t: 'env', change: 'vr_flood_high', hold: 'water' });
     } else if (h.state === FLOOD_HIGH && h.t >= d.high - d.warn) announceTide(w, h, d, FLOOD_WARN_DOWN);
     else if (h.state === FLOOD_WARN_DOWN && h.t >= d.high) {
       h.state = FLOOD_LOW;
       h.t = 0;
       wash(w, d.plan, -1);
       w.emit({ t: 'hazard', id: h.inst.id, state: 'off' });
-      w.emit({ t: 'env', change: 'vr_flood_low' });
+      w.emit({ t: 'env', change: 'vr_flood_low', hold: 'water' });
     }
     if (h.state >= FLOOD_HIGH) {
       h.acc += dt;

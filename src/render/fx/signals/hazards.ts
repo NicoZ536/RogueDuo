@@ -7,6 +7,7 @@
  * active from the start; the ones that come and go start quiet.
  */
 import { DB } from '../../../data/registry';
+import { Tile } from '../../../sim/api';
 import type { HazardInst, RoomLayout, SimEvent } from '../../../sim/api';
 import { DecalShape } from '../../entities/decalShader';
 import type { VisualContext } from '../../entities/registries';
@@ -22,6 +23,8 @@ import { BUBBLE_FAST, BUBBLE_SLOW, DANGER, GATE_COLORS, SOUL, hazardCycles, haza
 import type { HazardLook } from './data';
 
 const TAU = Math.PI * 2;
+/** Water that is on its way: pale, neither the red of danger nor the cyan of the partner. */
+const TIDE = 0xd4ecff;
 export const HazardState = { Quiet: 0, Warn: 1, On: 2, Gone: 3 } as const;
 
 export interface HazardView {
@@ -48,6 +51,8 @@ export interface HazardView {
   x: number;
   y: number;
   next: number;
+  /** Places (x, y) that will be under water, while a tide is announced. */
+  marks: Float32Array | null;
 }
 
 const GLYPHS = [Cell.Glyph, Cell.Glyph + 1, Cell.Glyph + 2, Cell.Glyph + 3, Cell.Swirl, Cell.Crescent] as const;
@@ -56,11 +61,13 @@ export class HazardLayer {
   readonly list: HazardView[] = [];
   /** Hidden traps are held down by the lever of the room. */
   asleep = false;
+  private layout: RoomLayout | null = null;
 
   /** `owned`: hazards the kit draws itself. */
   begin(layout: RoomLayout, owned: (def: string) => boolean): void {
     this.list.length = 0;
     this.asleep = false;
+    this.layout = layout;
     for (const inst of layout.hazards) {
       const def = DB.hazards.find(inst.def);
       if (!def) continue;
@@ -72,13 +79,13 @@ export class HazardLayer {
       }
       if (look.kind === 'none' && look.flow === '') continue;
       const r = look.kind === 'trap' ? (def.params.plateRadius ?? inst.r) : inst.r > 0 ? inst.r : (def.params.radius ?? 0);
-      if (r <= 0 && look.flow === '') continue;
+      if (r <= 0 && look.flow === '' && look.kind !== 'tide') continue;
       const cycles = hazardCycles(def);
       const R = def.params.driftRadius ?? 0;
       this.list.push({
         inst, look, cycles, state: cycles || look.kind === 'drain' ? HazardState.Quiet : HazardState.On, t: 9, dur: 1, r, rTo: r, level: cycles ? 0 : 1, alpha: 1,
         zone: look.zone !== '' ? new ZoneVisual(parseZoneId(look.zone)) : null,
-        driftW: R > 0 ? (def.params.drift ?? 0.5) / R : 0, driftR: look.kind === 'cloud' ? R : 0, peer: null, x: inst.x, y: inst.y, next: 0,
+        driftW: R > 0 ? (def.params.drift ?? 0.5) / R : 0, driftR: look.kind === 'cloud' ? R : 0, peer: null, x: inst.x, y: inst.y, next: 0, marks: null,
       });
     }
     this.pair();
@@ -109,10 +116,25 @@ export class HazardLayer {
     if (h.look.kind === 'bubble') return h; // its states are the two modes, already told by the phase
     h.t = 0;
     h.dur = e.dur && e.dur > 0 ? e.dur : 1;
+    if (h.look.kind === 'tide') h.marks = e.state === 'warn' ? this.lowGround(h.inst) : null;
     if (e.state === 'warn') h.state = HazardState.Warn;
     else if (e.state === 'on') h.state = HazardState.On;
     else h.state = h.cycles || h.look.kind === 'drain' ? HazardState.Quiet : HazardState.Gone;
     return h;
+  }
+
+  /** Every few steps a place on the dry low ground (none is left while it is flooded: a falling tide marks nothing). */
+  private lowGround(inst: HazardInst): Float32Array {
+    const l = this.layout;
+    const out: number[] = [];
+    if (!l) return new Float32Array(0);
+    for (let y = 0; y < l.h; y++) for (let x = (y * 2) % 3; x < l.w; x += 3) {
+      if (l.tiles[y * l.w + x] !== Tile.FloorAlt) continue;
+      if (inst.r > 0 && (Math.abs(x + 0.5 - inst.x) > inst.r || Math.abs(y + 0.5 - inst.y) > (inst.h ?? inst.r))) continue;
+      const j = hash01(x * 3.1 + y * 7.7);
+      out.push(x + 0.25 + 0.5 * j, y + 0.25 + 0.5 * hash01(j * 91));
+    }
+    return Float32Array.from(out);
   }
 
   /** New radius of a pool; 0 = dried up. */
@@ -123,7 +145,8 @@ export class HazardLayer {
     if (r > 0 && h.state === HazardState.Gone) h.state = HazardState.On;
   }
 
-  update(ctx: VisualContext, frame: FrameView): void {
+  /** `sdt` = seconds of the simulation (announcements count them). */
+  update(ctx: VisualContext, sdt: number, frame: FrameView): void {
     const k = ctx.fx;
     if (!k) return;
     const dt = ctx.dt;
@@ -131,7 +154,7 @@ export class HazardLayer {
     for (let i = 0; i < this.list.length; i++) {
       const h = this.list[i] as HazardView;
       if (h.look.kind === 'none') continue;
-      h.t += dt;
+      h.t += sdt;
       const want = h.state === HazardState.On ? 1 : h.state === HazardState.Warn ? 0.6 : h.look.idle;
       h.level += (want - h.level) * (1 - Math.exp(-dt * (h.state === HazardState.On ? 18 : 6)));
       h.alpha += ((h.state === HazardState.Gone && h.look.kind !== 'gate' ? 0 : 1) - h.alpha) * (1 - Math.exp(-dt * 5));
@@ -142,6 +165,10 @@ export class HazardLayer {
         h.y = h.inst.y + Math.sin(a) * h.driftR;
       }
       if (h.alpha < 0.02) continue;
+      if (h.look.kind === 'tide') {
+        this.tide(ctx, h);
+        continue;
+      }
       if (!ctx.camera.sphereVisible(h.x, h.y, 0.5, h.r + (h.inst.h ?? 0) + 1)) continue;
       this.draw(ctx, k, h, frame, i);
     }
@@ -353,6 +380,23 @@ export class HazardLayer {
     const wave = Math.max(0, Math.sin(ctx.time * 1.4 + i * 2.1));
     k.cards.push(Cell.Plate, h.x, h.y, 0.04, 0, -h.r, 0, -h.r, 0xb8d8c8, 0.6, 0.12 + h.look.idle * (0.4 + 0.6 * wave), 0.4);
     if (wave > 0.8) k.cards.push(Cell.StarThin, h.x + h.r * 0.4, h.y - h.r * 0.3, 0.1, 0, -0.06, 0.16, 0.16, 0xd8fff0, 1.3, (wave - 0.8) * 4, 0.6);
+  }
+
+  /** Water presses up through the joints wherever it will stand: rings that come faster and wider. */
+  private tide(ctx: VisualContext, h: HazardView): void {
+    const m = h.marks;
+    if (!m || h.state !== HazardState.Warn) return;
+    const f = Math.min(1, h.t / h.dur);
+    let left = 110;
+    for (let i = 0; i + 1 < m.length && left > 0; i += 2) {
+      const x = m[i] as number;
+      const y = m[i + 1] as number;
+      if (!ctx.camera.sphereVisible(x, y, 0, 0.8)) continue;
+      left--;
+      const u = (h.t * (0.9 + 0.8 * f) + hash01(i * 1.7)) % 1;
+      const r = (0.22 + 0.55 * u) * (0.7 + 0.5 * f);
+      ctx.decals.push(DecalShape.Ring, x, y, r, r, 0, TIDE, 0.95, Math.min(1, h.t * 6) * Math.sin(Math.PI * Math.min(1, u * 1.05)), 0, 0.8, 0.07, 0.03, 0.5, i);
+    }
   }
 
   private floor(ctx: VisualContext, h: HazardView, i: number): void {

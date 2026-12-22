@@ -41,6 +41,8 @@ export interface TrophyWallVm {
   groups: TrophyGroupVm[];
   owned: number;
   total: number;
+  /** Owned banners: they hang here instead of being worn. */
+  banners: CosmeticDef[];
   /** Achievement trophies (AchievementDef.trophy) that were earned. */
   honors: AchievementView[];
   /** Bosses beaten on an NG+ difficulty; null while the hall does not show them (trophy.ngplus). */
@@ -77,7 +79,8 @@ export function trophyWall(profile: Profile): TrophyWallVm {
   const out = Array.from(groups.values()).sort((a, b) => regionOrder(a.key) - regionOrder(b.key));
   for (const g of out) g.items.sort((a, b) => (a.tier === b.tier ? a.def.name.localeCompare(b.def.name, 'de') : a.tier === 'miniboss' ? -1 : 1));
   const honors = achievementViews(profile).filter((a) => a.def.trophy && a.done);
-  return { groups: out, owned, total, honors, ngPlusBeaten: featureOpen(c, FEATURE.TROPHY_NGPLUS) ? ngBeaten : null };
+  const banners = DB.cosmetics.all().filter((d) => d.kind === 'banner' && profile.cosmetics.owned.includes(d.id));
+  return { groups: out, owned, total, banners, honors, ngPlusBeaten: featureOpen(c, FEATURE.TROPHY_NGPLUS) ? ngBeaten : null };
 }
 
 // ── Achievements ─────────────────────────────────────────────────────────────
@@ -163,7 +166,7 @@ export interface CosmeticGroupVm {
 }
 
 function equipBlockedReason(c: CampaignState, def: CosmeticDef): string | null {
-  if (cosmeticSlot(def.kind) === null) return 'Banner hängen in der Halle und lassen sich nicht anlegen.';
+  if (cosmeticSlot(def.kind) === null) return 'Banner werden nicht getragen. Dieses hängt in eurer Halle: im Reiter „Trophäen“.';
   if (def.kind === 'title' && !featureOpen(c, FEATURE.TROPHY_TITLES)) return `Titel verleiht Fenn erst hier: ${featureRequirement(FEATURE.TROPHY_TITLES)}.`;
   return null;
 }

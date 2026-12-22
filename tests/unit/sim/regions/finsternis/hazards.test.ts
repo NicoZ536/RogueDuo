@@ -8,7 +8,7 @@ import { HF } from '../../../../../src/sim/combat/flags';
 import { hasStatus, statusStacks } from '../../../../../src/sim/combat/status';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor } from '../../../../../src/sim/core/entities';
 import { getModifierScript } from '../../../../../src/sim/enemies/modifiers';
-import { fiRoom, inLight, snuff } from '../../../../../src/sim/regions/finsternis/room';
+import { addLantern, fiRoom, inLight, snuff } from '../../../../../src/sim/regions/finsternis/room';
 import { DB, Recorder, loadout, mkRoom, openRoom, put, setInput, spawn, sturdy } from './kit';
 
 interface Lab {
@@ -340,10 +340,10 @@ describe('props', () => {
     put(s.sim, 0, 4, 26);
     s.sim.world.soulEnergy = 10;
     const prop = (id: string) => s.sim.world.props.find((p) => p.active && p.def.id === id)!;
-    damageProp(s.sim.world, prop('fi_corona_shard'), 500, s.p, 'physical');
+    damageProp(s.sim.world, prop('fi_corona_shard'), 1e6, s.p, 'physical');
     s.rec.run(0.1);
     expect(s.sim.world.soulEnergy).toBeGreaterThanOrEqual(19.9);
-    damageProp(s.sim.world, prop('fi_void_growth'), 500, s.p, 'physical');
+    damageProp(s.sim.world, prop('fi_void_growth'), 1e6, s.p, 'physical');
     s.rec.run(0.5);
     const z = s.sim.world.zones.find((q) => q.active && q.def.id === 'fi_verderbnis_rest')!;
     expect(z.radius).toBe(2);
@@ -372,6 +372,64 @@ describe('modifiers', () => {
     m.run.onRoomStart!(home.sim.world, m.def);
     expect(home.sim.world.hazards.length).toBe(1);
     expect(fiRoom(home.sim.world).lanterns.filter((q) => q.it.on).length).toBe(3);
+  });
+  /** A lone player in a forest room under the deep sun; `step` moves him. Returns the hits by the pulse. */
+  function deepSun(step: (s: Lab, echo: { x: number; y: number } | null) => void, seconds: number): { hits: number; echoes: number[]; s: Lab } {
+    const m = script('mod_fi_tiefe_sonne');
+    const s = lab([], 1, (l) => void (l.scene = 'fluesterwald'));
+    s.sim.world.modifiers = [{ def: m.def }] as never;
+    m.run.onRoomStart!(s.sim.world, m.def);
+    foe(s.sim);
+    const echoes: number[] = [];
+    let until = 0;
+    s.rec.run(seconds, () => {
+      const r = fiRoom(s.sim.world);
+      const up = r.echoUntil > s.sim.time;
+      if (up && r.echoUntil !== until) {
+        until = r.echoUntil;
+        echoes.push(Math.hypot(r.echoX - s.p.x, r.echoY - s.p.y));
+      }
+      step(s, up ? { x: r.echoX, y: r.echoY } : null);
+    });
+    return { hits: s.rec.damage.filter((d) => d.target === s.p.id && !d.dot).length, echoes, s };
+  }
+  it('Tiefe Sonne, alone: who stands still is hit, who walks to the echo in time is not', () => {
+    const still = deepSun(({ sim }) => void put(sim, 0, 8, 24), 40);
+    expect(still.echoes.length).toBeGreaterThanOrEqual(2);
+    for (const d of still.echoes) expect(d).toBeCloseTo(9, 1);
+    expect(still.hits).toBe(still.echoes.length);
+    let first = true;
+    const runs = deepSun(({ sim, p }, echo) => {
+      if (first) put(sim, 0, 8, 24);
+      first = false;
+      const d = echo ? Math.hypot(echo.x - p.x, echo.y - p.y) : 0;
+      if (d > 2) setInput(sim, 0, (echo!.x - p.x) / d, (echo!.y - p.y) / d);
+      else setInput(sim, 0);
+    }, 40);
+    expect(runs.echoes.length).toBeGreaterThanOrEqual(2);
+    expect(runs.hits).toBe(0);
+  });
+  it('Tiefe Sonne: a lantern saves once, then it stays dark over the next pulse and lights up again', () => {
+    const s = deepSun(({ sim }) => {
+      const it = fiRoom(sim.world).lanterns[0].it;
+      put(sim, 0, it.x + 1.5, it.y);
+    }, 40.8);
+    expect(s.echoes.length).toBe(2);
+    expect(s.hits, 'saved by the first light, hit in the dark').toBe(1);
+    s.s.rec.run(8, () => void put(s.s.sim, 0, 8, 24));
+    expect(fiRoom(s.s.sim.world).lanterns[0].it.on).toBe(true);
+  });
+  it('Tiefe Sonne: between two lanterns nobody is safe for good either', () => {
+    let second = false;
+    const s = deepSun(({ sim }) => {
+      const it = fiRoom(sim.world).lanterns[0].it;
+      if (!second) addLantern(sim.world, it.x + 5, it.y);
+      second = true;
+      put(sim, 0, it.x + 2.5, it.y);
+    }, 40.8);
+    expect(fiRoom(s.s.sim.world).lanterns.length).toBe(2);
+    expect(s.echoes.length).toBe(2);
+    expect(s.hits).toBe(1);
   });
   it('Hungrige Schwelle: one a second, and at zero everybody rages', () => {
     const m = script('mod_fi_hungrige_schwelle');

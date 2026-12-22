@@ -261,6 +261,21 @@ const CS = [
   ]),
 ];
 
+/** Every later victory: the question is answered, the short scene says so (CutsceneDef.repeatWith). */
+const deathRepeat = cutscene('cs_boss_letzter_koenig_death_wieder', 'Die Audienz ist beendet', [
+  { t: 'letterbox', on: true },
+  { t: 'music', id: 'music_boss_letzter_koenig_gambe' },
+  { t: 'camera', to: { tag: 'boss' }, zoom: 1.4, dur: 1.5, ease: 'out' },
+  { t: 'anim', tag: 'boss', anim: 'defeat' },
+  { t: 'sfx', id: 'sfx_vr_krone_faellt' },
+  { t: 'vfx', fx: 'fx_vr_krone_rollt', at: { tag: 'boss' }, scale: 1 },
+  line('boss_letzter_koenig', 'Ihr habt Uns schon geantwortet. Wir halten Uns daran.', 4.5),
+  { t: 'letterbox', on: false },
+]);
+deathRepeat.codex = false;
+for (const c of CS) if (c.id === 'cs_boss_letzter_koenig_death') c.repeatWith = deathRepeat.id;
+CS.push(deathRepeat);
+
 DB.cutscenes.addAll(CS);
 
 export const VR_CUTSCENE_COUNT = CS.length;

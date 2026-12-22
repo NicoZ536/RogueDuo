@@ -19,6 +19,7 @@
  * Model ids (ClassDef.model, EnemyDef.model, SummonDef.model, NpcDef.model) refer to ModelRecipes registered in
  * src/render/models. Unknown model ids fall back to an archetype derived from the id prefix (never crash).
  */
+import type { AnimId } from '../data/types';
 import type { SceneId, WeaponFamilyId } from '../shared/ids';
 import type { RoomLayout, SimEvent, SnapEntity } from '../sim/api';
 
@@ -138,6 +139,29 @@ export interface PortraitOptions {
   tint?: string;
 }
 
+/** One 'anim' step of a cutscene, see CutsceneStep. */
+export interface StageCue {
+  /** Mark of the figure: 'p1' | 'p2' | 'boss' | 'npc'. */
+  tag: string;
+  anim: AnimId;
+  to?: { x: number; y: number } | { tag: string };
+  who?: string;
+}
+
+/** Acting in cutscenes. Presentation only: the simulation keeps every figure where it is. */
+export interface SceneStage {
+  /**
+   * A scene starts. `cues` = its 'anim' steps, so that a boss that has just fallen stays on the stage until it is
+   * needed. `ambient`: the scene runs beside the fight, poses give way to the first action of the simulation.
+   */
+  begin(cues: readonly StageCue[], ambient?: boolean): void;
+  cue(c: StageCue): void;
+  /** The scene is over (also when skipped): poses are dropped, everybody returns to their place. */
+  end(): void;
+  /** Where the figure of a mark is drawn right now; false = the stage knows no such figure. */
+  find(tag: string, out: { x: number; y: number }): boolean;
+}
+
 export interface GameRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly camera: CameraControl;
@@ -180,6 +204,9 @@ export interface GameRenderer {
     player: number,
     appearance: { weapon?: WeaponFamilyId | null; tint?: string | null; aura?: string | null; trail?: string | null; glow?: string | null },
   ): void;
+
+  /** OPTIONAL (additive): acting of the figures in cutscenes. */
+  readonly stage?: SceneStage;
 
   dispose(): void;
 }

@@ -9,6 +9,7 @@
  *  - at least one shrine; no path can avoid it (a full shrine layer in the middle of the run)
  *  - `elites` elite rooms on distinct layers (as many as the layer count allows)
  *  - one single-node story layer per open story beat (every path passes through it)
+ *  - no path leads through three ordinary fights in a row (`varyFights`): a longer run brings change, not filler
  *  - optionally one hidden secret node: reachable through a secret exit of one room, rejoining the next layer
  */
 import type { RoomType } from '../../shared/ids';
@@ -58,6 +59,10 @@ const FILL: readonly (readonly [RoomType, number])[] = [
   ['rest', 4],
   ['merchant', 4],
 ];
+/** What takes the place of a third ordinary fight in a row. */
+const CHANGE = FILL.filter((f) => f[0] === 'event' || f[0] === 'treasure' || f[0] === 'challenge' || f[0] === 'puzzle');
+/** Longest row of ordinary fights on any path. */
+export const MAX_FIGHT_ROW = 2;
 const HINTS: Partial<Record<RoomType, string>> = { elite: 'elite', treasure: 'rich', rest: 'safe', merchant: 'safe', shrine: 'safe', event: 'unknown', challenge: 'danger', miniboss: 'danger', boss: 'danger' };
 /** Types that may hide a secret exit. */
 const SECRET_HOSTS: readonly RoomType[] = ['combat', 'elite', 'treasure', 'event'];
@@ -197,6 +202,8 @@ export function generateExpeditionMap(o: MapGenOptions): GeneratedMap {
     for (const id of a) nodes[id].next.sort((x, y) => nodes[x].lane - nodes[y].lane);
   }
 
+  varyFights(nodes, layers, (o.seed ^ 0x51ab7e3d) >>> 0);
+
   // ── hidden secret node ─────────────────────────────────────────────────────
   if (rng.chance(o.secretChance ?? 0.5)) {
     // the skipped layer must be an ordinary one, so that no guaranteed room (shrine, story) can be bypassed
@@ -214,6 +221,25 @@ export function generateExpeditionMap(o: MapGenOptions): GeneratedMap {
   }
 
   return { map: { nodes, current: 0, visited: [0], choices: [] }, info, layers };
+}
+
+/** Turns every ordinary fight that would be the third in a row on some path into something else (its own random stream). */
+function varyFights(nodes: MapNode[], layers: number[][], seed: number): void {
+  const rng = new Rng(seed);
+  const row = new Array<number>(nodes.length).fill(0); // longest row of fights that ends in this node
+  for (const ids of layers)
+    for (const id of ids) {
+      const n = nodes[id];
+      if (n.type !== 'combat') continue;
+      for (const m of nodes) if (m.next.includes(id) && row[m.id] > row[id]) row[id] = row[m.id];
+      if (++row[id] <= MAX_FIGHT_ROW) continue;
+      const taken = ids.map((i) => nodes[i].type);
+      const fresh = CHANGE.filter((f) => !taken.includes(f[0]));
+      n.type = (rng.weighted(fresh.length > 0 ? fresh : CHANGE, (f) => f[1]) ?? CHANGE[0])[0];
+      delete n.hint;
+      if (HINTS[n.type]) n.hint = HINTS[n.type];
+      row[id] = 0;
+    }
 }
 
 /** Rule check used by the tests (and as a debug aid). Returns a list of violations. */
@@ -274,6 +300,8 @@ export function validateMap(g: GeneratedMap, o: MapGenOptions): string[] {
   const beats = nodes.filter((n) => n.type === 'story').map((n) => g.info[n.id].beat);
   const wantBeats = o.storyBeats.slice(0, Math.max(0, L - 5));
   if (beats.join(',') !== wantBeats.join(',')) errs.push(`story beats ${beats.join(',')} != ${wantBeats.join(',')}`);
+  const row = (n: MapNode): number => (n.type === 'combat' ? 1 + Math.max(0, ...nodes.filter((m) => m.next.includes(n.id)).map(row)) : 0);
+  for (const n of nodes) if (row(n) > MAX_FIGHT_ROW) errs.push(`node ${n.id} is ordinary fight number ${row(n)} in a row`);
   const hidden = nodes.filter((n) => n.hidden);
   if (hidden.length > 1) errs.push('more than one hidden node');
   for (const h of hidden) {

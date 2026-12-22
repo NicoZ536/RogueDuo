@@ -2,11 +2,17 @@
 import '../../../src/data/content';
 import { describe, expect, it } from 'vitest';
 import { DB, finalizeRegistry } from '../../../src/data/registry';
+import { hasBannerArt } from '../../../src/ui/panels/codex/trophy/bannerArt';
 import type { RewardDef } from '../../../src/data/types';
 
 finalizeRegistry();
 
 describe('cosmetics', () => {
+  it('banners name an image the trophy hall can draw', () => {
+    const banners = DB.cosmetics.all().filter((c) => c.kind === 'banner');
+    expect(banners.length).toBeGreaterThan(4);
+    expect(banners.filter((c) => !hasBannerArt(c.value)).map((c) => `${c.id}: ${c.value}`)).toEqual([]);
+  });
   it('rewards only name registered cosmetics', () => {
     const missing = new Set<string>();
     const check = (r: RewardDef | undefined): void => {

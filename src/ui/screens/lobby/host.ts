@@ -7,7 +7,7 @@ import { icon } from '../../core/icon';
 import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
-import { errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
+import { JOIN_QR_CAPTION, errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
 import { joinFailedText, joinRequestCard } from './joinAssist';
 import { ScannerView } from './scanner';
 
@@ -175,7 +175,7 @@ export class LobbyHostScreen extends Screen {
     if (state.joinUrl && state.joinUrl !== p.qrText) {
       p.qrText = state.joinUrl;
       clear(p.qr);
-      p.qr.appendChild(qrCard(state.joinUrl, 'Mit der Kamera oder in „Lobby beitreten“ scannen'));
+      p.qr.appendChild(qrCard(state.joinUrl, JOIN_QR_CAPTION));
     }
     setText(p.line, linkText(state));
     p.failed.hidden = !state.error;

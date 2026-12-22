@@ -3,6 +3,8 @@
  * Importing this module registers the three panels; the app opens them with ui.openPanel(id, { tab }).
  */
 import './codex.css';
+import './trophy/collection.css';
+import './training/affixes.css';
 import { registerPanel } from '../../core/registry';
 import { LibraryPanel } from './library/panel';
 import { TrainingPanel } from './training/panel';

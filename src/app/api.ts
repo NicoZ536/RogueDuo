@@ -137,7 +137,7 @@ export interface AppContext {
   toast(text: string, style?: 'info' | 'good' | 'bad' | 'loot'): void;
   confirm(opts: { title: string; text: string; ok?: string; cancel?: string; danger?: boolean }): Promise<boolean>;
   /** Run the device benchmark and store the result in settings. */
-  runBenchmark(): Promise<{ score: number; preset: string }>;
+  runBenchmark(): Promise<{ score: number; preset: string; report?: string }>;
   readonly lobby: LobbyState | null;
   readonly version: string;
 }

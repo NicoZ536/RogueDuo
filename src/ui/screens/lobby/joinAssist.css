@@ -50,6 +50,10 @@
   font-size: var(--rd-fs-sm);
   pointer-events: auto;
 }
+/* the button keeps a strip of its own: a window opened below it (pause) moves up and scrolls if it has to */
+:has(> .rd-joinassist > .rd-joinassist__offer:not([hidden])) .rd-panelhost--window {
+  padding-bottom: calc(var(--rd-pad-b) + 52px);
+}
 .rd-joinassist__offer b {
   color: var(--rd-gold-hi);
   letter-spacing: 0.08em;

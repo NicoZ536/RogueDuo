@@ -16,6 +16,7 @@ const L: LoreDef[] = [
     category: 'bossakte',
     region: R,
     order: 14,
+    unlockFlag: 'exp_vr_exp1_done',
     text: paras(
       'Bezeichnung: Schleusenmeister der Kronschleusen. Stundenwerk aus Sahrem, Baureihe drei. In den Gassen „der Gezeitenwächter“ genannt.',
       'Bauart: Der Rumpf ist ein Schleusenrad, die vier Arme enden in Ventilen, der Kopf ist eine Bronzeglocke mit einem Auge aus Sonnenglas. Geliefert 1273 E. Z., um Tiefenhall gegen die Frühjahrsflut zu halten. Elf Jahre lang ist kein Keller vollgelaufen.',
@@ -31,6 +32,7 @@ const L: LoreDef[] = [
     category: 'bossakte',
     region: R,
     order: 15,
+    unlockFlag: 'exp_vr_exp2_done',
     text: paras(
       'Name: Dame Irmeline, Erste Kammerfrau und Amme Ihrer Hoheit der Prinzessin. Im Dienst des Hauses Elar seit 1271 E. Z., dem Geburtsjahr der Prinzessin.',
       'Herkunft: Tochter eines Fährmanns vom Kronsee. Kam als Amme an den Hof und blieb, als niemand mehr eine Amme brauchte – weil die Prinzessin sie brauchte.',

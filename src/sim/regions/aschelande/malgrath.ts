@@ -67,7 +67,7 @@ registerBossMechanic(YARD, {
       y.sideOpen = true;
       if (c.phaseIndex === 0) openChannels(w, 'channel', mp(c, YARD, 'warn', 2.5));
       openChannels(w, 'side', mp(c, YARD, 'warn', 2.5));
-      w.emit({ t: 'env', change: 'channels_all' });
+      w.emit({ t: 'env', change: 'channels_all', hold: 'arena' });
     }
     const s = mechState(boss, YARD);
     s.n[0] += c.dt;
@@ -95,7 +95,7 @@ registerBossMechanic(YARD, {
       const d = c.w.delayed[i];
       if (d.fn && Array.isArray(d.ref) && (d.ref === cellsNamed(l, 'channel') || d.ref === cellsNamed(l, 'side'))) d.fn = null;
     }
-    c.w.emit({ t: 'env', change: 'channels_closed' });
+    c.w.emit({ t: 'env', change: 'channels_closed', hold: 'arena' });
   },
 });
 
@@ -251,7 +251,7 @@ function bellFalls(w: World, boss: Actor, y: Yard): void {
   applyStatus(w, boss, VULNERABLE, 1, secs, null, true);
   addBuff(boss, BELL_BUFF, 'Unter der Glocke', 'chain:frost', stats, secs, 1, 1, true);
   const c = tagOf(w, 'center');
-  w.emit({ t: 'env', change: 'bell_down' });
+  w.emit({ t: 'env', change: 'bell_down', hold: 'bell' });
   w.emit({ t: 'announce', text: 'Die Glocke fällt!', sub: 'Malgrath kniet – jetzt!', style: 'success' });
   w.emit({ t: 'shake', amount: 0.8, dur: 0.5 });
   const car = mechCarrier(def as never, CHAINS);
@@ -312,7 +312,7 @@ registerBossMechanic(CHAINS, {
       setBossSpecial(w, Math.max(0, s.t) / mp(c, CHAINS, 'vulnerable', 5), 'Unter der Glocke');
       if (s.t > 0) return;
       s.step = 0;
-      w.emit({ t: 'env', change: 'bell_up' });
+      w.emit({ t: 'env', change: 'bell_up', hold: 'bell' });
     }
     if (s.t2 > 0) {
       s.t2 = 0;

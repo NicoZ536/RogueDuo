@@ -134,12 +134,39 @@ export function aiStop(c: AiCtx): void {
   c.ai.moveX = c.ai.moveY = 0;
 }
 
+/** Steps by which the active modifiers open the attacks of wardens and bosses early (script 'mod_boss_gate'). */
+function bossGateLevels(w: World): number {
+  let n = 0;
+  for (let i = 0; i < w.modifiers.length; i++) {
+    const m = w.modifiers[i].def;
+    if (m.script === 'mod_boss_gate') n += m.params?.levels ?? 1;
+  }
+  return n;
+}
+/**
+ * Is this locked attack among the next `bossGateLevels` steps this boss would learn on higher difficulties? A step is a
+ * difficulty on which he has something new — most of them learn nothing on Veteran, so plain levels would often be empty.
+ */
+function gateOpened(w: World, def: BossDef, order: number, min: number): boolean {
+  const steps = bossGateLevels(w);
+  if (steps <= 0) return false;
+  let seen = 0;
+  let before = 0;
+  for (let i = 0; i < def.attacks.length; i++) {
+    const m = def.attacks[i].minDifficulty;
+    if (m === undefined || m <= order || m >= min || (seen & (1 << m)) !== 0) continue;
+    seen |= 1 << m;
+    before++;
+  }
+  return before < steps;
+}
 /** Difficulty / New Game Plus / boss phase gate of one attack (EnemyAttackDef.minDifficulty, ngPlus, BossPhaseDef.attacks). */
 export function aiAttackAllowed(w: World, def: EnemyDef | BossDef, ai: AiState, atk: EnemyAttackDef): boolean {
   if (atk.ngPlus && !w.ngPlus) return false;
   if (atk.minDifficulty !== undefined) {
     const d = DB.difficulties.find(w.difficultyId);
-    if ((d ? d.order : 0) < atk.minDifficulty) return false;
+    const order = d ? d.order : 0;
+    if (order < atk.minDifficulty && !(isBossDef(def) && gateOpened(w, def, order, atk.minDifficulty))) return false;
   }
   if (ai.phase >= 0 && isBossDef(def)) {
     const ph = def.phases[ai.phase];

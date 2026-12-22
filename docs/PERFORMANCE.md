@@ -114,7 +114,10 @@ nichts, lautet die Empfehlung `low`. `presetFromReport(report)` liefert `null` b
 
 - `refreshHz` / `refreshSnapped`: kürzester stabiler Durchschnittsabstand aller Abschnitte, eingerastet auf
   30 / 60 / 90 / 120 / 144 / 165 / 240 Hz (±6 %, p95 ≤ 1,25 × Ø). Rastet nichts ein, lief das Gerät nie im Takt des
-  Bildschirms — der Wert ist dann nur eine **Untergrenze**.
+  Bildschirms — der Wert ist dann nur eine **Untergrenze**. Ein eingerasteter Wert ab 55 Hz gilt danach für den
+  Qualitätsregler als Bildschirmrate (`PerfControl.benchmarkDone`).
+- `memory`: höchster JS-Heap am Ende eines Abschnitts (nur Chrome gibt ihn preis; sonst steht im Bericht „nicht
+  messbar") sowie Geometrien, Texturen und Shader des Renderers.
 - `limitedBy`: `display` (Referenz läuft im Bildschirmtakt), `gpu` (60 % Auflösung spart ≥ 15 % Zeit), `cpu` (spart
   < 7 % oder JS füllt ≥ 60 % des Bildes), sonst `mixed`. `cpuBound` / `gpuBound` sind dieselben Hinweise als Flags.
 - `shadowCostMs`, `postCostMs`, `scaleGain`: Differenzen zur Referenz (bei `display` naturgemäß ≈ 0).
@@ -148,6 +151,12 @@ seine Dauer `canvas.style.visibility = 'visible'` und danach den alten Wert zur�
 Menü-Oberfläche deckend über dem Canvas, ist ungeprüft, ob iOS trotzdem präsentiert — der Benchmark-Screen sollte
 den Canvas sichtbar zeigen.
 
+### Wo der Spieler ihn findet
+
+Einstellungen → Grafik → „Leistungstest starten"; „Details" zeigt danach den ganzen Bericht (`formatReportText`) mit
+„Bericht kopieren". Solange die Stufe „Automatisch" ist und kein Ergebnis vorliegt, bietet ihn auch eine abwählbare
+Zeile unten im Hauptmenü an (`src/ui/screens/deviceTest.ts`).
+
 ## 4. Dynamische Qualität (`createDynamicQuality`)
 
 ```ts
@@ -157,10 +166,11 @@ loop.add(monitor.frameListener());   // idle(dt) → monitor.sample(dt)
 loop.add(dq.frameListener());        // idle(dt) → dq.update(dt)   — NACH dem Monitor; neue roomId → dq.roomChanged()
 ```
 
-`targetFps: 0` folgt der Bildwiederholrate, die der Monitor beobachtet hat. `preset` ist ein Stufenname oder eine
+`targetFps: 0` folgt der Bildwiederholrate (siehe „Welche Bildrate gilt als Bildschirmrate"). `preset` ist ein Stufenname oder eine
 vollständige `QualitySettings`. `dq.level`, `dq.maxLevel`, `dq.label`, `dq.capped`, `dq.effectiveTargetFps` zeigen
 den Zustand; `setPreset`, `setTargetFps`, `setEnabled(false)` und `dispose()` stellen jeweils die Basis wieder her.
-**In der App ist der Regler noch nicht verdrahtet** (`src/app/boot.ts` nutzt bisher nur Overlay und Leistungstest).
+In der App verdrahtet `src/app/perfControl.ts` Monitor, Regler und Grafikeinstellungen; `boot.ts` ruft es aus der
+Bildschleife auf. In den Menüs lernt es nur die Bildschirmrate, gesteuert wird die Qualität allein in einer Sitzung.
 
 ### Leiter
 
@@ -210,9 +220,26 @@ beobachtet. Die exponentiell wachsende Sperre macht daraus höchstens eine Handv
 Minuten (Unit-Test „oscillation attempt") — kein Pendeln.
 
 Warum die „Grenze von außen": Verlangt die Einstellung 120 fps, liefert der Browser aber 60 (Safari-Grenze,
-Stromsparmodus), dann hilft keine Qualitätsstufe. Normalerweise greift schon die Bildschirm-Schätzung des Monitors
-(er hat in den Menüs die echte Rate gesehen, der Regler zielt nie darüber). Taucht die Grenze erst später auf,
-erkennt der Regler nach drei wirkungslosen Schritten, dass er nichts ausrichten kann.
+Stromsparmodus), dann hilft keine Qualitätsstufe. Ist die Bildschirmrate bekannt, zielt der Regler nie darüber.
+Taucht die Grenze erst später auf, erkennt er nach drei wirkungslosen Schritten, dass er nichts ausrichten kann.
+
+### Welche Bildrate gilt als Bildschirmrate (`src/perf/displayRate.ts`)
+
+Ein überlastetes Gerät läuft hinter VSync genauso gleichmäßig wie ein langsamer Bildschirm: 20 ms Arbeit sind auf 60 Hz
+stabile 30 fps, 11 ms auf 120 Hz stabile 60 fps. Eine unter Last gesehene Rate beweist deshalb nur, dass der Bildschirm
+**mindestens** so schnell ist (`refreshHz`, Overlay). Als Obergrenze (`displayHz`) zählt eine Rate nur, wenn
+
+1. sie in den Menüs gemessen wurde (ohne Spielszene; 60 Animation-Frames, davon ≥ 60 % im selben kürzesten Takt),
+2. der Leistungstest auf sie eingerastet ist, oder
+3. drei Reduktionen das Gerät nicht schneller gemacht haben oder alle ausgeschöpft sind und das Ziel 3 s lang verfehlt
+   bleibt (dann gilt die höchste stabil gesehene Rate; sonst jagte ein 60-Hz-Gerät mit viel CPU-Arbeit dauerhaft 120 fps).
+
+Werte unter 55 Hz werden nie übernommen: 30 fps bedeuten Überlast oder Stromsparmodus. Eine bekannte Rate steigt, wenn
+später eine höhere gesehen wird, und fällt nie. Solange nichts bekannt ist, gilt die eingestellte Begrenzung als Ziel,
+bei „Unbegrenzt" 120 fps. Gemessen werden alle Animation-Frames des Browsers, auch die von der Begrenzung übersprungenen.
+
+Nachweis (virtuelle Bildschirme, keine Gerätewerte): `tests/unit/app/perf-control.test.ts` lässt Schleife, Monitor, Regler
+und dynamische Auflösung mit 60, 90, 120 und 144 Hz laufen, vom ersten Bild an überlastet, mit und ohne vorheriges Menü.
 
 **Bekannte Nebenwirkungen:** Schatten- und Bloom-Wechsel kompilieren Shader neu (kurzer Ruckler, deshalb die
 0,75 s Pause). Laut `docs/RENDER_GUIDE.md` §9 wertet der Renderer-Kern `particles` und
@@ -294,7 +321,9 @@ den verwendeten Renderer.
 - **Thermische Drosselung:** Nach einigen Minuten Volllast senkt iOS CPU-/GPU-Takt und zum Teil die
   Bildschirmrate. Ein Leistungstest auf kaltem Gerät ist deshalb optimistisch.
 - **„Unbegrenzt" (fpsCap 0) vs. feste Grenze:** „Unbegrenzt" heißt nur „jedes Animation-Frame nutzen" — die Rate
-  bestimmt der Browser. Eine feste 60 auf einem 120-Hz-Gerät überspringt jedes zweite Frame (gleichmäßig). Eine
+  bestimmt der Browser. Eine feste 60 auf einem 120-Hz-Gerät überspringt jedes zweite Frame (gleichmäßig). Teilt die
+  Begrenzung die Bildschirmrate nicht, stimmt der Durchschnitt, aber nicht jeder Abstand ist gleich: 60 auf 90 Hz zeigt
+  zwei von drei Frames (11 und 22 ms im Wechsel), 120 auf 144 Hz fünf von sechs. Das Overlay kann dabei gelb werden. Eine
   feste 120 kann nichts erzwingen. Für Akku und Wärme ist 60 auf dem Telefon oft die bessere Wahl.
 - **Zeitauflösung:** Safari rundet Zeitstempel auf 1 ms. Einzelne Bildzeiten sind dann 8 oder 9 ms statt 8,33;
   Mittelwerte stimmen, die Schwellen (55 / 100 fps im p95) sind so gewählt, dass die Rundung sie nicht kippt.

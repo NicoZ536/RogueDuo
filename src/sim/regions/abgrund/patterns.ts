@@ -109,8 +109,8 @@ registerAttackPattern('ab_echo_shot', {
     const n = Math.max(1, Math.round(P(c, 'count', 1)));
     for (let k = 0; k < n; k++) {
       const shape = { k: 'rect' as const, len: P(c, 'length', 16), width: P(c, 'width', 0.6) };
-      if (k === 0) enemyTelegraph(c, shape, c.e.x, c.e.y, lane(c, k, n), c.atk.windup);
-      else teleExtra(c, shape, c.e.x, c.e.y, lane(c, k, n), c.atk.windup);
+      if (k === 0) enemyTelegraph(c, shape, c.e.x, c.e.y, lane(c, k, n), c.atk.windup, true);
+      else teleExtra(c, shape, c.e.x, c.e.y, lane(c, k, n), c.atk.windup, true);
     }
   },
   fire(c) {

@@ -32,11 +32,11 @@
   opacity: 1;
 }
 .rdh-act.is-cd .rdh-act__icon {
-  opacity: 0.4;
+  opacity: 0.45;
 }
 /* not usable without a cooldown = missing resource / nothing to use it on: drained */
 .rdh-act.is-unusable .rdh-act__icon {
-  opacity: 0.38;
+  opacity: 0.7;
   filter: grayscale(1);
 }
 .rdh-act__num {
@@ -45,9 +45,7 @@
   font-weight: 700;
   line-height: 1;
   color: #fff;
-  text-shadow:
-    0 0 4px #000,
-    0 1px 2px #000;
+  text-shadow: var(--rdh-outline);
 }
 .rdh-act__pips {
   position: absolute;
@@ -62,7 +60,9 @@
   height: calc(4 * var(--u));
   transform: rotate(45deg);
   background: #17131f;
-  box-shadow: 0 0 0 1px rgba(217, 179, 106, 0.6);
+  box-shadow:
+    0 0 0 1px var(--rd-gold),
+    0 0 0 2px var(--rdh-ink);
 }
 .rdh-act__pips > i.is-on {
   background: var(--rd-gold-hi);
@@ -75,10 +75,7 @@
   font-weight: 700;
   line-height: 1;
   color: var(--rd-bone);
-  text-shadow:
-    0 0 3px #000,
-    0 0 3px #000,
-    0 1px 2px #000;
+  text-shadow: var(--rdh-outline);
 }
 /* charge ring (ultimate) / hold progress (interact): a 2 px line on the rim */
 .rdh-act__ring {
@@ -165,10 +162,7 @@
   font-weight: 700;
   line-height: 1;
   color: var(--rd-gold-hi);
-  text-shadow:
-    0 0 4px #000,
-    0 0 4px #000,
-    0 1px 2px #000;
+  text-shadow: var(--rdh-outline);
   animation: rdh-label 3.2s ease both;
 }
 .rdi-root.is-left .rdh-act__label {

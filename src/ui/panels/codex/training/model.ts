@@ -23,6 +23,8 @@ export interface TrainingAccess {
   dummy: boolean;
   meter: boolean;
   enemies: boolean;
+  /** Regular enemies may be summoned as elites with chosen affixes. */
+  elites: boolean;
   bosses: boolean;
   /** "Trainingshalle Stufe 2 – Übungsplatz" for the locked features. */
   meterReq: string;
@@ -35,6 +37,7 @@ export function trainingAccess(c: CampaignState): TrainingAccess {
     dummy: featureOpen(c, FEATURE.TRAIN_DUMMY),
     meter: featureOpen(c, FEATURE.TRAIN_DPS),
     enemies: featureOpen(c, FEATURE.TRAIN_ENEMIES),
+    elites: featureOpen(c, FEATURE.TRAIN_ELITES),
     bosses: featureOpen(c, FEATURE.TRAIN_BOSSES),
     meterReq: featureRequirement(FEATURE.TRAIN_DPS),
     enemiesReq: featureRequirement(FEATURE.TRAIN_ENEMIES),

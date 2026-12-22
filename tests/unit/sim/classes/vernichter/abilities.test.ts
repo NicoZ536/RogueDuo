@@ -52,8 +52,8 @@ describe('Vernichter: basic attacks', () => {
     setInput(l.sim, 0);
     stepSec(l.sim, 0.3);
     const hits = hitsOn(drain(l.sim), e).map((h) => Math.round(h.amount));
-    expect(hits.slice(0, 3)).toEqual([90, 95, 150]);
-    near(lost(side), 150);
+    expect(hits.slice(0, 3)).toEqual([100, 105, 195]);
+    near(lost(side), 195);
     expect(l.pl.resource).toBeGreaterThanOrEqual(24); // 8 rage per swing, once per swing
   });
 
@@ -106,7 +106,7 @@ describe('Vernichter: starter skills and dash', () => {
     const e = foe(l, 10, 5);
     const out = foe(l, 14, 5);
     cast(l, Slot.Skill1, 0.4);
-    near(lost(e), 240);
+    near(lost(e), 280);
     expect(hasStatus(e, 'stun')).toBe(true);
     expect(lost(out)).toBe(0);
     expect(l.pl.resource).toBeGreaterThan(72); // 100 − 25, minus a moment of decay
@@ -120,8 +120,8 @@ describe('Vernichter: starter skills and dash', () => {
     cast(l, Slot.Skill2, 1);
     expect(l.w.zones.some((z) => z.active && z.tags.includes('wind'))).toBe(true);
     stepSec(l.sim, 2);
-    expect(lost(e) / 50).toBeGreaterThanOrEqual(8);
-    expect(lost(e) / 50).toBeLessThanOrEqual(9.01);
+    expect(lost(e) / 58).toBeGreaterThanOrEqual(8);
+    expect(lost(e) / 58).toBeLessThanOrEqual(9.01);
     expect(l.w.zones.some((z) => z.active)).toBe(false);
   });
 
@@ -207,7 +207,7 @@ describe('Vernichter: specialisation skills and ultimates', () => {
     const e = bag(l, 9.8, 5);
     const before = l.a.hp;
     cast(l, Slot.Skill1, 0.3);
-    near(lost(e), 260);
+    near(lost(e), 230);
     expect(l.a.hp - before).toBeGreaterThan(l.a.maxHp * 0.12 - 1);
   });
 
@@ -215,7 +215,7 @@ describe('Vernichter: specialisation skills and ultimates', () => {
     const l = lab({ skills: ['vn_blutdurst', 'vn_todesurteil', 'vn_kriegsschrei'] });
     const e = bag(l, 9.8, 5);
     cast(l, Slot.Skill2, 0.4);
-    near(lost(e), 300);
+    near(lost(e), 260);
     expect(hasStatus(e, 'mark')).toBe(true);
     const hit = hitsOn(drain(l.sim), e)[0]!;
     expect(hit.dtype).toBe('soul');
@@ -224,7 +224,7 @@ describe('Vernichter: specialisation skills and ultimates', () => {
     low.hp = 3e4;
     stepSec(l.sim, 0.4);
     cast(l, Slot.Skill2, 0.4);
-    near(3e4 - low.hp, 600);
+    near(3e4 - low.hp, 520);
   });
 
   it('ultimates: Weltenspalter, Ehernes Bollwerk, Seelenernte', () => {

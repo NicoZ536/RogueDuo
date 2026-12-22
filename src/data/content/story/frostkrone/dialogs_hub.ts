@@ -1,13 +1,14 @@
 /**
  * Chapter IV – Frostkrone: hub dialogs owned by this package (STORY_BIBLE §8, §16.1):
  * dlg_ilm_auftrag_fk, dlg_<npc>_nach_fk ×7, dlg_ysolde_fieber, dlg_ysolde_tauherz (D9, + continuations).
+ * Maren at the gate: dlg_maren_tor(_verraten), dlg_maren_brief (hand-in of sq_fk_joss_brief), dlg_maren_abschied.
  * Order/conditions live in ../npcs.ts. Branch flags: decision_eis_tauen / _bewahren (Brannok).
  */
 import { DB } from '../../../registry';
 import type { DialogDef } from '../../../types';
 import { S, dialog } from './helpers';
 
-const { ilm: IL, brannok: BR, ysolde: YS, orrin: OR, selma: SE, reva: RV, fenn: FE, p1: P1, p2: P2, narrator: NA } = S;
+const { ilm: IL, brannok: BR, ysolde: YS, orrin: OR, selma: SE, reva: RV, fenn: FE, maren: MA, p1: P1, p2: P2, narrator: NA } = S;
 
 const defs: DialogDef[] = [];
 
@@ -122,7 +123,7 @@ defs.push(
         {
           text: 'Es ist deins.',
           setFlags: ['decision_tauherz_ysolde', 'story_tauherz_entschieden'],
-          reward: { consumables: { potion_heal: 3, potion_regen: 2 } },
+          reward: { consumables: { potion_regen: 3 } },
           next: 'dlg_ysolde_tauherz_ysolde',
           consequence: 'Ein Leben in der Zuflucht hängt daran.',
         },
@@ -196,6 +197,48 @@ defs.push(
     [FE, 'Ein …'],
     [FE, 'Ich schreibe das später. Ja? Die Tinte ist – die Tinte ist zu kalt.'],
     [NA, 'Fenn legt die Feder neben die leere Seite und lässt sie dort liegen.'],
+  ]),
+);
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Maren – outside the gate until she has Joss' letter. The players may bring it before or after D4 (dlg_dec_eis):
+// nothing here says whether he still stands in the ice.
+// ─────────────────────────────────────────────────────────────────────────────
+
+defs.push(
+  dialog('dlg_maren_tor', [
+    [MA, 'Hört zu. Ich geh da nicht rein. Bis zum Tor reicht.'],
+    [MA, 'Neun Jahre. Es knarrt noch genauso.'],
+    [P1, 'Ilm ist drinnen.'],
+    [MA, 'Weiß ich. Darum steh ich draußen.'],
+    [MA, 'Joss hat nachts geschrieben. Wenn er dachte, ich schlafe. Ich hab nie gefragt, was.'],
+    [MA, 'Einen Brief hat er behalten. Der ist noch oben. Ich such nicht danach.'],
+    [MA, 'Aber wenn ihr ihn habt – ich steh hier.'],
+  ]),
+
+  dialog('dlg_maren_tor_verraten', [
+    [MA, 'Bleibt, wo ihr seid. Ich bin nicht euretwegen hier.', 'angry'],
+    [MA, 'Ihr habt’s ihm gesagt. Reva hat mich gefunden und laufen lassen. Das war mehr, als ihr getan habt.'],
+    [P2, 'Warum kommst du dann?'],
+    [MA, 'Wegen ihm. Joss hat einen Brief behalten. Der ist noch oben, und ich such nicht danach.'],
+    [MA, 'Wenn ihr ihn habt, legt ihn mir hin. Reden müssen wir dafür nicht.'],
+  ]),
+
+  dialog('dlg_maren_brief', [
+    [NA, 'Maren nimmt den Brief mit zwei Fingern, als wäre er heiß. Sie liest ihn im Stehen. Dann liest sie ihn noch einmal.'],
+    [MA, 'Im linken Handschuh. Da such ich nie.'],
+    [MA, 'Er hat mitgezählt, der Kerl. Die ganze Zeit. Nicht die Vorräte.'],
+    [P1, 'Sollen wir gehen?'],
+    [MA, 'Gleich.'],
+    [MA, 'Ich soll seine Hälfte irgendwo hinlegen, wo es schön ist. Ich kenn keinen Ort, wo es schön ist.', 'sad'],
+    [P2, 'Dann such einen.'],
+    [MA, 'Hm. Zu Fuß ist es weit. Das ist gut.'],
+    [MA, 'Danke. Ich sag das nicht zweimal.'],
+  ]),
+
+  dialog('dlg_maren_abschied', [
+    [MA, 'Ihr steht ja immer noch da.'],
+    [MA, 'Geht rein, solange es warm ist. Wenn ihr wieder herausschaut, bin ich weg.'],
   ]),
 );
 

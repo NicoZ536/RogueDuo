@@ -69,8 +69,8 @@ const EXPECTED_CUSTOM_SCRIPTS = [
 const EXPECTED_PALETTE_SCRIPTS: string[] = [];
 const EXPECTED_ABILITY_FLAGS = [
   'pa_dash:lichtschritt', 'pa_dash:rammbock', 'pa_hammer_des_zorns:himmelssturz', 'pa_hammer_des_zorns:zwilling', 'pa_heiliger_schild:aegis',
-  'pa_heiliger_schild:spiegel', 'pa_heiliger_schild:zornesschild', 'pa_lichtlanze:prisma', 'pa_lichtlanze:segnend', 'pa_lichtlanze:sonnenspeer',
-  'pa_lichtlanze:strahl', 'pa_lichtwaechter:banner', 'pa_lichtwaechter:racheengel', 'pa_richtspruch:kettenurteil', 'pa_schildwurf:hueter',
+  'pa_heiliger_schild:spiegel', 'pa_heiliger_schild:zornesschild', 'pa_lichtlanze:dtype:lightning', 'pa_lichtlanze:prisma', 'pa_lichtlanze:segnend',
+  'pa_lichtlanze:sonnenspeer', 'pa_lichtlanze:strahl', 'pa_lichtlanze:tag:lightning', 'pa_lichtwaechter:banner', 'pa_lichtwaechter:racheengel', 'pa_richtspruch:kettenurteil', 'pa_schildwurf:hueter',
   'pa_schildwurf:richter', 'pa_vergeltungsschlag:erschuetterung', 'pa_vergeltungsschlag:parade', 'pa_vergeltungsschlag:richthammer',
   'pa_weihe:sonnenfeuer', 'pa_weihe:zuflucht',
 ];
@@ -378,7 +378,10 @@ describe('paladin: mod bundles (stats, ability mods, triggers, effects)', () => 
             if (m.op !== 'add' && !m.ability.startsWith('slot:') && !m.ability.startsWith('tag:')) expect(base, `${where}: ${m.op} on zero ${a.id}.${m.param}`).not.toBe(0);
           }
         } else {
-          expect(m.flag, `${where}: flag name`).toMatch(ID_RE);
+          // dtype:<type> / tag:<tag> are resolved by the engine itself (build/ability.ts)
+          const generic = /^(dtype|tag):(.+)$/.exec(m.flag as string);
+          if (generic) expect((DAMAGE_TYPES as readonly string[]).includes(generic[2] as string), `${where}: ${m.flag}`).toBe(true);
+          else expect(m.flag, `${where}: flag name`).toMatch(ID_RE);
           expect(m.ability.includes(':'), `${where}: flags address one ability`).toBe(false);
           flags.add(`${m.ability}:${m.flag}`);
         }
@@ -761,7 +764,8 @@ describe('paladin: documentation', () => {
     const doc = readDoc();
     for (const s of [...EXPECTED_CUSTOM_SCRIPTS, ...EXPECTED_PALETTE_SCRIPTS]) expect(doc, `script ${s}`).toContain(`\`${s}\``);
     for (const f of EXPECTED_ABILITY_FLAGS) {
-      const [ability, flag] = f.split(':') as [string, string];
+      const ability = f.slice(0, f.indexOf(':'));
+      const flag = f.slice(ability.length + 1);
       expect(doc, `ability flag ${f}`).toContain(`\`${ability}\` · \`${flag}\``);
     }
     for (const f of EXPECTED_BUNDLE_FLAGS) expect(doc, `bundle flag ${f}`).toContain(`\`${f}\``);

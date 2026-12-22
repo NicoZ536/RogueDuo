@@ -198,6 +198,7 @@ export const FK_BOONS: BoonDef[] = [
       ],
     },
     tags: ['coop', 'soul'],
+    needsPartner: true,
     duoWith: 'boon_fk_feuerschalenglut',
   },
 ];

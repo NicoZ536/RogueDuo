@@ -231,8 +231,10 @@ registerAbilityScript('dr_sturmboee', {
     // hitArc applies the `knockback` param to every victim
     hitArc(c, a.x, a.y, c.dir, len, (c.p('coneDeg', 70) / 2) * DEG, c.p('coeff'), HF.Aoe);
     const vortex = c.flag('sog');
+    const thunder = c.flag('gewitter');
+    const zoneId = thunder ? 'dr_sturmboee_gewitter' : vortex ? 'dr_sturmboee_sog' : 'dr_sturmboee_zone';
     const spot = sweepFree(w, a.x, a.y, c.dir, c.p('zoneOffset', 4), 0.4, true);
-    const z = placeZone(w, a, ab, vortex ? 'dr_sturmboee_sog' : 'dr_sturmboee_zone', spot.x, spot.y, c.p('radius'), c.p('duration'), c.wd * c.p('tickCoeff'));
+    const z = placeZone(w, a, ab, zoneId, spot.x, spot.y, c.p('radius'), c.p('duration'), c.wd * c.p('tickCoeff'));
     if (z) {
       const poison = Math.round(c.p('poisonStacks'));
       if (poison > 0) z.statuses = statusList('poison', poison);
@@ -241,11 +243,14 @@ registerAbilityScript('dr_sturmboee', {
         z.spin = 2;
       }
     }
-    w.vfx(ab.def.vfx?.cast ?? 'burst_nature_wind', a.x, a.y, c.dir, len, a.id);
+    w.vfx(thunder ? 'burst_lightning_wind' : (ab.def.vfx?.cast ?? 'burst_nature_wind'), a.x, a.y, c.dir, len, a.id);
     impactSfx(w, ab, a.x, a.y);
   },
 });
-registerAbilityFlags('dr_sturmboee', { sog: 'the wind zone drags enemies to its centre (zone dr_sturmboee_sog)' });
+registerAbilityFlags('dr_sturmboee', {
+  sog: 'the wind zone drags enemies to its centre (zone dr_sturmboee_sog)',
+  gewitter: 'thunderstorm: the wind zone ticks with lightning (zone dr_sturmboee_gewitter), combines with sog',
+});
 
 // ── Zorn des Waldes ────────────────────────────────────────────────────────────
 const ZW = 'dr_zorn_des_waldes';

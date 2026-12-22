@@ -88,7 +88,7 @@ const quests: QuestDef[] = [
     desc: 'Oswin hat in der Nacht vor der Zügelung einen Brief an seine Tochter geschrieben und nie abgeschickt. Liora weiß, dass es ihn gibt; holen will sie ihn nicht selbst.',
     objectives: [
       { t: 'lore', ids: ['lore_fi_13'], text: 'Den Brief des Königs finden' },
-      { t: 'room', roomType: 'story', region: 'finsternis', count: 1, text: 'Einen Storyraum in Auren betreten' },
+      { t: 'room', roomType: 'event', region: 'finsternis', count: 1, text: 'In Auren einem Ereignis nachgehen' },
     ],
     rewards: { xp: 3000, soulShards: 20, items: [{ rarity: 'epic', kind: 'amulet' }] },
   },

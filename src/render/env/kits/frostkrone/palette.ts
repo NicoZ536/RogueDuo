@@ -3,9 +3,11 @@
  * light; warm light belongs to braziers, camp fires and lit lanterns, because it means shelter from the cold.
  */
 export const FK = {
-  snow: 0xc3d2dd,
+  snow: 0xb8c7d3,
   snowLight: 0xd3e0e8,
   snowShade: 0x9db0c0,
+  /** Snow that lies on the walkable plate: the tone of the plate itself, so that it reads as relief and not as a thing. */
+  drift: 0x9caebc,
   rock: 0x67717f,
   rockDark: 0x4d5765,
   rockLight: 0x8792a0,
@@ -35,6 +37,8 @@ export const FK = {
   black: 0x10131b,
   glow: 0xa8d8ff,
   fire: 0xff9a4a,
+  /** Circle of warmth on the ground: gold. Orange turns pink on blue snow, and pink means danger. */
+  hearth: 0xffce6a,
 } as const;
 
 export type FkTheme = 'fk_nordpass' | 'fk_gefrorener_zug' | 'fk_gletscherspalte' | 'fk_hochfirn' | 'fk_stille_halle';

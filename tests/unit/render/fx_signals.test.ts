@@ -4,23 +4,30 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import '../../../src/data/content';
 import { DB } from '../../../src/data/registry';
+import type { BossDef } from '../../../src/data/types';
 import type { FrameView, ViewEntity } from '../../../src/render/api';
 import { DecalBatch, DecalShape, GlowBatch, ShapeBatch } from '../../../src/render/entities/batches';
 import type { VisualContext } from '../../../src/render/entities/registries';
 import type { EnvironmentInstance } from '../../../src/render/env/environment';
 import '../../../src/render/env/kits/aschelande/moods';
+import '../../../src/render/env/kits/abgrund/moods';
+import '../../../src/render/env/kits/finsternis/moods';
+import '../../../src/render/env/kits/frostkrone/moods';
 import '../../../src/render/env/kits/versunkenes_reich/moods';
 import '../../../src/render/env/kits/vergessene_wueste/moods';
 import { FxKit } from '../../../src/render/fx/kit';
 import { resolveFx } from '../../../src/render/fx/resolve';
-import { RoomSignals } from '../../../src/render/fx/signals';
+import { RoomSignals, lastingEvents } from '../../../src/render/fx/signals';
 import { flowCue, hazardLook, weatherLook } from '../../../src/render/fx/signals/data';
 import { HazardState } from '../../../src/render/fx/signals/hazards';
 import { inkShared } from '../../../src/render/ink/shared';
 import { MoodDirector, moodOf } from '../../../src/render/lighting/moods';
 import { getLightProfile, hasLightProfile } from '../../../src/render/lighting/profile';
+import type { LightProfile } from '../../../src/render/lighting/profile';
 import { EntFlag, EntKind, Tile } from '../../../src/sim/api';
 import type { HazardInst, RoomLayout, SimEvent } from '../../../src/sim/api';
+import { keepRoomState } from '../../../src/sim/core/room_state';
+import { decodeLayout, encodeLayout } from '../../../src/net/replication';
 import { cloudCentre } from '../../../src/sim/world/hazard_scripts';
 import type { HazardRuntime } from '../../../src/sim/world/hazards';
 
@@ -100,7 +107,7 @@ function sources(...dirs: string[]): { file: string; text: string }[] {
 describe('hazards', () => {
   it('everything that hurts or hampers on a fixed spot has a picture', () => {
     // told by telegraphs, tiles or entities instead
-    const elsewhere = new Set(['fk_ice_floor', 'fk_frost_aura', 'fk_collapsing_ice', 'fk_blizzard_gust', 'fi_eclipse_pulse', 'fi_hollow_queue', 'fi_seal_fracture', 'hz_gravity_shift', 'hz_void_edge', 'storm_sand', 'storm_sand_small', 'wall_arcane_rail', 'hz_collapsing_bridge', 'hz_ember_rain', 'vr_flood', 'vr_raft', 'vr_deep_water', 'vr_current']);
+    const elsewhere = new Set(['fk_ice_floor', 'fk_frost_aura', 'fk_collapsing_ice', 'fk_blizzard_gust', 'fi_eclipse_pulse', 'fi_hollow_queue', 'fi_seal_fracture', 'hz_gravity_shift', 'hz_void_edge', 'storm_sand', 'storm_sand_small', 'wall_arcane_rail', 'hz_collapsing_bridge', 'hz_ember_rain', 'vr_raft', 'vr_deep_water', 'vr_current']);
     for (const def of DB.hazards.all()) {
       const l = hazardLook(def);
       if (def.script === 'random_strike' || elsewhere.has(def.visual)) continue;
@@ -113,9 +120,9 @@ describe('hazards', () => {
       const l = hazardLook(def);
       if (l.kind === 'none') continue;
       for (const shape of ['circle', 'rect'] as const) {
-        const r = new Room(layout([inst(def.id, { shape, h: 1.2 })]));
+        const r = new Room(layout([inst(def.id, { shape, h: 1.2 })], l.kind === 'tide' ? { tiles: new Uint8Array(24 * 24).fill(Tile.FloorAlt) } : {}));
         r.run(0.5);
-        if (l.kind !== 'floor') expect(r.shapes.length + r.cards, def.id + ' quiet').toBeGreaterThan(0);
+        if (l.kind !== 'floor' && l.kind !== 'tide') expect(r.shapes.length + r.cards, def.id + ' quiet').toBeGreaterThan(0);
         r.send({ t: 'hazard', id: 1, state: 'warn', dur: 1 }).run(0.5);
         expect(r.shapes.length, def.id + ' warn').toBeGreaterThan(0);
         r.send({ t: 'hazard', id: 1, state: 'on', dur: 1 }).run(0.5);
@@ -404,5 +411,172 @@ describe('vocabulary of the regions', () => {
     expect(resolveFx('chain_soul').recipe).toBe('chain');
     expect(resolveFx('weak_hit').recipe).toBe('weak');
     expect(resolveFx('trap_dart_volley')).toMatchObject({ recipe: 'darts', element: 'physical' });
+  });
+});
+
+describe('who comes later sees the same room', () => {
+  /** What the host sends to somebody who joins now. */
+  const sent = (l: RoomLayout): RoomLayout => decodeLayout(JSON.parse(JSON.stringify(encodeLayout(l))) as ReturnType<typeof encodeLayout>);
+  const join = (l: RoomLayout, env: Partial<EnvironmentInstance> | null = null): Room => {
+    const r = new Room(l, env);
+    for (const e of lastingEvents(l)) r.send(e);
+    return r;
+  };
+  /** Kits of the forest, the frost and the abyss leave less of a room's own darkness to the shared picture. */
+  const soft: Partial<EnvironmentInstance> = { owns: { sight: 0.3 } };
+  const rule: SimEvent = { t: 'env', change: 'darkness_100' };
+
+  it('limited sight as a rule is as dark for a late guest as for those who were there, alone or together', () => {
+    for (const mood of [0, 0.5, 1]) {
+      // a guest of the first minute hears the event on his own copy of the layout
+      const host = layout([], { darkness: mood });
+      const own = sent(host);
+      const present = new Room(own, soft);
+      const solo = new Room(host, soft);
+      keepRoomState(host, rule);
+      keepRoomState(own, rule);
+      present.send(rule).run(5);
+      solo.send(rule).run(5);
+      const late = join(sent(host), soft).run(5);
+      expect(solo.s.gloom.room, `mood ${mood}`).toBe(1);
+      expect(present.s.gloom.room).toBe(1);
+      expect(late.s.gloom.room).toBe(1);
+    }
+    expect(join(layout([], { darkness: 1 }), soft).run(1).s.gloom.room, 'a mood alone stays soft').toBeCloseTo(0.3, 5);
+  });
+
+  it('dead rifts, sleeping traps and broken ground arrive with the layout', () => {
+    const l = layout([inst('hz_teleport_field', { id: 1, phase: 1 }), inst('hz_teleport_field', { id: 2, phase: 1 })]);
+    for (const e of [{ t: 'hazard', id: 1, state: 'off' }, { t: 'hazard', id: 2, state: 'off' }, { t: 'env', change: 'vw_traps_off', hold: 'traps' }, { t: 'env', change: 'ab_segment_warn_seg_i3', hold: 'seg_i3' }, { t: 'env', change: 'ab_segment_fallen_seg_i3', hold: 'seg_i3' }, { t: 'env', change: 'arena_hazard_cycle' }] as SimEvent[]) keepRoomState(l, e);
+    const got = sent(l);
+    expect(lastingEvents(got).map((e) => (e.t === 'env' ? e.change : e.t === 'hazard' ? `${e.id} ${e.state}` : e.t))).toEqual(['vw_traps_off', 'ab_segment_fallen_seg_i3', '1 off', '2 off']);
+    const r = join(got).run(2);
+    expect(r.shapes.filter((s) => s === DecalShape.Vortex)).toHaveLength(0);
+    expect(r.s.hazards.asleep).toBe(true);
+    expect(join(sent(layout([inst('hz_teleport_field', { id: 1 })]))).run(0.1).shapes).toContain(DecalShape.Vortex);
+  });
+});
+
+describe('the light of a fight for whoever comes later', () => {
+  it('is the one the others see, after every phase of every boss and after the fight', () => {
+    const wrong: string[] = [];
+    for (const region of DB.regions.all()) {
+      for (const id of [...region.minibosses, region.boss]) {
+        const def = DB.enemies.find(id) as BossDef | undefined;
+        if (!def?.phases) continue;
+        const themes = ['', ...region.themes.map((t) => (typeof t === 'string' ? t : (t as { id: string }).id))];
+        for (const theme of themes) {
+          const l = layout();
+          const base = getLightProfile(region.id, theme);
+          const seen = new MoodDirector();
+          seen.begin(base, region.id, theme);
+          let last = base;
+          const tell = (change: string, hold: string): void => {
+            keepRoomState(l, { t: 'env', change, hold });
+            last = seen.change(change)?.profile ?? last;
+            const late = new MoodDirector();
+            late.begin(base, region.id, theme);
+            let got = base;
+            for (const e of lastingEvents(l)) if (e.t === 'env') got = late.change(e.change)?.profile ?? got;
+            if (got !== last) wrong.push(`${id} ${theme} ${change}`);
+          };
+          tell('boss', 'fight');
+          for (const p of def.phases) if (p.arenaState) tell(p.arenaState, 'arena');
+          tell('normal', 'outcome');
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+  it('the eternal audience gives back the light of the phase, also when the phase changes meanwhile', () => {
+    const at = (...changes: string[]): LightProfile | undefined => {
+      const m = new MoodDirector();
+      m.begin(getLightProfile('versunkenes_reich', 'koenig'), 'versunkenes_reich', 'koenig');
+      let p: LightProfile | undefined;
+      for (const c of changes) p = m.change(c)?.profile ?? p;
+      return p;
+    };
+    expect(at('lk_knietief', 'lk_ewige_audienz')).not.toBe(at('lk_knietief'));
+    expect(at('lk_knietief', 'lk_ewige_audienz', 'lk_ewige_audienz_ende')).toBe(at('lk_knietief'));
+    expect(at('lk_knietief', 'lk_ewige_audienz', 'lk_flut', 'lk_ewige_audienz_ende')).toBe(at('lk_flut'));
+    expect(at('lk_flut', 'lk_ewige_audienz_ende')).toBe(at('lk_flut'));
+  });
+});
+
+describe('seal and pull for whoever comes later', () => {
+  it('a sealed boss carries his seal, an open one does not', () => {
+    const boss = ent({ id: 9, kind: EntKind.Enemy, x: 12, y: 8, flags: EntFlag.Boss | EntFlag.Shielded });
+    const r = new Room(layout());
+    r.frame.ents.push(boss);
+    r.frame.count = 3;
+    r.run(0.2);
+    expect(r.shapes, 'a shield alone is no seal').not.toContain(DecalShape.Sun);
+    r.send({ t: 'env', change: 'boss_sealed', hold: 'seal' }).run(0.2);
+    expect(r.shapes).toContain(DecalShape.Sun);
+    boss.flags = EntFlag.Boss;
+    r.send({ t: 'env', change: 'boss_unsealed', hold: 'seal' }).run(1);
+    expect(r.shapes).not.toContain(DecalShape.Sun);
+  });
+  it('a room that tips says where to', () => {
+    const l = layout();
+    keepRoomState(l, { t: 'env', change: 'ab_gravity_on', hold: 'gravity', dir: 2 });
+    const r = new Room(l);
+    for (const e of lastingEvents(l)) r.send(e);
+    expect([r.s.flow.phase, r.s.flow.dir]).toEqual(['run', 2]);
+    r.send({ t: 'env', change: 'ab_gravity_off', hold: 'gravity' });
+    expect(r.s.flow.phase).toBe('off');
+  });
+  it('the sign of a force does not end before the force while the world waits for a partner', () => {
+    const r = new Room(layout());
+    r.run(0.1).send({ t: 'env', change: 'ab_gravity_on', dir: 2, dur: 6 });
+    r.run(1);
+    const stands = r.frame.simTime!;
+    const step = (seconds: number, speed: number): void => {
+      for (let i = 0; i < seconds * 60; i++) {
+        r.frame.simTime = r.frame.simTime! + DT * speed;
+        r.s.update(DT, r.frame, r.ctx, 10, 10);
+      }
+    };
+    step(20, 0);
+    expect([r.frame.simTime, r.s.flow.phase]).toEqual([stands, 'run']);
+    step(4, 1);
+    expect(r.s.flow.phase).toBe('run');
+    step(2, 1);
+    expect(r.s.flow.phase, 'nobody said it is over: it runs out').toBe('off');
+  });
+});
+
+describe('what is on its way', () => {
+  it('a strike of the arena burrows from the boss to its mark and breaks the ground there, only while it is announced', () => {
+    const r = new Room(layout());
+    r.frame.ents.push(ent({ id: 9, kind: EntKind.Enemy, x: 4, y: 4 }));
+    r.frame.count = 3;
+    expect(r.s.handleEvent({ t: 'vfx', fx: 'omen_nature', x: 14, y: 14, scale: 2.5, dur: 1.5, ent: 9 })).toBe(true);
+    r.run(0.4);
+    expect(r.cards, 'stones over the head of the trail').toBeGreaterThan(0);
+    expect(r.shapes).not.toContain(DecalShape.Crack);
+    r.run(0.9);
+    expect(r.shapes).toContain(DecalShape.Crack);
+    expect(r.s.omens.live).toBe(1);
+    r.run(0.3);
+    expect(r.shapes).toEqual([]);
+    expect(r.s.omens.live).toBe(0);
+  });
+
+  it('a tide marks the low ground it will take, and nothing when it falls', () => {
+    const tiles = new Uint8Array(24 * 24).fill(Tile.Floor);
+    for (let y = 8; y < 14; y++) tiles.fill(Tile.FloorAlt, y * 24 + 6, y * 24 + 18);
+    const l = layout([inst('hz_flood', { shape: 'rect', x: 12, y: 12, r: 0, h: 0 })], { tiles });
+    const r = new Room(l).run(0.3);
+    expect(r.shapes).toEqual([]);
+    r.send({ t: 'hazard', id: 1, state: 'warn', dur: 3 }).run(0.7);
+    expect(r.shapes.length).toBeGreaterThan(12);
+    const at = r.s.hazards.list[0]!.marks!;
+    for (let i = 0; i < at.length; i += 2) expect(tiles[Math.floor(at[i + 1]!) * 24 + Math.floor(at[i]!)]).toBe(Tile.FloorAlt);
+    tiles.forEach((t, i) => void (t === Tile.FloorAlt && (tiles[i] = Tile.Water)));
+    r.send({ t: 'hazard', id: 1, state: 'on', dur: 8 }).run(0.3);
+    expect(r.shapes).toEqual([]);
+    r.send({ t: 'hazard', id: 1, state: 'warn', dur: 3 }).run(0.7);
+    expect(r.shapes).toEqual([]);
   });
 });

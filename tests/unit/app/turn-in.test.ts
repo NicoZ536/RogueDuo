@@ -77,6 +77,33 @@ describe('main quests hand themselves in', () => {
   });
 });
 
+describe('a partner who is further ahead', () => {
+  it('brings the main quests of the other one forward at once, in the refuge', async () => {
+    const d = new Duo();
+    const p = d.guestStore.profile;
+    refreshQuests(p);
+    d.play(0.2);
+    expect(d.guest.run.scene).toBe('hub');
+    const off = watchMainQuests(contextOf(d.guestStore, d.guest), d.guest, claimQuestReward);
+    d.host.command({ c: 'ready', ready: false }); // the arrival itself has been noticed: a shared state comes in
+    d.play(0.5);
+    await flushMicrotasks();
+    expect(p.campaign.quests['mq_fw_1']!.state).toBe('active');
+    // both reported to Ilm long ago; the partner has already played the expedition
+    p.campaign.quests['mq_fw_1']!.progress[2] = 1;
+    d.hostStore.update('campaign', (h) => {
+      h.campaign.flags.push('exp_fw_exp1_done');
+      h.campaign.bestiary['fw_mb_dornenkoenigin'] = 1;
+    });
+    d.play(3);
+    await flushMicrotasks();
+    expect(p.campaign.quests['mq_fw_1']!.state).toBe('done');
+    expect(p.questClaims?.['mq_fw_1']).toBe(1);
+    off();
+    d.dispose();
+  });
+});
+
 describe('every panel has a door', () => {
   it('each registered panel is opened somewhere in the shipped app', () => {
     const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === 'harness' ? [] : e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : []));

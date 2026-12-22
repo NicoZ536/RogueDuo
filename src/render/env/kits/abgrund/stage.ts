@@ -5,9 +5,9 @@
  */
 import { Tile } from '../../../../sim/api';
 import type { PropInst, RoomLayout } from '../../../../sim/api';
+import { outlines } from '../../ground/curves';
 import { TileField, isFloor, isMass } from '../../ground/field';
 import { Rand } from '../../ground/strokes';
-import { outlines } from '../aschelande/contour';
 import { abArena, abTheme, isHall } from './palette';
 import type { AbTheme } from './palette';
 
@@ -149,17 +149,20 @@ export function stageLayout(src: RoomLayout, abyss = abyssOf(src)): RoomLayout {
   };
   walls(f, { ...src, tiles: mass });
   if (abyss.includes(1)) rims(f, { ...src, tiles: drops });
-  if (open) beyond(f);
-  else behind(f);
+  if (!open) {
+    f.abyss = abyss.slice();
+    outsideOf(src, abyss, open).forEach((v, i) => v && (f.abyss[i] = 1));
+  }
+  beyond(f);
   return l;
 }
 
 /** What the violet lamps of the rooms turn into per theme, and how much of them is left: the ground stays grey, magenta belongs to cracks and figures. */
 const LAMPS: Record<string, readonly [number, number]> = {
-  ab_rand: [0xa890c4, 0.55],
-  ab_schwebende_ruinen: [0xb494bc, 0.5],
+  ab_rand: [0xb0a6bc, 0.5],
+  ab_schwebende_ruinen: [0xbcaab4, 0.5],
   ab_kettengrube: [0xd6a478, 0.5],
-  ab_spiegelhalle: [0xa4a4d8, 0.5],
+  ab_spiegelhalle: [0xa8aec4, 0.5],
   ab_kanzel: [0xcaa8b0, 0.5],
 };
 function dimLights(src: RoomLayout): RoomLayout['lights'] {
@@ -173,10 +176,10 @@ function dimLights(src: RoomLayout): RoomLayout['lights'] {
   });
 }
 
-/** Walls are built on top of the paving: only the rock around a closed hall stays rock (the light cookie blackens it). */
-function pave(tiles: Uint8Array, mass: Uint8Array, w: number, h: number, open: boolean): void {
+/** Wall tiles joined to the border of a closed room: what lies outside of its walls. */
+export function outerWalls(mass: Uint8Array, w: number, h: number): Uint8Array {
   const outer = new Uint8Array(mass.length);
-  if (!open) {
+  {
     const list: number[] = [];
     const push = (x: number, y: number): void => {
       const i = y * w + x;
@@ -196,7 +199,24 @@ function pave(tiles: Uint8Array, mass: Uint8Array, w: number, h: number, open: b
       push(x, y - 1);
     }
   }
-  for (let i = 0; i < tiles.length; i++) if (mass[i] === Tile.Wall && !outer[i]) tiles[i] = Tile.Floor;
+  return outer;
+}
+/** Tiles outside a closed room: there the drop begins right behind the walls, the hall hangs in it like everything else. */
+export function outsideOf(l: RoomLayout, abyss: Uint8Array, open: boolean): Uint8Array {
+  return open ? new Uint8Array(l.w * l.h) : outerWalls(masked(l, (i) => isMass(l.tiles[i] as number) && !abyss[i]), l.w, l.h);
+}
+
+/** Walls are built on top of the paving, which runs on under the foot of the outer ones. */
+function pave(tiles: Uint8Array, mass: Uint8Array, w: number, h: number, open: boolean): void {
+  const outer = open ? new Uint8Array(mass.length) : outerWalls(mass, w, h);
+  // the foot of an outer wall runs slanted through its tiles: no bare corner may show
+  const foot = (i: number): boolean => {
+    const x = i % w;
+    const y = (i - x) / w;
+    for (let q = -1; q <= 1; q++) for (let k = -1; k <= 1; k++) if (x + k >= 0 && y + q >= 0 && x + k < w && y + q < h && mass[(y + q) * w + x + k] !== Tile.Wall) return true;
+    return false;
+  };
+  for (let i = 0; i < tiles.length; i++) if (mass[i] === Tile.Wall && (!outer[i] || foot(i))) tiles[i] = Tile.Floor;
 }
 
 /** Would a full wall here hide walkable ground from the pitched camera? */
@@ -248,25 +268,6 @@ function rims(f: Fields, drops: RoomLayout): void {
   }
 }
 
-/** Ground behind the mirrors: spires in the dark. */
-function behind(f: Fields): void {
-  const placed: XY[] = [];
-  const tallOk = (x: number, y: number): boolean => {
-    for (let d = 0; d <= 5.6; d += 0.8) for (const k of [-0.9, 0.9]) if (f.floorAt(x + k, y - d)) return false;
-    return true;
-  };
-  for (let i = 0; i < 420; i++) {
-    const x = f.rng.r(-4, f.src.w + 4);
-    const y = f.rng.r(-5, f.src.h + 3);
-    if (f.deep.at(x, y) < 0.955 || !f.massAt(x, y)) continue;
-    const tall = tallOk(x, y);
-    if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < (tall ? 2.9 : 2.3))) continue;
-    placed.push({ x, y });
-    const r = f.rng.n();
-    f.add(tall ? (r < 0.5 ? 'ab_crystal_spire' : r < 0.8 ? 'ab_mirror_pillar' : 'ab_mirror_wall') : 'ab_crystal_curb', x, y, FRONT + f.rng.r(-0.6, 0.6), f.rng.r(0.85, 1.25));
-  }
-}
-
 /** The drop around the room: three sizes of islands, a tower head down, once the dome. */
 function beyond(f: Fields): void {
   const { w, h } = f.src;
@@ -275,6 +276,8 @@ function beyond(f: Fields): void {
   const arena = abArena(f.src);
   /** Distance to walkable ground, and whether a piece of height `t` here would stand in front of some. */
   const clear = (x: number, y: number, r: number, t: number): boolean => {
+    // nothing hangs between the fight and the camera: a column of the picture is free as soon as ground lies north of it
+    if (y > h * 0.35) for (let q = 1; q <= 12; q += 1) if (f.floorAt(x, y - q) || f.floorAt(x - r, y - q) || f.floorAt(x + r, y - q)) return false;
     for (let q = -Math.ceil(r + t * 0.75); q <= r; q++) for (let k = -Math.ceil(r); k <= r; k++) if (f.floorAt(x + k, y + q)) return false;
     return true;
   };
@@ -292,9 +295,8 @@ function beyond(f: Fields): void {
   // the north is what the camera sees most: it gets the landmarks
   for (let i = 0; i < 40; i++) if (put('ab_dome_far', 3.2, 5, 1.1, f.rng.r(w * 0.2, w * 0.8), f.rng.r(-7, -3))) break;
   for (let i = 0, got = 0; i < 80 && got < 2; i++) if (put('ab_tower_far', 1.6, 8, f.rng.r(0.85, 1.1), f.rng.r(-3, w + 3), f.rng.r(-7, h * 0.4))) got++;
-  spread('ab_isle_far', 2.7, 6.5, 6, 0.85, 1.15);
-  spread('ab_tower_far', 1.6, 8, 2, 0.6, 0.8);
-  spread('ab_isle_far', 2.7, 6, 8, 0.4, 0.62);
+  spread('ab_isle_far', 2.7, 6.5, 5, 0.85, 1.15);
+  spread('ab_isle_far', 2.7, 6, 5, 0.4, 0.62);
 }
 /** Keep the ways of the six chains free. */
 function chained(f: Fields, x: number, y: number): boolean {

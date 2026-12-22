@@ -25,6 +25,7 @@ function rig(opts: Parameters<typeof createDynamicQuality>[2], displayHz = 60, i
   monitor.sample(1 / 60);
   for (let i = 0; displayHz > 0 && i < displayHz; i++) {
     clock.advance(1000 / displayHz);
+    monitor.observeDisplay(1000 / displayHz, true);
     monitor.sample(1 / displayHz);
   }
   const dq = createDynamicQuality(renderer, monitor, opts);

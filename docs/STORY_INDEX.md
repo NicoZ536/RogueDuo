@@ -9,9 +9,9 @@ Daten erzeugt (Stand dieser Redaktion); bei Datenänderungen neu erzeugen statt 
 
 | Kategorie | Anzahl |
 |---|---:|
-| Dialoge (`DialogDef`, inkl. Weichen-Fortsetzungen) | 412 |
-| Dialogzeilen | 1.870 |
-| Zwischensequenzen | 88 (davon 210 gesprochene `line`-Schritte) |
+| Dialoge (`DialogDef`, inkl. Weichen-Fortsetzungen) | 416 |
+| Dialogzeilen | 1.893 |
+| Zwischensequenzen | 95 (davon 217 gesprochene `line`-Schritte; sieben sind Kurzfassungen für Wiederholungen, §4.6) |
 | Lore-Einträge | 157 |
 | Story-Beats | 42 |
 | Quests (21 Haupt-, Neben-, Koop-, Kopfgeldquests) | 96 |
@@ -19,7 +19,7 @@ Daten erzeugt (Stand dieser Redaktion); bei Datenänderungen neu erzeugen statt 
 | Erfolge | 68 |
 | Kosmetik | 45 |
 | NPCs | 15 |
-| Vertonte Zeilen gesamt / Zeichen | 2.080 / 119.025 |
+| Vertonte Zeilen gesamt / Zeichen | 2.110 / 120.624 |
 
 ## 2. Spielreihenfolge
 
@@ -225,7 +225,7 @@ Legende: **CS** Zwischensequenz · **SB** Story-Beat (Raum) · **D** Dialog (ink
 | `npc_joss` |  |
 | `npc_laternenkind` | `dlg_laternenkind_default` |
 | `npc_liora` | `dlg_liora_default` |
-| `npc_maren` | `dlg_maren_default` (story_maren_getroffen) |
+| `npc_maren` (am Tor von `story_joss_gefunden` bis `story_maren_brief`) | `dlg_maren_abschied` (story_maren_brief) · `dlg_maren_tor_verraten` (decision_maren_verraten, 1×) · `dlg_maren_tor` (story_joss_gefunden, ¬decision_maren_verraten, 1×) · `dlg_maren_default` (story_maren_getroffen) |
 | `npc_orrin` | `dlg_orrin_ng` (ngplus_unlocked, 1×) · `dlg_orrin_intro` (1×) · `dlg_orrin_nach_fw` (exp_fw_exp3_done, ¬exp_al_exp1_done, 1×) · `dlg_orrin_nach_al` (exp_al_exp3_done, ¬exp_vr_exp1_done, 1×) · `dlg_orrin_nach_vr` (exp_vr_exp3_done, ¬exp_fk_exp1_done, 1×) · `dlg_orrin_nach_fk` (exp_fk_exp3_done, ¬exp_vw_exp1_done, 1×) · `dlg_orrin_nach_vw` (exp_vw_exp3_done, ¬exp_ab_exp1_done, 1×) · `dlg_orrin_kettenglied` (exp_ab_exp2_done, 1×) · `dlg_orrin_nach_ab` (exp_ab_exp3_done, 1×) · `dlg_orrin_default_3` (seal_5_restored) · `dlg_orrin_default_2` (seal_3_restored) · `dlg_orrin_default_1` |
 | `npc_quendel` | `dlg_quendel_ng` (ngplus_unlocked, 1×) · `dlg_quendel_erstkontakt` (1×) · `dlg_quendel_nach_e2` (seal_5_restored) · `dlg_quendel_nach_e1` (seal_3_restored) · `dlg_quendel_default` |
 | `npc_reva` | `dlg_reva_ng` (ngplus_unlocked, 1×) · `dlg_reva_intro` (1×) · `dlg_reva_nach_fw` (exp_fw_exp3_done, ¬exp_al_exp1_done, 1×) · `dlg_reva_maren` (decision_maren_verraten, 1×) · `dlg_reva_nach_al` (exp_al_exp3_done, ¬exp_vr_exp1_done, 1×) · `dlg_reva_nach_vr` (exp_vr_exp3_done, ¬exp_fk_exp1_done, 1×) · `dlg_reva_nach_fk` (exp_fk_exp3_done, ¬exp_vw_exp1_done, 1×) · `dlg_reva_nach_vw` (exp_vw_exp3_done, ¬exp_ab_exp1_done, 1×) · `dlg_reva_nach_ab` (exp_ab_exp3_done, 1×) · `dlg_reva_default_3` (seal_5_restored) · `dlg_reva_default_2` (seal_3_restored) · `dlg_reva_default_1` |
@@ -263,8 +263,8 @@ Ohne diese Verweise sind `dlg_mb_aschepriester`, `dlg_mb_eisgardist`, `dlg_mb_ri
 
 ### 4.2 `StoryExpeditionDef.outroVariants` (nur `fi_exp3`)
 
-Nach `cs_fi_exp3_outro` spielt die Engine den ersten Eintrag, dessen Flag gesetzt ist. Genau eines der vier
-`ending_*`-Flags ist gesetzt (D12, `dlg_dec_schwelle`), die Reihenfolge ist daher beliebig:
+Nach `cs_fi_exp3_outro` spielt die Engine das Ende, das **in diesem Durchlauf** gewählt wurde (D12,
+`dlg_dec_schwelle`). Ein Spielstand kann mehrere `ending_*`-Flags tragen; welches dann zählt, regelt §4.6.
 
 | Flag | Zwischensequenz |
 |---|---|
@@ -274,6 +274,9 @@ Nach `cs_fi_exp3_outro` spielt die Engine den ersten Eintrag, dessen Flag gesetz
 | `ending_eins` | `cs_ending_eins` |
 
 Kein anderes Kapitel braucht Varianten: Entscheidungsfolgen laufen dort über Weichen-Dialoge.
+
+Wiederholungen von `fi_exp3` erzählen ein Ende samt `cs_epilog` nur, wenn es in diesem Durchlauf gewählt und noch
+nie gesehen wurde (`CampaignState.seenCutscenes`); sonst folgen direkt die Ergebnisse.
 
 ### 4.3 Weitere Verweise und Engine-Hooks
 
@@ -293,7 +296,7 @@ Kein anderes Kapitel braucht Varianten: Entscheidungsfolgen laufen dort über We
 Jede Liste ist dedupliziert. Konventionen (vom Test geprüft): Effekte `fx_*`, Musik `music_*`, Ambience in einem
 `music`-Schritt `ambient_*` (der Player routet nach Präfix, vgl. `src/audio/conventions.ts`), Geräusche
 `sfx_*`/`ambient_*`/`ui_*`. Kamera-Tags: `center`, `boss`, `npc`, `seal`, `exit`, `p1`, `p2` (der Raum muss sie
-bereitstellen; `npc` ist das Laternenkind/Liora bzw. der Herold). Alle `voice_*`-ids (2.080) brauchen einen
+bereitstellen; `npc` ist das Laternenkind/Liora bzw. der Herold). Alle `voice_*`-ids (2.110) brauchen einen
 Manifest-Eintrag; sie folgen `voice_<sprecherKurz>_<dialogOderCutscene>_<nn>`.
 
 #### Umgebungswechsel (`env`) (20)
@@ -623,6 +626,39 @@ Manifest-Eintrag; sie folgen `voice_<sprecherKurz>_<dialogOderCutscene>_<nn>`.
 - `enemies/vergessene_wueste/grabwaechter.ts` beschreibt das Kontobuch der Gruft als leer; Story (`lore_vw_10`,
   `lore_akte_grabwaechter`) sagt: voll, der Wächter behält die Namen. Bitte im Gegnertext angleichen.
 
+### 4.6 Entscheidungen, Wiederholungen und doppelte Flags (verbindlich)
+
+Eine **Entscheidung** ist jeder Dialog, dessen Optionen eigene Flags setzen; das erste Flag einer Option ist ihr
+Kennzeichen (`src/data/decisions.ts` leitet das aus den Daten ab). Flags werden nie entfernt: Der Koop-Abgleich ist
+eine Vereinigung, ein Spielstand darf also die Flags mehrerer Optionen tragen.
+
+1. **Einmal je Kampagne.** Ist eine Option schon gesetzt, wird nicht mehr abgestimmt. Die Engine meldet „Eure
+   Entscheidung steht“ und spielt den Zweig dieser Option weiter, ohne Flag und ohne Belohnung.
+2. **Kurze Todesszene.** Ab dem zweiten Sieg spielt statt `cs_boss_<boss>_death` deren Kurzfassung
+   `…_death_wieder` (`CutsceneDef.repeatWith`). Wurde die Frage in dieser Kampagne nie gestellt (alte Spielstände),
+   spielt die volle Szene samt Abstimmung.
+3. **Ausnahmen, in denen neu gefragt wird:** (a) die Schwelle (D12) bei jedem Sieg über Nharos, damit jedes Ende
+   erreichbar bleibt; (b) in der Ewigen Finsternis jede Entscheidung, an der noch ein Ende hängt: solange ihr
+   `key_*`-Flag fehlt („Der dritte Weg“) und solange der Chor keine Antwort hat (D10, `story_chor_vertraut`,
+   „Ein einziger Atem“). Für D10 steht der Raum `sb_ab_1` dann wieder auf der Karte von `ab_exp1`. Die Belohnung
+   einer Option gibt es auch dann nur beim ersten Mal.
+4. **Welche Option zählt** bei mehreren gesetzten Flags: die Wahl dieses Durchlaufs, sonst die zuletzt gewählte
+   (`CampaignState.decisions`), sonst (Spielstände von vor dieser Regel) die erste gesetzte in der Reihenfolge des
+   Dialogs. Das steuert nur Weichen und das Ende. Alles, was eine Option freischaltet (NPCs, Ereignisse, Quests,
+   Lore), bleibt für **beide** Flags offen: Niemand verliert etwas.
+5. **Koop mit verschiedenen Profilen:** Beide behalten alle Flags. Haben beide verschieden entschieden, zählt auf
+   beiden Geräten dieselbe Option: die öfter neu getroffene (`CampaignState.decisionRevs`), bei Gleichstand die
+   alphabetisch kleinere, bis neu entschieden wird. Was gemeinsam neu entschieden wurde, übersteht so jeden Abgleich.
+6. **Abbruch während der Abstimmung:** Wer bleibt, entscheidet allein und ohne Zeitlimit. Kommt der Partner zurück,
+   beginnen die 40 Sekunden von vorn. Solange nur die Verbindung hakt, steht das Spiel still und niemand verpasst
+   etwas. Nach „Allein fortsetzen“ bekommt der Partner bei der Rückkehr die Flags und die geltende Antwort. Die
+   Belohnung gibt es wie bei Quests einmal je Profil: Wer bei der Abstimmung fehlte, erhält sie bei der nächsten
+   Ankunft in der Zuflucht (`Profile.decisionClaims`, `src/meta/decisions.ts`). Bricht der Durchlauf nach der Abstimmung ab, bleibt
+   die Antwort bestehen (Regel 1).
+7. **Bosse erinnern sich:** In der Ewigen Finsternis spielt vor dem Kampf einmal je Boss `dlg_boss_<boss>_pre_ng`
+   (vermerkt in `CampaignState.seenEvents`). Die Engine findet den Dialog über die Wahl mit
+   `requiresFlag: ngplus_unlocked` in der Auftrittsszene.
+
 ## 5. Sprachaufnahmen (Budget)
 
 Gezählt: jede `DialogLine` und jeder `line`-Schritt (jede hat eine eigene `voice`-id). Zeichen = Länge des Textes inkl. Leer- und Satzzeichen.
@@ -632,27 +668,27 @@ Gezählt: jede `DialogLine` und jeder `line`-Schritt (jede hat eine eigene `voic
 | `npc_liora` | Liora | 202 | 12.566 |
 | `npc_ilm` | Ilm | 212 | 12.237 |
 | `npc_selma` | Selma | 139 | 10.255 |
-| `narrator` | Erzähler | 114 | 9.977 |
+| `narrator` | Erzähler | 115 | 10.091 |
 | `npc_fenn` | Fenn | 130 | 9.015 |
 | `npc_orrin` | Orrin | 106 | 7.784 |
 | `npc_reva` | Reva | 129 | 7.507 |
 | `npc_brannok` | Brannok | 137 | 7.418 |
 | `npc_ysolde` | Ysolde | 115 | 7.382 |
 | `npc_laternenkind` | Das Laternenkind | 105 | 5.198 |
+| `npc_maren` | Maren | 63 | 3.601 |
 | `npc_quendel` | Meister Quendel | 37 | 2.981 |
 | `npc_emmerich` | Emmerich | 45 | 2.781 |
-| `npc_maren` | Maren | 45 | 2.616 |
-| `boss_letzter_koenig` | Boss (DB.enemies) | 45 | 2.584 |
-| `p1` | Spielerfigur | 131 | 2.259 |
-| `boss_sandverschlinger` | Boss (DB.enemies) | 30 | 2.175 |
-| `boss_waldhueter` | Boss (DB.enemies) | 29 | 1.982 |
-| `boss_ylvara` | Boss (DB.enemies) | 34 | 1.903 |
-| `p2` | Spielerfigur | 100 | 1.755 |
-| `boss_stimme_der_leere` | Boss (DB.enemies) | 28 | 1.683 |
-| `boss_nharos` | Boss (DB.enemies) | 35 | 1.639 |
+| `boss_letzter_koenig` | Boss (DB.enemies) | 46 | 2.637 |
+| `p1` | Spielerfigur | 133 | 2.292 |
+| `boss_sandverschlinger` | Boss (DB.enemies) | 31 | 2.227 |
+| `boss_waldhueter` | Boss (DB.enemies) | 30 | 2.052 |
+| `boss_ylvara` | Boss (DB.enemies) | 35 | 1.970 |
+| `p2` | Spielerfigur | 102 | 1.792 |
+| `boss_stimme_der_leere` | Boss (DB.enemies) | 29 | 1.741 |
+| `boss_nharos` | Boss (DB.enemies) | 36 | 1.713 |
 | `npc_schoessling` | Der Schössling | 23 | 1.224 |
 | `npc_chor` | Der Chor | 30 | 1.037 |
-| `boss_malgrath` | Boss (DB.enemies) | 32 | 947 |
+| `boss_malgrath` | Boss (DB.enemies) | 33 | 1.003 |
 | `al_mb_aschepriester` | Siegelwächter (DB.enemies) | 6 | 400 |
 | `fk_mb_eisgardist` | Siegelwächter (DB.enemies) | 6 | 310 |
 | `vr_mb_ertrunkene_hofdame` | Siegelwächter (DB.enemies) | 5 | 278 |
@@ -664,7 +700,7 @@ Gezählt: jede `DialogLine` und jeder `line`-Schritt (jede hat eine eigene `voic
 | `ab_mb_spiegelzwilling` | Siegelwächter (DB.enemies) | 2 | 39 |
 | `vr_mb_gezeitenwaechter` | Siegelwächter (DB.enemies) | 2 | 19 |
 | `vw_mb_grabwaechter` | Siegelwächter (DB.enemies) | 2 | 14 |
-| **Summe** | 35 Sprecher | **2080** | **119.025** |
+| **Summe** | 35 Sprecher | **2.110** | **120.624** |
 
 ## 6. Redaktion – was geändert wurde und was offen bleibt
 
@@ -687,6 +723,8 @@ Gezählt: jede `DialogLine` und jeder `line`-Schritt (jede hat eine eigene `voic
   Arena-Bilder `cs_fi_ende_*` entfielen (sie wiederholten beides und waren nicht verdrahtbar), ihre stärksten
   Zeilen leben weiter („Eine ist durch. Eine.“ in `dlg_ending_siegel`, „Danke. Für die Tür.“ in
   `cs_ending_morgengrauen`).
+- **Wiederholte Bosskämpfe:** Eine Frage, die beantwortet ist, wird nicht noch einmal gestellt. Regeln und Ausnahmen:
+  §4.6.
 - **Trophäen:** ein Siegel = eine Trophäe (`ach_<k>_siegel`, Bibel §11.1). Die sieben doppelten
   Bosssieg-Trophäen `ach_boss_*` aus `progression/story.ts` wurden entfernt; `ach_fi_siegel` zeigt jetzt Lioras
   Laterne.
@@ -717,9 +755,8 @@ Gezählt: jede `DialogLine` und jeder `line`-Schritt (jede hat eine eigene `voic
 - **Lore-Länge:** die längere Form (≈150–250 Wörter) ist akzeptiert; die Bibel §10 nennt kürzere Richtwerte.
 - **Kopfgeldbrett ab Trophäenhalle 3** und **Materialabgabe als Questziel** sind im Vertrag nicht ausdrückbar;
   die Autoren haben Ersatzziele gewählt (`sq_fw_schoessling`, `sq_vr_sonnenglas`).
-- **`sq_fk_joss_brief`** (`talk npc_maren`) und **`sq_vr_ausruferrolle`** (Geber `npc_emmerich`) hängen von der
-  Platzierung der Wanderfiguren ab; bei *verraten* bzw. *entlassen* bleiben sie unerreichbar (gewollt, aber im
-  Journal sichtbar machen).
+- **`sq_vr_ausruferrolle`** (Geber `npc_emmerich`) gibt es nur, wenn der Herold in der Zuflucht dient. Für
+  **`sq_fk_joss_brief`** steht Maren ab `story_joss_gefunden` am Tor, unabhängig von der Entscheidung über sie.
 - **`ev_al_warteschlange`** soll bei *löschen* verschwinden; `EventRoomDef` kennt kein `notFlag`
   (Ersatzoption der Autoren bleibt).
 - **Wahltexte:** `al`, `vr` und `fi` setzen gesprochene Wahlen in „…“, die übrigen Pakete nicht. Unschädlich,

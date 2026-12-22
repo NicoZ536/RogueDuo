@@ -4,6 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import '../../../src/data/content/progression/story';
 import { CHARACTER_TREE, PERMANENT_TREE, PROGRESSION_FLAGS, PROGRESSION_SCRIPTS } from '../../../src/data/content/progression/trees';
 import { DB } from '../../../src/data/registry';
 import type { EffectOp, ModBundle, StatId, StatMod, TalentNode, TalentTreeDef, TriggerDef, TriggerEvent } from '../../../src/data/types';
@@ -430,6 +431,7 @@ describe('progression trees: content references', () => {
       if (counter) expect(backed(Number(counter[1]), Object.values(PROGRESSION_FLAGS[f].params ?? {})), `${f} step vs params`).toBe(true);
       const cosmetic = /^cosmetic_(.+)$/.exec(f);
       if (cosmetic) expect(COSMETIC_KINDS.some((k) => cosmetic[1].startsWith(`${k}_`)), `${f} cosmetic kind`).toBe(true);
+      if (cosmetic) expect(DB.cosmetics.find(`cos_${cosmetic[1]}`)?.kind, `${f} unlocks a cosmetic`).toBe(COSMETIC_KINDS.find((k) => cosmetic[1].startsWith(`${k}_`)));
     }
   });
 

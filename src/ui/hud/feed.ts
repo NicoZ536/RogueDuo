@@ -90,26 +90,38 @@ export class Announcer {
 }
 
 const CALLOUT_SECONDS = 1.5;
+/** More lines above the figure than this hide the fight and are not read anyway. */
+export const MAX_CALLOUTS = 2;
 
-/** Combo / synergy call-outs: 'Feuersturm!' in the synergy colour, slightly above the centre. */
+/** Combo / synergy call-outs: 'Feuersturm!' in the synergy colour, slightly above the centre. A third one takes the place of the oldest. */
 export class Callouts {
   readonly el = h('div.rdh-callouts');
-  private readonly pool: { el: HTMLElement; text: HTMLElement; sub: HTMLElement; t: number; flip: boolean }[] = [];
-  private next = 0;
+  private readonly pool: { el: HTMLElement; text: HTMLElement; sub: HTMLElement; t: number; since: number; flip: boolean }[] = [];
+  private count = 0;
 
-  constructor(size = 3) {
-    for (let i = 0; i < size; i++) {
+  constructor() {
+    for (let i = 0; i < MAX_CALLOUTS; i++) {
       const text = h('span.rdh-callout__text');
       const sub = h('span.rdh-callout__sub');
       const el = h('div.rdh-callout', { hidden: true }, text, sub);
-      this.pool.push({ el, text, sub, t: 0, flip: false });
+      this.pool.push({ el, text, sub, t: 0, since: 0, flip: false });
       this.el.appendChild(el);
     }
   }
 
+  /** Where a call-out goes: onto the same words, else onto a free line, else onto the one that is up longest. */
+  private slot(text: string): (typeof this.pool)[number] {
+    let best = this.pool[0] as (typeof this.pool)[number];
+    for (let i = 0; i < this.pool.length; i++) {
+      const c = this.pool[i] as (typeof this.pool)[number];
+      if (c.t > 0 && c.text.textContent === text) return c;
+      if (c.t <= 0 ? best.t > 0 : best.t > 0 && c.since < best.since) best = c;
+    }
+    return best;
+  }
+
   show(text: string, color: string, sub = '', seconds = CALLOUT_SECONDS): void {
-    const c = this.pool[this.next] as (typeof this.pool)[number];
-    this.next = (this.next + 1) % this.pool.length;
+    const c = this.slot(text);
     c.text.textContent = text;
     c.sub.textContent = sub;
     c.sub.hidden = sub === '';
@@ -124,6 +136,7 @@ export class Callouts {
     // what has to be read longer is said more quietly
     c.el.classList.toggle('is-calm', seconds > CALLOUT_SECONDS);
     c.t = seconds;
+    c.since = ++this.count;
     domStats.writes++;
   }
 

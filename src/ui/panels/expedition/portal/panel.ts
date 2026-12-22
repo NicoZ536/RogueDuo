@@ -133,7 +133,7 @@ export class PortalPanel extends Panel {
     const run = game?.run;
     if (!game || !run) return '';
     const p = pendingProposal(game);
-    return [run.scene, p ? `${p.ready[0]}/${p.ready[1]}` : '-', p ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}:${p.setup.difficulty}:${p.setup.modifiers.join(',')}` : '-', run.players.map((x) => (x ? `${x.name}/${x.level}/${x.connected}` : '-')).join('|')].join(';');
+    return [run.scene, p ? `${p.ready[0]}/${p.ready[1]}` : '-', p ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}:${p.setup.difficulty}:${p.setup.modifiers.join(',')}` : '-', run.players.map((x) => (x ? `${x.name}/${x.level}/${x.connected}` : '-')).join('|'), run.startSparks?.coop ?? '-'].join(';');
   }
 
   private onRun(): void {

@@ -14,8 +14,8 @@ Vorgaben: `docs/REGION_BRIEFS.md` §3, `docs/STORY_BIBLE.md` §3.3, §3.8, §5 (
 Registrierung: Der Lead trägt `import './versunkenes_reich';` in `src/data/content/enemies/index.ts` und
 `src/data/content/world/index.ts` ein. Ein Import registriert alles über `DB`.
 
-Umfang: 9 reguläre Gegner, 2 Siegelwächter, 1 Hauptboss, 58 Angriffe (21 reguläre, 10 + 10 der Wächter, 17 des
-Königs) aus 17 Bibliotheksmustern und 12 eigenen Mustern, 8 eigene Boss-Mechaniken,
+Umfang: 9 reguläre Gegner, 2 Siegelwächter, 1 Hauptboss, 61 Angriffe (24 reguläre, 10 + 10 der Wächter, 17 des
+Königs) aus 18 Bibliotheksmustern und 12 eigenen Mustern, 8 eigene Boss-Mechaniken,
 5 Phasenskripte, 5 Gefahren, 21 Props, 8 Segen, 2 Modifikatoren, 10 Projektile, 5 Zonen.
 
 Jede Anforderung trägt eine Kennung (`E-…` Engine, `A-…` Art), damit die Verdrahtung sie einzeln abhaken kann.
@@ -218,6 +218,19 @@ beschreibt weiter die Absicht. Umbenannt bzw. ergänzt: `ground_aoe`/`mortar` `p
 | E-B19 | `sweep` | rotierender Kegel: `radius` · `angle` Kegelbreite · `sweep` überstrichener Winkel · `duration` s · `dir` 1/−1/0 (zufällig) · `knockback` |
 | E-B20 | `enrage` | `dmgMul` · `speedMul` · `cdMul` (dauerhaft bis Kampfende), Status `enrage` als Anzeige |
 
+#### Neue Angriffe gewöhnlicher Gegner und des Gezeitenwächters
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Ertrunkener Gardist | `wachabloesung` „Wachablösung“ | `sweep` | die Hellebarde streicht fast im Vollkreis herum |
+| Harpunier | `hakenfaecher` „Hakenfächer“ | `spread` | drei Harpunen im Fächer (`spreadDeg`, `lockTime` s vor dem Schuss rastet die Richtung ein), ohne Seil |
+| Gezeitenweberin | `kreuzsee` „Kreuzsee“ | `cross` | zwei Wellen (`waves` im Abstand `waveInterval`) aus vier Linien, `delay` s angekündigt, um `rotateEach` Grad gedreht |
+| Der Gezeitenwächter (Siegelwächter, beide Phasen) | `springflut` „Springflut“ | `wave` | `count` Ringe im Abstand `interval` laufen mit `speed` m/s bis `radius` m; durch je `gaps` Lücken von `gapDeg` Grad kommt man hindurch, beim zweiten Ring um `rotateEach` Grad versetzt; `firstDelay` s Schonfrist je Phase |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
+
 ### (c) Boss-Mechaniken, Phasenskripte, Arena-Zustände
 
 #### E-C1 `vr_rueckenventile` (früher `weak_point`) – Gezeitenwächter, beide Phasen
@@ -414,7 +427,7 @@ In der Tabelle stehen teils noch die ursprünglichen Namen; umgesetzt sind sie a
 | E-E4 | `vr_harpunier` | `kiter` | `strafe`, `repositionCd`: wechselt nach jedem Schuss die Stellung, bevorzugt Stege und Brücken jenseits von Wasser. Kein Nahkampf: unter `fleeRange` flieht er nur. Seil kappen: E-B15 |
 | E-E5 | `vr_laternenqualle` | `support` | `flying`. `followAllies`: bleibt 4–7 m hinter dem verwundetsten Verbündeten; heilt nur Ziele unter `healThreshold`. `hoverOverWater` 1: parkt bevorzugt über Wasser/Tiefwasser, aber nie weiter als 3 m von einer begehbaren Zelle (Nahkämpfer erreichen sie am Rand). `onDeath`: E-D6 |
 | E-E6 | `vr_gezeitenweberin` | `caster` | `interruptible` 1: ein Treffer ≥ 5 % ihrer max. LP während eines Windups bricht den Zauber ab, `interruptStagger` s Benommenheit. `frostSilence`/`frostSilenceIcd` (Tag `orb_freezes`): ein Frosttreffer oder `chill` belegt sie `frostSilence` s mit `silence`, höchstens alle `frostSilenceIcd` s; Darstellung: Kugel gefroren |
-| E-E7 | `vr_glockenlaeuter` | `summoner` | `hideBehindAllies`. `seekWater`/`waterRange`: sucht eine Stellung, von der Wasser in `waterRange` liegt; ohne Wasser bleiben ihm nur `glockenschlag` und Flucht. `maxMinions`: Obergrenze über beide Läuten-Angriffe. Beschworene geben keine Beute und halbe XP |
+| E-E7 | `vr_glockenlaeuter` | `summoner` | `hideBehindAllies`. `seekWater`/`waterRange`: sucht eine Stellung, von der Wasser in `waterRange` liegt; ohne Wasser bleiben ihm nur `glockenschlag` und Flucht. `maxMinions`: Obergrenze über beide Läuten-Angriffe. Beschworene geben keine Beute und 25 % XP |
 | E-E8 | `vr_aalschatten` | `burrower` | Zustände: *abgetaucht* (nicht anvisierbar, nur Schatten-Decal `vr_eel_shadow`, Tempo × `submergedSpeedMul`, höchstens `submergeTime` s) → `auftauchen` (Ziel: Spieler mit dem geringeren LP-Anteil, `targetWeaker`) → *offen* für `exposedTime` s (= `recover`, verwundbar, greift nicht an) → `entladung` beim Abtauchen (`submergeAfter`). `waterOnly` 1: abtauchen nur auf Wasser; auf trockenem Boden bleibt er oben und nutzt `schnappen` (`dryOnly`) |
 | E-E9 | `vr_korallenkoloss` | `charger` | `chargeMinRange`. Kritische Zone: Treffer aus dem Bogen `weakArc` **vor** ihm zählen mit `weakMul` (Sonnenglas-Kern, Tag `weak_front`). `wallStun` nach `sturmlauf` (E-B5); der Sturmlauf zerstört zerstörbare Props auf dem Weg |
 | E-E10 | `vr_mb_gezeitenwaechter` | `boss` | bleibt im Kammerboden (betritt die Stege nicht); Angriffe mit Reichweite erreichen die Stege. Während `gw_abgelassen` handlungsunfähig |
@@ -427,7 +440,7 @@ In der Tabelle stehen teils noch die ursprünglichen Namen; umgesetzt sind sie a
 - E-E3: `lightningArmorPierce` entfällt – Blitz ignoriert Rüstung in der Engine ohnehin.
 - E-E4: Stellungswechsel macht der Archetyp `kiter`; „jenseits von Wasser“ gilt für den Eintrittspunkt (E-F7).
 - E-E6: Die Stille ist eine Angriffssperre (`gcd`), kein sichtbarer Status `silence`; Text „Kugel gefroren!“.
-- E-E7: Beschworene geben **keine** XP statt der halben (gemeinsame Regel für alle Beschwörer).
+- E-E7: Beschworene geben 25 % XP (gemeinsame Regel für alle Beschwörer, zusammen höchstens die XP des Rufers).
 - E-E11: „hält 6 m Distanz“ über `min`/`max` der Boss-KI.
 
 ### (f) Raumgenerator `gen_versunkenes_reich`
@@ -668,7 +681,7 @@ sind eigene Varianten für:
 
 | Expedition | Stufe | Roster | Gefahren | Lernziel |
 |---|---|---|---|---|
-| `vr_exp1` Die Kronschleusen (8 Ebenen) | 18 | Schlickkriecher, Gardist, Muschelritter, Harpunier, Laternenqualle | Strömung, wenige Plattformen, Flut in den Gassen | Wasser lesen: `wet` + Blitz, Strömung als Werkzeug (Gegner in Kanäle schieben), Seil kappen, Schild umlaufen |
+| `vr_exp1` Die Kronschleusen (9 Ebenen) | 18 | Schlickkriecher, Gardist, Muschelritter, Harpunier, Laternenqualle | Strömung, wenige Plattformen, Flut in den Gassen | Wasser lesen: `wet` + Blitz, Strömung als Werkzeug (Gegner in Kanäle schieben), Seil kappen, Schild umlaufen |
 | `vr_exp2` Der ertrunkene Hof (10 Ebenen) | 22 | + Gezeitenweberin, Glockenläuter, Aalschatten, Korallenkoloss | Flut, erste elektrisierte Teiche und Becken | Prioritäten: Läuter und Qualle zuerst; trockenen Boden suchen (Aal); Zauber unterbrechen |
 | `vr_exp3` Das Siegel der Krone (11 Ebenen) | 26 | volles Roster, dichtere Gruppen, mehr Elite | Becken im Wechseltakt, Flut in den Sälen | alles zusammen unter Zeitdruck; die letzten drei Räume proben die Bossmechaniken (Platten, Räder, Plattformen) im Kleinen |
 
@@ -688,10 +701,10 @@ Pause; angenommen (nicht gemessen) ist, dass Menschen etwa 60 % dieser Wirkzeit 
 | Der letzte König (Stufe 26) | 343–357 s | 230–312 s | 209–276 s | 0–1 |
 
 Vom König verloren die Bots 2 von 15 Kämpfen, beide allein. Mit dieser Annahme liegen die Wächter für Menschen bei
-etwa 2,5–6 Minuten und der König bei 6–10 Minuten, also um die Ziele unten herum. Dafür angepasst: Wächter 4500 LP
+etwa 2,5–6 Minuten und der König bei 6–10 Minuten, also **über** den verbindlichen Zielen aus `docs/BALANCE.md` §1
+(Wächter 60–90 s, Boss 2,5–4 min); schon die Bots liegen meist darüber. Werte: Wächter 4500 LP
 (statt 3000/3200), König 10000 LP (statt 8500) bei 26 Schaden (statt 32) und 20 Rüstung (statt 50), Gezeitenwächter
-40 Rüstung (statt 60), Irmeline 25 Schaden (statt 28). `docs/BALANCE.md` §1 nennt kürzere Richtwerte (Wächter
-60–90 s, Boss 2,5–4 min); hier gilt das Begegnungsdesign dieses Dokuments.
+40 Rüstung (statt 60), Irmeline 25 Schaden (statt 28).
 
 ### Kombinationen, die Koop-Probleme stellen
 
@@ -709,50 +722,50 @@ etwa 2,5–6 Minuten und der König bei 6–10 Minuten, also um die Ziele unten 
 7. **Laternenqualle über Wasser + Blitz-Build.** Ihre Todesentladung trifft auch Gegner im Wasser: bewusst über
    einer Gegnergruppe töten.
 
-### Der Gezeitenwächter – Minute für Minute (Ziel: 3–4 Minuten)
+### Der Gezeitenwächter – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:30** Kammer trocken, er rollt in die Mitte. Armschlag und Zahnradwurf lehren die beiden Ausweichfenster
+- **0:00–0:15** Kammer trocken, er rollt in die Mitte. Armschlag und Zahnradwurf lehren die beiden Ausweichfenster
   (das Rad kehrt zurück). Wer hinter ihn kommt, sieht „Schwachstelle“.
-- **0:30–1:30** Ventilwirbel hält Nahkämpfer in Bewegung, der Dampfstrahl schwenkt durch die Kammer. Er öffnet
+- **0:15–0:40** Ventilwirbel hält Nahkämpfer in Bewegung, der Dampfstrahl schwenkt durch die Kammer. Er öffnet
   zwei Strömungsbahnen: Die Spieler lernen, mit der Strömung zu laufen und hinter ihn getragen zu werden.
-- **≈ 1:30 (50 %)** Ein Wort: „Fluten.“ Das Wasser steigt, die Stege bleiben trocken. Die Räder leuchten auf.
-- **1:30–3:00** Becken laden sich reihum auf, Druckwellen in zwei Ringen, Zahnradsalven. Die Kammer ist langsam
+- **≈ 0:40 (50 %)** Ein Wort: „Fluten.“ Das Wasser steigt, die Stege bleiben trocken. Die Räder leuchten auf.
+- **0:40–1:20** Becken laden sich reihum auf, Druckwellen in zwei Ringen, Zahnradsalven. Die Kammer ist langsam
   (−30 %), deshalb ist der Weg zu den Rädern eine Entscheidung: Wer geht, wer hält ihn fest? Beide Räder in
   3 s → 6 s Trockenheit, er überhitzt – das Schadensfenster. Zwei bis drei solcher Fenster entscheiden den Kampf.
 - **Gefühl:** eine Maschine, die niemand abbestellt hat. Keine Wut, nur Takt. Der Kampf ist ein Arbeitsablauf,
   den die Spieler gemeinsam unterbrechen.
 
-### Dame Irmeline – Minute für Minute (Ziel: 3–4 Minuten)
+### Dame Irmeline – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:40** Sie knickst, bevor sie angreift. Fächerwurf (hin und zurück), Schleierpeitsche auf Nahdistanz.
+- **0:00–0:15** Sie knickst, bevor sie angreift. Fächerwurf (hin und zurück), Schleierpeitsche auf Nahdistanz.
   Der Kampf ist leise und präzise.
-- **0:40–1:40** Die Ehrenwache tritt aus den Nischen: zwei Gardisten. Knicks hinter den Spieler mit Abstand zum
+- **0:15–0:40** Die Ehrenwache tritt aus den Nischen: zwei Gardisten. Knicks hinter den Spieler mit Abstand zum
   Partner – die Spieler lernen, beieinander zu bleiben, ohne im selben Kegel zu stehen.
-- **≈ 1:40 (50 %)** „Still jetzt. Die Prinzessin ruht.“ Das Licht dimmt, das Wasser deckt den ganzen Saal,
+- **≈ 0:40 (50 %)** „Still jetzt. Die Prinzessin ruht.“ Das Licht dimmt, das Wasser deckt den ganzen Saal,
   die Wachen versinken.
-- **1:40–3:30** Stilles Wasser nimmt Fähigkeiten, das Wiegenlied treibt Klingen in Spiralen – die Säulen sind
+- **0:40–1:25** Stilles Wasser nimmt Fähigkeiten, das Wiegenlied treibt Klingen in Spiralen – die Säulen sind
   Deckung. Dann der Ausfall: Wer ergriffen wird, ist ausgeliefert; der Partner muss **jetzt** auf sie schlagen
   (fünf Treffer). Danach ist sie 2,5 s benommen – das große Fenster. Der Griff kommt spätestens alle 30 s.
 - **Gefühl:** Sie will niemanden töten, sie will, dass es still ist. Der Moment unter Wasser soll eng sein
   (steigender Schaden, 4 s), aber immer lösbar – auch allein (dreimal ausweichen, 15 % LP).
 
-### Der letzte König – Minute für Minute (Ziel: 7–9 Minuten)
+### Der letzte König – Ablauf (Ziel laut `docs/BALANCE.md`: 2,5–4 min)
 
-- **0:00–0:20** Intro. Er sitzt. Emmerich verkündet. Die Kuppel des Thronsiegels steht.
-- **Phase I „Audienz“ (0:20–2:15, 100 → 75 %).** Gardisten und Harpuniere treten aus dem Hofstaat. Der
+- **0:00–0:10** Intro. Er sitzt. Emmerich verkündet. Die Kuppel des Thronsiegels steht.
+- **Phase I „Audienz“ (0:10–1:00, 100 → 75 %).** Gardisten und Harpuniere treten aus dem Hofstaat. Der
   Zepterstrahl schwenkt langsam durch die Halle (Säulen geben Deckung), Erlasse sperren Felder. Der Boss ist
   unverwundbar, bis beide auf den Marken stehen: 3 s halten, während Harpunen ziehen und ein Erlass droht –
   dann 12 s Schaden. Zwei bis drei Zyklen. Lernziel: gemeinsam stehen, obwohl alles dagegen arbeitet.
-- **Phase II „Der König erhebt sich“ (2:15–4:30, 75 → 45 %).** Er steht auf – erst jetzt wird seine Größe
+- **Phase II „Der König erhebt sich“ (1:00–2:00, 75 → 45 %).** Er steht auf – erst jetzt wird seine Größe
   sichtbar. Zepterhieb im Nahbereich, Kronenklingen als Ring aus acht Bahnen (hin und zurück), Flutwelle quer
   durch die Halle, Strudel mit Schlag in die Mitte, Gnadenstoß auf den Gesünderen. Der Hof kämpft noch mit.
   Tempo mittel, viel Raum; die Plattformen ragen schon aus dem Wasser und bieten trockenen Stand.
-- **Phase III „Flut“ (4:30–7:00, 45 → 15 %).** Schleusenbruch: Hochwasser, nur sechs Plattformen sind trocken,
+- **Phase III „Flut“ (2:00–3:10, 45 → 15 %).** Schleusenbruch: Hochwasser, nur sechs Plattformen sind trocken,
   der Hof ist fortgespült. Alle 24 s Blitzleitung: 2,2 s Vorwarnung, dann 5 s Strom in allem Wasser. Entweder
   beide retten sich auf Plattformen – oder beide laufen zu den Rädern und drehen sie innerhalb von 3 s:
   10 s Ebbe, der König ist geerdet (+40 % Schaden). Das ist das Herz des Kampfes: Sicherheit oder Risiko,
   gemeinsam entschieden. Ab Albtraum fahren zwei Plattformen ab.
-- **Phase IV „Der Vater“ (7:00–8:30, 15 → 0 %).** Er legt die Krone ab. Keine Beschwörungen, keine Maschinen
+- **Phase IV „Der Vater“ (3:10–3:50, 15 → 0 %).** Er legt die Krone ab. Keine Beschwörungen, keine Maschinen
   mehr. Weite, schwere Hiebe mit langen Erholungszeiten, ein taumelnder Ansturm, und dreimal der Ruf nach
   seiner Tochter als Ringe mit wandernden Lücken. Er ist gefährlicher und zugleich wehrloser als zuvor; die
   Musik ist nur noch eine Gambe. Die Spieler sollen gewinnen wollen und es nicht genießen.
@@ -780,7 +793,7 @@ etwa 2,5–6 Minuten und der König bei 6–10 Minuten, also um die Ziele unten 
 6. **Zustand „Unter Wasser“** (E-A2) ist ohne StatusId umgesetzt (Sperren `root` + `silence`, Anzeige über den
    Spezialbalken des Bosses). Ein eigenes HUD-Element am Opfer wäre deutlicher.
 7. **Musik-ids:** je Phase `music_boss_<kurz>_p<n>` (auch `_p1`); der Brief nennt für Phase 1 die id ohne Suffix.
-8. **Prop-LP** (`destructible.hp`) sind als Stufe-1-Werte gedacht; ob die Sim sie skaliert, ist offen.
+8. **Prop-LP** (`destructible.hp`) sind Stufe-1-Werte; der Raumaufbau skaliert sie mit der Gegnerstufe.
 9. **Alternativer Abschluss** `vr_kleiner_stuhl` (Brief §9.3, optional) ist umgesetzt.
 10. **Neue ids** für `CONTENT_IDS.md`: `arena_gezeitenwaechter`, `arena_ertrunkene_hofdame`, die fünf `hz_*`,
     21 Props, Themen, `boon_vr_*`, `mod_vr_*`, Arena-Zustände `gw_*`, `hd_*`, `lk_*`.

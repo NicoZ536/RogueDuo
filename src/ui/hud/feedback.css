@@ -146,8 +146,8 @@
   text-transform: uppercase;
   color: var(--rdh-accent);
   text-shadow:
-    0 0 14px color-mix(in srgb, var(--rdh-accent) 40%, transparent),
-    0 1px 3px #000;
+    var(--rdh-outline),
+    0 0 14px rgba(11, 10, 16, 0.8);
 }
 .rdh-announce__sub {
   font-size: var(--rdh-sm);
@@ -197,6 +197,7 @@
 .rdh-callout {
   display: flex;
   align-items: baseline;
+  padding: calc(2 * var(--u)) calc(30 * var(--u));
   gap: calc(7 * var(--u));
   line-height: 1.05;
 }
@@ -251,9 +252,8 @@
 }
 .rdh-callout__sub {
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 700;
   color: var(--rd-bone);
-  opacity: 0.8;
 }
 
 /* ── vignette ───────────────────────────────────────────────────────────── */
@@ -455,6 +455,11 @@
 .rdh-reconnect__text {
   font-size: var(--rd-fs-md);
   color: var(--rd-bone);
+}
+.rdh-reconnect__stake {
+  font-size: var(--rd-fs-sm);
+  line-height: 1.35;
+  color: var(--rd-gold-hi);
 }
 .rdh-reconnect__count {
   font-size: var(--rd-fs-sm);

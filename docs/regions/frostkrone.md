@@ -40,7 +40,7 @@ Alles unter `src/sim/regions/frostkrone/` (Kurzform: `datei.ts`), Tests unter `t
 | E-G1, E-G2, E-G4 | erledigt | gemeinsame KI / Boss-Rahmen | `minDifficulty`, `ngPlus`, `enrage`, `resist` |
 | E-G3 | erledigt | `patterns_ylvara.ts` | `fk_storm_circle`, `fk_wiegenlied`, `fk_gletschersturz` sind reine Träger |
 | E-G5, E-G6 | erledigt | `hazards.ts`, `room.ts` | Flags `fk_ice_sure`, `fk_cold_slow_30` |
-| E-G7 | erledigt | `props.ts` (`prepareProps`) | |
+| E-G7 | erledigt | gemeinsamer Raumaufbau (`destructible.scaling`) | Eiszapfen bleiben spröde (`fixed`) |
 
 ### (a) Muster
 
@@ -56,7 +56,7 @@ Alles unter `src/sim/regions/frostkrone/` (Kurzform: `datei.ts`), Tests unter `t
 | E-P8 `fk_halberd_combo` | erledigt | `patterns_boss.ts` | |
 | E-P9 `fk_ice_prison_cast` | erledigt | `patterns_boss.ts` | |
 | E-P10 `fk_twin_rings` | erledigt | `patterns_ylvara.ts` | |
-| E-P11 `fk_gefrierblick` | abweichend | `patterns_ylvara.ts` | wer im Blick erstarrt ist, nimmt nur `frozenMul` (0,3) des Takts: sonst war der erste Fehler tödlich; bricht die Deckung, muss der Strahl 0,2 s sichtbar sein, bevor er dort trifft |
+| E-P11 `fk_gefrierblick` | abweichend | `patterns_ylvara.ts` | wer im Blick erstarrt ist, nimmt nur `frozenMul` (0,3) des Takts: sonst war der erste Fehler tödlich; der Strahl trifft stets die Linie, die einen Takt (0,25 s) vorher markiert wurde, auch wenn die Deckung bricht; die letzten 0,25 s der Ankündigung steht das Ziel fest |
 | E-P12 `fk_wiegenlied` | erledigt | `ylvara.ts` | |
 | E-P13 `fk_gletschersturz` | abweichend | `ylvara.ts` | die Splitter der Bruchkante zeigen 0,9 s vorher ihre Bahnen |
 
@@ -177,8 +177,8 @@ und Segen, Seeds 101–103 (Ylvara dazu 1–4). In allen 39 Kämpfen kein Treffe
 | Tjark | 3/3 · 275–280 s | 3/3 · 75–87 s | 3/3 · 80–82 s | 0,2–3,0 | 16 % |
 | Ylvara | 7/7 · 327–381 s | 7/7 · 137–164 s | 7/7 · 161–209 s | 0,9–4,5 | 20 % |
 
-Zu zweit liegt das nahe an `docs/BALANCE.md` (Wächter 60–90 s, Hauptboss 2,5–4 min), aber deutlich unter den Zielen
-in „Minute für Minute“ unten (3–4 und 6–7 min); nur der Vernichter allein erreicht sie. Menschen zielen und laufen
+Zu zweit liegt das nahe an `docs/BALANCE.md` (Wächter 60–90 s, Hauptboss 2,5–4 min); der Vernichter
+allein liegt deutlich darüber. Menschen zielen und laufen
 schlechter als diese Bots und brauchen länger; das ist nicht gemessen. Allein überschreitet der Vernichter bei Tjark die Wutanfall-Uhr
 (270 s) knapp und gewinnt trotzdem. Angepasste Werte: LP 3900 / 3500 / 6700, Schaden 26 / 23 / 15, Wutanfall Ylvara 480 s.
 
@@ -343,6 +343,18 @@ Der Boss macht nur eine Geste (Anim `special3`, 1 s) und greift weiter an.
 | E-L18 | `enrage` | `dmgMul`, `speedMul`, `cooldownMul`, `coldMul` (Ylvara: Kälteanstieg für den Rest des Kampfes) |
 
 Gemeinsam für alle: `EnemyAttackDef.status` wird pro Treffer gewürfelt; `telegraph` überschreibt nur die Form.
+
+#### Neue Angriffe gewöhnlicher Gegner
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Frostling | `fk_frostling_splitterwurf` „Splitterwurf“ | `shot` | der Schwarm wirft auch aus der Entfernung |
+| Reifklinge | `fk_reifklinge_reifwalze` „Reifwalze“ | `wave` | schickt eine wandernde Wand (`length`, `width`, `speed`) voraus |
+| Schneeweberin | `fk_schneeweberin_erfrierungsmal` „Erfrierungsmal“ | `mark_target` | ein Kreis folgt dem Spieler und schlägt nach `delay` s ein, `lockTime` s vorher rastet er ein; braucht keine Sicht (`needsLos` 0) |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
 
 ### (c) Boss-Mechaniken
 
@@ -722,45 +734,45 @@ Glatteis und verknappt die Wärme (die Hälfte der Schalen ist aus).
 - **Frostlinge + Kälte:** Der Schwarm zwingt zum Laufen, das Laufen trennt, das Trennen kühlt. Zusammen im Schein der
   Schale kämpfen und die Todessplitter aussitzen.
 
-### Der Frostwyrm – Minute für Minute (Ziel: 3–4 min)
+### Der Frostwyrm – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:20** Er hebt den Schnee vor dem Tor. Biss und Frostatem; der Atem glasiert Bahnen, die man fortan meidet.
-- **0:20–1:30 „Am Grat“.** Rhythmus: Atem (seitlich raus) – Schwanzschlag bestraft den, der hinter ihm steht –
+- **0:00–0:10** Er hebt den Schnee vor dem Tor. Biss und Frostatem; der Atem glasiert Bahnen, die man fortan meidet.
+- **0:10–0:35 „Am Grat“.** Rhythmus: Atem (seitlich raus) – Schwanzschlag bestraft den, der hinter ihm steht –
   Abtauchen: der Kreis folgt, Dash kurz vor dem Schluss. Böen schieben gelegentlich; Kiefern geben Windschatten.
   Die Arena wird rutschiger, je länger es dauert.
-- **1:30 Phasenwechsel.** Er steigt in den Sturm, die Schalen erlöschen, der Blizzard beginnt.
-- **1:30–3:30 „Sturm“.** Atembahnen quer über das Plateau: zwischen den Bahnen stehen. Gleichzeitig laufen beide zu
+- **0:35 Phasenwechsel.** Er steigt in den Sturm, die Schalen erlöschen, der Blizzard beginnt.
+- **0:35–1:25 „Sturm“.** Atembahnen quer über das Plateau: zwischen den Bahnen stehen. Gleichzeitig laufen beide zu
   ihren Schalen (30 m auseinander) – getrennt frieren sie schneller, also zügig. Beide entzünden innerhalb von 3 s:
   Der Wyrm stürzt geblendet in die Mitte, 8 s freier Schaden. Zwei bis drei Zyklen. Wer trödelt, bekommt ihn nach
   26 s trotzdem – aber wach und nur 5 s.
 - **Gefühl:** kein Hass. Ein altes Tier, das eine Tür bewacht. Der Tod ist leise.
 
-### Hauptmann Tjark – Minute für Minute (Ziel: 3–4 min)
+### Hauptmann Tjark – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
 - **0:00** Er salutiert. Dann die Hellebarde.
-- **0:00–2:00 „Wache“.** Ein Duell mit Takt: Stoß – dreiteilige Folge (Kegel, weiter Kegel, langer Stich; nach dem
+- **0:00–0:50 „Wache“.** Ein Duell mit Takt: Stoß – dreiteilige Folge (Kegel, weiter Kegel, langer Stich; nach dem
   Stich steht er offen) – Schildsturm (hinter eine Säule stellen: er prallt auf und ist 2 s betäubt; die gerissenen
   Säulen brechen dabei). Der Schild deckt die Front, solange er nicht zuschlägt: Einer zieht den Blick, der andere
   steht im Rücken (× 1,5). „Ruhe!“ ist ein Ring – hindurch oder 2 s ohne Fähigkeiten.
-- **2:00 Phasenwechsel (40 %).** „Die Königin wünscht Ruhe.“ Zwei Gefrorene treten aus den Nischen.
-- **2:00–3:30 „Eisgefängnis“.** Der Kreis folgt einem Spieler: spät dashen. Wer gefangen ist, hat 6 s – der Partner
+- **0:50 Phasenwechsel (40 %).** „Die Königin wünscht Ruhe.“ Zwei Gefrorene treten aus den Nischen.
+- **0:50–1:25 „Eisgefängnis“.** Der Kreis folgt einem Spieler: spät dashen. Wer gefangen ist, hat 6 s – der Partner
   lässt alles fallen und zerschlägt den Block (Feuer doppelt). Dazwischen die Wachen und eine Frostwelle, die durch
   die Galerie wandert. Solo: dreimal Ausweichen, 20 % LP.
 - **Gefühl:** Disziplin statt Wut. Jede Bewegung ist ein Befehl von vor siebenhundert Jahren.
 
-### Ylvara – Minute für Minute (Ziel: 6–7 min)
+### Ylvara – Ablauf (Ziel laut `docs/BALANCE.md`: 2,5–4 min)
 
-- **0:00–2:00 Phase I „Die Königin“.** Lange Pausen, genaue Treffer. Eislanze (Linie, 0,9 s) – hinter Säulen bricht
+- **0:00–1:10 Phase I „Die Königin“.** Lange Pausen, genaue Treffer. Eislanze (Linie, 0,9 s) – hinter Säulen bricht
   sie, aber jede Säule hält nur drei Lanzen. Splitterfächer aus der Nähe, Zapfenregen legt Glatteis, zwei gegenläufige
   Frostringe verlangen zwei Dashes. Die Eiswand teilt die Arena für 8 s: zusammen brechen oder getrennt überstehen.
   Der Gefrierblick ist das Herz der Phase: Der Verfolgte bricht die Sichtlinie hinter einer Säule, der andere hat
   5 s freien Schaden. Ab Veteran kommt der Blick direkt nach der Wand.
-- **2:00–4:30 Phase II „Wiegenlied“ (60 %).** Sie summt; die Kälte steigt in der ganzen Halle. Nach 6 s das erste
+- **1:10–2:35 Phase II „Wiegenlied“ (60 %).** Sie summt; die Kälte steigt in der ganzen Halle. Nach 6 s das erste
   Lied: alle Schalen aus, Kälte × 3. Das Paar teilt sich auf zwei gegenüberliegende Schalen (33 m), entzündet
   innerhalb von 3 s – sie ist 6 s benommen, die Wärme kehrt zurück. Zwischen den Liedern: Erstarrte Garde aus den
   Säulen, „Stille“ als Zwickmühle (stumm, aber ohne Kälteanstieg), Eisgefängnis. Die Schalen sind jetzt Sammelpunkt
   und Ziel zugleich. Ab Albtraum bleibt nur ein gültiges Schalenpaar.
-- **4:30–6:30 Phase III „Die Mutter“ (25 %).** Sie stellt sich vor den Sarg. Nach 6 s bricht der äußere Ring – mit
+- **2:35–3:45 Phase III „Die Mutter“ (25 %).** Sie stellt sich vor den Sarg. Nach 6 s bricht der äußere Ring – mit
   ihm die Schalen. Eissturm schiebt vom Sarg weg zur Kante; Säulen und Eiswände geben Windschatten. Ihr Zielen
   zerfällt: Splittersturm statt Fächer, kürzere Pausen. Bei 12 % (oder nach 45 s) bricht der mittlere Ring; es
   bleibt eine Scheibe von 7 m, der Sarg, sie und ihr beide. Kein Spielerangriff trifft den Sarg, nie.
@@ -782,8 +794,8 @@ Glatteis und verknappt die Wärme (die Hälfte der Schalen ist aus).
    Phasen nutzen deshalb nur Ansagen.
 7. **Gebietsmaterialien** (`mat_fk_ewigeis`, `mat_fk_wyrmschuppe`) – erledigt: `src/sim/expedition/loot.ts` lässt sie über
    `RegionDef.materials` fallen (Wyrmschuppe zu 30 %), nicht nach einzelnen Gegnern getrennt.
-8. **Koop-Segen im Einzelspiel:** `boon_fk_zweisam` trägt das Tag `coop`; die Segenauswahl (`rollBoons` in
-   `src/sim/coop/runflags.ts`, gemeinsamer Code) filtert es solo noch nicht aus.
+8. **Koop-Segen im Einzelspiel** – erledigt: `boon_fk_zweisam` trägt `needsPartner` und wird allein nicht angeboten. Das Tag
+   `coop` allein genügt nicht, weil viele solche Segen auch solo wirken.
 9. **Modelle fehlen** für `fk_eisblock`, `fk_bedroll`, `fk_campfire_out` (Art-Tabelle A-M13, A-P…).
 10. **Darstellung:** Der Renderer nimmt `env`-Ereignisse entgegen, für Frostkrone fehlen aber noch Lichtprofile
     (`halle_…`, `grat_…`) und die Reaktion auf `weather_…`; gelöschte Schalen behalten ihr festes Raumlicht.

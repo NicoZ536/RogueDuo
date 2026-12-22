@@ -34,7 +34,7 @@ describe('Der Knochenkoloss', () => {
   for (const team of [VN, AR, DUO]) {
     it(`against ${team.join(' + ')}`, () => {
       const r = fight(KOLOSS, team);
-      sound(r, [110, 380], [0, 1]);
+      sound(r, [90, 380], [0, 1]);
       expect(r.attacks.size).toBeGreaterThanOrEqual(4);
       expect(r.downs).toBeLessThanOrEqual(1);
       expect(r.pressure).toBeLessThan(1.5);

@@ -12,6 +12,7 @@ import { FEATURE } from '../data/content/hub/config';
 import type { CampaignState, CharacterSave, Profile } from '../save/schema';
 import type { ProgressEvent } from '../sim/api';
 import { hasFlag } from './campaign';
+import { recordItem } from './collection';
 import { addConsumables, addMaterials, costError, payCost } from './costs';
 import type { Cost } from './costs';
 import { featureLevel, hasFeature } from './features';
@@ -284,6 +285,7 @@ export function identifyArtifact(profile: Profile, uid: string, opts: { useScrol
     payCost(profile, cost);
   }
   w.item.identified = true;
+  recordItem(profile, w.item);
   return ok({ artifact: def });
 }
 
@@ -470,6 +472,7 @@ const SCROLL_SCRIPTS: Record<string, ScrollScript> = {
     if (!def) return fail('Das ist kein Artefakt.');
     if (w.item.identified !== false) return fail('Dieses Artefakt ist bereits identifiziert.');
     w.item.identified = true;
+    recordItem(profile, w.item);
     return ok({ message: `Identifiziert: ${def.name}.` });
   },
   meta_respec(profile, _args, target) {

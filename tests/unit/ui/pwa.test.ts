@@ -162,4 +162,21 @@ describe('install state', () => {
     expect(installState().standalone).toBe(true);
     off();
   });
+
+  it('a browser tab in full screen is not the installed app', async () => {
+    const real = window.matchMedia;
+    let mode = '';
+    window.matchMedia = ((q: string) => ({ matches: mode !== '' && q.includes(mode) })) as unknown as typeof window.matchMedia;
+    try {
+      vi.resetModules();
+      const tab = await import('@/pwa/install');
+      mode = 'fullscreen'; // the title screen asked for it
+      expect(tab.installState().standalone).toBe(false);
+      vi.resetModules();
+      const app = await import('@/pwa/install'); // the installed app starts that way
+      expect(app.installState().standalone).toBe(true);
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });

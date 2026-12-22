@@ -1,0 +1,73 @@
+/* Trophy hall: collection tab (silhouettes, rarity frames) and the banners on the trophy wall. */
+.rd-cx-colhead {
+  flex-wrap: wrap;
+  margin-bottom: var(--rd-s2);
+}
+.rd-cx-colhead > div:not(.rd-seg) {
+  min-width: 140px;
+}
+.rd-cx-colhead .rd-seg {
+  flex: none;
+}
+.rd-cx-colgrid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+.rd-root .rd-cx-colitem.is-owned {
+  border-color: color-mix(in srgb, var(--rd-rar) 70%, transparent);
+  box-shadow: inset 0 0 20px color-mix(in srgb, var(--rd-rar) 16%, transparent);
+}
+.rd-cx-colitem.is-owned .rd-cx-plaque__icon {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rd-rar) 60%, transparent);
+}
+.rd-cx-colitem.is-owned .rd-cx-plaque__sub {
+  color: var(--rd-bone-dim);
+}
+/* silhouette: the plain shape of the item, without colour or inner drawing */
+.rd-cx-colitem.is-empty .rd-cx-plaque__icon > svg {
+  filter: brightness(0) invert(0.36);
+}
+.rd-cx-colitem[data-rarity='common'] {
+  --rd-rar: var(--rd-rarity-common);
+}
+.rd-cx-colitem[data-rarity='uncommon'] {
+  --rd-rar: var(--rd-rarity-uncommon);
+}
+.rd-cx-colitem[data-rarity='rare'] {
+  --rd-rar: var(--rd-rarity-rare);
+}
+.rd-cx-colitem[data-rarity='epic'] {
+  --rd-rar: var(--rd-rarity-epic);
+}
+.rd-cx-colitem[data-rarity='legendary'] {
+  --rd-rar: var(--rd-rarity-legendary);
+}
+.rd-cx-colitem[data-rarity='mythic'] {
+  --rd-rar: var(--rd-rarity-mythic);
+}
+
+.rd-cx-banners {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rd-s2) var(--rd-s4);
+}
+.rd-root .rd-cx-hung {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 112px;
+  padding: 0;
+  color: var(--rd-bone);
+  text-align: center;
+}
+.rd-root .rd-cx-hung:active {
+  transform: scale(0.97);
+}
+.rd-cx-hung__name {
+  font-size: var(--rd-fs-xs);
+  line-height: 1.25;
+}
+.rd-cx-banner {
+  display: block;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
+}

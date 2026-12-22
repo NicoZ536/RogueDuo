@@ -94,7 +94,7 @@ const defs: QuestDef[] = [
       { t: 'flag', flag: 'story_tauherz', text: 'Findet etwas, das nicht vergeht.' },
       { t: 'talk', npc: 'npc_ysolde', text: 'Bringt es Ysolde.' },
     ],
-    rewards: { gold: 600, xp: 3500, consumables: { potion_heal: 2 } },
+    rewards: { gold: 600, xp: 3500, consumables: { potion_regen: 2 } },
   },
   {
     id: 'sq_fk_joss_brief',
@@ -103,12 +103,14 @@ const defs: QuestDef[] = [
     giver: 'npc_maren',
     region: R,
     requiresFlag: 'story_joss_gefunden',
-    desc: 'Joss hat Maren einen Brief geschrieben und nie abgeschickt; er steckt noch irgendwo in der Galerie der Gefrorenen. Sie hat nie danach gesucht, und sie wird es auch nicht.',
+    desc: 'Joss hat Maren einen Brief geschrieben und nie abgeschickt; er steckt noch irgendwo in der Galerie der Gefrorenen. Sie hat nie danach gesucht, und sie wird es auch nicht. Aber sie steht jetzt vor dem Tor der Zuflucht und wartet.',
     objectives: [
       { t: 'lore', ids: ['lore_fk_06'], text: 'Findet Joss’ Brief in Hochfirn.' },
-      { t: 'talk', npc: 'npc_maren', text: 'Bringt Maren den Brief.' },
+      { t: 'talk', npc: 'npc_maren', text: 'Sprecht mit Maren vor dem Tor der Zuflucht.' },
     ],
     rewards: { gold: 500, xp: 3500, soulShards: 25 },
+    completeDialog: 'dlg_maren_brief',
+    completeFlags: ['story_maren_brief'],
   },
   {
     id: 'sq_fk_gefrorener_zug',

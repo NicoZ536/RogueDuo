@@ -89,6 +89,15 @@ export interface BenchAnalysis {
   scaleGain: number;
 }
 
+/** Highest memory use seen at the end of a stage. The renderer's counters are always known, the JS heap only in Chrome. */
+export interface BenchMemory {
+  /** JS heap in MB, -1 = the browser does not tell. */
+  heapMb: number;
+  geometries: number;
+  textures: number;
+  programs: number;
+}
+
 export interface BenchmarkReport extends BenchAnalysis {
   version: 1;
   seed: number;
@@ -96,6 +105,7 @@ export interface BenchmarkReport extends BenchAnalysis {
   /** Per-preset measurement (30 actors), null when the stage did not run. */
   presets: Record<PresetName, StageResult | null>;
   device: BenchDeviceInfo;
+  memory: BenchMemory;
   durationMs: number;
   /** Unix time in ms when the run finished. */
   finishedAt: number;

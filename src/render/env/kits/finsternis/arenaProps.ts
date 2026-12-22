@@ -34,7 +34,7 @@ function face(v: number): P[] {
   const out: P[] = mask(B, [0, 1.7, 0.2], 6.4, [-16, (v - 1) * 4, (hash(v) - 0.5) * 14], { slit: 1.3, color: v % 2 ? FI.boneMid : FI.bone });
   const r = [-0.9, -0.45, 0, 0.45, 0.9];
   r.forEach((x, i) => out.push({ shape: 'loft', bone: B, path: [[x * 0.9, 2.9 - Math.abs(x) * 0.5, 0, 0.12], [x * 1.5, 3.9 - Math.abs(x) * 0.7 + hash(v + i) * 0.3, -0.3, 0.09], [x * 1.7, 4.5 - Math.abs(x) * 0.9 + hash(v * 3 + i) * 0.4, -0.1, 0.02]], sides: 5, subdiv: 1, color: i % 2 ? FI.boneMid : FI.gold, mat: i % 2 ? 'bone' : 'metal' }));
-  out.push({ shape: 'shell', bone: B, r: [1.5, 2.2, 1.1], az: [70, 290], pol: [10, 170], thickness: 0.1, segs: [9, 5], pos: [0, 1.7, 0], color: 0x2c2440, mat: 'cloth' });
+  out.push({ shape: 'shell', bone: B, r: [1.5, 2.2, 1.1], az: [70, 290], pol: [10, 170], thickness: 0.1, segs: [9, 5], pos: [0, 1.7, 0], color: 0x34333b, mat: 'cloth' });
   for (const s of [-1, 1]) out.push(...at(links([0, 0, 0], [s * 0.9, 1.6, 1.2], -0.1, 6, 0.2, FI.ironLight), [s * 0.8, 0.5, 0.1]));
   return out;
 }

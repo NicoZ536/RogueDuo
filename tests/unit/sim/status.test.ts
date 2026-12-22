@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Btn, drain, loadout, mkLab, place, setInput, stepN, stepSec, target } from './helpers';
+import { pickCluster, pickEnemy } from '../../../src/sim/abilities/targeting';
 import { dealDamage, healActor, lastHit } from '../../../src/sim/combat/damage';
 import { HF } from '../../../src/sim/combat/flags';
 import { applyStatusId, cleanse, ensureStats, hasStatus, refreshStats, statusStacks } from '../../../src/sim/combat/status';
@@ -229,13 +230,61 @@ describe('crowd control', () => {
     expect(drain(sim).some((ev) => ev.t === 'cast')).toBe(true);
   });
 
-  it('blind makes about half of the attacks miss', () => {
+  it('blind: a player hits within 4 m, half of the farther attacks miss and say so; enemies miss at any distance', () => {
     const { sim, p, e } = lab();
-    applyStatusId(sim.world, p, 'blind', 1, 60);
-    let hits = 0;
-    for (let i = 0; i < 300; i++) if (hit(sim, p, e, 1) > 0) hits++;
-    expect(hits).toBeGreaterThan(110);
-    expect(hits).toBeLessThan(190);
+    const w = sim.world;
+    const hits = (src: Actor, tgt: Actor): number => {
+      let n = 0;
+      for (let i = 0; i < 300; i++) if (hit(sim, src, tgt, 1) > 0) n++;
+      return n;
+    };
+    applyStatusId(w, p, 'blind', 1, 60);
+    e.x = p.x + 4 + e.radius - 0.05;
+    expect(hits(p, e)).toBe(300);
+    e.x = p.x + 4 + e.radius + 0.5;
+    drain(sim);
+    const far = hits(p, e);
+    expect(far).toBeGreaterThan(110);
+    expect(far).toBeLessThan(190);
+    const ev = drain(sim);
+    expect(ev.filter((q) => q.t === 'float' && q.text === 'Verfehlt')).toHaveLength(1); // one notice, not a wall of text
+    expect(ev.some((q) => q.t === 'miss')).toBe(false); // nobody dodged
+    p.hp = p.maxHp = 1e6;
+    e.x = p.x + 1;
+    applyStatusId(w, e, 'blind', 1, 60);
+    const back = hits(e, p);
+    expect(back).toBeGreaterThan(110);
+    expect(back).toBeLessThan(190);
+  });
+
+  it('blind: the automatic aim of a player ends at 4 m', () => {
+    const { sim, p, e } = lab();
+    const w = sim.world;
+    e.x = p.x + 7;
+    e.y = p.y;
+    stepN(sim, 1);
+    expect(pickEnemy(w, p, 10, 0, false)).toBe(e);
+    expect(pickCluster(w, p, 10, 3)).toBe(e);
+    applyStatusId(w, p, 'blind', 1, 5);
+    expect(pickEnemy(w, p, 10, 0, false)).toBeNull();
+    expect(pickCluster(w, p, 10, 3)).toBeNull();
+    e.x = p.x + 3;
+    stepN(sim, 1);
+    expect(pickEnemy(w, p, 10, 0, false)).toBe(e);
+  });
+
+  it('stealth: the automatic aim does not give a hidden enemy away before 4 m', () => {
+    const { sim, p, e } = lab();
+    const w = sim.world;
+    const near = target(w, p.x + 9, p.y, 'core_dummy');
+    e.x = p.x + 7;
+    applyStatusId(w, e, 'stealth', 1, 5);
+    stepN(sim, 1);
+    expect(pickEnemy(w, p, 12, 0, false)).toBe(near);
+    expect(pickCluster(w, p, 12, 1)).toBe(near);
+    e.x = p.x + 3;
+    stepN(sim, 1);
+    expect(pickEnemy(w, p, 12, 0, false)).toBe(e);
   });
 
   it('fear makes the victim run away from the source', () => {

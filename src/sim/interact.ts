@@ -2,10 +2,13 @@
  * Interactables (doors, chests, shrines, hub buildings …) and pickups (gold, orbs, items).
  * Scenes spawn interactables and set `onUse`; the interact command / button is routed to the nearest usable
  * one in range. Hold-interactables need Btn.Interact held for InteractableDef.holdTime seconds.
+ * Whoever works on something turns to it and shows it ('interact' pose, part of the snapshot: the partner sees it too).
  */
 import { DB } from '../data/registry';
-import type { ItemInstance } from '../data/types';
+import { ANIM_IDS, type ItemInstance } from '../data/types';
 import { RARITIES } from '../shared/ids';
+import { turnTowards } from '../shared/math';
+import { CAST_IDLE } from './abilities/types';
 import { EntKind, PickupKind, Tile } from './api';
 import { healActor } from './combat/damage';
 import { TE, fireTriggers } from './combat/triggers';
@@ -19,6 +22,16 @@ export const PICKUP_RADIUS = 1.6;
 /** Pickups inside the magnet radius fly to the player and are collected on contact. */
 export const PICKUP_MAGNET_FACTOR = 1.75;
 export const PICKUP_FLY_SPEED = 14;
+
+const ANIM_IDLE = ANIM_IDS.indexOf('idle');
+const ANIM_INTERACT = ANIM_IDS.indexOf('interact');
+/** Seconds the pose outlasts the button: longer than a tick, so that it never flickers while the button is held. */
+const WORK_LINGER = 0.12;
+/** A single press: opening, taking, touching … and reading, which takes a moment longer. */
+const TOUCH_POSE = 0.5;
+const READ_POSE = 1.2;
+/** Turning towards the object in rad/s. */
+const WORK_TURN = 14;
 
 /** Items granted through pickups since the scene last cleared the log (RunSummary.loot). */
 const lootLogs = new WeakMap<World, { player: number; item: ItemInstance }[]>();
@@ -86,6 +99,39 @@ export function useInteractable(w: World, it: Interactable, player: number): voi
   w.scene.onInteract?.(it, player);
 }
 
+/**
+ * Show for `seconds` that the player's hands are busy at (x, y). Casts, dashes and other actions come first, and only
+ * somebody who stands still turns to the object. Call every tick to keep the pose up.
+ */
+export function workPose(p: PlayerState, x: number, y: number, seconds: number, turn: number): void {
+  const a = p.actor;
+  if (p.cast.state !== CAST_IDLE || p.dashT > 0) return;
+  if (a.anim !== ANIM_INTERACT) {
+    if (a.anim !== ANIM_IDLE && a.animT > 0) return;
+    a.anim = ANIM_INTERACT;
+    a.animSeq = (a.animSeq + 1) & 0xffff;
+    a.animDur = 0;
+    a.animT = 0;
+  }
+  if (a.animT < seconds) a.animT = seconds;
+  if (a.vx * a.vx + a.vy * a.vy > 0.25) return;
+  const dx = x - a.x;
+  const dy = y - a.y;
+  if (dx * dx + dy * dy > 0.01) a.facing = turnTowards(a.facing, Math.atan2(dy, dx), turn);
+}
+
+/** The helper of a revive channel bends over the partner. */
+export function reviveWork(p: PlayerState, target: { x: number; y: number }, dt: number): void {
+  workPose(p, target.x, target.y, WORK_LINGER, WORK_TURN * dt);
+}
+
+/** Pose of a single press; talking, trading and entering a building need no hands. */
+function touchPose(p: PlayerState, it: Interactable): void {
+  const k = it.def.kind;
+  if (k === 'npc' || k === 'merchant' || k === 'building' || k === 'portal') return;
+  workPose(p, it.x, it.y, k === 'lore' || k === 'memory' ? READ_POSE : TOUCH_POSE, Math.PI);
+}
+
 /** Per-tick interaction handling for one upright player. */
 export function stepInteract(w: World, p: PlayerState, dt: number, pressed: boolean, held: boolean): void {
   const it = findInteractable(w, p);
@@ -98,7 +144,7 @@ export function stepInteract(w: World, p: PlayerState, dt: number, pressed: bool
     p.interactId = it.id;
     p.interactHold = 0;
   }
-  it.blocked = '';
+  it.blocked = it.lock;
   if (it.def.needsBoth) {
     const partner = w.partnerOf(p.index);
     if (partner && partner.connected && (!partner.up || !inRange(it, partner.actor.x, partner.actor.y))) it.blocked = 'Partner fehlt';
@@ -109,10 +155,14 @@ export function stepInteract(w: World, p: PlayerState, dt: number, pressed: bool
   }
   const hold = it.def.holdTime ?? 0;
   if (hold <= 0) {
-    if (pressed) useInteractable(w, it, p.index);
+    if (pressed) {
+      touchPose(p, it);
+      useInteractable(w, it, p.index);
+    }
     return;
   }
   if (held) {
+    workPose(p, it.x, it.y, WORK_LINGER, WORK_TURN * dt);
     p.interactHold += dt;
     it.hold[p.index] = p.interactHold;
     if (p.interactHold >= hold) {

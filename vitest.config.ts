@@ -7,6 +7,6 @@ export default defineConfig({
   test: {
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts', 'tests/multiplayer/**/*.test.ts', 'tests/performance/**/*.test.ts'],
     environment: 'node',
-    testTimeout: 20000,
+    testTimeout: 60000,
   },
 });

@@ -23,9 +23,15 @@ export const frostRock = (v: number): P[] => {
 };
 export const stones = (v: number): P[] => [0, 1, 2, 3].map((i): P => rock([(hash(v + i * 3) - 0.5) * 1.2, 0.04, (hash(v + i * 7) - 0.5) * 0.8], [0.13 + hash(v + i) * 0.2, 0.1 + hash(v + i * 5) * 0.13, 0.12 + hash(v + i * 2) * 0.15], v * 3 + i, i % 2 ? FK.rockDark : FK.rock));
 
+/** Turn every triangle around: the branches below are listed clockwise. */
+const outward = (t: readonly number[]): number[] => {
+  const out: number[] = [];
+  for (let i = 0; i < t.length; i += 9) out.push(...t.slice(i, i + 3), ...t.slice(i + 6, i + 9), ...t.slice(i + 3, i + 6));
+  return out;
+};
 /** Pine that froze upright: whorls of drooping wedges, dark below, white above, no needle moves. */
 export const pine = (v: number): P[] => {
-  const h = 5.6 + hash(v) * 0.7;
+  const h = 4.3 + hash(v) * 0.6;
   const lean = (hash(v + 3) - 0.5) * 0.5;
   const out: P[] = [
     { shape: 'loft', bone: B, sides: 6, subdiv: 0, path: [[0, -0.1, 0, 0.22], [lean * 0.4, h * 0.5, 0, 0.13], [lean, h, 0, 0.03]], color: FK.woodDark, mat: 'bark' },
@@ -38,7 +44,7 @@ export const pine = (v: number): P[] => {
   for (let t = 0; t < tiers; t++) {
     const u = t / (tiers - 1);
     const y = 1.05 + u * (h - 1.6);
-    const R = (1.28 - u * 1.02) * (0.9 + hash(v * 3 + t) * 0.2);
+    const R = (1.05 - u * 0.84) * (0.9 + hash(v * 3 + t) * 0.2);
     const n = t < 4 ? 6 : 5;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 6.283 + t * 0.62 + v;
@@ -68,8 +74,8 @@ export const pine = (v: number): P[] => {
     }
   }
   out.push(
-    { shape: 'tris', bone: B, tris, tint, color: 0x4a6672, mat: 'stone', gloss: CLEAN, smooth: 0 },
-    { shape: 'tris', bone: B, tris: white, color: FK.snowLight, mat: SNOW, gloss: 0, smooth: 30 },
+    { shape: 'tris', bone: B, tris: outward(tris), tint, color: 0x4a6672, mat: 'stone', gloss: CLEAN, smooth: 0 },
+    { shape: 'tris', bone: B, tris: outward(white), color: FK.snow, mat: SNOW, gloss: 0, smooth: 30 },
     shard([lean, h - 0.25, 0], [lean * 1.15, h + 0.4, 0], 0.08, FK.iceLight),
   );
   return out;

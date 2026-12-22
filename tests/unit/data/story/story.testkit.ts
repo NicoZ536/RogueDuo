@@ -29,6 +29,7 @@ import { DB, isBossDef } from '../../../../src/data/registry';
 import type { CutsceneDef, DialogChoice, DialogDef, QuestDef, QuestObjective, RewardDef } from '../../../../src/data/types';
 import { REGION_IDS } from '../../../../src/shared/ids';
 import type { RegionId } from '../../../../src/shared/ids';
+import { HUB_VISITORS } from '../../../../src/sim/world/hub_layout';
 
 export { DB };
 
@@ -61,7 +62,11 @@ export function speakerShort(speaker: string): string {
 /** The seven hub NPCs are always present; the others are met in the field or need a decision flag in the hub. */
 export const HUB_NPCS = ['npc_brannok', 'npc_ysolde', 'npc_orrin', 'npc_selma', 'npc_reva', 'npc_ilm', 'npc_fenn'];
 /** Flag an NPC needs before the players can talk to it at all (STORY_BIBLE §17.6). */
-export const NPC_PRESENCE_FLAG: Record<string, string> = { npc_schoessling: 'decision_wald_welken' };
+export const NPC_PRESENCE_FLAG: Readonly<Record<string, string>> = Object.fromEntries(HUB_VISITORS.map((v) => [v.npc, v.flag]));
+/** Merchant rooms count as a talk with the travelling merchant (src/sim/expedition/services.ts). */
+const MERCHANT_NPC = 'npc_quendel';
+/** Flags the hub scene sets after its own scenes (src/sim/scenes/hub.ts HUB_STORY). */
+export const HUB_STORY_FLAGS: Readonly<Record<string, string>> = { cs_prolog: 'story_prolog_seen', cs_ngplus_intro: 'story_ngplus_intro_seen' };
 
 /**
  * Cutscenes the app starts itself, without a data reference (documented in docs/STORY_INDEX.md, "Für den Lead"):
@@ -184,6 +189,10 @@ export function enemyCutscenes(enemyId: string): string[] {
     out.add(`cs_${enemyId}_intro`);
     out.add(`cs_${enemyId}_death`);
   }
+  for (const id of [...out]) {
+    const repeat = DB.cutscenes.find(id)?.repeatWith;
+    if (repeat) out.add(repeat);
+  }
   return [...out];
 }
 
@@ -228,6 +237,7 @@ export function flagSetters(): FlagUse[] {
     );
   for (const a of DB.achievements.all()) add(rewardFlags(a.reward), `achievement ${a.id} reward`);
   for (const x of buildExpeditions()) out.push({ flag: x.completeFlag, where: `expedition ${x.id}` });
+  for (const [cs, flag] of Object.entries(HUB_STORY_FLAGS)) out.push({ flag, where: `hub scene ${cs}` });
   return out;
 }
 
@@ -397,7 +407,8 @@ export function computeReach(): Reach {
       case 'lore':
         return (o.ids ?? []).every((id) => r.lore.has(id)) && (o.count ?? 0) <= r.lore.size;
       case 'talk':
-        return DB.npcs.has(o.npc) && npcPresent(o.npc);
+        // story beats are no 'talk': somebody has to stand in the refuge or behind a counter
+        return (HUB_NPCS.includes(o.npc) || o.npc === MERCHANT_NPC || NPC_PRESENCE_FLAG[o.npc] !== undefined) && npcPresent(o.npc);
       case 'flag':
         return r.flags.has(o.flag);
       case 'event':
@@ -429,6 +440,7 @@ export function computeReach(): Reach {
       if (id === 'cs_ngplus_intro' && !r.flags.has('ngplus_unlocked')) continue;
       if (id === 'cs_epilog' && ![...r.flags].some((f) => f.startsWith('ending_'))) continue;
       playCutscene(id);
+      if (HUB_STORY_FLAGS[id]) mark(r.flags, HUB_STORY_FLAGS[id] as string);
     }
 
     // Expeditions, their staging and their finale.
@@ -461,8 +473,8 @@ export function computeReach(): Reach {
       for (const ref of n.dialogs) if (has(ref.requiresFlag)) playDialog(ref.id);
     }
 
-    // Lore: flag unlocks; entries nothing hands out are random finds (lore_tablet / memory_echo) of their region
-    // or, without a region, part of the library from the start.
+    // Lore: flag unlocks; entries nothing hands out are random finds (lore_tablet / memory_echo) of their region or,
+    // in NG+, of any region. That each entry really has such a source is proven in sources.test.ts.
     for (const l of DB.lore.all()) {
       if (l.unlockFlag) {
         if (r.flags.has(l.unlockFlag)) mark(r.lore, l.id);

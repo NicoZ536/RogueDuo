@@ -21,6 +21,13 @@ export const FM = {
   leather: 0x57504f,
   veil: 0x454d61,
   veilDark: 0x2c3242,
+  /** One cloth per duty, so that three dark guards are three guards: the blade indigo, the marksman ochre, the bearer teal. */
+  indigo: 0x4a4f96,
+  indigoDark: 0x343868,
+  ochre: 0xa17a4c,
+  ochreDark: 0x6e5338,
+  teal: 0x2f5f68,
+  tealDark: 0x274750,
   fur: 0xe2e8e8,
   furShade: 0xb3c1cb,
   black: 0x12141b,

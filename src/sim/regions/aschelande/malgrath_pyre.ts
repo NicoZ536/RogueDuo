@@ -5,7 +5,7 @@
  *   al_zehntausend      ghost legion crossing the whole yard (New Game Plus)
  */
 import { STATUS_IDS } from '../../../shared/ids';
-import { DEG, P, playerTargets, startLineWave, teleExtra, telesEnd } from '../../ai/patterns/lib';
+import { DEG, P, freeTelegraph, playerTargets, startLineWave, teleExtra, telesEnd } from '../../ai/patterns/lib';
 import { registerPatternCondition } from '../../ai/select';
 import { killActor } from '../../combat/damage';
 import { HF } from '../../combat/flags';
@@ -196,6 +196,8 @@ registerAttackPattern('al_zehntausend', {
     telesEnd(c);
     const dir = ai.n[2];
     startLineWave(c, centre.x - (Math.cos(dir) * len) / 2, centre.y - (Math.sin(dir) * len) / 2, dir, len, width, Math.max(1, P(c, 'speed', 7)), 0, 1, Math.round(P(c, 'gaps', 2)), P(c, 'gapWidth', 3.5), ai.n[3]);
+    // the ground stays marked until the front has crossed it: the far end is reached seconds after the first warning
+    freeTelegraph(c, { k: 'rect', len, width }, centre.x - (Math.cos(dir) * len) / 2, centre.y - (Math.sin(dir) * len) / 2, dir, len / Math.max(1, P(c, 'speed', 7)));
     c.w.vfx(c.atk.vfx ?? 'al_ghost_legion', centre.x - (Math.cos(dir) * len) / 2, centre.y - (Math.sin(dir) * len) / 2, dir, width);
     ai.n[0]--;
     if (ai.n[0] <= 0) return false;

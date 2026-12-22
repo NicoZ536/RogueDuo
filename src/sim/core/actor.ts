@@ -14,6 +14,9 @@ import type { SummonHooks } from '../abilities/summons';
 export const TEAM_PLAYER = 0;
 export const TEAM_ENEMY = 1;
 
+/** Metres (to the edge of a target) a blinded player still sees: hits land and the automatic aim works. */
+export const BLIND_SIGHT = 4;
+
 /** Crowd-control / state flags aggregated from active statuses (Actor.cc). */
 export const CC = {
   Stun: 1,
@@ -251,6 +254,8 @@ export class Actor {
   /** Incremented by every stat refresh (summons with live stats compare it with their owner's). */
   statsRev = 0;
 
+  /** World time of the last "Verfehlt" shown for this blinded attacker (-1 = none). */
+  blindTextT = -1;
   statusMask = 0;
   /** Status mask at the moment of death (statuses are cleared before the kill triggers run): `targetStatus` on kills. */
   deathStatusMask = 0;
@@ -301,6 +306,8 @@ export class Actor {
   lastDamagedT = -100;
   /** XP / threat value granted on kill. */
   xp = 0;
+  /** Experience already handed out to enemies this one summoned (enemies/spawn `summonSpoils`). */
+  broodXp = 0;
   /** Does not count for "enemies left" (dummies, hazards spawned things). */
   passive = false;
   /** Disabled brain (training dummies / toggled AI). */
@@ -309,7 +316,7 @@ export class Actor {
   immortal = false;
   /** Bosses: hits cannot push the hp below this value (threshold of the next phase), so no phase is skipped. */
   hpFloor = 0;
-  /** Enemy damage dealt / hp multipliers already folded into stats; kept for scripts. */
+  /** Entity id of the summoner, negative without a living one, 0 = came with the room. Summons leave no spoils. */
   spawnedBy = 0;
   /** Summons: multiplier on SummonDef.damageCoeff (ability param override), 1 = def value. */
   dmgCoeffMul = 1;
@@ -392,6 +399,7 @@ export class Actor {
     this.statAdd.fill(0);
     this.statMul.fill(1);
     this.statsDirty = true;
+    this.blindTextT = -1;
     this.statusMask = 0;
     this.deathStatusMask = 0;
     this.debuffMask = 0;
@@ -431,6 +439,7 @@ export class Actor {
     this.lastHitBy = -1;
     this.lastDamagedT = -100;
     this.xp = 0;
+    this.broodXp = 0;
     this.passive = false;
     this.noAi = false;
     this.immortal = false;

@@ -5,6 +5,7 @@
  *
  * DialogController is the DOM-free state machine (unit-tested); DialogBox renders it.
  */
+import { choiceOpen, outranked } from '@/data/decisions';
 import type { DialogChoice, DialogDef, DialogLine } from '@/data/types';
 import type { ClassId } from '@/shared/ids';
 import type { PlayerCommand, RunState } from '@/sim/api';
@@ -32,6 +33,8 @@ export interface DialogDeps {
   autoAdvance(): boolean;
   /** Campaign flags (for choices with `requiresFlag`). */
   flags(): readonly string[];
+  /** Option that counts per decision (CampaignState.decisions): a branch shows only that one. */
+  decisions?(): Readonly<Record<string, string>>;
   /** False while nobody waits for the answer (solo): the host then sets no time limit. Default true. */
   timed?(): boolean;
 }
@@ -43,10 +46,12 @@ export function lineSeconds(text: string): number {
   return Math.max(1.6, Math.min(12, text.length / 15 + 0.6));
 }
 
-/** Number of answers of a dialog that are open with these campaign flags. */
-export function openChoices(def: DialogDef, flags: readonly string[]): number {
+/** Number of answers of a dialog that are open with these campaign flags and decisions. */
+export function openChoices(def: DialogDef, flags: readonly string[], decisions?: Readonly<Record<string, string>>): number {
+  const has = (f: string): boolean => flags.indexOf(f) >= 0;
+  const chosen = (id: string): string | undefined => decisions?.[id];
   let n = 0;
-  for (const c of def.choices ?? []) if ((!c.requiresFlag || flags.indexOf(c.requiresFlag) >= 0) && (!c.notFlag || flags.indexOf(c.notFlag) < 0)) n++;
+  for (let i = 0; i < (def.choices?.length ?? 0); i++) if (choiceOpen(def, i, has, chosen)) n++;
   return n;
 }
 
@@ -76,6 +81,8 @@ export class DialogController {
   hurry = -1;
   private choiceT = 0;
   private voted = false;
+  private readonly has = (flag: string): boolean => this.d.flags().indexOf(flag) >= 0;
+  private readonly chosen = (id: string): string | undefined => this.d.decisions?.()[id];
 
   constructor(private readonly d: DialogDeps) {}
 
@@ -229,6 +236,8 @@ export class DialogController {
       if (this.choiceT >= lineSeconds((this.choices[sole] as DialogChoice).text)) this.choose(sole);
       return;
     }
+    // alone there is no limit, and it starts anew when the partner is back
+    if (this.d.timed?.() === false) this.choiceT = 0;
     const left = Math.ceil(VOTE_SECONDS - Math.max(this.voteAge, this.choiceT));
     const hurry = left <= VOTE_WARNING && this.d.timed?.() !== false ? Math.max(0, left) : -1;
     if (hurry !== this.hurry) {
@@ -237,11 +246,15 @@ export class DialogController {
     }
   }
 
-  /** Is the choice shown at all (its `notFlag` is not set)? Hidden choices keep their index. */
+  /**
+   * Is the choice shown at all (its `notFlag` is not set, and no other choice stands for the option that counts)?
+   * Hidden choices keep their index.
+   */
   shown(index: number): boolean {
     const c = this.choices[index];
     if (!c) return false;
-    return !c.notFlag || this.d.flags().indexOf(c.notFlag) < 0;
+    if (c.notFlag && this.has(c.notFlag)) return false;
+    return !this.def || !outranked(this.def, index, this.has, this.chosen);
   }
 
   choose(index: number): void {

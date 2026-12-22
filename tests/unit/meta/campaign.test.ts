@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { canonicalCampaign, createCampaign, difficultyUnlocked, expeditionAvailable, mergeCampaigns, refreshDifficulties, regionCompleted, regionUnlocked, setFlag, toCampaignView } from '@/meta/campaign';
+import { DB } from '@/data/registry';
 import type { CampaignState, QuestState } from '@/save/schema';
 import { HUB_BUILDING_IDS } from '@/shared/ids';
 import { Rng } from '@/shared/rng';
@@ -30,7 +31,11 @@ function randomCampaign(rng: Rng): CampaignState {
   c.bestiary = numbers(rng, 'enemy_', 500);
   c.bossKills = numbers(rng, 'boss_', 4);
   c.ngPlusLevel = rng.int(0, 2);
-  for (const k of POOL) if (rng.chance(0.4)) c.decisions['decision_' + k] = rng.pick(['spare', 'kill', 'flee']);
+  for (const k of POOL) {
+    if (!rng.chance(0.4)) continue;
+    c.decisions['decision_' + k] = rng.pick(['spare', 'kill', 'flee']);
+    if (rng.chance(0.7)) (c.decisionRevs ??= {})['decision_' + k] = rng.int(1, 3);
+  }
   const pactTalents: Record<string, number> = {};
   for (const k of POOL.slice(0, 4)) if (rng.chance(0.5)) pactTalents['co_' + k] = rng.int(1, 3);
   c.pact = { level: rng.int(1, 6), xp: rng.int(0, 300), talents: pactTalents, bonusPoints: rng.int(0, 2), rev: rng.int(0, 3) };
@@ -192,7 +197,7 @@ describe('campaign helpers', () => {
     c.seenEvents.push('e1');
     c.ngPlusLevel = 1;
     const view = toCampaignView(c);
-    expect(view).toEqual({ flags: ['f1'], hubLevels: c.hubLevels, coopTalents: { co_a: 2 }, lore: ['l1'], seenEvents: ['e1'], ngPlusLevel: 1 });
+    expect(view).toEqual({ flags: ['f1'], hubLevels: c.hubLevels, coopTalents: { co_a: 2 }, lore: ['l1'], seenEvents: ['e1'], ngPlusLevel: 1, seenCutscenes: [], decisions: {} });
     view.flags.push('x');
     view.coopTalents.co_a = 9;
     expect(c.flags).toEqual(['f1']); // the view is a copy
@@ -234,5 +239,56 @@ describe('campaign helpers', () => {
     expect(refreshDifficulties(c).sort()).toEqual(['ewige_finsternis', 'veteran']);
     expect(c.difficulties.sort()).toEqual(['ewige_finsternis', 'veteran', 'wanderer']);
     expect(refreshDifficulties(c)).toEqual([]);
+  });
+});
+
+describe('the option of a story decision that counts', () => {
+  beforeAll(() => {
+    if (DB.dialogs.has('t_dec')) return;
+    DB.dialogs.add({ id: 't_dec', lines: [], choices: [{ text: 'A', setFlags: ['decision_t_b', 'ending_t_b'] }, { text: 'B', setFlags: ['decision_t_a', 'ending_t_a'] }] });
+  });
+  it('is the one chosen last, also when its flag was held before; both flags stay', () => {
+    const c = createCampaign('x');
+    expect(setFlag(c, 'decision_t_b')).toBe(true);
+    setFlag(c, 'ending_t_b');
+    setFlag(c, 'decision_t_a');
+    expect(c.decisions).toEqual({ t_dec: 'decision_t_a' });
+    expect(setFlag(c, 'decision_t_b')).toBe(false);
+    expect(c.decisions).toEqual({ t_dec: 'decision_t_b' });
+    expect(c.flags).toEqual(expect.arrayContaining(['decision_t_a', 'decision_t_b']));
+  });
+  it('reaches the simulation together with the cutscenes seen, as copies', () => {
+    const c = createCampaign('x');
+    c.seenCutscenes.push('cs_a');
+    setFlag(c, 'decision_t_a');
+    const v = toCampaignView(c);
+    expect(v.decisions).toEqual({ t_dec: 'decision_t_a' });
+    expect(v.seenCutscenes).toEqual(['cs_a']);
+    v.seenCutscenes!.push('cs_b');
+    expect(c.seenCutscenes).toEqual(['cs_a']);
+  });
+  it('two profiles that decided differently keep both flags and agree on one option', () => {
+    const a = createCampaign('a');
+    const b = createCampaign('b');
+    setFlag(a, 'decision_t_a');
+    setFlag(b, 'decision_t_b');
+    for (const m of [mergeCampaigns(a, b), mergeCampaigns(b, a)]) {
+      expect(m.flags).toEqual(expect.arrayContaining(['decision_t_a', 'decision_t_b']));
+      expect(m.decisions).toEqual({ t_dec: 'decision_t_a' });
+    }
+  });
+  it('the answer given last survives a partner who still carries the old one', () => {
+    const host = createCampaign('a');
+    setFlag(host, 'decision_t_a');
+    const guest = mergeCampaigns(host, createCampaign('b'));
+    setFlag(host, 'decision_t_b'); // taken again while the guest was away
+    setFlag(host, 'decision_t_b'); // reported twice: still one change
+    for (const m of [mergeCampaigns(host, guest), mergeCampaigns(guest, host)]) expect(m.decisions).toEqual({ t_dec: 'decision_t_b' });
+    // a save from before the counter counts as older than any answer given since
+    const old = createCampaign('c');
+    old.flags.push('decision_t_a');
+    old.decisions = { t_dec: 'decision_t_a' };
+    delete old.decisionRevs;
+    expect(mergeCampaigns(old, host).decisions).toEqual({ t_dec: 'decision_t_b' });
   });
 });

@@ -9,8 +9,8 @@ import { registerEffectScript } from '../../combat/effects';
 import { moveActor } from '../../core/collision';
 import { TEAM_ENEMY, type Actor, type Delayed, type PropDamageFn, type PropEnt } from '../../core/entities';
 import type { World } from '../../core/world';
-import { enemyHpLevelMul } from '../../enemies/scaling';
-import { FK, dist2 } from './util';
+import { propHpMul } from '../../enemies/scaling';
+import { dist2 } from './util';
 import { fkRoom, touchProps, type IceWall } from './room';
 
 export const FIGURE = 'fk_frozen_figure';
@@ -29,20 +29,16 @@ const wearDown: PropDamageFn = (w, p, amount, src) => {
   return Math.min(amount, p.maxHp / 30);
 };
 
-/** Figures become removable entities, breakable ice is as tough as the region's enemies (once per loaded room). */
+/** Figures become removable entities, cracked pillars wear off (once per loaded room). */
 export function prepareProps(w: World): void {
   const props = w.layout.props;
   for (let i = 0; i < props.length; i++) {
     const inst = props[i];
     if (inst.def === FIGURE && inst.ent === 0) figureEntity(w, inst, i);
   }
-  const mul = enemyHpLevelMul(w.enemyLevel);
   for (let i = 0; i < w.props.length; i++) {
     const p = w.props[i];
-    const hp = p.def.destructible?.hp ?? 0;
-    if (!p.active || p.def.region !== FK || hp <= 1 || p.maxHp !== hp) continue;
-    p.hp = p.maxHp = Math.max(1, Math.round(hp * mul));
-    if (p.def.id === PILLAR_CRACKED) p.onDamage = wearDown;
+    if (p.active && p.def.id === PILLAR_CRACKED) p.onDamage = wearDown;
   }
 }
 function figureEntity(w: World, inst: PropInst, index: number): PropEnt {
@@ -85,7 +81,7 @@ export function raiseProp(w: World, defId: string, x: number, y: number, rot: nu
   p.x = x;
   p.y = y;
   p.radius = def.radius * scale;
-  p.hp = p.maxHp = Math.max(1, (def.destructible?.hp ?? 1) * enemyHpLevelMul(w.enemyLevel));
+  p.hp = p.maxHp = Math.max(1, (def.destructible?.hp ?? 1) * propHpMul(def, w.enemyLevel));
   p.passive = !def.destructible;
   p.propIndex = index;
   p.facing = rot;

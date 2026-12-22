@@ -73,8 +73,8 @@ export function fountain(): P[] {
     turn([[2.3, -0.1], [2.3, 0.14], [2.12, 0.18]], [0, 0, 0], FI.stoneDark, 'stone', 24, { smooth: 20 }),
     turn([[1.86, 0.1], [1.86, 0.46]], [0, 0, 0], FI.stoneDark, 'stone', 20),
     // surface: near-black with two engraved rings that never move
-    turn([[1.9, 0.44], [0, 0.44]], [0, 0, 0], 0x1c1728, 'metal', 24, { smooth: 0 }),
-    ...[1.25, 0.85].map((r): P => ({ shape: 'torus', bone: B, r, tube: 0.012, segs: 26, sides: 3, pos: [0, 0.445, 0], color: 0x4a4260, mat: 'metal' })),
+    turn([[1.9, 0.44], [0, 0.44]], [0, 0, 0], 0x26262c, 'metal', 24, { smooth: 0 }),
+    ...[1.25, 0.85].map((r): P => ({ shape: 'torus', bone: B, r, tube: 0.012, segs: 26, sides: 3, pos: [0, 0.445, 0], color: 0x5c5b62, mat: 'metal' })),
     turn([[0.42, 0.3], [0.46, 0.52], [0.3, 0.6], [0.2, 0.9], [0.24, 1.3], [0.34, 1.42], [0.62, 1.54], [0.7, 1.62], [0.6, 1.6], [0.2, 1.52], [0, 1.52]], [0, 0, 0], FI.stone, 'stone', 14, { smooth: 30 }),
     turn([[0.13, 1.5], [0.1, 1.72], [0.17, 1.8], [0.1, 1.9], [0, 1.92]], [0, 0, 0], FI.stoneLight, 'stone', 10),
     ...sunRelief([0, 2.22, 0], 0.26, { rays: 12, ray: 0.2, depth: 0.08 }),
@@ -89,7 +89,7 @@ export function fountain(): P[] {
 
 /** Window of a dark house; `lit` = somebody is waiting behind it. */
 export function pane(x: number, y: number, z: number, w: number, h: number, lit: boolean, seed = 0): P[] {
-  const out: P[] = [box([w, h, 0.05], [x, y + h / 2, z], lit ? FI.corona : 0x211b30, lit ? 'crystal' : 'metal')];
+  const out: P[] = [box([w, h, 0.05], [x, y + h / 2, z], lit ? FI.corona : 0x2c2c33, lit ? 'crystal' : 'metal')];
   if (lit) out[0] = { ...out[0]!, emissive: 0.55 } as P;
   out.push(box([0.05, h, 0.04], [x, y + h / 2, z + 0.04], FI.woodDark), box([w, 0.05, 0.04], [x, y + h * 0.55, z + 0.04], FI.woodDark));
   for (const s of [-1, 1]) out.push(box([0.09, h + 0.1, 0.12], [x + s * (w / 2 + 0.03), y + h / 2, z + 0.03], FI.woodDark));

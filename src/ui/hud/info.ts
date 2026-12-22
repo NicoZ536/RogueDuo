@@ -5,10 +5,10 @@ import type { RunState } from '@/sim/api';
 import { h } from '../core/dom';
 import { fmtClock } from '../core/format';
 import { icon } from '../core/icon';
-import { ROOM_ICONS, roomName } from './content';
+import { PLACE_NAMES, ROOM_ICONS, roomName } from './content';
 import { AttrCell, BarCell, ClassCell, IntCell, ShowCell, TextCell, domStats } from './patch';
 
-const SCENE_NAMES: Record<string, string> = { hub: 'Die Letzte Zuflucht', training: 'Trainingshalle', benchmark: 'Leistungstest' };
+const SCENE_NAMES: Record<string, string> = { ...PLACE_NAMES, benchmark: 'Leistungstest' };
 
 /** Seconds the room title / objective stay after they changed; then the top of the picture is free again. */
 export const INFO_SECONDS = 5;

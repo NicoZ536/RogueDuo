@@ -45,7 +45,7 @@ const list: DialogDef[] = [
           text: '(Schweigen.)',
           setFlags: ['decision_chor_schweigen'],
           next: 'dlg_sb_ab_1_b',
-          consequence: 'Sie fragen kein zweites Mal.',
+          consequence: 'Auch das merken sie sich.',
         },
       ],
     },

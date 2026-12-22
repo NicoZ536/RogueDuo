@@ -9,7 +9,7 @@ export const VR_EXPEDITIONS: StoryExpeditionDef[] = [
     id: 'vr_exp1',
     name: 'Die Kronschleusen',
     desc: 'Ein See ohne Wellen, darunter Dächer. Öffnet an den Kronschleusen einen Weg hinab in die ertrunkene Residenz.',
-    layers: 8,
+    layers: 9,
     finale: 'miniboss',
     finaleEnemy: 'vr_mb_gezeitenwaechter',
     requiresFlag: 'region_versunkenes_reich_unlocked',

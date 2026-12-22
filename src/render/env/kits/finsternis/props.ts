@@ -32,7 +32,7 @@ const PROPS: Record<string, Entry> = {
   fi_chain_anchor: { parts: chainAnchor, variants: 3, height: 3.0, info: info(1.25, 1.2, 1.9) },
   fi_sun_dial: { parts: () => sunDial(), castShadow: false, height: 2.1, info: info(1.45, 0, 0) },
   fi_banner_black_sun: { parts: banner, variants: 2, castShadow: false, height: 3.7, info: info(0, 0, 0) },
-  fi_ritual_brazier: { parts: () => ritualBrazier(), castShadow: true, height: 1.9, light: { color: FI.crimson, intensity: 0.85, radius: 5, z: 1.5, flicker: 0.22 }, info: info(0.55, 1.2, 0.8) },
+  fi_ritual_brazier: { parts: () => ritualBrazier(), castShadow: true, height: 1.9, light: { color: FI.ash, intensity: 0.5, radius: 4, z: 1.5, flicker: 0.12 }, info: info(0.55, 1.2, 0.8) },
   fi_cracked_bell: { parts: () => crackedBell(), castShadow: true, height: 1.7, info: info(1.35, 1.2, 1.9) },
   fi_corona_shard: { parts: coronaShard, variants: 2, castShadow: true, height: 1.6, light: { color: FI.corona, intensity: 0.8, radius: 4.5, z: 1, flicker: 0.06 }, info: info(0.45, 0.6, 0.4, { glow: { ch: 'b', radius: 1.9, strength: 0.6 } }) },
   fi_bread_stall: { parts: () => leanParts(breadStall()), castShadow: true, height: 1.3, info: info(0.95, 0.9, 2.0) },

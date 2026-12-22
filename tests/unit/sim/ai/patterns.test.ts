@@ -248,7 +248,8 @@ describe('attack patterns: specific behaviour', () => {
     const adds = (): Actor[] => sim.world.actors.filter((a) => a.alive && a.spawnedBy === e.id);
     expect(adds().length).toBe(3); // countCoop
     expect(adds()[0].level).toBe(5);
-    expect(adds()[0].xp).toBe(0);
+    expect(adds()[0].xp).toBeGreaterThan(0);
+    expect(adds().reduce((n, a) => n + a.xp, 0)).toBeLessThanOrEqual(e.xp);
     rec.run(8);
     expect(adds().length).toBe(5); // cap
 

@@ -121,7 +121,7 @@ registerBossMechanic('fk_stille_halle', {
     calmWoken(c.w, c.boss);
     calmArena(c.w);
     setWeather(c.w, 'none');
-    c.w.emit({ t: 'env', change: 'halle_nachklang' });
+    c.w.emit({ t: 'env', change: 'halle_nachklang', hold: 'arena' });
   },
 });
 

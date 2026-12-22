@@ -475,7 +475,7 @@ describe('vw: region and expeditions', () => {
   it('story expeditions: layers, finales, flag chain, story wiring', () => {
     const [e1, e2, e3] = VW_EXPEDITIONS;
     expect(VW_EXPEDITIONS).toHaveLength(3);
-    expect(VW_EXPEDITIONS.map((x) => x.layers)).toEqual([8, 10, 11]);
+    expect(VW_EXPEDITIONS.map((x) => x.layers)).toEqual([9, 10, 11]);
     expect(VW_EXPEDITIONS.map((x) => x.finale)).toEqual(['miniboss', 'miniboss', 'boss']);
     expect(VW_EXPEDITIONS.map((x) => x.finaleEnemy)).toEqual([...WARDENS, BOSS]);
     expect(e1?.requiresFlag).toBe(VW_REGION.unlockFlag);

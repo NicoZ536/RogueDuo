@@ -264,19 +264,25 @@ export const MERCHANT_LOGIC: RoomLogic = {
 // Lore
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** An undiscovered lore entry of the region that may be found in rooms (lowest `order` first), or null. */
+/**
+ * An undiscovered lore entry that may be found in rooms (lowest `order` first), or null: entries of the region, and in
+ * the Ewige Finsternis also its world-wide memories (no region) once the region has nothing left to tell.
+ */
 export function findLore(s: ExpeditionScene): string | null {
   const known = s.w.campaign.lore;
   let best: string | null = null;
   let bestOrder = Infinity;
+  let bestLocal = false;
   for (const l of DB.lore.all()) {
-    if (l.region !== s.setup.regionId || l.category === 'bossakte') continue;
+    const local = l.region === s.setup.regionId;
+    if ((!local && (l.region || !l.ngPlus)) || l.category === 'bossakte') continue;
     if (known.includes(l.id) || s.newLore.includes(l.id)) continue;
     if (l.unlockFlag && !s.hasFlag(l.unlockFlag)) continue;
     if (l.ngPlus && !s.setup.ngPlus) continue;
     const o = l.order ?? 1000;
-    if (o < bestOrder) {
+    if ((local && !bestLocal) || (local === bestLocal && o < bestOrder)) {
       bestOrder = o;
+      bestLocal = local;
       best = l.id;
     }
   }
@@ -299,15 +305,54 @@ export function pickEvent(s: ExpeditionScene): EventRoomDef | null {
     if (e.requiresFlag && !s.hasFlag(e.requiresFlag)) continue;
     if (s.usedEvents.includes(e.id)) continue;
     if (e.once && s.w.campaign.seenEvents.includes(e.id)) continue;
-    if (!e.options.some((o) => !o.requiresFlag || s.hasFlag(o.requiresFlag))) continue;
+    if (!e.options.some((_o, i) => optionAvailable(s, e, i))) continue;
     pool.push(e);
   }
   return s.rng.weighted(pool, (e) => (e.region ? 2 : 1)) ?? null;
 }
 
-function optionAvailable(s: ExpeditionScene, def: EventRoomDef, i: number): boolean {
+/** Gold each player has to have for an option: what it demands, at least what its dearest outcome takes. */
+export function optionPrice(def: EventRoomDef, i: number): number {
   const o = def.options[i];
-  return !!o && (!o.requiresFlag || s.hasFlag(o.requiresFlag));
+  let price = o?.requiresGold ?? 0;
+  if (o) for (const oc of o.outcomes) if ((oc.goldCost ?? 0) > price) price = oc.goldCost as number;
+  return price;
+}
+
+/** Why the group cannot choose an option (shown to the players), null = open. Costs hit both, so both have to pay. */
+export function optionLock(s: ExpeditionScene, def: EventRoomDef, i: number): string | null {
+  const o = def.options[i];
+  if (!o || (o.requiresFlag && !s.hasFlag(o.requiresFlag))) return 'Nicht verfügbar';
+  const price = optionPrice(def, i);
+  if (price <= 0) return null;
+  const w = s.w;
+  let poor: string | null = null;
+  let seats = 0;
+  let short = 0;
+  for (let k = 0; k < 2; k++) {
+    const p = w.players[k];
+    if (!p) continue;
+    seats++;
+    if (p.gold < 0 || p.gold >= price) continue; // below zero = unknown
+    short++;
+    poor = p.loadout.name;
+  }
+  if (short === 0) return null;
+  return seats < 2 ? 'Nicht genug Gold' : short === 2 ? 'Ihr habt beide nicht genug Gold' : `${poor} hat nicht genug Gold`;
+}
+
+function optionAvailable(s: ExpeditionScene, def: EventRoomDef, i: number): boolean {
+  return optionLock(s, def, i) === null;
+}
+
+/** Tell the players which options are closed (RunState.event.locked). */
+function showLocks(s: ExpeditionScene, def: EventRoomDef): void {
+  const ev = s.w.run.event;
+  if (!ev) return;
+  const locked = def.options.map((_o, i) => optionLock(s, def, i));
+  if (locked.every((l, i) => l === (ev.locked?.[i] ?? null))) return;
+  ev.locked = locked;
+  s.w.touchRun();
 }
 
 /** Apply one outcome. Returns the ambush budget multiplier (0 = no ambush). */
@@ -353,11 +398,56 @@ export function applyOutcome(s: ExpeditionScene, oc: EventOutcome): number {
   return oc.ambush ?? 0;
 }
 
+/**
+ * The group or its gold changed while the vote is open (somebody left or came back, sold gear, picked up gold): show the
+ * new reasons and take back the votes nobody can stand by any more — a closed option, a player who is gone.
+ */
+function refreshVote(s: ExpeditionScene, def: EventRoomDef): void {
+  const w = s.w;
+  const n = s.rt.n;
+  let changed = false;
+  for (let i = 0; i < 2; i++) {
+    const p = w.players[i];
+    const gold = p ? p.gold : NO_PLAYER;
+    if (n[SEEN_GOLD + i] === gold) continue;
+    n[SEEN_GOLD + i] = gold;
+    changed = true;
+  }
+  if (!changed) return;
+  showLocks(s, def);
+  const votes = w.run.votes;
+  for (let i = 0; i < 2; i++) {
+    if (votes[i] < 0 || (w.players[i] && optionAvailable(s, def, votes[i]))) continue;
+    votes[i] = -1;
+    w.touchRun();
+  }
+}
+/** RoomRt.n: gold of both players the open vote was last checked against. */
+const SEEN_GOLD = 3;
+const NO_PLAYER = -2;
+
+/** What nobody's vote decides: the first open option that costs nothing, a paid one only when there is no other. */
+function defaultOption(s: ExpeditionScene, def: EventRoomDef): number {
+  let paid = -1;
+  for (let i = 0; i < def.options.length; i++) {
+    if (!optionAvailable(s, def, i)) continue;
+    if (optionPrice(def, i) <= 0) return i;
+    if (paid < 0) paid = i;
+  }
+  return paid;
+}
+
+/** What a connected player voted for, -1 = nothing or something the group can no longer pay. */
+function eventVote(s: ExpeditionScene, def: EventRoomDef, player: number): number {
+  const v = s.w.players[player]?.connected ? s.w.run.votes[player] : -1;
+  return v >= 0 && optionAvailable(s, def, v) ? v : -1;
+}
+
 function eventAmbushDone(s: ExpeditionScene): void {
   s.clearRoom();
 }
 
-/** rt.state: 0 idle, 1 voting, 2 showing the vote result, 3 showing the outcome, 4 done; rt.n[0] timer, n[1] choice, n[2] ambush */
+/** rt.state: 0 idle, 1 voting, 2 showing the vote result, 3 showing the outcome, 4 done; rt.n[0] timer, n[1] choice, n[2] ambush, n[3..4] SEEN_GOLD */
 export const EVENT_LOGIC: RoomLogic = {
   request(s, _n, _i, req) {
     const ev = pickEvent(s);
@@ -390,6 +480,8 @@ export const EVENT_LOGIC: RoomLogic = {
     w.run.votes[0] = w.run.votes[1] = -1;
     w.run.voteResult = null;
     w.run.event = { id: def.id, resultText: null };
+    s.rt.n[SEEN_GOLD] = s.rt.n[SEEN_GOLD + 1] = Number.NaN;
+    refreshVote(s, def);
     w.setPhase('event');
     w.touchRun();
   },
@@ -397,9 +489,15 @@ export const EVENT_LOGIC: RoomLogic = {
     const w = s.w;
     const def = s.pendingEvent;
     if (cmd.c === 'eventPick') {
-      if (s.rt.state === 1 && def && optionAvailable(s, def, cmd.option | 0)) {
+      if (s.rt.state !== 1 || !def || !def.options[cmd.option | 0]) return true;
+      refreshVote(s, def);
+      const lock = optionLock(s, def, cmd.option | 0);
+      if (lock === null) {
         w.run.votes[player] = cmd.option | 0;
         w.touchRun();
+      } else {
+        const a = w.players[player]?.actor;
+        if (a) w.emit({ t: 'float', text: lock, x: a.x, y: a.y - 1, style: 'bad' });
       }
       return true;
     }
@@ -416,21 +514,22 @@ export const EVENT_LOGIC: RoomLogic = {
     const def = s.pendingEvent as EventRoomDef;
     rt.n[0] += dt;
     if (rt.state === 1) {
+      refreshVote(s, def);
       let all = true;
       for (let i = 0; i < 2; i++) {
         const p = w.players[i];
         if (p && p.connected && w.run.votes[i] < 0) all = false;
       }
       if (!all && rt.n[0] < EVENT_VOTE_TIMEOUT) return;
-      const v0 = w.players[0]?.connected ? w.run.votes[0] : -1;
-      const v1 = w.players[1]?.connected ? w.run.votes[1] : -1;
+      const v0 = eventVote(s, def, 0);
+      const v1 = eventVote(s, def, 1);
       let choice = v0 >= 0 ? v0 : v1;
       let tie = false;
       if (v0 >= 0 && v1 >= 0 && v0 !== v1) {
         tie = true;
         choice = s.die.chance(0.5) ? v0 : v1;
       }
-      if (choice < 0) for (let i = def.options.length - 1; i >= 0; i--) if (optionAvailable(s, def, i)) choice = i; // nobody voted: the first open option
+      if (choice < 0) choice = defaultOption(s, def);
       rt.n[1] = choice;
       rt.n[0] = 0;
       rt.state = 2;

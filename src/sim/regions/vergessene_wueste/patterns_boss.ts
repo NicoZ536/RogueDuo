@@ -263,7 +263,7 @@ registerAttackPattern('vw_maw', {
   begin(c) {
     const m = marksOf(c.ai);
     endMarks(c.w, m);
-    m.tele[0] = c.w.telegraph({ k: 'cone', r: P(c, 'length', 12), half: (P(c, 'angle', 60) / 2) * DEG }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup + P(c, 'duration', 3.5), true, undefined, bossStyle(c.e));
+    m.tele[0] = c.w.telegraph({ k: 'cone', r: P(c, 'length', 12), half: (P(c, 'angle', 60) / 2) * DEG }, c.e.x, c.e.y, c.ai.aimDir, c.atk.windup + P(c, 'duration', 3.5), true, c.e.id, bossStyle(c.e));
     m.n = 1;
   },
   fire(c) {
@@ -366,7 +366,7 @@ registerAttackPattern('vw_forget_skill', {
     if (P(c, 'arenaWide') <= 0) return drawForget(c, m, c.atk.windup);
     endMarks(c.w, m);
     const r = Math.max(c.w.layout.w, c.w.layout.h) / 2;
-    m.tele[0] = c.w.telegraph({ k: 'ring', r, inner: c.e.radius }, c.e.x, c.e.y, 0, c.atk.windup, true, undefined, bossStyle(c.e));
+    m.tele[0] = c.w.telegraph({ k: 'ring', r, inner: c.e.radius }, c.e.x, c.e.y, 0, c.atk.windup, true, c.e.id, bossStyle(c.e));
     m.n = 1;
   },
   windup(c, remaining) {

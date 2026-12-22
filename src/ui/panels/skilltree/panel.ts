@@ -14,11 +14,12 @@ import { clear, h } from '../../core/dom';
 import { fmtInt } from '../../core/format';
 import { icon } from '../../core/icon';
 import { Panel } from '../../core/view';
-import { editState, equipAbility, inCoop, learn, removeBuild, resetTree, saveBuild, unlearn, useBuild, type LoadoutSlot } from './actions';
+import { editState, equipAbility, inCoop, learn, removeBuild, resetTree, saveBuild, unlearn, unlearnPrice, useBuild, type LoadoutSlot } from './actions';
 import { BuildsSheet } from './builds';
 import { TreeCanvas } from './canvas';
 import { NodeDetailView } from './detail';
 import { FilterSheet } from './filter';
+import { FreshRanks } from './fresh_ranks';
 import { layoutTree, type TreeLayout } from './layout';
 import { LoadoutBar, PickerView, slotKey } from './loadout';
 import { availableAbilityIds, buildsView, currentClassPoints, loadoutSlots, pickDetail, pickOptions } from './loadout_model';
@@ -47,6 +48,8 @@ export class SkilltreePanel extends Panel {
   /** Abilities that became available while the panel is open. */
   private readonly fresh = new Set<string>();
   private known = new Set<string>();
+  /** Ranks learned while the panel is open (free to take back). */
+  private readonly freshRanks = new FreshRanks();
   private readonly layouts = new Map<string, TreeLayout>();
 
   private canvas!: TreeCanvas;
@@ -310,6 +313,8 @@ export class SkilltreePanel extends Panel {
         editable: edit.editable,
         readOnlyHint: edit.hint,
         shared: d.pool === 'coop' && inCoop(this.ctx),
+        unlearnGold: unlearnPrice(d.tree.id, d.visual.node.id, this.freshRanks),
+        gold: profile.gold,
         previewNote: hasPreview && previews.length === 0 ? 'Die Vorschau der Fähigkeit steht zur Verfügung, sobald du einen Charakter dieser Klasse hast.' : null,
       });
       this.sheet.show({ key: 'node', head: this.detail.head, body: this.detail.body, foot: this.detail.foot });
@@ -427,11 +432,11 @@ export class SkilltreePanel extends Panel {
   }
 
   private learnSelected(): void {
-    if (this.treeId && this.selected) learn(this.ctx, this.treeId, this.selected);
+    if (this.treeId && this.selected) learn(this.ctx, this.treeId, this.selected, this.freshRanks);
   }
 
   private unlearnSelected(): void {
-    if (this.treeId && this.selected) unlearn(this.ctx, this.treeId, this.selected);
+    if (this.treeId && this.selected) unlearn(this.ctx, this.treeId, this.selected, this.freshRanks);
   }
 
   private async reset(): Promise<void> {
@@ -442,7 +447,7 @@ export class SkilltreePanel extends Panel {
     const cost = respecCost(profile, tree.id);
     // nothing to confirm when meta will refuse anyway: let it explain why
     if (!edit.editable || cost.points === 0 || profile.gold < cost.gold) {
-      resetTree(this.ctx, tree.id);
+      resetTree(this.ctx, tree.id, this.freshRanks);
       return;
     }
     const pool = treePool(tree);
@@ -451,7 +456,7 @@ export class SkilltreePanel extends Panel {
     const extra = pool === 'coop' ? ' Der Pakt ist geteilt – das gilt auch für deinen Partner.' : pool === 'class' ? ' Fähigkeiten, die nur durch diese Talente verfügbar sind, verlassen die Leiste.' : '';
     const ok = await this.ctx.confirm({ title: `„${tree.name}“ zurücksetzen?`, text: `${freed} ${price}${extra}`, ok: cost.free ? 'Kostenlos zurücksetzen' : `Für ${fmtInt(cost.gold)} Gold zurücksetzen`, cancel: 'Abbrechen', danger: true });
     if (!ok || this.scope.disposed) return;
-    if (resetTree(this.ctx, tree.id).ok && this.sheetKind === 'node') this.closeSheet();
+    if (resetTree(this.ctx, tree.id, this.freshRanks).ok && this.sheetKind === 'node') this.closeSheet();
   }
 
   private openPicker(slot: LoadoutSlot): void {
@@ -502,7 +507,7 @@ export class SkilltreePanel extends Panel {
     if (!view) return;
     const price = view.cost > 0 ? `Der Wechsel kostet ${fmtInt(view.cost)} Gold (25 Gold je zurückgenommenem Punkt; du besitzt ${fmtInt(profile.gold)}).` : 'Der Wechsel ist kostenlos, weil kein Punkt zurückgenommen wird.';
     const ok = await this.ctx.confirm({ title: `„${view.name}“ anwenden?`, text: `Deine Klassentalente und die Fähigkeitenleiste werden durch den Build ersetzt. ${price}`, ok: view.cost > 0 ? `Für ${fmtInt(view.cost)} Gold anwenden` : 'Anwenden', cancel: 'Abbrechen' });
-    if (ok && !this.scope.disposed) useBuild(this.ctx, this.classId, index);
+    if (ok && !this.scope.disposed) useBuild(this.ctx, this.classId, index, this.freshRanks);
   }
 
   private async deleteBuild(index: number): Promise<void> {

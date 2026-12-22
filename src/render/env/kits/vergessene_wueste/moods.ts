@@ -12,7 +12,7 @@ import type { VwArena, VwTheme } from './palette';
 
 const SCENE = 'vergessene_wueste';
 const SUN = { azimuth: -112, elevation: 50 };
-const INK = { color: 0x1c1226, corona: 0xffe0a0, coronaStrength: 1.2, hatch: 0.66, hatchPeriod: 3.3, stipple: 0.6, outline: 0.94, crease: 0.45, glowA: 0x3fd0c0, glowB: 0xffa050 };
+const INK = { color: 0x1c1226, corona: 0xffe0a0, coronaStrength: 1.2, hatch: 0.66, hatchPeriod: 3.3, stipple: 0.6, outline: 0.94, crease: 0.45, glowA: 0x3fd0c0, glowB: 0xf2c488 };
 
 const BASE: LightProfile = deriveLightProfile(SCENE, null, {
   key: { color: 0xffecc8, intensity: 3.9, ...SUN },
@@ -43,22 +43,22 @@ const THEMES: Record<VwTheme, LightProfile> = {
     key: { color: 0xffdca4, intensity: 3.3 } as K,
     ambient: { sky: 0x7a6a86, ground: 0x54443a, intensity: 1.75 },
     rim: { color: 0x5fc4b8, intensity: 0.9, azimuth: 58, elevation: 28 },
-    fog: { color: 0x33271f, density: 0.014 },
-    background: 0x1d1512,
+    fog: { color: 0x66543f, density: 0.013 },
+    background: 0x5e4d3d,
     grading: { exposure: 1.14, lift: [0.012, 0.006, 0.016], gamma: [1, 1, 1], gain: [1.02, 0.985, 0.94], tint: 0xffffff, saturation: 0.9, contrast: 1.08 },
     bloom: { threshold: 1.05, knee: 0.5, intensity: 0.9 },
-    vignette: { intensity: 0.6, color: 0x120a0c },
+    vignette: { intensity: 0.5, color: 0x120a0c },
   }),
   archiv: mood(SCENE + '/vw_stundenarchiv', SCENE, {
     key: { color: 0xffe0b0, intensity: 3.2 } as K,
-    ambient: { sky: 0x6c6880, ground: 0x483c38, intensity: 1.75 },
+    ambient: { sky: 0x887f94, ground: 0x685850, intensity: 2.4 },
     rim: { color: 0x55c8be, intensity: 1.0, azimuth: 58, elevation: 28 },
-    fog: { color: 0x1c1a20, density: 0.017 },
-    background: 0x100d12,
+    fog: { color: 0x65555c, density: 0.016 },
+    background: 0x5c4d50,
     grading: { exposure: 1.16, lift: [0.008, 0.007, 0.016], gamma: [1, 1, 1], gain: [1.01, 0.99, 0.96], tint: 0xffffff, saturation: 0.92, contrast: 1.08 },
     bloom: { threshold: 1.0, knee: 0.5, intensity: 0.95 },
-    vignette: { intensity: 0.64, color: 0x080610 },
-    ink: { ...INK, color: 0x140e1c, glowB: 0xffac5c },
+    vignette: { intensity: 0.5, color: 0x120c14 },
+    ink: { ...INK, color: 0x140e1c, glowB: 0xf0c288 },
   }),
   glas: mood(SCENE + '/vw_glaswueste', SCENE, {
     key: { color: 0xfff4dc, intensity: 4.2 } as K,
@@ -73,17 +73,17 @@ const THEMES: Record<VwTheme, LightProfile> = {
 
 export const GRAB = mood(SCENE + '/grab', SCENE + '/vw_grabkammern', { key: { color: 0xffd89c, intensity: 3.4 } as K });
 export const LESESAAL = mood(SCENE + '/lesesaal', SCENE + '/vw_stundenarchiv', { key: { color: 0xffe8c4, intensity: 3.5 } as K, ambient: { sky: 0x74708a, ground: 0x50443e, intensity: 1.75 } });
-export const ROTUNDE = mood(SCENE + '/rotunde', SCENE + '/vw_stundenarchiv', { key: { color: 0xffe8bc, intensity: 3.5 } as K, ambient: { sky: 0x78708a, ground: 0x584a40, intensity: 1.75 }, fog: { color: 0x2a2220, density: 0.012 }, background: 0x16110f, pointLightScale: 0.36 });
+export const ROTUNDE = mood(SCENE + '/rotunde', SCENE + '/vw_stundenarchiv', { key: { color: 0xffe8bc, intensity: 3.5 } as K, ambient: { sky: 0x78708a, ground: 0x584a40, intensity: 1.75 }, fog: { color: 0x5a4a44, density: 0.012 }, background: 0x524440, pointLightScale: 0.36 });
 
 const state = (change: string, from: string, patch: LightProfilePatch): void => void deriveLightProfile(SCENE + ':' + change, from, patch);
 const dim = (p: LightProfile, key: number, amb: number, more: LightProfilePatch = {}): LightProfilePatch => ({ key: { ...p.key, intensity: p.key.intensity * key }, ambient: { ...p.ambient, intensity: p.ambient.intensity * amb }, ...more });
 state('vw_gw_p1_sealed', SCENE + '/grab', {});
-state('vw_gw_p2_walls', SCENE + '/grab', dim(GRAB, 0.72, 0.92, { rim: { ...GRAB.rim, intensity: 1.5 }, fog: { color: 0x1f2624, density: 0.018 }, vignette: { intensity: 0.7, color: 0x08100f } }));
+state('vw_gw_p2_walls', SCENE + '/grab', dim(GRAB, 0.8, 1.0, { rim: { ...GRAB.rim, intensity: 1.5 }, fog: { color: 0x47524c, density: 0.016 }, vignette: { intensity: 0.7, color: 0x08100f } }));
 state('vw_sm_p1_brood', SCENE + '/lesesaal', {});
-state('vw_sm_p2_torches', SCENE + '/lesesaal', dim(LESESAAL, 0.56, 0.86, { key: { ...LESESAAL.key, intensity: 2.1, color: 0xffc890 }, fog: { color: 0x2a1a14, density: 0.019 }, vignette: { intensity: 0.74, color: 0x140806 } }));
+state('vw_sm_p2_torches', SCENE + '/lesesaal', dim(LESESAAL, 0.62, 1.0, { key: { ...LESESAAL.key, intensity: 2.5, color: 0xffd2a4 }, fog: { color: 0x5a4036, density: 0.017 }, vignette: { intensity: 0.74, color: 0x140806 } }));
 state('vw_sv_p1_buried', SCENE + '/rotunde', {});
-state('vw_sv_p2_archive', SCENE + '/rotunde', dim(ROTUNDE, 0.72, 0.95, { rim: { ...ROTUNDE.rim, intensity: 1.5 }, fog: { color: 0x16282a, density: 0.014 }, background: 0x0a1414 }));
-state('vw_sv_p3_maelstrom', SCENE + '/rotunde', dim(ROTUNDE, 0.5, 0.78, { key: { ...ROTUNDE.key, intensity: 2.0, color: 0xffcf8a }, fog: { color: 0x2c1f18, density: 0.021 }, vignette: { intensity: 0.8, color: 0x0c0608 }, grading: { exposure: 1.16, lift: [0.01, 0.006, 0.012], gamma: [1, 1, 1], gain: [1.03, 0.98, 0.92], tint: 0xffffff, saturation: 0.88, contrast: 1.12 } }));
+state('vw_sv_p2_archive', SCENE + '/rotunde', dim(ROTUNDE, 0.72, 0.95, { rim: { ...ROTUNDE.rim, intensity: 1.5 }, fog: { color: 0x3c5454, density: 0.014 }, background: 0x3a4c4c }));
+state('vw_sv_p3_maelstrom', SCENE + '/rotunde', dim(ROTUNDE, 0.62, 1.0, { key: { ...ROTUNDE.key, intensity: 2.6, color: 0xffd9a4 }, fog: { color: 0x5c4634, density: 0.018 }, vignette: { intensity: 0.55, color: 0x0c0608 }, grading: { exposure: 1.34, lift: [0.01, 0.006, 0.012], gamma: [1, 1, 1], gain: [1.03, 0.98, 0.92], tint: 0xffffff, saturation: 0.88, contrast: 1.12 } }));
 
 /** Names of the arenas' own profiles. */
 const ARENAS = { grab: GRAB, lesesaal: LESESAAL, rotunde: ROTUNDE } as const;
@@ -92,7 +92,7 @@ export const PROFILE_KEYS: readonly string[] = [SCENE, ...['vw_duenenmeer', 'vw_
 
 /** A storm swallows the light of any profile it meets; dust colours what is left. */
 export function stormProfile(p: LightProfile): LightProfile {
-  return { ...p, key: { ...p.key, intensity: p.key.intensity * 0.5, color: 0xf0c890 }, ambient: { ...p.ambient, intensity: p.ambient.intensity * 1.02, sky: 0x94806c }, fog: { color: 0x9a7f58, density: Math.max(0.034, p.fog.density * 2) }, background: 0x7a6446, vignette: { intensity: 0.72, color: 0x2a1c10 } };
+  return { ...p, key: { ...p.key, intensity: p.key.intensity * 0.5, color: 0xf0c890 }, ambient: { ...p.ambient, intensity: p.ambient.intensity * 1.14, sky: 0x9a8a78 }, fog: { color: 0x9a7f58, density: Math.max(0.034, p.fog.density * 2) }, background: 0x7a6446, vignette: { intensity: 0.55, color: 0x2a1c10 } };
 }
 const sources: [string, LightProfile][] = [[SCENE, BASE], [SCENE + '/vw_duenenmeer', THEMES.duenen], [SCENE + '/vw_begrabene_stadt', THEMES.stadt], [SCENE + '/vw_grabkammern', THEMES.gruft], [SCENE + '/vw_stundenarchiv', THEMES.archiv], [SCENE + '/vw_glaswueste', THEMES.glas]];
 for (const [key, p] of sources) deriveLightProfile(key + ':eclipse', key, {

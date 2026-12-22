@@ -22,6 +22,7 @@ import { GameSimImpl } from '../../../../src/sim';
 import type { Actor, Interactable } from '../../../../src/sim/core/entities';
 import { TEAM_ENEMY } from '../../../../src/sim/core/entities';
 import type { World } from '../../../../src/sim/core/world';
+import { chordMatches, chordOffers } from '../../../../src/sim/expedition/chord';
 import { ExpeditionScene } from '../../../../src/sim/expedition/scene';
 import { cutsceneLength } from '../../../../src/sim/expedition/story';
 import { tileBlocksMove } from '../../../../src/sim/movement';
@@ -662,18 +663,24 @@ export class Bots {
       const c1 = s.it('crystal1');
       const c2 = s.it('crystal2');
       if (!c1 || !c2) return false;
+      // Zweiklang: each bot takes the crystal it can answer, with a matching ability
+      const kinds = [s.rt.n[3]!, s.rt.n[4]!];
+      const swap = !solo && !(chordOffers(w.players[0]!, kinds[0]!) && chordOffers(w.players[1]!, kinds[1]!));
       const strike = (c: Interactable): void => {
         const dx = c.x - a.x;
         const dy = c.y - a.y;
         const d = Math.hypot(dx, dy) || 1;
         this.input(i, 0, 0, 0);
-        if (this.tick % 20 === 0) sim.command(i, { c: 'cast', slot: 0, ax: dx / d, ay: dy / d });
+        const slots = w.players[i]!.slots;
+        const kind = kinds[c === c1 ? 0 : 1]!;
+        const slot = Math.max(0, [0, 1, 2, 3].findIndex((k) => slots[k]!.ab && chordMatches(kind, slots[k]!.ab!) && slots[k]!.ab!.def.targeting !== 'self'));
+        if (this.tick % 20 === 0) sim.command(i, { c: 'cast', slot, ax: dx / d, ay: dy / d });
       };
       if (!solo) {
-        const mine = i === 0 ? c1 : c2;
+        const mine = (i === 0) !== swap ? c1 : c2;
         const near = this.moveTo(i, mine.x, mine.y, 0, 1.6);
         const other = w.players[i === 0 ? 1 : 0]!.actor;
-        const otherC = i === 0 ? c2 : c1;
+        const otherC = mine === c1 ? c2 : c1;
         if (near && Math.hypot(other.x - otherC.x, other.y - otherC.y) < 1.8) strike(mine);
         return true;
       }

@@ -5,14 +5,15 @@
  *    Costs one shared revive token (Seelenfunke). Revived with 40 % hp and 2 s invulnerability.
  *  - No tokens: only the soul act 'Seelenübertragung' can revive (see scripts/soulacts).
  *  - Everyone down → the scene's onAllDown hook (expedition failed).
- *  - Solo: one 'Letzter Funke' per run stands the player up again automatically.
+ *  - Solo: a 'Letzter Funke' stands the player up again automatically. One per run, plus one for every
+ *    Seelenfunke a run of two would have beyond the base (portal levels, talents); 'Schwindende Funken' takes one.
  *  - rules.downed === 'auto' (hub, training): players simply get up again after a moment.
  *
  * Shared flags (binding numbers in the content tables COOP_ENGINE_FLAGS / PROGRESSION_FLAGS):
  *  - `bleedout_time_+5` (downed player): +5 s bleed-out per count.
  *  - `revive_hp_+10` (revived player): +10 percentage points of max hp per count — partner revive, Letzter Funke
  *    and soul act revives; not for the `coop_last_stand` self-revive.
- *  - `revive_token_+1`: solo it raises the number of Letzte Funken per run (1 + team count), see coop/runflags.
+ *  - `revive_token_+1`: solo it raises the number of Letzte Funken per run (`w.soloSparks`), see coop/runflags.
  *  - `coop_last_stand`: a downed player keeps the basic attack (damage × 0.5); a kill while the partner still
  *    stands gets them up with 20 % hp, without a token, once per room. onRevive fires only for them.
  *  - onRevive: once for the revived player and once for the helper; self-rescues fire it only for the rescued.
@@ -26,7 +27,6 @@ import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { pushOutOfTiles } from '../movement';
 import { stopDash, type PlayerState } from '../players/player';
-import { teamFlagSum } from './teamflags';
 
 export const BLEED_OUT_TIME = 30;
 /** Seconds per `bleedout_time_+5` count. */
@@ -40,7 +40,7 @@ export const REVIVE_TIME = 3;
 export const REVIVE_RANGE = 2;
 export const REVIVE_HP = 0.4;
 export const REVIVE_INVULN = 2;
-export const START_REVIVE_TOKENS = 2;
+export { START_REVIVE_TOKENS } from './teamflags';
 export const LAST_SPARK_DELAY = 1.5;
 const ANIM_DOWNED = ANIM_IDS.indexOf('downed');
 const ANIM_REVIVE = ANIM_IDS.indexOf('revive');
@@ -59,9 +59,18 @@ export function anyPlayerUp(w: World): boolean {
   return false;
 }
 
-/** Down without a partner: 1 + `revive_token_+1` counts self-rescues per run, then the run is over. */
+/**
+ * Letzte Funken a lone player still has. Seelenfunken the two have already spent are gone when the partner leaves
+ * (down to the one every run has); as long as a run is played alone the shared count is always higher.
+ */
+export function soloSparksLeft(w: World): number {
+  const n = Math.min(w.soloSparks - w.lastSparksUsed, Math.max(1, w.reviveTokens));
+  return n > 0 ? n : 0;
+}
+
+/** Down without a partner: `w.soloSparks` self-rescues per run, then the run is over. */
 function downedAlone(w: World, p: PlayerState): void {
-  if (w.lastSparksUsed < 1 + teamFlagSum(w, 'revive_token_+1')) {
+  if (soloSparksLeft(w) > 0) {
     w.lastSparksUsed++;
     p.dead = false;
     p.autoReviveT = LAST_SPARK_DELAY;
@@ -169,6 +178,8 @@ export function lastStandKill(w: World, p: PlayerState): void {
 /** Per-tick downed handling for one player (bleed-out, auto stand-up). */
 export function stepDowned(w: World, p: PlayerState, dt: number): void {
   if (!p.actor.downed) return;
+  // the run is over (given up while down, both fallen): nobody bleeds out or spends a spark behind the results
+  if (w.rules.downed === 'coop' && (w.run.phase === 'failed' || w.run.phase === 'results')) return;
   if (p.autoReviveT >= 0) {
     p.autoReviveT -= dt;
     if (p.autoReviveT <= 0) revivePlayer(w, p, w.rules.downed === 'auto' ? 1 : REVIVE_HP, -1);

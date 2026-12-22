@@ -50,6 +50,8 @@ export interface RoomRequest {
   expeditionId?: string;
   layer?: number;
   layers?: number;
+  /** Story flags of the campaign that change how the region looks (omitted = none). */
+  flags?: ReadonlySet<string>;
   /** Hub only. */
   hubLevels?: Record<string, number>;
 }

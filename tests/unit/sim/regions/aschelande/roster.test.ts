@@ -1,4 +1,5 @@
 /** What the enemies and hazards of the Aschelande do beyond their archetypes (docs/regions/aschelande.md, d and e). */
+import { enemyHpLevelMul } from '../../../../../src/sim/enemies/scaling';
 import { describe, expect, it } from 'vitest';
 import { Btn, Tile, type RoomLayout } from '../../../../../src/sim/api';
 import { damageProp, dealDamage, killActor } from '../../../../../src/sim/combat/damage';
@@ -192,7 +193,7 @@ describe('objects', () => {
     const far = tough(spawn(sim.world, 'al_glutsoldat', 27, 15));
     const keg = sim.world.props.find((q) => q.active && q.def.id === 'al_powder_keg')!;
     const hp = p.hp;
-    damageProp(sim.world, keg, 30, p);
+    damageProp(sim.world, keg, 30 * enemyHpLevelMul(sim.world.enemyLevel), p); // an ordinary blow on this level
     expect(keg.active).toBe(false);
     expect(p.hp).toBeLessThan(hp);
     expect(near.hp).toBeLessThan(near.maxHp);

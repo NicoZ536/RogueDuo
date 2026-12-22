@@ -43,7 +43,7 @@ Blutsbande (`vnc_blutsbande`) liefern Stapel über Fähigkeitstreffer auf Elite/
 | Waffe | Grundangriff | Tempo / Reichweite | Besonderheit | Talente dazu |
 |---|---|---|---|---|
 | Großschwert | Großschwerthieb (`vn_basic_grossschwert`) | mittel (0,44 s), 2,5 m, 130° | 3. Hieb: Rundschlag 180° | breiterer Bogen, Krit-Chance des 3. Hiebs |
-| Kriegshammer | Hammerschlag (`vn_basic_kriegshammer`) | langsam (0,60 s), 2,2 m, 90° | starker Rückstoß, ignoriert 25 % Rüstung; 3. Schlag: Bodenschlag mit Betäubung | längere Betäubung, größerer Bodenschlag |
+| Kriegshammer | Hammerschlag (`vn_basic_kriegshammer`) | langsam (0,60 s), 2,2 m, 90° | starker Rückstoß, ignoriert 50 % Rüstung; 3. Schlag: Bodenschlag mit Betäubung | längere Betäubung, größerer Bodenschlag |
 | Doppelaxt | Axtwirbel (`vn_basic_doppelaxt`) | schnell (0,30 s), 2,1 m, 80° | 30 % Blutung; 3. Angriff: volle Drehung | höhere Blutungschance, größere Drehung |
 
 **Die sechs Signaturfähigkeiten**
@@ -90,21 +90,21 @@ Anfangsgeschwindigkeit des Rückstoßes (Weg ≈ Wert / 9 m).
 
 | id | Name | Slot | Quelle | CD | Kosten | Skript | Parameter (`params`) |
 |---|---|---|---|---|---|---|---|
-| `vn_basic_grossschwert` | Großschwerthieb | basic | Waffe Großschwert | – | 0 | `melee_arc` | `coeff` 0,9 · `coeff2` 0,95 · `coeff3` 1,5 · `arc` 130 · `arc3` 180 · `radius` 2,5 · `lunge` 0,35 · `knockback` 4 |
-| `vn_basic_kriegshammer` | Hammerschlag | basic | Waffe Kriegshammer | – | 0 | eigenes | `coeff` 1,25 · `coeff2` 1,25 · `coeff3` 2 · `arc` 90 · `radius` 2,2 · `slamRadius` 2,6 · `stunDur` 0,6 · `knockback` 7 · `armorPen` 0,25 · `lunge` 0,25 |
-| `vn_basic_doppelaxt` | Axtwirbel | basic | Waffe Doppelaxt | – | 0 | eigenes | `coeff` 0,55 · `coeff2` 0,55 · `coeff3` 0,95 · `arc` 80 · `radius` 2,1 · `spinRadius` 2,4 · `st_bleed` 0,3 · `lunge` 0,3 · `knockback` 3 |
+| `vn_basic_grossschwert` | Großschwerthieb | basic | Waffe Großschwert | – | 0 | `melee_arc` | `coeff` 1 · `coeff2` 1,05 · `coeff3` 1,95 · `arc` 130 · `arc3` 180 · `radius` 2,5 · `armorPen` 0,35 · `lunge` 0,35 · `knockback` 4 |
+| `vn_basic_kriegshammer` | Hammerschlag | basic | Waffe Kriegshammer | – | 0 | eigenes | `coeff` 1,25 · `coeff2` 1,25 · `coeff3` 2 · `arc` 90 · `radius` 2,2 · `slamRadius` 2,6 · `stunDur` 0,6 · `knockback` 7 · `armorPen` 0,5 · `lunge` 0,25 |
+| `vn_basic_doppelaxt` | Axtwirbel | basic | Waffe Doppelaxt | – | 0 | eigenes | `coeff` 0,55 · `coeff2` 0,55 · `coeff3` 0,95 · `arc` 80 · `radius` 2,1 · `spinRadius` 2,4 · `st_bleed` 0,3 · `armorPen` 0,25 · `lunge` 0,3 · `knockback` 3 |
 | `vn_dash` | Ansturm | dash | Klasse | 5 s, 2 Aufl. | 0 | `dash` | `distance` 5,5 · `duration` 0,22 · `iframes` 0,28 · `coeff` 0,8 · `width` 1,2 |
-| `vn_zerschmetterer` | Zerschmetterer | skill | Start | 6 s | 25 | eigenes | `coeff` 2,4 · `radius` 3 · `reach` 1,8 · `st_stun` 1 · `st_stun_dur` 0,8 · `knockback` 6 · `leapTime` 0,4 · `aftershockCoeff` 1,2 · `aftershockDelay` 0,6 |
-| `vn_wirbelsturm` | Wirbelsturm | skill | Start | 9 s | 30 | eigenes (`whirl`) | `coeff` 0,5 · `radius` 2,8 · `channel` 2,4 · `tick` 0,3 · `pullDist` 0,6 |
-| `vn_kriegsschrei` | Kriegsschrei | skill | Start | 18 s | −30 | eigenes | `radius` 7 · `ally_might` 8 · `st_weaken` 1 · `st_weaken_dur` 5 · `fearDur` 1,5 |
+| `vn_zerschmetterer` | Zerschmetterer | skill | Start | 6 s | 25 | eigenes | `coeff` 2,8 · `radius` 3 · `reach` 1,8 · `armorPen` 0,4 · `st_stun` 1 · `st_stun_dur` 0,8 · `knockback` 6 · `leapTime` 0,4 · `aftershockCoeff` 1,2 · `aftershockDelay` 0,6 |
+| `vn_wirbelsturm` | Wirbelsturm | skill | Start | 9 s | 30 | eigenes (`whirl`) | `coeff` 0,58 · `radius` 2,8 · `channel` 2,4 · `tick` 0,3 · `armorPen` 0,35 · `pullDist` 0,6 |
+| `vn_kriegsschrei` | Kriegsschrei | skill | Start | 18 s | −30 | eigenes | `radius` 7 · `ally_might` 8 · `st_weaken` 1 · `st_weaken_dur` 8 · `fearDur` 1,5 |
 | `vn_blutrausch` | Blutrausch | skill | Berserker `vnb_blutrausch` | 20 s | 0 | eigenes (`selfBuff`) | `self_enrage` 8 · `lifesteal` 0,05 |
 | `vn_rasende_klinge` | Rasende Klinge | skill | Berserker `vnb_rasende_klinge` | 7 s, 2 Aufl. | 20 | eigenes | `distance` 7 · `duration` 0,18 · `iframes` 0,2 · `coeff` 1,8 · `width` 1,3 · `st_bleed` 1 · `st_bleed_stacks` 2 |
-| `vn_weltenspalter` | Weltenspalter | ultimate | Berserker `vnb_weltenspalter` | Ult 100 | 0 | `thrust` | `coeff` 6 · `length` 12 · `width` 2,2 · `st_bleed` 1 · `st_bleed_stacks` 3 · `knockback` 9 |
+| `vn_weltenspalter` | Weltenspalter | ultimate | Berserker `vnb_weltenspalter` | Ult 100 | 0 | `thrust` | `coeff` 6 · `length` 12 · `width` 2,2 · `armorPen` 0,4 · `st_bleed` 1 · `st_bleed_stacks` 3 · `knockback` 9 |
 | `vn_unaufhaltsam` | Unaufhaltsam | skill | Wächter `vnw_unaufhaltsam` | 22 s | 0 | eigenes (`selfBuff`) | `self_unstoppable` 4 · `self_fortify` 6 · `shieldPct` 0,2 · `shieldDur` 6 |
 | `vn_erderschuetterung` | Erderschütterung | skill | Wächter `vnw_erderschuetterung` | 10 s | 30 | `thrust` | `coeff` 2 · `length` 8 · `width` 1,4 · `st_slow` 1 · `st_slow_dur` 3 · `knockback` 7 |
 | `vn_bollwerk` | Ehernes Bollwerk | ultimate | Wächter `vnw_bollwerk` | Ult 100 | 0 | eigenes | `coeff` 3 · `shieldPct` 0,5 · `shieldDur` 8 · `ally_fortify` 8 · `ally_unstoppable` 4 · `radius` 6 · `st_stun` 1 · `st_stun_dur` 1,2 |
-| `vn_blutdurst` | Blutdurst | skill | Seelenbrecher `vns_blutdurst` | 8 s | 20 | eigenes | `coeff` 2,6 · `arc` 70 · `radius` 2,6 · `healPct` 0,12 · `lunge` 0,6 · `knockback` 5 |
-| `vn_todesurteil` | Todesurteil | skill | Seelenbrecher `vns_todesurteil` | 12 s | 35 | eigenes | `coeff` 3 · `executeBonus` 1 · `executeBelow` 0,35 · `st_mark` 1 · `st_mark_dur` 8 · `lunge` 0,8 · `arc` 60 · `radius` 3 |
+| `vn_blutdurst` | Blutdurst | skill | Seelenbrecher `vns_blutdurst` | 8 s | 20 | eigenes | `coeff` 2,3 · `arc` 70 · `radius` 2,6 · `healPct` 0,12 · `lunge` 0,6 · `knockback` 5 |
+| `vn_todesurteil` | Todesurteil | skill | Seelenbrecher `vns_todesurteil` | 12 s | 35 | eigenes | `coeff` 2,6 · `executeBonus` 1 · `executeBelow` 0,35 · `st_mark` 1 · `st_mark_dur` 8 · `lunge` 0,8 · `arc` 60 · `radius` 3 |
 | `vn_seelenernte` | Seelenernte | ultimate | Seelenbrecher `vns_seelenernte` | Ult 100 | 0 | eigenes | `coeff` 4 · `radius` 7 · `healPerHit` 0,04 · `st_soulrot` 1 · `st_soulrot_dur` 3 |
 
 Die Talente ändern ausschließlich Parameter aus dieser Tabelle, die Kernfelder `cooldown`, `cost`, `range`, `charges`
@@ -181,7 +181,7 @@ Spalte „Reihe": Reihe (Punkteschwelle im Baum). Werte mit Schrägstrich gelten
 | 5 (16) | `vnc_zermalmer` | Zermalmer | Passiv | 2 | `vnc_schlagfolge` | Fähigkeitsschaden +3/6 %. Treffer gegen betäubte Gegner machen sie 3 s lang verwundbar (höchstens alle 4 s). |
 | 5 (16) | `vnc_blutsbande` | Blutsbande | Synergie | 1 | `vnc_waffenbrueder` | Löst du mit deinem Partner eine Synergie aus, erhältst du 25 Wut und einen Stapel Schlachtenzorn (höchstens alle 3 s). |
 | 6 (20) | `vnc_wuchtiger_rhythmus` | Wuchtiger Rhythmus | Passiv | 2 | `vnc_blutzoll` | Angriffstempo +3/6 %. Jeder 4. Grundangriffstreffer löst eine Schockwelle aus, die Gegnern im Umkreis von 2,5 m um das Ziel 60 % Angriffskraft als Schaden zufügt. |
-| 6 (20) | `vnc_urgewalt` | Urgewalt | Mod | 2 | `vnc_zermalmer` | Zerschmetterer ignoriert 15/30 % der gegnerischen Rüstung und kostet 4/8 Wut weniger. |
+| 6 (20) | `vnc_urgewalt` | Urgewalt | Mod | 2 | `vnc_zermalmer` | Zerschmetterer ignoriert weitere 15/30 % der gegnerischen Rüstung und kostet 4/8 Wut weniger. |
 | 6 (20) | `vnc_letztes_gefecht` | Letztes Gefecht | Koop | 1 | `vnc_blutsbande` | Wird dein Partner kampfunfähig, erhältst du 50 Wut, 2 Stapel Bollwerk und wirst 3 s unaufhaltsam. Solange er am Boden liegt, belebst du ihn im Kampf 40 % schneller wieder. |
 | 7 (25) | `vnc_schlaechter` | Schlächter | Passiv | 3 | `vnc_wuchtiger_rhythmus` | Schaden gegen Elitegegner +3/6/9 %, gegen Bosse +3/6/9 %. |
 | 7 (25) | `vnc_kriegsherr` | Kriegsherr | Mod | 1 | `vnc_urgewalt` | Kriegsschrei verleiht 2 Stapel Macht statt einem und zusätzlich 6 s Bollwerk für dich und deinen Partner. |
@@ -244,7 +244,7 @@ Spalte „Reihe": Reihe (Punkteschwelle im Baum). Werte mit Schrägstrich gelten
 |---|---|---|---|---|---|---|
 | 0 (0) | `vns_seelenhunger` | Seelenhunger | Passiv | 3 | – | Seelenschaden +4/8/12 %, Fähigkeitsschaden +2/4/6 %. |
 | 1 (2) | `vns_blutdurst` | Blutdurst | Fähigkeit | 1 | `vns_seelenhunger` · Stufe 4 | Schaltet die Fähigkeit Blutdurst frei: ein gieriger, schwerer Hieb, der dich heilt, wenn er trifft. |
-| 1 (2) | `vns_brechende_hiebe` | Brechende Hiebe | Passiv | 3 | `vns_seelenhunger` | Grundangriffe ignorieren 6/12/18 % der gegnerischen Rüstung. Jeder 3. Grundangriffstreffer schwächt das Ziel 3 s lang. |
+| 1 (2) | `vns_brechende_hiebe` | Brechende Hiebe | Passiv | 3 | `vns_seelenhunger` | Grundangriffe ignorieren weitere 6/12/18 % der gegnerischen Rüstung. Jeder 3. Grundangriffstreffer schwächt das Ziel 3 s lang. |
 | 2 (4) | `vns_seelentrunk` | Seelentrunk | Mod | 3 | `vns_blutdurst` | Blutdurst: Schaden +8/16/24 %, Heilung +2/4/6 % der maximalen LP. |
 | 2 (4) | `vns_todesurteil` | Todesurteil | Fähigkeit | 1 | `vns_seelenhunger` · Stufe 8 | Schaltet die Fähigkeit Todesurteil frei: ein Richtschlag aus Seelenschaden, der geschwächte Ziele hinrichtet und ein Todesmal hinterlässt. |
 | 2 (4) | `vns_seelenfaeule` | Fäulnis der Seele | Mechanik | 1 | `vns_brechende_hiebe` | Treffer deiner Fähigkeiten, die Seelenschaden verursachen, belegen das Ziel 2 s lang mit Seelenfäule (höchstens alle 6 s). |

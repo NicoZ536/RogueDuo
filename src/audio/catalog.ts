@@ -177,6 +177,8 @@ function collectMusic(b: CatalogBuilder): void {
       b.add(ids.elite[0], `Elite-Overlay für ${name}: schwerer und bedrohlicher als das Kampf-Overlay des Gebiets, gleiche Tonart. ${LOOP_NOTE} 45–60 s.`, { fallback: MUSIC.elite, source });
     }
     b.add(ids.ambient[0], `Umgebungsbett für ${name}: durchgehende Klangfläche ohne Melodie (Wind, Raumklang, ferne Geräusche), passend zum Gebiet.${mood} ${LOOP_NOTE} 30–60 s.`, { tier: 'core', source });
+    const after = def?.ambienceAfter;
+    if (after) b.add(after.id, `Umgebungsbett für ${name} nach dem Siegel (Story-Flag „${after.flag}“): dieselbe Klangfläche, zur Ruhe gekommen. ${LOOP_NOTE} 30–60 s.`, { fallback: ids.ambient[0], source });
   }
 
   b.add(AMBIENT.hub, `Umgebungsbett der Zuflucht: knisterndes Feuer, ferne Stimmen, Hämmern aus der Schmiede, Wind an Zeltplanen. ${LOOP_NOTE} 45–60 s.`, { tier: 'core', source: 'director:ambient' });

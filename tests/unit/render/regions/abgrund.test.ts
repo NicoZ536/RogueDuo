@@ -21,9 +21,11 @@ import type { Drifters } from '../../../../src/render/env/kits/abgrund/drifters'
 import { AbgrundEnvironment } from '../../../../src/render/env/kits/abgrund/environment';
 import { AIR, CRACKS, DECK } from '../../../../src/render/env/kits/abgrund/layer';
 import type { VoidLayer } from '../../../../src/render/env/kits/abgrund/layer';
+import { groundStyle } from '../../../../src/render/env/kits/abgrund/floors';
 import { PHASE_KEYS } from '../../../../src/render/env/kits/abgrund/moods';
 import { AB_THEMES, abArena } from '../../../../src/render/env/kits/abgrund/palette';
 import { AB_PROP_IDS } from '../../../../src/render/env/kits/abgrund/props';
+import { abyssOf, stageLayout } from '../../../../src/render/env/kits/abgrund/stage';
 import { WEATHER } from '../../../../src/render/env/kits/abgrund/weather';
 
 const SMALL = 'ab_splitterling';
@@ -128,6 +130,15 @@ describe('Der Abgrund looks', () => {
     for (const w of ['void_drift', 'gravity_storm', 'echo_rain', 'stillness', 'none']) expect(WEATHER[w], w).toHaveLength(4);
   });
 
+  it('keeps walkable ground light and its joints close to the stone', () => {
+    const lum = (c: string): number => [1, 3, 5].reduce((n, i, k) => n + parseInt(c.slice(i, i + 2), 16) * ([0.3, 0.59, 0.11][k] as number), 0);
+    for (const t of AB_THEMES) for (const f of groundStyle(room(t, 7919), t).plan?.floors ?? []) {
+      expect(lum(f.stone), t).toBeGreaterThan(100);
+      expect(lum(f.stone) - lum(f.bed), t).toBeLessThan(48);
+      expect(lum(f.stone) - lum(f.ink ?? '#000000'), t).toBeLessThan(62);
+    }
+  });
+
   it('tells the arenas apart', () => {
     expect(LEADERS.map((id) => abArena(arena(id)))).toEqual(['riss', 'spiegel', 'kanzel']);
     expect(abArena(room('ab_kanzel', 7919))).toBeNull();
@@ -148,6 +159,50 @@ describe('Der Abgrund room', () => {
       if (k === Tile.Pit || k === Tile.Bridge) expect(layer.level(i, AIR), `${i}`).toBe(1);
       if (k === Tile.Bridge) expect(layer.level(i, DECK), `${i}`).toBe(1);
     });
+    env.dispose();
+  });
+
+  it('hangs nothing between the ground of the fight and the camera', () => {
+    for (const t of AB_THEMES) for (const seed of [7919, 15838]) {
+      const l = room(t, seed);
+      const abyss = abyssOf(l);
+      const solid = (x: number, y: number): boolean => {
+        const k = l.tiles[Math.floor(y) * l.w + Math.floor(x)];
+        return x >= 0 && y >= 0 && x < l.w && y < l.h && (k === Tile.Floor || k === Tile.FloorAlt);
+      };
+      for (const p of stageLayout(l, abyss).props) {
+        if (!/_far$/.test(p.def) || p.y <= l.h * 0.35) continue;
+        for (let d = 1; d <= 12; d++) expect(solid(p.x, p.y - d), `${t}/${seed} ${p.def}`).toBe(false);
+      }
+    }
+  });
+
+  it('sets the walls of the hall on its lip: no gap between floor and wall, no ledge behind it', () => {
+    for (const l of [room('ab_spiegelhalle', 7919), room('ab_spiegelhalle', 14), arena(TWIN)]) {
+      const env = new AbgrundEnvironment(l, ctx());
+      const { layer } = inside(env);
+      const air = (x: number, y: number): number => {
+        const q = (ix: number, iy: number): number => (ix < 0 || iy < 0 || ix >= l.w || iy >= l.h ? 1 : layer.level(iy * l.w + ix, AIR));
+        const x0 = Math.floor(x - 0.5);
+        const y0 = Math.floor(y - 0.5);
+        const u = x - 0.5 - x0;
+        const v = y - 0.5 - y0;
+        return (q(x0, y0) * (1 - u) + q(x0 + 1, y0) * u) * (1 - v) + (q(x0, y0 + 1) * (1 - u) + q(x0 + 1, y0 + 1) * u) * v;
+      };
+      const walls = stageLayout(l).props.filter((p) => /^ab_mirror_(wall|curb)$/.test(p.def) && p.scale === 1);
+      expect(walls.length).toBeGreaterThan(10);
+      const at = (d: number): number => walls.filter((p) => air(p.x + Math.cos(p.rot) * d, p.y + Math.sin(p.rot) * d) > 0.5).length / walls.length;
+      expect(at(0.45)).toBeLessThan(0.08);
+      expect(at(-1.4)).toBeGreaterThan(0.9);
+      env.dispose();
+    }
+  });
+
+  it('follows the view ray only where a plate can be seen', () => {
+    const env = new AbgrundEnvironment(room('ab_rand', 7919), ctx());
+    const { layer } = inside(env);
+    expect(layer.marched).toBeGreaterThan(0);
+    expect(layer.marched).toBeLessThan(layer.size);
     env.dispose();
   });
 
@@ -207,6 +262,12 @@ describe('Der Abgrund room', () => {
     expect(inside(boss).arena.chainsHolding).toBe(6);
     boss.handleEnv('ab_kanzel_schweigen');
     expect(inside(boss).arena.chainsHolding).toBe(4);
+    // light flares while a segment falls and leaves a dark hole behind
+    boss.handleEnv('ab_segment_fallen_seg_i6');
+    run(boss, 0.3);
+    expect(inside(boss).arena.flaring).toBe(1);
+    run(boss, 2);
+    expect(inside(boss).arena.flaring).toBe(0);
     boss.dispose();
     const twins = new AbgrundEnvironment(arena(TWIN), ctx());
     const { arena: hall } = inside(twins);
@@ -215,6 +276,13 @@ describe('Der Abgrund room', () => {
     expect(hall.blindSlabs).toBe(1);
     run(twins, 19.5);
     expect(hall.blindSlabs).toBe(0);
+    // the second phase breaks the hall and a new fight finds it whole
+    expect(hall.shattered).toBe(false);
+    twins.handleEnv('ab_spiegel_bruch');
+    run(twins, 1);
+    expect(hall.shattered).toBe(true);
+    twins.handleEnv('ab_spiegel_heil');
+    expect(hall.shattered).toBe(false);
     twins.dispose();
   });
 });

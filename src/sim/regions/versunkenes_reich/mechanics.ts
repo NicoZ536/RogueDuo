@@ -299,6 +299,7 @@ registerBossMechanic(SEAL, {
     c.boss.flags |= EntFlag.Shielded;
     setBossSpecial(c.w, 0, 'Thronsiegel');
     c.w.vfx('shield_holy_seal', c.boss.x, c.boss.y, 0, c.boss.radius * 3, c.boss.id);
+    c.w.emit({ t: 'env', change: 'boss_sealed', hold: 'seal' });
   },
   tick(c) {
     const w = c.w;
@@ -319,6 +320,7 @@ registerBossMechanic(SEAL, {
       s.n[0] = 0;
       s.n[1] = s.n[2] = s.n[3] = s.n[4] = 0;
       boss.flags |= EntFlag.Shielded;
+      w.emit({ t: 'env', change: 'boss_sealed', hold: 'seal' });
       markPlates(c, true);
       for (const it of pair) it.highlight = true;
       return;
@@ -368,6 +370,7 @@ registerBossMechanic(SEAL, {
     s.n[5]++;
     s.n[6] = 0;
     boss.flags &= ~EntFlag.Shielded;
+    w.emit({ t: 'env', change: 'boss_unsealed', hold: 'seal' });
     boss.invulnT = 0;
     markPlates(c, false);
     for (const it of pair) {
@@ -392,6 +395,7 @@ registerBossMechanic(SEAL, {
       }
     }
     c.boss.flags &= ~EntFlag.Shielded;
+    c.w.emit({ t: 'env', change: 'boss_unsealed', hold: 'seal' });
     removeBuff(c.boss, 'vr_entsiegelt');
     setBossSpecial(c.w, -1);
   },

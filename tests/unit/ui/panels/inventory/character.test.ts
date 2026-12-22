@@ -105,17 +105,27 @@ describe('cosmetics', () => {
     if (groups.length === 0) return;
     const ownedUnworn = groups.flatMap((g) => g.items).find((c) => c.owned && !c.equipped)!;
     expect(equipCosmetic(q, ownedUnworn.def.id).ok).toBe(true);
-    expect(equippedCosmetic(q, ownedUnworn.def.kind)).toBe(ownedUnworn.def.id);
+    expect(equippedCosmetic(q, ownedUnworn.kind)).toBe(ownedUnworn.def.id);
     const locked = groups.flatMap((g) => g.items).find((c) => !c.owned);
     if (locked) {
       const r = equipCosmetic(q, locked.def.id);
       expect(r.ok).toBe(false);
       expect(!r.ok && r.error).toContain(locked.def.unlockDesc);
     }
-    expect(unequipCosmetic(q, ownedUnworn.def.kind).ok).toBe(true);
-    expect(equippedCosmetic(q, ownedUnworn.def.kind)).toBeUndefined();
-    expect(unequipCosmetic(q, ownedUnworn.def.kind).ok).toBe(false);
+    expect(unequipCosmetic(q, ownedUnworn.kind).ok).toBe(true);
+    expect(equippedCosmetic(q, ownedUnworn.kind)).toBeUndefined();
+    expect(unequipCosmetic(q, ownedUnworn.kind).ok).toBe(false);
     expect(equipCosmetic(q, 'does_not_exist').ok).toBe(false);
+  });
+
+  it('has no banner slot: banners hang in the trophy hall', () => {
+    const q = seededProfile();
+    const banner = DB.cosmetics.all().find((c) => c.kind === 'banner')!;
+    if (!q.cosmetics.owned.includes(banner.id)) q.cosmetics.owned.push(banner.id);
+    expect(cosmeticGroups(q).flatMap((g) => g.items).some((c) => c.def.kind === 'banner')).toBe(false);
+    const before = JSON.stringify(q.cosmetics.equipped);
+    expect(equipCosmetic(q, banner.id)).toMatchObject({ ok: false, error: expect.stringContaining('Trophäenhalle') });
+    expect(JSON.stringify(q.cosmetics.equipped)).toBe(before);
   });
 
   it('groups put the worn item first, then owned, then locked', () => {

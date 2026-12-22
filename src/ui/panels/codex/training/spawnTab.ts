@@ -1,4 +1,5 @@
-/** Training hall tab "Gegner": summon any enemy from the bestiary (gated by the building level). */
+/** Training hall tab "Gegner": summon any enemy from the bestiary, as an elite with chosen affixes (gated by the building level). */
+import { DB } from '@/data/registry';
 import { badge, button } from '../../../core/components';
 import { h } from '../../../core/dom';
 import { fmtInt } from '../../../core/format';
@@ -7,6 +8,7 @@ import type { Scope } from '../../../core/lifecycle';
 import { BUILD_TAB, TabView, type BuildingPanel } from '../shared/base';
 import { ENEMY_CATEGORY_ICONS, ENEMY_CATEGORY_NAMES } from '../shared/names';
 import { Accordion, codexRow, emptyState, markActiveRow, portrait, splitView, type PortraitHandle, type SplitView } from '../shared/widgets';
+import { affixPicker, type AffixPickerVm } from './affixes';
 import { DUMMY_ARG, spawnPicker, trainingAccess, trainingPlace, type SpawnPickerVm, type SpawnRowVm } from './model';
 
 const TIER_ICON = { normal: null, miniboss: 'seal:gold', boss: 'crown:gold' } as const;
@@ -21,6 +23,8 @@ export class SpawnTab extends TabView {
   private figure: PortraitHandle | null = null;
   private figureId = '';
   private place = trainingPlace(null);
+  /** Elite affixes for the next summon; the choice stays while other enemies are looked at. */
+  private affixes: string[] = [];
 
   constructor(host: BuildingPanel, scope: Scope) {
     super(host, scope);
@@ -113,11 +117,11 @@ export class SpawnTab extends TabView {
       const needsBuilding = r.tier === 'normal' ? !access.enemies : !access.bosses;
       action = h('div.rd-cx-train__blocked', h('p.rd-note.rd-cx-beast__gate', icon('lock', 14), h('span', r.reason ?? '')), needsBuilding ? button({ label: 'Zum Ausbau', icon: 'upgrade', size: 'sm', onClick: () => this.host.showTab(BUILD_TAB) }) : null);
     } else if (this.place !== 'training') {
-      action = h('p.rd-note.rd-cx-beast__gate', icon('info', 14), h('span', this.place === 'hub' ? 'Betretet zuerst die Trainingshalle (Reiter „Übungsplatz“), dann stellt Reva diesen Gegner auf.' : 'Beschwören könnt ihr nur in der Trainingshalle.'));
+      action = h('p.rd-note.rd-cx-beast__gate', icon('info', 14), h('span', this.place === 'hub' ? 'Betretet zuerst die Trainingshalle (Reiter „Halle“), dann stellt Reva diesen Gegner auf.' : 'Beschwören könnt ihr nur in der Trainingshalle.'));
     } else {
-      const btn = button({ label: 'Beschwören', icon: 'summon', variant: 'primary', block: true, onClick: () => this.spawn(r.def.id, r.def.name) });
+      const btn = button({ label: this.elite(r) ? 'Elite beschwören' : 'Beschwören', icon: 'summon', variant: 'primary', block: true, onClick: () => this.spawn(r.def.id, r.def.name, r) });
       btn.dataset.action = 'summon';
-      action = btn;
+      action = h('div.rd-cx-train__summon', btn);
     }
     this.split.setDetail(
       h(
@@ -132,16 +136,50 @@ export class SpawnTab extends TabView {
         ),
       ),
       h('p.rd-text-sm.rd-cx-beast__desc', r.def.desc),
-      h('p.rd-note', 'Der Gegner erscheint fünf Schritte vor euch, auf eurer Stufe. Mit ausgeschalteter Gegner-KI bleibt er stehen.'),
+      h('p.rd-note', 'Der Gegner erscheint fünf Schritte vor euch, auf eurer Stufe. Mit ausgeschalteter Gegner-KI bleibt er stehen. Siege in der Halle sind Übung und zählen nicht für Aufträge und Erfolge.'),
+      r.allowed && r.tier === 'normal' && this.place === 'training' ? this.affixBox() : null,
       action,
     );
     this.split.detail.scrollTop = keep;
   }
 
-  private spawn(arg: string, name: string): void {
+  /** Affixes only go on regular enemies, as in the expeditions. */
+  private elite(r: SpawnRowVm): boolean {
+    return r.tier === 'normal' && this.affixes.length > 0 && trainingAccess(this.ctx.profile.profile.campaign).elites;
+  }
+
+  private affixBox(): HTMLElement {
+    const vm: AffixPickerVm = affixPicker(this.ctx.profile.profile, this.affixes);
+    if (!vm.open) return h('p.rd-note.rd-cx-beast__gate', icon('lock', 14), h('span', `Elitegegner mit wählbaren Affixen gibt es erst hier: ${vm.requirement}.`));
+    const list = h('div.rd-cx-affix__list');
+    for (const o of vm.options) {
+      const chip = h('button.rd-cx-affix__opt', { type: 'button', class: [o.picked && 'is-on', o.blocked !== null && 'is-blocked'], style: { '--rd-accent': o.def.color }, data: { affix: o.def.id }, aria: { pressed: o.picked } }, o.def.name);
+      chip.addEventListener('click', () => {
+        if (o.blocked !== null) return void this.ctx.toast(o.blocked, 'info');
+        this.affixes = o.picked ? this.affixes.filter((id) => id !== o.def.id) : [...this.affixes, o.def.id];
+        this.renderDetail(false);
+      });
+      list.append(chip);
+    }
+    const on = vm.options.filter((o) => o.picked);
+    return h(
+      'div.rd-cx-affix',
+      h('div.rd-eyebrow', `Elite-Affixe · ${on.length} / ${vm.max}`),
+      list,
+      ...on.map((o) => h('p.rd-cx-affix__desc', h('b', `${o.def.name}: `), o.def.desc)),
+    );
+  }
+
+  private spawn(arg: string, name: string, row?: SpawnRowVm): void {
     const game = this.ctx.game;
     if (!game || trainingPlace(game) !== 'training') {
       this.ctx.toast('Beschwören könnt ihr nur in der Trainingshalle.', 'bad');
+      return;
+    }
+    if (row && this.elite(row)) {
+      game.command({ c: 'training', action: 'spawn', arg, affixes: this.affixes.slice() });
+      const names = this.affixes.map((id) => DB.eliteAffixes.find(id)?.name ?? id).join(', ');
+      this.ctx.toast(`Reva stellt „${name}“ als Elitegegner vor euch auf: ${names}.`, 'info');
       return;
     }
     game.command({ c: 'training', action: 'spawn', arg });

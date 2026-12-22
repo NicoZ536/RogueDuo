@@ -26,14 +26,44 @@ function place(out: ChunkedMesh, id: string, variant: number, x: number, y: numb
   if (geo) out.add(geo, x, y, z, yaw, scale, scale, tint, tall, stump);
 }
 
-/** Wall height above a cell (0 = no mass, terraces are filled up to their neighbours). */
+/**
+ * Wall height above a cell (0 = no mass, terraces are filled up to their neighbours). On a slant the camera rule gives
+ * every other tile another class; single tiles would stand there as loose blocks, so small groups sink to the height
+ * of the lower wall beside them (never rise: a wall must not grow in front of the floor).
+ */
 export function massHeight(l: RoomLayout, s: Site, theme: VrTheme): Float32Array {
-  const out = new Float32Array(s.w * s.h);
-  for (let i = 0; i < out.length; i++) {
-    let c = s.wall[i] as number;
-    if (s.terrace[i]) c = Math.min(3, shade(l, i % s.w, Math.floor(i / s.w)));
-    if (c > 0) out[i] = WALL_HEIGHT[theme][CLS[c] as WallClass];
+  const { w, h } = s;
+  const cls = new Uint8Array(w * h);
+  for (let i = 0; i < cls.length; i++) cls[i] = s.terrace[i] ? Math.min(3, shade(l, i % w, Math.floor(i / w))) : (s.wall[i] as number);
+  const group: number[] = [];
+  for (let pass = 0; pass < 2; pass++) {
+    const seen = new Uint8Array(cls.length);
+    for (let i0 = 0; i0 < cls.length; i0++) {
+      const c = cls[i0] as number;
+      if (c < 2 || seen[i0]) continue;
+      group.length = 0;
+      group.push(i0);
+      seen[i0] = 1;
+      let lower = 0;
+      for (let k = 0; k < group.length; k++) {
+        const i = group[k] as number;
+        const x = i % w;
+        const y = (i - x) / w;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          if (x + dx < 0 || y + dy < 0 || x + dx >= w || y + dy >= h) continue;
+          const o = i + dy * w + dx;
+          const n = cls[o] as number;
+          if (n === c && !seen[o]) {
+            seen[o] = 1;
+            group.push(o);
+          } else if (n > 0 && n < c) lower = Math.max(lower, n);
+        }
+      }
+      if (lower > 0 && group.length <= 3) for (const i of group) cls[i] = lower;
+    }
   }
+  const out = new Float32Array(w * h);
+  for (let i = 0; i < out.length; i++) if (cls[i]) out[i] = WALL_HEIGHT[theme][CLS[cls[i] as number] as WallClass];
   return out;
 }
 

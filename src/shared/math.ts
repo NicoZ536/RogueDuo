@@ -103,3 +103,15 @@ export function approach(current: number, target: number, maxDelta: number): num
   if (current < target) return Math.min(current + maxDelta, target);
   return Math.max(current - maxDelta, target);
 }
+
+/**
+ * Seconds a countdown of the simulation moves in one display frame of `dt` seconds. `last` / `now` = FrameView.simTime of
+ * the frame before (-1: none yet) and of this one. The world stands still while a partner builds the room and falls
+ * behind on a slow device; a sign that counts display time would be gone before the force it stands for. A leap (first
+ * snapshots, a new stream) is no time that passed.
+ */
+export function simAdvance(last: number, now: number | undefined, dt: number): number {
+  if (now === undefined || last < 0) return dt;
+  const d = now - last;
+  return d <= 0 ? 0 : d > 5 ? dt : d;
+}

@@ -19,7 +19,7 @@ const SUMMONS = ['summon_skelettkrieger', 'summon_skelettmagier', 'summon_knoche
 const BOSSES = ['boss_waldhueter', 'boss_malgrath', 'boss_letzter_koenig', 'boss_ylvara', 'boss_sandverschlinger', 'boss_stimme_der_leere', 'boss_nharos'];
 const TRIGGER_EVENTS = ['onHit', 'onBasicHit', 'onSkillHit', 'onCrit', 'onKill', 'onEliteKill', 'onDamaged', 'onDodge', 'onBlock', 'onShieldBreak', 'onDash', 'onCast', 'onUltimate', 'onHeal', 'onStatusApplied', 'onLowHp', 'onRoomStart', 'onRoomClear', 'onRevive', 'onAllyDowned', 'onSynergy', 'onSoulAct', 'onInterval', 'onPotion', 'onSummon', 'onMinionDeath', 'onPickup'];
 /** Script ids item content may use: simulation scripts documented in the guide, and meta scripts for scrolls. */
-const SIM_SCRIPTS = ['item_spawn_soul_fragment'];
+const SIM_SCRIPTS = ['item_spawn_soul_fragment', 'item_pull'];
 const META_SCRIPTS = ['meta_identify', 'meta_respec', 'meta_class_xp', 'meta_soul_xp', 'meta_reroll_affixes'];
 
 function iconValid(icon: string): boolean {

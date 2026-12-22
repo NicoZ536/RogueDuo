@@ -227,6 +227,20 @@ const cosmetics: CosmeticDef[] = [
   cos('cos_aura_kaltes_feuer', 'aura', 'Kaltes Feuer', '#8fb4c8',
     'Ein Schein wie von einem Rastfeuer, das wenig wärmt. Es reicht.',
     'Versteckter Erfolg „Es reicht“.'),
+
+  // Permanent unlock tree „Vermächtnis der Zuflucht“ (flags cosmetic_*, resolved by src/meta/flags.ts)
+  cos('cos_title_scherbensammler', 'title', 'Scherbensammler', 'Scherbensammler',
+    'Für alle, die sich bücken, wo andere weitergehen.',
+    'Vermächtnis „Seelenanker“ freischalten.'),
+  cos('cos_aura_seelenflamme', 'aura', 'Seelenflamme', '#4fc3ff',
+    'Eine blaue Flamme, die nicht brennt. Sie erinnert sich nur daran.',
+    'Vermächtnis „Zier: Seelenflamme“ freischalten.'),
+  cos('cos_trail_sternenspur', 'trail', 'Sternenspur', '#c9b8ff',
+    'Blasse Lichtpunkte bleiben zurück, wo du gegangen bist, geordnet wie Sterne, die es nicht mehr gibt.',
+    'Vermächtnis „Zier: Sternenspur“ freischalten.'),
+  cos('cos_banner_ewiger_pakt', 'banner', 'Banner des Ewigen Pakts', 'banner_ewiger_pakt',
+    'Zwei goldene Ringe, ineinandergelegt auf dunklem Violett. Keiner lässt sich herauslösen, ohne den anderen zu brechen.',
+    'Vermächtnis „Ewiger Pakt“ freischalten.'),
 ];
 
 DB.achievements.addAll(achievements);

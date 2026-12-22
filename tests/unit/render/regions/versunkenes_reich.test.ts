@@ -23,6 +23,7 @@ import { SET } from '../../../../src/render/env/kits/versunkenes_reich/arenaProp
 import { LEVEL, VrEnvironment } from '../../../../src/render/env/kits/versunkenes_reich/environment';
 import { floorPlan } from '../../../../src/render/env/kits/versunkenes_reich/floors';
 import { Hazards } from '../../../../src/render/env/kits/versunkenes_reich/hazards';
+import { massHeight } from '../../../../src/render/env/kits/versunkenes_reich/masonry';
 import { profileOf } from '../../../../src/render/env/kits/versunkenes_reich/moods';
 import { vrArena, vrTheme } from '../../../../src/render/env/kits/versunkenes_reich/palette';
 import type { VrTheme } from '../../../../src/render/env/kits/versunkenes_reich/palette';
@@ -186,6 +187,29 @@ describe('Versunkenes Königreich site', () => {
     }
   });
 
+  it('joins the walls: no single tile stands as a loose block beside a lower wall, and none ever rises', () => {
+    let sunk = 0;
+    for (const t of KEYS) for (const seed of [11, 33, 95]) {
+      const l = room(THEMES[t], seed);
+      const s = readSite(l);
+      const H = massHeight(l, s, t);
+      const own = [0, WALL_HEIGHT[t].low, WALL_HEIGHT[t].mid, WALL_HEIGHT[t].full];
+      for (let y = 1; y < l.h - 1; y++) for (let x = 1; x < l.w - 1; x++) {
+        const i = y * l.w + x;
+        const h = H[i] as number;
+        if (h === 0 || s.terrace[i]) continue;
+        const base = own[s.wall[i] as number] as number;
+        expect(h, `${t}/${seed} ${x},${y}`).toBeLessThanOrEqual(base + 1e-5);
+        if (h < base - 1e-5) sunk++;
+        const near = [i - 1, i + 1, i - l.w, i + l.w].map((o) => H[o] as number);
+        const same = near.some((n) => Math.abs(n - h) < 1e-5);
+        const lower = near.some((n) => n > 0 && n < h - 1e-5);
+        expect(same || !lower, `loose block ${t}/${seed} ${x},${y}`).toBe(true);
+      }
+    }
+    expect(sunk).toBeGreaterThan(5);
+  });
+
   it('never puts a full wall between the camera and the floor behind it', () => {
     let full = 0;
     for (const t of KEYS) for (const seed of [11, 7919]) {
@@ -288,7 +312,7 @@ describe('Versunkenes Königreich room', () => {
         tris += n / 3;
       });
       // the whole room; about a third of it is in view at once
-      expect(tris, t).toBeLessThan(420000);
+      expect(tris, t).toBeLessThan(300000);
       env.dispose();
     }
   });

@@ -92,7 +92,7 @@ const ATTACKS: EnemyAttackDef[] = [
   // ── enrage (BossDef.enrageAfter) ───────────────────────────────────────────
   atk(BOSS, 'welkender_zorn', 'Welkender Zorn', 'enrage', T(999, 0, 99, 0, 0.5), 0, 'nature', 'roar', { dmgMul: 1.5, speedMul: 1.3, cdMul: 0.65 }, { telegraph: 'none', vfx: 'enrage_burst', weight: 0 }),
   // ── mechanic carriers ──────────────────────────────────────────────────────
-  mechanic(BOSS, 'rune_channel', 'Rindenpanzer', { runes: 2, hold: 3, soloHold: 5, radius: 1.8, firstDelay: 8, interval: 34, shieldTime: 24, stun: 6, vuln: 0.35, failPct: 0.3, failHeal: 0.03, decay: 0.5 }, {
+  mechanic(BOSS, 'rune_channel', 'Rindenpanzer', { runes: 2, hold: 3, soloHold: 5, radius: 1.8, firstDelay: 8, interval: 34, shieldTime: 24, stun: 6, vuln: 0.35, failPct: 0.3, failHeal: 0.03, decay: 0.5, ngRounds: 2, ngShieldTime: 34 }, {
     dtype: 'nature',
     vfx: 'rune_shield',
     audio: 'sfx_boss_waldhueter_rindenpanzer',

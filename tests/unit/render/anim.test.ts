@@ -5,6 +5,8 @@ import { ARCHETYPES, REGION_PALETTES, buildRig, buildTemplate, fallbackRecipe, g
 import type { Palette } from '../../../src/render/models';
 import { Animator, AnimMode, compileClip, createAnimInput, getClipSrc, getCompiledClip, hasOwnClip, mirrorClip, osc, sampleClip } from '../../../src/render/anim';
 import type { ClipSrc } from '../../../src/render/anim';
+import { bodyMode } from '../../../src/render/entities/actors';
+import { EntFlag } from '../../../src/sim/api';
 import { POSE_STRIDE, WORLD_STRIDE, computeWorld, resetPose, writeBoneMatrices } from '../../../src/render/models/rig';
 
 const NEUTRAL = REGION_PALETTES.neutral as Palette;
@@ -207,5 +209,19 @@ describe('animator', () => {
     expect(world[hand * WORLD_STRIDE + 9]!).toBeCloseTo(rest[2]!, 5);
     expect(world[hand * WORLD_STRIDE + 10]!).toBeCloseTo(rest[1]!, 5);
     expect(world[hand * WORLD_STRIDE + 11]!).toBeCloseTo(-rest[0]!, 5);
+  });
+});
+
+describe('the last pose of a run', () => {
+  it('a fallen hero lies until the run has failed, then the defeat clip plays and holds', () => {
+    const id = (a: AnimId): number => ANIM_IDS.indexOf(a);
+    const bledOut = EntFlag.Downed | EntFlag.Dead;
+    expect(bodyMode(EntFlag.Downed, id('idle'), true)).toBe(AnimMode.Downed);
+    expect(bodyMode(bledOut, id('downed'), true)).toBe(AnimMode.Dead);
+    // alone the hero is dead the moment the run fails: that must not hide the pose
+    for (const flags of [0, EntFlag.Downed, bledOut]) expect(bodyMode(flags, id('defeat'), true)).toBe(AnimMode.Normal);
+    expect(bodyMode(EntFlag.Dead, id('defeat'), false)).toBe(AnimMode.Dead); // a boss in a death scene stays dead
+    expect(bodyMode(0, id('victory'), true)).toBe(AnimMode.Normal);
+    expect(getClipSrc('humanoid', 'defeat').hold).toBe(true);
   });
 });

@@ -20,8 +20,8 @@ const CLS: readonly WallClass[] = ['low', 'low', 'mid', 'full'];
 const YAW = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
 /** Crown and flank colours of the wall mass. */
 const MASS: Record<Built, readonly [number, number, number]> = {
-  stadt: [VW.stone, VW.stoneDark, InkMat.Stone],
-  gruft: [VW.stoneMid, VW.stoneDark, InkMat.Stone],
+  stadt: [VW.stone, VW.stoneMid, InkMat.Stone],
+  gruft: [VW.stoneMid, VW.stoneMid, InkMat.Stone],
   archiv: [VW.wood, VW.woodDark, InkMat.Wood],
 };
 export const isBuilt = (t: VwTheme): t is Built => t === 'stadt' || t === 'gruft' || t === 'archiv';
@@ -50,11 +50,14 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built, floor: nu
     set(0, k0);
     set(1, k0);
     set(2, k1);
-    out.tri([...a, ...b, ...c], nn, col, m, 1);
+    out.tri([...a, ...b, ...c], nn, col, m, 1, stump);
     set(1, k1);
-    out.tri([...a, ...c, ...d], nn, col, m, 1);
+    out.tri([...a, ...c, ...d], nn, col, m, 1, stump);
   };
   const n = theme === 'archiv' ? 4 : 2;
+  // wherever a wall draws back in the foreground, its mass and the sand on it sink with it to the height of a parapet
+  const knee = WALL_HEIGHT[theme].low;
+  let stump: number | undefined;
   for (let y = 0; y < s.h; y++) {
     for (let x = 0; x < s.w; x++) {
       const h = at(x, y);
@@ -62,11 +65,15 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built, floor: nu
       if (h === 0 || (theme !== 'archiv' && s.terrace[y * s.w + x])) continue;
       const seed = x * 71 + y * 37 + l.seed;
       const g = 0.02;
-      put([x, h - 0.1, y + 1], [x + 1, h - 0.1, y + 1], [x + 1, h - 0.1, y], [x, h - 0.1, y], [0, 1, 0], side, 0.4, 0.4, mat);
+      // the bed of the joints sinks a little deeper than the slabs, or both would end up in one plane
+      stump = h > knee ? knee - 0.11 : undefined;
+      put([x, h - 0.1, y + 1], [x + 1, h - 0.1, y + 1], [x + 1, h - 0.1, y], [x, h - 0.1, y], [0, 1, 0], side, 0.7, 0.7, mat);
+      if (stump !== undefined) stump = knee - 0.04;
       for (let k = 0; k < n; k++) {
         const a = k / n + g;
         const b = (k + 1) / n - g;
-        const t = (0.76 + hash(seed + k * 7) * 0.34) * (h < 1 ? 0.8 : 1);
+        // the crowns stay a tone below the floor: the lightest surface is the one people walk on
+        const t = (0.72 + hash(seed + k * 7) * 0.2) * (h < 1 ? 0.88 : 1);
         const dy = h - 0.04 + (hash(seed + k * 11) - 0.5) * 0.05;
         // planks run along x in the archive, slabs lie in half bond elsewhere
         const m = theme === 'archiv' ? 0 : 0.4 + hash(seed + k) * 0.2;
@@ -74,7 +81,7 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built, floor: nu
         else for (const [p, q] of hash(seed * 3 + k * 5) < 0.4 ? WHOLE : ([[g, m - g], [m + g, 1 - g]] as const)) put([x + p, dy, y + b], [x + q, dy, y + b], [x + q, dy, y + a], [x + p, dy, y + a], [0, 1, 0], top, t * (0.94 + hash(seed + p * 90) * 0.12), t * 0.94, mat);
       }
       // sand lies on the crowns in long tongues, never in a grid
-      if (theme !== 'archiv' && hash(seed * 1.7 + 5) < 0.24) placeBay(out, HEAP, seed % 3, x + 0.3 + hash(seed) * 0.5, h - 0.06, y + 0.3 + hash(seed + 9) * 0.4, hash(seed + 2) * 0.9 - 0.45, 0.7 + hash(seed + 4) * 0.4, 0.9, h > 1.4);
+      if (theme !== 'archiv' && hash(seed * 1.7 + 5) < 0.24) placeBay(out, HEAP, seed % 3, x + 0.3 + hash(seed) * 0.5, h - 0.06, y + 0.3 + hash(seed + 9) * 0.4, hash(seed + 2) * 0.9 - 0.45, 0.7 + hash(seed + 4) * 0.4, 0.9, h > 1.4, h > 1.4 ? knee - 0.06 : undefined);
       for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
         const o = at(x + dx, y + dy);
         if (o >= h - 0.01) continue;
@@ -83,7 +90,14 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built, floor: nu
         const az = dx === 0 ? (dy > 0 ? y + 1 : y) : dx > 0 ? y + 1 : y;
         const bx = dx === 0 ? (dy > 0 ? x + 1 : x) : ax;
         const bz = dx === 0 ? az : dx > 0 ? y : y + 1;
-        put([ax, foot, az], [bx, foot, bz], [bx, h - 0.04, bz], [ax, h - 0.04, az], [dx, 0, dy], side, 0.5, 1, mat);
+        // the mass is laid in courses like the fronts, or its flanks look like cardboard
+        const rows = theme === 'archiv' ? 1 : Math.max(1, Math.round((h - foot) / 0.6));
+        for (let q = 0; q < rows; q++) {
+          const y0 = foot + ((h - 0.04 - foot) * q) / rows;
+          const y1 = foot + ((h - 0.04 - foot) * (q + 1)) / rows;
+          const k = rows === 1 ? 1 : 0.9 + hash(seed + q * 13 + dx * 5) * 0.22;
+          put([ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az], [dx, 0, dy], side, rows === 1 ? 0.75 : k * 0.84, k, mat);
+        }
       }
     }
     yield;
@@ -92,6 +106,7 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built, floor: nu
 
 function* bays(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built): Steps {
   let n = l.seed % 97;
+  const knee = WALL_HEIGHT[theme].low;
   for (const r of wallRuns(l, s)) {
     if (r.face === 'n' && r.cls > 1) continue;
     const cls = CLS[r.cls] as WallClass;
@@ -105,16 +120,16 @@ function* bays(out: ChunkedMesh, l: RoomLayout, s: Site, theme: Built): Steps {
       const id = wallId(theme, cls, w);
       const tone = 0.94 + hash(n * 3) * 0.12;
       const tall = r.cls > 1;
-      if (r.face === 's') placeBay(out, id, v, r.x + c, 0, r.y + 1, YAW.s, 1, tone, tall);
+      if (r.face === 's') placeBay(out, id, v, r.x + c, 0, r.y + 1, YAW.s, 1, tone, tall, tall ? knee : undefined);
       else if (r.face === 'n') placeBay(out, id, v, r.x + c, 0, r.y, YAW.n, 1, tone);
-      else if (r.face === 'e') placeBay(out, id, v, r.x + 1, 0, r.y + c, YAW.e, 1, tone, tall);
-      else placeBay(out, id, v, r.x, 0, r.y + c, YAW.w, 1, tone, tall);
+      else if (r.face === 'e') placeBay(out, id, v, r.x + 1, 0, r.y + c, YAW.e, 1, tone, tall, tall ? knee : undefined);
+      else placeBay(out, id, v, r.x, 0, r.y + c, YAW.w, 1, tone, tall, tall ? knee : undefined);
       n++;
       k += w;
     }
     yield;
   }
-  for (const [x, y, c] of corners(l, s)) placeBay(out, wallId(theme, CLS[c] as WallClass, 0), n++, x, 0, y, Math.floor(hash(n) * 4) * (Math.PI / 2), 1, 1, c > 1);
+  for (const [x, y, c] of corners(l, s)) placeBay(out, wallId(theme, CLS[c] as WallClass, 0), n++, x, 0, y, Math.floor(hash(n) * 4) * (Math.PI / 2), 1, 1, c > 1, c > 1 ? knee : undefined);
 }
 
 /** Rocks, wrecks and splinters on the dunes; nothing tall between the ground and the camera. */
@@ -172,7 +187,7 @@ function* roofs(out: ChunkedMesh, l: RoomLayout, s: Site): Steps {
     if (!s.terrace[i] || shade(l, x, y) < 3 || hash(i * 3 + l.seed) > 0.22) continue;
     let ok = true;
     for (const o of [-1, 1, -s.w, s.w]) if (!s.terrace[i + o] && !s.wall[i + o]) ok = false;
-    if (ok) placeBay(out, ROOFTOP, i % 4, x + 0.5, WALL_HEIGHT.stadt.full - 0.05, y + 0.5, hash(i) * 0.6, 0.85, 1, true);
+    if (ok) placeBay(out, ROOFTOP, i % 4, x + 0.5, WALL_HEIGHT.stadt.full - 0.05, y + 0.5, hash(i) * 0.6, 0.85, 1, true, WALL_HEIGHT.stadt.low);
   }
   yield;
 }
@@ -205,7 +220,7 @@ function* depths(out: ChunkedMesh, l: RoomLayout, s: Site): Steps {
     if (!open(px, y) || hash(n * 3) < 0.12) continue;
     const d = near(px, y);
     if (d > 7) continue; // lost in the dark anyway
-    placeBay(out, STACK, d > 3.4 ? 4 : Math.floor(hash(n) * 4), px, -0.42 - d * 0.17 - hash(n * 5) * 0.4, y, (hash(n * 7) - 0.5) * 0.06, 1, Math.max(0.42, 1.05 - d * 0.075));
+    placeBay(out, STACK, d > 3.4 ? 4 : Math.floor(hash(n) * 4), px, -0.42 - d * 0.17 - hash(n * 5) * 0.4, y, (hash(n * 7) - 0.5) * 0.06, 1, Math.max(0.72, 1.06 - d * 0.05));
     if (n % 8 === 0) yield;
   }
 }

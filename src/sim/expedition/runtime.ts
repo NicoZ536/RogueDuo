@@ -16,6 +16,8 @@ export class RoomRt {
   /** Free scratch for the room logic. */
   readonly n = new Float64Array(12);
   state = 0;
+  /** Seconds everybody has been standing in the same door. */
+  doorT = 0;
   flag = false;
   /** Entity id of the boss / warden of this room. */
   bossId = 0;

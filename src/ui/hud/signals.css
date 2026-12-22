@@ -3,11 +3,6 @@
  * lessons (tokens: hud.css). Every state differs in shape as well as in colour: strokes = taken away, triangle = bad,
  * diamond = good, notches = stagger.
  */
-/* an ink outline: these texts also stand on pale stone, snow and sand */
-.rdh,
-.rdh-world {
-  --rdh-outline: 1px 1px 0 #0b0a10, -1px 1px 0 #0b0a10, 1px -1px 0 #0b0a10, -1px -1px 0 #0b0a10, 1.5px 0 0 #0b0a10, -1.5px 0 0 #0b0a10, 0 1.5px 0 #0b0a10, 0 -1.5px 0 #0b0a10, 0 0 4px rgba(11, 10, 16, 0.9);
-}
 /* ── floating texts ─────────────────────────────────────────────────────── */
 .rdh-floats,
 .rdh-marks,
@@ -192,6 +187,7 @@
   width: calc(14 * var(--u));
   height: calc(14 * var(--u));
   color: var(--rdh-accent);
+  filter: var(--rdh-outline-icon);
 }
 
 /* ── boss: stagger bar and the defenceless window ───────────────────────── */

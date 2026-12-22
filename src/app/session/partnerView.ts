@@ -26,5 +26,6 @@ export function fillPartnerView(out: PartnerHud, h: PlayerHud): PartnerHud {
   out.locked = locked > 0 ? locked : undefined;
   out.soulActLock = h.soulActLock;
   out.boonStruck = h.boonStruck;
+  out.boonStruckT = h.boonStruckT;
   return out;
 }

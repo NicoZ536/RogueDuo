@@ -5,7 +5,10 @@ import { SILHOUETTE } from './figures';
 import { cap, mound, rock } from './nature';
 import type { P, V3 } from './shapes';
 
-/** Hexagonal pillar: one clear prism, younger ones around its foot, snow on its head. */
+/**
+ * Hexagonal pillar: one clear prism, younger ones around its foot, snow on its head. Twice as high as a man and no
+ * more: what fights behind it has to stay in the picture.
+ */
 const pillarBody = (v: number, h: number, deep: number): P[] => {
   const out: P[] = [...clearPrism(0.74, h - 0.35, v * 7 + 3, { deep, pos: [0, -0.1, 0] })];
   const n = 4 + (v % 3);
@@ -19,11 +22,11 @@ const pillarBody = (v: number, h: number, deep: number): P[] => {
   out.push(cap([0.86, 0.22, 0.8], [0.03, h - 0.24, -0.02], v + 2), mound(1.35, 1.2, 0.2, v + 5));
   return out;
 };
-export const pillar = (v: number): P[] => pillarBody(v, 5, 0x6ba0be);
+export const pillar = (v: number): P[] => pillarBody(v, 3.7, 0x6ba0be);
 
 /** The same with somebody in it: the dark figure shows through every face, the ice around it has cracked. */
 export const pillarCracked = (person: boolean) => (v: number): P[] => {
-  const out = pillarBody(v, 4.6, person ? 0x86b9d3 : FK.iceDeep);
+  const out = pillarBody(v, 3.5, person ? 0x86b9d3 : FK.iceDeep);
   for (let i = 0; i < 6; i++) {
     const a = i * 60;
     const s = Math.sin((a * Math.PI) / 180);
@@ -37,7 +40,7 @@ export const pillarCracked = (person: boolean) => (v: number): P[] => {
     // a burst of cracks with crooked rays
     if ((i + v) % 2) continue;
     const cx = (hash(v * 3 + i) - 0.5) * 0.3;
-    const cy = 2.9 + hash(v * 7 + i) * 0.7;
+    const cy = 2.25 + hash(v * 7 + i) * 0.5;
     for (let k = 0; k < 4; k++) {
       const b = k * 1.6 + hash(v + i * 3 + k);
       const l = 0.35 + hash(v * 5 + i + k * 3) * 0.55;

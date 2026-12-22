@@ -230,6 +230,19 @@ const malgrathDeath = cutscene('cs_boss_malgrath_death', 'Wer führt die Zählun
   { t: 'letterbox', on: false },
 ]);
 
+/** Every later victory: the question is answered, the short scene says so (CutsceneDef.repeatWith). */
+const malgrathDeathRepeat = cutscene('cs_boss_malgrath_death_wieder', 'Der Befehl gilt', [
+  { t: 'letterbox', on: true },
+  { t: 'shake', amount: 0.4, dur: 0.8 },
+  { t: 'anim', tag: 'boss', anim: 'downed' },
+  { t: 'camera', to: { tag: 'boss' }, zoom: 1.5, dur: 1.5, ease: 'out' },
+  { t: 'sfx', id: 'sfx_al_pyre_settle' },
+  { t: 'vfx', fx: 'fx_ember_rise', at: { tag: 'boss' }, scale: 1.2 },
+  line('boss_malgrath', 'Rekruten. Euer Befehl steht auf der Liste. Er gilt noch.', 4.5),
+  { t: 'letterbox', on: false },
+], false);
+malgrathDeath.repeatWith = malgrathDeathRepeat.id;
+
 const exp3Outro = cutscene('cs_al_exp3_outro', 'Getragen', [
   { t: 'letterbox', on: true },
   { t: 'camera', to: { tag: 'seal' }, zoom: 1.2, dur: 3, ease: 'inout' },
@@ -270,5 +283,6 @@ DB.cutscenes.addAll([
   exp3Intro,
   malgrathIntro,
   malgrathDeath,
+  malgrathDeathRepeat,
   exp3Outro,
 ]);

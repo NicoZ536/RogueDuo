@@ -23,8 +23,8 @@ import { DB } from '../../data/registry';
 import { isBossDef } from '../../data/registry';
 import { DAMAGE_TYPES, STATUS_IDS, type DamageType } from '../../shared/ids';
 import { EntKind } from '../api';
-import { ANIM_IDS } from '../../data/types';
-import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
+import { ANIM_IDS, type BossDef, type EnemyDef } from '../../data/types';
+import { BLIND_SIGHT, CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
 import { S, S_DMG0, S_RES0 } from '../core/stats';
 import type { World } from '../core/world';
 import type { PlayerState } from '../players/player';
@@ -114,6 +114,27 @@ function miss(w: World, a: Actor, reason: 'dodge' | 'immune' | 'block'): void {
   if (!w.eventsSaturated) w.emit({ t: 'miss', target: a.id, x: a.x, y: a.y, reason });
 }
 
+/** Share of attacks a blinded attacker misses with. */
+export const BLIND_MISS = 0.5;
+/** Seconds between two "Verfehlt" of one attacker (an attack may hit a whole crowd). */
+const BLIND_TEXT_INTERVAL = 0.5;
+
+/** A blinded player still sees what is right in front of them: those hits land, and stepping closer is the answer. */
+function seesClose(src: Actor, tgt: Actor): boolean {
+  if (!src.player) return false;
+  const dx = tgt.x - src.x;
+  const dy = tgt.y - src.y;
+  const reach = BLIND_SIGHT + tgt.radius;
+  return dx * dx + dy * dy <= reach * reach;
+}
+/** The attacker's blindness is to blame, so this must not read like a dodge of the target. */
+function blindMiss(w: World, src: Actor, tgt: Actor): void {
+  if (w.eventsSaturated || (w.time >= src.blindTextT && w.time < src.blindTextT + BLIND_TEXT_INTERVAL)) return;
+  src.blindTextT = w.time;
+  w.emit({ t: 'float', text: 'Verfehlt', x: tgt.x, y: tgt.y, style: src.player ? 'bad' : 'info' });
+  w.emit({ t: 'sfx', id: 'sfx_miss_dodge', x: tgt.x, y: tgt.y });
+}
+
 /**
  * Deal damage. `base` is the pre-bonus amount (attack damage × coeff, or a flat value), `dt` the damage type
  * index (DTYPE_INDEX), `hf` hit flags (HF). `src` may be null (hazards, orphaned DoTs): then no offensive
@@ -165,8 +186,8 @@ export function dealDamage(
     return 0;
   }
   if (direct && (hf & HF.Unavoidable) === 0) {
-    if (src && (src.cc & CC.Blind) !== 0 && rng.next() < 0.5) {
-      miss(w, tgt, 'dodge');
+    if (src && (src.cc & CC.Blind) !== 0 && !seesClose(src, tgt) && rng.next() < BLIND_MISS) {
+      blindMiss(w, src, tgt);
       lastHit.avoided = true;
       return 0;
     }
@@ -678,6 +699,14 @@ export function tickShields(a: Actor, dt: number): void {
   a.shield = total;
 }
 
+/** What quests, bounties, trophies and boss records hear about a kill. */
+function reportKill(w: World, a: Actor, def: EnemyDef | BossDef): void {
+  w.emit({ t: 'progress', ev: { p: 'kill', enemy: def.id, category: def.category, region: def.region, elite: a.elite, boss: a.boss } });
+  if (!a.boss || !isBossDef(def)) return;
+  const diff = DB.difficulties.find(w.difficultyId);
+  w.emit({ t: 'progress', ev: { p: 'boss', boss: def.id, difficulty: diff ? diff.order : 0, ngPlus: w.ngPlus, seconds: a.ai && a.ai.fightSince >= 0 ? w.time - a.ai.fightSince : undefined } });
+}
+
 /** Handle the death of an actor (players go down instead). */
 export function killActor(w: World, a: Actor, killer: Actor | null): void {
   if (!a.alive) return;
@@ -711,17 +740,16 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
       w.counters.kills++;
       if (a.elite) w.counters.elites++;
       w.counters.xp += a.xp;
+    }
+    // what an enemy summoned is worth its share of experience and nothing else (no farming a summoner)
+    if (!a.passive && a.spawnedBy === 0) {
       if (def) {
-        w.emit({ t: 'progress', ev: { p: 'kill', enemy: def.id, category: def.category, region: def.region, elite: a.elite, boss: a.boss } });
-        if (a.boss && isBossDef(def)) {
-          w.counters.bossKilled = def.id;
-          const diff = DB.difficulties.find(w.difficultyId);
-          w.emit({ t: 'progress', ev: { p: 'boss', boss: def.id, difficulty: diff ? diff.order : 0, ngPlus: w.ngPlus, seconds: a.ai && a.ai.fightSince >= 0 ? w.time - a.ai.fightSince : undefined } });
-        }
+        if (a.boss && isBossDef(def)) w.counters.bossKilled = def.id;
+        if (!w.run.training) reportKill(w, a, def); // an echo of the training hall is practice
       }
       soulEnergyOnKill(w, a);
+      if (a.elite || a.boss || a.miniboss) eliteKilled(w);
     }
-    if (!a.passive && (a.elite || a.boss || a.miniboss)) eliteKilled(w);
     if (credit) {
       credit.kills++;
       credit.combatT = w.time;

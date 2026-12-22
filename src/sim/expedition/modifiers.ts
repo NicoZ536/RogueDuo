@@ -10,6 +10,8 @@
  *   mod_prices         priceMul (×)
  *   mod_boss_guards    guards (+ elite guards next to wardens / bosses), bossHpMul (×)
  *   mod_revenant       chance, hpMul — a slain regular enemy rises again once as an elite
+ *   mod_boss_gate      levels — wardens and bosses use the attacks (`minDifficulty`) of that many of their next steps,
+ *                      a step being a higher difficulty on which they have something new (read by enemies/ai.aiAttackAllowed); attackSpeed (+) for the pace of their attacks
  * Scripts with behaviour of their own: mod_death_explosion, mod_darkness, mod_random_strikes, mod_enrage_timer,
  * mod_fewer_sparks, mod_soul_burn.
  */
@@ -64,15 +66,27 @@ for (const id of ['mod_elite_rate', 'mod_budget', 'mod_no_orbs', 'mod_cursed_che
 
 registerModifierScript('mod_darkness', {
   onRoomStart(w) {
-    if (w.layout.scene === 'hub' || w.layout.darkness >= 1) return;
-    w.layout.darkness = 1;
-    w.emit({ t: 'env', change: 'darkness_100' });
+    // a room may be dark by itself: that is its mood, this is a rule (World.emit keeps both in the layout)
+    if (w.layout.scene !== 'hub' && w.layout.limitedSight !== 1) w.emit({ t: 'env', change: 'darkness_100' });
+  },
+});
+
+const gateStats = new Map<number, StatMod[]>();
+registerModifierScript('mod_boss_gate', {
+  onEnemySpawn(_w, def, e) {
+    const pace = def.params?.attackSpeed ?? 0;
+    if ((!e.boss && !e.miniboss) || pace === 0) return;
+    let stats = gateStats.get(pace);
+    if (!stats) gateStats.set(pace, (stats = [{ stat: 'attackSpeed', op: 'add', value: pace }]));
+    addBuff(e, 'mod_boss_gate', def.name, def.icon, stats, 0, 1);
   },
 });
 
 registerModifierScript('mod_fewer_sparks', {
   onStart(w, def) {
-    w.reviveTokens = Math.max(0, w.reviveTokens - (def.params?.sparks ?? 1));
+    const n = def.params?.sparks ?? 1;
+    w.reviveTokens = Math.max(0, w.reviveTokens - n);
+    w.soloSparks = Math.max(0, w.soloSparks - n);
   },
 });
 

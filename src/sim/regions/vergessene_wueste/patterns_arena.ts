@@ -34,7 +34,7 @@ function blow(w: World, d: Delayed): void {
   const g = gale(w);
   if (!src || !src.ai) {
     g.until = 0;
-    w.emit({ t: 'env', change: 'vw_storm_off' });
+    w.emit({ t: 'env', change: 'vw_storm_off', hold: 'storm' });
     return;
   }
   const c = lateCtx(w, src, d.ref as AttackCtx['atk'], d.amount);
@@ -59,11 +59,11 @@ function blow(w: World, d: Delayed): void {
       d.n1 = BLOW;
       d.n2 = P(c, 'waveDuration', 4);
       d.n3 = 0;
-      w.emit({ t: 'env', change: 'vw_storm_on' });
+      w.emit({ t: 'env', change: 'vw_storm_on', hold: 'storm' });
       w.vfx(c.atk.vfx ?? 'aura_sand_storm', w.layout.w / 2, w.layout.h / 2, d.dir, w.layout.w / 2);
     } else {
       d.n0--;
-      w.emit({ t: 'env', change: 'vw_storm_off' });
+      w.emit({ t: 'env', change: 'vw_storm_off', hold: 'storm' });
       if (d.n0 <= 0) {
         g.until = 0;
         g.done++;

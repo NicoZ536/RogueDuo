@@ -10,6 +10,7 @@
  *   leaves_fire   the impact leaves a 'fire_field' zone (fieldDuration / fieldTickCoeff)
  *   elemental     hits on chilled / frozen / wet targets deal bonus damage (elemBonus) and chain lightning
  *                 (elemChains jumps of elemChainCoeff)
+ * The two big forms have a heavier cast than the ordinary throw ('cast1'): meteor 'cast_ground', flame_vortex 'cast2'.
  * Params: count (+ projCount stat), explodeRadius, explodeMul, critBonus, critDmgBonus, st_burn …
  *
  * Talent trees ('arkanistin_trees', spec: docs/classes/arkanistin.md § 5):
@@ -23,7 +24,7 @@ import { DB } from '../../data/registry';
 import type { EffectOp } from '../../data/types';
 import { STATUS_IDS } from '../../shared/ids';
 import { groundAoe } from '../abilities/lib';
-import { applyZoneParams, projDef, scheduleBlast, shoot, zoneAt, zoneDef } from '../abilities/prims';
+import { applyZoneParams, castAnim, projDef, scheduleBlast, shoot, zoneAt, zoneDef } from '../abilities/prims';
 import { registerAbilityScript } from '../abilities/registry';
 import type { CastCtx } from '../abilities/types';
 import { spawnZone } from '../abilities/zones';
@@ -144,6 +145,10 @@ function meteorLanded(w: World, d: Delayed): void {
 }
 
 registerAbilityScript(FEUERBALL, {
+  begin(c) {
+    if (c.flag('meteor')) castAnim(c, 'cast_ground');
+    else if (c.flag('flame_vortex')) castAnim(c, 'cast2');
+  },
   fire(c) {
     const a = c.actor;
     const count = Math.max(1, Math.round(c.p('count', 1) + a.stats[S.projCount]));

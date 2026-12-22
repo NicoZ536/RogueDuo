@@ -82,7 +82,7 @@ export function stepSegments(w: World): void {
     const f = k.fades[i];
     if (k.state[i] === 1 && f && f.state === 2) {
       k.state[i] = 2;
-      w.emit({ t: 'env', change: `ab_segment_fallen_${segmentTag(i)}` });
+      w.emit({ t: 'env', change: `ab_segment_fallen_${segmentTag(i)}`, hold: segmentTag(i) });
     }
   }
 }
@@ -138,7 +138,7 @@ export function dropSegments(w: World, n: number, warn: number, maxShare: number
 }
 /** Contour of a wedge: a few circles that together cover it. */
 function mark(w: World, k: Kanzel, s: number, warn: number): void {
-  w.emit({ t: 'env', change: `ab_segment_warn_${segmentTag(s)}` });
+  w.emit({ t: 'env', change: `ab_segment_warn_${segmentTag(s)}`, hold: segmentTag(s) });
   segmentCentre(s, at);
   const x = k.cx + at.x;
   const y = k.cy + at.y;

@@ -10,7 +10,7 @@ import type { ClassId } from '@/shared/ids';
 import { EntKind, type MapNode, type RunState } from '@/sim/api';
 import { h } from '../core/dom';
 import { icon } from '../core/icon';
-import { ROOM_ICONS, classColor, classGlyph, hintText, roomName } from './content';
+import { ROOM_ICONS, classColor, classGlyph, hintText, hintWarns, roomName } from './content';
 import { ClassCell, PosCell, ShowCell, StyleVarCell, VarCell, domStats } from './patch';
 
 const pt = { x: 0, y: 0 };
@@ -169,6 +169,7 @@ export class DoorLabels {
 
   private build(node: MapNode, run: RunState): DoorView {
     const hint = hintText(node.hint);
+    const warns = hintWarns(node.hint);
     const pip = (p: number): HTMLElement => {
       const info = run.players[p];
       const el = h('i.rdh-door__vote', { style: { '--rdh-class': classColor(info?.classId) }, aria: { label: info ? `Stimme von ${info.name}` : 'Stimme' } });
@@ -184,7 +185,7 @@ export class DoorLabels {
       h(
         'div.rdh-door__card',
         h('div.rdh-door__icon', icon(ROOM_ICONS[node.type] ?? 'door', 15)),
-        h('div.rdh-door__text', h('div.rdh-door__name', roomName(node.type)), hint ? h('div.rdh-door__hint', hint) : null),
+        h('div.rdh-door__text', h('div.rdh-door__name', roomName(node.type)), hint ? h('div.rdh-door__hint', { class: warns ? 'is-warning' : undefined }, warns ? icon('warning', 11) : null, hint) : null),
         h('div.rdh-door__votes', v0, v1),
       ),
     );

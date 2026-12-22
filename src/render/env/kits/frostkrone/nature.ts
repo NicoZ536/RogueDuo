@@ -93,7 +93,7 @@ export function mound(rx: number, rz: number, h: number, seed: number, o: { pos?
     tris.push(...at(i, j), ...at(i + 1, j + 1), ...at(i, j + 1));
     tint.push((tone(i, j) + tone(i + 1, j + 1) + tone(i, j + 1)) / 3);
   }
-  return { shape: 'tris', bone: B, tris, tint, color: o.color ?? FK.snow, mat: SNOW, gloss: 0, smooth: 50 };
+  return { shape: 'tris', bone: B, tris, tint, color: o.color ?? FK.drift, mat: SNOW, gloss: 0, smooth: 50 };
 }
 
 /** Broken stone: large flat faces under a slanting top, `pos` = its middle, `size` = half extents. */

@@ -11,7 +11,7 @@ import { S } from '../../../../src/sim/core/stats';
 import { aiAttackAllowed } from '../../../../src/sim/enemies/ai';
 import { fillRect } from '../../../../src/sim/world/grid';
 import { Tile } from '../../../../src/sim/api';
-import { Recorder, attack, bossDef, circleArena, enemy, loadout, mkRoom, openRoom, put, spawn, sturdy } from './kit';
+import { DB, Recorder, attack, bossDef, circleArena, enemy, loadout, mkRoom, openRoom, put, spawn, sturdy } from './kit';
 
 const hurt = (sim: ReturnType<typeof mkRoom>, src: Actor, tgt: Actor, amount: number): number => dealDamage(sim.world, src, tgt, amount, 0, HF.NoCrit | HF.True | HF.Unavoidable, null, null);
 
@@ -248,6 +248,52 @@ describe('boss mechanics', () => {
     expect(sim.run.boss!.specialLabel).not.toBe('Runenschild');
   });
 
+  /** The Waldhüter's own rune parameters; whoever plays runs to the glowing runes. Returns the rune positions per round. */
+  function wanderingRunes(players: number, ngPlus: boolean): { rounds: { x: number; y: number }[][]; broken: number; bar: number[]; runner: boolean } {
+    const carrier = DB.enemies.get('boss_waldhueter').attacks.find((a) => a.pattern === 'rune_channel')!;
+    mkBoss('t_fw_rune_ng', {
+      attacks: [attack('t_fw_rune_ng_m', 'rune_channel', { name: 'Rindenpanzer', weight: 0, dmg: 0, params: { ...carrier.params, firstDelay: 0.5 } })],
+      phases: [{ name: 'Eins', hpBelow: 1, attacks: [], mechanics: ['rune_channel'] }],
+    });
+    const layout = circleArena(15);
+    const sim = mkRoom(players === 2 ? [loadout('vernichter'), loadout('arkanistin')] : [loadout('vernichter')], layout, { ngPlus });
+    for (let i = 0; i < players; i++) put(sim, i, layout.tags.center.x + i, layout.tags.center.y + 8);
+    for (let i = 0; i < players; i++) sturdy(sim, i);
+    spawn(sim.world, 't_fw_rune_ng', layout.tags.center.x, layout.tags.center.y);
+    const rec = new Recorder(sim);
+    const out = { rounds: [] as { x: number; y: number }[][], broken: -1, bar: [] as number[], runner: false };
+    let known = 0;
+    rec.run(30, () => {
+      if (out.broken >= 0) return;
+      const runes = rec.teles.filter((t) => !t.hostile && t.shape.k === 'circle');
+      if (runes.length > known) {
+        const fresh = runes.slice(known);
+        known = runes.length;
+        out.rounds.push(fresh.map((r) => ({ x: r.x, y: r.y })));
+        fresh.forEach((r, i) => put(sim, i, r.x, r.y));
+      }
+      if (sim.run.boss && sim.run.boss.specialLabel === 'Rindenpanzer') out.bar.push(sim.run.boss.special ?? -1);
+      if (rec.events.some((e) => e.t === 'announce' && e.text === 'Der Schild bricht!')) out.broken = sim.time;
+    });
+    out.runner = rec.events.some((e) => e.t === 'announce' && e.text === 'Die Runen wandern!');
+    return out;
+  }
+  it('rune_channel in Ewige Finsternis: the Waldhüter\'s runes wander once before the shield breaks', () => {
+    for (const players of [1, 2]) {
+      const plain = wanderingRunes(players, false);
+      expect(plain.rounds.length).toBe(1);
+      expect(plain.runner).toBe(false);
+      expect(plain.broken).toBeGreaterThan(0);
+      const ng = wanderingRunes(players, true);
+      expect(ng.runner).toBe(true);
+      expect(ng.rounds.map((r) => r.length)).toEqual([players, players]);
+      // other runes than before, the bar goes on where it stood, twice the holding time
+      for (const r of ng.rounds[1]) for (const q of ng.rounds[0]) expect(Math.hypot(r.x - q.x, r.y - q.y)).toBeGreaterThan(3);
+      for (let i = 1; i < ng.bar.length; i++) if (ng.bar[i] >= 0) expect(ng.bar[i]).toBeGreaterThanOrEqual(ng.bar[i - 1] - 0.02);
+      expect(ng.broken - plain.broken).toBeCloseTo(players === 2 ? 3 : 5, 0);
+    }
+  });
+
   it('soul_tether: together / apart in co-op, a soul anchor replaces the partner in solo', () => {
     mkBoss('t_fw_tether', {
       attacks: [attack('t_fw_tether_m', 'soul_tether', { name: 'Seelenfessel', weight: 0, dmg: 0, params: { mode: 0, dist: 6, firstDelay: 0.5, warn: 1, duration: 4, interval: 60, dps: 0.1, tick: 0.5 } })],
@@ -359,6 +405,10 @@ describe('boss mechanics', () => {
     expect(hits.length).toBeGreaterThanOrEqual(3);
     for (const h of hits) expect(rec.announced(h, 0.8, 0.9)).toBe(true);
     expect(rec.events.some((e) => e.t === 'env' && e.change === 'arena_hazard_cycle')).toBe(true);
+    // and seen: something is on its way from the boss to every mark for as long as it is announced
+    const omens = rec.events.filter((e) => e.t === 'vfx' && e.fx === 'omen_nature') as { x: number; y: number; dur?: number; ent?: number }[];
+    expect(omens.length).toBeGreaterThanOrEqual(16);
+    expect(omens.every((o) => o.ent === b.id && (o.dur ?? 0) >= 1 && circles.some((t) => Math.hypot(t.x - o.x, t.y - o.y) < 0.01))).toBe(true);
   });
 
   it('weak_point: armoured until a dodged charge crashes into a pillar, then a damage window', () => {

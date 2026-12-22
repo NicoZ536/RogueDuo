@@ -9,7 +9,7 @@ import type { HazardInst, RoomLayout } from '../../../../sim/api';
 import type { QualitySettings } from '../../../api';
 import type { LightProfile } from '../../../lighting/profile';
 import type { EnvContext, EnvironmentInstance, EnvOwned } from '../../environment';
-import { isFloor, isMass } from '../../ground/field';
+import { TileField, isFloor, isMass } from '../../ground/field';
 import { InkEnvironment } from '../../ink/inkEnvironment';
 import { ArenaDressing } from './arena';
 import { Drifters, FLOATS } from './drifters';
@@ -20,7 +20,7 @@ import { QUOTES } from './moods';
 import { abTheme } from './palette';
 import type { AbTheme } from './palette';
 import { registerAbgrundProps } from './props';
-import { abyssOf, bridgeRuns, isOpenAir, stageLayout } from './stage';
+import { abyssOf, bridgeRuns, isOpenAir, outsideOf, stageLayout } from './stage';
 import { VoidWeather } from './weather';
 
 const VOIDS: Record<AbTheme, Omit<VoidLook, 'sun'>> = {
@@ -28,7 +28,7 @@ const VOIDS: Record<AbTheme, Omit<VoidLook, 'sun'>> = {
   ab_schwebende_ruinen: { depth: 7, masonry: 1, light: 1 },
   ab_kettengrube: { depth: 7.5, masonry: 0.5, light: 0.9 },
   ab_spiegelhalle: { depth: 7, masonry: 0, light: 0.85 },
-  ab_kanzel: { depth: 8, masonry: 0.55, light: 1.2 },
+  ab_kanzel: { depth: 8, masonry: 0.55, light: 1.7 },
 };
 /** Depth and radius of the black sun under the rooms. */
 const SUN = { depth: 30, r: 8.5 };
@@ -38,13 +38,15 @@ const STATES: Record<string, { light?: number; split?: boolean; shatter?: boolea
   ab_riss_geteilt: { split: true, light: 1.25 },
   ab_spiegel_heil: { shatter: false },
   ab_spiegel_bruch: { shatter: true, light: 1.2 },
-  ab_kanzel_vers: { light: 1.2, slack: false },
-  ab_kanzel_stimmen: { light: 1.25, slack: false },
-  ab_kanzel_schweigen: { light: 1.7, slack: true },
+  ab_kanzel_vers: { light: 1.7, slack: false },
+  ab_kanzel_stimmen: { light: 1.8, slack: false },
+  ab_kanzel_schweigen: { light: 2.6, slack: true },
 };
 /** Order of the bearers in the events of the fight (1-based). */
 const VOICES = ['urdan', 'malgrath', 'oswin', 'ylvara', 'merek'] as const;
 const QUOTE_TIME = 5;
+/** Share of wall around a point at which the ground under the walls of a hall breaks off. */
+const LIP = 0.86;
 
 export class AbgrundEnvironment implements EnvironmentInstance {
   readonly group = new Group();
@@ -75,9 +77,15 @@ export class AbgrundEnvironment implements EnvironmentInstance {
     this.air = layout.weather ?? '';
     const abyss = abyssOf(layout);
     const open = isOpenAir(layout, abyss);
+    const outside = outsideOf(layout, abyss, open);
+    const over = (x: number, y: number): boolean => {
+      const tx = Math.floor(x);
+      const ty = Math.floor(y);
+      return tx < 0 || ty < 0 || tx >= layout.w || ty >= layout.h || abyss[ty * layout.w + tx] === 1 || outside[ty * layout.w + tx] === 1;
+    };
     const staged = stageLayout(layout, abyss);
     const theme = abTheme(layout.theme);
-    const look = abgrundLook(staged, open, layout);
+    const look = abgrundLook(staged, true, layout, over);
     // what floats keeps its shadow on the plate, the piece itself is drawn by the drifters
     this.base = new InkEnvironment(staged, ctx, { ...look, remap: (id) => (FLOATS.test(id) ? 'ab_nothing' : id) });
     this.lightProfile = this.base.lightProfile;
@@ -89,14 +97,16 @@ export class AbgrundEnvironment implements EnvironmentInstance {
     const c = layout.tags.center ?? { x: layout.w / 2, y: layout.h / 2 };
     this.light = this.steady = VOIDS[theme].light;
     this.layer = new VoidLayer(layout.w, layout.h, { ...VOIDS[theme], sun: { x: c.x, y: c.y - SUN.depth * 0.7, ...SUN } });
-    if (open) this.layer.surround();
-    for (let i = 0; i < this.tiles.length; i++) this.paint(i, abyss[i] ? Tile.Pit : (this.tiles[i] as number), true);
+    this.layer.ground((i) => !abyss[i] && !outside[i] && this.tiles[i] !== Tile.Bridge);
+    this.layer.surround();
+    for (let i = 0; i < this.tiles.length; i++) this.paint(i, abyss[i] || outside[i] ? Tile.Pit : (this.tiles[i] as number), true);
+    if (!open) this.lip(outside);
     this.layer.update(0);
-    this.layer.addLid((i) => staged.tiles[i] === Tile.Pit, open);
+    this.layer.addLid((i) => staged.tiles[i] === Tile.Pit, true);
     this.group.add(this.layer.mesh);
     if (this.layer.lid) this.group.add(this.layer.lid);
 
-    this.drifters = new Drifters(staged.props, layout.seed);
+    this.drifters = new Drifters(staged.props, layout.seed, over);
     this.drifters.freeze(this.air === 'stillness');
     this.group.add(this.drifters.group);
     this.arena = new ArenaDressing(layout, staged.props);
@@ -111,6 +121,18 @@ export class AbgrundEnvironment implements EnvironmentInstance {
     layer.set(i, DECK, deck ? 1 : 0, atOnce);
     layer.set(i, CRACKS, t === Tile.Cracked ? 0.6 : 0, atOnce);
     layer.set(i, GLASS, t === Tile.Ice || (deck && this.runs[i]) ? 1 : 0, atOnce);
+  }
+
+  /** Around a closed hall the drop begins where its slanted walls stand, not at the edges of the wall tiles. */
+  private lip(outside: Uint8Array): void {
+    const { w, h } = this.layout;
+    const wall = new TileField(Uint8Array.from(outside, (v) => (v ? Tile.Wall : Tile.Floor)), w, h, isMass, 1);
+    for (let i = 0; i < outside.length; i++) {
+      if (!outside[i]) continue;
+      const x = i % w;
+      const air = 0.5 + (wall.at(x + 0.5, Math.floor(i / w) + 0.5) - LIP) * 2.6;
+      this.layer.set(i, AIR, Math.min(1, Math.max(0, air)), true);
+    }
   }
 
   private installWeather(): void {

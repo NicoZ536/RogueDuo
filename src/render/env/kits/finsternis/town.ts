@@ -15,7 +15,7 @@ export const FAR = { house: 'fit_house', tower: 'fit_tower', queue: 'fit_queue',
 
 /** Block of the old town: body, steep slate roof along x, dormer, chimney. ~4.4 × 3.6 m, 5.5 m high. */
 function farHouse(v: number): P[] {
-  const c = [FI.plasterDark, 0x64596e, 0x776b72][v % 3]!;
+  const c = [FI.plasterDark, 0x776f65, 0x8d8475][v % 3]!;
   const out: P[] = [box([4.0, 3.4, 3.0], [0, 1.6, 0], c, 'stone'), post([-2.05, 3.2, 1.52], [2.05, 3.2, 1.52], 0.1, 1, FI.woodDark), post([-2.05, 1.8, 1.52], [2.05, 1.8, 1.52], 0.08, 2, FI.woodDark)];
   for (const x of [-1.95, -0.65, 0.65, 1.95]) out.push(post([x, 0, 1.52], [x, 3.2, 1.52], 0.07, x + 4, FI.woodDark));
   out.push(...pane(-1.3, 2.1, 1.52, 0.56, 0.7, false, v), ...pane(0, 2.1, 1.52, 0.56, 0.7, v === 2, v + 3), ...pane(1.3, 2.1, 1.52, 0.56, 0.7, false, v + 5));
@@ -25,7 +25,7 @@ function farHouse(v: number): P[] {
     for (let i = 0; i < 4; i++) out.push({ shape: 'rbox', bone: B, segs: 0, size: [1.09, 0.09, 0.66], pos: [-1.65 + i * 1.1, 3.22 + t * 2.08 + 0.06, s * (1.98 - t * 1.98)], rot: [s * 48, 0, (hash(v * 9 + r * 5 + i) - 0.5) * 3], round: 0.3, color: (r + i) % 2 ? FI.slate : FI.slateDark, shade: 0.84 + hash(v + r * 7 + i * 3 + s) * 0.36, mat: 'stone', smooth: 0 });
   }
   out.push(post([-2.2, 5.34, 0], [2.2, 5.34, 0], 0.1, 5, FI.slateDark), box([0.6, 1.5, 0.6], [v === 1 ? -1.3 : 1.2, 5.3, -0.5], FI.stoneDark, 'stone'), box([0.74, 0.16, 0.74], [v === 1 ? -1.3 : 1.2, 6.08, -0.5], FI.stone, 'stone'));
-  if (v === 0) out.push({ shape: 'extrude', bone: B, outline: [[-0.5, 0], [0.5, 0], [0.5, 0.5], [0, 1.1], [-0.5, 0.5]], depth: 1.2, pos: [-0.7, 3.7, 1.0], color: c, mat: 'stone', smooth: 0 }, box([0.4, 0.44, 0.04], [-0.7, 4.0, 1.62], 0x211b30, 'metal'));
+  if (v === 0) out.push({ shape: 'extrude', bone: B, outline: [[-0.5, 0], [0.5, 0], [0.5, 0.5], [0, 1.1], [-0.5, 0.5]], depth: 1.2, pos: [-0.7, 3.7, 1.0], color: c, mat: 'stone', smooth: 0 }, box([0.4, 0.44, 0.04], [-0.7, 4.0, 1.62], 0x2c2c33, 'metal'));
   return out;
 }
 

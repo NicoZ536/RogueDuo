@@ -124,6 +124,8 @@ function createGroups(): Groups {
   };
 }
 
+/** Changes of the room that are only seen: a pool that shrinks by a hand, a state that says what other sounds have told. */
+const SILENT_CHANGE = /^(pool_|boss_sealed$|boss_unsealed$|ab_slab_whole_)/;
 const AGGRO_QUEUE = 16;
 const AGGRO_RETRY_SECONDS = 0.6;
 const REAPPLY_SECONDS = 2;
@@ -234,6 +236,7 @@ class Director implements AudioDirector {
     ms.bossPhase = 0;
     ms.scripted = null;
     ms.scriptedAmbient = null;
+    ms.regionAmbient = null;
     ms.combatHot = false;
     this.lastRun = null;
     this.lastRev = -1;
@@ -267,6 +270,7 @@ class Director implements AudioDirector {
       const prevPhase = ms.phase;
       ms.phase = run.phase;
       ms.roomType = run.expedition ? run.expedition.roomType : '';
+      ms.regionAmbient = run.expedition?.ambience ?? null;
       if (prevPhase === 'combat' && run.phase !== 'combat') this.combatHotUntil = this.now() + this.combatHold;
 
       const boss = run.boss;
@@ -466,6 +470,7 @@ class Director implements AudioDirector {
         this.fire('ui_dialog_open', g.cue);
         return;
       case 'env':
+        if (SILENT_CHANGE.test(e.change)) return;
         this.fire(this.pick2(envSfxId(e.change), SFX.envChange), g.big);
         return;
       case 'interact':

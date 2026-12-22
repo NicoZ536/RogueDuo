@@ -96,11 +96,17 @@ function choose(req: RoomRequest, rng: Rng): { t: AbTheme; d: Drawing; variant: 
   return { t, d, variant };
 }
 
+/** Shares of void_drift, echo_rain, gravity_storm (fights only) and stillness, before and after the seal. */
+const WEATHER = [55, 20, 15, 10] as const;
+const WEATHER_AFTER = [36, 14, 10, 40] as const;
+
 function weatherOf(req: RoomRequest, d: Drawing, t: AbTheme, stage: number, rng: Rng): string {
   if (d.weather !== undefined) return d.weather;
   if (t.hall) return '';
   const storm = stage > 1 && (req.layer ?? 9) > 3 && FIGHTS.includes(req.roomType);
-  return rng.weighted([['void_drift', 55], ['echo_rain', 20], ['gravity_storm', storm ? 15 : 0], ['stillness', 10]] as const, (v) => v[1])?.[0] ?? 'void_drift';
+  // with the seal back in place the abyss is quiet in two of five rooms
+  const w = req.flags?.has('seal_6_restored') ? WEATHER_AFTER : WEATHER;
+  return rng.weighted([['void_drift', w[0]], ['echo_rain', w[1]], ['gravity_storm', storm ? w[2] : 0], ['stillness', w[3]]] as const, (v) => v[1])?.[0] ?? 'void_drift';
 }
 
 export function buildAb(req: RoomRequest): RoomLayout {

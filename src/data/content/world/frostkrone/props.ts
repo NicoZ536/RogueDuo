@@ -44,6 +44,7 @@ export const FK_PROPS: PropDef[] = [
     radius: 0.5,
     destructible: {
       hp: 1,
+      scaling: 'fixed', // any touch brings it down
       onDestroy: [
         {
           op: 'script',

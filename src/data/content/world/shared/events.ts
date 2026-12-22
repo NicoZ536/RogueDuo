@@ -151,14 +151,14 @@ export const EVENTS: EventRoomDef[] = [
       {
         text: 'Vorsichtig öffnen.',
         outcomes: [
-          { weight: 5, reward: { consumables: { potion_heal: 2 }, gold: 30 }, text: 'Tränke, sauber verkorkt, und ein paar Münzen für den Rückweg.' },
+          { weight: 5, reward: { consumables: { potion_regen: 1, potion_steinhaut: 1 }, gold: 30 }, text: 'Tränke, sauber verkorkt, und ein paar Münzen für den Rückweg.' },
           { weight: 2, reward: { soulShards: 30 }, text: 'Zwischen Stroh und Lappen liegen Seelenscherben.' },
         ],
       },
       {
         text: 'Alles aufbrechen und mitnehmen.',
         outcomes: [
-          { weight: 4, reward: { consumables: { potion_heal: 3 }, gold: 60, soulShards: 20 }, text: 'Ihr nehmt, was sich tragen lässt.' },
+          { weight: 4, reward: { consumables: { potion_regen: 1, potion_steinhaut: 1, potion_laeuterung: 1 }, gold: 60, soulShards: 20 }, text: 'Ihr nehmt, was sich tragen lässt.' },
           { weight: 3, ambush: 0.8, reward: { gold: 60 }, text: 'Der Lärm bleibt nicht ungehört.' },
         ],
       },
@@ -304,7 +304,7 @@ export const EVENTS: EventRoomDef[] = [
       },
       {
         text: 'Das Harz abfüllen.',
-        outcomes: [{ weight: 1, reward: { materials: { mat_fw_fluesterholz: 3 }, consumables: { potion_heal: 1 } }, text: 'Die Alchemistin wird wissen, was damit anzufangen ist.' }],
+        outcomes: [{ weight: 1, reward: { materials: { mat_fw_fluesterholz: 3 }, consumables: { potion_regen: 1 } }, text: 'Die Alchemistin wird wissen, was damit anzufangen ist.' }],
       },
     ],
   },

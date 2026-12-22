@@ -187,6 +187,9 @@ void main() {
   vec3 wash = uTint.rgb * ( uAmb * 1.5 + uKey * 0.08 ) * mix( 1.1, 0.82, inner );
   float a = body * mix( 0.34, 0.46, inner );
   a = mix( a, body * 0.72, uDepth * 0.8 );
+  // sunlight that falls through the film takes its colour: pale blue, not the warm grey of dry stone (a sandbank)
+  wash += uTint.rgb * ( uKey * 0.42 + uAmb * 0.3 ) * lit;
+  a = mix( a, max( a, body * 0.66 ), lit );
   // light on the water: net and ripples, both drawn
   float net = uDetail.x > 0.5 ? caustic( p, uTime ) : 0.0;
   float ln = ripples( p, 2.7, uTime, 0.36 + 0.3 * uDepth );

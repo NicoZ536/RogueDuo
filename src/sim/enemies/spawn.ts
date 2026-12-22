@@ -11,7 +11,7 @@ import type { World } from '../core/world';
 import { aiInit, getAiArchetype } from './ai';
 import { getEliteAffixScript } from './elite';
 import { getEnemyScript } from './scripts';
-import { enemyArmorLevelMul, enemyLevelFor, scaledEnemyDamage, scaledEnemyHp, scaledEnemyXp } from './scaling';
+import { SUMMON_XP_MUL, enemyArmorLevelMul, enemyLevelFor, scaledEnemyDamage, scaledEnemyHp, scaledEnemyXp } from './scaling';
 
 export interface SpawnOpts {
   /** Enemy level before the difficulty bonus (default: world.enemyLevel). */
@@ -28,13 +28,26 @@ export interface SpawnOpts {
   /** Extra hp / damage multipliers (summoned adds, scripted encounters). */
   hpMul?: number;
   dmgMul?: number;
-  /** Entity id of the summoning enemy. */
+  /**
+   * Entity id of the summoning enemy (negative: a summon whose caller is gone). Summons leave no spoils when they
+   * die; their experience is set by the caller (`summonSpoils`).
+   */
   spawnedBy?: number;
 }
 
 const ANIM_SPAWN = ANIM_IDS.indexOf('spawn');
 const warned = new Set<string>();
 const seenCodex = new WeakMap<World, Set<string>>();
+
+/**
+ * Experience of a freshly summoned enemy: a share of its own, and all summons of one summoner together never more
+ * than the summoner itself is worth (docs/regions/abgrund.md E-10).
+ */
+export function summonSpoils(summoner: Actor, add: Actor, share = SUMMON_XP_MUL): void {
+  const left = Math.max(0, summoner.xp - summoner.broodXp);
+  add.xp = Math.min(left, Math.round(add.xp * share));
+  summoner.broodXp += add.xp;
+}
 
 /** Spawn an enemy by EnemyDef id. Returns null (with a console warning) for unknown ids. */
 export function spawnEnemy(w: World, defId: string, x: number, y: number, opts?: SpawnOpts): Actor | null {

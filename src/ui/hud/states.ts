@@ -201,6 +201,7 @@ export class ReconnectOverlay {
   private readonly textEl = h('p.rdh-reconnect__text');
   private readonly countEl = h('span.rd-num');
   private readonly countRow = h('div.rdh-reconnect__count', 'Noch ', this.countEl);
+  private readonly stakeEl = h('p.rdh-reconnect__stake');
   private readonly aloneBtn: HTMLButtonElement;
   private readonly codeBtn: HTMLButtonElement;
   private readonly cShow: ShowCell;
@@ -208,6 +209,8 @@ export class ReconnectOverlay {
   private readonly cCountShow: ShowCell;
   private readonly cTitle: TextCell;
   private readonly cText: TextCell;
+  private readonly cStake: ShowCell;
+  private readonly cStakeText: TextCell;
   private readonly cAlone: ShowCell;
   private readonly cCode: ShowCell;
   private remaining = 0;
@@ -223,6 +226,7 @@ export class ReconnectOverlay {
         'div.rd-panel.rd-panel--ornate.rdh-reconnect__box',
         h('div.rdh-reconnect__head', spinner(true), this.titleEl),
         this.textEl,
+        this.stakeEl,
         this.countRow,
         h('div.rdh-reconnect__actions', button({ label: 'Sitzung verlassen', variant: 'ghost', onClick: () => actions.leave() }), this.aloneBtn, this.codeBtn),
       ),
@@ -232,6 +236,8 @@ export class ReconnectOverlay {
     this.cCountShow = new ShowCell(this.countRow);
     this.cTitle = new TextCell(this.titleEl);
     this.cText = new TextCell(this.textEl);
+    this.cStake = new ShowCell(this.stakeEl);
+    this.cStakeText = new TextCell(this.stakeEl);
     this.cAlone = new ShowCell(this.aloneBtn);
     this.cCode = new ShowCell(this.codeBtn);
   }
@@ -240,8 +246,8 @@ export class ReconnectOverlay {
     return this.cShow.visible;
   }
 
-  /** `windowSeconds` = how long a lost partner may still come back (0 = unknown, no countdown). */
-  set(state: Absence, role: 'solo' | 'host' | 'client', windowSeconds: number): void {
+  /** `windowSeconds` = how long a lost partner may still come back (0 = unknown, no countdown); `run` = an expedition is under way. */
+  set(state: Absence, role: 'solo' | 'host' | 'client', windowSeconds: number, run = false): void {
     if (state === this.state) return;
     this.state = state;
     this.cShow.set(state !== null);
@@ -255,7 +261,10 @@ export class ReconnectOverlay {
     this.cCode.set(byCode);
     if (!lost) this.cText.set('Dein Partner hat die App verlassen. Es geht weiter, sobald er zurück ist.');
     else if (byCode) this.cText.set('Ihr seid ohne Internetdienst verbunden. Bleibt die Verbindung weg, zeigt euch noch einmal zwei Codes.');
-    else this.cText.set(role === 'host' ? 'Warte auf Partner … Das Spiel ist pausiert, bis dein Partner zurück ist.' : 'Die Verbindung zum Host ist abgerissen. Wiederverbindung läuft …');
+    else this.cText.set(role === 'host' ? 'Warte auf Partner … Das Spiel ist pausiert, bis dein Partner zurück ist.' : 'Die Verbindung zum Host ist abgerissen. Wiederverbindung läuft\u00a0…');
+    // the world lives on the host's device alone: a guest has to know what is at stake (docs/NETWORKING.md §4.1)
+    this.cStake.set(role === 'client');
+    if (role === 'client') this.cStakeText.set(run ? 'Kommt der Host nicht zurück, endet die Expedition. Beute, die du schon erhalten hast, behältst du.' : 'Kommt der Host nicht zurück, endet die Sitzung. Dein Fortschritt bleibt gespeichert.');
   }
 
   /** The players are exchanging codes: the net layer keeps the session open meanwhile. */

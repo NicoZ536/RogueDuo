@@ -71,6 +71,10 @@ export function visibleCut(el: HTMLElement): { top: number; bottom: number } {
   return top + bottom > full * 0.35 ? none : { top, bottom };
 }
 
+/** The heroes cheer or sink to their knees this long before the summary covers them (sim/expedition/finale.ts). */
+const POSE_SECONDS = 1.6;
+const runEnded = (run: RunState): boolean => run.phase === 'results' || run.phase === 'failed';
+
 export class GameScreen extends Screen {
   override backTarget = null;
   override clear = true;
@@ -113,6 +117,8 @@ export class GameScreen extends Screen {
   private lastHp = -1;
   private pressureT = 0;
   private voteAge = 0;
+  /** Seconds since the run ended (0 = it has not). */
+  private endedT = 0;
   private readonly settle: ReturnType<typeof setTimeout>[] = [];
   private left = false;
   private canvasParent: Node | null = null;
@@ -166,7 +172,8 @@ export class GameScreen extends Screen {
         textSpeed: () => profile.profile.settings.gameplay.textSpeed,
         autoAdvance: () => profile.profile.settings.gameplay.autoAdvanceDialog,
         flags: () => profile.profile.campaign.flags,
-        timed: () => this.client?.run.players.every((p) => p?.connected === true) ?? false,
+        decisions: () => profile.profile.campaign.decisions,
+        timed: () => this.together(),
       }),
     );
     const camera = ctx.renderer.camera;
@@ -179,12 +186,14 @@ export class GameScreen extends Screen {
         cameraRelease: (dur) => camera.release(dur),
         cameraShake: (amount, dur) => camera.shake(amount, dur),
         tag: (name) => this.resolveTag(name),
+        room: () => this.client?.layout ?? null,
         music: (id) => ctx.audio.music(id),
         sfx: (id) => ctx.audio.play(id),
         voice: (id, s) => void ctx.audio.voice(id, s).catch(() => undefined),
         stopVoice: () => ctx.audio.stopVoice(),
         world: (e) => ctx.renderer.handleEvent(e),
-        openChoices: (def) => openChoices(def, profile.profile.campaign.flags),
+        stage: ctx.renderer.stage,
+        openChoices: (def) => openChoices(def, profile.profile.campaign.flags, profile.profile.campaign.decisions),
       }),
       () => this.dialog.ctl.tap(),
     );
@@ -210,7 +219,9 @@ export class GameScreen extends Screen {
     this.sub(
       this.input.onAction((a) => {
         if (a === 'pause') this.openPause();
-        else if (this.panelDepth === 0 && hasPanel(a) && !this.overlayOpen()) this.ui.openPanel(a);
+        else if (a === 'emotes') {
+          if (this.panelDepth === 0 && !this.overlayOpen()) this.hud.toggleEmotes();
+        } else if (this.panelDepth === 0 && hasPanel(a) && !this.overlayOpen()) this.ui.openPanel(a);
       }),
     );
     this.sub(this.ui.on('panel', (p) => (this.panelDepth = p.depth)));
@@ -325,7 +336,14 @@ export class GameScreen extends Screen {
     for (const key of HUB_TOASTS) this.ui.dismissToast(key);
   }
 
+  private together(): boolean {
+    return this.client?.run.players.every((p) => p?.connected === true) ?? false;
+  }
+
   private resolveTag(name: string): { x: number; y: number } | null {
+    // figures of a running scene stand where the stage has them, a boss where it really is or fell
+    const at = { x: 0, y: 0 };
+    if (this.ctx.renderer.stage?.find(name, at)) return at;
     const client = this.client;
     const frame = this.frame;
     if (frame && (name === 'p1' || name === 'p2' || name === 'player' || name === 'partner')) {
@@ -387,9 +405,10 @@ export class GameScreen extends Screen {
     this.dialog.sync(run, this.cutscene.dialogOf(run));
     this.boons.sync(run, local, client.hud, coop);
     this.eventRoom.sync(run);
-    // the last steps of a closing cutscene finish before the summary comes up
-    if (!this.cutscene.active || this.results.visible) this.results.sync(run, local, coop);
-    const cinematic = this.overlayOpen();
+    // the last steps of a closing cutscene and the last pose of the heroes come before the summary, which covers all
+    if (this.results.visible || (!this.cutscene.active && (!runEnded(run) || this.endedT >= POSE_SECONDS))) this.results.sync(run, local, coop);
+    // a failed run is over: no countdown and no hint on how to get up beside the last pose
+    const cinematic = this.overlayOpen() || run.phase === 'failed';
     if (cinematic !== this.cinematic) {
       this.cinematic = cinematic;
       this.hud.setCinematic(cinematic);
@@ -405,6 +424,11 @@ export class GameScreen extends Screen {
     const run = client.run;
     const hud = client.hud;
     const cutRev = this.cutscene.ctl.rev;
+    if (!runEnded(run)) this.endedT = 0;
+    else if (this.endedT < POSE_SECONDS) {
+      this.endedT += dt;
+      if (this.endedT >= POSE_SECONDS) this.rev = -1; // now the summary may come up
+    }
     if (run.rev !== this.rev || run !== this.runRef || hud.rev !== this.boonRev || cutRev !== this.cutRev) {
       this.rev = run.rev;
       this.runRef = run;
@@ -439,7 +463,7 @@ export class GameScreen extends Screen {
     this.hud.update(dt, client, frame);
     const attention = this.hidden();
     if (attention !== this.attention) this.setAttention(attention);
-    this.voteAge = run.dialog !== null && run.dialog.choosing ? this.voteAge + dt : 0;
+    this.voteAge = run.dialog !== null && run.dialog.choosing && this.together() ? this.voteAge + dt : 0;
     this.dialog.ctl.voteAge = this.voteAge;
     this.dialog.update(dt);
     this.cutscene.update(dt);

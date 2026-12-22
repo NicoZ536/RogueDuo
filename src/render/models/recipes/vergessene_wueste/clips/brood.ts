@@ -8,7 +8,7 @@ type E = 'in' | 'out' | 'lin';
 type A = [number, number, E?];
 /** Wing cases lift, sweep back and roll outwards; `k` 0 = closed, 1 = fully open. */
 const cases = (keys: A[], base: number): Record<string, Key[]> => {
-  const v = (k: number, s: number): [number, number, number] => { const q = Math.max(0, base + k); return [-16 * q, -s * 24 * q, s * 54 * q]; };
+  const v = (k: number, s: number): [number, number, number] => { const q = Math.min(1.3, Math.max(0, base + k)); return [-16 * q, -s * 24 * q, s * 54 * q]; };
   return { elytron_L: keys.map(([t, k, e]) => { const a = v(k, 1); return [t, a[0], a[1], a[2], e ?? 'io']; }), elytron_R: keys.map(([t, k, e]) => { const a = v(k, -1); return [t, a[0], a[1], a[2], e ?? 'io']; }) };
 };
 const jaws = (keys: A[]): Record<string, Key[]> => ({ mandible_L: keys.map(([t, a, e]) => [t, 0, a, 0, e ?? 'io']), mandible_R: keys.map(([t, a, e]) => [t, 0, -a, 0, e ?? 'io']) });
@@ -51,4 +51,4 @@ function set(o: number): Partial<Record<string, ClipSrc>> {
   };
 }
 registerClipSet('vw_mutter', set(0) as Record<string, ClipSrc>, { base: 'insectoid', alias: { run: 'walk', attack2: 'attack1', attack_heavy: 'roar', cast1: 'cast2', leap: 'burrow' } });
-registerClipSet('vw_mutter_offen', set(0.62) as Record<string, ClipSrc>, { base: 'insectoid', alias: { run: 'walk', attack2: 'attack1', attack_heavy: 'roar', cast1: 'cast2', leap: 'burrow' } });
+registerClipSet('vw_mutter_offen', set(0.95) as Record<string, ClipSrc>, { base: 'insectoid', alias: { run: 'walk', attack2: 'attack1', attack_heavy: 'roar', cast1: 'cast2', leap: 'burrow' } });

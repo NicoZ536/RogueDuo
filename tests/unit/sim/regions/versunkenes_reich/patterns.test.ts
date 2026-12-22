@@ -10,7 +10,7 @@ import { pickAttack } from '../../../../../src/sim/ai/select';
 import { getAttackPattern, registerAiArchetype } from '../../../../../src/sim/enemies/ai';
 import { hasStatus } from '../../../../../src/sim/combat/status';
 import { getEnemyScript, registerEnemyScript } from '../../../../../src/sim/enemies/scripts';
-import { stepAudience } from '../../../../../src/sim/regions/versunkenes_reich/patterns_boss';
+import { endAudience, stepAudience } from '../../../../../src/sim/regions/versunkenes_reich/patterns_boss';
 import type { Actor } from '../../../../../src/sim/core/entities';
 import { fillRect } from '../../../../../src/sim/world/grid';
 import { DB, Recorder, attack, enemy, loadout, mkRoom, openRoom, probe, put, setInput, spawn, sturdy } from './kit';
@@ -118,7 +118,7 @@ describe('announced first, damage only inside the announced shape', () => {
     let adds = r.w.actors.filter((a) => a.alive && a.spawnedBy === r.e.id);
     expect(adds.length).toBeGreaterThan(0);
     expect(adds.length).toBeLessThanOrEqual(3); // alone: at most three
-    expect(adds.every((a) => a.xp === 0)).toBe(true);
+    expect(adds.reduce((n, a) => n + a.xp, 0)).toBeLessThanOrEqual(r.e.xp); // nobody farms a bell
     r = run(of('vr_glockenlaeuter', 'laeuten_kriecher'), 12, 2.2, { layout: pool(), probes: false });
     adds = r.w.actors.filter((a) => a.alive && a.spawnedBy === r.e.id);
     expect(adds.length).toBe(2);
@@ -208,6 +208,24 @@ describe('king', () => {
     expect(r.rec.damage.filter((d) => d.target === r.p.id && d.t < 3)).toEqual([]); // opens around the player
     const r2 = run(of('boss_letzter_koenig', 'ewige_audienz'), 8, 12, { layout: pool(), probes: false, each: ({ sim, w }) => w.time > 2 && put(sim, 0, 8, 24) });
     expect(r2.rec.damage.some((d) => d.target === r2.p.id)).toBe(true);
+  });
+  it('the eternal audience: the room remembers it while it lasts, not longer', () => {
+    const held = (r: Run): string | undefined => r.w.layout.holds?.find((h) => h.key === 'audience')?.change;
+    const seen: (string | undefined)[] = [];
+    const r = run({ ...of('boss_letzter_koenig', 'ewige_audienz'), cooldown: 60 }, 8, 20, { layout: pool(), probes: false, each: (x) => {
+      const now = held(x);
+      if (now !== seen[seen.length - 1]) seen.push(now);
+    } });
+    expect(seen.filter((x) => x !== undefined)).toEqual(['lk_ewige_audienz', 'lk_ewige_audienz_ende']);
+    expect(held(r)).toBe('lk_ewige_audienz_ende');
+    // cut short before the court has closed its rows, twice: told once
+    const cut = run({ ...of('boss_letzter_koenig', 'ewige_audienz'), cooldown: 60 }, 8, 1, { layout: pool(), probes: false });
+    expect(held(cut)).toBe('lk_ewige_audienz');
+    endAudience(cut.w, cut.e);
+    expect(held(cut)).toBe('lk_ewige_audienz_ende');
+    cut.w.layout.holds!.length = 0;
+    endAudience(cut.w, cut.e);
+    expect(cut.w.layout.holds).toEqual([]);
   });
   it('the whirlpool pulls and the slam ends it; whoever walks out is safe', () => {
     const still = run(of('boss_letzter_koenig', 'strudel'), 8, 6, { probes: false });

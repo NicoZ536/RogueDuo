@@ -1,0 +1,55 @@
+/* Training hall: elite affix picker under the summoned enemy. */
+.rd-cx-affix {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd-cx-affix__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rd-root .rd-cx-affix__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--rd-tap);
+  padding: 0 var(--rd-s2);
+  border: 1px solid var(--rd-line-soft);
+  background: rgba(11, 10, 16, 0.5);
+  font-size: var(--rd-fs-sm);
+  color: var(--rd-bone);
+}
+.rd-cx-affix__opt::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--rd-accent);
+}
+.rd-root .rd-cx-affix__opt.is-on {
+  border-color: var(--rd-accent);
+  background: color-mix(in srgb, var(--rd-accent) 22%, var(--rd-ink));
+  font-weight: 700;
+}
+.rd-root .rd-cx-affix__opt.is-blocked {
+  border-style: dashed;
+  color: var(--rd-bone-dim);
+}
+.rd-cx-affix__opt.is-blocked::before {
+  opacity: 0.4;
+}
+.rd-cx-affix__desc {
+  margin: 0;
+  font-size: var(--rd-fs-sm);
+  line-height: 1.35;
+}
+/* the summon button stays in reach while the affixes are scrolled */
+.rd-cx-train__summon {
+  position: sticky;
+  bottom: calc(-1 * var(--rd-s4)); /* covers the bottom padding of the pane: no text shows below the button */
+  z-index: 1;
+  margin-bottom: calc(-1 * var(--rd-s4));
+  padding: var(--rd-s2) 0 var(--rd-s4);
+  background: linear-gradient(180deg, transparent, #110e18 var(--rd-s2));
+}

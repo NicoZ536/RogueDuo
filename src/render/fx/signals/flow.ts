@@ -82,11 +82,11 @@ export class Flow {
     return t !== Tile.Wall && t !== Tile.Void && t !== Tile.Pit;
   }
 
-  /** `fx`, `fy` = middle of the picture. `air`: draw the matter in the air (a kit may have its own storm). */
-  update(ctx: VisualContext, fx: number, fy: number, air: boolean): void {
+  /** `sdt` = seconds of the simulation, `fx`, `fy` = middle of the picture. `air`: draw the matter in the air (a kit may have its own storm). */
+  update(ctx: VisualContext, sdt: number, fx: number, fy: number, air: boolean): void {
     const dt = ctx.dt;
     if (this.phase !== 'off') {
-      this.t += dt;
+      this.t += sdt;
       // the announcement is over but nobody told us about the force itself: let it run out quietly
       if (this.t > this.dur + (this.phase === 'warn' ? 0.6 : 0.4)) this.stop();
     }

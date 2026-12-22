@@ -229,6 +229,8 @@ export interface TeleRec {
   style: string;
   /** Sim time of the telegraphEnd event (Infinity while running). */
   end: number;
+  /** Where a follow warning was drawn over time (t, x, y, …): it moves with its bearer until it leaves the ground. */
+  track: number[];
 }
 export interface DamageRec {
   t: number;
@@ -248,6 +250,8 @@ export class Recorder {
   readonly damage: DamageRec[] = [];
   readonly events: SimEvent[] = [];
   private readonly buf: SimEvent[] = [];
+  /** Follow warnings that are on the ground right now. */
+  private readonly live: TeleRec[] = [];
   constructor(private readonly sim: GameSimImpl) {}
 
   feed(): void {
@@ -256,14 +260,27 @@ export class Recorder {
     const t = this.sim.time;
     for (const ev of this.buf) {
       this.events.push(ev);
-      if (ev.t === 'telegraph') this.teles.push({ id: ev.id, shape: ev.shape, x: ev.x, y: ev.y, dir: ev.dir, dur: ev.dur, t, follow: ev.follow ?? 0, hostile: ev.hostile, style: ev.style ?? 'danger', end: Infinity });
-      else if (ev.t === 'telegraphEnd') {
+      if (ev.t === 'telegraph') {
+        const tl: TeleRec = { id: ev.id, shape: ev.shape, x: ev.x, y: ev.y, dir: ev.dir, dur: ev.dur, t, follow: ev.follow ?? 0, hostile: ev.hostile, style: ev.style ?? 'danger', end: Infinity, track: [] };
+        this.teles.push(tl);
+        if (tl.follow) this.live.push(tl);
+      } else if (ev.t === 'telegraphEnd') {
         for (let i = this.teles.length - 1; i >= 0; i--) {
           if (this.teles[i].id !== ev.id) continue;
           this.teles[i].end = t;
           break;
         }
-      }      else if (ev.t === 'damage') this.damage.push({ t, target: ev.target, source: ev.source, amount: ev.amount, x: ev.x, y: ev.y, dot: !!ev.dot, inZone: this.sim.world.zones.some((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - ev.x, z.y - ev.y) <= z.radius + 0.6) });
+      } else if (ev.t === 'damage') this.damage.push({ t, target: ev.target, source: ev.source, amount: ev.amount, x: ev.x, y: ev.y, dot: !!ev.dot, inZone: this.sim.world.zones.some((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - ev.x, z.y - ev.y) <= z.radius + 0.6) });
+    }
+    for (let i = this.live.length - 1; i >= 0; i--) {
+      const tl = this.live[i];
+      if (t > Math.min(tl.end, tl.t + tl.dur)) {
+        this.live.splice(i, 1);
+        continue;
+      }
+      const f = this.sim.world.getActor(tl.follow);
+      const n = tl.track.length;
+      if (f && (n === 0 || tl.track[n - 2] !== f.x || tl.track[n - 1] !== f.y)) tl.track.push(t, f.x, f.y);
     }
   }
   run(seconds: number, each?: () => void): void {
@@ -277,17 +294,18 @@ export class Recorder {
   /**
    * Was the damage announced? True if a hostile telegraph that started at least `lead` seconds earlier (and has
    * not been over for more than `grace` seconds — projectiles keep flying after their lane fades) contains the
-   * victim's position. Follow telegraphs are also tested at the follower's current position.
+   * victim's position. Follow telegraphs are also tested where they were drawn at that moment (they travel with their
+   * bearer, e.g. on a raft).
    */
   announced(d: DamageRec, pad: number, lead = 0.2, grace = 3): boolean {
-    const w = this.sim.world;
     for (const tl of this.teles) {
       if (!tl.hostile || tl.t > d.t - lead || d.t > tl.t + tl.dur + grace) continue;
       if (shapeContains(tl.shape, tl.x, tl.y, tl.dir, d.x, d.y, pad)) return true;
       if (tl.follow) {
         if (tl.follow === d.target) return true; // a mark the victim itself carried
-        const f = w.getActor(tl.follow);
-        if (f && shapeContains(tl.shape, f.x, f.y, tl.dir, d.x, d.y, pad)) return true;
+        let k = tl.track.length - 3;
+        while (k > 0 && tl.track[k] > d.t) k -= 3;
+        if (k >= 0 && shapeContains(tl.shape, tl.track[k + 1], tl.track[k + 2], tl.dir, d.x, d.y, pad)) return true;
       }
     }
     return false;

@@ -42,7 +42,8 @@ wer nur eines tut, verliert die Hälfte seiner Boni und den Essenz-Motor.
   Sichel (schnelle 3er-Kombo, Blutung, viel Essenz durch viele Treffer) für die Nahkampf-Druidin im Rudel;
   Dornenzepter (Fächer aus 3 durchschlagenden Giftdornen auf 8 m) für Flächen- und DoT-Builds.
 - **Koop-Synergien:** Heilkreis-Zonen tragen `heal_circle` (→ Göttliche Nova mit Lichtlanze), die Windzone der
-  Sturmböe trägt `wind` (→ Feuersturm mit Feuer), die Variante „Giftsporen" trägt `poison_cloud`. Fast alle Fähigkeiten
+  Sturmböe trägt `wind` (→ Feuersturm mit Feuer, Gewittersturm mit Blitz), mit dem Talent „Gewitterfront" ist Sturmböe
+  selbst eine Blitzfähigkeit (→ Kettenblitz, Splitterblitz, Gewittersturm im Wind des Partners), die Variante „Giftsporen" trägt `poison_cloud`. Fast alle Fähigkeiten
   tragen `nature`. Jeder Spezialisierungsbaum hat eigene `onSynergy`-/Partner-Knoten.
 
 ---
@@ -53,7 +54,7 @@ AD = Angriffsschaden des Besitzers (`weaponDamage × …`). Heilungen: `healCoef
 
 | id | Name | Slot | CD / Kosten | Windup / Recover | Reichw. | Skript | Kurz |
 |---|---|---|---|---|---|---|---|
-| `dr_basic_naturstab` | Samenschuss | Basic (Naturstab) | – / 0 | 0,16 / 0,19 | 11 m | `dr_basic_naturstab` | 0,7× Natur; Treffer heilt den schwächsten Verbündeten (0,06×) |
+| `dr_basic_naturstab` | Samenschuss | Basic (Naturstab) | – / 0 | 0,16 / 0,19 | 11 m | `dr_basic_naturstab` | 0,63× Natur; Treffer heilt den schwächsten Verbündeten (0,06×) |
 | `dr_basic_sichel` | Mondsichel | Basic (Sichel) | – / 0 | 0,12 / 0,14 | 2,4 m | `dr_basic_sichel` | 0,38× im 110°-Bogen; jeder 3. Hieb 0,75× in 180° + Blutung |
 | `dr_basic_dornenzepter` | Dornensalve | Basic (Dornenzepter) | – / 0 | 0,20 / 0,24 | 8 m | `dr_basic_dornenzepter` | 3 Dornen je 0,3×, Durchschlag 1, 20 % Gift |
 | `dr_dash` | Blätterwirbel | Dash | 6 s, 2 Ladungen | 0 / 0,05 | 5,5 m | `dr_dash` | 0,25 s unverwundbar |
@@ -75,7 +76,7 @@ Start-Fähigkeiten haben `unlockLevel: 1`. Spezialisierungs-Fähigkeiten und Ult
 
 Projektile: `dr_samenschuss`, `dr_dorn`, `dr_geistfunke`, `dr_rabenfeder`, `dr_ranken_dorn`.
 Zonen: `dr_heilkreis_zone`, `dr_heilkreis_wanderhain`, `dr_heilkreis_dornenring`, `dr_dornenfeld`, `dr_dornenwall`,
-`dr_giftsporen`, `dr_sturmboee_zone`, `dr_sturmboee_sog`, `dr_lebensbluete_zone`, `dr_lebensbluete_ewig`, `dr_urwald`, `dr_weltenbaum_zone`, `dr_bluetenspur`, `dr_dornenspur`.
+`dr_giftsporen`, `dr_sturmboee_zone`, `dr_sturmboee_sog`, `dr_sturmboee_gewitter`, `dr_lebensbluete_zone`, `dr_lebensbluete_ewig`, `dr_urwald`, `dr_weltenbaum_zone`, `dr_bluetenspur`, `dr_dornenspur`.
 Beschwörungen: `summon_wolf`, `summon_baer`, `summon_rabe`, `summon_naturgeist`, `summon_dornenranke`.
 Die Zuordnung Fähigkeit → Defs (auch je Flag) steht maschinenlesbar in `engine.ts` (`DRUIDIN_WIRING`).
 
@@ -86,14 +87,14 @@ Die Zuordnung Fähigkeit → Defs (auch je Flag) steht maschinenlesbar in `engin
 | Baum | id | Knoten | Ränge | reine Stat-Knoten |
 |---|---|---|---|---|
 | Pfade der Hüterin (Klasse) | `druidin_class` (`drc_`) | 30 | 50 | 8 |
-| Natur | `dr_natur` (`drn_`) | 19 | 31 | 3 |
+| Natur | `dr_natur` (`drn_`) | 20 | 32 | 3 |
 | Bestien | `dr_bestien` (`drb_`) | 19 | 30 | 3 |
 | Heilung | `dr_heilung` (`drh_`) | 19 | 32 | 3 |
 | Wandel der Gaben (Mods) | `druidin_mods` (`drm_`) | 12 | 18 | 0 |
 | Gaben des Waldes (Passive) | `druidin_passives` (`drp_`) | 12 | 34 | 7 |
-| **Summe** | | **111** | **195** | **24 (21,6 %)** |
+| **Summe** | | **112** | **196** | **24 (21,4 %)** |
 
-Wegen der exklusiven Zweige sind in einem Durchgang höchstens 180 der 195 Ränge kaufbar; ein Level-60-Charakter hat
+Wegen der exklusiven Zweige sind in einem Durchgang höchstens 181 der 196 Ränge kaufbar; ein Level-60-Charakter hat
 ≈ 70 Punkte.
 
 - **Klassenbaum:** Tier y verlangt 3·y Punkte. Links Dornen/Schaden, Mitte Rudel/Kreislauf, rechts Heilung.
@@ -120,7 +121,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 
 - **Klasse:** Dornensaat 3, Essenzernte 3, Wilder Wuchs, Stechende Ranken 2, Blutdornen, Nesselgift, Fotosynthese,
   Borkenpanzer 3, **Pfad der Dornen**, Seelengarten, Tiefer Einklang, Überfluss.
-- **Natur:** alles bis auf den jeweils anderen Zweig — **Wandernde Wurzeln**, **Dornenherz**, Auge des Orkans 2 (Sog),
+- **Natur:** alles bis auf den jeweils anderen Zweig und Gewitterfront — **Wandernde Wurzeln**, **Dornenherz**, Auge des Orkans 2 (Sog),
   Pollensturm, Uralter Hain 2, Keystone **Herrin des Dickichts**, Meisterschaft 3.
 - **Mods:** Dornenwuchs → **Giftsporen** (+ Wucherung 3 = zweite Aufladung), Heilkreis → **Dornenring**.
 - **Warum es sich anders spielt:** Die Druidin legt Schichten aus Zonen übereinander (Giftsporen, Sturmböe-Sog mit
@@ -234,7 +235,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
    `coeff` Naturschaden + Rückstoß `knockback` (von der Druidin weg; Bosse werden nicht verschoben). Danach Zone
    `dr_sturmboee_zone` mit Mittelpunkt `zoneOffset` Meter vor der Druidin (auf begehbaren Boden geklemmt), `radius`,
    `duration`, `tickInterval`: Gegner-Tick `tickCoeff` Naturschaden + `slow` 1,2 s, Verbündeten-Tick `haste` 1,5 s.
-   `poisonStacks > 0`: Gegner-Tick zusätzlich so viele Stapel `poison`. Flag `sog`: siehe 5.2. Die Zone trägt `wind`.
+   `poisonStacks > 0`: Gegner-Tick zusätzlich so viele Stapel `poison`. Flags `sog` und `gewitter`: siehe 5.2. Die Zone trägt `wind`.
 
 7. **`dr_zorn_des_waldes`** (Ultimate) — Während des Windups `unstoppable`. Wirkung: alle Gegner im `radius` um die
    Druidin erleiden `coeff` Naturschaden und `root` für `rootDuration`. Zone `dr_urwald` (ortsfest, `radius`,
@@ -283,7 +284,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
     eine Wiederbelebung kanalisiert, in der Zone, gilt für ihn `reviveSpeed` +`reviveSpeedBonus`. Die Zone trägt
     `heal_circle`.
 
-### 5.2 (b) AbilityMod-Flags (13) und Param-Hooks (19)
+### 5.2 (b) AbilityMod-Flags (14) und Param-Hooks (20)
 
 **Flags** — jede Variante ist ein Flag plus normale Param-Mods am selben Knoten (die Zahlen stehen in den Params).
 
@@ -301,6 +302,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 | `dr_dash` / `bluetenspur` | `drc_bluetenspur` | Spur-Segmente heilen Verbündete (`trailHealCoeff` pro 0,5 s). | Zone `dr_bluetenspur`; Trail `aura_nature_bloom` |
 | `dr_dash` / `dornenspur` | `drc_dornenspur` | Spur-Segmente schaden Gegnern (`trailCoeff` pro 0,5 s) + `slow` 1 s. | Zone `dr_dornenspur`; Trail `aura_nature_thorns` |
 | `dr_sturmboee` / `sog` | `drn_orkanauge` (Rang 2) | Jeder Zonentick zieht Gegner in der Zone Richtung Mittelpunkt (wie Rückstoß mit Kraft 3 zur Mitte; Bosse nicht). | Zone `dr_sturmboee_zone`, Zonen-VFX `storm_nature_vortex` |
+| `dr_sturmboee` / `gewitter` | `drn_gewitterfront` | Zusammen mit den Engine-Flags `dtype:lightning` und `tag:lightning`: Böe und Zonenticks verursachen Blitzschaden, gleiche Koeffizienten. Die Zone behält `wind`; `sog` und Pollen wirken weiter. | Zone `dr_sturmboee_gewitter`; Cast `burst_lightning_wind`, Treffer `hit_lightning`, Zonen-VFX `storm_lightning` |
 | `dr_lebensbluete` / `ewige_bluete` | `drh_ewige_bluete` | Die Blüte erblüht nie (weder nach Ablauf noch vorzeitig). Jede andere Heilung der Druidin auf den Träger (nicht die eigenen HoT-Ticks der Blüte) setzt die Restdauer auf die volle Dauer zurück. | Trail `aura_nature_bloom_big` |
 
 **Param-Hooks** (Standard 0 = inaktiv; Verhalten steht beim jeweiligen Skript in 5.1):
@@ -311,7 +313,7 @@ Rang-Skalierung: Wert × Rang). Trigger, Flags und Freischaltungen stehen immer 
 | `dr_heilkreis` | `allyDamageReduction`, `ringCoeff`, `burstShare` | `drc_schuetzender_hain`, `drm_hk_dornenring`, `drm_hk_bluetenregen` |
 | `dr_dornenwuchs` | `bleedStacks`, `poisonStacks`, `ranken`, `wallLength`, `wallBleed` | `drc_blutdornen`, `drm_dw_giftsporen`, `drm_dw_dornenranke`, `drm_dw_dornenwall` |
 | `dr_bestienruf` | `capBonus`, `mightDuration` | `drm_br_rudel`, `drm_br_leitwolf` (Rang 3) |
-| `dr_sturmboee` | `poisonStacks` | `drn_pollensturm` |
+| `dr_sturmboee` | `poisonStacks`, `st_shock` | `drn_pollensturm`, `drn_gewitterfront` |
 | `dr_naturgeist` | `capBonus` | `drb_zwillingsgeist` |
 | `dr_lebensbluete` | `selfShare`, `bloomCoeff`, `rootDuration` | `drh_doppelbluete`, `drh_dornenbluete` |
 | `dr_rindenhaut` | `splinterCoeff` | `drh_splitternde_rinde` |
@@ -383,7 +385,7 @@ ignorieren `minionCount`. Stirbt die Druidin (kampfunfähig), bleiben Beschwöru
 
 | id | Name | KI | Werte | Verhalten |
 |---|---|---|---|---|
-| `summon_wolf` | Geisterwolf | `melee` | 40 % LP, 0,4× pro Biss (1,0 s), Tempo 7,5, 30 s, max. 2 | Greift den nächsten Gegner zur Druidin an (bevorzugt `mark`-Ziele), Biss verursacht `bleed`. Ansprung beim Erscheinen (Bestienruf) und bei Jagdbefehl. |
+| `summon_wolf` | Geisterwolf | `melee` | 40 % LP, 0,46× pro Biss (1,0 s), Tempo 7,5, 30 s, max. 2 | Greift den nächsten Gegner zur Druidin an (bevorzugt `mark`-Ziele), Biss verursacht `bleed`. Ansprung beim Erscheinen (Bestienruf) und bei Jagdbefehl. |
 | `summon_baer` | Höhlenbär | `tank` | 110 % LP, 0,7× (1,8 s, Bogen 2,2 m), Tempo 5, 30 s, max. 1 | `taunt`: Gegner in 6 m greifen bevorzugt ihn an (Bosse nicht). Prankenhieb trifft alle Gegner im Radius 2,2 m vor ihm und verursacht `weaken`. Bleibt zwischen Druidin und Gegnern. |
 | `summon_rabe` | Sturmrabe | `ranged` | 18 % LP, 0,28× pro Feder (1,2 s), Tempo 9, 30 s, max. 3 | Fliegt (ignoriert Bodengefahren und Gruben), hält 5–8 m Abstand, schießt `dr_rabenfeder`. Ist kein gültiges Nahkampfziel für Bodengegner ohne Fernangriff (Tag `flying`). |
 | `summon_naturgeist` | Naturgeist | `healer` | 30 % LP, 0,25× pro Funke (1,4 s), Tempo 6,5, 25 s, max. 1 | Folgt seinem Spieler in 3 m, schießt zielsuchende `dr_geistfunke` auf Gegner in 9 m, heilt periodisch (Params von `dr_naturgeist`). Bei Tod **und** Ablauf: heilt beide Spieler um 5 % max. LP (`onDeath`). Für Beschwörungen aus fremden Quellen (Items) gelten die Standardwerte von `dr_naturgeist`. |
@@ -392,7 +394,7 @@ ignorieren `minionCount`. Stirbt die Druidin (kampfunfähig), bleiben Beschwöru
 ### 5.5 Umsetzungsstand
 
 Alle 16 Fähigkeiten, 13 AbilityMod-Flags, 19 Param-Hooks, 4 Bundle-Flags und 4 Effekt-Skripte sind umgesetzt; der
-generische Wächter `tests/unit/sim/talent-effects.test.ts` ist für alle 111 Knoten grün.
+generische Wächter `tests/unit/sim/talent-effects.test.ts` ist für alle 112 Knoten grün.
 
 | Anforderung | Umsetzung |
 |---|---|

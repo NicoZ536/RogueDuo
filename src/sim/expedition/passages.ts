@@ -1,6 +1,6 @@
 /** Doors, gates, secret walls and the finds in the nooks of an expedition room. */
 import { ROOM_TYPE_NAMES } from '../../shared/ids';
-import { CAST_IDLE } from '../abilities/types';
+import { CAST_IDLE, CAST_RECOVER, CAST_WINDUP } from '../abilities/types';
 import { PickupKind, Slot, Tile } from '../api';
 import type { Interactable } from '../core/entities';
 import { dropPickup, spawnInteractable } from '../interact';
@@ -132,7 +132,9 @@ export function openSecret(s: ExpeditionScene, i: number): void {
 /** True on the tick a player starts an attack aimed at (x, y) within reach. `castBefore` = cast state of the last tick. */
 export function struckBy(p: PlayerState, castBefore: number, x: number, y: number, radius: number): boolean {
   const c = p.cast;
-  if (c.state === CAST_IDLE || !c.ab || c.slot === Slot.Dash || castBefore !== CAST_IDLE) return false;
+  if (c.state === CAST_IDLE || !c.ab || c.slot === Slot.Dash) return false;
+  // a held or buffered attack goes from the recovery of one blow straight into the windup of the next
+  if (castBefore !== CAST_IDLE && !(castBefore === CAST_RECOVER && c.state === CAST_WINDUP)) return false;
   const a = p.actor;
   const dx = x - a.x;
   const dy = y - a.y;

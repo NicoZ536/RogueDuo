@@ -2,9 +2,9 @@
  * What the three fights leave on their stages.
  *
  *   riss      phase II: a seam of light tears the two rings of the mosaic apart
- *   spiegel   phase II: every mirror carries the star of one blow
+ *   spiegel   phase II: every mirror bursts, the floor splits (mirrorBreak.ts)
  *   kanzel    the great organ behind the north edge, six chains that hold the platform; quotes colour the pipes,
- *             in the silence two chains let go and gold stands in every gap
+ *             in the silence two chains let go and gold flares in every gap that opens
  */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import type { PropInst, RoomLayout } from '../../../../sim/api';
@@ -14,6 +14,7 @@ import { AB_PALETTE } from '../../../models/recipes/abgrund/shared';
 import { propVisuals } from '../../props';
 import { pipe } from './crystals';
 import { starCrack } from './halls';
+import { MirrorBreak } from './mirrorBreak';
 import { AB, abArena } from './palette';
 import type { AbArena } from './palette';
 import { block, grp, spike, vein } from './shapes';
@@ -28,6 +29,9 @@ const M = new Matrix4();
 const Y = new Vector3(0, 1, 0);
 const X = new Vector3(1, 0, 0);
 const SHAFTS = 8;
+/** Seconds the light flares in a gap that opens. */
+const SHAFT_TIME = 1.3;
+const SHADE = new Color();
 /** Seconds a mirror that swallowed the resonance stays blind (`slabRespawn` of the fight). */
 const SLAB_TIME = 20;
 /** Seconds its crack takes to close. */
@@ -63,7 +67,7 @@ export class ArenaDressing {
   private seam: Mesh | null = null;
   private seamTo = 0;
   private seamNow = 0;
-  private stars: InstancedMesh[] = [];
+  private broken: MirrorBreak | null = null;
   private slabs: InstancedMesh | null = null;
   private slabAt: PropInst[] = [];
   private slabLeft = new Float32Array(0);
@@ -79,6 +83,7 @@ export class ArenaDressing {
   private shafts: InstancedMesh | null = null;
   private readonly shaftAt = new Float32Array(SHAFTS * 3);
   private shaftN = 0;
+  private readonly gaps = new Set<string>();
   private time = 0;
 
   constructor(private readonly layout: RoomLayout, staged: readonly PropInst[]) {
@@ -86,7 +91,7 @@ export class ArenaDressing {
     this.group.name = 'ab.arena';
     if (this.kind === 'riss') this.buildSeam();
     else if (this.kind === 'spiegel') {
-      this.buildStars(staged);
+      this.buildBreak(staged);
       this.buildSlabs();
     } else if (this.kind === 'kanzel') this.buildKanzel();
   }
@@ -110,21 +115,11 @@ export class ArenaDressing {
     this.group.add(this.seam);
   }
 
-  private buildStars(staged: readonly PropInst[]): void {
-    const walls = staged.filter((p) => p.ent === 0 && (p.def === 'ab_mirror_wall'));
-    for (let v = 0; v < 4; v++) {
-      const mine = walls.filter((_, i) => i % 4 === v);
-      const g = propVisuals.geometry('ab_star_crack', v);
-      if (!g || mine.length === 0) continue;
-      const mesh = new InstancedMesh(g, getInstancedPropMaterial(), mine.length);
-      mine.forEach((p, i) => mesh.setMatrixAt(i, M.compose(P0.set(p.x, 0, p.y), Q.setFromAxisAngle(Y, Math.PI / 2 - p.rot), S0.set(1, 1, 1))));
-      mesh.computeBoundingSphere();
-      mesh.visible = false;
-      mesh.name = 'ab.stars';
-      this.stars.push(mesh);
-      this.group.add(mesh);
-      this.owned.push(mesh);
-    }
+  private buildBreak(staged: readonly PropInst[]): void {
+    const c = this.layout.tags.center as XY;
+    this.broken = new MirrorBreak(staged.filter((p) => p.ent === 0 && p.def === 'ab_mirror_wall'), c, 13);
+    this.group.add(this.broken.group);
+    this.owned.push(this.broken);
   }
 
   /** The cover of the fight: a mirror that took the resonance is cracked on both faces until it heals. */
@@ -198,7 +193,7 @@ export class ArenaDressing {
       this.poseChains();
     }
     this.buildStaves(c);
-    // gold that stands in the gaps
+    // gold that flares in a gap while it opens (and only then: the hole must stay the darkest thing on the platform)
     const sg = new CylinderGeometry(1.5, 1.05, 5, 12, 6, true);
     sg.translate(0, 2.4, 0);
     const p = sg.getAttribute('position');
@@ -214,6 +209,7 @@ export class ArenaDressing {
     const sm = new MeshBasicMaterial({ vertexColors: true, blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide, fog: false });
     sm.toneMapped = false;
     this.shafts = new InstancedMesh(sg, sm, SHAFTS);
+    this.shafts.setColorAt(0, SHADE.setScalar(0));
     this.shafts.count = 0;
     this.shafts.frustumCulled = false;
     this.shafts.renderOrder = 3;
@@ -222,7 +218,7 @@ export class ArenaDressing {
     this.owned.push(sg, sm, this.shafts);
   }
 
-  /** Lines of the song, inlaid in gold along the joints of the sixteen segments. They go when the stone beside them goes. */
+  /** Lines of the song, inlaid in pale gold along the joints (quiet: they lie under the fight) of the sixteen segments. They go when the stone beside them goes. */
   private buildStaves(c: XY): void {
     const { tags } = this.layout;
     const i0 = tags.seg_i0;
@@ -232,9 +228,9 @@ export class ArenaDressing {
     const outer = Math.hypot(o0.x - c.x, o0.y - c.y);
     const mid = (inner + outer) / 2;
     const reach = mid + (outer - mid) * 1.7;
-    const line = (x: number, z0: number, z1: number, r: number): P => ({ shape: 'loft', bone: 'root', sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: AB.gold, mat: 'metal', gloss: 0.4, path: [[x, 0, z0, r, 0.012], [x, 0, z1, r, 0.012]] });
+    const line = (x: number, z0: number, z1: number, r: number): P => ({ shape: 'loft', bone: 'root', sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: 0x9c8a66, mat: 'stone', path: [[x, 0, z0, r, 0.012], [x, 0, z1, r, 0.012]] });
     const note = (x: number, z: number, s: number): P[] => [
-      { shape: 'cyl', bone: 'root', r: 0.13, h: 0.02, sides: 8, pos: [x, 0.004, z], scale: [1, 1, 1.35], rot: [0, 28, 0], color: AB.goldLight, mat: 'metal' },
+      { shape: 'cyl', bone: 'root', r: 0.13, h: 0.02, sides: 8, pos: [x, 0.004, z], scale: [1, 1, 1.35], rot: [0, 28, 0], color: 0xc9b07a, mat: 'metal' },
       line(x + s * 0.11, z - 0.72, z, 0.022),
     ];
     const make = (z0: number, z1: number, seed: number): BufferGeometry => {
@@ -284,7 +280,7 @@ export class ArenaDressing {
     if (atOnce) this.seamNow = this.seamTo;
   }
   shatter(on: boolean): void {
-    for (const s of this.stars) s.visible = on;
+    this.broken?.show(on);
   }
   /** Pipes take the colour of the bearer that speaks. */
   quote(color: number, seconds: number): void {
@@ -298,6 +294,9 @@ export class ArenaDressing {
   slab(k: number, broken = true): void {
     if (this.slabs && k >= 0 && k < this.slabLeft.length) this.slabLeft[k] = broken ? SLAB_TIME : Math.min(this.slabLeft[k] as number, SLAB_CLOSE);
   }
+  get shattered(): boolean {
+    return this.broken?.visible === true;
+  }
   get blindSlabs(): number {
     let n = 0;
     for (let i = 0; i < this.slabLeft.length; i++) if ((this.slabLeft[i] as number) > 0) n++;
@@ -306,7 +305,8 @@ export class ArenaDressing {
   /** Light through the gap of a segment that fell. */
   gap(tag: string): void {
     const t = this.layout.tags['seg_' + tag] as XY | undefined;
-    if (!t || !this.shafts || this.shaftN >= SHAFTS) return;
+    if (!t || !this.shafts || this.shaftN >= SHAFTS || this.gaps.has(tag)) return;
+    this.gaps.add(tag);
     const ring = this.staves[tag.startsWith('o') ? 1 : 0];
     const i = Number(tag.slice(1));
     if (ring && Number.isInteger(i)) {
@@ -321,12 +321,19 @@ export class ArenaDressing {
     this.shaftAt[o + 2] = 0;
     this.shafts.count = this.shaftN;
   }
+  /** Gaps whose light still flares. */
+  get flaring(): number {
+    let n = 0;
+    for (let i = 0; i < this.shaftN; i++) if ((this.shaftAt[i * 3 + 2] as number) < SHAFT_TIME) n++;
+    return n;
+  }
   get chainsHolding(): number {
     return this.slackTo > 0 ? 4 : 6;
   }
 
   update(dt: number): void {
     this.time += dt;
+    this.broken?.update(dt);
     if (this.seam && (this.seamNow !== this.seamTo || this.seam.visible)) {
       this.seamNow += Math.sign(this.seamTo - this.seamNow) * Math.min(Math.abs(this.seamTo - this.seamNow), dt * 1.4);
       this.seam.visible = this.seamNow > 0.01;
@@ -361,13 +368,17 @@ export class ArenaDressing {
     if (this.shafts && this.shaftN > 0) {
       for (let i = 0; i < this.shaftN; i++) {
         const o = i * 3;
+        if ((this.shaftAt[o + 2] as number) > SHAFT_TIME) continue;
         const age = (this.shaftAt[o + 2] = (this.shaftAt[o + 2] as number) + dt);
-        // rises with the fall, then stays as a glow
-        const k = Math.min(1, age * 2.2) * (0.55 + 0.75 * Math.exp(-age * 0.8));
+        // rises with the fall and is gone soon after
+        const left = Math.max(0, 1 - age / SHAFT_TIME);
+        const k = left > 0 ? Math.min(1, age * 4) * (0.6 + 0.7 * left) : 0;
+        this.shafts.setColorAt(i, SHADE.setScalar(left * left));
         M.compose(P0.set(this.shaftAt[o] as number, 0, this.shaftAt[o + 1] as number), Q.setFromAxisAngle(Y, age * 0.2), S0.set(1 + k * 0.5, k, 1 + k * 0.5));
         this.shafts.setMatrixAt(i, M);
       }
       this.shafts.instanceMatrix.needsUpdate = true;
+      if (this.shafts.instanceColor) this.shafts.instanceColor.needsUpdate = true;
     }
   }
   dispose(): void {

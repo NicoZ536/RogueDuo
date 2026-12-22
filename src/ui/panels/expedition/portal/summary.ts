@@ -60,9 +60,16 @@ function readyRow(name: string, ready: boolean, connected: boolean): HTMLElement
   );
 }
 
+/** What the run starts with; alone the spark is not for the partner but lifts the player up by itself. */
+export function sparkText(sparks: number, coop: boolean): string {
+  if (sparks <= 0) return 'Kein Seelenfunke für diese Expedition.';
+  const n = `${fmtInt(sparks)} ${sparks === 1 ? 'Seelenfunke' : 'Seelenfunken'} für diese Expedition.`;
+  return coop ? n : `${n} Allein richtet dich ein Funke nach einem Sturz von selbst wieder auf.`;
+}
+
 export function renderSummaryStep(host: SummaryHost): void {
-  const s = summarize(host.campaign, host.setup);
   const { info, proposal } = host;
+  const s = summarize(host.campaign, host.setup, { coop: info.coop, sparks: info.run?.startSparks });
   const region = s.region;
   const exp = s.expedition;
   const diff = s.difficulty;
@@ -101,7 +108,7 @@ export function renderSummaryStep(host: SummaryHost): void {
   const portalNote = h(
     'p.rd-note.rdx-portalnote',
     icon('revive:soul', 16),
-    h('span', `${fmtInt(s.reviveTokens)} Seelenfunken für diese Expedition.`, sparkUp ? ` Portal-Stufe ${fmtInt(sparkUp.level)} gewährt ${fmtInt(sparkUp.sparks)}.` : ''),
+    h('span', sparkText(s.reviveTokens, info.coop), sparkUp ? ` Portal-Stufe ${fmtInt(sparkUp.level)} gewährt ${sparkUp.more === 1 ? 'einen weiteren' : `${fmtInt(sparkUp.more)} weitere`}.` : ''),
   );
 
   const scroll = scrollArea(

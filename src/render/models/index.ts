@@ -7,12 +7,12 @@ import './weapons';
 import './recipes/classes';
 import './recipes/fluesterwald';
 import './recipes/aschelande';
-import './recipes/npcs';
 import './recipes/versunkenes_reich';
-import './recipes/frostkrone';
 import './recipes/vergessene_wueste';
+import './recipes/frostkrone';
 import './recipes/abgrund';
 import './recipes/finsternis';
+import './recipes/npcs';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';

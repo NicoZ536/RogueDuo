@@ -25,6 +25,7 @@ uniform vec4 uDome;            // centre, radius now, -
 uniform vec4 uVortex;          // centre, strength, radius
 uniform vec3 uSand;
 uniform vec4 uIsle[ 6 ];       // calm ground in the vortex
+float inkL( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
 vec4 over( vec4 dst, vec3 c, float a ) { return vec4( mix( dst.rgb * dst.a, c, a ) / max( dst.a + a - dst.a * a, 1e-4 ) * 1.0, dst.a + a - dst.a * a ); }
 float lines( float u, float v, float w, float gap ) {
   float id = floor( u );
@@ -58,6 +59,12 @@ void main() {
   float lit = smoothstep( 0.41, 0.53, lm.r );
   vec3 glow = uGlowA * lm.g * lm.g + uGlowB * lm.b * lm.b;
   vec3 day = uAmb * 1.02 + uKey * 0.92 * lit;
+  // and the same lamps: a drift in a pool of cold light is as cold as the floor around it
+  day += glow * 1.3;
+  // the same lifted shade as the painted ground (ink/glsl.ts, uTone.z): what lies on it never looks like cut paper
+  float ref = inkL( uAmb + uKey );
+  float tone = clamp( inkL( day ) / ref, 0.0, 1.0 );
+  day *= mix( 0.8, 1.0, tone ) / max( tone, 0.06 );
   vec3 pen = mix( uInk, uAmb * 0.22, 0.3 );
   vec4 o = vec4( pen, 0.0 );
   // ── ripples of the wind on loose sand ──
@@ -82,19 +89,22 @@ void main() {
     float body = smoothstep( at - hw, at + hw, hill );
     float only = calm * ( 1.0 - smoothstep( 0.62, 0.8, f.a ) );
     o = over( o, day * uSand, body * only * 0.96 );
-    o = over( o, pen, ( 1.0 - smoothstep( hw * 0.9, hw * 1.9, abs( hill - at ) ) ) * only * 0.5 );
-    o = over( o, day * uSand * 1.16, ( 1.0 - smoothstep( hw * 1.0, hw * 2.2, abs( hill - at - hw * 4.0 ) ) ) * only * 0.6 );
+    o = over( o, pen, ( 1.0 - smoothstep( hw * 0.9, hw * 1.9, abs( hill - at ) ) ) * only * 0.26 );
+    o = over( o, day * uSand * 1.08, ( 1.0 - smoothstep( hw * 1.0, hw * 2.2, abs( hill - at - hw * 4.0 ) ) ) * only * 0.4 );
     sand = max( sand * 0.4, max( smoothstep( 0.62, 0.8, f.a ), body ) );
   }
   if ( sand * calm > 0.01 ) {
     float bend = ( texture2D( tInkNoise, p * 0.043 ).b - 0.5 ) * 3.2 + ( n - 0.5 ) * 0.5;
     float a = dot( p, uRoom.zw );
     float b = dot( p, vec2( - uRoom.w, uRoom.z ) );
-    float patches = smoothstep( 0.4, 0.62, texture2D( tInkNoise, p * 0.021 + 0.4 ).a + ( 1.0 - lit ) * 0.08 );
+    // the wind draws along the feet of the dunes; the middle, where people fight, stays smooth
+    float rim = smoothstep( 0.86, 0.98, f.a );
+    float patches = smoothstep( 0.4, 0.62, texture2D( tInkNoise, p * 0.021 + 0.4 ).a - ( 1.0 - rim ) * 0.13 );
+    patches *= 0.36 + 0.64 * rim;
     float rp = lines( a * 2.4 + bend, b, 0.14, 0.4 ) * patches;
     float rl = lines( a * 2.4 + bend + 0.2, b, 0.08, 0.44 ) * patches;
-    o = over( o, day * vec3( 0.9, 0.78, 0.58 ), rl * sand * calm * 0.35 );
-    o = over( o, pen, rp * sand * calm * 0.42 );
+    o = over( o, day * vec3( 0.9, 0.78, 0.58 ), rl * sand * calm * 0.22 );
+    o = over( o, pen, rp * sand * calm * 0.32 );
   }
   // ── mirror glass: sand that lightning or the black sun has melted ──
   float g = smoothstep( 0.44, 0.5, f.g + ( n - 0.5 ) * 0.2 );
@@ -168,10 +178,10 @@ void main() {
     float hi = 1.0 - smoothstep( 0.02, 0.06, abs( fract( turn * 3.0 + 0.09 ) - 0.5 ) );
     col = mix( col, day * vec3( 0.86, 0.68, 0.42 ), hi * 0.7 * smoothstep( 0.12, 0.3, l ) );
     float hole = 1.0 - smoothstep( 0.1, 0.13, l );
-    col = mix( col, uInk * 0.5, hole );
+    col = mix( col, day * vec3( 0.13, 0.08, 0.06 ), hole );
     o = over( o, col, body * 0.95 );
     o = over( o, day * vec3( 0.95, 0.8, 0.54 ), edgeLine( qs, 0.53, 1.8 ) * 0.8 * body );
-    o = over( o, pen, edgeLine( qs, 0.44, 2.4 ) * 0.95 );
+    o = over( o, pen, edgeLine( qs, 0.44, 1.8 ) * 0.8 );
   }
   // ── the glass dome under the rotunda ──
   if ( uDome.z > 0.05 ) {
@@ -249,13 +259,20 @@ void main() {
       float ray = texture2D( tInkNoise, vec2( a * 0.955, 0.37 ) ).r;
       float cor = ( 1.0 - smoothstep( 0.3, 0.3 + 0.26 * ray * ray + 0.02, l ) );
       o = over( o, uCorona.rgb * ( 0.5 + 0.4 * lit ), cor * 0.9 * worn );
-      vec2 sd = normalize( - uEclipseDirW.xz );
+      vec2 sd = normalize( - uEclipseDirW.xz ); // away from the light
       float along = dot( r, sd ) / uDial.z;
       float side = abs( dot( r, vec2( - sd.y, sd.x ) ) ) / uDial.z;
       float hand = ( 1.0 - smoothstep( 0.0, px * 1.4, side - 0.05 * ( 1.02 - along ) ) ) * step( 0.0, along ) * step( along, 1.02 );
-      o = over( o, uInk * 1.2, hand * 0.8 );
-      o = over( o, vec3( 0.006, 0.004, 0.01 ), 1.0 - smoothstep( 0.27, 0.27 + px, l ) );
-      o = over( o, uCorona.rgb * 0.9, 1.0 - smoothstep( 0.012, 0.012 + px, abs( l - 0.28 ) ) );
+      o = over( o, pen, hand * 0.55 );
+      // a disc of dark bronze let into the floor, never a hole: turned grooves, a lit crescent, sand blown over it
+      float disc = 1.0 - smoothstep( 0.27, 0.27 + px, l );
+      vec3 bronze = day * mix( vec3( 0.34, 0.25, 0.22 ), vec3( 0.45, 0.33, 0.24 ), step( 0.5, fract( l * 26.0 ) ) );
+      float cres = smoothstep( 0.0, px * 1.5, length( r / uDial.z - sd * 0.075 ) - 0.225 );
+      bronze = mix( bronze, day * vec3( 0.88, 0.66, 0.34 ), cres );
+      o = over( o, bronze, disc );
+      o = over( o, pen, 1.0 - smoothstep( 0.008, 0.008 + px, abs( l - 0.272 ) ) );
+      float blown = smoothstep( 0.5, 0.53, texture2D( tInkNoise, p * 0.055 + 0.31 ).a + ( n - 0.5 ) * 0.12 );
+      o = over( o, day * uSand, blown * ( 1.0 - smoothstep( 0.8, 1.1, l ) ) * 0.8 );
     }
   }
   // ── shade of the dunes on everything ──

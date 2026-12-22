@@ -1,4 +1,5 @@
 /** Trophy hall tab "Trophäen": boss trophies by region plus earned honour trophies; details in a bottom sheet. */
+import type { CosmeticDef } from '@/data/types';
 import { FEATURE, type AchievementView } from '@/meta';
 import { sectionTitle } from '../../../core/components';
 import { h } from '../../../core/dom';
@@ -9,6 +10,7 @@ import { BUILD_TAB, TabView, type BuildingPanel } from '../shared/base';
 import { featureOpen, featureRequirement } from '../shared/building';
 import { ENEMY_CATEGORY_NAMES } from '../shared/names';
 import { emptyState, lockedFeature, scrollBox } from '../shared/widgets';
+import { bannerArt } from './bannerArt';
 import { trophyWall, type TrophyVm, type TrophyWallVm } from './model';
 
 export class WallTab extends TabView {
@@ -48,6 +50,10 @@ export class WallTab extends TabView {
       wall.ngPlusBeaten !== null ? h('span.rd-cx-wallhead__ng', icon('eclipse:blood', 20), h('span.rd-num', `${wall.ngPlusBeaten} in der Ewigen Finsternis`)) : null,
     );
     const nodes: Node[] = [head];
+    if (wall.banners.length > 0) {
+      nodes.push(sectionTitle('Banner'));
+      nodes.push(h('div.rd-cx-banners', ...wall.banners.map((b) => this.banner(b))));
+    }
     for (const g of wall.groups) {
       nodes.push(sectionTitle(`${g.name} · ${g.owned} / ${g.total}`));
       nodes.push(h('div.rd-cx-wall', ...g.items.map((t) => this.plaque(t))));
@@ -71,6 +77,12 @@ export class WallTab extends TabView {
       t.owned && t.difficulty?.ngPlus ? h('span.rd-cx-plaque__ng', { title: 'In der Ewigen Finsternis bezwungen' }, icon('eclipse:blood', 16)) : null,
     );
     el.addEventListener('click', () => this.showTrophy(t));
+    return el;
+  }
+
+  private banner(def: CosmeticDef): HTMLElement {
+    const el = h('button.rd-cx-hung', { type: 'button', data: { cosmetic: def.id } }, bannerArt(def.value, 96), h('span.rd-cx-hung__name', def.name));
+    el.addEventListener('click', () => this.ui.sheet({ title: def.name, sub: 'Banner', icon: 'banner:gold', iconFrame: 'round', body: `${def.desc}\n\nErhalten durch: ${def.unlockDesc}` }));
     return el;
   }
 

@@ -15,9 +15,10 @@ import { parseZoneId } from '../../visualIds';
  *   murk    pool of darkness                                            bubble  time bubble, slow (phase 0) or fast (1)
  *   gate    one of a pair of rifts with a common glyph                  drain   pull that feeds on the heroes' souls
  *   echo    rings that keep coming back                                 trap    hidden plate, only a shimmer
- *   floor   piece of ground that falls away                             none    drawn elsewhere (tiles, telegraphs, props)
+ *   floor   piece of ground that falls away                             tide    low ground that is about to be flooded
+ *   none    drawn elsewhere (tiles, telegraphs, props)
  */
-export type HazardKind = 'zone' | 'cloud' | 'murk' | 'bubble' | 'gate' | 'drain' | 'echo' | 'trap' | 'floor' | 'none';
+export type HazardKind = 'zone' | 'cloud' | 'murk' | 'bubble' | 'gate' | 'drain' | 'echo' | 'trap' | 'floor' | 'tide' | 'none';
 
 export interface HazardLook {
   kind: HazardKind;
@@ -77,7 +78,7 @@ for (const [id, l] of Object.entries<Partial<HazardLook>>({
   hz_geyser: { zone: 'circle_fire', harms: true, idle: 0.4, told: true },
   hz_collapsing_bridge: {},
   hz_ember_rain: {},
-  vr_flood: {},
+  vr_flood: { kind: 'tide' },
   vr_raft: {},
   vr_deep_water: {},
 })) registerHazardLook(id, l);
@@ -139,7 +140,7 @@ export const flowLook = (id: string): FlowLook | undefined => flows.get(id);
 export const flowCue = (id: string): FlowCue | undefined => cues.get(id);
 
 registerFlow({ id: 'wind', color: 0xffb54a, stroke: 0xf2dcae, speed: 9, matter: 'sand', gloom: 0.3 }, { wind_warn_sand: 'warn', vw_storm_on: 'run', vw_storm_off: 'stop' });
-registerFlow({ id: 'gravity', color: 0xc77bff, stroke: 0xd9b8ff, speed: 4.2, matter: 'stone', gloom: 0 }, { ab_gravity_arrow: 'warn', ab_gravity_pull: 'run', ab_gravity_off: 'stop' });
+registerFlow({ id: 'gravity', color: 0xc77bff, stroke: 0xd9b8ff, speed: 4.2, matter: 'stone', gloom: 0 }, { ab_gravity_arrow: 'warn', ab_gravity_warn: 'warn', ab_gravity_pull: 'run', ab_gravity_on: 'run', ab_gravity_off: 'stop' });
 
 // ── weather ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -245,6 +246,8 @@ export function darknessChange(change: string): number {
 
 /** Effect ids that place somebody who stays, and what sends them home. */
 export const STANDERS: Readonly<Record<string, 'courtier' | 'echo' | 'seal'>> = { court_row: 'courtier', soul_echo: 'echo', shield_holy_seal: 'seal' };
+/** Env changes that say whether a boss sits under his seal, for whoever did not see it close. */
+export const SEALED: Readonly<Record<string, boolean>> = { boss_sealed: true, boss_unsealed: false };
 export const STANDERS_LEAVE: Readonly<Record<string, 'courtier'>> = { lk_ewige_audienz_ende: 'courtier' };
 
 /** Radius sent with a change like 'pool_<hazard>_<radius * 10>'; null when the change is something else. */

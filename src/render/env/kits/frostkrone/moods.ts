@@ -13,7 +13,7 @@ import type { FkTheme } from './palette';
 const SCENE = 'frostkrone';
 const SUN = { azimuth: -112, elevation: 50 };
 const RIM = { azimuth: 58, elevation: 28 };
-const INK = { color: 0x131826, corona: 0xd8f0ff, coronaStrength: 1.2, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: 0x8fcbff, glowB: 0xff9a4a };
+const INK = { color: 0x131826, corona: 0xd8f0ff, coronaStrength: 1.2, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: 0x8fcbff, glowB: 0xffb25c };
 
 const BASE: LightProfile = deriveLightProfile(SCENE, null, {
   key: { color: 0xeef4ff, intensity: 3.5, ...SUN },
@@ -70,7 +70,8 @@ const HALL = SCENE + '/fk_stille_halle';
 const phase = (from: string, base: LightProfile, name: string, key: number, amb: number, extra: LightProfilePatch = {}): void => {
   deriveLightProfile(from + ':' + name, from, { key: { ...base.key, intensity: base.key.intensity * key }, ambient: { ...base.ambient, intensity: base.ambient.intensity * amb }, ...extra } as LightProfilePatch);
 };
-const WHITE = { fog: { color: 0x8ea6b8, density: 0.026 }, vignette: { intensity: 0.62, color: 0x5d7488 } };
+/** The storm shows at the rim of the picture and in its strokes; over the fight it may only be a breath. */
+const WHITE = { fog: { color: 0x7890a8, density: 0.016 }, vignette: { intensity: 0.56, color: 0x3f546a } };
 phase(PASS, MOODS.fk_nordpass, 'grat_ruhe', 1, 1);
 phase(PASS, MOODS.fk_nordpass, 'grat_sturm', 0.68, 1.12, WHITE);
 phase(FORT, MOODS.fk_hochfirn, 'galerie_wache', 1, 1);
@@ -78,7 +79,7 @@ phase(FORT, MOODS.fk_hochfirn, 'galerie_eis', 0.82, 1.1, { ambient: { sky: 0x7fb
 phase(HALL, MOODS.fk_stille_halle, 'halle_still', 1, 1);
 // the lullaby: every fire is out, only the corona is left in the dome
 phase(HALL, MOODS.fk_stille_halle, 'halle_wiegenlied', 0.56, 0.86, { ambient: { sky: 0x6c84bc, ground: 0x48548c, intensity: 1.55 }, rim: { color: 0xa8d8ff, intensity: 1.35, ...RIM }, vignette: { intensity: 0.78, color: 0x050a1a } });
-phase(HALL, MOODS.fk_stille_halle, 'halle_sturm', 0.7, 1.05, { ...WHITE, fog: { color: 0x6c8698, density: 0.022 } });
+phase(HALL, MOODS.fk_stille_halle, 'halle_sturm', 0.7, 1.05, { ...WHITE, fog: { color: 0x5c748a, density: 0.015 } });
 // after her: for the first time the light is not cold
 phase(HALL, MOODS.fk_stille_halle, 'halle_nachklang', 1.05, 1.15, { key: { ...MOODS.fk_stille_halle.key, color: 0xfff2e0, intensity: 3.4 }, vignette: { intensity: 0.4, color: 0x0a1020 } });
 

@@ -254,8 +254,8 @@ describe('Vernichter kit and mods', () => {
     const before = e.hp;
     cast(sim, Slot.Skill3);
     stepSec(sim, 0.9);
-    // 3 × 2 (execute) × 1.25 enrage × 100
-    expect(before - e.hp).toBeGreaterThan(700);
+    // 2.6 × 2 (execute) × 1.25 enrage × 100
+    expect(before - e.hp).toBeCloseTo(650, -1);
     expect(hasStatus(e, 'mark')).toBe(true);
     // ultimate needs a full charge
     const pl = w.players[0]!;

@@ -39,7 +39,7 @@ const BASICS: AbilityDef[] = [
       arcDeg: 80,
       comboHits: 3,
       comboWindow: 0.6,
-      finisherCoeff: 0.9,
+      finisherCoeff: 0.85,
       finisherBleedStacks: 1,
       bleedDuration: 4,
       lunge: 0.4,
@@ -167,7 +167,7 @@ const STARTERS: AbilityDef[] = [
     tags: ['skill', 'melee', 'movement', 'teleport', 'shadow'],
     anim: 'special1',
     params: {
-      coeff: 1.6,
+      coeff: 1.4,
       behindDist: 1.2,
       hitRadius: 1.6,
       fallbackDist: 6,
@@ -207,8 +207,8 @@ const STARTERS: AbilityDef[] = [
     tags: ['skill', 'ranged', 'projectile', 'aoe', 'explosive', 'shadow'],
     anim: 'shoot',
     params: {
-      coeff: 1.5,
-      directCoeff: 0.6,
+      coeff: 1.3,
+      directCoeff: 0.5,
       radius: 2.8,
       // variants
       count: 1,

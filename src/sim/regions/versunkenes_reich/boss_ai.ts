@@ -208,7 +208,7 @@ registerEnemyScript('boss_letzter_koenig', {
     stepPhaseArena(w, e);
     stepAudience(w, e, dt);
   },
-  onDeath(_w, e) {
-    endAudience(e);
+  onDeath(w, e) {
+    endAudience(w, e);
   },
 });

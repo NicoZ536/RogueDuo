@@ -160,7 +160,7 @@ Die Front läuft nach dem Windup mit `speed` m/s; je eine Gasse bleibt frei.
 **`vw_brood_call`** – Brutruf (Skarabäenmutter `brutruf`). `sacs` Eisäcke beginnen sofort, in `hatchTime` s zu schlüpfen
 (`count` Käfer je Sack, Deckel `cap`); steht kein Sack mehr, kommen `fallbackCount` neben ihr aus dem Boden.
 
-### (b) Bibliotheksmuster und die Parameter, auf die sich die Daten verlassen (19)
+### (b) Bibliotheksmuster und die Parameter, auf die sich die Daten verlassen (20)
 
 | Muster | Parameter (Bedeutung) | Verwendet von |
 |---|---|---|
@@ -176,13 +176,26 @@ Die Front läuft nach dem Windup mit `speed` m/s; je eine Gasse bleibt frei.
 | `spiral` | `arms` · `duration` · `interval` s zwischen Schüssen je Arm · `rotSpeed` Grad/s | Sandverschlinger `scherbenspirale` |
 | `mortar` | `count` · `radius` Einschlagkreis · `spread` Streuung um das Ziel · `airTime` Flugzeit · `interval` · `zoneDuration` für `zone` · `needsLos` | Sandverschlinger `glasregen` |
 | `breath` | `length`, `angle` · `duration` · `tickInterval`; Richtung ab Windup-Ende fest | Skarabäenmutter `seitensturm` |
-| `wave` | `length` Laufstrecke · `width` · `speed` · `count` | Dünenbrecher `sandwoge` |
-| `charge` | `length`, `width`, `speed` · `knockback` · `wallStun` s Selbstbetäubung bei Aufprall auf eine Wand · `destroysProps: 1` zerstört zerstörbare Props und Arena-Regale in der Bahn · `followUp: 1` = nur als Fortsetzung (`nachsturm` nach `doppelsturm`) | Skarabäenmutter, Sandverschlinger `duenenwalze` |
+| `wave` | Wand: `length` Laufstrecke · `width` · `speed` · `count` – Ring: `radius` · `speed` · `count` im Abstand `interval` · `gaps` Lücken von `gapDeg` Grad, je Ring um `rotateEach` Grad gedreht · `initialCd` | Dünenbrecher `sandwoge`, Stundenwächter `drei_schlaege` (NG+) |
+| `line` | `arms` Linien durch einen Punkt am Ziel · `length` · `width` · `delay` s Ankündigung · `waves` Durchgänge im Abstand `waveInterval`, je um `rotateEach` Grad gedreht · `initialCd` | Sandschreiber `zeile_um_zeile` (NG+) |
+| `charge` | `length`, `width`, `speed` · `knockback` · `wallStun` s Selbstbetäubung bei Aufprall auf eine Wand · `destroysProps: 1` zerstört zerstörbare Props und Arena-Regale in der Bahn · `followUp: 1` = nur als Fortsetzung (`nachsturm` nach `doppelsturm`) · `initialCd` | Sandläufer `sandfegen` (NG+), Skarabäenmutter, Sandverschlinger `duenenwalze` |
 | `push` | `reach`, `angle` · `force` Rückstoß in m | Urnenhüterin |
 | `sweep` | `reach` · `angle` überstrichener Bogen · `sweepTime` s für den Bogen (Treffer, wenn die Linie passiert) · `knockback` · `alternate: 1` wechselt die Startseite | Grabwächter `pendelhieb`, Sandverschlinger `armfeger` |
 | `teleport_strike` | `radius` Kreis am Ankunftspunkt (ab Windup-Beginn sichtbar) · `behind` m hinter dem Ziel | Truggestalt |
 | `buff_allies` | `radius` · `cleanse` Anzahl entfernter Schwächungen je Verbündetem · `duration` (0 = kein Buff) | Namenloser `tilgen` |
 | `enrage` | `dmgMul`, `speedMul`, `cooldownMul`; ausgelöst nur durch `enrageAfter` · `permanentStorm: 1` (Sandverschlinger): `vw_sandstorm_waves` läuft danach ohne Pausen | beide Wächter, Sandverschlinger (`raserei`) |
+
+#### Neue Angriffe gewöhnlicher Gegner
+
+Nur in der Ewigen Finsternis (`ngPlus`), Muster der Bibliothek (`docs/ENEMY_GUIDE.md` §3).
+
+| Gegner | Angriff | Muster | Was sich ändert |
+|---|---|---|---|
+| Sandläufer | `sandfegen` „Sandfegen“ | `charge` | fegt auf einer Bahn durch das Ziel |
+| Stundenwächter | `drei_schlaege` „Drei Schläge“ | `wave` | drei Schockringe, deren Lücken wie Zeiger weiterrücken |
+| Sandschreiber | `zeile_um_zeile` „Zeile um Zeile“ | `line` | drei Paar Linien nacheinander, jedes um 60° gedreht |
+
+`initialCd` = s bis zur ersten Verfügbarkeit nach dem Erscheinen. Alle Ansagen dauern mindestens 0,75 s; geprüft in `tests/unit/sim/ai/ngplus.test.ts`.
 
 ### (c) Boss-Mechaniken
 
@@ -495,7 +508,7 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
 
 ### Schwierigkeitskurve über die drei Expeditionen
 
-- **`vw_exp1` „Land ohne Namen“ (8 Ebenen, Stufe 34):** nur die vier Etappe-1-Gegner. Lernziele: Treibsand lesen
+- **`vw_exp1` „Land ohne Namen“ (9 Ebenen, Stufe 34):** nur die vier Etappe-1-Gegner. Lernziele: Treibsand lesen
   (und den Partner herausziehen), Windschatten suchen, den Aufzieh-Moment des Stundenwächters abwarten, dem
   Brennstrahl hinter Säulen ausweichen. Die letzten zwei Ebenen führen in die Archivgrüfte und stellen Fallen und
   Entschärfhebel vor. Finale: Grabwächter – prüft genau diese Dinge (Deckung, Aufziehen, Platten).
@@ -519,50 +532,50 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
 | Dünenbrecher + wandernde Regale | Auftauchkreis und Regalfahrt schneiden Fluchtwege | Ansagen: einer beobachtet die Schienenlampen, der andere den Sandwulst |
 | Sandschreiber ×2 + Namenloser (Elite) | Zwei Streichungen, vergessene Schreiber | Sichtlinie an Regalen brechen; Kontrolle wechselweise einsetzen |
 
-### Der Grabwächter – Minute für Minute (Ziel 3–4 min)
+### Der Grabwächter – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:20** „Name.“ – Er schreitet langsam vor. Hellebardenschwung und Schlüsselstoß sind groß angekündigt; die
+- **0:00–0:10** „Name.“ – Er schreitet langsam vor. Hellebardenschwung und Schlüsselstoß sind groß angekündigt; die
   Spieler lernen den Abstand.
-- **0:20–1:30** Erste Fallenbahn: zwei von vier Bahnen, die Säulen sind die Deckung. Glyphenplatten trennen die
+- **0:10–0:35** Erste Fallenbahn: zwei von vier Bahnen, die Säulen sind die Deckung. Glyphenplatten trennen die
   Spieler kurz; wer verwischt, verkürzt das Schweigen. Nach je fünf Angriffen zieht er sich auf – das Schadensfenster,
   auf das beide warten. Einmal fällt „Namensraub“: Sichtlinie an einer Säule brechen.
-- **1:30** 50 %: „Genommen. – Frist abgelaufen.“ Rückstoß, das Federwerk überdreht.
-- **1:30–3:30** Er ist schneller, die Aufzieh-Fenster sind kurz. Stundenglas-Felder liegen auf den Spielern (raus da,
+- **0:35** 50 %: „Genommen. – Frist abgelaufen.“ Rückstoß, das Federwerk überdreht.
+- **0:35–1:25** Er ist schneller, die Aufzieh-Fenster sind kurz. Stundenglas-Felder liegen auf den Spielern (raus da,
   bevor der Federschlag kommt). Die Wände wandern alle 20 s. Jetzt leuchten die Schlüsselplatten: 20 m auseinander,
   beide zwei Sekunden halten – acht Sekunden blockiertes Federwerk mit +50 % Schaden. Der Kampf wird zum Rhythmus:
   ausweichen, Platten ansagen, zuschlagen. Ab Albtraum zwingt der Fallensturm (drei Bahnen) beide in dieselbe Gasse.
 - **Gefühl:** ein Amtsvorgang mit Klinge. Kein Zorn, nur Takt – und die Spieler lernen, den Takt zu stören.
 
-### Die Skarabäenmutter – Minute für Minute (Ziel 3–4 min)
+### Die Skarabäenmutter – Ablauf (Ziel laut `docs/BALANCE.md`: 60–90 s)
 
-- **0:00–0:30** Seitenrascheln, dann der erste Sturmlauf quer durch den Saal. Wer an der Wand steht, sieht sie
+- **0:00–0:10** Seitenrascheln, dann der erste Sturmlauf quer durch den Saal. Wer an der Wand steht, sieht sie
   aufprallen und taumeln.
-- **0:30–1:45** Alle 14 s pulsiert ein Eisack. Einer zerstört Säcke, einer hält die Mutter – oder beide ködern den
+- **0:10–0:40** Alle 14 s pulsiert ein Eisack. Einer zerstört Säcke, einer hält die Mutter – oder beide ködern den
   Sturmlauf durch die Säcke. Der Seitensturm bestraft Stehen in der Front; der Brutruf erzwingt zwei Säcke auf einmal.
-- **1:45** 50 %: Die Flügeldecken klappen auf, die Fackelbahn entzündet sich.
-- **1:45–4:00** Sie gräbt sich ein und bricht unter den Spielern hervor (Treibsand bleibt). Gelesene Glyphen in drei
+- **0:40** 50 %: Die Flügeldecken klappen auf, die Fackelbahn entzündet sich.
+- **0:40–1:25** Sie gräbt sich ein und bricht unter den Spielern hervor (Treibsand bleibt). Gelesene Glyphen in drei
   Elementen legen Flächen, die der Partner verwischt. Dann „Beschrieben“: Schrift auf einem Spieler, der Schwarm
   frisst sich hoch. Der Partner schlägt ihn ab – seine Treffer schaden dem Markierten nicht –, oder der Markierte
   rennt durch die Fackelbahn. Gelingt es, taumelt die Mutter: das große Schadensfenster.
 - **Gefühl:** Ungeziefer-Panik, die in Vertrauen umschlägt – der Moment, in dem man den Partner bittet, auf einen
   einzuschlagen.
 
-### Der Sandverschlinger – Minute für Minute (Ziel 6–10 min)
+### Der Sandverschlinger – Ablauf (Ziel laut `docs/BALANCE.md`: 2,5–4 min)
 
-- **Phase I „Der Hunger“ (0:00–2:00).** Leere Rotunde, der Boden atmet. Ein Sandwulst wandert; `auftauchen` reißt
+- **Phase I „Der Hunger“ (0:00–1:05).** Leere Rotunde, der Boden atmet. Ein Sandwulst wandert; `auftauchen` reißt
   Krater und lässt Treibsand zurück. Die `duenenwalze` pflügt durch die Arena und reißt Regale um – die Spieler
   merken erst später, dass das ihr Windschatten war. Gegenläufige Sandwogen lassen je eine Gasse. Dann der erste
   `schlund`: Sog, Regale brechen ihn; wer das Maul erreicht, wird nach 0,6 s verschlungen. Der Partner sieht die
   Kehle in Seelencyan leuchten und schlägt zu; innen kämpft der andere gegen „Gelesenes“. Ausspeien, drei Sekunden
   Taumeln. Der Boden dreht sich alle 20 s um ein Segment.
-- **Phase II „Das Archiv“ (65 %, 2:00–4:30).** Er richtet sich auf, der Sand fällt ab: Hülsen, Tafeln, Bretter, eine
+- **Phase II „Das Archiv“ (65 %, 1:05–2:25).** Er richtet sich auf, der Sand fällt ab: Hülsen, Tafeln, Bretter, eine
   zersprungene Brille. „Ich hatte … Hände.“ Die langen Arme fegen (`armfeger`), Tafeln schlagen und fliegen.
   `glasregen` übersät den Boden mit Scherbenfeldern – ab jetzt kostet jeder unbedachte Dash Blut. `vergessen` nimmt
   einem Spieler eine Fähigkeit; der Partner sieht im HUD, welche fehlt, und deckt die Lücke. `stundenglas`-Felder
   dehnen die Zeit. Nach 15 s leuchten zum ersten Mal die Silbenplatten: sechs Silben, zwei falsche. Wer `sb_vw_5`
   gelesen hat, kennt die Reihenfolge – ME + REK, dann THO + LEN. Jedes Paar lässt ihn sechs Sekunden zögern, die
   Hände an der Brille, und das Musikthema gewinnt eine Stimme zurück.
-- **Phase III „Der Name“ (30 %, 4:30–7:00).** „Sagt es nicht. Ich habe es mit Mühe verloren.“ Er sinkt zum Maul
+- **Phase III „Der Name“ (30 %, 2:25–3:45).** „Sagt es nicht. Ich habe es mit Mühe verloren.“ Er sinkt zum Maul
   zusammen, die Arena wird zum Strudel. Drei Erinnerungsinseln sind ruhiger Boden, eine versinkt alle 20 s. Der
   `sturm` kommt in drei Wellen mit drehendem Wind: Inseln schützen vor dem Sog, aber nur Regale und
   Stundenglas-Säulen vor dem Wind – die Spieler müssen sich zwischen beidem entscheiden und ansagen. Nach jedem Sturm

@@ -12,7 +12,8 @@
 import type { GameRenderer, RenderStats } from '../render/api';
 import { PerfOverlay } from './overlay';
 import type { OverlayAnchor, OverlayData, OverlayMode } from './overlay';
-import { FrameRing, createRingStats, snapRefreshRate } from './ring';
+import { DisplayRate } from './displayRate';
+import { FrameRing, createRingStats } from './ring';
 
 export interface PerfMonitorOptions {
   /** Ring buffer size in frames (default 240 ≈ 4 s at 60 fps, 2 s at 120 fps). */
@@ -69,6 +70,8 @@ export interface PerfSnapshot extends OverlayData {
   heapMb: number;
   /** Highest vsync-locked rate observed so far in Hz (0 = none yet): a lower bound of the display refresh. */
   refreshHz: number;
+  /** Refresh rate of the display in Hz as far as it is established (0 = unknown), see ./displayRate.ts. */
+  displayHz: number;
   /** Dynamic quality level (-1 = no controller attached), its maximum and the last reduced step. */
   qualityLevel: number;
   qualityMax: number;
@@ -86,6 +89,13 @@ export interface PerfMonitor {
   beginFrame(): void;
   /** Call once per presented frame, after rendering. `dt` in seconds. */
   sample(dt: number): void;
+  /**
+   * Every animation frame of the browser, also those the frame cap skips: teaches the display refresh rate. `idle` =
+   * no game is drawn (menus). Without this feed the sampled frames serve as evidence under load.
+   */
+  observeDisplay(intervalMs: number, idle: boolean): void;
+  /** Take over a display rate established elsewhere (benchmark, reductions without effect). */
+  acceptDisplayHz(hz: number): void;
   /** Current statistics. The returned object is reused — copy it if you keep it. */
   snapshot(): PerfSnapshot;
   setOverlay(mode: OverlayMode): void;
@@ -100,7 +110,7 @@ export interface PerfMonitor {
   setTargetFps(fps: number): void;
   /** Published by the dynamic quality controller for the overlay; level -1 hides the line. */
   setQualityInfo(level: number, max: number, label: string): void;
-  /** Clear the window and all counters (e.g. after a room change). */
+  /** Clear the window and all counters (e.g. after a room change). What is known about the display stays. */
   reset(): void;
   /** Adapter for the app loop: `frame` → beginFrame(), `idle(dt)` → sample(dt). */
   frameListener(): PerfFrameListener;
@@ -119,6 +129,9 @@ class Monitor implements PerfMonitor {
   private readonly renderer: GameRenderer;
   private readonly ring: FrameRing;
   private readonly ringStats = createRingStats();
+  private readonly display = new DisplayRate();
+  /** observeDisplay() is in use: sampled frames (possibly capped) are no evidence any more. */
+  private displayFed = false;
   private readonly overlay: PerfOverlay;
   private readonly now: () => number;
   private readonly refreshMs: number;
@@ -162,6 +175,7 @@ class Monitor implements PerfMonitor {
     renderScale: 1,
     heapMb: -1,
     refreshHz: 0,
+    displayHz: 0,
     qualityLevel: -1,
     qualityMax: 0,
     qualityLabel: '',
@@ -212,6 +226,7 @@ class Monitor implements PerfMonitor {
       this.ring.push(ms);
       this.frames++;
       this.lastFrameMs = ms;
+      if (!this.displayFed) this.display.observe(ms, false);
       if (ms > this.longMs) this.longFrames++;
       this.dirty = true;
     }
@@ -221,6 +236,15 @@ class Monitor implements PerfMonitor {
       const s = this.snapshot();
       if (this.overlay.mode !== 'off') this.overlay.update(s, this.ring, this.targetMs());
     }
+  }
+
+  observeDisplay(intervalMs: number, idle: boolean): void {
+    this.displayFed = true;
+    this.display.observe(intervalMs, idle);
+  }
+
+  acceptDisplayHz(hz: number): void {
+    this.display.accept(hz);
   }
 
   /** Frame budget in ms for colouring: explicit target, else the observed refresh rate, else 60 fps. */
@@ -243,12 +267,10 @@ class Monitor implements PerfMonitor {
       s.frameMsP99 = r.p99;
       s.frameMsMax = r.max;
       s.low1Fps = r.low1Ms > 0 ? 1000 / r.low1Ms : 0;
-      if (r.count >= 30 && r.p95 <= r.p50 * 1.25) {
-        const hz = snapRefreshRate(r.p50);
-        if (hz > s.refreshHz) s.refreshHz = hz;
-      }
       if (this.targetFps <= 0 && r.count >= 30) this.longMs = Math.max(r.p50 * this.longFactor, r.p50 + 4);
     }
+    s.refreshHz = this.display.seenHz;
+    s.displayHz = this.display.hz;
     s.frames = this.frames;
     s.longFrames = this.longFrames;
     s.longFrameMs = this.longMs;
@@ -299,6 +321,7 @@ class Monitor implements PerfMonitor {
     this.frameCpu = -1;
     this.frameStartAt = 0;
     this.dirty = true;
+    this.display.clear();
   }
 
   frameListener(): PerfFrameListener {

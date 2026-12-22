@@ -7,8 +7,9 @@ import { DB, isBossDef } from '@/data/registry';
 import { FEATURE, applyProgress, applyReward, claimAchievement, hasFeature } from '@/meta';
 import { Rng } from '@/shared/rng';
 import { buildingVm, costLines, featureOpen, featureRequirement } from '@/ui/panels/codex/shared/building';
-import { bestiaryGroups, cutsceneArchive, cutsceneRegions, cutsceneTranscript, enemyDetail, libraryStats, loreEntry, loreGroups, readableLore, resistChips } from '@/ui/panels/codex/library/model';
+import { bestiaryGroups, cutsceneArchive, cutsceneRegions, cutsceneTranscript, enemyDetail, libraryStats, loreEntry, loreFound, loreGroups, readableLore, resistChips } from '@/ui/panels/codex/library/model';
 import { achievementClaimable, achievementList, bountyBoard, campaignStats, cosmeticGroups, cosmeticSlot, equipCosmetic, rewardSummary, trophyWall, unequipCosmetic } from '@/ui/panels/codex/trophy/model';
+import { collectionDetail, collectionVm } from '@/ui/panels/codex/trophy/collection';
 import { averageDps, spawnPicker, trainingAccess, trainingPlace } from '@/ui/panels/codex/training/model';
 import { freshProfile, makeGame, seededProfile, setHub } from './fixtures';
 
@@ -88,6 +89,19 @@ describe('library model', () => {
     const readable = readableLore(groups);
     expect(readable.length).toBe(listed.filter((e) => e.state === 'open').length);
     expect(readable.length).toBeGreaterThan(10);
+  });
+
+  it('lore: an NG+ entry has to be found, the flag that opens the search is not enough', () => {
+    const p = freshProfile();
+    const ng = DB.lore.all().find((l) => l.ngPlus && l.unlockFlag)!;
+    const event = DB.lore.all().find((l) => !l.ngPlus && l.unlockFlag && l.category !== 'bossakte')!;
+    applyProgress(p, { p: 'flag', flag: ng.unlockFlag! });
+    applyProgress(p, { p: 'flag', flag: event.unlockFlag! });
+    expect(loreFound(p.campaign, ng)).toBe(false);
+    expect(loreEntry(p.campaign, ng)).toMatchObject({ state: 'missing', hint: expect.stringContaining('Ewigen Finsternis') });
+    expect(loreFound(p.campaign, event)).toBe(true); // revealed by its event, as before
+    applyProgress(p, { p: 'lore', id: ng.id });
+    expect(loreFound(p.campaign, ng)).toBe(true);
   });
 
   it('bestiary: unseen enemies are counted but not named; kills come from campaign.bestiary', () => {
@@ -302,5 +316,31 @@ describe('training model', () => {
   it('average DPS over the measured time', () => {
     expect(averageDps({ total: 0, time: 0 })).toBe(0);
     expect(averageDps({ total: 1000, time: 8 })).toBe(125);
+  });
+});
+
+describe('collection model', () => {
+  it('lists every unique, set piece and artifact exactly once', () => {
+    const p = freshProfile();
+    const ids = collectionVm(p).pages.flatMap((g) => g.sections.flatMap((s) => s.items.map((i) => i.id)));
+    expect([...ids].sort()).toEqual([...DB.uniques.all(), ...DB.artifacts.all()].map((d) => d.id).sort());
+    p.collection = [ids[0]!, 'gone_from_the_game'];
+    expect(collectionVm(p).found).toBe(1);
+  });
+
+  it('gives every entry a source and hides name, lore and unknown bosses until it is found', () => {
+    const p = freshProfile();
+    for (const d of [...DB.uniques.all(), ...DB.artifacts.all()]) {
+      const vm = collectionDetail(p, d.id)!;
+      expect(vm.sources.length, d.id).toBeGreaterThan(0);
+      expect(vm.title).toBe('Noch nicht gefunden');
+      expect(vm.body).not.toContain(d.lore);
+    }
+    const boss = DB.uniques.all().find((u) => u.boss)!;
+    const name = DB.enemies.get(boss.boss!).name;
+    expect(JSON.stringify(collectionDetail(p, boss.id))).not.toContain(name);
+    p.campaign.bestiary[boss.boss!] = 1;
+    p.collection = [boss.id];
+    expect(collectionDetail(p, boss.id)).toMatchObject({ title: boss.name, sources: expect.arrayContaining([{ label: 'Fundort', value: `Beute von „${name}“` }]) });
   });
 });

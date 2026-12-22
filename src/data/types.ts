@@ -690,6 +690,20 @@ export interface EnemyAttackDef {
   chain?: string;
 }
 
+/** How many of its kind the spawn code may send into a fight (additive; summons and scripted spawns do not count). */
+export interface SpawnLimit {
+  /** In one wave, elites included. */
+  perWave?: number;
+  /** In one room, over all its waves and fights. */
+  perRoom?: number;
+  /** … in challenge rooms of the last story stage (default: `perRoom`). */
+  perRoomLateChallenge?: number;
+  /** Alive at the same time, also across overlapping waves. */
+  alive?: number;
+  /** … against a single player (default: `alive`). */
+  aliveSolo?: number;
+}
+
 export interface EnemyDef {
   id: string;
   name: string;
@@ -717,6 +731,7 @@ export interface EnemyDef {
   attacks: EnemyAttackDef[];
   /** Earliest story expedition stage of its region (1..3) in which it appears. */
   minStage?: number;
+  spawnLimit?: SpawnLimit;
   flying?: boolean;
   /** Loot table id (defaults by category). */
   loot?: string;
@@ -916,6 +931,8 @@ export interface ConsumableDef {
   /** Potion cooldown. */
   cooldown?: number;
   rarity: Rarity;
+  /** Found in chests and on strong enemies from this enemy level on; without it the consumable never drops. */
+  drop?: { minLevel: number; weight: number; /** Regions where it turns up far more often. */ regions?: RegionId[] };
 }
 
 export interface MaterialDef {
@@ -1005,7 +1022,12 @@ export interface PropDef {
   radius: number;
   /** Blocks projectiles as well. */
   tall?: boolean;
-  destructible?: { hp: number; loot?: string; onDestroy?: EffectOp[]; explodes?: boolean };
+  /**
+   * Breakable. `hp` is the value at enemy level 1 and grows with the level of the room like the hp of its enemies, so a
+   * prop takes about as many blows on every level. `scaling: 'fixed'` (additive, default 'level') keeps the number as
+   * it is: one-hit things and props that count hits instead of damage.
+   */
+  destructible?: { hp: number; scaling?: 'level' | 'fixed'; loot?: string; onDestroy?: EffectOp[]; explodes?: boolean };
   region?: RegionId | 'hub';
 }
 
@@ -1059,6 +1081,8 @@ export interface RegionDef {
   /** Sub-biomes giving visual / layout variation. */
   themes: string[];
   enemies: { id: string; weight: number }[];
+  /** Rooms up to this map layer introduce the region: fights there use at most `kinds` kinds of enemies (additive). */
+  earlyRooms?: { layers: number; kinds: number };
   minibosses: string[];
   boss: string;
   hazards: string[];
@@ -1067,6 +1091,10 @@ export interface RegionDef {
   mechanics: string[];
   music: { explore: string; combat: string; elite: string };
   ambience: string;
+  /** Another ambience once a story flag is set (additive). */
+  ambienceAfter?: { flag: string; id: string };
+  /** Boons carrying this tag weigh `mul` times as much at shrines of the region (additive). */
+  shrineBoons?: { tag: string; mul: number };
   /** Story flag that unlocks the region (first region omits it). */
   unlockFlag?: string;
   materials: string[];
@@ -1108,6 +1136,7 @@ export interface DifficultyDef {
   enemyHp: number;
   enemyDmg: number;
   enemyLevelBonus: number;
+  /** Bonus on the loot quality: 0 = neutral, 0.25 = ×1.25 (rarer items, see sim/rewards.lootQualityOf). */
   lootQuality: number;
   xpMul: number;
   goldMul: number;
@@ -1155,6 +1184,8 @@ export interface BoonDef {
   tags?: string[];
   /** Boons that become stronger together (shown as "Duo-Segen"). */
   duoWith?: string;
+  /** Next to useless without a partner: never offered to a player who runs alone (additive). */
+  needsPartner?: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1253,6 +1284,7 @@ export interface DialogDef {
   setFlags?: string[];
 }
 
+/** Points `{ x, y }` are metres from the middle of the room (y grows towards the viewer), tags are marks of the room. */
 export type CutsceneStep =
   | { t: 'letterbox'; on: boolean }
   | { t: 'camera'; to: { x: number; y: number } | { tag: string }; zoom?: number; dur: number; ease?: 'linear' | 'inout' | 'out' }
@@ -1265,7 +1297,12 @@ export type CutsceneStep =
   | { t: 'wait'; dur: number }
   | { t: 'music'; id: string }
   | { t: 'sfx'; id: string }
-  | { t: 'anim'; tag: string; anim: AnimId }
+  /**
+   * Pose of the figure on a mark ('p1' | 'p2' | 'boss' | 'npc'), played by the renderer (render/entities/stage.ts).
+   * `to` (additive): where 'walk' leads, or what any other pose turns to; `who` (additive): NpcDef id of the figure
+   * that plays the 'npc' mark when nobody stands there (default: the next NPC of the scene to speak).
+   */
+  | { t: 'anim'; tag: string; anim: AnimId; to?: { x: number; y: number } | { tag: string }; who?: string }
   | { t: 'env'; change: string }; // e.g. 'eclipse_on', 'seal_break', 'dawn'
 
 export interface CutsceneDef {
@@ -1275,6 +1312,11 @@ export interface CutsceneDef {
   skippable: boolean;
   /** Recorded in the library once seen. */
   codex?: boolean;
+  /**
+   * Boss death scenes: the short scene played instead once the expedition is finished and every decision of this
+   * one is taken (additive). Decisions the repeat has to ask again are steps of both scenes.
+   */
+  repeatWith?: string;
 }
 
 export interface NpcDef {

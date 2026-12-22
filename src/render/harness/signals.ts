@@ -3,9 +3,10 @@
  * definitions, so that every hazard, condition and standing picture can be looked at without playing to it.
  *
  *   scene=signals&board=<id>   hazards | abgrund | wueste | gravity | storm | dark | status | armour | phantoms | lamps |
- *                              court | seal | bond | hits | plain
+ *                              court | seal | bond | hits | omen | tide | traps | plain
  *   region=, theme=            scene id of the room (default fluesterwald), weather=, darkness=
  *   env=<change,change…>       environment changes, one every 0.6 s
+ *   past=<hold:change,…>       what has already happened to the room (as for somebody who joins late)
  */
 import { DB } from '../../data/registry';
 import { statusBit } from '../../shared/ids';
@@ -48,6 +49,8 @@ interface Board {
   darkness?: number;
   weather?: string;
   region?: string;
+  /** Low ground (x, y, w, h). */
+  low?: readonly [number, number, number, number];
 }
 
 const enemy = (id: string, x: number, y: number, o: Partial<Ent> = {}): Ent => ({ kind: EntKind.Enemy, id, x, y, face: 90, hp: 0.7, ...o });
@@ -114,6 +117,15 @@ const BOARDS: Record<string, Board> = {
     cues: [{ at: 0.3, ev: { t: 'vfx', fx: 'shield_holy_seal', x: CX, y: 9.5, scale: 6, ent: 3 } }, fx('soul_echo', 28, 16, 0.4, { dur: 5 })],
   },
   bond: { ents: [enemy(WITCH, 20, 8)] },
+  omen: {
+    ents: [enemy('boss_waldhueter', CX, 7.5, { flags: EntFlag.Boss })],
+    cues: [[12, 15], [17, 18], [25, 17], [29, 11]].flatMap(([x = 0, y = 0], i): Cue[] => [
+      fx(['omen_nature', 'omen_fire', 'omen_frost', 'omen_shadow'][i] as string, x, y, 0.5, { scale: 2.4, dur: 2, ent: 3 }, 3),
+      { at: 0.5, every: 3, ev: { t: 'telegraph', id: 20 + i, shape: { k: 'circle', r: 2.4 }, x, y, dir: 0, dur: 2, hostile: true, style: 'hazard' } },
+    ]),
+  },
+  tide: { region: 'versunkenes_reich', low: [10, 8, 21, 11], hazards: [rect('hz_flood', CX, CY, 0, 0)], cues: [hz(1, 'warn', 0.4, 3)] },
+  traps: { region: 'vergessene_wueste', hazards: [circle('hz_hidden_trap', 14, 11, 0.8), circle('hz_hidden_trap_blade', 18, 10, 0.8), circle('hz_hidden_trap_floor', 23, 11, 0.8), circle('hz_hidden_trap', 26, 15, 0.8)] },
   hits: {
     ents: [enemy(WOLF, 13, 10), enemy(WOLF, 20, 10), enemy(WOLF, 27, 10)],
     cues: [fx('hit_physical', 13, 10, 0.8, { dir: 0.3 }, 0.9), fx('weak_hit', 20, 10, 0.8, { dir: 2.6, scale: 0.7 }, 0.9), fx('chain_break', 27, 13.5, 0.8, { dir: 0, scale: 1 }, 0.9), fx('ab_chain_snap', 12, 16.5, 0.8, { dir: 0.8, scale: 4 }, 0.9), { at: 0.8, every: 0.9, ev: { t: 'vfx', fx: 'soul_link', x: 17, y: 17, x2: 24, y2: 16 } }],
@@ -134,12 +146,19 @@ export class SignalBoard {
     const b = BOARDS[q.get('board') ?? 'hazards'] ?? (BOARDS.plain as Board);
     const tiles = new Uint8Array(W * H).fill(Tile.Floor);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 3 || y < 3 || x >= W - 3 || y >= H - 3) tiles[y * W + x] = Tile.Wall;
+    const low = b.low;
+    if (low) for (let y = 0; y < low[3]; y++) tiles.fill(Tile.FloorAlt, (low[1] + y) * W + low[0], (low[1] + y) * W + low[0] + low[2]);
     const scene = (q.get('region') ?? b.region ?? 'fluesterwald') as RoomLayout['scene'];
     const theme = q.get('theme') ?? DB.regions.find(scene)?.themes?.[0] ?? 'default';
     this.layout = {
       roomId: 1, scene, roomType: 'combat', theme, seed: 11, w: W, h: H, tiles, props: [], lights: [], spawns: [{ x: 18, y: 14 }, { x: 22, y: 14 }],
       hazards: (b.hazards ?? []).map((h, i) => ({ ...h, id: i + 1 })), weather: q.get('weather') ?? b.weather ?? 'none', darkness: Number(q.get('darkness') ?? b.darkness ?? 0), tags: { center: { x: CX, y: CY } },
     };
+    for (const past of (q.get('past') ?? '').split(',').filter(Boolean)) {
+      const [hold, change = hold] = past.split(':') as [string, string?];
+      if (change.startsWith('darkness_')) this.layout.darkness = this.layout.limitedSight = Number(change.slice(9)) / 100;
+      else (this.layout.holds ??= []).push({ key: hold, change });
+    }
     this.cues = [...(b.cues ?? [])];
     (q.get('env') ?? '').split(',').filter(Boolean).forEach((change, i) => this.cues.push({ at: 0.4 + i * 0.6, ev: { t: 'env', change } }));
     const spread = Number(q.get('apart') ?? 2);

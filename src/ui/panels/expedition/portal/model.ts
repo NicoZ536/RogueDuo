@@ -2,11 +2,12 @@
  * Portal view models: everything the expedition portal shows, derived from the campaign and the registry.
  * Pure functions (no DOM) so the step flow can be tested without a browser.
  */
+import { modifierFitsRegion, runRewardMul } from '@/data/modifiers';
 import { DB } from '@/data/registry';
 import type { DifficultyDef, ExpeditionModifierDef, RegionDef, StoryExpeditionDef } from '@/data/types';
 import { FEATURE, difficultyUnlocked, elixirSlots, expeditionAvailable, featureLevel, hasFeature, hasFlag, regionCompleted, regionUnlocked } from '@/meta';
 import type { CampaignState, Profile } from '@/save/schema';
-import type { ExpeditionSetup } from '@/sim/api';
+import type { ExpeditionSetup, RunState } from '@/sim/api';
 import type { RegionId } from '@/shared/ids';
 
 export const FREE_EXPEDITION = 'free';
@@ -206,20 +207,23 @@ function conflicts(a: ExpeditionModifierDef, b: ExpeditionModifierDef): boolean 
   return a.id !== b.id && (!!a.excludes?.includes(b.id) || !!b.excludes?.includes(a.id));
 }
 
-/** Modifiers offered for a difficulty (NG+ exclusives only on NG+ difficulties), sorted by risk then name. */
-export function modifierPool(difficulty: DifficultyDef | undefined): ExpeditionModifierDef[] {
+/**
+ * Modifiers offered for a difficulty in a region, sorted by risk then name: NG+ exclusives only on NG+ difficulties,
+ * regional ones only where they work (the simulation drops all others).
+ */
+export function modifierPool(difficulty: DifficultyDef | undefined, regionId: string | null): ExpeditionModifierDef[] {
   const ngPlus = !!difficulty?.ngPlus;
   return DB.modifiers
     .all()
-    .filter((m) => ngPlus || !m.ngPlus)
+    .filter((m) => (ngPlus || !m.ngPlus) && modifierFitsRegion(m, regionId))
     .slice()
     .sort((a, b) => a.risk - b.risk || a.name.localeCompare(b.name, 'de'));
 }
 
-export function modifierOptions(c: CampaignState, difficulty: DifficultyDef | undefined, selected: readonly string[]): ModifierOption[] {
+export function modifierOptions(c: CampaignState, difficulty: DifficultyDef | undefined, regionId: string | null, selected: readonly string[]): ModifierOption[] {
   const slots = modifierSlots(c, difficulty);
   const chosen = selected.map((id) => DB.modifiers.find(id)).filter((m): m is ExpeditionModifierDef => !!m);
-  return modifierPool(difficulty).map((def) => {
+  return modifierPool(difficulty, regionId).map((def) => {
     const isSelected = selected.includes(def.id);
     const opt: ModifierOption = { def, selected: isSelected, selectable: true };
     if (isSelected) return opt;
@@ -236,17 +240,17 @@ export function modifierOptions(c: CampaignState, difficulty: DifficultyDef | un
 }
 
 /** Toggle a modifier respecting slots and exclusions. Returns the new selection or a German error. */
-export function toggleModifier(c: CampaignState, difficulty: DifficultyDef | undefined, selected: readonly string[], id: string): { ok: true; selected: string[] } | { ok: false; error: string } {
+export function toggleModifier(c: CampaignState, difficulty: DifficultyDef | undefined, regionId: string | null, selected: readonly string[], id: string): { ok: true; selected: string[] } | { ok: false; error: string } {
   if (selected.includes(id)) return { ok: true, selected: selected.filter((x) => x !== id) };
-  const opt = modifierOptions(c, difficulty, selected).find((o) => o.def.id === id);
+  const opt = modifierOptions(c, difficulty, regionId, selected).find((o) => o.def.id === id);
   if (!opt) return { ok: false, error: 'Dieser Modifikator steht hier nicht zur Wahl.' };
   if (!opt.selectable) return { ok: false, error: opt.blocked ?? 'Dieser Modifikator kann nicht hinzugefügt werden.' };
   return { ok: true, selected: [...selected, id] };
 }
 
-/** Drop selections that are no longer valid after the difficulty changed (pool, slots, exclusions). */
-export function sanitizeModifiers(c: CampaignState, difficulty: DifficultyDef | undefined, selected: readonly string[]): string[] {
-  const pool = new Set(modifierPool(difficulty).map((m) => m.id));
+/** Drop selections that are no longer valid after the region or difficulty changed (pool, slots, exclusions). */
+export function sanitizeModifiers(c: CampaignState, difficulty: DifficultyDef | undefined, regionId: string | null, selected: readonly string[]): string[] {
+  const pool = new Set(modifierPool(difficulty, regionId).map((m) => m.id));
   const slots = modifierSlots(c, difficulty);
   const out: string[] = [];
   for (const id of selected) {
@@ -265,15 +269,10 @@ export function riskSum(modifierIds: readonly string[]): number {
   return sum;
 }
 
-/** Reward multiplier of a setup — same rule as the simulation: 1 + Σ risk. */
-export function rewardMultiplier(modifierIds: readonly string[]): number {
-  return 1 + riskSum(modifierIds);
-}
-
 export interface RewardPreview {
-  /** 1 + Σ risk. */
+  /** RunState.expedition.rewardMul the run will start with (forced modifiers come on top). */
   rewardMul: number;
-  /** Difficulty multipliers combined with the modifier multiplier. */
+  /** Difficulty and modifiers combined. */
   loot: number;
   xp: number;
   gold: number;
@@ -288,8 +287,9 @@ export function lootFactor(difficulty: DifficultyDef | undefined): number {
 }
 
 export function rewardPreview(difficulty: DifficultyDef | undefined, modifierIds: readonly string[]): RewardPreview {
-  const mul = rewardMultiplier(modifierIds);
-  return { rewardMul: mul, loot: lootFactor(difficulty) * mul, xp: (difficulty?.xpMul ?? 1) * mul, gold: (difficulty?.goldMul ?? 1) * mul };
+  const risk = riskSum(modifierIds);
+  const mul = runRewardMul(risk, difficulty);
+  return { rewardMul: mul, loot: lootFactor(difficulty) * (1 + risk), xp: (difficulty?.xpMul ?? 1) * mul, gold: (difficulty?.goldMul ?? 1) * mul };
 }
 
 // ── selection & setup ────────────────────────────────────────────────────────
@@ -325,7 +325,11 @@ export function stepError(c: CampaignState, sel: PortalSelection, step: PortalSt
   if (step === 'modifiers') {
     const diff = DB.difficulties.find(sel.difficultyId);
     if (sel.modifiers.length > modifierSlots(c, diff)) return 'Es sind mehr Modifikatoren gewählt, als Plätze frei sind.';
-    for (const id of sel.modifiers) if (!DB.modifiers.has(id)) return 'Ein gewählter Modifikator ist unbekannt.';
+    for (const id of sel.modifiers) {
+      const def = DB.modifiers.find(id);
+      if (!def) return 'Ein gewählter Modifikator ist unbekannt.';
+      if (!modifierFitsRegion(def, sel.regionId)) return `„${def.name}“ wirkt in diesem Gebiet nicht.`;
+    }
     return null;
   }
   return null;
@@ -375,26 +379,48 @@ export interface SetupSummary {
   recommended: [number, number];
   reward: RewardPreview;
   forcedModifiers: number;
-  /** Seelenfunken for this expedition (base 2, more with portal upgrades). */
+  /** Seelenfunken this expedition starts with (see startSparks). */
   reviveTokens: number;
 }
 
-export function summarize(c: CampaignState, setup: Pick<ExpeditionSetup, 'regionId' | 'expeditionId' | 'difficulty' | 'modifiers'>): SetupSummary {
+/** Who sets out: decides how many Seelenfunken the run starts with. */
+export interface Party {
+  /** Two connected players. Alone there is one Seelenfunke less, but it works by itself ("Letzter Funke"). */
+  coop: boolean;
+  /** RunState.startSparks of the running session (counts the talents of both players). */
+  sparks?: RunState['startSparks'];
+}
+
+/** Seelenfunken an expedition starts with — the number the simulation will use. */
+export function startSparks(c: CampaignState, party: Party, modifierIds: readonly string[] = []): number {
+  const portal = featureLevel(c, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS);
+  let n = party.sparks ? (party.coop ? party.sparks.coop : party.sparks.solo) : party.coop ? portal : portal - 1;
+  for (const id of modifierIds) {
+    const def = DB.modifiers.find(id);
+    if (def?.script === 'mod_fewer_sparks') n -= def.params?.sparks ?? 1;
+  }
+  return Math.max(0, n);
+}
+
+export function summarize(c: CampaignState, setup: Pick<ExpeditionSetup, 'regionId' | 'expeditionId' | 'difficulty' | 'modifiers'>, party: Party): SetupSummary {
   const region = DB.regions.find(setup.regionId) ?? null;
   const expedition = region ? (expeditionOptions(c, region.id).find((o) => o.id === setup.expeditionId) ?? null) : null;
   const difficulty = DB.difficulties.find(setup.difficulty) ?? null;
   const bonus = difficulty?.enemyLevelBonus ?? 0;
+  // what the host would drop does not count (a proposal of the partner may carry anything)
+  const modifiers = setup.modifiers.map((id) => DB.modifiers.find(id)).filter((m): m is ExpeditionModifierDef => !!m && modifierFitsRegion(m, setup.regionId));
+  const modifierIds = modifiers.map((m) => m.id);
   const lo = Math.max(1, Math.round((expedition?.enemyLevel ?? region?.levels[0] ?? 1) + bonus));
   const hi = Math.max(lo, Math.round((expedition?.enemyLevelMax ?? region?.levels[1] ?? lo) + bonus));
   return {
     region,
     expedition,
     difficulty,
-    modifiers: setup.modifiers.map((id) => DB.modifiers.find(id)).filter((m): m is ExpeditionModifierDef => !!m),
+    modifiers,
     recommended: [lo, hi],
-    reward: rewardPreview(difficulty ?? undefined, setup.modifiers),
+    reward: rewardPreview(difficulty ?? undefined, modifierIds),
     forcedModifiers: difficulty?.forcedModifiers ?? 0,
-    reviveTokens: Math.max(BASE_REVIVE_TOKENS, featureLevel(c, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS)),
+    reviveTokens: startSparks(c, party, modifierIds),
   };
 }
 
@@ -464,8 +490,8 @@ export function proposalView(o: {
   return { mode: 'none', setup: null, localReady: false, partnerReady: false };
 }
 
-/** Next portal level that raises the Seelenfunken count, for the summary hint. */
-export function nextSparkUpgrade(c: CampaignState): { level: number; sparks: number } | null {
+/** Next portal level that raises the Seelenfunken count and by how many, for the summary hint. */
+export function nextSparkUpgrade(c: CampaignState): { level: number; more: number } | null {
   const def = DB.hubBuildings.find('portal');
   if (!def) return null;
   const current = Math.max(BASE_REVIVE_TOKENS, featureLevel(c, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS));
@@ -476,7 +502,7 @@ export function nextSparkUpgrade(c: CampaignState): { level: number; sparks: num
     for (const key of l.unlocks) {
       if (!key.startsWith(prefix)) continue;
       const n = Number(key.slice(prefix.length));
-      if (Number.isFinite(n) && n > current) return { level: l.level, sparks: n };
+      if (Number.isFinite(n) && n > current) return { level: l.level, more: n - current };
     }
   }
   return null;

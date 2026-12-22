@@ -148,7 +148,7 @@ export function measureShape(geo: BufferGeometry): Shape {
     over,
     straight,
     column: straight && over > 0 && over < 1.1 && Math.max(overX, overZ) < Math.min(overX, overZ) * 1.35,
-    fine: max > 1.3 ? 0 : Math.max(0, Math.min(1, (0.2 - grain) / 0.08)),
+    fine: max > 1.3 || geo.userData.inked === true ? 0 : Math.max(0, Math.min(1, (0.2 - grain) / 0.08)),
     feet: arch ? [(foot[0] as number) / nl, (foot[1] as number) / nl, (foot[3] as number) / nr, (foot[4] as number) / nr] : null,
   };
   shapes.set(geo, out);

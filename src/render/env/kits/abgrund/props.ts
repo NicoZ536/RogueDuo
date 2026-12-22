@@ -27,15 +27,15 @@ export function registerAbgrundProps(): void {
 
   // ── the ids of the region ──────────────────────────────────────────────────────────────────────────────
   prop('ab_crystal_spire', spire, 5, 5);
-  prop('ab_crystal_cluster', cluster, 1.4, 4, { ...solid, light: { color: AB.magenta, intensity: 0.4, radius: 3.6, z: 0.7, flicker: 0.12 } });
+  prop('ab_crystal_cluster', cluster, 1.4, 4, { ...solid, light: { color: AB.magenta, intensity: 0.22, radius: 3, z: 0.7, flicker: 0.12 } });
   prop('ab_chain_link_giant', linkGiant, 5.2, 3);
   prop('ab_chain_bridge', chainBridge, 0.2, 3);
   prop('ab_ruin_arch_floating', archFloating, 5.4, 2);
   prop('ab_ruin_wall_tilted', wallTilted, 4, 4);
   prop('ab_mirror_slab', mirrorSlab, 3, 4, solid);
   prop('ab_mirror_broken', mirrorBroken, 1.1, 3);
-  prop('ab_rift_tear', riftTear, 2.1, 3, { light: { color: AB.magenta, intensity: 0.85, radius: 5.5, z: 1.2, flicker: 0.2 } });
-  prop('ab_void_lantern', voidLantern, 2.2, 2, { light: { color: 0xb8a6d6, intensity: 0.6, radius: 5, z: 1.4, flicker: 0.25 } });
+  prop('ab_rift_tear', riftTear, 2.1, 3, { light: { color: AB.magenta, intensity: 0.45, radius: 4.5, z: 1.2, flicker: 0.2 } });
+  prop('ab_void_lantern', voidLantern, 2.2, 2, { light: { color: 0xc6bccc, intensity: 0.45, radius: 5, z: 1.4, flicker: 0.25 } });
   prop('ab_anchor_ring', anchorRing, 0.8, 3);
   prop('ab_floating_rock', floatingRock, 2.1, 3);
   prop('ab_pulpit_rail', rail, 1, 4);
@@ -43,7 +43,7 @@ export function registerAbgrundProps(): void {
   prop('ab_statue_inverted', statueInverted, 4.2, 2);
   prop('ab_stair_fragment', stairFragment, 1.5, 3);
   prop('ab_bundring_pile', ringPile, 0.3, 2);
-  prop('ab_gravity_pylon', gravityPylon, 2.3, 1, { ...solid, light: { color: AB.magenta, intensity: 0.38, radius: 3.5, z: 1.3, flicker: 0.1 } });
+  prop('ab_gravity_pylon', gravityPylon, 2.3, 1, { ...solid, light: { color: AB.magenta, intensity: 0.24, radius: 3, z: 1.3, flicker: 0.1 } });
   prop('ab_echo_bell', echoBell, 2.5, 1);
   prop('ab_debris_drift', debrisDrift, 2.9, 3);
 

@@ -19,13 +19,14 @@ export const GROUND_INFO: readonly GroundInfo[] = [
   [/_wall/, { radius: 1.1, height: 2.7, shadowWidth: 1.25, roots: 0 }],
   [/_curb/, { radius: 0.7, height: 0, shadowWidth: 0, roots: 0 }],
   [/steel_gate/, { radius: 2.0, height: 4.4, shadowWidth: 2.3, roots: 0 }],
-  [/_pillar/, { radius: 0.95, height: 4.2, shadowWidth: 0.8, roots: 0 }],
+  [/_pillar/, { radius: 0.95, height: 3.4, shadowWidth: 0.8, roots: 0 }],
   [/statue/, { radius: 1.05, height: 3.8, shadowWidth: 0.6, roots: 0 }],
   [/pine/, { radius: 0.55, height: 4.8, shadowWidth: 0.9, roots: 0 }],
-  [/serac|crag/, { radius: 1.3, height: 2.6, shadowWidth: 0.9, roots: 0 }],
+  [/serac|crag/, { radius: 1.1, height: 2.6, shadowWidth: 0.9, roots: 0 }],
   [/icicle/, { radius: 0.5, height: 0.5, shadowWidth: 0.4, roots: 0 }],
-  [/wyrm_bones/, { radius: 1.7, height: 2.0, shadowWidth: 1.4, roots: 0 }],
-  [/sled|sarcophagus/, { radius: 1.25, height: 0.9, shadowWidth: 1.1, roots: 0 }],
+  // (small: the painter darkens twice the radius, and a full disc of shade under open ribs reads as a hole)
+  [/wyrm_bones/, { radius: 0.75, height: 1.5, shadowWidth: 1.0, roots: 0 }],
+  [/sled|sarcophagus/, { radius: 0.9, height: 0.9, shadowWidth: 1.1, roots: 0 }],
   [/banner/, { radius: 0.3, height: 2.9, shadowWidth: 0.45, roots: 0 }],
   [/rock_frost/, { radius: 0.95, height: 1.2, shadowWidth: 0.7, roots: 0 }],
   [/figure/, { radius: 0.45, height: 1.6, shadowWidth: 0.35, roots: 0 }],
@@ -46,9 +47,9 @@ const air = (mist: number, mistColor: number, motes: number, shafts: number): Re
 const flat = (top: number, topDark: number): RegionLook['bank'] => ({ top, topDark, rock: top, rockDark: topDark, soft: false, flat: true });
 /** `growth` is snow that settled on stone: the higher the amount, the less of it lies there (ink/glsl.ts). */
 const LOOKS: Record<FkTheme, ThemeLook> = {
-  fk_nordpass: { bank: flat(0xc6d4de, 0x8fa3b4), growth: { color: 0xcbd8e2, amount: 0.9 }, pools: { radius: 8, strength: 0.8, per100: 1.7, small: 0.68, onPath: 0.5 }, atmosphere: air(0.3, 0xa8c0d0, 0, 0), shade: 0.68 },
-  fk_gefrorener_zug: { bank: flat(0xb4c4d0, 0x7a8ea0), growth: { color: 0xcbd8e2, amount: 0.94 }, pools: { radius: 7, strength: 0.78, per100: 1.6, small: 0.64, onPath: 0.7 }, atmosphere: air(0.4, 0xa0b8ca, 0, 2), shade: 0.68 },
-  fk_gletscherspalte: { bank: flat(0x7fa9c0, 0x3c6480), growth: { color: 0xcbd8e2, amount: 1.0 }, pools: { radius: 6.4, strength: 0.76, per100: 1.4, small: 0.62, onPath: 0 }, atmosphere: air(0.35, 0x88b4cc, 14, 4), shade: 0.68 },
+  fk_nordpass: { bank: flat(0xafc0ce, 0x8499ab), growth: { color: 0xcbd8e2, amount: 0.9 }, pools: { radius: 8, strength: 0.8, per100: 1.7, small: 0.68, onPath: 0.5 }, atmosphere: air(0.3, 0xa8c0d0, 0, 0), shade: 0.68 },
+  fk_gefrorener_zug: { bank: flat(0xa6b7c5, 0x748899), growth: { color: 0xcbd8e2, amount: 0.94 }, pools: { radius: 7, strength: 0.78, per100: 1.6, small: 0.64, onPath: 0.7 }, atmosphere: air(0.4, 0xa0b8ca, 0, 2), shade: 0.68 },
+  fk_gletscherspalte: { bank: flat(0x769fb6, 0x3c6480), growth: { color: 0xcbd8e2, amount: 1.0 }, pools: { radius: 6.4, strength: 0.76, per100: 1.4, small: 0.62, onPath: 0 }, atmosphere: air(0.35, 0x88b4cc, 14, 4), shade: 0.68 },
   fk_hochfirn: { bank: flat(0x3d4753, 0x232a35), growth: { color: 0xc0ced9, amount: 1.24 }, pools: { radius: 6, strength: 0.76, per100: 1.2, small: 0.64, onPath: 0.5 }, atmosphere: air(0.25, 0x88a0b4, 10, 5), shade: 0.74 },
   fk_stille_halle: { bank: flat(0x74828d, 0x3c4a56), growth: { color: 0xc8d6e0, amount: 1.24 }, pools: { radius: 7.4, strength: 0.8, per100: 1.1, small: 0.6, onPath: 0.4 }, atmosphere: air(0.3, 0xa0bccc, 18, 6), shade: 0.72 },
 };

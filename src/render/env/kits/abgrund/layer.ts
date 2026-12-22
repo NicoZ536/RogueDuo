@@ -22,6 +22,9 @@ const GOLD = 0xd9b47c;
 /** Metres the void runs on beyond the grid where the room ends in the open. */
 export const BEYOND = 14;
 
+/** How far a view ray can run under the ground before the rock has faded: metres sideways, towards the camera, away. */
+const REACH = { side: 3, near: 1, far: 6 } as const;
+
 export interface VoidLook {
   /** Depth down to which columns of crystal hang (m). */
   depth: number;
@@ -58,6 +61,9 @@ export class VoidLayer {
   private readonly texture: DataTexture;
   private readonly covered: Uint8Array;
   private readonly pos: BufferAttribute;
+  /** Per quad: 1 = a plate lies behind it as the camera looks, so its broken side can be seen (the shader marches there). */
+  private readonly near: BufferAttribute;
+  private readonly plate: Uint8Array;
   private readonly geo = new BufferGeometry();
   private readonly mat: ShaderMaterial;
   private readonly sun = new Vector4();
@@ -85,8 +91,12 @@ export class VoidLayer {
     this.texture.wrapS = ClampToEdgeWrapping;
     this.texture.wrapT = ClampToEdgeWrapping;
     this.texture.name = 'ab.field';
-    this.pos = new BufferAttribute(new Float32Array((n + 8) * 18), 3);
+    const quads = n + 8 + Math.ceil(w / 4) * 2 + Math.ceil(h / 4) * 4;
+    this.pos = new BufferAttribute(new Float32Array(quads * 18), 3);
+    this.near = new BufferAttribute(new Uint8Array(quads * 6), 1);
+    this.plate = new Uint8Array(n);
     this.geo.setAttribute('position', this.pos);
+    this.geo.setAttribute('aNear', this.near);
     this.geo.setDrawRange(0, 0);
     const u = UniformsUtils.merge([UniformsLib.fog]) as Record<string, IUniform>;
     for (const k of ['uInk', 'uEclipseDirW', 'uTime', 'uDetail', 'uGlowB', 'uLightMapXf', 'tInkNoise', 'tLightMap'] as const) u[k] = inkShared[k] as IUniform;
@@ -124,6 +134,11 @@ export class VoidLayer {
     const k = i * 4 + ch;
     if (this.target[k] === v && (!atOnce || this.now[k] === v)) return;
     this.target[k] = v;
+    // ground where the room had none so far: its broken side can now be seen from around it
+    if (ch === AIR && v === 0 && this.plate[i] === 0) {
+      this.plate[i] = 1;
+      this.markAll();
+    }
     if (v > 0) this.cover(i);
     if (atOnce) {
       this.now[k] = v;
@@ -165,15 +180,54 @@ export class VoidLayer {
     a[o + 9] = ax; a[o + 11] = ay;
     a[o + 12] = bx; a[o + 14] = by;
     a[o + 15] = bx; a[o + 17] = ay;
+    this.mark(this.quads - 1);
   }
-  /** The void runs on around the whole room. */
+  /** Which tiles are ground; call before the first quad (tiles that turn into ground later are added by `set`). */
+  ground(test: (i: number) => boolean): void {
+    for (let i = 0; i < this.plate.length; i++) this.plate[i] = test(i) ? 1 : 0;
+  }
+  private mark(q: number): void {
+    const { w, h, plate } = this;
+    const a = this.pos.array as Float32Array;
+    const o = q * 18;
+    const x1 = Math.min(w - 1, (a[o + 6] as number) - 1 + REACH.side);
+    const y1 = Math.min(h - 1, (a[o + 8] as number) - 1 + REACH.near);
+    let v = 0;
+    for (let y = Math.max(0, (a[o + 2] as number) - REACH.far); y <= y1 && !v; y++) for (let x = Math.max(0, (a[o] as number) - REACH.side); x <= x1; x++) if (plate[y * w + x]) {
+      v = 1;
+      break;
+    }
+    (this.near.array as Uint8Array).fill(v, q * 6, q * 6 + 6);
+  }
+  private markAll(): void {
+    for (let q = 0; q < this.quads; q++) this.mark(q);
+    this.near.needsUpdate = true;
+  }
+  /** Quads of the drop whose pixels follow the view ray under the ground (tests, cost). */
+  get marched(): number {
+    let n = 0;
+    for (let q = 0; q < this.quads; q++) n += (this.near.array as Uint8Array)[q * 6] as number;
+    return n;
+  }
+  /** The void runs on around the whole room (cut into pieces, so that only those near a plate cost more). */
   surround(): void {
     const { w, h } = this;
     const m = BEYOND;
     this.quad(-m, -m, w + m, 0);
-    this.quad(-m, h, w + m, h + m);
-    this.quad(-m, 0, 0, h);
-    this.quad(w, 0, w + m, h);
+    this.quad(-m, h, 0, h + m);
+    this.quad(w, h, w + m, h + m);
+    for (let x = 0; x < w; x += 4) {
+      const e = Math.min(w, x + 4);
+      this.quad(x, h, e, h + REACH.far);
+      this.quad(x, h + REACH.far, e, h + m);
+    }
+    for (let y = 0; y < h; y += 4) {
+      const e = Math.min(h, y + 4);
+      this.quad(-m, y, -REACH.side, e);
+      this.quad(-REACH.side, y, 0, e);
+      this.quad(w, y, w + REACH.side, e);
+      this.quad(w + REACH.side, y, w + m, e);
+    }
     this.show();
   }
   /** Lid for the tiles marked in `holes` (the plate has none there), and for the margin when the drop surrounds the room. */
@@ -201,7 +255,7 @@ export class VoidLayer {
     if (pos.length === 0) return;
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-    this.lid = new Mesh(g, new MeshBasicMaterial({ color: 0x07050d, fog: false }));
+    this.lid = new Mesh(g, new MeshBasicMaterial({ color: 0x2c2733, fog: false }));
     this.lid.position.y = -0.004;
     this.lid.frustumCulled = false;
     this.lid.name = 'ab.lid';
@@ -209,6 +263,7 @@ export class VoidLayer {
   private show(): void {
     this.geo.setDrawRange(0, this.quads * 6);
     this.pos.needsUpdate = true;
+    this.near.needsUpdate = true;
     this.mesh.visible = true;
   }
   private cover(i: number): void {

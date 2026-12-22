@@ -137,8 +137,9 @@ export function ritualBrazier(): P[] {
     const c = Math.cos(a);
     out.push(tine(B, [[s * 0.44, 1.24, c * 0.44], [s * 0.2, 0.72, c * 0.2], [s * 0.3, 0.3, c * 0.3], [s * 0.56, 0.0, c * 0.56]], 0.05, { sides: 5, color: FI.ironLight, mat: 'metal', tip: 0.055 }), { shape: 'horn', bone: B, r: 0.05, len: 0.34, curve: 50, segs: 3, sides: 5, pos: [s * 0.52, 1.26, c * 0.52], rot: [0, (a * 180) / Math.PI, 0], color: FI.bone, mat: 'bone' });
   }
-  for (let i = 0; i < 5; i++) out.push({ shape: 'sphere', bone: B, r: 0.12, detail: 0, pos: [Math.sin(i * 1.3) * 0.22, 1.2, Math.cos(i * 1.3) * 0.22], color: i % 2 ? FI.void : FI.crimson, ...(i % 2 ? { mat: 'stone' as const } : { emissive: 0.7 }) });
-  out.push(...flame(0, 1.18, 0, 0.62, 3, 0xb81a34, 0xff5a5a));
+  for (let i = 0; i < 5; i++) out.push({ shape: 'sphere', bone: B, r: 0.12, detail: 0, pos: [Math.sin(i * 1.3) * 0.22, 1.2, Math.cos(i * 1.3) * 0.22], color: i % 2 ? FI.void : FI.ash, ...(i % 2 ? { mat: 'stone' as const } : { emissive: 0.5 }) });
+  // cold fire, pale as ash: red and gold both mean something in this region
+  out.push(...flame(0, 1.18, 0, 0.5, 3, 0xa89f8e, 0xf0e6d0));
   return out;
 }
 

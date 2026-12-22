@@ -78,6 +78,9 @@ const TABLE = new Map<string, Mood>(Object.entries({
 }));
 /** Same thing under another name. */
 const ALIAS: Readonly<Record<string, string>> = { seal_restored: 'seal_restore', eclipse_end: 'normal', reset: 'normal', memory_end: 'normal', vision_off: 'normal', thaw: 'normal' };
+/** End of a persistent mood that lies over the light of a phase → that mood. The light before it comes back. */
+const ENDS: Readonly<Record<string, string>> = { lk_ewige_audienz_ende: 'lk_ewige_audienz' };
+const LASTS: ReadonlySet<string> = new Set(Object.values(ENDS));
 /** What a region's authored profile of one change may stand in for. */
 const LIKE: Readonly<Record<string, string>> = { eclipse_on: 'eclipse', seal_break: 'eclipse' };
 export const envAlias = (change: string): string => ALIAS[change] ?? change;
@@ -123,6 +126,8 @@ export class MoodDirector {
   private stay: LightProfile | null = null;
   /** Light of a running cutscene. It lies over `stay` and goes with 'cutscene_end'. */
   private cut: LightProfile | null = null;
+  /** A mood of ENDS that is on: its light and the one before. */
+  private readonly over: { is: LightProfile | null; before: LightProfile | null } = { is: null, before: null };
   private left = 0;
   private back = 1;
   private scene = '';
@@ -130,7 +135,7 @@ export class MoodDirector {
 
   begin(base: LightProfile, scene: string, theme: string): void {
     this.base = this.stay = base;
-    this.cut = null;
+    this.cut = this.over.is = null;
     this.left = 0;
     this.scene = scene;
     this.theme = theme;
@@ -145,6 +150,19 @@ export class MoodDirector {
       this.cut = null;
       this.left = 0;
       return { profile: this.stay, seconds: 2.5 };
+    }
+    if (ENDS[raw] !== undefined) {
+      const before = this.over.is !== null && this.over.is === this.stay ? this.over.before : null;
+      this.over.is = null;
+      return before ? this.settle(before, 2.5, false) : null;
+    }
+    if (LASTS.has(raw) && !inCutscene) {
+      const before = this.stay;
+      const own = this.authored(raw);
+      if (own && own !== before) {
+        this.over.is = own;
+        this.over.before = before;
+      }
     }
     const id = envAlias(raw);
     // an authored profile of the region wins, under the original name as well
