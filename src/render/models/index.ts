@@ -8,6 +8,7 @@ import './recipes/classes';
 import './recipes/fluesterwald';
 import './recipes/aschelande';
 import './recipes/npcs';
+import './recipes/versunkenes_reich';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';

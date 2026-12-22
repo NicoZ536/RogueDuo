@@ -54,6 +54,20 @@ for attempt in $(seq 1 "$TRIES"); do
   npx tsc --noEmit 2>/dev/null | grep -oE '^tests/[^(]+' | sort -u | while read -r f; do
     if git -C "$ROOT" cat-file -e "HEAD:$f" 2>/dev/null; then echo "warning: $f does not type-check"; else echo "left out: $f"; rm -f "$f"; fi
   done
+  # test files that are new or changed in this snapshot must pass in exactly this copy: it can lack a line (an import,
+  # a registration) that the working tree has. PUBLISH_TESTS=0 skips this, a list of files runs these instead.
+  if [ "${PUBLISH_TESTS:-}" != 0 ]; then
+    TESTS="${PUBLISH_TESTS:-}"
+    if [ -z "$TESTS" ]; then
+      TESTS="$(find tests -name '*.test.ts' | while read -r f; do git -C "$ROOT" show "HEAD:$f" 2>/dev/null | cmp -s - "$f" || echo "$f"; done)"
+    fi
+    # shellcheck disable=SC2086
+    if [ -n "$TESTS" ] && ! npx vitest run --maxWorkers=2 $TESTS > /tmp/rde-snap-test.log 2>&1; then
+      echo "tests failed in the snapshot; nothing committed"
+      sed 's/\x1b\[[0-9;]*m//g' /tmp/rde-snap-test.log | grep -E '^ FAIL|Error:|Tests ' | head -12 | cut -c1-220
+      exit 1
+    fi
+  fi
   npx vite build > /tmp/rde-snap-build.log 2>&1 || { echo "build failed"; tail -5 /tmp/rde-snap-build.log; exit 1; }
   node node_modules/vite/bin/vite.js preview --bypass-lock --port "$PORT" --strictPort > /tmp/rde-snap-preview.log 2>&1 &
   PREVIEW=$!
