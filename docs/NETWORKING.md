@@ -549,3 +549,15 @@ letzten Zeilen des Verbindungsprotokolls in der Lobby.
 
 Wenn Schritt 1 scheitert, zuerst Abschnitt 8 (Client-Isolation, mDNS) durchgehen und Schritt 8 (Offline-Modus)
 probieren — er umgeht die Broker, nicht aber ein Netz, das Geräte voneinander trennt.
+
+## Raumwechsel: Warten auf beide Bildschirme
+
+Ein neuer Raum wird auf jedem Gerät erst aufgebaut (auf dem Handy bis zu einigen Sekunden). Damit niemand im Dunkeln
+getroffen wird, hält der Host die Simulation so lange an (`src/app/session/roomGate.ts`):
+
+1. Host → Gast: `layout` mit laufender Raumnummer `room`. Beide Renderer bauen auf, die Simulation steht.
+2. Gast → Host: `roomShown`, sobald sein Raum sichtbar ist. Der Host wartet zusätzlich auf den eigenen Renderer.
+3. Host → Gast: `roomGo`. Die Simulation läuft, der Gast beginnt wieder mit der Bewegungsvorhersage.
+
+Antworten für ältere Räume werden ignoriert. Bricht die Verbindung ab, wartet der Host nicht mehr auf den Gast; nach
+höchstens 12 s geht es in jedem Fall weiter.

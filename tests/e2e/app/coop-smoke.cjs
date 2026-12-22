@@ -100,6 +100,11 @@ async function open(ctx, name, errors) {
     await host.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald', null, { timeout: 40000 });
     await client.waitForFunction(() => window.__rde.app.game.run.scene === 'fluesterwald' && window.__rde.app.game.layout.scene === 'fluesterwald', null, { timeout: 40000 });
     console.log('ok    both in expedition');
+    // the room starts once both screens show it: the partner sees both heroes and the clock runs on both devices
+    const started = () => !window.__rde.app.renderer.buildingRoom && window.__rde.app.game.run.expedition.time > 0.3 && window.__rde.app.game.run.phase !== 'intro';
+    await host.waitForFunction(started, null, { timeout: 40000 });
+    await client.waitForFunction(started, null, { timeout: 40000 });
+    console.log('ok    room runs on both devices');
     await host.bringToFront();
     await host.keyboard.down('j');
     await host.waitForTimeout(5000);

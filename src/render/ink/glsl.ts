@@ -194,6 +194,9 @@ void main() {
 			vec2 off = - vViewPosition.xy / vViewPosition.z - hv.xy / - hv.z;
 			float hole = 1.0 - smoothstep( 0.085, 0.15, length( off * vec2( 1.0, 0.85 ) ) );
 			if ( ahead < - 0.9 && hole * 0.86 > inkIgn( gl_FragCoord.xy ) ) discard;
+			// crowns right in front of the lens (the camera moves in for dialogues, small rooms) would fill the picture
+			float close = 1.0 - smoothstep( 0.52, 0.74, vViewPosition.z / max( 0.1, - hv.z ) );
+			if ( close > inkIgn( gl_FragCoord.xy ) ) discard;
 		}
 	#endif
 

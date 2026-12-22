@@ -83,6 +83,8 @@ export interface GameClient {
   reportProgress(ev: ProgressEvent): void;
   reportHubUpgrade(building: HubBuildingId, level: number): void;
   setPaused(on: boolean): void;
+  /** The renderer finished the current layout; the simulation waits for this when the game was created with `roomGate`. */
+  roomShown?(): void;
   leave(reason?: string): void;
 }
 

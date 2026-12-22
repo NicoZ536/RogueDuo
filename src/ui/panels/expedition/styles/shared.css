@@ -22,6 +22,25 @@
   min-height: var(--rd-tap);
   min-width: 0;
 }
+/* one header line instead of two: the panel's own row takes the place of the window title, the close button stays */
+:is([data-panel='map'], [data-panel='quests'], [data-panel='portal'], [data-panel='coop']) > .rd-window > .rd-window__head {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  border: 0;
+  background: none;
+}
+:is([data-panel='map'], [data-panel='quests'], [data-panel='portal'], [data-panel='coop']) > .rd-window > .rd-window__head > .rd-window__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:is([data-panel='map'], [data-panel='quests'], [data-panel='portal'], [data-panel='coop']) .rdx-head {
+  padding-right: calc(var(--rd-tap) + var(--rd-s3));
+}
 .rdx-head > .rd-tabs {
   flex: 0 1 auto;
   min-width: 0;

@@ -262,6 +262,18 @@
   width: min(520px, calc(100% - var(--rd-pad-l) - var(--rd-pad-r)));
   pointer-events: none;
 }
+/* menus and open windows: titles sit at the top and the main action bottom right, so messages go bottom left */
+.rd-root:not(.rd-root--clear) .rd-toaststack,
+.rd-root:has(.rd-panelhost) .rd-toaststack {
+  top: auto;
+  bottom: max(var(--rd-s3), var(--rd-safe-b));
+  left: var(--rd-pad-l);
+  transform: none;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  width: auto;
+  max-width: min(400px, 46%);
+}
 .rd-toast {
   pointer-events: auto;
   display: flex;

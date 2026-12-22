@@ -172,7 +172,8 @@ export type NetMessage =
   | { m: 'campaignMerged'; campaign: CampaignState }
   // game flow (host -> client)
   | { m: 'scene'; scene: string; setup?: ExpeditionSetup }
-  | { m: 'layout'; layout: WireRoomLayout }
+  | { m: 'layout'; layout: WireRoomLayout; /** Room number while the host waits for both screens (answer: 'roomShown'). */ room?: number }
+  | { m: 'roomGo'; room: number } // both screens show the room: the simulation runs
   | { m: 'run'; run: RunState }
   | { m: 'hud'; hud: PlayerHud; partner?: PartnerHud | null }
   | { m: 'events'; tick: number; events: SimEvent[] }
@@ -185,6 +186,7 @@ export type NetMessage =
   | { m: 'startExpedition'; setup: ExpeditionSetup } // request from either side while in the hub
   | { m: 'proposal'; setup: ExpeditionSetup | null; by: number; ready?: [boolean, boolean] } // host -> client: pending expedition proposal (null = withdrawn)
   | { m: 'proposalCancel' } // client -> host
+  | { m: 'roomShown'; room: number } // client -> host: the renderer finished the room
   | { m: 'sceneRequest'; scene: 'hub' | 'training' } // client -> host
   // both
   | { m: 'pause'; on: boolean; reason: string }

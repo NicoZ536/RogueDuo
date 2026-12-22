@@ -129,7 +129,7 @@ export function initPwa(ui: PwaUi, options: PwaOptions = {}): PwaHandle {
           immediate: true,
           onNeedRefresh,
           onOfflineReady: () => {
-            if (!disposed) ui.toast('Bereit für den Offline-Betrieb – das Spiel startet jetzt auch ohne Internet.', 'info', { key: 'pwa-offline' });
+            if (!disposed) ui.toast('Das Spiel startet jetzt auch ohne Internet.', 'info', { key: 'pwa-offline' });
           },
           onRegisteredSW: (_url: string, reg: ServiceWorkerRegistration | undefined) => {
             if (reg) watch(reg);

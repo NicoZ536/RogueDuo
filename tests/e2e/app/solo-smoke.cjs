@@ -1,5 +1,5 @@
 /**
- * Solo smoke test against a running dev/preview server: title → main → class select → hub.
+ * Solo smoke test against a running dev/preview server: title → main → class select → hub → first room.
  * Usage: node tests/e2e/app/solo-smoke.cjs [baseUrl]
  */
 const { chromium } = require('playwright');
@@ -17,7 +17,8 @@ fs.mkdirSync(OUT, { recursive: true });
   const errors = [];
   let failed = false;
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    // render warnings mean that a room fell back to the plain stand-in environment: not good enough to ship
+    if (m.type() === 'error' || (m.type() === 'warning' && m.text().startsWith('[render]'))) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 6).join('\n')));
   const shot = async (name) => page.screenshot({ path: path.join(OUT, name + '.png') });
@@ -63,6 +64,13 @@ fs.mkdirSync(OUT, { recursive: true });
       return { role: g.role, scene: g.run.scene, phase: g.run.phase, hp: g.hud.hp, maxHp: g.hud.maxHp, layout: g.layout && { w: g.layout.w, h: g.layout.h, scene: g.layout.scene }, stats: window.__rde.app.renderer.stats() };
     });
     console.log(JSON.stringify(info));
+    await step('expedition room is drawn and runs', async () => {
+      await page.evaluate(() => window.__rde.app.game.requestExpedition({ regionId: 'fluesterwald', expeditionId: 'fw_exp1', difficulty: 'wanderer', modifiers: [], seed: 7, ngPlus: false }));
+      await page.waitForFunction(() => window.__rde.app.game.run.scene !== 'hub', null, { timeout: 15000 });
+      await page.waitForFunction(() => !window.__rde.app.renderer.buildingRoom && window.__rde.app.renderer.stats().drawCalls > 12 && window.__rde.app.game.run.expedition.time > 0.2, null, { timeout: 45000 });
+    });
+    await page.waitForTimeout(1500);
+    await shot('05-expedition');
   } catch (e) {
     console.log('ABORT', String(e.message).split('\n')[0]);
     failed = true;

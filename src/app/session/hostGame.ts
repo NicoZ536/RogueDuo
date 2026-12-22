@@ -29,6 +29,7 @@ import { consumeExpeditionSupplies, createLootService, mergeCampaigns, toCampaig
 import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
 import { MetaApplier } from './meta';
+import { RoomGate } from './roomGate';
 
 const SNAP_EVERY = Math.round(SIM_HZ / SNAPSHOT_HZ);
 const EVENT_FLUSH_S = 0.05;
@@ -45,6 +46,8 @@ export interface HostGameOptions {
   /** Unique id for grant de-duplication. */
   sessionId: string;
   seed: number;
+  /** Hold the simulation after a room change until roomShown() (and the partner's screen) reports the room as visible. */
+  roomGate?: boolean;
 }
 
 function emptyInput(): PlayerInput {
@@ -83,6 +86,9 @@ export class HostGame implements GameClient {
     r.ay = input.ay;
   };
 
+  /** Waits for the screens after a room change (only when the app has a renderer that reports back). */
+  private readonly gate = new RoomGate();
+  private readonly gateOn: boolean;
   private clock = 0;
   private acc = 0;
   private tick = 0;
@@ -110,6 +116,7 @@ export class HostGame implements GameClient {
     this.profile = opts.profile;
     this.classId = opts.classId;
     this.session = opts.session;
+    this.gateOn = opts.roomGate === true;
     this.sim = createGameSim({
       seed: opts.seed,
       players: [opts.profile.buildLoadout(opts.classId)],
@@ -205,6 +212,11 @@ export class HostGame implements GameClient {
     if (this.acc > MAX_STEPS_PER_FRAME * SIM_DT) this.acc = MAX_STEPS_PER_FRAME * SIM_DT; // spiral-of-death guard
 
     const sim = this.sim;
+    const wasClosed = this.gate.closed;
+    if (this.gate.tick(dt)) {
+      this.acc = 0;
+      this.checkLayout(); // the scene can change again meanwhile (hub upgrade, training hall)
+    } else if (wasClosed) this.openGate();
     while (this.acc >= SIM_DT) {
       this.acc -= SIM_DT;
       sim.setInput(0, this.localInput);
@@ -218,6 +230,7 @@ export class HostGame implements GameClient {
         this.encoder.encode(this.snap, this.sendDatagram);
       }
       this.drainEvents();
+      if (this.gate.closed) this.acc = 0; // a new room began in this step
     }
 
     this.checkProposal();
@@ -269,6 +282,11 @@ export class HostGame implements GameClient {
     this.backgroundPaused = hidden;
     this.applyPause();
     if (hidden) void this.profile.flush();
+  }
+
+  roomShown(): void {
+    this.gate.shownLocal();
+    if (this.gateOn && !this.gate.closed) this.openGate();
   }
 
   leave(reason = 'left'): void {
@@ -363,8 +381,13 @@ export class HostGame implements GameClient {
     this.lastLayout = layout;
     this.interp.reset();
     this.encoder.reset();
+    if (this.gateOn) this.gate.close(true, this.streaming); // before 'layout': a renderer may answer at once
     this.emitter.emit('layout', layout);
-    if (this.streaming) this.session!.send({ m: 'layout', layout: encodeLayout(layout) });
+    if (this.streaming) this.session!.send({ m: 'layout', layout: encodeLayout(layout), room: this.gateOn ? this.gate.room : undefined });
+  }
+
+  private openGate(): void {
+    if (this.streaming) this.session!.send({ m: 'roomGo', room: this.gate.room });
   }
 
   private drainEvents(): void {
@@ -457,6 +480,10 @@ export class HostGame implements GameClient {
   private onMessage(m: NetMessage): void {
     if (this.closed) return;
     switch (m.m) {
+      case 'roomShown':
+        this.gate.shownRemote(m.room);
+        if (!this.gate.closed) this.openGate();
+        break;
       case 'campaign':
         this.mergeRemoteCampaign(m.campaign);
         break;
@@ -532,6 +559,7 @@ export class HostGame implements GameClient {
   private onDisconnected(final: boolean, reason: string): void {
     this.linkUp = false;
     this.streaming = false;
+    this.gate.dropRemote();
     this.remoteInput.mx = 0;
     this.remoteInput.my = 0;
     this.remoteInput.buttons = 0;

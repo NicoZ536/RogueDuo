@@ -149,7 +149,7 @@ export class CoopPanel extends Panel {
       linkEl.append(icon('link', 26, { dim: true }), h('div.rdx-bond__text.rd-dim', game ? 'Solo' : 'Keine Sitzung'));
     }
 
-    const soloHint = game ? 'Du bist allein unterwegs. Über „Koop hosten“ im Hauptmenü lädst du jemanden ein.' : 'Starte ein Spiel im Hauptmenü, um dein Seelenband zu knüpfen.';
+    const soloHint = game ? 'Du bist allein unterwegs. Über „Lobby erstellen“ im Hauptmenü lädst du jemanden ein.' : 'Starte ein Spiel im Hauptmenü, um dein Seelenband zu knüpfen.';
     const duo = h('div.rdx-duo', info.local ? this.playerCard(info.local, '') : h('div.rdx-pcard.is-empty', icon('user', 34, { frame: 'round', dim: true }), h('div.rdx-pcard__name', 'Kein Charakter'), h('div.rd-note', 'Wähle zuerst eine Klasse.')), linkEl, this.playerCard(info.partner, soloHint));
 
     const base = Math.max(BASE_REVIVE_TOKENS, featureLevel(profile.campaign, FEATURE.PORTAL_SPARKS, BASE_REVIVE_TOKENS));

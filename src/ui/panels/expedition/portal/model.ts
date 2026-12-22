@@ -59,7 +59,7 @@ export function regionCards(c: CampaignState): RegionCard[] {
       def,
       unlocked,
       seal,
-      sealText: seal === 'locked' ? 'Versiegelt' : seal === 'restored' ? 'Siegel wiederhergestellt' : 'Siegel gebrochen',
+      sealText: seal === 'locked' ? 'Versiegelt' : seal === 'restored' ? 'Siegel wiederhergestellt' : 'Siegel noch gebrochen',
       done,
       total,
     };

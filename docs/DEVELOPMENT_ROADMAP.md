@@ -1,21 +1,21 @@
 # Entwicklungsübersicht (zentral, vom Lead gepflegt)
 
-Stand: 2026-12-15
+Stand: 2026-12-22
 
 ## Phasen
 
 | Phase | Inhalt | Status |
 |---|---|---|
 | 0 | Analyse, Setup, Architektur, Verträge, Agenten, Doku | ✅ abgeschlossen |
-| 1 | Technischer Kern (Rendering, Loop, Input, Kamera, Kollision, Basis-UI, PWA, Perf-Monitor) | 🔄 in Arbeit |
-| 2 | Multiplayer (Lobby, QR, Signalisierung, WebRTC, Sync, Reconnect) | 🔄 in Arbeit |
-| 3 | Vertical Slice (2 Klassen, Arena, Gegner, Elite, Boss, Loot, Inventar, Synergie, Expedition) | ⏳ |
-| 4 | Alle Gameplay-Systeme (6 Klassen, Skilltrees, Items, Crafting, Koop) | ⏳ |
-| 5 | Welt & Kampagne (7 Gebiete, Story, Quests, Hub) | ⏳ |
-| 6 | Integration & Gesamttests | ⏳ |
-| 7 | Content- und Qualitätsabschluss | ⏳ |
-| 8 | Audio-Produktion (Suno, ElevenLabs) — erst nach Freigabe der Phasen 1–7 | ⛔ gesperrt |
-| 9 | Finales QA, Release, GitHub Pages | ⏳ |
+| 1 | Technischer Kern (Rendering, Loop, Input, Kamera, Kollision, Basis-UI, PWA, Perf-Monitor) | ✅ abgeschlossen, Messung auf echtem iPhone steht aus |
+| 2 | Multiplayer (Lobby, QR, Signalisierung, WebRTC, Sync, Reconnect) | ✅ automatisiert geprüft, Test mit zwei echten Geräten steht aus |
+| 3 | Vertical Slice (2 Klassen, Flüsterwald, Elite, Boss, Loot, Inventar, Synergie, Expedition) | ✅ spielbar veröffentlicht |
+| 4 | Alle Gameplay-Systeme (6 Klassen, Skilltrees, Items, Crafting, Koop) | 🔄 in der Simulation fertig; vier Klassen warten auf ihre Modelle (Freigabe: `src/data/playable.ts`) |
+| 5 | Welt & Kampagne (7 Gebiete, Story, Quests, Hub) | 🔄 Story und Inhalte vollständig; Gebiet 1 spielbar, 2–5 in Verdrahtung, 6–7 offen |
+| 6 | Integration & Gesamttests | 🔄 laufend |
+| 7 | Kunst im Stil „Kupferstich“ und Qualitätsabschluss | 🔄 Klassen, Wald, Zuflucht, Effekte, Renderer-Technik in Arbeit; Gebiete 2–7 offen |
+| 8 | Audio-Produktion (Suno, ElevenLabs), erst nach Abschluss der Phasen 1–7 | ⛔ gesperrt |
+| 9 | Finales QA, Release | ⏳ (GitHub Pages läuft, jeder veröffentlichte Stand aktualisiert sich im Spiel selbst) |
 
 ## Phase 0 – Ergebnis
 
@@ -36,4 +36,16 @@ Stand: 2026-12-15
 
 ## Testergebnisse / Integrationsstatus
 
-(wird je Phase ergänzt)
+Jede Veröffentlichung läuft über `scripts/publish-snapshot.sh`: Typecheck, Build und `tests/e2e/app/solo-smoke.cjs`
+(Titel → Klassenwahl → Zuflucht → erster Expeditionsraum; ein Rückfall auf die Notumgebung gilt als Fehler).
+
+| Prüfung | Werkzeug | Stand 2026-12-22 |
+|---|---|---|
+| Koop: verbinden, Vorschlag, gemeinsamer Raum, Bewegung | `tests/e2e/app/coop-smoke.cjs` (echte WebRTC-Verbindung, zwei Browserseiten) | ✅ |
+| Update ohne Neuinstallation | `tests/e2e/app/auto-update.cjs` | ✅ |
+| Expedition im Browser von einem Bot gespielt, Bild je Raum | `tests/e2e/play/play.cjs` | 🔄 Flüsterwald |
+| Zwei echte iPhones, öffentliche Signalisierung, 60/120 FPS | nur durch Spieler möglich | ⏳ |
+
+### Offene Fehler
+
+- Waldhüter gegen einen Vernichter allein: 414 s statt höchstens 400 s (Balance).

@@ -6,6 +6,7 @@
 # tree itself is never modified.
 #
 # Usage: scripts/publish-snapshot.sh "commit message" [max attempts]
+#        PUBLISH_PATHS="src/app docs" scripts/publish-snapshot.sh "…"   only these paths on top of the last commit
 set -uo pipefail
 MSG="${1:?commit message required}"
 TRIES="${2:-3}"
@@ -20,13 +21,25 @@ for attempt in $(seq 1 "$TRIES"); do
   if [ -n "$(ls -A "$SNAP")" ] && [ ! -f "$SNAP/.rde-snapshot" ]; then echo "$SNAP is not a snapshot directory"; exit 1; fi
   find "$SNAP" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
   touch "$SNAP/.rde-snapshot"
-  tar -C "$ROOT" --exclude=./.git --exclude=./node_modules --exclude=./dist --exclude=./.claude/worktrees \
-    --exclude=./tests/e2e/artifacts --exclude='./.vite*' -cf - . | tar -C "$SNAP" -xf -
+  if [ -n "${PUBLISH_PATHS:-}" ]; then
+    # last commit plus exactly these files / directories: independent of what is half finished elsewhere
+    git -C "$ROOT" archive HEAD | tar -C "$SNAP" -xf -
+    for p in $PUBLISH_PATHS; do
+      rm -rf "${SNAP:?}/$p"
+      if [ -e "$ROOT/$p" ]; then mkdir -p "$SNAP/$(dirname "$p")"; cp -r "$ROOT/$p" "$SNAP/$p"; fi
+    done
+    rm -rf "$SNAP/tests/e2e/artifacts"
+    # prepared versions of single files (a finished part of a file that is still being worked on)
+    if [ -n "${PUBLISH_OVERLAY:-}" ]; then cp -r "$PUBLISH_OVERLAY/." "$SNAP/"; fi
+  else
+    tar -C "$ROOT" --exclude=./.git --exclude=./node_modules --exclude=./dist --exclude=./.claude/worktrees \
+      --exclude=./tests/e2e/artifacts --exclude='./.vite*' -cf - . | tar -C "$SNAP" -xf -
+  fi
   ln -sfn "$ROOT/node_modules" "$SNAP/node_modules"
   cd "$SNAP"
   if ! npx tsc --noEmit -p tsconfig.build.json > /tmp/rde-snap-tsc.log 2>&1; then
     echo "attempt $attempt: type errors ($(wc -l < /tmp/rde-snap-tsc.log) lines): $(head -1 /tmp/rde-snap-tsc.log | cut -c1-160)"
-    [ "$attempt" -lt "$TRIES" ] && sleep 12
+    [ "$attempt" -lt "$TRIES" ] && sleep "${SNAPSHOT_WAIT:-60}"
     continue
   fi
   # throw-away tests of running work (_x.test.ts, zz.test.ts) and new test files that do not type-check stay out:

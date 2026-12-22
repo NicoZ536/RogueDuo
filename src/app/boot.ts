@@ -87,14 +87,14 @@ class App {
   async startSolo(classId: ClassId): Promise<void> {
     this.endSession('restart');
     this.ensureCharacter(classId);
-    const game = new HostGame({ profile: this.profile, classId, session: null, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0 });
+    const game = new HostGame({ profile: this.profile, classId, session: null, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0, roomGate: true });
     this.attach(game);
   }
 
   async startHost(session: NetSession, classId: ClassId): Promise<void> {
     this.endSession('restart');
     this.ensureCharacter(classId);
-    const game = new HostGame({ profile: this.profile, classId, session, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0 });
+    const game = new HostGame({ profile: this.profile, classId, session, sessionId: randomId(), seed: (Math.random() * 0xffffffff) >>> 0, roomGate: true });
     this.attach(game);
   }
 
@@ -137,7 +137,14 @@ class App {
   private onLayout(layout: RoomLayout): void {
     // steps that would rebuild the environment are only applied here, right before the new room is built
     this.quality.roomChanged();
-    void this.renderer.setLayout(layout).catch((err) => console.error('[app] setLayout failed', err));
+    const game = this.game;
+    void this.renderer
+      .setLayout(layout)
+      .catch((err) => console.error('[app] setLayout failed', err))
+      .then(() => {
+        // a superseded build resolves as well: only the room that is on screen counts
+        if (this.game === game && game?.layout === layout) game.roomShown?.();
+      });
     this.portalCheck = layout.scene === 'hub' ? 1.5 : -1;
   }
 

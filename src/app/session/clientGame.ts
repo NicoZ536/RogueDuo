@@ -26,6 +26,7 @@ import { DB } from '../../data/registry';
 import { consumeExpeditionSupplies, mergeCampaigns } from '../../meta';
 import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
+import { MAX_HOLD_S } from './roomGate';
 import { DashPrediction } from './dashPrediction';
 import { MetaApplier } from './meta';
 
@@ -131,6 +132,10 @@ export class ClientGame implements GameClient {
   private readonly input: PlayerInput = { seq: 0, mx: 0, my: 0, buttons: 0, ax: 0, ay: 0 };
   private readonly unsubs: Unsubscribe[] = [];
 
+  /** Current room number of the host's gate, and the one whose start is still awaited (0 = none): no prediction until then. */
+  private room = 0;
+  private waitRoom = 0;
+  private waitT = 0;
   private clock = 0;
   private acc = 0;
   private seq = 0;
@@ -201,7 +206,8 @@ export class ClientGame implements GameClient {
     this.acc += dt;
     if (this.acc > MAX_STEPS_PER_FRAME * SIM_DT) this.acc = MAX_STEPS_PER_FRAME * SIM_DT;
 
-    const paused = this.run.paused || !this.linkUp;
+    if (this.waitRoom > 0 && (this.waitT += dt) > MAX_HOLD_S + 1) this.waitRoom = 0;
+    const paused = this.run.paused || !this.linkUp || this.waitRoom > 0;
     while (this.acc >= SIM_DT) {
       this.acc -= SIM_DT;
       this.tick++;
@@ -256,6 +262,10 @@ export class ClientGame implements GameClient {
   setBackground(hidden: boolean): void {
     if (hidden) void this.profile.flush();
     // the net layer already tells the host about visibility; nothing else to do
+  }
+
+  roomShown(): void {
+    if (this.room > 0 && this.linkUp && !this.closed) this.session.send({ m: 'roomShown', room: this.room });
   }
 
   leave(reason = 'left'): void {
@@ -331,7 +341,13 @@ export class ClientGame implements GameClient {
     if (this.closed) return;
     switch (m.m) {
       case 'layout':
+        this.waitRoom = m.room ?? 0;
+        this.waitT = 0;
+        this.room = m.room ?? 0;
         this.setLayout(decodeLayout(m.layout));
+        break;
+      case 'roomGo':
+        if (m.room === this.waitRoom) this.waitRoom = 0;
         break;
       case 'run': {
         const prevScene = this.run.scene;
