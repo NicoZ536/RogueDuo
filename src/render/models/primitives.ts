@@ -3,6 +3,7 @@
  * clockwise seen from outside) in the part's local space to a plain number array. Build-time code: allocations
  * are fine here, nothing in this file runs per frame.
  */
+import { rbox, shell } from './sculpt';
 import type { PartDef } from './types';
 
 export type Tris = number[];
@@ -205,13 +206,62 @@ export function horn(out: Tris, r: number, len: number, curve: number, segs = 4,
   if (prev && tip > 1e-3) capTop(out, prev);
 }
 
-export function lathe(out: Tris, profile: readonly [number, number][], sides = 6): void {
+export interface LatheOptions {
+  subdiv?: number;
+  lobes?: number;
+  lobeDepth?: number;
+  lobeTwist?: number;
+  lobeFade?: number;
+  squash?: readonly [number, number];
+}
+
+export function lathe(out: Tris, profile: readonly [number, number][], sides = 6, opts: LatheOptions = {}): void {
   const n = Math.max(3, Math.round(sides));
+  // round the profile with a Catmull-Rom pass
+  let prof = profile as readonly [number, number][];
+  const sub = Math.max(0, Math.round(opts.subdiv ?? 0));
+  if (sub > 0 && profile.length > 2) {
+    const cr = (a: number, b: number, c: number, d: number, t: number): number => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+    const res: [number, number][] = [];
+    const at = (i: number): [number, number] => profile[Math.max(0, Math.min(profile.length - 1, i))] as [number, number];
+    for (let i = 0; i < profile.length - 1; i++) {
+      const a = at(i - 1);
+      const b = at(i);
+      const c = at(i + 1);
+      const d = at(i + 2);
+      res.push([b[0], b[1]]);
+      for (let k = 1; k <= sub; k++) {
+        const t = k / (sub + 1);
+        res.push([Math.max(0, cr(a[0], b[0], c[0], d[0], t)), cr(a[1], b[1], c[1], d[1], t)]);
+      }
+    }
+    res.push(at(profile.length - 1));
+    prof = res;
+  }
+  const lobes = Math.max(0, Math.round(opts.lobes ?? 0));
+  const depth = opts.lobeDepth ?? 0;
+  const twist = ((opts.lobeTwist ?? 0) * Math.PI) / 180;
+  const fade = opts.lobeFade ?? 0;
+  const qx = opts.squash ? opts.squash[0] : 1;
+  const qz = opts.squash ? opts.squash[1] : 1;
+  const y0 = (prof[0] as [number, number])[1];
+  const y1 = (prof[prof.length - 1] as [number, number])[1];
+  const mk = (r: number, y: number): P3[] => {
+    const v = Math.abs(y1 - y0) > 1e-6 ? (y - y0) / (y1 - y0) : 0;
+    const ring: P3[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = -(i / n) * Math.PI * 2;
+      let rr = Math.max(0, r);
+      if (lobes > 0 && depth !== 0) rr *= 1 + depth * (1 - fade * v) * Math.cos(a * lobes + twist * v);
+      ring.push([Math.cos(a) * rr * qx, y, Math.sin(a) * rr * qz]);
+    }
+    return ring;
+  };
   let prev: P3[] | null = null;
   let prevR = 0;
-  for (let i = 0; i < profile.length; i++) {
-    const p = profile[i] as [number, number];
-    const ring = ringXZ(n, Math.max(0, p[0]), Math.max(0, p[0]), p[1]);
+  for (let i = 0; i < prof.length; i++) {
+    const p = prof[i] as [number, number];
+    const ring = mk(p[0], p[1]);
     if (prev) loft(out, prev, ring);
     else if (p[0] > 1e-5) capBottom(out, ring);
     prev = ring;
@@ -381,28 +431,46 @@ export function buildPartTris(part: PartDef, out: Tris): void {
       box(out, part.size[0], part.size[1], part.size[2], part.taper ?? 1, part.bevel ?? 0);
       break;
     case 'cyl':
-      cyl(out, part.r, part.r2 ?? part.r, part.h, part.sides ?? 6, part.open ?? false);
+      cyl(out, part.r, part.r2 ?? part.r, part.h, part.sides ?? 8, part.open ?? false);
       break;
     case 'sphere':
-      sphere(out, part.r, part.detail ?? 0, part.squash ?? [1, 1, 1]);
+      sphere(out, part.r, part.detail ?? 1, part.squash ?? [1, 1, 1]);
       break;
     case 'crystal':
       crystal(out, part.r, part.h, part.sides ?? 4, part.mid ?? 0.38);
       break;
     case 'cone':
-      cone(out, part.r, part.h, part.sides ?? 6);
+      cone(out, part.r, part.h, part.sides ?? 8);
       break;
     case 'horn':
-      horn(out, part.r, part.len, part.curve, part.segs ?? 4, part.sides ?? 5, part.tip ?? 0);
+      horn(out, part.r, part.len, part.curve, part.segs ?? 5, part.sides ?? 6, part.tip ?? 0);
       break;
     case 'lathe':
-      lathe(out, part.profile, part.sides ?? 6);
+      lathe(out, part.profile, part.sides ?? 8, part);
+      break;
+    case 'rbox':
+      rbox(out, part.size[0], part.size[1], part.size[2], part.round ?? 0.3, part.taper ?? 1, part.bulge ?? 0, part.segs ?? 1);
+      break;
+    case 'shell':
+      shell(out, {
+        rx: part.r[0],
+        ry: part.r[1],
+        rz: part.r[2],
+        az0: part.az ? part.az[0] : 0,
+        az1: part.az ? part.az[1] : 360,
+        pol0: part.pol ? part.pol[0] : 0,
+        pol1: part.pol ? part.pol[1] : 90,
+        thickness: part.thickness,
+        segsAz: part.segs ? part.segs[0] : undefined,
+        segsPol: part.segs ? part.segs[1] : undefined,
+        flare: part.flare,
+      });
       break;
     case 'extrude':
       extrude(out, part.outline, part.depth, part.bevel ?? 0);
       break;
     case 'torus':
-      torus(out, part.r, part.tube, part.segs ?? 10, part.sides ?? 4, part.arc ?? 360);
+      torus(out, part.r, part.tube, part.segs ?? 12, part.sides ?? 5, part.arc ?? 360);
       break;
     default:
       break;

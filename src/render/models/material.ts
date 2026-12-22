@@ -1,20 +1,22 @@
 /**
- * Shared character material: MeshStandardMaterial patched through onBeforeCompile.
+ * Materials of the "Kupferstich" look (see ../ink/glsl.ts for the shading model).
  *
- * Every character instance owns a light-weight material object (so it can carry its own uniform values), but all
- * of them compile to ONE WebGL program: the patch function and the cache key are identical.
+ * Every character instance owns a light-weight ShaderMaterial (so it can carry its own uniform values), but all of
+ * them compile to ONE WebGL program: identical sources + defines. Props share one material object, the ground of a
+ * room has one more (same template, INK_GROUND variant). Program family: character, prop, ground (+ depth).
  *
- * Per-instance uniforms (packed into four vec4):
+ * Per-instance character uniforms (packed into four vec4):
  *   uFxA  rgb = accent / emissive colour, a = emissive intensity
  *   uFxB  x = hit flash 0..1, y = dissolve 0..1, z = opacity 0..1 (dithered: stealth, spawn fade), w = elite glow
  *   uFxC  rgb = status tint colour, a = tint amount
  *   uFxD  rgb = elite / outline colour, a = frost amount (desaturate + gloss)
- * Shared uniforms: uRimColor / uRimStrength (light rig), uTime.
  *
  * Skinning is single-bone rigid: only skinIndex.x is read (one bone matrix fetch per vertex).
  */
-import { Color, FrontSide, MeshDepthMaterial, MeshStandardMaterial, Vector4 } from 'three';
-import type { IUniform } from 'three';
+import { FrontSide, MeshDepthMaterial, ShaderMaterial, UniformsLib, UniformsUtils, Vector4 } from 'three';
+import type { IUniform, Texture } from 'three';
+import { INK_FRAGMENT, INK_VERTEX } from '../ink/glsl';
+import { inkShared } from '../ink/shared';
 
 export interface CharacterUniforms {
   uFxA: { value: Vector4 };
@@ -23,18 +25,8 @@ export interface CharacterUniforms {
   uFxD: { value: Vector4 };
 }
 
-export interface SharedCharacterUniforms {
-  uRimColor: { value: Color };
-  uRimStrength: { value: number };
-  uTime: { value: number };
-}
-
-/** Process-wide shared uniforms; the renderer points the rim entries at the light rig's values each frame. */
-export const sharedCharacterUniforms: SharedCharacterUniforms = {
-  uRimColor: { value: new Color(0x8f86ff) },
-  uRimStrength: { value: 0.5 },
-  uTime: { value: 0 },
-};
+/** Process-wide shared uniforms (the renderer writes them once per frame). Alias of the ink block. */
+export const sharedCharacterUniforms = inkShared;
 
 const SKIN_BASE = /* glsl */ `
 #ifdef USE_SKINNING
@@ -59,127 +51,56 @@ function patchSkinning(vertex: string): string {
     .replace('#include <skinning_vertex>', SKIN_VERTEX);
 }
 
-const FRAG_PARS = /* glsl */ `
-uniform vec4 uFxA;
-uniform vec4 uFxB;
-uniform vec4 uFxC;
-uniform vec4 uFxD;
-uniform vec3 uRimColor;
-uniform float uRimStrength;
-uniform float uTime;
-varying vec2 vFx;
-varying vec3 vObjPos;
-float rdeHash( vec3 p ) {
-	p = fract( p * 0.3183099 + 0.1 );
-	p *= 17.0;
-	return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
-}
-float rdeIgn( vec2 p ) {
-	return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) );
-}
-`;
-
-const FRAG_DISCARD = /* glsl */ `
-	// dithered opacity (stealth, spawn fade) and noise dissolve (death) — stays in the opaque pass
-	if ( uFxB.z < 0.995 && rdeIgn( gl_FragCoord.xy ) > uFxB.z ) discard;
-	float rdeNoise = rdeHash( floor( vObjPos * 11.0 ) ) * 0.75 + rdeHash( floor( vObjPos * 23.0 ) ) * 0.25;
-	if ( uFxB.y > 0.0 && rdeNoise < uFxB.y ) discard;
-`;
-
-const FRAG_ALBEDO = /* glsl */ `
-	// status tint: wash the albedo towards the tint colour, keeping value contrast
-	{
-		float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
-		diffuseColor.rgb = mix( diffuseColor.rgb, uFxC.rgb * ( 0.18 + lum * 1.9 ), uFxC.a * 0.7 );
-		// frost: pale, desaturated
-		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.66, 0.9 ) * ( 0.16 + lum * 1.3 ), uFxD.a * 0.75 );
-	}
-`;
-
-const FRAG_SURFACE = /* glsl */ `
-	{
-		float gloss = max( vFx.y, uFxD.a * 0.8 );
-		roughnessFactor = mix( roughnessFactor, 0.34, gloss );
-		metalnessFactor = mix( metalnessFactor, 0.35, vFx.y );
-	}
-`;
-
-const FRAG_EMISSIVE = /* glsl */ `
-	// emissive parts keep a hint of facet shading so crystals do not turn into flat white shapes
-	totalEmissiveRadiance += uFxA.rgb * ( uFxA.a * vFx.x * ( 0.55 + 0.45 * saturate( dot( normal, normalize( vViewPosition ) ) ) ) );
-	totalEmissiveRadiance += uFxC.rgb * ( uFxC.a * 0.1 );
-`;
-
-const FRAG_FINAL = /* glsl */ `
-	{
-		float ndv = saturate( dot( normal, normalize( vViewPosition ) ) );
-		float fres = pow( 1.0 - ndv, 3.2 );
-		// coloured rim light: strongest on facets that face up (world space), fading towards the feet
-		vec3 rdeWorldN = inverseTransformDirection( normal, viewMatrix );
-		outgoingLight += uRimColor * ( uRimStrength * fres * ( 0.25 + 0.75 * saturate( rdeWorldN.y * 0.6 + 0.6 ) ) );
-		// characters never sink into the dark ground: a little self-illumination of their own colours
-		outgoingLight += diffuseColor.rgb * 0.11;
-		// elite outline glow
-		outgoingLight += uFxD.rgb * ( uFxB.w * ( 0.03 + fres * 1.7 ) );
-		// dissolve edge burns in the accent colour
-		float edge = ( 1.0 - smoothstep( uFxB.y, uFxB.y + 0.12, rdeNoise ) ) * step( 0.001, uFxB.y );
-		outgoingLight += uFxA.rgb * ( edge * 2.5 );
-		// hit flash
-		outgoingLight = mix( outgoingLight, vec3( 1.7 ), uFxB.x * 0.9 );
-	}
-`;
-
-function onBeforeCompileCharacter(this: MeshStandardMaterial, shader: { uniforms: Record<string, IUniform>; vertexShader: string; fragmentShader: string }): void {
-  const own = this.userData.fx as CharacterUniforms;
-  shader.uniforms.uFxA = own.uFxA;
-  shader.uniforms.uFxB = own.uFxB;
-  shader.uniforms.uFxC = own.uFxC;
-  shader.uniforms.uFxD = own.uFxD;
-  shader.uniforms.uRimColor = sharedCharacterUniforms.uRimColor;
-  shader.uniforms.uRimStrength = sharedCharacterUniforms.uRimStrength;
-  shader.uniforms.uTime = sharedCharacterUniforms.uTime;
-
-  shader.vertexShader = patchSkinning(shader.vertexShader)
-    .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nvarying vec2 vFx;\nvarying vec3 vObjPos;')
-    .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvFx = aFx;\n\tvObjPos = position;');
-
-  shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + FRAG_DISCARD)
-    .replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAG_ALBEDO)
-    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + FRAG_SURFACE)
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + FRAG_EMISSIVE)
-    .replace('#include <opaque_fragment>', FRAG_FINAL + '\n#include <opaque_fragment>');
+/** Lit uniforms every ink material needs: three's light + fog block (own containers) and the shared ink block. */
+function inkUniforms(extra: Record<string, IUniform>): Record<string, IUniform> {
+  const u = UniformsUtils.merge([UniformsLib.lights, UniformsLib.fog]) as Record<string, IUniform>;
+  u.uInk = inkShared.uInk;
+  u.uCorona = inkShared.uCorona;
+  u.uHatch = inkShared.uHatch;
+  u.uTone = inkShared.uTone;
+  u.uLightMapXf = inkShared.uLightMapXf;
+  u.uGlowA = inkShared.uGlowA;
+  u.uGlowB = inkShared.uGlowB;
+  u.uEclipseDirW = inkShared.uEclipseDirW;
+  u.uTime = inkShared.uTime;
+  u.uHero = inkShared.uHero;
+  u.uMoss = inkShared.uMoss;
+  u.tInkNoise = inkShared.tInkNoise;
+  u.tLightMap = inkShared.tLightMap;
+  for (const k of Object.keys(extra)) u[k] = extra[k] as IUniform;
+  return u;
 }
 
-function characterCacheKey(): string {
-  return 'rde-character-v1';
+function inkMaterial(variant: 'INK_CHARACTER' | 'INK_PROP' | 'INK_GROUND', extra: Record<string, IUniform>, more: Record<string, string> = {}): ShaderMaterial {
+  const m = new ShaderMaterial({
+    vertexShader: INK_VERTEX,
+    fragmentShader: INK_FRAGMENT,
+    uniforms: inkUniforms(extra),
+    defines: { [variant]: '', ...more },
+    lights: true,
+    fog: true,
+    vertexColors: true,
+    side: FrontSide,
+  });
+  m.toneMapped = false;
+  m.name = 'rde.' + variant.toLowerCase();
+  return m;
 }
 
 /** Create a per-instance character material (cheap; shares the compiled program with all others). */
-export function createCharacterMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.84,
-    metalness: 0,
-    vertexColors: true,
-    side: FrontSide,
-    flatShading: false,
-    fog: true,
-  });
+export function createCharacterMaterial(): ShaderMaterial {
   const fx: CharacterUniforms = {
     uFxA: { value: new Vector4(1, 1, 1, 1.6) },
     uFxB: { value: new Vector4(0, 0, 1, 0) },
     uFxC: { value: new Vector4(1, 1, 1, 0) },
     uFxD: { value: new Vector4(1, 1, 1, 0) },
   };
+  const m = inkMaterial('INK_CHARACTER', fx as unknown as Record<string, IUniform>);
   m.userData.fx = fx;
-  m.onBeforeCompile = onBeforeCompileCharacter as unknown as MeshStandardMaterial['onBeforeCompile'];
-  m.customProgramCacheKey = characterCacheKey;
   return m;
 }
 
-export function characterUniforms(m: MeshStandardMaterial): CharacterUniforms {
+export function characterUniforms(m: ShaderMaterial): CharacterUniforms {
   return m.userData.fx as CharacterUniforms;
 }
 
@@ -196,40 +117,43 @@ export function getCharacterDepthMaterial(): MeshDepthMaterial {
   return depthMaterial;
 }
 
-// ── Static prop material (same vertex format without skinning) ─────────────────────────────────────────────
-
-const PROP_FRAG_PARS = /* glsl */ `
-uniform vec3 uRimColor;
-uniform float uRimStrength;
-varying vec2 vFx;
-varying vec3 vPropColor;
-`;
-
-let propMaterial: MeshStandardMaterial | null = null;
+let propMaterial: ShaderMaterial | null = null;
 /**
  * Shared material for static geometry built with buildStaticGeometry(): vertex colours, emissive mask (the
- * emissive colour is the vertex colour itself, so one batch can hold differently glowing props), gloss.
- * Works with InstancedMesh (instanceColor tints the albedo).
+ * emissive colour is the vertex colour itself, so one batch can hold differently glowing props), gloss, material
+ * id. Works with InstancedMesh (instanceColor tints the albedo).
  */
-export function getPropMaterial(): MeshStandardMaterial {
-  if (propMaterial) return propMaterial;
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: true, side: FrontSide });
-  m.onBeforeCompile = (shader) => {
-    shader.uniforms.uRimColor = sharedCharacterUniforms.uRimColor;
-    shader.uniforms.uRimStrength = sharedCharacterUniforms.uRimStrength;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aFx;\nvarying vec2 vFx;\nvarying vec3 vPropColor;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvFx = aFx;\n\tvPropColor = color;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + PROP_FRAG_PARS)
-      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 0.36, vFx.y );\n\tmetalnessFactor = mix( metalnessFactor, 0.3, vFx.y );')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vPropColor * ( vFx.x * 2.4 );')
-      .replace(
-        '#include <opaque_fragment>',
-        '\t{\n\t\tfloat fres = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );\n\t\tvec3 wn = inverseTransformDirection( normal, viewMatrix );\n\t\toutgoingLight += uRimColor * ( uRimStrength * 0.35 * fres * saturate( wn.y * 0.6 + 0.5 ) );\n\t}\n#include <opaque_fragment>',
-      );
-  };
-  m.customProgramCacheKey = () => 'rde-prop-v1';
-  propMaterial = m;
-  return m;
+export function getPropMaterial(): ShaderMaterial {
+  if (!propMaterial) propMaterial = inkMaterial('INK_PROP', {});
+  return propMaterial;
+}
+
+let tallMaterial: ShaderMaterial | null = null;
+/**
+ * Prop material for tall set pieces (trees, columns, arches): the same look plus a dithered window wherever the
+ * piece would hide a hero from the camera. Kept separate because `discard` costs early-z on tile based GPUs.
+ */
+export function getTallPropMaterial(): ShaderMaterial {
+  if (!tallMaterial) tallMaterial = inkMaterial('INK_PROP', {}, { INK_TALL: '' });
+  return tallMaterial;
+}
+
+export interface GroundMaterialOptions {
+  /** Baked ground drawing: rgb = colour (sRGB), a = wetness (puddles / ponds). */
+  map: Texture;
+  /** Room size in metres: uv = world.xz / (w, h). */
+  w: number;
+  h: number;
+}
+
+/**
+ * Ground material of one room (program shared by all rooms). uWater: x = angular radius of the reflected disc,
+ * y = of its halo (radians), z = reflection intensity, w = ripple strength.
+ */
+export function createGroundMaterial(o: GroundMaterialOptions): ShaderMaterial {
+  return inkMaterial('INK_GROUND', {
+    tGround: { value: o.map },
+    uGroundXf: { value: new Vector4(1 / Math.max(1e-3, o.w), 1 / Math.max(1e-3, o.h), 0, 0) },
+    uWater: { value: new Vector4(0.05, 0.3, 1, 0.035) },
+  });
 }

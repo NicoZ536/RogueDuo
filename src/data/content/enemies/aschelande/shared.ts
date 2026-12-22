@@ -26,9 +26,12 @@ export interface AttackTiming {
   recover: number;
 }
 
-/** Compact timing tuple: cooldown, min range, max range, windup, recover. */
+/**
+ * Compact timing tuple: cooldown, min range, max range, windup, recover. Ranges are gaps between the two bodies and the
+ * gap turns negative when a player stands inside a large one (after a charge): "from 0" therefore reaches below it.
+ */
 export function T(cd: number, min: number, max: number, windup: number, recover: number): AttackTiming {
-  return { cd, range: [min, max], windup, recover };
+  return { cd, range: [min > 0 ? min : -5, max], windup, recover };
 }
 
 /**

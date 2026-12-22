@@ -38,6 +38,13 @@ export type Vec3Tuple = [number, number, number];
 /** Palette slot name or a literal 0xRRGGBB colour. */
 export type ColorRef = 'base' | 'secondary' | 'metal' | 'skin' | 'accent' | 'dark' | 'bone' | number;
 
+/**
+ * Surface kind of a part — selects the material response of the ink shader (bands, glints, grain, stipple).
+ * Default: derived from the colour slot (metal → metal, skin → skin, bone → bone, dark → leather, glowing accent
+ * → crystal, everything else cloth; static props: metal → stone, base / dark → wood, secondary → foliage).
+ */
+export type SurfaceKind = 'cloth' | 'leather' | 'metal' | 'bone' | 'skin' | 'crystal' | 'stone' | 'foliage' | 'fur' | 'wood' | 'bark';
+
 export interface Palette {
   base: number;
   secondary: number;
@@ -66,6 +73,15 @@ interface PartCommon {
   emissive?: number;
   /** 0..1 glossiness (metal / wet / crystal). Default: 0.75 for 'metal' colour, else 0. */
   gloss?: number;
+  /** Surface kind (material response). Default: from the colour slot, see SurfaceKind. */
+  mat?: SurfaceKind;
+  /**
+   * Organic irregularity: [amplitude (m), frequency (1/m), seed] — vertices are pushed along their direction from
+   * the part's origin by smooth 3D noise (rocks, foliage clumps, bark, flesh). Welded vertices stay welded.
+   */
+  noise?: [number, number, number];
+  /** Crease angle in degrees for the vertex normals: faces meeting at a flatter angle are smoothed (default 62, 0 = faceted). */
+  smooth?: number;
   /**
    * Also build the mirrored copy on the other side: the bone name's `_L`/`_R` suffix is swapped (if any) and the
    * part is reflected across the YZ plane.
@@ -88,18 +104,68 @@ export type PartDef =
   | (PartCommon & { shape: 'cone'; r: number; h: number; sides?: number })
   /** Curved horn / claw / tentacle: starts at the origin along +Y and bends towards +Z by `curve` degrees. */
   | (PartCommon & { shape: 'horn'; r: number; len: number; curve: number; segs?: number; sides?: number; tip?: number })
-  /** Surface of revolution around Y from a profile of [radius, y] points (bottom to top). */
-  | (PartCommon & { shape: 'lathe'; profile: [number, number][]; sides?: number })
+  /**
+   * Surface of revolution around Y from a profile of [radius, y] points (bottom to top). `subdiv` rounds the
+   * profile (Catmull-Rom), `lobes` + `lobeDepth` modulate the radius around the axis (pleated robes, fluted
+   * columns, scalloped caps); `lobeTwist` (degrees over the height) lets the pleats spiral, `lobeFade` 0..1 fades
+   * them out towards the top, `squash` scales x / z (oval bodies).
+   */
+  | (PartCommon & { shape: 'lathe'; profile: [number, number][]; sides?: number; subdiv?: number; lobes?: number; lobeDepth?: number; lobeTwist?: number; lobeFade?: number; squash?: [number, number] })
+  /** Box with rounded edges; `round` 0..1 (fraction of the smallest half extent), `taper` (top face), `bulge` (belly). */
+  | (PartCommon & { shape: 'rbox'; size: Vec3Tuple; round?: number; taper?: number | [number, number]; bulge?: number; segs?: number })
+  /**
+   * Tube swept along stations [x, y, z, rx, rz?, twist?] (relative to the part's bone) with elliptical cross
+   * sections: torsos, limbs, snouts, trunks, antlers. `bones` binds each station's ring to its own bone, so one
+   * continuous limb bends at its joints with rigid skinning (coordinates stay relative to `bone`).
+   */
+  | (PartCommon & {
+      shape: 'loft';
+      path: [number, number, number, number, number?, number?][];
+      sides?: number;
+      subdiv?: number;
+      power?: number;
+      capStart?: 'round' | 'flat' | 'none';
+      capEnd?: 'round' | 'flat' | 'none';
+      side?: Vec3Tuple;
+      bones?: string[];
+    })
+  /**
+   * Partial ellipsoid shell with thickness: radii `r`, azimuth range `az` (degrees around +Y, 0 = front / +Z,
+   * 90 = +X), polar range `pol` (0 = top pole, 90 = equator). Pauldrons, helmets, hoods, breast plates, carapaces.
+   */
+  | (PartCommon & { shape: 'shell'; r: Vec3Tuple; az?: [number, number]; pol?: [number, number]; thickness?: number; segs?: [number, number]; flare?: number })
   /** 2D outline (XY plane, counter-clockwise) extruded along Z by `depth` (centred). Blades, shields, leaves. */
   | (PartCommon & { shape: 'extrude'; outline: [number, number][]; depth: number; bevel?: number })
+  /**
+   * Raw triangles (9 numbers each, counter clockwise) from a generator function: gnarled trunks, leaf crowns, ferns
+   * (env/kits/fw/growth.ts). `normals` overrides the computed vertex normals (leaf cards shaded like the crown they
+   * sit on), `tint` is a brightness factor per triangle (leaves that differ from their neighbours).
+   */
+  | (PartCommon & { shape: 'tris'; tris: readonly number[]; normals?: readonly number[]; tint?: readonly number[] })
   /** Torus in the XZ plane (halo rings, bracelets). */
   | (PartCommon & { shape: 'torus'; r: number; tube: number; segs?: number; sides?: number; arc?: number })
   /**
    * Cloth strip bound to a chain of bones (two-bone blended for a smooth bend): cape, scarf, hair, tabard.
    * The strip follows the chain's rest positions; `width` at the first bone, `width2` at the chain end.
    * `bone` is ignored (the chain decides); `across` is the strip's width axis in model space (default x).
+   * Cloth detail: `cols` columns across the width, `folds` pleats (sine waves across the width, growing towards
+   * the hem by `foldDepth` metres), `bow` bends the strip around the body (metres the edges come forward),
+   * `rows` extra rows per chain segment, `jag` tatters the hem.
    */
-  | (PartCommon & { shape: 'ribbon'; chain: string; width: number; width2?: number; thickness?: number; across?: 'x' | 'z'; jag?: number })
+  | (PartCommon & {
+      shape: 'ribbon';
+      chain: string;
+      width: number;
+      width2?: number;
+      thickness?: number;
+      across?: 'x' | 'z';
+      jag?: number;
+      cols?: number;
+      folds?: number;
+      foldDepth?: number;
+      bow?: number;
+      rows?: number;
+    })
   /** One copy of `link` rigidly bound to every bone of a chain (tails, spines, chains of segments). */
   | (PartCommon & { shape: 'chain'; chain: string; link: PartDef; shrink?: number });
 

@@ -16,6 +16,7 @@ import type { LightRig } from '../lighting/rig';
 import { PROJECTILE_ARCHETYPES, VisualRegistry, ZONE_ARCHETYPES } from '../visualIds';
 import type { ParsedVisualId } from '../visualIds';
 import type { DecalBatch, GlowBatch, ShapeBatch } from './batches';
+import type { RelicBatch } from './relics';
 
 /** Everything a visual may use while drawing a frame. Shared, never allocate per call. */
 export interface VisualContext {
@@ -29,6 +30,8 @@ export interface VisualContext {
   glows: GlowBatch;
   /** Unlit HDR solids. */
   shapes: ShapeBatch;
+  /** Pickup objects (lit, inked, instanced per kind). */
+  relics?: RelicBatch;
   lights: LightRig;
   camera: CameraRig;
   quality: QualitySettings;

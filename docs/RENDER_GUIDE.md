@@ -3,6 +3,8 @@
 Leitfaden für alle, die auf dem Renderer-Kern aufbauen (Modelle, Umgebungen, VFX, Performance-Tooling).
 Vertrag: `src/render/api.ts`. Einstieg: `createGameRenderer(canvas, { quality })` aus `src/render/index.ts` — dort
 ist auch die komplette Erweiterungs-API re-exportiert. Art Direction: `docs/ART_DIRECTION.md` (verbindlich).
+**Stil und Gestaltungsregeln (Formen, Farben, Licht, Rezepte je Gebiet): `docs/lookdev/A/LOOK.md`.** Dieses Dokument beschreibt
+nur die Schnittstellen.
 
 ## 1. Architektur
 
@@ -12,16 +14,20 @@ src/render/
   quality.ts          QUALITY_PRESETS (low/medium/high/ultra), sanitizeQuality, dynamicScaleRange
   visualIds.ts        Visual-id-Grammatik (parse*, VisualRegistry, ELEMENT_COLORS, ART)
   core/renderer.ts    GameRenderer-Implementierung, Frame-Ablauf, Event-Routing
-  core/post.ts        HDR-Ziel → Bloom (Dual-Filter) → EIN Composite-Pass (FXAA, Tonemap, Grading, Vignette)
+  ink/                Tusche-Shader (glsl.ts: Figur, Requisite, hohe Requisite, Boden) + geteilte Uniforms (shared.ts)
+  core/post.ts        HDR-Ziel + Tiefe → Bloom (Dual-Filter) → EIN Composite-Pass (FXAA, Tonemap, Grading, Tuschekontur, Vignette)
   core/dynres.ts      Dynamische Auflösung (reine Logik, getestet)
   core/stats.ts       RenderStats (Frame-Zeiten, CPU, GPU-Timer-Query, Draw Calls)
   lighting/           LightProfile je Szene/Theme/Variante, LightRig (Key + Schatten, Hemi, Rim, Punktlicht-Pool)
   camera/cameraRig.ts CameraControl (Follow, Partner-Framing, Cutscene, Shake, Projektion)
-  models/             ModelKit: Typen, Rig, Primitive, Builder, Material, Registry, Waffen, Rezepte
+  models/             ModelKit: Typen, Rig, Primitive, sculpt (rbox/loft/shell), anatomy (arm/leg/tufts…), Builder, Material, Registry, Waffen, Rezepte
   anim/               Clips als Daten, Sampler, Clip-Sets, Animator
   entities/           Entity-Layer (Aktoren, Projektile, Zonen, Pickups, Statics), Batches, Overlays
-  env/                Umgebungs-Kits (Registry + Default-Kit), Prop-/Interactable-Visuals
-  vfx/system.ts       VFX-Registry, VFX-Layer, Default-Pulse, Telegraphs
+  env/                Umgebungs-Registry, Default-Kit, Prop-/Interactable-Visuals, Atmosphäre
+  env/ink/            InkEnvironment (RegionLook), Böschung, Bepflanzung, räumliche Chunks
+  env/ground/         Boden-Maler: Striche, Pflaster, Sonderkacheln; Einstieg env/inkGround.ts
+  env/kits/           fluesterwald (Referenz), generic (alle Szenen ohne eigenen Look)
+  vfx/                VFX-Registry, VFX-Layer, Telegraphs (system.ts), gezeichnete Pulse (inkPulses.ts)
   portrait/studio.ts  createPortrait (geteiltes Offscreen-Ziel, kein zweiter Kontext)
   harness/            Dev-Harness (render-harness.html)
 ```
@@ -44,8 +50,8 @@ geprüft).
 ## 2. ModelKit — Rezepte schreiben
 
 Ein `ModelRecipe` (`models/types.ts`) ist reine Daten: Archetyp (Skelett) + Proportionen + Teile + Palette.
-Der Builder erzeugt daraus **ein** `SkinnedMesh` (starre Ein-Knochen-Bindung, flache Normalen, Vertexfarben,
-Emissive-Maske). Templates werden pro Rezept (+ Waffenvariante) gecacht, Instanzen teilen die Geometrie.
+Der Builder erzeugt daraus **ein** `SkinnedMesh` (starre Ein-Knochen-Bindung, Normalen nach Kantenwinkel, Vertexfarben;
+`aFx` = Emissive, Glanz, Material-id, Grat/Vertiefung). Templates werden pro Rezept (+ Waffenvariante) gecacht, Instanzen teilen die Geometrie.
 
 Registrieren: `registerModelRecipe('fw_borkenwaechter', recipe)` in einer Datei unter `models/recipes/` und diese in
 `models/index.ts` importieren. Modell-id = `EnemyDef.model` / `ClassDef.model` / `SummonDef.model` / `NpcDef.model`.
@@ -73,7 +79,8 @@ z. B. `shoulderW`, `hipY`, `upperArm`). `scale` skaliert die Instanz (zusätzlic
 
 Gemeinsam: `bone`, `pos`, `rot` (Euler-Grad, X dann Y dann Z), `scale`, `color` (Palettenname `base | secondary |
 metal | skin | accent | dark | bone` oder Hex), `shade`, `emissive` (0..1, leuchtet in der Akzentfarbe der Instanz),
-`gloss`, `mirror` (zweite Kopie gespiegelt am `_L/_R`-Gegenknochen), `onlyWeapons`.
+`gloss`, `mat` (Oberfläche, siehe unten), `smooth` (Kantenwinkel, Standard 62°, 0 = facettiert), `noise` (organische
+Unregelmäßigkeit), `mirror` (zweite Kopie gespiegelt am `_L/_R`-Gegenknochen), `onlyWeapons`.
 
 | shape | Parameter | Hinweis |
 |---|---|---|
@@ -88,6 +95,18 @@ metal | skin | accent | dark | bone` oder Hex), `shade`, `emissive` (0..1, leuch
 | `torus` | `r`, `tube`, `arc` | Reife, Heiligenschein |
 | `ribbon` | `chain`, `width`, `width2`, `jag` | Stoffbahn an einer Federkette (Umhang, Haar, Schal) |
 | `chain` | `chain`, `link`, `shrink` | ein Teil pro Kettenknochen (Schwanz, Robenstufen) |
+| `rbox` | `size`, `round`, `taper`, `bulge`, `segs` | gerundeter Quader; `segs: 0` = Fasenquader mit 44 Dreiecken (Mauerwerk) |
+| `loft` | `path [[x, y, z, rx, rz?, twist?]…]`, `sides`, `subdiv`, `power`, `bones` | durchgehender Schlauch: Rümpfe, Glieder, Schnauzen, Stämme; `bones` bindet jede Station an einen Knochen |
+| `shell` | `r`, `az`, `pol`, `thickness`, `segs`, `flare` | Teil-Ellipsoid: Pauldrons, Helme, Masken |
+| `tris` | `tris`, `normals`, `tint` | rohe Dreiecke aus einem Generator (`env/kits/fw/growth.ts`) |
+
+Bausteine in `models/anatomy.ts`: `torso()`, `arm()`, `leg()`, `boot()`, `tine()` (Horn, Dorn, Klaue entlang von
+Punkten), `tufts()` (Reihen aus Fell-, Feder- oder Blattbüscheln), `arcPoints()`. Neue Figuren beginnen damit.
+
+**Oberflächen (`mat`):** `cloth | leather | metal | bone | skin | crystal | stone | foliage | fur | wood | bark`. Ohne Angabe
+aus dem Farbnamen abgeleitet (metal → metal, skin → skin, bone → bone, dark → leather, sonst cloth; Requisiten: metal →
+stone, base/dark → wood, secondary → foliage). Wirkung je Oberfläche: LOOK.md §6. `bark` und matter `stone` bemoosen
+im Shader, `foliage` an Requisiten wiegt im Wind.
 
 `chains` fügt Federketten hinzu (Knochen `<name>_0…`, automatisch simuliert), `spinners` rotierende Zusatzknochen
 (Runen, Seelenlichter). Helfer in `models/compose.ts`: `place()` (Gruppe mit gemeinsamer Transformation),
@@ -134,7 +153,8 @@ registerModelRecipe('fw_borkenwaechter', borkenwaechter);
 
 Prüfen: `render-harness.html?scene=gallery&model=fw_borkenwaechter&anim=attack1&phase=0.4` (siehe §8). Regeln:
 Silhouette zuerst (von oben, Handygröße), **eine** Akzentfarbe, Emissive sparsam (Augen, Kern, Waffe), < ~1 500
-Dreiecke für normale Gegner (Test-Obergrenze 4 500), `glow` 1,2–1,6.
+Dreiecke für Kleingegner, ≤ 3 500 für große (Test-Obergrenze 6 000, `boss_*` 8 500), `glow` 1,2–1,9. Das Beispiel oben zeigt
+nur die Schnittstelle; für die Optik sind `recipes/classes.ts` und `recipes/fluesterwald.ts` die Vorlage.
 
 ## 3. Animation
 
@@ -174,10 +194,13 @@ Auflösung nach Grammatik (`render/api.ts`): exakte id → `<archetyp>_<element>
 `EntityVisual` = `{ object?, spawn(e, ctx), update(e, ctx), despawn(ctx), outro?(ctx) }`, gepoolt pro id.
 `VisualContext` liefert die geteilten Batches — **jede Batch ist ein Draw Call, egal wie viele Instanzen**:
 
-- `ctx.decals` / `ctx.shadows` (`DecalBatch`): Bodenformen `DecalShape.Blob | Circle | Ring | Cone | Rect | Rune`
-  mit Kante und Füllfortschritt (`push(shape, x, y, halfW, halfL, dir, color, intensity, alpha, fill, param, edge)`).
+- `ctx.decals` / `ctx.shadows` (`DecalBatch`): Bodenformen `DecalShape.Blob | Circle | Ring | Cone | Rect | Rune | Corona |
+  Slash | Splat | Crack` mit Kante und Füllfortschritt (`push(shape, x, y, halfW, halfL, dir, color, intensity, alpha, fill,
+  param, edge, height = 0.03, cover = 0, seed = -1)`). `cover` 0 = rein additiv, 1 = deckt den Boden mit Tusche ab (Gefahr 0,9,
+  Verbündete 0,35). `seed` ≥ 0 hält eine Form über ihre Lebensdauer stabil.
 - `ctx.glows` (`GlowBatch`): additive Sprites `push(x, y, z, radius, color, intensity)` und Lichtsäulen `pushBeam`.
-- `ctx.shapes` (`ShapeBatch`): unbeleuchtete HDR-Körper `SolidShape.Octa | Sphere | Box | Arrow`.
+- `ctx.shapes` (`ShapeBatch`): unbeleuchtete HDR-Körper `SolidShape.Octa | Sphere | Box | Arrow | Flame | Shard`.
+- `ctx.relics` (`RelicBatch`): beleuchtete Beute-Körper `Relic.Coin | Shards | Heart | Soul | Relic | Bundle | Flask | Key`.
 - `ctx.lights`: `acquireLight()/releaseLight()` (folgt z. B. einem Projektil), `addTransient(...)` (Explosion).
 
 `StaticVisualDef` = Teileliste (dieselben Primitive wie Figuren, Knochen ignoriert) + Palette, optional `variants`,
@@ -193,7 +216,8 @@ Lebensbalken (Gegner unter 100 %, Elite immer, Boss nie) und Schadenszahlen sind
 ## 5. VFX
 
 - `registerVfx(idOderArchetyp, (event, parsed, sys) => …)` für `vfx`-Events. Default: kurze Pulse
-  (`sys.pulse(PulseKind.Ring | Pillar | Slash | Line | Rune, …)`) + `sys.light(...)`.
+  (`sys.pulse(PulseKind.Ring | Pillar | Slash | Line | Rune | Flames | Shards | Petals | Splat | Crack | Sparks | Star, …)`,
+  gezeichnet in `vfx/inkPulses.ts`) + `sys.light(...)`.
 - `registerVfxLayer((ctx) => VfxLayer)` für ganze Subsysteme (Partikel, Trails, Wetter): `update(dt, frame, ctx)` jedes
   Frame, `handleEvent(e, ctx)` für **jedes** SimEvent (true = `vfx`-Event verbraucht), `clear()`, `dispose()`, optional
   `object` (wird an die Szene gehängt). Layer müssen vor `createGameRenderer` registriert sein.
@@ -205,7 +229,18 @@ Lebensbalken (Gegner unter 100 %, Elite immer, Boss nie) und Schadenszahlen sind
 
 `registerEnvironmentKit('fluesterwald' | 'fluesterwald/<theme>', (layout, ctx) => EnvironmentInstance)`.
 `EnvironmentInstance` = `{ group, lightProfile?, update(dt, time, focusX, focusY), setTile(index, tile), handleEnv(change),
-handleHazard?, setQuality?, dispose() }`. Das Default-Kit (`env/defaultKit.ts`) bleibt als Fallback
+handleHazard?, setQuality?, dispose() }`. 
+**Gebietslook:** Neue Gebiete schreiben kein eigenes Kit, sondern einen `RegionLook` und registrieren
+`new InkEnvironment(layout, ctx, look)` (`env/ink/inkEnvironment.ts`). Der Look enthält Lichtprofil, `GroundStyle`,
+`BankStyle`, `species` (Bepflanzung der Wandmasse), `groundInfo` (Kontakt, Schatten und Leuchten je Requisite), `growth`,
+`pools`, `atmosphere`, `tall` (Regex für das Sichtfenster), `remap`, `lowStandIn`. Vorlage: `env/kits/fw/look.ts`. Szenen ohne
+eigenen Look bekommen `genericLook()` (`env/kits/generic.ts`). Statische Requisiten werden in 8-m-Chunks verschmolzen und werfen
+keinen Echtzeitschatten: Ihr Schatten ist in die Lichtkarte des Raums gebacken.
+
+**Eine Sonne:** Azimut −112°, Höhe 50° in jedem Profil. `deriveLightProfile` darf Farbe und Stärke ändern, nie den Stand.
+Die Tusche-Werte stehen in `LightProfile.ink` (Tusche- und Koronafarbe, Schraffur, Kontur, `glowA`/`glowB`).
+
+Das Default-Kit (`env/defaultKit.ts`) bleibt als letzter Fallback
 (`getDefaultEnvironmentKit()`): Boden aus dem Tile-Raster, durchgehende Felsmasse für Wall/Void (südlich von
 begehbarem Boden niedrig, damit nichts die Figuren verdeckt), Gruben, Flüssigkeiten über Gloss/Emissive, alle
 Layout-Props in **zwei** gemergten Meshes. Farben: `registerTilePalette(scene, …)`.
@@ -219,11 +254,11 @@ nach Nähe/Stärke mit Ein-/Ausblenden. Die Anzahl der THREE-Lichter ändert sic
 
 ## 7. Performance-Regeln
 
-- Budget `high` (iPhone 15 Pro): ≤ 150 Draw Calls, ≤ 250 k Dreiecke, 1 Schattenkarte, ≤ 4 Punktlichter.
-  Gemessen im Harness mit 30 Gegnern (`count=30`): 95 Draw Calls, ~78 k Dreiecke, 4 Lichter, 14 Programme.
+- Budget `high` (iPhone 15 Pro): ≤ 150 Draw Calls, ≤ 300 k Dreiecke, 1 Schattenkarte, ≤ 4 Punktlichter.
+  Gemessen im Harness mit 30 Gegnern (`count=30`): 115 Draw Calls, 277 k Dreiecke, 4 Lichter, 22 Programme.
 - Keine Allokationen in `render()`: Visuals/Instanzen poolen, Batches benutzen, keine Closures/Arrays pro Frame.
 - Ein Programm für alle Figuren (`createCharacterMaterial`: pro Instanz nur Uniform-Träger; `customProgramCacheKey`
-  nicht verändern), eines für alle statischen Teile (`getPropMaterial`). Neue Materialien = neue Programme → begründen.
+  nicht verändern), eines für alle statischen Teile (`getPropMaterial`) plus die Variante mit Sichtfenster (`getTallPropMaterial`). Neue Materialien = neue Programme → begründen.
 - Keine Lichter zur Laufzeit hinzufügen/entfernen, `visible` von Lichtern nicht umschalten (Intensität 0 setzen).
 - Statisches mergen oder instanzieren; transparente Effekte nur additiv über die Batches (keine Sortierung nötig).
 - Schatten: nur das Key-Licht; Figuren werfen nur innerhalb des Schatten-Frustums; `low` nutzt Blob-Schatten.
@@ -239,7 +274,10 @@ node tests/e2e/render/shot.mjs http://localhost:5311 "name|scene=gallery&model=f
 
 Harness-Parameter: `scene=arena|gallery|portraits`, `quality=low|medium|high|ultra`, `count=<Gegner>`,
 `model=<id[,id…]>`, `anim=<AnimId>`, `phase=0..1` (Pose einfrieren), `facing=<Grad>`, `spin=1`, `zoom=`, `region=`,
-`env=<change>`, `dynres=1`, `lose=1` (Kontextverlust), `ui=0`. Die Galerie zeigt jedes registrierte Rezept, alle
+`env=<change>`, `dynres=1`, `lose=1` (Kontextverlust), `ui=0`, `pitch=<Grad>`, `focus=x,y`, `boss=<id>`, `weapon=`, `weapon2=`.
+Standbilder für Look-Arbeit: `stage=calm|fight|boss|grove|lineup|solo` (feste Aufstellungen in `harness/stage.ts`),
+`still=<Sekunden>` (hält deterministisch an diesem Zeitpunkt), `layout=<url>` (RoomLayout als JSON), `theme=`; für `solo`
+zusätzlich `model=`, `anim=`, `at=t1,t2…`, `walk=`, `facing=`. Die Galerie zeigt jedes registrierte Rezept, alle
 Waffenvarianten der Klassen und je ein Stand-in pro Archetyp. Fixtures (Klassen-/Gegner-/Projektil-Defs) registriert
 der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
 
@@ -247,9 +285,10 @@ der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
 
 - Auf echter Hardware noch nicht gemessen (headless nur SwiftShader): Bildraten, GPU-Timer und Half-Float-Pfad auf iOS
   sind unbestätigt; der RGBA8-Fallback ist implementiert, aber nicht separat getestet.
-- Umgebungen: nur das Default-Kit und generische Props; `fog: 'volumetric'`, `liquids`, `ao`, `weather` werden vom
-  Kern nicht ausgewertet (Aufgabe der Kits). Nebel ist `FogExp2`.
+- Umgebungen: Nur der Flüsterwald hat einen eigenen Look; Zuflucht, Training und Gebiete 2–7 laufen über `genericLook()`.
+  `fog: 'volumetric'`, `liquids`, `ao`, `weather` wertet der Kern nicht aus. Nebel ist `FogExp2` plus Nebelflächen.
+- Der Raumaufbau (Boden malen, pflanzen, verschmelzen) läuft am Stück auf dem Hauptfaden, siehe LOOK.md §12.
 - VFX: nur Default-Pulse, kein Partikelsystem; `QualitySettings.particles` wird vom Kern nicht ausgewertet.
-- Elite-„Kontur" ist ein Fresnel-Glow + Bodenrune, keine echte Outline.
+- Elite: farbiger Fresnel-Rand + Bodenrune in Affixfarbe, zusätzlich zur Tuschekontur, die jede Figur hat.
 - Zweihandwaffen: die linke Hand folgt per Pose, nicht per IK.
 - Porträts lesen Pixel synchron zurück (`readPixels`, max. 512 px, animiert ~30 Hz) — für Menüs gedacht, nicht fürs HUD.

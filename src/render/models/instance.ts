@@ -3,7 +3,7 @@
  * object (uniform carrier, shared program) and an Animator. Cheap to create; pooled by the entity layer.
  */
 import { DataTexture, DetachedBindMode, FloatType, Matrix4, RGBAFormat, Skeleton, SkinnedMesh } from 'three';
-import type { Color, MeshStandardMaterial } from 'three';
+import type { Color, ShaderMaterial } from 'three';
 import { Animator } from '../anim/animator';
 import type { AnimInput } from '../anim/animator';
 import type { ModelTemplate } from './builder';
@@ -53,7 +53,7 @@ export class RigSkeleton extends Skeleton {
 
 export class ModelInstance {
   readonly mesh: SkinnedMesh;
-  readonly material: MeshStandardMaterial;
+  readonly material: ShaderMaterial;
   readonly fx: CharacterUniforms;
   readonly skeleton: RigSkeleton;
   readonly animator: Animator;

@@ -13,6 +13,10 @@
  *   ui       0 = hide the panel                          env    environment change event to fire after 1 s
  *   flags    gallery: EntFlag bits for every entity       status gallery: status bit mask
  *   speed    time scale of the fake sim (default 1)      lose   1 = simulate a context loss / restore after 2 s
+ *   stage    calm | fight | boss | grove: composed look-dev moment in the showcase room (see stage.ts)
+ *   still    seconds: fast-forward at thumbnail size, draw two full frames, then stop (deterministic screenshots)
+ *            with model=<id,…> [anim, at=<s>, facing=<deg>, walk=<m/s>] the stage shows only those models
+ *   layout   url of a RoomLayout JSON (tiles as array) to render instead of the built-in rooms
  *
  * Automation hooks: window.__harness = { ready, errors, stats(), frames, renderer }.
  */
@@ -26,6 +30,7 @@ import type { GameRendererInternals } from '../index';
 import { FakeSim } from './fakeSim';
 import { registerHarnessFixtures } from './fixtures';
 import { Gallery, galleryModelIds } from './gallery';
+import { Stage } from './stage';
 
 interface HarnessApi {
   ready: Promise<void>;
@@ -102,6 +107,7 @@ async function start(): Promise<void> {
   resize();
   renderer.setOptions({ damageNumbers: true, screenShake: 1, reducedEffects: false, showHealthBars: true });
   if (params.get('dynres') === '1') renderer.setDynamicResolution(true, 60);
+  if (params.has('pitch')) renderer.debug.cameraRig.devPitchDeg = Number(params.get('pitch'));
   const statsEl = buildPanel(renderer);
 
   let frame: FrameView;
@@ -130,8 +136,24 @@ async function start(): Promise<void> {
     const zoom = params.has('zoom') ? Number(params.get('zoom')) : Math.min(3.6, Math.max(0.45, Math.min(fitW, fitH)));
     void renderer.camera.moveTo(gallery.centerX, gallery.centerY + 0.2, zoom, 0);
     if (sceneParam === 'portraits') buildPortraits(renderer);
+  } else if (params.has('stage') || params.has('layout')) {
+    let layout;
+    if (params.has('layout')) {
+      const raw = (await (await fetch(params.get('layout') as string)).json()) as Record<string, unknown>;
+      layout = { ...raw, tiles: new Uint8Array(raw.tiles as number[]) } as unknown as import('../../sim/api').RoomLayout;
+    }
+    const stage = new Stage(params.get('stage') ?? 'calm', params.get('theme'), params.has('zoom') ? Number(params.get('zoom')) : undefined, layout, params.get('model'), { anim, at: (params.get('at') ?? '0').split(',').map(Number), face: Number(params.get('facing') ?? 74), speed: Number(params.get('walk') ?? 0) });
+    await renderer.setLayout(stage.layout);
+    renderer.setPlayerAppearance(0, { weapon: (params.get('weapon') as never) ?? CLASS_WEAPONS.vernichter[0] });
+    renderer.setPlayerAppearance(1, { weapon: (params.get('weapon2') as never) ?? 'magierstab' });
+    frame = stage.frame;
+    events = stage.events;
+    step = (dt) => stage.step(dt);
+    if (params.get('actors') === '0') frame.count = 0;
+    const f = params.has('focus') ? (params.get('focus') as string).split(',').map(Number) : stage.focus;
+    void renderer.camera.moveTo(f[0] ?? 22, f[1] ?? 13, stage.zoom, 0);
   } else {
-    const sim = new FakeSim(region, params.has('count') ? Number(params.get('count')) : 9);
+    const sim = new FakeSim(region, params.has('count') ? Number(params.get('count')) : 9, { calm: params.get('calm') === '1', theme: params.get('theme') ?? undefined, boss: params.get('boss') ?? undefined });
     await renderer.setLayout(sim.layout);
     renderer.setPlayerAppearance(0, { weapon: (params.get('weapon') as never) ?? CLASS_WEAPONS.vernichter[0] });
     renderer.setPlayerAppearance(1, { weapon: (params.get('weapon2') as never) ?? CLASS_WEAPONS.arkanistin[2] });
@@ -139,6 +161,10 @@ async function start(): Promise<void> {
     events = sim.events;
     step = (dt) => sim.step(dt);
     if (params.has('zoom')) renderer.camera.setZoom(Number(params.get('zoom')));
+    if (params.has('focus')) {
+      const [fx, fy] = (params.get('focus') as string).split(',').map(Number);
+      void renderer.camera.moveTo(fx ?? 17, fy ?? 11, params.has('zoom') ? Number(params.get('zoom')) : 1, 0);
+    }
     // pre-roll so the first visible frame is already mid-fight
     for (let i = 0; i < 240; i++) {
       sim.step(1 / 60);
@@ -150,8 +176,26 @@ async function start(): Promise<void> {
 
   if (params.get('lose') === '1') {
     const ext = renderer.debug.three.getContext().getExtension('WEBGL_lose_context');
+    // restore only after the loss was delivered (a slow software renderer can swallow a fixed delay)
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => ext?.restoreContext(), 600), { once: true });
     setTimeout(() => ext?.loseContext(), 2000);
-    setTimeout(() => ext?.restoreContext(), 2600);
+  }
+
+  if (params.has('still')) {
+    const until = Number(params.get('still')) || 1.6;
+    const tick = (dt: number): void => {
+      step(dt);
+      for (let i = 0; i < events.length; i++) renderer.handleEvent(events[i] as SimEvent);
+      events.length = 0;
+      renderer.render(frame, dt);
+    };
+    renderer.resize(64, 30, 1);
+    const n = Math.max(1, Math.round(until * 30) - 1);
+    for (let i = 0; i < n; i++) tick(1 / 30);
+    resize();
+    tick(1 / 30);
+    api.frames = 3;
+    if (params.get('hold') !== '1') return;
   }
 
   let last = performance.now();

@@ -17,6 +17,9 @@ import { DecalShape } from '../entities/batches';
 import type { VisualContext } from '../entities/registries';
 import { ART, VFX_ARCHETYPES, VisualRegistry } from '../visualIds';
 import type { ParsedVisualId } from '../visualIds';
+import { PulseKind, drawPulse } from './inkPulses';
+
+export { PulseKind } from './inkPulses';
 
 export type VfxEvent = Extract<SimEvent, { t: 'vfx' }>;
 export type VfxHandler = (e: VfxEvent, parsed: ParsedVisualId, sys: VfxSystem) => void;
@@ -40,9 +43,10 @@ export function registerVfxLayer(factory: VfxLayerFactory): void {
   layerFactories.push(factory);
 }
 
-interface Pulse {
+export interface Pulse {
   active: boolean;
-  kind: number; // 0 ring+flash, 1 pillar, 2 slash cone, 3 line, 4 rune
+  /** See PulseKind. */
+  kind: number;
   x: number;
   y: number;
   z: number;
@@ -55,6 +59,8 @@ interface Pulse {
   r0: number;
   r1: number;
   intensity: number;
+  /** Varies torn shapes and scatter patterns between pulses. */
+  seed: number;
 }
 
 interface Telegraph {
@@ -75,64 +81,76 @@ interface Telegraph {
 const MAX_PULSES = 96;
 const MAX_TELEGRAPHS = 64;
 
-const PULSE_RING = 0;
-const PULSE_PILLAR = 1;
-const PULSE_SLASH = 2;
-const PULSE_LINE = 3;
-const PULSE_RUNE = 4;
-
 function defaultHandler(e: VfxEvent, p: ParsedVisualId, sys: VfxSystem): void {
   const color = e.color ?? p.color;
   const s = (e.scale ?? 1) * p.size;
   const dur = e.dur && e.dur > 0 ? e.dur : 0;
+  const K = PulseKind;
+  const dir = e.dir ?? 0;
+  /** What an element is made of when it breaks out: tongues of fire, splinters of ice, or drawn petals of light. */
+  const matter = (x: number, y: number, r: number, t: number): void => {
+    if (p.element === 'fire' || p.element === 'lava') sys.pulse(K.Flames, x, y, 0, color, t, r * 0.35, r, 1.5);
+    else if (p.element === 'frost') sys.pulse(K.Shards, x, y, 0, color, t * 1.5, r * 0.3, r, 1.15);
+    else sys.pulse(K.Petals, x, y, 0.1, color, t, r * 0.3, r, 1.7);
+  };
   switch (p.archetype) {
     case 'hit':
-      sys.pulse(PULSE_RING, e.x, e.y, 0.9, color, dur || 0.2, 0.15 * s, 0.75 * s, 2.2);
+      sys.pulse(K.Star, e.x, e.y, 0.95, color, dur || 0.13, 0.3 * s, 0.85 * s, 1.9, dir);
+      sys.pulse(K.Sparks, e.x, e.y, 0.95, color, dur || 0.3, 0.2 * s, 1.5 * s, 2.0, dir);
       break;
     case 'explosion':
-      sys.pulse(PULSE_RING, e.x, e.y, 0.6, color, dur || 0.42, 0.4 * s, 2.6 * s, 3.2);
-      sys.light(e.x, e.y, 1.0, color, 2.4 * s, 7 * Math.sqrt(s), 0.35);
+      sys.pulse(K.Splat, e.x, e.y, 0, color, dur || 0.5, 0.9 * s, 2.5 * s, 1.6);
+      matter(e.x, e.y, 2.0 * s, dur || 0.6);
+      sys.pulse(K.Ring, e.x, e.y, 0.05, color, dur || 0.36, 0.8 * s, 3.1 * s, 1.8);
+      sys.pulse(K.Sparks, e.x, e.y, 0.5, color, dur || 0.5, 0.4 * s, 2.6 * s, 2.0, dir);
+      sys.light(e.x, e.y, 1.0, color, 2.2 * s, 7 * Math.sqrt(s), 0.4);
       break;
     case 'nova':
     case 'burst':
     case 'shatter':
-      sys.pulse(PULSE_RING, e.x, e.y, 0.5, color, dur || 0.38, 0.3 * s, 2.2 * s, 2.4);
-      sys.light(e.x, e.y, 1.0, color, 1.4 * s, 6, 0.3);
+      matter(e.x, e.y, 2.0 * s, dur || 0.55);
+      sys.pulse(K.Ring, e.x, e.y, 0.05, color, dur || 0.42, 0.4 * s, 2.7 * s, 1.7);
+      if (p.element === 'frost') sys.pulse(K.Crack, e.x, e.y, 0, color, 1.1, 2.0 * s, 2.4 * s, 0.9);
+      sys.light(e.x, e.y, 1.0, color, 1.4 * s, 6, 0.35);
       break;
     case 'slash':
-      sys.pulse(PULSE_SLASH, e.x, e.y, 0.9, color, dur || 0.16, 1.2 * s, 2.0 * s, 2.6, e.dir ?? 0);
+      sys.pulse(K.Slash, e.x, e.y, 0.95, color, dur || 0.27, 2.3 * s, 2.45 * s, 1.7, dir);
       break;
     case 'pillar':
     case 'levelup':
     case 'teleport':
     case 'spawn':
-      sys.pulse(PULSE_PILLAR, e.x, e.y, 0, color, dur || 0.5, 0.5 * s, 1.1 * s, 2.2);
-      sys.pulse(PULSE_RING, e.x, e.y, 0.1, color, dur || 0.4, 0.2 * s, 1.5 * s, 1.6);
+      sys.pulse(K.Pillar, e.x, e.y, 0, color, dur || 0.5, 0.5 * s, 1.1 * s, 2.2);
+      sys.pulse(K.Rune, e.x, e.y, 0.1, color, dur || 0.5, 0.8 * s, 1.4 * s, 1.4);
       break;
     case 'beam':
     case 'chain':
-      sys.pulse(PULSE_LINE, e.x, e.y, 1.0, color, dur || 0.22, 0.25 * s, 0.25 * s, 2.6, 0, e.x2 ?? e.x, e.y2 ?? e.y);
+      sys.pulse(K.Line, e.x, e.y, 1.0, color, dur || 0.22, 0.25 * s, 0.25 * s, 2.6, 0, e.x2 ?? e.x, e.y2 ?? e.y);
       break;
-    case 'heal':
-      sys.pulse(PULSE_PILLAR, e.x, e.y, 0, color === p.color && !p.hasElement ? 0x8fe36a : color, dur || 0.6, 0.4 * s, 0.9 * s, 1.6);
-      sys.pulse(PULSE_RUNE, e.x, e.y, 0, color === p.color && !p.hasElement ? 0x8fe36a : color, dur || 0.6, 1.0 * s, 1.3 * s, 1.4);
+    case 'heal': {
+      const c = color === p.color && !p.hasElement ? 0x8fe36a : color;
+      sys.pulse(K.Pillar, e.x, e.y, 0, c, dur || 0.6, 0.4 * s, 0.9 * s, 1.6);
+      sys.pulse(K.Rune, e.x, e.y, 0, c, dur || 0.6, 1.0 * s, 1.3 * s, 1.4);
       break;
+    }
     case 'shield':
     case 'aura':
     case 'cast':
-      sys.pulse(PULSE_RUNE, e.x, e.y, 0, p.hasElement || e.color !== undefined ? color : ART.soulCyan, dur || 0.45, 0.8 * s, 1.2 * s, 1.5);
+      sys.pulse(K.Rune, e.x, e.y, 0, p.hasElement || e.color !== undefined ? color : ART.soulCyan, dur || 0.45, 0.8 * s, 1.25 * s, 1.5);
       break;
     case 'ground_crack':
-      sys.pulse(PULSE_RUNE, e.x, e.y, 0, color, dur || 1.2, 1.4 * s, 1.5 * s, 1.2);
+      sys.pulse(K.Crack, e.x, e.y, 0, color, dur || 1.5, 2.1 * s, 2.3 * s, p.hasElement ? 1.6 : 0.5, dir);
+      if (p.element === 'fire') sys.pulse(K.Flames, e.x, e.y, 0, color, 0.5, 0.4 * s, 1.5 * s, 1.4);
       break;
     case 'death':
-      sys.pulse(PULSE_RING, e.x, e.y, 0.7, color, dur || 0.5, 0.3 * s, 1.6 * s, 1.6);
+      sys.pulse(K.Petals, e.x, e.y, 0.2, color, dur || 0.55, 0.3 * s, 1.5 * s, 1.3);
+      sys.pulse(K.Sparks, e.x, e.y, 0.6, color, dur || 0.5, 0.2 * s, 1.6 * s, 1.5, dir);
       break;
     case 'pickup':
-      sys.pulse(PULSE_RING, e.x, e.y, 0.8, color, dur || 0.25, 0.1, 0.6 * s, 1.8);
+      sys.pulse(K.Star, e.x, e.y, 0.8, color, dur || 0.2, 0.1, 0.6 * s, 1.6);
       break;
     default:
-      sys.pulse(PULSE_RING, e.x, e.y, 0.6, color, dur || 0.3, 0.2 * s, 1.4 * s, 2);
+      sys.pulse(K.Ring, e.x, e.y, 0.1, color, dur || 0.3, 0.2 * s, 1.4 * s, 1.8);
   }
 }
 
@@ -144,11 +162,11 @@ export function registerVfx(idOrArchetype: string, handler: VfxHandler): void {
 }
 
 const TELEGRAPH_COLORS: Record<string, [fill: number, intensity: number]> = {
-  danger: [0xe0432f, 1.9],
-  boss: [0xff3a1e, 2.5],
-  hazard: [0xff8a2c, 1.8],
-  heal: [0x8fe36a, 1.4],
-  soul: [ART.soulCyan, 1.5],
+  danger: [0xff3516, 1.25],
+  boss: [0xff2a10, 1.5],
+  hazard: [0xff7a1c, 1.2],
+  heal: [0x8fe36a, 1.0],
+  soul: [ART.soulCyan, 1.0],
 };
 
 export class VfxSystem {
@@ -162,7 +180,7 @@ export class VfxSystem {
     private readonly root: Object3D,
   ) {
     for (let i = 0; i < MAX_PULSES; i++) {
-      this.pulses.push({ active: false, kind: 0, x: 0, y: 0, z: 0, x2: 0, y2: 0, dir: 0, color: 0, t: 0, dur: 1, r0: 0, r1: 1, intensity: 1 });
+      this.pulses.push({ active: false, kind: 0, x: 0, y: 0, z: 0, x2: 0, y2: 0, dir: 0, color: 0, t: 0, dur: 1, r0: 0, r1: 1, intensity: 1, seed: 0 });
     }
     for (let i = 0; i < MAX_TELEGRAPHS; i++) {
       this.telegraphs.push({ active: false, id: 0, shape: { k: 'circle', r: 1 }, x: 0, y: 0, dir: 0, dur: 1, t: 0, follow: 0, style: 'danger', hostile: true, ending: -1 });
@@ -183,6 +201,7 @@ export class VfxSystem {
     const p = this.pulses[this.pulseCursor] as Pulse;
     this.pulseCursor = (this.pulseCursor + 1) % MAX_PULSES;
     p.active = true;
+    p.seed = this.pulseCursor * 1.618 + 0.37;
     p.kind = kind;
     p.x = x;
     p.y = y;
@@ -304,19 +323,19 @@ export class VfxSystem {
       const sh = t.shape;
       switch (sh.k) {
         case 'circle':
-          ctx.decals.push(DecalShape.Circle, t.x, t.y, sh.r, sh.r, 0, style[0], intensity, alpha, fill, 0, edge / Math.max(0.6, sh.r * 0.5));
+          ctx.decals.push(DecalShape.Circle, t.x, t.y, sh.r, sh.r, 0, style[0], intensity, alpha, fill, 0, edge / Math.max(0.6, sh.r * 0.5), 0.032, t.hostile ? 0.9 : 0.35);
           break;
         case 'ring':
-          ctx.decals.push(DecalShape.Ring, t.x, t.y, sh.r, sh.r, 0, style[0], intensity, alpha, fill, Math.min(0.95, sh.inner / Math.max(1e-3, sh.r)), edge / Math.max(0.6, sh.r * 0.5));
+          ctx.decals.push(DecalShape.Ring, t.x, t.y, sh.r, sh.r, 0, style[0], intensity, alpha, fill, Math.min(0.95, sh.inner / Math.max(1e-3, sh.r)), edge / Math.max(0.6, sh.r * 0.5), 0.032, t.hostile ? 0.9 : 0.35);
           break;
         case 'cone':
-          ctx.decals.push(DecalShape.Cone, t.x, t.y, sh.r, sh.r, t.dir, style[0], intensity, alpha, fill, sh.half, edge / Math.max(0.6, sh.r * 0.5));
+          ctx.decals.push(DecalShape.Cone, t.x, t.y, sh.r, sh.r, t.dir, style[0], intensity, alpha, fill, sh.half, edge / Math.max(0.6, sh.r * 0.5), 0.032, t.hostile ? 0.9 : 0.35);
           break;
         case 'rect': {
           const hl = sh.len * 0.5;
           const cx = t.x + Math.cos(t.dir) * hl;
           const cy = t.y + Math.sin(t.dir) * hl;
-          ctx.decals.push(DecalShape.Rect, cx, cy, sh.width * 0.5, hl, t.dir, style[0], intensity, alpha, fill, 0, edge / Math.max(0.4, sh.width * 0.5));
+          ctx.decals.push(DecalShape.Rect, cx, cy, sh.width * 0.5, hl, t.dir, style[0], intensity, alpha, fill, 0, edge / Math.max(0.4, sh.width * 0.5), 0.032, t.hostile ? 0.9 : 0.35);
           break;
         }
         default:
@@ -333,33 +352,7 @@ export class VfxSystem {
         p.active = false;
         continue;
       }
-      const u = p.t / p.dur;
-      const out = 1 - (1 - u) * (1 - u);
-      const fade = (1 - u) * (1 - u);
-      const r = p.r0 + (p.r1 - p.r0) * out;
-      switch (p.kind) {
-        case PULSE_RING:
-          ctx.decals.push(DecalShape.Ring, p.x, p.y, r, r, 0, p.color, p.intensity, fade, 0, 0.72, 0.18);
-          ctx.glows.push(p.x, p.y, p.z, r * 0.9 + 0.2, p.color, p.intensity * 0.5 * fade, 2);
-          break;
-        case PULSE_PILLAR:
-          ctx.glows.pushBeam(p.x, p.y, 0, r * 0.5, 3.4 + out * 1.2, p.color, p.intensity * 0.5 * fade);
-          ctx.decals.push(DecalShape.Blob, p.x, p.y, r * 1.6, r * 1.6, 0, p.color, p.intensity * 0.7, fade);
-          break;
-        case PULSE_SLASH:
-          ctx.decals.push(DecalShape.Cone, p.x, p.y, r, r, p.dir, p.color, p.intensity, fade, 1, 0.95, 0.12);
-          break;
-        case PULSE_LINE: {
-          const n = 7;
-          for (let k = 0; k <= n; k++) {
-            const f = k / n;
-            ctx.glows.push(p.x + (p.x2 - p.x) * f, p.y + (p.y2 - p.y) * f, p.z, r * 2.2, p.color, p.intensity * 0.45 * fade, 2.4);
-          }
-          break;
-        }
-        default:
-          ctx.decals.push(DecalShape.Rune, p.x, p.y, r, r, 0, p.color, p.intensity * 1.3, Math.min(1, u * 8) * fade, 1, 0, 0.035);
-      }
+      drawPulse(p, ctx);
     }
   }
 
@@ -383,5 +376,3 @@ export class VfxSystem {
     this.layers.length = 0;
   }
 }
-
-export const PulseKind = { Ring: PULSE_RING, Pillar: PULSE_PILLAR, Slash: PULSE_SLASH, Line: PULSE_LINE, Rune: PULSE_RUNE } as const;

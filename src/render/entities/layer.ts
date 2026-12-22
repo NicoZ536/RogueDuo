@@ -29,6 +29,7 @@ import './defaults';
 import { drawPickup } from './defaults';
 import { HealthBarBatch, NumberBatch } from './overlays';
 import { projectileVisuals, zoneVisuals } from './registries';
+import { RelicBatch } from './relics';
 import type { EntityVisual, VisualContext } from './registries';
 import { StaticEntities } from './statics';
 
@@ -61,6 +62,7 @@ export class EntityLayer {
   readonly shadows = new DecalBatch(192, false, 1);
   readonly glows = new GlowBatch(512, 6);
   readonly shapes = new ShapeBatch(256, 5);
+  readonly relics = new RelicBatch(this.root);
   readonly bars = new HealthBarBatch(96, 20);
   readonly numbers = new NumberBatch(21);
   /** Animation / effect time scale (hit stop). */
@@ -98,7 +100,7 @@ export class EntityLayer {
     this.root.add(this.shadows.mesh, this.decals.mesh, this.glows.mesh, this.bars.mesh, this.numbers.mesh);
     this.shapes.addTo(this.root);
     this.statics = new StaticEntities(this.root, lights);
-    this.ctx = { time: 0, dt: 0, decals: this.decals, shadows: this.shadows, glows: this.glows, shapes: this.shapes, lights, camera, quality, reducedEffects: false, root: this.root };
+    this.ctx = { time: 0, dt: 0, decals: this.decals, shadows: this.shadows, glows: this.glows, shapes: this.shapes, relics: this.relics, lights, camera, quality, reducedEffects: false, root: this.root };
     this.info = {
       focusX: 0,
       focusY: 0,
@@ -268,6 +270,7 @@ export class EntityLayer {
     this.shadows.begin(frame.time);
     this.glows.begin();
     this.shapes.begin();
+    this.relics.begin();
     this.bars.begin();
 
     let visible = 0;
@@ -345,6 +348,7 @@ export class EntityLayer {
     this.shadows.end();
     this.glows.end();
     this.shapes.end();
+    this.relics.end();
     this.bars.end();
   }
 
@@ -533,6 +537,7 @@ export class EntityLayer {
     this.shadows.dispose();
     this.glows.dispose();
     this.shapes.dispose();
+    this.relics.dispose();
     this.bars.dispose();
     this.numbers.dispose();
   }

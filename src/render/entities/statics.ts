@@ -91,11 +91,11 @@ export class StaticEntities {
     const glow = s.def.glow ?? ART.coronaGold;
     if (e.flags & EntFlag.Active) {
       const pulse = 0.7 + 0.3 * Math.sin(ctx.time * 3 + e.id);
-      ctx.decals.push(DecalShape.Ring, e.x, e.y, 1.25, 1.25, 0, glow, 1.2 * pulse, 0.7, 0, 0.86, 0.3);
+      ctx.decals.push(DecalShape.Corona, e.x, e.y, 1.55, 1.55, 0, glow, 0.8 * pulse, 0.75, 1, 0, 0.03, 0.03, 0.6, e.id);
     }
     if (e.flags & EntFlag.Highlight) {
       const pulse = 0.6 + 0.4 * Math.sin(ctx.time * 4 + e.id);
-      ctx.decals.push(DecalShape.Rune, e.x, e.y, 1.7, 1.7, 0, glow, 1.6, 0.9 * pulse, 1, 0, 0.03);
+      ctx.decals.push(DecalShape.Rune, e.x, e.y, 1.9, 1.9, 0, glow, 1.3, 0.9 * pulse, 1, 0, 0.03, 0.03, 0.6, e.id);
       ctx.glows.pushBeam(e.x, e.y, 0, 0.3, 3.2, glow, 0.5 * pulse);
     }
   }

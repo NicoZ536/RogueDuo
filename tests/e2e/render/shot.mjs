@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const [base, ...shots] = process.argv.slice(2);
-const outDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../artifacts/render');
+const outDir = process.env.SHOT_OUT ? path.resolve(process.env.SHOT_OUT) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../artifacts/render");
 mkdirSync(outDir, { recursive: true });
 const width = Number(process.env.SHOT_W ?? 852);
 const height = Number(process.env.SHOT_H ?? 393);

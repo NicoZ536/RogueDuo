@@ -9,6 +9,7 @@
 import { Color, DirectionalLight, FogExp2, HemisphereLight, Object3D, PCFShadowMap, PointLight, Vector3 } from 'three';
 import type { Scene, WebGLRenderer } from 'three';
 import type { QualitySettings } from '../api';
+import type { InkSharedUniforms } from '../ink/shared';
 import { MAX_POINT_LIGHTS } from '../quality';
 import type { LightProfile, LightState } from './profile';
 import { createLightState, lerpLightState, profileToState } from './profile';
@@ -79,8 +80,8 @@ export class LightRig {
     const cam = this.key.shadow.camera;
     cam.near = 1;
     cam.far = 120;
-    this.key.shadow.bias = -0.0006;
-    this.key.shadow.normalBias = 0.035;
+    this.key.shadow.bias = -0.0012;
+    this.key.shadow.normalBias = 0.06;
     for (let i = 0; i < MAX_SOURCES; i++) {
       this.sources.push({
         active: false,
@@ -345,6 +346,25 @@ export class LightRig {
       light.intensity = s.intensity * s.radius * s.radius * scale * fade * env * fl;
     }
     this.activeLights = chosen;
+  }
+
+  /**
+   * Write the blended ink state into the shared shader block. `pixelScale` = device pixels of the scene target per
+   * CSS pixel (the hatch spacing is authored in CSS pixels so it reads the same on every display density).
+   */
+  applyInk(shared: InkSharedUniforms, pixelScale: number): void {
+    const st = this.state;
+    shared.uInk.value.copy(st.inkColor);
+    shared.uCorona.value.set(st.coronaColor.r, st.coronaColor.g, st.coronaColor.b, st.coronaStrength);
+    const period = Math.max(2.2, st.hatchPeriod * Math.max(0.5, pixelScale));
+    // ground hatching runs along the eclipse rays: the lines' normal is perpendicular to the light azimuth
+    const az = Math.atan2(st.keyDir.z, st.keyDir.x);
+    shared.uHatch.value.set(period, st.hatch, az + Math.PI / 2, st.stipple);
+    shared.uGlowA.value.copy(st.glowA);
+    shared.uGlowB.value.copy(st.glowB);
+    shared.uEclipseDirW.value.copy(st.keyDir);
+    shared.uRimColor.value.copy(st.charRimColor);
+    shared.uRimStrength.value = st.charRimStrength;
   }
 
   get shadowsEnabled(): boolean {

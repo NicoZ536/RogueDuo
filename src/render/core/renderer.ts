@@ -16,12 +16,14 @@ import { CameraRig } from '../camera/cameraRig';
 import { EntityLayer } from '../entities/layer';
 import type { PlayerAppearance } from '../entities/layer';
 import '../env/defaultKit';
+import '../env/kits/fluesterwald';
+import '../env/kits/generic';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import '../models';
-import { getCharacterDepthMaterial, getPropMaterial, sharedCharacterUniforms } from '../models/material';
+import { getCharacterDepthMaterial, getPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
 import { PortraitStudio } from '../portrait/studio';
 import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange, sanitizeQuality } from '../quality';
 import { PulseKind, VfxSystem } from '../vfx/system';
@@ -129,12 +131,13 @@ export class Renderer implements GameRendererInternals {
   private applyQuality(): void {
     const q = this.quality;
     this.lights.applyQuality(q);
-    this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa' });
+    this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa', outline: q.preset === 'low' ? 'lite' : 'full' });
     const range = dynamicScaleRange(q);
     this.dynres.configure(range.min, range.max);
     this.entities.setQuality(q);
     // light counts / shadow toggles change the lit programs
     getPropMaterial().needsUpdate = true;
+    getTallPropMaterial().needsUpdate = true;
     getCharacterDepthMaterial().needsUpdate = true;
   }
 
@@ -331,6 +334,22 @@ export class Renderer implements GameRendererInternals {
     }
   }
 
+  /** The corona's light travels with the two heroes (see ink/glsl.ts, uHero). */
+  private lightHeroes(local: ViewEntity | null, partner: ViewEntity | null, dt: number): void {
+    const slots = sharedCharacterUniforms.uHero.value;
+    const k = 1 - Math.exp(-6 * dt);
+    for (let i = 0; i < 2; i++) {
+      const e = i === 0 ? local : partner;
+      const v = slots[i as 0 | 1];
+      if (e) {
+        v.x = e.x;
+        v.y = e.y;
+        v.z = i === 0 ? 3.6 : 3.0;
+      }
+      v.w += ((e ? 1 : 0) - v.w) * k;
+    }
+  }
+
   // ── frame ───────────────────────────────────────────────────────────────────────────────────────────
 
   render(frame: FrameView, dt: number): void {
@@ -370,6 +389,10 @@ export class Renderer implements GameRendererInternals {
     sharedCharacterUniforms.uRimColor.value.copy(st.charRimColor);
     sharedCharacterUniforms.uRimStrength.value = st.charRimStrength;
     sharedCharacterUniforms.uTime.value = this.time % 1000;
+    this.lightHeroes(local, partner, step);
+    this.lights.applyInk(sharedCharacterUniforms, Math.min(this.dpr, this.quality.maxDpr) * this.post.currentScale);
+    this.post.near = rig.camera.near;
+    this.post.far = rig.camera.far;
 
     const three = this.three;
     three.info.reset();

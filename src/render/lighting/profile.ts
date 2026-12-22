@@ -34,7 +34,43 @@ export interface LightProfile {
   };
   bloom: { threshold: number; knee: number; intensity: number };
   vignette: { intensity: number; color: number };
+  /**
+   * Ink language of the scene ("Kupferstich" look). Optional — the defaults below apply when a profile omits it.
+   *   color            ink (hatching, contours): black with a hue cast
+   *   corona           colour / strength of the thin rim every figure gets from the eclipse's direction
+   *   hatch            0..1 strength of the engraved shadow lines, hatchPeriod = line spacing in CSS pixels
+   *   stipple          0..1 strength of stippled tone (moss, foliage, stone, skin)
+   *   outline / crease 0..1 strength of the depth contour and of crease lines
+   *   glowA / glowB    colours of the two baked glow channels of a room's light cookie
+   */
+  ink?: Partial<InkProfile>;
 }
+
+export interface InkProfile {
+  color: number;
+  corona: number;
+  coronaStrength: number;
+  hatch: number;
+  hatchPeriod: number;
+  stipple: number;
+  outline: number;
+  crease: number;
+  glowA: number;
+  glowB: number;
+}
+
+export const DEFAULT_INK: InkProfile = {
+  color: 0x120c1d,
+  corona: 0xffd58a,
+  coronaStrength: 1.1,
+  hatch: 0.85,
+  hatchPeriod: 2.6,
+  stipple: 0.7,
+  outline: 0.92,
+  crease: 0.45,
+  glowA: 0x35e8cc,
+  glowB: 0xffb45a,
+};
 
 /** Deep-partial override used for variants. */
 export type LightProfilePatch = { [K in keyof LightProfile]?: LightProfile[K] extends object ? Partial<LightProfile[K]> : LightProfile[K] };
@@ -66,7 +102,11 @@ function patch(base: LightProfile, p: LightProfilePatch): LightProfile {
   for (const k of Object.keys(p) as (keyof LightProfile)[]) {
     const v = p[k];
     if (v === undefined) continue;
-    if (typeof v === 'object') Object.assign(out[k] as object, v);
+    if (typeof v === 'object') {
+      const rec = out as unknown as Record<string, unknown>;
+      if (rec[k] === undefined || rec[k] === null) rec[k] = {};
+      Object.assign(rec[k] as object, v);
+    }
     else (out as unknown as Record<string, unknown>)[k] = v;
   }
   return out;
@@ -201,6 +241,24 @@ deriveLightProfile('portrait', null, {
   grading: { exposure: 1.3, lift: [0.008, 0.006, 0.014], gamma: [1, 1, 1], gain: [1, 0.99, 0.97], tint: 0xffffff, saturation: 1.06, contrast: 1.05 },
   vignette: { intensity: 0, color: 0x000000 },
 });
+// One sun for the whole world: the eclipse stands in the north-west everywhere, so shadows fall towards the camera and
+// every sheet of water can catch the disc. The cool fill comes from the opposite side.
+// The older moods were authored for smooth shading; in ink the shade is a flat wash, so its colour is pulled towards the
+// common violet-blue and only the light keeps the region's hue.
+const mixHex = (a: number, b: number, k: number): number => new Color(a).lerp(new Color(b), k).getHex();
+for (const [key, p] of profiles) {
+  if (key === 'portrait') continue;
+  p.ambient.sky = mixHex(p.ambient.sky, 0x5f6c98, 0.6);
+  p.ambient.ground = mixHex(p.ambient.ground, 0x322e42, 0.6);
+  p.rim.color = mixHex(p.rim.color, 0x6f86b8, 0.45);
+  p.rim.intensity = Math.min(0.85, p.rim.intensity);
+  p.grading.saturation = Math.min(1, p.grading.saturation);
+  p.grading.exposure = Math.min(1.2, p.grading.exposure);
+  p.key.azimuth = -112;
+  p.key.elevation = 50;
+  p.rim.azimuth = 58;
+  p.rim.elevation = 28;
+}
 // A darker, redder mood while the eclipse is total (default for 'env' change 'eclipse').
 for (const scene of ['fluesterwald', 'aschelande', 'versunkenes_reich', 'frostkrone', 'vergessene_wueste', 'abgrund', 'finsternis']) {
   const b = getLightProfile(scene);
@@ -233,6 +291,14 @@ export interface LightState {
   shadowStrength: number;
   pointLightScale: number;
   grade: GradeState;
+  inkColor: Color;
+  coronaColor: Color;
+  coronaStrength: number;
+  hatch: number;
+  hatchPeriod: number;
+  stipple: number;
+  glowA: Color;
+  glowB: Color;
 }
 
 export function createLightState(): LightState {
@@ -254,6 +320,14 @@ export function createLightState(): LightState {
     shadowStrength: 0.8,
     pointLightScale: 1,
     grade: createGradeState(),
+    inkColor: new Color(),
+    coronaColor: new Color(),
+    coronaStrength: 1,
+    hatch: 0.85,
+    hatchPeriod: 2.6,
+    stipple: 0.7,
+    glowA: new Color(),
+    glowB: new Color(),
   };
 }
 
@@ -295,6 +369,18 @@ export function profileToState(p: LightProfile, out: LightState): void {
   g.bloomIntensity = p.bloom.intensity;
   g.vignetteIntensity = p.vignette.intensity;
   g.vignetteColor.setHex(p.vignette.color);
+  const ink = p.ink;
+  out.inkColor.setHex(ink?.color ?? DEFAULT_INK.color);
+  out.coronaColor.setHex(ink?.corona ?? DEFAULT_INK.corona);
+  out.coronaStrength = ink?.coronaStrength ?? DEFAULT_INK.coronaStrength;
+  out.hatch = ink?.hatch ?? DEFAULT_INK.hatch;
+  out.hatchPeriod = ink?.hatchPeriod ?? DEFAULT_INK.hatchPeriod;
+  out.stipple = ink?.stipple ?? DEFAULT_INK.stipple;
+  out.glowA.setHex(ink?.glowA ?? DEFAULT_INK.glowA);
+  out.glowB.setHex(ink?.glowB ?? DEFAULT_INK.glowB);
+  g.outline = ink?.outline ?? DEFAULT_INK.outline;
+  g.outlineCrease = ink?.crease ?? DEFAULT_INK.crease;
+  g.inkColor.copy(out.inkColor);
 }
 
 function mix(x: number, y: number, t: number): number {
@@ -333,4 +419,15 @@ export function lerpLightState(a: LightState, b: LightState, t: number, out: Lig
   g.bloomIntensity = mix(ga.bloomIntensity, gb.bloomIntensity, t);
   g.vignetteIntensity = mix(ga.vignetteIntensity, gb.vignetteIntensity, t);
   g.vignetteColor.lerpColors(ga.vignetteColor, gb.vignetteColor, t);
+  out.inkColor.lerpColors(a.inkColor, b.inkColor, t);
+  out.coronaColor.lerpColors(a.coronaColor, b.coronaColor, t);
+  out.coronaStrength = mix(a.coronaStrength, b.coronaStrength, t);
+  out.hatch = mix(a.hatch, b.hatch, t);
+  out.hatchPeriod = mix(a.hatchPeriod, b.hatchPeriod, t);
+  out.stipple = mix(a.stipple, b.stipple, t);
+  out.glowA.lerpColors(a.glowA, b.glowA, t);
+  out.glowB.lerpColors(a.glowB, b.glowB, t);
+  g.outline = mix(ga.outline, gb.outline, t);
+  g.outlineCrease = mix(ga.outlineCrease, gb.outlineCrease, t);
+  g.inkColor.copy(out.inkColor);
 }

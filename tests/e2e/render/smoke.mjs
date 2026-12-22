@@ -129,7 +129,7 @@ try {
     const s = snap.stats;
     if (!s) return fail(name, 'no stats');
     if (s.drawCalls > 150) fail(name, `draw calls ${s.drawCalls} > 150`);
-    if (s.triangles > 250000) fail(name, `triangles ${s.triangles} > 250000`);
+    if (s.triangles > 300000) fail(name, `triangles ${s.triangles} > 300000`);
     if (s.lights > 4) fail(name, `point lights ${s.lights} > 4`);
     if (s.width !== 1704 || s.height !== 786) fail(name, `unexpected internal resolution ${s.width}x${s.height}`);
     if (s.totalEnts < 30) fail(name, `expected at least 30 entity visuals, got ${s.totalEnts}`);

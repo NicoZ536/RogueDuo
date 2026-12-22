@@ -7,10 +7,12 @@
  *   ShapeBatch  unlit HDR solids (octahedron, sphere, box, arrow) for projectile cores and pickups
  */
 import {
+  AddEquation,
   AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   Color,
+  CustomBlending,
   DoubleSide,
   DynamicDrawUsage,
   InstancedBufferAttribute,
@@ -20,101 +22,17 @@ import {
   Mesh,
   MeshBasicMaterial,
   NormalBlending,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
   ShaderMaterial,
 } from 'three';
 import type { Object3D } from 'three';
 import { box, cone, crystal, cyl, sphere } from '../models/primitives';
 import type { Tris } from '../models/primitives';
+import { loft } from '../models/sculpt';
+import { DECAL_FRAG, DECAL_VERT, DecalShape } from './decalShader';
 
-export const DecalShape = { Blob: 0, Circle: 1, Ring: 2, Cone: 3, Rect: 4, Rune: 5 } as const;
-
-const DECAL_VERT = /* glsl */ `
-attribute vec4 aXform;   // x, z, rotation (radians, around Y), y offset
-attribute vec4 aSize;    // half width (local x), half length (local z), shape, param1
-attribute vec4 aColor;   // rgb (HDR), alpha
-attribute vec4 aParams;  // fill 0..1, param2, edge width (uv units), time offset
-varying vec2 vUv;
-varying vec4 vColor;
-varying vec4 vShape;     // shape, param1, fill, param2
-varying vec2 vEdge;
-#include <fog_pars_vertex>
-void main() {
-  vUv = position.xz;      // -1..1
-  float c = cos(aXform.z);
-  float s = sin(aXform.z);
-  vec2 l = position.xz * aSize.xy;
-  vec3 world = vec3(aXform.x + l.x * c + l.y * s, aXform.w, aXform.y - l.x * s + l.y * c);
-  vColor = aColor;
-  vShape = vec4(aSize.z, aSize.w, aParams.x, aParams.y);
-  vEdge = vec2(aParams.z, aParams.w);
-  vec4 mvPosition = viewMatrix * vec4(world, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}`;
-
-const DECAL_FRAG = /* glsl */ `
-uniform float uTime;
-varying vec2 vUv;
-varying vec4 vColor;
-varying vec4 vShape;
-varying vec2 vEdge;
-#include <fog_pars_fragment>
-void main() {
-  float shape = vShape.x;
-  float r = length(vUv);
-  float a = 0.0;
-  float glow = 0.0;
-  float ew = max(vEdge.x, 0.01);
-  if (shape < 0.5) {
-    // soft blob (shadows, glows)
-    a = 1.0 - smoothstep(0.25, 1.0, r);
-    a *= a;
-  } else if (shape < 2.5) {
-    // circle (1) / ring (2, inner radius = param1)
-    float inner = shape < 1.5 ? 0.0 : vShape.y;
-    float inside = step(r, 1.0) * step(inner, r);
-    float edge = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, r);
-    if (inner > 0.0) edge = max(edge, 1.0 - smoothstep(inner + ew * 0.4, inner + ew * 2.0, r));
-    float fillR = inner + (1.0 - inner) * vShape.z;
-    float fill = step(r, fillR);
-    float front = smoothstep(fillR - 0.1, fillR, r) * fill;
-    a = inside * (0.05 + 0.05 * (1.0 - r) + fill * 0.22 + front * 0.3 + edge * 0.9);
-  } else if (shape < 3.5) {
-    // cone: apex at the centre pointing along +v, half angle = param1
-    float ang = abs(atan(vUv.x, vUv.y));
-    float halfAng = vShape.y;
-    float inside = step(r, 1.0) * step(ang, halfAng);
-    float edgeR = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, r);
-    float edgeA = smoothstep(halfAng - ew * 1.6 / max(r, 0.15), halfAng - ew * 0.3 / max(r, 0.15), ang);
-    float fill = step(r, vShape.z);
-    float front = smoothstep(vShape.z - 0.1, vShape.z, r) * fill;
-    a = inside * (0.06 + fill * 0.22 + front * 0.3 + max(edgeR, edgeA) * 0.9);
-  } else if (shape < 4.5) {
-    // rect: starts at v = -1 and fills towards v = +1
-    vec2 q = abs(vUv);
-    float aspect = max(vShape.y, 0.05); // half width / half length
-    float ex = smoothstep(1.0 - ew * 2.0, 1.0 - ew * 0.4, q.x);
-    float ey = smoothstep(1.0 - ew * 2.0 * aspect, 1.0 - ew * 0.4 * aspect, q.y);
-    float prog = vUv.y * 0.5 + 0.5;
-    float fill = step(prog, vShape.z);
-    float front = smoothstep(vShape.z - 0.08, vShape.z, prog) * fill;
-    a = 0.06 + fill * 0.22 + front * 0.3 + max(ex, ey) * 0.9;
-  } else {
-    // rune circle: double ring with rotating dashes
-    float ang = atan(vUv.x, vUv.y) + uTime * 0.6 + vEdge.y;
-    float ring1 = 1.0 - smoothstep(0.0, ew, abs(r - 0.94));
-    float ring2 = (1.0 - smoothstep(0.0, ew, abs(r - 0.7))) * step(0.0, sin(ang * 8.0));
-    float spokes = (1.0 - smoothstep(0.0, 0.12, abs(sin(ang * 3.0)))) * step(r, 0.7) * step(0.3, r) * 0.6;
-    a = step(r, 1.0) * (0.06 * (1.0 - r) + ring1 + ring2 * 0.8 + spokes * 0.4) * (0.4 + 0.6 * vShape.z);
-  }
-  vec4 col = vec4(vColor.rgb, a * vColor.a);
-  #ifdef PREMULT
-    gl_FragColor = vec4(col.rgb * col.a, col.a);
-  #else
-    gl_FragColor = col;
-  #endif
-  #include <fog_fragment>
-}`;
+export { DecalShape } from './decalShader';
 
 function setupInstanced(geo: InstancedBufferGeometry, name: string, itemSize: number, capacity: number): InstancedBufferAttribute {
   const attr = new InstancedBufferAttribute(new Float32Array(capacity * itemSize), itemSize);
@@ -173,7 +91,14 @@ export class DecalBatch {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
-    if (additive) mat.defines = { PREMULT: '' };
+    if (additive) {
+      // premultiplied: light is added, ink covers (see DECAL_FRAG)
+      mat.defines = { PREMULT: '' };
+      mat.blending = CustomBlending;
+      mat.blendEquation = AddEquation;
+      mat.blendSrc = OneFactor;
+      mat.blendDst = OneMinusSrcAlphaFactor;
+    }
     this.mesh = new Mesh(geo, mat);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = renderOrder;
@@ -188,8 +113,9 @@ export class DecalBatch {
   /**
    * Push one decal. Positions are sim coordinates (x, y); `dir` is the sim facing angle (0 = +x).
    * halfW = half extent across `dir`, halfL = half extent along `dir`. For circles pass the radius twice.
+   * `cover` 0..1 = how much ink the shape lays over the ground (0 = pure light), `seed` varies torn shapes.
    */
-  push(shape: number, x: number, y: number, halfW: number, halfL: number, dir: number, colorHex: number, intensity: number, alpha: number, fill = 1, param1 = 0, edge = 0.06, height = 0.03): void {
+  push(shape: number, x: number, y: number, halfW: number, halfL: number, dir: number, colorHex: number, intensity: number, alpha: number, fill = 1, param1 = 0, edge = 0.06, height = 0.03, cover = 0, seed = -1): void {
     const i = this.count;
     if (i >= this.capacity) return;
     this.count = i + 1;
@@ -213,9 +139,9 @@ export class DecalBatch {
     col[o + 3] = alpha;
     const pr = this.params.array as Float32Array;
     pr[o] = fill;
-    pr[o + 1] = 0;
+    pr[o + 1] = cover;
     pr[o + 2] = edge;
-    pr[o + 3] = i * 1.37;
+    pr[o + 3] = seed >= 0 ? seed : i * 1.37;
   }
 
   end(): void {
@@ -356,6 +282,19 @@ export class GlowBatch {
   }
 }
 
+/** Bake a colour factor per vertex. */
+function shade(g: BufferGeometry, fn: (x: number, y: number, z: number, i: number) => [number, number, number]): void {
+  const p = g.getAttribute('position');
+  const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const [r, gg, b] = fn(p.getX(i), p.getY(i), p.getZ(i), i);
+    c[i * 3] = r;
+    c[i * 3 + 1] = gg;
+    c[i * 3 + 2] = b;
+  }
+  g.setAttribute('color', new BufferAttribute(c, 3));
+}
+
 function trisToGeometry(tris: Tris): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(tris), 3));
@@ -363,8 +302,8 @@ function trisToGeometry(tris: Tris): BufferGeometry {
   return g;
 }
 
-export const SolidShape = { Octa: 0, Sphere: 1, Box: 2, Arrow: 3 } as const;
-const SOLID_COUNT = 4;
+export const SolidShape = { Octa: 0, Sphere: 1, Box: 2, Arrow: 3, Flame: 4, Shard: 5 } as const;
+const SOLID_COUNT = 6;
 
 /** Unlit HDR solids, one InstancedMesh per shape. Local +Z is the "forward" axis of every shape. */
 export class ShapeBatch {
@@ -413,7 +352,28 @@ export class ShapeBatch {
       }
       geos.push(trisToGeometry(t));
     }
-    const material = new MeshBasicMaterial({ color: 0xffffff, fog: false });
+    {
+      // a tongue of flame along +Z: round belly, drawn-out, slightly curling tip; hot at the foot
+      const t: Tris = [];
+      loft(t, [[0, 0, 0, 0.12], [0, 0, 0.16, 0.3], [0, 0.03, 0.4, 0.26], [0, 0.1, 0.7, 0.13], [0, 0.22, 1, 0.004]], { sides: 7, subdiv: 1, side: [1, 0, 0] });
+      const g = trisToGeometry(t);
+      shade(g, (_x, _y, z) => [1, 1 - z * 0.62, 1 - z * 0.75]);
+      geos.push(g);
+    }
+    {
+      // an ice / crystal splinter along +Z: broken prism with one bevelled tip, facets drawn in two tones
+      const t: Tris = [];
+      loft(t, [[0, 0, 0, 0.2, 0.17], [0.02, 0, 0.55, 0.24, 0.2], [0.05, 0.02, 0.8, 0.17, 0.13], [0.1, 0.03, 1, 0.005]], { sides: 5, side: [1, 0, 0], capStart: 'flat' });
+      const g = trisToGeometry(t);
+      const n = g.getAttribute('normal');
+      shade(g, (_x, _y, z, i) => {
+        const f = 0.5 + 0.5 * Math.max(0, n.getX(i) * 0.5 + n.getY(i) * 0.75) + z * 0.12;
+        return [f * 0.86, f * 0.95, f];
+      });
+      geos.push(g);
+    }
+    for (const g of geos) if (!g.getAttribute('color')) shade(g, () => [1, 1, 1]);
+    const material = new MeshBasicMaterial({ color: 0xffffff, fog: false, vertexColors: true });
     material.toneMapped = false;
     for (let i = 0; i < SOLID_COUNT; i++) {
       const mesh = new InstancedMesh(geos[i] as BufferGeometry, material, capacity);

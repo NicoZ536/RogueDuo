@@ -32,6 +32,9 @@ import {
   Vector4,
   WebGLRenderTarget,
   NoColorSpace,
+  DepthTexture,
+  NearestFilter,
+  UnsignedIntType,
 } from 'three';
 import type { Texture, WebGLRenderer } from 'three';
 
@@ -129,8 +132,55 @@ uniform vec3 uVignetteColor;
 uniform float uFade;       // 0 = normal, 1 = fully faded to uFadeColor
 uniform vec3 uFadeColor;
 uniform float uTime;
+#ifdef USE_OUTLINE
+uniform sampler2D tDepth;
+uniform vec4 uDepth;       // near, far, outline strength, crease strength
+uniform vec4 uEdge;        // silhouette threshold lo / hi (metres), line reach in pixels, unused
+uniform vec3 uInkColor;
+#endif
 in vec2 vUv;
 out vec4 outColor;
+
+#ifdef USE_OUTLINE
+float depthTap(vec2 uv) {
+  return texture(tDepth, clamp(uv, vec2(0.0), uSceneUv.zw)).r;
+}
+/**
+ * Ink contour from the depth buffer. Second differences per axis (zero on any plane, so the pitched ground never
+ * inks itself); only the FAR side of a depth step is inked, so lines sit outside the silhouette and never eat the
+ * gold rim. Big steps (figure against distant ground) draw a heavier line than small ones (overlapping limbs):
+ * line weight follows depth, like a burin pressed harder.
+ */
+float inkOutline(vec2 uv) {
+  vec2 px = uSceneTexel * uEdge.z;
+  float dc = depthTap(uv);
+  if (dc >= 0.99999) return 0.0;
+  float n = uDepth.x;
+  float f = uDepth.y;
+  float zc = n * f / (f - dc * (f - n));
+  float k = zc * zc * (f - n) / (n * f);
+  float dl = depthTap(uv - vec2(px.x, 0.0));
+  float dr = depthTap(uv + vec2(px.x, 0.0));
+  float dd = depthTap(uv - vec2(0.0, px.y));
+  float du = depthTap(uv + vec2(0.0, px.y));
+  float sx = (2.0 * dc - dl - dr) * k;
+  float sy = (2.0 * dc - dd - du) * k;
+  float stepAxis = max(sx, sy);
+  float ink = smoothstep(uEdge.x, uEdge.y, stepAxis);
+#ifdef OUTLINE_FULL
+  float d1 = depthTap(uv + vec2(-px.x, -px.y));
+  float d2 = depthTap(uv + vec2( px.x,  px.y));
+  float d3 = depthTap(uv + vec2(-px.x,  px.y));
+  float d4 = depthTap(uv + vec2( px.x, -px.y));
+  float stepDiag = max(2.0 * dc - d1 - d2, 2.0 * dc - d3 - d4) * k;
+  ink = max(ink, smoothstep(uEdge.x, uEdge.y, stepDiag) * mix(0.38, 1.0, smoothstep(0.5, 1.6, stepDiag)));
+  // creases: small second differences of either sign (convex edges of masonry, the fold where a wall meets the ground)
+  float lap = abs(sx + sy);
+  ink = max(ink, smoothstep(0.014, 0.034, lap) * (1.0 - smoothstep(0.06, 0.11, lap)) * uDepth.w);
+#endif
+  return ink;
+}
+#endif
 
 vec4 sceneTap(vec2 uv) {
   return texture(tScene, clamp(uv, vec2(0.0), uSceneUv.zw));
@@ -186,6 +236,9 @@ void main() {
   col = mix(vec3(l), col, uSaturation);
   col = (col - 0.5) * uContrast + 0.5;
 #endif
+#ifdef USE_OUTLINE
+  col = mix(col, uInkColor, inkOutline(vUv * uSceneUv.xy) * uDepth.z);
+#endif
 #ifdef USE_VIGNETTE
   vec2 d = (vUv - 0.5) * vec2(uVignette.w, 1.0);
   float v = smoothstep(uVignette.y, uVignette.z, length(d) * 2.0);
@@ -218,6 +271,10 @@ export interface GradeState {
   bloomIntensity: number;
   vignetteIntensity: number;
   vignetteColor: Color;
+  /** Ink contour (depth edge) strength 0..1 and colour; crease lines 0..1. */
+  outline: number;
+  outlineCrease: number;
+  inkColor: Color;
 }
 
 export function createGradeState(): GradeState {
@@ -234,6 +291,9 @@ export function createGradeState(): GradeState {
     bloomIntensity: 0.6,
     vignetteIntensity: 0.4,
     vignetteColor: new Color(0x05040a),
+    outline: 1,
+    outlineCrease: 0.5,
+    inkColor: new Color(0x0d0916),
   };
 }
 
@@ -243,6 +303,8 @@ export interface PostOptions {
   vignette: boolean;
   grading: boolean;
   msaa: boolean;
+  /** Ink contours from the depth buffer: 'full' = 9 taps (thick / thin lines + creases), 'lite' = 5 taps. */
+  outline?: 'off' | 'lite' | 'full';
 }
 
 function fsMaterial(frag: string, uniforms: Record<string, { value: unknown }>, defines?: Record<string, string>): RawShaderMaterial {
@@ -279,7 +341,10 @@ export class PostPipeline {
   private readonly up: RawShaderMaterial;
   private composite: RawShaderMaterial;
   private readonly compositeUniforms: Record<string, { value: unknown }>;
-  private opts: PostOptions = { bloom: true, fxaa: false, vignette: true, grading: true, msaa: false };
+  private opts: PostOptions = { bloom: true, fxaa: false, vignette: true, grading: true, msaa: false, outline: 'full' };
+  /** Camera clip planes of the scene pass (the outline pass linearises depth with them). */
+  near = 0.5;
+  far = 140;
   private outW = 1;
   private outH = 1;
   private allocW = 0;
@@ -329,6 +394,10 @@ export class PostPipeline {
       uFade: { value: 0 },
       uFadeColor: { value: this.fadeColor },
       uTime: { value: 0 },
+      tDepth: { value: null },
+      uDepth: { value: new Vector4(0.5, 140, 1, 0.5) },
+      uEdge: { value: new Vector4(0.07, 0.2, 1, 0) },
+      uInkColor: { value: new Color(0x0d0916) },
     };
     this.composite = fsMaterial(COMPOSITE_FRAG, this.compositeUniforms);
     this.fsMesh = new Mesh(geo, this.composite);
@@ -354,6 +423,12 @@ export class PostPipeline {
       samples: msaa ? 4 : 0,
     });
     rt.texture.name = 'rde.scene';
+    // the ink contour pass reads the scene depth
+    const depth = new DepthTexture(w, h, UnsignedIntType);
+    depth.minFilter = NearestFilter;
+    depth.magFilter = NearestFilter;
+    depth.name = 'rde.sceneDepth';
+    rt.depthTexture = depth;
     return rt;
   }
 
@@ -376,6 +451,9 @@ export class PostPipeline {
     if (this.opts.bloom) d.USE_BLOOM = '';
     if (this.opts.vignette) d.USE_VIGNETTE = '';
     if (this.opts.grading) d.USE_GRADING = '';
+    const outline = this.opts.outline ?? 'full';
+    if (outline !== 'off') d.USE_OUTLINE = '';
+    if (outline === 'full') d.OUTLINE_FULL = '';
     this.composite.defines = d;
     this.composite.needsUpdate = true;
   }
@@ -517,6 +595,11 @@ export class PostPipeline {
     (u.uVignetteColor!.value as Color).copy(grade.vignetteColor);
     u.uFade!.value = this.fade;
     u.uTime!.value = time % 64;
+    u.tDepth!.value = useOwn ? this.sceneTarget.depthTexture : null;
+    (u.uDepth!.value as Vector4).set(this.near, this.far, grade.outline, grade.outlineCrease);
+    // the line keeps roughly the same on-screen weight when dynamic resolution lowers the scene scale
+    (u.uEdge!.value as Vector4).z = Math.max(1, Math.min(2, this.outH * this.scale / 620));
+    (u.uInkColor!.value as Color).copy(grade.inkColor);
 
     let mat = this.composite;
     if (!useOwn) mat = this.portraitComposite(keepAlpha);

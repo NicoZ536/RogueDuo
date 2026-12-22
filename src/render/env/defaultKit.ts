@@ -57,7 +57,7 @@ interface Buf {
   fx: number[];
 }
 
-function pushTri(b: Buf, p: number[], c: number[], emissive: number, gloss: number): void {
+function pushTri(b: Buf, p: number[], c: number[], emissive: number, gloss: number, mat = 6): void {
   const ux = (p[3] as number) - (p[0] as number);
   const uy = (p[4] as number) - (p[1] as number);
   const uz = (p[5] as number) - (p[2] as number);
@@ -75,7 +75,7 @@ function pushTri(b: Buf, p: number[], c: number[], emissive: number, gloss: numb
   for (let i = 0; i < 3; i++) {
     b.nrm.push(nx, ny, nz);
     b.col.push(c[i * 3] as number, c[i * 3 + 1] as number, c[i * 3 + 2] as number);
-    b.fx.push(emissive, gloss);
+    b.fx.push(emissive, gloss, mat, 1);
   }
 }
 
@@ -84,7 +84,7 @@ function toGeometry(b: Buf): BufferGeometry {
   g.setAttribute('position', new BufferAttribute(new Float32Array(b.pos), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(b.nrm), 3));
   g.setAttribute('color', new BufferAttribute(new Float32Array(b.col), 3));
-  g.setAttribute('aFx', new BufferAttribute(new Float32Array(b.fx), 2));
+  g.setAttribute('aFx', new BufferAttribute(new Float32Array(b.fx), 4));
   g.computeBoundingSphere();
   return g;
 }
@@ -503,7 +503,7 @@ class DefaultEnvironment implements EnvironmentInstance {
         v.fromBufferAttribute(gn, k).applyQuaternion(q);
         out.nrm.push(v.x, v.y, v.z);
         out.col.push(gc.getX(k), gc.getY(k), gc.getZ(k));
-        out.fx.push(gf ? gf.getX(k) : 0, gf ? gf.getY(k) : 0);
+        out.fx.push(gf ? gf.getX(k) : 0, gf ? gf.getY(k) : 0, gf ? gf.getZ(k) : 6, gf ? gf.getW(k) : 1);
       }
     }
     for (let k = 0; k < 2; k++) {

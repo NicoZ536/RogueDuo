@@ -78,10 +78,10 @@ export function registerHarnessFixtures(): void {
 
   const props = [
     'fw_tree_giant', 'fw_tree', 'fw_tree_dead', 'fw_stump', 'fw_rock', 'fw_rock_mossy', 'fw_ruin_pillar', 'fw_ruin_pillar_broken', 'fw_ruin_wall',
-    'fw_ruin_arch', 'fw_statue', 'fw_glowshroom', 'fw_fern', 'fw_bush', 'fw_log', 'fw_lantern', 'fw_sporepod', 'urn', 'crate', 'campfire', 'banner', 'bones',
+    'fw_ruin_arch', 'fw_statue', 'fw_glowshroom', 'fw_fern', 'fw_bush', 'fw_log', 'fw_lantern', 'fw_sporepod', 'fw_glowflower', 'fw_roots', 'fw_bramble', 'urn', 'crate', 'campfire', 'banner', 'bones',
   ];
   for (const id of props) {
-    const solid = !/fern|shroom|bones/.test(id);
+    const solid = !/fern|shroom|flower|roots|bones|arch/.test(id);
     add<PropDef>(DB.props, { id, visual: id, radius: solid ? 0.5 : 0, destructible: /crate|urn|sporepod/.test(id) ? { hp: 10 } : undefined });
   }
 

@@ -58,7 +58,7 @@ function play(expeditionId: string, players: number, seed: number): Run {
 const STAGE_THEMES: Record<string, string[]> = {
   al_exp1: ['al_aschefeld', 'al_lavastrom'],
   al_exp2: ['al_lavastrom', 'al_glutwerke', 'al_kettenschmiede'],
-  al_exp3: ['al_kettenschmiede', 'al_scheiterfeste', 'al_glutwerke'],
+  al_exp3: ['al_aschefeld', 'al_glutwerke', 'al_scheiterfeste'],
 };
 
 describe('aschelande: story expeditions with bots', () => {

@@ -1,22 +1,24 @@
 /**
- * ModelKit builder: ModelRecipe → ModelTemplate (rig + ONE merged, rigidly skinned, flat shaded geometry).
+ * ModelKit builder: ModelRecipe → ModelTemplate (rig + ONE merged, rigidly skinned geometry).
  *
- * Vertex layout (non-indexed, every triangle owns its vertices so normals stay faceted):
+ * Vertex layout (non-indexed):
  *   position  f32 x3   bind-pose model space
- *   normal    f32 x3   flat face normal
- *   color     f32 x3   linear colour (palette * shade * baked facet jitter / height gradient / under-side AO)
- *   aFx       f32 x2   emissive mask, gloss
+ *   normal    f32 x3   weighted vertex normal (smooth below the part's crease angle, hard above it)
+ *   color     f32 x3   linear colour (palette * shade * baked height gradient)
+ *   aFx       f32 x4   emissive mask, gloss, material id (ink/glsl.ts InkMat), cavity (1 = open, lower = occluded)
  *   skinIndex u8  x4   bone index in .x (single-bone rigid skinning; the character shader only reads .x)
  *
  * Build-time code — allocations are fine; templates are cached by the registry.
  */
 import { BufferAttribute, BufferGeometry, Color, Sphere, Vector3 } from 'three';
 import type { WeaponFamilyId } from '../../shared/ids';
+import { InkMat } from '../ink/glsl';
 import { buildPartTris } from './primitives';
 import type { Tris } from './primitives';
 import { buildRig, mirrorBoneName } from './rig';
 import type { Rig } from './rig';
-import type { ColorRef, GripStyle, HeldSet, ModelRecipe, Palette, PartDef, Vec3Tuple } from './types';
+import { loft, smoothNormals } from './sculpt';
+import type { ColorRef, GripStyle, HeldSet, ModelRecipe, Palette, PartDef, SurfaceKind, Vec3Tuple } from './types';
 
 export interface ModelTemplate {
   /** Registry id the template was built for (may be a fallback recipe for an unknown id). */
@@ -52,6 +54,7 @@ interface Sink {
 
 const DEG = Math.PI / 180;
 const tmpColor = new Color();
+const DEFAULT_CREASE = 62;
 
 /** Resolve a palette reference to a linear RGB triple. */
 export function resolveColor(ref: ColorRef | undefined, palette: Palette, out: Vec3Tuple): void {
@@ -94,11 +97,53 @@ export function resolveColor(ref: ColorRef | undefined, palette: Palette, out: V
   out[2] = tmpColor.b;
 }
 
-function hash01(n: number): number {
-  let h = (n | 0) * 374761393 + 668265263;
-  h = (h ^ (h >>> 13)) * 1274126177;
-  h ^= h >>> 16;
-  return ((h >>> 0) % 10007) / 10007;
+const SURFACE_IDS: Record<SurfaceKind, number> = {
+  cloth: InkMat.Cloth,
+  leather: InkMat.Leather,
+  metal: InkMat.Metal,
+  bone: InkMat.Bone,
+  skin: InkMat.Skin,
+  crystal: InkMat.Crystal,
+  stone: InkMat.Stone,
+  foliage: InkMat.Foliage,
+  fur: InkMat.Fur,
+  wood: InkMat.Wood,
+  bark: InkMat.Bark,
+};
+
+/** Material id of a part: explicit `mat`, else derived from the colour slot (figures vs. static props). */
+export function surfaceId(part: PartDef, statics: boolean): number {
+  if (part.mat) return SURFACE_IDS[part.mat];
+  if ((part.emissive ?? 0) > 0.5) return InkMat.Crystal;
+  const c = part.color ?? 'base';
+  if (statics) {
+    switch (c) {
+      case 'metal':
+        return (part.gloss ?? 0) > 0.4 ? InkMat.Metal : InkMat.Stone;
+      case 'secondary':
+        return InkMat.Foliage;
+      case 'bone':
+        return InkMat.Bone;
+      case 'skin':
+      case 'base':
+      case 'dark':
+        return InkMat.Wood;
+      default:
+        return (part.gloss ?? 0) > 0.4 ? InkMat.Metal : InkMat.Wood;
+    }
+  }
+  switch (c) {
+    case 'metal':
+      return InkMat.Metal;
+    case 'skin':
+      return InkMat.Skin;
+    case 'bone':
+      return InkMat.Bone;
+    case 'dark':
+      return InkMat.Leather;
+    default:
+      return InkMat.Cloth;
+  }
 }
 
 /** Rotation matrix (row-major 3x3) for Euler XYZ degrees: v' = Rz · Ry · Rx · v. */
@@ -123,71 +168,103 @@ function eulerMatrix(rot: Vec3Tuple | undefined, m: number[]): void {
   m[8] = cy * cx;
 }
 
-interface Xform {
-  /** bone rest position + part offset */
-  tx: number;
-  ty: number;
-  tz: number;
-  m: number[];
-  sx: number;
-  sy: number;
-  sz: number;
-  mirror: boolean;
+interface Surface {
+  rgb: Vec3Tuple;
+  shade: number;
+  emissive: number;
+  gloss: number;
+  mat: number;
 }
 
-function emitTris(sink: Sink, tris: Tris, xf: Xform, bone: number, rgb: Vec3Tuple, shade: number, emissive: number, gloss: number, seed: number): void {
-  const m = xf.m;
-  const p: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+/**
+ * Emit a triangle soup (local part space, already scaled) with its vertex normals: rotate, translate, optionally
+ * mirror across the YZ plane, bind every vertex to a bone.
+ */
+function emitSoup(sink: Sink, tris: readonly number[], normals: Float32Array, m: number[], tx: number, ty: number, tz: number, mirror: boolean, bones: number | readonly number[], surf: Surface, curv?: Float32Array, tint?: readonly number[]): void {
+  const k = surf.shade;
+  const r = surf.rgb[0] * k;
+  const g = surf.rgb[1] * k;
+  const b = surf.rgb[2] * k;
+  const order = mirror ? [0, 2, 1] : [0, 1, 2];
   for (let t = 0; t < tris.length; t += 9) {
-    for (let v = 0; v < 3; v++) {
-      const lx = (tris[t + v * 3] as number) * xf.sx;
-      const ly = (tris[t + v * 3 + 1] as number) * xf.sy;
-      const lz = (tris[t + v * 3 + 2] as number) * xf.sz;
+    const f = tint ? (tint[t / 9] ?? 1) : 1;
+    for (let vi = 0; vi < 3; vi++) {
+      const v = order[vi] as number;
+      const o = t + v * 3;
+      const lx = tris[o] as number;
+      const ly = tris[o + 1] as number;
+      const lz = tris[o + 2] as number;
       let x = (m[0] as number) * lx + (m[1] as number) * ly + (m[2] as number) * lz;
       const y = (m[3] as number) * lx + (m[4] as number) * ly + (m[5] as number) * lz;
       const z = (m[6] as number) * lx + (m[7] as number) * ly + (m[8] as number) * lz;
-      if (xf.mirror) x = -x;
-      p[v * 3] = x + xf.tx;
-      p[v * 3 + 1] = y + xf.ty;
-      p[v * 3 + 2] = z + xf.tz;
-    }
-    if (xf.mirror) {
-      // reflection flips the winding: swap vertices 1 and 2
-      for (let k = 0; k < 3; k++) {
-        const tmp = p[3 + k] as number;
-        p[3 + k] = p[6 + k] as number;
-        p[6 + k] = tmp;
+      const nx0 = normals[o] as number;
+      const ny0 = normals[o + 1] as number;
+      const nz0 = normals[o + 2] as number;
+      let nx = (m[0] as number) * nx0 + (m[1] as number) * ny0 + (m[2] as number) * nz0;
+      const ny = (m[3] as number) * nx0 + (m[4] as number) * ny0 + (m[5] as number) * nz0;
+      const nz = (m[6] as number) * nx0 + (m[7] as number) * ny0 + (m[8] as number) * nz0;
+      if (mirror) {
+        x = -x;
+        nx = -nx;
       }
+      sink.pos.push(x + tx, y + ty, z + tz);
+      sink.nrm.push(nx, ny, nz);
+      sink.col.push(r * f, g * f, b * f);
+      sink.fx.push(surf.emissive, surf.gloss, surf.mat, curv ? cavityOf(curv[t / 3 + v] as number) : 1);
+      sink.skin.push(typeof bones === 'number' ? bones : (bones[t / 3 + v] as number), 0, 0, 0);
     }
-    pushTri(sink, p, bone, bone, bone, rgb, shade, emissive, gloss, seed + t);
   }
 }
 
-function pushTri(sink: Sink, p: number[], b0: number, b1: number, b2: number, rgb: Vec3Tuple, shade: number, emissive: number, gloss: number, seed: number): void {
-  const ux = (p[3] as number) - (p[0] as number);
-  const uy = (p[4] as number) - (p[1] as number);
-  const uz = (p[5] as number) - (p[2] as number);
-  const vx = (p[6] as number) - (p[0] as number);
-  const vy = (p[7] as number) - (p[1] as number);
-  const vz = (p[8] as number) - (p[2] as number);
-  let nx = uy * vz - uz * vy;
-  let ny = uz * vx - ux * vz;
-  let nz = ux * vy - uy * vx;
-  const nl = Math.hypot(nx, ny, nz);
-  if (nl < 1e-12) return;
-  nx /= nl;
-  ny /= nl;
-  nz /= nl;
-  // carved look: tiny per-facet brightness variation (emissive parts stay clean)
-  const jitter = emissive > 0.5 ? 1 : 0.93 + hash01(seed) * 0.14;
-  const k = shade * jitter;
-  for (let v = 0; v < 3; v++) {
-    sink.pos.push(p[v * 3] as number, p[v * 3 + 1] as number, p[v * 3 + 2] as number);
-    sink.nrm.push(nx, ny, nz);
-    sink.col.push(rgb[0] * k, rgb[1] * k, rgb[2] * k);
-    sink.fx.push(emissive, gloss);
+/**
+ * Curvature → the cavity channel (aFx.w): below 1 in valleys (the shader hatches them: folds, gaps between
+ * plates), above 1 on ridges and hard edges (a thin worn highlight).
+ */
+function cavityOf(c: number): number {
+  if (c > 0) return 1 - Math.min(0.6, c * 2.2);
+  return 1 + Math.min(0.5, -c * 0.9);
+}
+
+function hash3(x: number, y: number, z: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1103515245);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function noise3(x: number, y: number, z: number): number {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const fx = x - xi;
+  const fy = y - yi;
+  const fz = z - zi;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const sz = fz * fz * (3 - 2 * fz);
+  const l = (a: number, b: number, t: number): number => a + (b - a) * t;
+  return l(
+    l(l(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), sx), l(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), sx), sy),
+    l(l(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), sx), l(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), sx), sy),
+    sz,
+  );
+}
+/** Push vertices along their direction from the origin by smooth noise (same position → same offset). */
+function displace(tris: number[], amp: number, freq: number, seed: number): void {
+  for (let i = 0; i < tris.length; i += 3) {
+    const x = tris[i] as number;
+    const y = tris[i + 1] as number;
+    const z = tris[i + 2] as number;
+    const l = Math.hypot(x, y, z);
+    if (l < 1e-6) continue;
+    // quantise so welded vertices get identical offsets despite float noise
+    const qx = Math.round(x * 4096) / 4096;
+    const qy = Math.round(y * 4096) / 4096;
+    const qz = Math.round(z * 4096) / 4096;
+    const n = noise3(qx * freq + seed * 7.13, qy * freq + seed * 3.71, qz * freq + seed * 5.19) * 0.65 + noise3(qx * freq * 2.3 + seed, qy * freq * 2.3, qz * freq * 2.3) * 0.35;
+    const k = ((n - 0.5) * 2 * amp) / l;
+    tris[i] = x + x * k;
+    tris[i + 1] = y + y * k;
+    tris[i + 2] = z + z * k;
   }
-  sink.skin.push(b0, 0, 0, 0, b1, 0, 0, 0, b2, 0, 0, 0);
 }
 
 function partScale(s: number | Vec3Tuple | undefined): Vec3Tuple {
@@ -201,10 +278,16 @@ function defaultGloss(part: PartDef): number {
   return part.color === 'metal' ? 0.75 : 0;
 }
 
-function addPart(sink: Sink, rig: Rig, palette: Palette, part: PartDef, seed: number, scaleMul = 1): void {
+function surfaceOf(part: PartDef, palette: Palette, statics: boolean): Surface {
+  const rgb: Vec3Tuple = [0, 0, 0];
+  resolveColor(part.color, palette, rgb);
+  return { rgb, shade: part.shade ?? 1, emissive: part.emissive ?? 0, gloss: defaultGloss(part), mat: surfaceId(part, statics) };
+}
+
+function addPart(sink: Sink, rig: Rig, palette: Palette, part: PartDef, statics: boolean, scaleMul = 1): void {
   if (part.shape === 'ribbon') {
-    addRibbon(sink, rig, palette, part, seed);
-    if (part.mirror) addRibbon(sink, rig, palette, part, seed + 7919, true);
+    addRibbon(sink, rig, palette, part, statics);
+    if (part.mirror) addRibbon(sink, rig, palette, part, statics, true);
     return;
   }
   if (part.shape === 'chain') {
@@ -213,110 +296,200 @@ function addPart(sink: Sink, rig: Rig, palette: Palette, part: PartDef, seed: nu
     let s = 1;
     for (let i = 0; i < chain.bones.length; i++) {
       const link: PartDef = { ...part.link, bone: rig.names[chain.bones[i] as number] as string };
-      addPart(sink, rig, palette, link, seed + i * 131, s);
+      addPart(sink, rig, palette, link, statics, s);
       s *= part.shrink ?? 1;
     }
     return;
   }
   const tris: Tris = [];
-  buildPartTris(part, tris);
+  let stationOf: number[] | null = null;
+  if (part.shape === 'tris') for (const v of part.tris) tris.push(v);
+  else if (part.shape === 'loft') {
+    stationOf = [];
+    loft(tris, part.path, part, stationOf);
+  } else buildPartTris(part, tris);
   if (tris.length === 0) return;
-  const rgb: Vec3Tuple = [0, 0, 0];
-  resolveColor(part.color, palette, rgb);
   const sc = partScale(part.scale);
+  const sx = sc[0] * scaleMul;
+  const sy = sc[1] * scaleMul;
+  const sz = sc[2] * scaleMul;
+  if (sx !== 1 || sy !== 1 || sz !== 1) {
+    for (let i = 0; i < tris.length; i += 3) {
+      tris[i] = (tris[i] as number) * sx;
+      tris[i + 1] = (tris[i + 1] as number) * sy;
+      tris[i + 2] = (tris[i + 2] as number) * sz;
+    }
+  }
+  if (part.noise) displace(tris, part.noise[0], part.noise[1], part.noise[2]);
+  const crease = part.smooth ?? (part.shape === 'crystal' ? 0 : DEFAULT_CREASE);
+  const curv = new Float32Array(tris.length / 3);
+  let normals = smoothNormals(tris, crease, curv);
+  const tint = part.shape === 'tris' ? part.tint : undefined;
+  if (part.shape === 'tris' && part.normals) {
+    normals = new Float32Array(part.normals);
+    curv.fill(0);
+  }
+  const surf = surfaceOf(part, palette, statics);
   const m: number[] = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   eulerMatrix(part.rot, m);
   const emit = (boneName: string, mirror: boolean): void => {
     const bi = rig.index.get(boneName) ?? 0;
     const px = part.pos ? part.pos[0] : 0;
-    const xf: Xform = {
-      tx: (rig.restWorld[bi * 3] as number) + (mirror ? -px : px),
-      ty: (rig.restWorld[bi * 3 + 1] as number) + (part.pos ? part.pos[1] : 0),
-      tz: (rig.restWorld[bi * 3 + 2] as number) + (part.pos ? part.pos[2] : 0),
-      m,
-      sx: sc[0] * scaleMul,
-      sy: sc[1] * scaleMul,
-      sz: sc[2] * scaleMul,
-      mirror,
-    };
-    emitTris(sink, tris, xf, bi, rgb, part.shade ?? 1, part.emissive ?? 0, defaultGloss(part), seed + (mirror ? 4099 : 0));
+    const tx = (rig.restWorld[bi * 3] as number) + (mirror ? -px : px);
+    const ty = (rig.restWorld[bi * 3 + 1] as number) + (part.pos ? part.pos[1] : 0);
+    const tz = (rig.restWorld[bi * 3 + 2] as number) + (part.pos ? part.pos[2] : 0);
+    let bones: number | number[] = bi;
+    if (part.shape === 'loft' && part.bones && stationOf) {
+      const names = part.bones;
+      const idx = names.map((nm) => rig.index.get(mirror ? mirrorBoneName(nm) : nm) ?? bi);
+      bones = stationOf.map((st) => idx[Math.min(st, idx.length - 1)] ?? bi);
+    }
+    emitSoup(sink, tris, normals, m, tx, ty, tz, mirror, bones, surf, curv, tint);
   };
   emit(part.bone, false);
   if (part.mirror) emit(mirrorBoneName(part.bone), true);
 }
 
-function addRibbon(sink: Sink, rig: Rig, palette: Palette, part: Extract<PartDef, { shape: 'ribbon' }>, seed: number, mirrored = false): void {
+/**
+ * Cloth strip on a chain of bones: a grid of rows (chain joints, optionally subdivided) × columns with pleats,
+ * a bow around the body and a tattered hem. Both faces are emitted (slightly apart), every row follows one bone.
+ */
+function addRibbon(sink: Sink, rig: Rig, palette: Palette, part: Extract<PartDef, { shape: 'ribbon' }>, statics: boolean, mirrored = false): void {
   const name = mirrored ? mirrorBoneName(part.chain) : part.chain;
   const chain = rig.chains.find((c) => c.name === name);
   if (!chain || chain.bones.length === 0) return;
-  const rgb: Vec3Tuple = [0, 0, 0];
-  resolveColor(part.color, palette, rgb);
+  const surf = surfaceOf(part, palette, statics);
   const n = chain.bones.length;
   const w0 = part.width / 2;
   const w1 = (part.width2 ?? part.width) / 2;
   const th = (part.thickness ?? 0.02) / 2;
   const acrossX = (part.across ?? 'x') === 'x';
-  // rows at every chain joint + the free end
-  const rows: number[][] = [];
-  const rowBone: number[] = [];
+  const cols = Math.max(1, Math.round(part.cols ?? (part.folds ? Math.max(4, part.folds * 4) : 2)));
+  const sub = Math.max(1, Math.round(part.rows ?? 1));
+  const folds = part.folds ?? 0;
+  const foldDepth = part.foldDepth ?? 0;
+  const bow = part.bow ?? 0;
+  const jag = part.jag ?? 0;
+  // joints: every chain bone + the free end
+  const joints: number[][] = [];
   for (let i = 0; i <= n; i++) {
     const bi = chain.bones[Math.min(i, n - 1)] as number;
     let x = rig.restWorld[bi * 3] as number;
     let y = rig.restWorld[bi * 3 + 1] as number;
     let z = rig.restWorld[bi * 3 + 2] as number;
     if (i === n) {
-      // extend past the last bone by one segment
       const prev = n > 1 ? (chain.bones[n - 2] as number) : -1;
       const len = prev >= 0 ? Math.hypot(x - (rig.restWorld[prev * 3] as number), y - (rig.restWorld[prev * 3 + 1] as number), z - (rig.restWorld[prev * 3 + 2] as number)) : 0.25;
       x += chain.dir[0] * len;
       y += chain.dir[1] * len;
       z += chain.dir[2] * len;
     }
-    const t = i / n;
-    let w = w0 + (w1 - w0) * t;
-    if (part.jag && i === n) w *= 1 - part.jag * 0.5;
-    rows.push([x, y, z, w]);
-    rowBone.push(bi);
+    joints.push([x, y, z]);
   }
-  // offset direction for thickness: perpendicular to the chain direction and the width axis
+  // width axis and the outward (thickness / fold) axis
   const ax = acrossX ? 1 : 0;
   const az = acrossX ? 0 : 1;
   let ox = chain.dir[1] * az - chain.dir[2] * 0;
   let oy = chain.dir[2] * ax - chain.dir[0] * az;
   let oz = chain.dir[0] * 0 - chain.dir[1] * ax;
   const ol = Math.hypot(ox, oy, oz) || 1;
-  ox = (ox / ol) * th;
-  oy = (oy / ol) * th;
-  oz = (oz / ol) * th;
-  const shade = part.shade ?? 1;
-  const em = part.emissive ?? 0;
-  const gl = part.gloss ?? 0;
-  const p: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const corner = (row: number[], side: number, face: number, o: number): void => {
-    p[o] = (row[0] as number) + ax * (row[3] as number) * side + ox * face;
-    p[o + 1] = (row[1] as number) + oy * face;
-    p[o + 2] = (row[2] as number) + az * (row[3] as number) * side + oz * face;
-  };
-  for (let i = 0; i < n; i++) {
-    const a = rows[i] as number[];
-    const b = rows[i + 1] as number[];
-    const ba = rowBone[i] as number;
-    const bb = rowBone[i + 1] as number;
-    for (let face = -1; face <= 1; face += 2) {
-      // two triangles per face; the unflipped winding has its normal along −offset
-      const flip = face > 0;
-      // tri 1: a(-), a(+), b(+)
-      corner(a, -1, face, 0);
-      corner(a, 1, face, flip ? 6 : 3);
-      corner(b, 1, face, flip ? 3 : 6);
-      pushTri(sink, p, ba, flip ? bb : ba, flip ? ba : bb, rgb, shade, em, gl, seed + i * 4 + (face + 1));
-      // tri 2: a(-), b(+), b(-)
-      corner(a, -1, face, 0);
-      corner(b, 1, face, flip ? 6 : 3);
-      corner(b, -1, face, flip ? 3 : 6);
-      pushTri(sink, p, ba, bb, bb, rgb, shade, em, gl, seed + i * 4 + (face + 1) + 1);
+  ox /= ol;
+  oy /= ol;
+  oz /= ol;
+  // rows
+  const rowCount = n * sub + 1;
+  const grid: number[][][] = [];
+  const rowBone: number[] = [];
+  for (let r = 0; r < rowCount; r++) {
+    const seg = Math.min(n - 1, Math.floor(r / sub));
+    const f = r === rowCount - 1 ? 1 : (r - seg * sub) / sub;
+    const a = joints[seg] as number[];
+    const b = joints[seg + 1] as number[];
+    const t = r / (rowCount - 1);
+    const cx = (a[0] as number) + ((b[0] as number) - (a[0] as number)) * f;
+    const cy = (a[1] as number) + ((b[1] as number) - (a[1] as number)) * f;
+    const cz = (a[2] as number) + ((b[2] as number) - (a[2] as number)) * f;
+    const w = w0 + (w1 - w0) * t;
+    const row: number[][] = [];
+    for (let c = 0; c <= cols; c++) {
+      const s = (c / cols) * 2 - 1;
+      // pleats grow towards the hem; the bow wraps the strip around the wearer
+      const fold = folds > 0 ? Math.sin(s * folds * Math.PI + (mirrored ? 1.3 : 0)) * foldDepth * (0.25 + 0.75 * t) : 0;
+      const wrap = -bow * s * s * (0.4 + 0.6 * t);
+      let hem = 0;
+      if (jag > 0 && r === rowCount - 1) {
+        const zig = c % 2 === 0 ? 1 : 0;
+        hem = jag * (0.35 + 0.65 * zig) * ((Math.sin(c * 12.9898 + n * 4.1) * 0.5 + 0.5) * 0.6 + 0.4) * (joints.length > 1 ? Math.hypot((b[0] as number) - (a[0] as number), (b[1] as number) - (a[1] as number), (b[2] as number) - (a[2] as number)) : 0.2);
+      }
+      const off = fold + wrap;
+      row.push([cx + ax * w * s + ox * off - chain.dir[0] * hem, cy + oy * off - chain.dir[1] * hem, cz + az * w * s + oz * off - chain.dir[2] * hem]);
+    }
+    grid.push(row);
+    rowBone.push(chain.bones[r === rowCount - 1 ? n - 1 : seg] as number);
+  }
+  // two faces, slightly apart
+  const tris: number[] = [];
+  const bones: number[] = [];
+  for (let face = -1; face <= 1; face += 2) {
+    const dx = ox * th * face;
+    const dy = oy * th * face;
+    const dz = oz * th * face;
+    for (let r = 0; r < rowCount - 1; r++) {
+      for (let c = 0; c < cols; c++) {
+        const p00 = (grid[r] as number[][])[c] as number[];
+        const p01 = (grid[r] as number[][])[c + 1] as number[];
+        const p10 = (grid[r + 1] as number[][])[c] as number[];
+        const p11 = (grid[r + 1] as number[][])[c + 1] as number[];
+        const b0 = rowBone[r] as number;
+        const b1 = rowBone[r + 1] as number;
+        const quad: [number[], number, number[], number, number[], number][] =
+          face > 0
+            ? [
+                [p00, b0, p11, b1, p01, b0],
+                [p00, b0, p10, b1, p11, b1],
+              ]
+            : [
+                [p00, b0, p01, b0, p11, b1],
+                [p00, b0, p11, b1, p10, b1],
+              ];
+        for (const q of quad) {
+          for (let k = 0; k < 6; k += 2) {
+            const p = q[k] as number[];
+            tris.push((p[0] as number) + dx, (p[1] as number) + dy, (p[2] as number) + dz);
+            bones.push(q[k + 1] as number);
+          }
+        }
+      }
     }
   }
+  // make sure "face > 0" really looks along +offset; flip everything otherwise
+  if (tris.length >= 9) {
+    const half = tris.length / 2;
+    const ux = (tris[half + 3] as number) - (tris[half] as number);
+    const uy = (tris[half + 4] as number) - (tris[half + 1] as number);
+    const uz = (tris[half + 5] as number) - (tris[half + 2] as number);
+    const vx = (tris[half + 6] as number) - (tris[half] as number);
+    const vy = (tris[half + 7] as number) - (tris[half + 1] as number);
+    const vz = (tris[half + 8] as number) - (tris[half + 2] as number);
+    const d = (uy * vz - uz * vy) * ox + (uz * vx - ux * vz) * oy + (ux * vy - uy * vx) * oz;
+    if (d < 0) {
+      for (let t = 0; t < tris.length; t += 9) {
+        for (let k = 0; k < 3; k++) {
+          const tmp = tris[t + 3 + k] as number;
+          tris[t + 3 + k] = tris[t + 6 + k] as number;
+          tris[t + 6 + k] = tmp;
+        }
+        const tb = bones[t / 3 + 1] as number;
+        bones[t / 3 + 1] = bones[t / 3 + 2] as number;
+        bones[t / 3 + 2] = tb;
+      }
+    }
+  }
+  const curv = new Float32Array(tris.length / 3);
+  const normals = smoothNormals(tris, part.smooth ?? 70, curv);
+  // the back face of a fold is the front face's ridge: only keep the valleys, cloth has no worn edges
+  for (let i = 0; i < curv.length; i++) curv[i] = Math.max(0, curv[i] as number) * 1.4;
+  emitSoup(sink, tris, normals, [1, 0, 0, 0, 1, 0, 0, 0, 1], 0, 0, 0, false, bones, surf, curv);
 }
 
 function heldFor(recipe: ModelRecipe, weapon: WeaponFamilyId | null): { held: HeldSet | null; weapon: WeaponFamilyId | null } {
@@ -333,15 +506,14 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
   const rig = buildRig(recipe.archetype, recipe.proportions, recipe.chains, recipe.spinners);
   const sink: Sink = { pos: [], nrm: [], col: [], fx: [], skin: [] };
   const { held, weapon: usedWeapon } = heldFor(recipe, weapon);
-  let seed = 17;
   for (const part of recipe.parts) {
     if (part.onlyWeapons && (!usedWeapon || !part.onlyWeapons.includes(usedWeapon))) continue;
-    addPart(sink, rig, recipe.palette, part, (seed += 1009));
+    addPart(sink, rig, recipe.palette, part, false);
   }
-  if (held) for (const part of held.parts) addPart(sink, rig, recipe.palette, part, (seed += 1009));
+  if (held) for (const part of held.parts) addPart(sink, rig, recipe.palette, part, false);
   if (sink.pos.length === 0) {
     // never hand out an empty mesh
-    addPart(sink, rig, recipe.palette, { shape: 'box', bone: 'root', size: [0.4, 0.4, 0.4], pos: [0, 0.2, 0] }, 1);
+    addPart(sink, rig, recipe.palette, { shape: 'box', bone: 'root', size: [0.4, 0.4, 0.4], pos: [0, 0.2, 0] }, false);
   }
 
   const vcount = sink.pos.length / 3;
@@ -362,27 +534,29 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
-  // baked grounding: darker towards the feet, darker on faces pointing down (cheap ambient occlusion)
+  // baked grounding: a little darker towards the feet; the cavity term (aFx.w) deepens the hatching under
+  // overhangs (faces pointing down) — cheap ambient occlusion in the line language of the look
   const span = Math.max(0.2, maxY - Math.max(0, minY));
   for (let v = 0; v < vcount; v++) {
-    if ((sink.fx[v * 2] as number) > 0.5) continue;
+    if ((sink.fx[v * 4] as number) > 0.5) continue;
     const y = sink.pos[v * 3 + 1] as number;
     const ny = sink.nrm[v * 3 + 1] as number;
-    let t = (y - Math.max(0, minY)) / (span * 0.55);
+    let t = (y - Math.max(0, minY)) / (span * 0.5);
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const grad = 0.7 + 0.3 * (t * t * (3 - 2 * t));
-    const under = 0.78 + 0.22 * Math.min(1, ny + 1);
-    const k = grad * under;
+    const k = 0.82 + 0.18 * (t * t * (3 - 2 * t));
     sink.col[v * 3] = (sink.col[v * 3] as number) * k;
     sink.col[v * 3 + 1] = (sink.col[v * 3 + 1] as number) * k;
     sink.col[v * 3 + 2] = (sink.col[v * 3 + 2] as number) * k;
+    const under = 0.55 + 0.45 * Math.min(1, ny + 1.05);
+    const w = sink.fx[v * 4 + 3] as number;
+    sink.fx[v * 4 + 3] = w > 1 ? (under > 0.9 ? w : under) : w * under;
   }
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(sink.pos), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(sink.nrm), 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(sink.col), 3));
-  geometry.setAttribute('aFx', new BufferAttribute(new Float32Array(sink.fx), 2));
+  geometry.setAttribute('aFx', new BufferAttribute(new Float32Array(sink.fx), 4));
   geometry.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(sink.skin), 4));
   const cy = (minY + maxY) / 2;
   const r = Math.hypot(Math.max(Math.abs(minX), Math.abs(maxX)), (maxY - minY) / 2, Math.max(Math.abs(minZ), Math.abs(maxZ)));
@@ -419,16 +593,21 @@ export function buildStaticGeometry(parts: readonly PartDef[], palette: Palette)
   // a rig with a single origin: every part binds to the root at (0,0,0)
   const flat: Rig = { ...rig, index: new Map([['root', 0]]), chains: [] };
   const sink: Sink = { pos: [], nrm: [], col: [], fx: [], skin: [] };
-  let seed = 5;
   for (const part of parts) {
     if (part.shape === 'ribbon' || part.shape === 'chain') continue;
-    addPart(sink, flat, palette, { ...part, bone: 'root' }, (seed += 1009));
+    addPart(sink, flat, palette, { ...part, bone: 'root' }, true);
+  }
+  // cavity: faces pointing down sit in their own shadow
+  for (let v = 0; v < sink.pos.length / 3; v++) {
+    const under = 0.6 + 0.4 * Math.min(1, (sink.nrm[v * 3 + 1] as number) + 1.05);
+    const w = sink.fx[v * 4 + 3] as number;
+    sink.fx[v * 4 + 3] = w > 1 ? (under > 0.9 ? w : under) : w * under;
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(sink.pos), 3));
   geometry.setAttribute('normal', new BufferAttribute(new Float32Array(sink.nrm), 3));
   geometry.setAttribute('color', new BufferAttribute(new Float32Array(sink.col), 3));
-  geometry.setAttribute('aFx', new BufferAttribute(new Float32Array(sink.fx), 2));
+  geometry.setAttribute('aFx', new BufferAttribute(new Float32Array(sink.fx), 4));
   geometry.computeBoundingSphere();
   geometry.computeBoundingBox();
   return geometry;

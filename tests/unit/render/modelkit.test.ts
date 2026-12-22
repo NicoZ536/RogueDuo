@@ -52,11 +52,13 @@ function checkTemplate(t: ModelTemplate): void {
     if ((s[i] as number) >= t.rig.count) throw new Error(`${t.key}: skin index ${s[i]} out of range (${t.rig.count} bones)`);
   }
   // sizes a phone renderer can live with and a sane character size
-  expect(t.triangles).toBeLessThan(4500);
+  // (docs/lookdev/A/LOOK.md: classes with weapon <= 6k, trash <= 1.7k, elites <= 4k, bosses <= 8.5k)
+  const boss = t.id.startsWith('boss_');
+  expect(t.triangles).toBeLessThan(boss ? 8500 : 6000);
   expect(t.height).toBeGreaterThan(0.25);
-  expect(t.height).toBeLessThan(6);
+  expect(t.height).toBeLessThan(boss ? 8 : 6);
   expect(t.radius).toBeGreaterThan(0.05);
-  expect(t.radius).toBeLessThan(4);
+  expect(t.radius).toBeLessThan(boss ? 5 : 4);
   expect(t.shadowRadius).toBeGreaterThan(0.05);
   expect(g.boundingSphere).not.toBeNull();
   expect(t.rig.count).toBeLessThanOrEqual(64);

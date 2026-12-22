@@ -320,7 +320,7 @@ export class ActorVisual {
 
     // ── material uniforms ─────────────────────────────────────────────────────────────────────────────
     const fx = inst.fx;
-    this.flash = Math.max(0, this.flash - dt / 0.075);
+    this.flash = Math.max(0, this.flash - dt / 0.06);
     const B = fx.uFxB.value;
     B.x = Math.min(1, this.flash);
     B.y = this.dissolve;
@@ -411,7 +411,13 @@ export class ActorVisual {
     if (!dead && (flags & (EntFlag.Elite | EntFlag.Boss | EntFlag.Miniboss)) !== 0) {
       const r = Math.max(0.7, tpl.shadowRadius * rel * 1.7);
       tmpColor.copy(flags & EntFlag.Elite ? this.eliteColor : COL_BOSS);
-      ctx.decals.push(DecalShape.Rune, this.x, this.y, r, r, 0, tmpColor.getHex(), 1.5, 0.8 * presence, 1, 0, 0.03);
+      ctx.decals.push(DecalShape.Rune, this.x, this.y, r, r, 0, tmpColor.getHex(), 1.2, 0.85 * presence, 1, 0, 0.03, 0.03, 0.6, this.entId);
+    }
+    // the two heroes stand in their own small corona: gold = you, cyan = your partner
+    if (this.isPlayer && !dead && presence > 0.05 && (this.entId === info.localEnt || this.entId === info.partnerEnt)) {
+      const own = this.entId === info.localEnt;
+      const r = tpl.shadowRadius * rel * 1.85;
+      ctx.decals.push(DecalShape.Corona, this.x, this.y, r, r, Math.PI / 2 - this.yaw, own ? 0xffc65c : 0x5fe6e0, 0.95, presence, 1, 0, 0.03, 0.03, 0.8, own ? 1 : 2);
     }
 
     // ── health bar ────────────────────────────────────────────────────────────────────────────────────
@@ -423,7 +429,7 @@ export class ActorVisual {
         const friendly = this.kind === EntKind.Summon || this.kind === EntKind.Npc;
         const halfW = (special ? 0.62 : 0.42) * Math.sqrt(Math.max(0.5, this.defScale));
         const color = friendly ? 0x6fd66a : special ? 0xe0a030 : 0xc23a44;
-        info.bars.push(this.x, this.y, this.z + height + 0.32, halfW, special ? 0.06 : 0.045, frac, clamp01(shield / maxHp), color, this.barFlash * 0.6);
+        info.bars.push(this.x, this.y, this.z + height + 0.32, halfW, special ? 0.085 : 0.062, frac, clamp01(shield / maxHp), color, this.barFlash * 0.6);
       }
     }
   }

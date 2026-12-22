@@ -8,3 +8,4 @@ tests/e2e/artifacts/
 coverage/
 .claude/worktrees/
 node_modules/.vite-e2e/
+.vite-lookdev

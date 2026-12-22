@@ -43,17 +43,26 @@ varying vec2 vUv;
 varying vec4 vFill;
 varying vec3 vColor;
 void main() {
-  // 1px-ish dark frame, fill from the left, shield as a bright cap segment
-  float frame = step(vUv.x, 0.03) + step(0.97, vUv.x) + step(vUv.y, 0.16) + step(0.84, vUv.y);
-  float x = (vUv.x - 0.03) / 0.94;
-  vec3 col = vec3(0.02, 0.015, 0.03);
-  float a = 0.78;
-  if (frame < 0.5) {
-    if (x < vFill.x) col = vColor * (0.75 + 0.35 * vUv.y) + vFill.w;
-    else if (x < vFill.x + vFill.y) col = vec3(0.35, 0.8, 0.85);
-    else { col = vec3(0.05, 0.04, 0.06); a = 0.6; }
-  }
-  gl_FragColor = vec4(col, a);
+  // an engraved plaque: pointed ends, pale contour on ink, the wound shows as bare dark plate with a burin comb
+  vec2 px = vec2(dFdx(vUv.x), dFdy(vUv.y));
+  float asp = abs(px.y / max(abs(px.x), 1e-6));          // height / width of the quad on screen
+  vec2 q = vec2((vUv.x - 0.5) * asp, vUv.y - 0.5);       // unit = bar height
+  float d = abs(q.y) + max(0.0, abs(q.x) - (asp * 0.5 - 0.5)) - 0.5;
+  float aa = abs(px.y);
+  float shape = clamp(-d / aa + 0.5, 0.0, 1.0);
+  if (shape <= 0.0) discard;
+  float inner = clamp((-d - 0.2) / aa + 0.5, 0.0, 1.0);
+  float line = shape * (1.0 - clamp((-d - 0.1) / aa + 0.5, 0.0, 1.0));
+  float x = vUv.x;
+  vec3 plate = vec3(0.03, 0.02, 0.045);
+  float comb = step(0.62, fract(q.x * 1.6 + q.y * 0.6)) * 0.05;
+  vec3 col = plate + comb;
+  if (x < vFill.x) col = vColor * (0.62 + 0.75 * smoothstep(0.35, 0.75, vUv.y)) + vFill.w;
+  else if (x < vFill.x + vFill.y) col = vec3(0.35, 0.85, 0.9);
+  col = mix(col, vec3(0.9, 0.85, 0.7), smoothstep(aa * 1.6 / asp, 0.0, abs(x - vFill.x)) * step(0.02, vFill.x) * 0.8);
+  col = mix(plate, col, inner);
+  col = mix(col, vec3(0.72, 0.62, 0.44), line * 0.85);
+  gl_FragColor = vec4(col, shape * 0.94);
 }`;
 
 function instanced(geo: InstancedBufferGeometry, name: string, size: number, capacity: number): InstancedBufferAttribute {
@@ -151,7 +160,7 @@ void main() {
   vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   float s = aLayout.y;
-  vec3 world = aPos.xyz + right * ((aLayout.x + position.x * 0.5) * s * 0.62) + up * (position.y * 0.5 * s);
+  vec3 world = aPos.xyz + right * ((aLayout.x * 0.52 + position.x * 0.5 * 0.75) * s) + up * (position.y * 0.5 * s);
   gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.0);
 }`;
 const NUM_FRAG = /* glsl */ `
@@ -162,7 +171,7 @@ void main() {
   vec4 t = texture2D(tGlyphs, vUv);
   // r = fill, g = outline
   float a = max(t.r, t.g) * vColor.a;
-  vec3 col = mix(vec3(0.02, 0.01, 0.03), vColor.rgb, t.r);
+  vec3 col = mix(vec3(0.02, 0.01, 0.03), vColor.rgb * (1.35 + 0.5 * vUv.y) + 0.06, t.r);
   gl_FragColor = vec4(col, a);
 }`;
 
@@ -183,7 +192,7 @@ function createGlyphTexture(): Texture {
       for (let i = 0; i < GLYPH_COUNT; i++) {
         const x = i * cell + cell / 2;
         // outline into green, fill into red (+ green so the outline mask covers the fill too)
-        g.lineWidth = 9;
+        g.lineWidth = 11;
         g.strokeStyle = '#00ff00';
         g.strokeText(GLYPHS[i] as string, x, 34);
         g.fillStyle = '#ffff00';

@@ -12,6 +12,7 @@ import { Rng } from '../../shared/rng';
 import { EntFlag, EntKind, PickupKind, Tile, createSnapEntity } from '../../sim/api';
 import type { RoomLayout, SimEvent } from '../../sim/api';
 import type { FrameView, ViewEntity } from '../api';
+import { buildShowcaseLayout } from './showcaseLayout';
 
 export function createViewEntity(): ViewEntity {
   return { ...createSnapEntity(), animTime: 0, vx: 0, vy: 0, isNew: false };
@@ -21,7 +22,7 @@ export function createFrame(): FrameView {
 }
 const A = (id: AnimId): number => ANIM_IDS.indexOf(id);
 
-export function buildArenaLayout(scene = 'fluesterwald', seed = 7): RoomLayout {
+export function buildArenaLayout(scene = 'fluesterwald', seed = 7, theme = 'clearing'): RoomLayout {
   const w = 34;
   const h = 22;
   const tiles = new Uint8Array(w * h).fill(Tile.Floor);
@@ -101,7 +102,7 @@ export function buildArenaLayout(scene = 'fluesterwald', seed = 7): RoomLayout {
     roomId: 1,
     scene: scene as RoomLayout['scene'],
     roomType: 'combat',
-    theme: 'clearing',
+    theme,
     seed,
     w,
     h,
@@ -171,14 +172,22 @@ export class FakeSim {
   private telegraphId = 1;
   private time = 0;
   private statusT = 0;
+  /** Offset of the fight from the coordinates of the plain arena. */
+  private readonly ox: number;
+  private readonly oy: number;
   private readonly hero: Agent;
   private readonly mage: Agent;
 
   constructor(
     scene: string,
     private readonly enemyCount = 9,
+    private readonly opts: { calm?: boolean; theme?: string; boss?: string } = {},
   ) {
-    this.layout = buildArenaLayout(scene);
+    // the forest fights in the composed showcase room, other regions in the plain arena
+    const wood = scene === 'fluesterwald';
+    this.layout = wood ? buildShowcaseLayout(opts.theme ?? 'lichtung') : buildArenaLayout(scene, 7, opts.theme ?? 'clearing');
+    this.ox = wood ? 5.8 : 0;
+    this.oy = wood ? 2.4 : 0;
     const cls = (id: string): number => (DB.classes.has(id) ? DB.classes.index(id) : 0);
     this.hero = this.spawnAgent('hero', EntKind.Player, cls('vernichter'), 15, 11.5, 4.4, 9999);
     this.hero.ent.extra = 0;
@@ -186,12 +195,21 @@ export class FakeSim {
     this.mage.ent.extra = 1;
     this.frame.localEnt = this.hero.ent.id;
     this.frame.partnerEnt = this.mage.ent.id;
-    const wolves = Math.max(1, Math.round(enemyCount * 0.2));
-    const imps = Math.max(2, enemyCount - wolves - Math.min(3, Math.max(1, Math.round(enemyCount * 0.12))) - 1);
-    for (let i = 0; i < imps; i++) this.spawnEnemy('imp', i === 0);
-    for (let i = 0; i < wolves; i++) this.spawnEnemy('wolf', false);
-    for (let i = 0; i < Math.max(1, Math.min(3, enemyCount - imps - wolves - 1)); i++) this.spawnEnemy('witch', false);
-    this.spawnEnemy('brute', false);
+    if (!opts.calm) {
+      const wolves = Math.max(1, Math.round(enemyCount * 0.2));
+      const imps = Math.max(2, enemyCount - wolves - Math.min(3, Math.max(1, Math.round(enemyCount * 0.12))) - 1);
+      for (let i = 0; i < imps; i++) this.spawnEnemy('imp', i === 0);
+      for (let i = 0; i < wolves; i++) this.spawnEnemy('wolf', false);
+      for (let i = 0; i < Math.max(1, Math.min(3, enemyCount - imps - wolves - 1)); i++) this.spawnEnemy('witch', false);
+      if (!DB.enemies.has('boss_waldhueter') || !opts.boss) this.spawnEnemy('brute', false);
+    }
+    if (opts.boss && DB.enemies.has(opts.boss)) {
+      const b = this.spawnAgent('brute', EntKind.Enemy, DB.enemies.index(opts.boss), 17, 7.4, 0, 99999);
+      b.ent.flags |= EntFlag.Boss;
+      b.cooldown = 1e9;
+      b.mode = 'act';
+      b.timer = 1e9;
+    }
     this.addStatics();
   }
 
@@ -204,12 +222,12 @@ export class FakeSim {
     ent.id = this.nextId++;
     ent.kind = kind as ViewEntity['kind'];
     ent.def = def;
-    ent.x = x;
-    ent.y = y;
+    ent.x = x + this.ox;
+    ent.y = y + this.oy;
     ent.hp = hp;
     ent.maxHp = hp;
     ent.facing = Math.PI / 2;
-    const a: Agent = { ent, mode: 'move', timer: 0, impactIn: -1, speed, tx: x, ty: y, hp, role, cooldown: this.rng.range(0.5, 2.5), combo: 0, jump: 0, jumpDur: 0, home: this.rng.range(0, 6.28) };
+    const a: Agent = { ent, mode: 'move', timer: 0, impactIn: -1, speed, tx: ent.x, ty: ent.y, hp, role, cooldown: this.rng.range(0.5, 2.5), combo: 0, jump: 0, jumpDur: 0, home: this.rng.range(0, 6.28) };
     this.agents.push(a);
     this.fresh.add(ent.id);
     return a;
@@ -240,8 +258,8 @@ export class FakeSim {
       e.id = this.nextId++;
       e.kind = kind as ViewEntity['kind'];
       e.def = def;
-      e.x = x;
-      e.y = y;
+      e.x = x + this.ox;
+      e.y = y + this.oy;
       e.flags = flags;
       e.extra = extra;
       e.facing = facing;
@@ -251,6 +269,16 @@ export class FakeSim {
     };
     const inter = (id: string): number => (DB.interactables.has(id) ? DB.interactables.index(id) : 0);
     const prop = (id: string): number => (DB.props.has(id) ? DB.props.index(id) : 0);
+    if (this.ox > 0) {
+      // the showcase room brings its own places; only loot lies around
+      mk(EntKind.Interactable, inter('exit_portal'), 16.2, 2.2, EntFlag.Highlight | EntFlag.Active);
+      mk(EntKind.Interactable, inter('shrine'), 3.6, 5.8, EntFlag.Active);
+      mk(EntKind.Interactable, inter('chest'), 29.4, 17.2, EntFlag.Active);
+      mk(EntKind.Pickup, PickupKind.Gold, 14.5, 9);
+      mk(EntKind.Pickup, PickupKind.Item, 20.5, 13, 0, 3);
+      mk(EntKind.Pickup, PickupKind.Shards, 15.2, 13.2);
+      return;
+    }
     mk(EntKind.Interactable, inter('chest'), 19.5, 14.2, EntFlag.Active);
     mk(EntKind.Interactable, inter('exit_portal'), 17, 2.9, EntFlag.Highlight | EntFlag.Active);
     mk(EntKind.Interactable, inter('shrine'), 11, 11.2, EntFlag.Active);
@@ -407,8 +435,8 @@ export class FakeSim {
         // steering per role
         if (a.role === 'hero') {
           const target = this.nearestEnemy(e.x, e.y, 30);
-          const wx = 17 + Math.cos(this.time * 0.22) * 6.5;
-          const wy = 11.5 + Math.sin(this.time * 0.31) * 3.6;
+          const wx = this.ox + 17 + Math.cos(this.time * 0.22) * 6.5;
+          const wy = this.oy + 11.5 + Math.sin(this.time * 0.31) * 3.6;
           let gx = wx;
           let gy = wy;
           if (target) {

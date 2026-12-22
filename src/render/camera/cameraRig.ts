@@ -30,6 +30,8 @@ export class CameraRig implements CameraControl {
   /** Optional room bounds (sim coords) used to keep the view inside large rooms. */
   boundsW = 0;
   boundsH = 0;
+  /** Dev tooling only (look-dev harness): override the camera pitch in degrees; null = the game pitch. */
+  devPitchDeg: number | null = null;
 
   private _yaw = 0;
   private userZoom = 1;
@@ -260,7 +262,7 @@ export class CameraRig implements CameraControl {
       this.trauma = Math.max(0, this.trauma - this.traumaDecay * dt);
     }
 
-    const pitch = CAMERA_PITCH_DEG * DEG;
+    const pitch = (this.devPitchDeg ?? CAMERA_PITCH_DEG) * DEG;
     const back = Math.cos(pitch) * dist;
     const up = Math.sin(pitch) * dist;
     const cy = Math.cos(this._yaw);

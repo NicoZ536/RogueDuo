@@ -12,6 +12,7 @@ import { ART } from '../visualIds';
 import type { ParsedVisualId } from '../visualIds';
 import { DecalShape, SolidShape } from './batches';
 import { projectileVisuals, zoneVisuals } from './registries';
+import { Relic } from './relics';
 import type { EntityVisual, VisualContext } from './registries';
 
 // ── projectiles ────────────────────────────────────────────────────────────────────────────────────────────
@@ -172,12 +173,12 @@ class DefaultZone implements EntityVisual {
     } else if (shape === 'ring') {
       ctx.decals.push(DecalShape.Ring, e.x, e.y, r, r, 0, this.color, intensity, alpha, 0, 0.6, 0.05);
     } else if (rune) {
-      ctx.decals.push(DecalShape.Rune, e.x, e.y, r, r, 0, this.color, intensity * 1.4, alpha, 1, 0, 0.035);
+      ctx.decals.push(DecalShape.Rune, e.x, e.y, r, r, 0, this.color, intensity * 1.2, alpha, 1, 0, 0.035, 0.03, 0.7, e.id);
     } else {
-      ctx.decals.push(DecalShape.Circle, e.x, e.y, r, r, 0, this.color, intensity, alpha * (soft ? 0.8 : 1), 0, 0, soft ? 0.1 : 0.04);
+      ctx.decals.push(DecalShape.Circle, e.x, e.y, r, r, 0, this.color, intensity, alpha * (soft ? 0.8 : 1), 0, 0, 0.025, 0.03, 0.4);
     }
     // enemy zones get the danger rim so they read as "do not stand here"
-    if (hostile && shape !== 'rect' && shape !== 'cone') ctx.decals.push(DecalShape.Ring, e.x, e.y, r * 1.03, r * 1.03, 0, ART.ember, 1.0, alpha * 0.8, 0, 0.94, 0.5);
+    if (hostile && shape !== 'rect' && shape !== 'cone') ctx.decals.push(DecalShape.Circle, e.x, e.y, r * 1.04, r * 1.04, 0, 0xff3516, 0.9, alpha * 0.8, 0, 0, 0.03, 0.028, 0.35);
     if (soft && !ctx.reducedEffects) {
       // a few drifting puffs give clouds / storms volume
       for (let i = 0; i < 4; i++) {
@@ -199,7 +200,7 @@ class DefaultZone implements EntityVisual {
   outro(ctx: VisualContext): boolean {
     this.fade -= ctx.dt * 4;
     if (this.fade <= 0) return false;
-    ctx.decals.push(DecalShape.Circle, this.x, this.y, this.r, this.r, 0, this.color, 1, this.fade * 0.6, 0, 0, 0.05);
+    ctx.decals.push(DecalShape.Circle, this.x, this.y, this.r, this.r, 0, this.color, 1, this.fade * 0.6, 0, 0, 0.03, 0.03, 0.3);
     return true;
   }
 }
@@ -215,58 +216,67 @@ const RARITY_HEX: number[] = RARITIES.map((r) => parseInt(RARITY_COLORS[r].slice
 export function drawPickup(e: ViewEntity, ctx: VisualContext): void {
   if (e.flags & EntFlag.Hidden) return;
   const t = ctx.time + e.id * 0.37;
-  const bob = 0.35 + Math.sin(t * 2.6) * 0.08 + e.z;
-  const spin = t * 1.8;
+  const z = 0.48 + Math.sin(t * 2.6) * 0.07 + e.z;
   let color: number = ART.coronaGold;
-  let shape: number = SolidShape.Octa;
-  let size = 0.26;
+  let tint = 0xffffff;
+  let kind: number = Relic.Coin;
+  let size = 1;
+  let ring = 0;
   let beam = 0;
   switch (e.def) {
     case PickupKind.Gold:
-      color = 0xf2c14e;
-      size = 0.2;
+      color = 0xf2b43e;
+      size = 0.95;
       break;
     case PickupKind.Shards:
-      color = 0xa98bff;
-      size = 0.24;
+      color = 0xa07bff;
+      kind = Relic.Shards;
       break;
     case PickupKind.HealthOrb:
       color = 0x8fe36a;
-      shape = SolidShape.Sphere;
-      size = 0.3;
+      kind = Relic.Heart;
+      size = 1.1;
       break;
     case PickupKind.SoulOrb:
       color = ART.soulCyan;
-      shape = SolidShape.Sphere;
-      size = 0.3;
+      kind = Relic.Soul;
+      size = 1.1;
       break;
-    case PickupKind.Item:
-      color = RARITY_HEX[Math.max(0, Math.min(RARITY_HEX.length - 1, e.extra | 0))] ?? ART.coronaGold;
-      shape = SolidShape.Box;
-      size = 0.3;
-      beam = 1 + Math.min(5, e.extra | 0) * 0.35;
+    case PickupKind.Item: {
+      const rarity = Math.max(0, Math.min(RARITY_HEX.length - 1, e.extra | 0));
+      color = RARITY_HEX[rarity] ?? ART.coronaGold;
+      tint = color;
+      kind = Relic.Relic;
+      size = 1.35;
+      ring = 1;
+      beam = rarity >= 2 ? 0.6 + rarity * 0.25 : 0;
       break;
+    }
     case PickupKind.Material:
       color = 0xc9a26a;
-      shape = SolidShape.Box;
-      size = 0.22;
+      kind = Relic.Bundle;
       break;
     case PickupKind.Consumable:
       color = 0x7fd4ff;
-      shape = SolidShape.Sphere;
-      size = 0.24;
+      kind = Relic.Flask;
       break;
     case PickupKind.Key:
-      color = ART.coronaGold;
-      size = 0.3;
-      beam = 1.2;
+      kind = Relic.Key;
+      size = 1.2;
+      ring = 1;
+      beam = 1.1;
       break;
     default:
       break;
   }
-  const squash = shape === SolidShape.Octa ? 1.5 : 1;
-  ctx.shapes.push(shape, e.x, e.y, bob, size, size * squash, size, spin, shape === SolidShape.Box ? 0.6 : 0, 0, color, 2.2);
-  ctx.glows.push(e.x, e.y, bob, size * 2.6, color, 0.7, 2.2);
-  ctx.decals.push(DecalShape.Blob, e.x, e.y, 0.55, 0.55, 0, color, 0.8, 0.5);
-  if (beam > 0) ctx.glows.pushBeam(e.x, e.y, 0, 0.16, 2.2 * beam, color, 0.8);
+  // coins turn, everything else sways towards the camera so its drawing stays readable from above
+  const yaw = kind === Relic.Coin ? t * 2.4 : Math.sin(t * 1.3) * 0.5;
+  const relics = ctx.relics;
+  if (relics) relics.push(kind, e.x, e.y, z, yaw, kind === Relic.Coin ? -0.35 : -0.55, size, tint);
+  else ctx.shapes.push(SolidShape.Octa, e.x, e.y, z, 0.25, 0.4, 0.25, yaw, 0, 0, color, 2);
+  ctx.glows.push(e.x, e.y, z, 0.5 * size, color, 0.32, 2.2);
+  ctx.decals.push(DecalShape.Blob, e.x, e.y, 0.6, 0.6, 0, color, 0.5, 0.45);
+  ctx.shadows.push(DecalShape.Blob, e.x, e.y, 0.26 * size, 0.2 * size, 0, 0x000000, 1, 0.5);
+  if (ring > 0) ctx.decals.push(DecalShape.Corona, e.x, e.y, 0.8, 0.8, 0, color, 0.9, 0.9, 1, 0, 0.03, 0.03, 0.7, e.id);
+  if (beam > 0) ctx.glows.pushBeam(e.x, e.y, 0, 0.13, 2.3 * beam, color, 0.55);
 }

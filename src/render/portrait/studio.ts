@@ -6,13 +6,14 @@
  * renderer's composite shader (tone map + grade, alpha kept) → RGBA8 target → readPixels → putImageData.
  * Animated portraits redraw at ~30 Hz; static ones render once.
  */
-import { Color, HalfFloatType, LinearFilter, NoColorSpace, PerspectiveCamera, RGBAFormat, Scene, UnsignedByteType, WebGLRenderTarget } from 'three';
+import { Color, HalfFloatType, LinearFilter, NoColorSpace, PerspectiveCamera, RGBAFormat, Scene, UnsignedByteType, Vector4, WebGLRenderTarget } from 'three';
 import type { WebGLRenderer } from 'three';
 import { DB } from '../../data/registry';
 import type { WeaponFamilyId } from '../../shared/ids';
 import type { PortraitOptions } from '../api';
 import { createAnimInput } from '../anim/animator';
 import type { PostPipeline } from '../core/post';
+import { neutralLightMap } from '../ink/shared';
 import { getLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import { ModelInstance } from '../models/instance';
@@ -29,6 +30,8 @@ interface Portrait {
   ctx2d: CanvasRenderingContext2D | null;
   image: ImageData | null;
   px: number;
+  /** CSS size (hatch spacing is authored in CSS pixels). */
+  size: number;
   animated: boolean;
   yaw: number;
   tint: Color | null;
@@ -47,6 +50,7 @@ export class PortraitStudio {
   private size = 0;
   private readonly input = createAnimInput();
   private readonly savedRim = new Color();
+  private readonly savedXf = new Vector4();
   private readonly clear = new Color();
   private time = 0;
   private readonly portraits = new Set<Portrait>();
@@ -111,6 +115,7 @@ export class PortraitStudio {
       ctx2d: target.getContext('2d'),
       image: null,
       px,
+      size: opts.size,
       animated: !!opts.animated,
       yaw: (opts.yaw ?? template.recipe.portrait?.yaw ?? 20) * DEG,
       tint: opts.tint && /^#[0-9a-f]{6}$/i.test(opts.tint) ? new Color(opts.tint) : null,
@@ -174,6 +179,18 @@ export class PortraitStudio {
     rim.copy(this.lights.state.charRimColor);
     sharedCharacterUniforms.uRimStrength.value = this.lights.state.charRimStrength;
 
+    // no room light, no hero pools, no moss in the studio; its own ink state (the renderer re-applies the game's)
+    const ink = sharedCharacterUniforms;
+    const prevMap = ink.tLightMap.value;
+    this.savedXf.copy(ink.uLightMapXf.value);
+    const hero0 = ink.uHero.value[0].w;
+    const hero1 = ink.uHero.value[1].w;
+    ink.tLightMap.value = neutralLightMap;
+    ink.uLightMapXf.value.set(0, 0, 0.5, 0.5);
+    ink.uHero.value[0].w = 0;
+    ink.uHero.value[1].w = 0;
+    this.lights.applyInk(ink, p.px / Math.max(1, p.size));
+
     const prevTarget = r.getRenderTarget();
     const prevAutoClear = r.autoClear;
     const prevAlpha = r.getClearAlpha();
@@ -204,6 +221,10 @@ export class PortraitStudio {
     r.autoClear = prevAutoClear;
     r.shadowMap.enabled = prevShadows;
     rim.copy(this.savedRim);
+    ink.tLightMap.value = prevMap;
+    ink.uLightMapXf.value.copy(this.savedXf);
+    ink.uHero.value[0].w = hero0;
+    ink.uHero.value[1].w = hero1;
     sharedCharacterUniforms.uRimStrength.value = rimStrength;
 
     const ctx = p.ctx2d;
