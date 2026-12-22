@@ -354,6 +354,10 @@ describe('room threats', () => {
     frame();
     expect(chip()).toBe('');
     expect(hud.el.classList.contains('has-threat')).toBe(false);
+    // the small pulse of the death bell says nothing when it strikes: the chip goes with its time
+    warn(9);
+    frame(0.5, 7);
+    expect(chip()).toBe('');
   });
 
   it('gravity: warning and pull with their direction on the screen', () => {

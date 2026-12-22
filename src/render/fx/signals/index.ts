@@ -33,6 +33,8 @@ export class RoomSignals {
   private layout: RoomLayout | null = null;
   private env: EnvironmentInstance | null = null;
   private lastDarkness = 0;
+  /** The ring of an eclipse: -1 its telegraph comes next (place, reach, seconds), > 0 that telegraph, 0 none. */
+  private ringTele = 0;
   private ownAir = false;
   private ownWind = false;
 
@@ -68,6 +70,7 @@ export class RoomSignals {
     this.bond.clear();
     this.standing.clear();
     this.weather.set('', true);
+    this.ringTele = 0;
   }
 
   /** Returns true when a 'vfx' event is completely taken care of. */
@@ -84,6 +87,19 @@ export class RoomSignals {
       }
       case 'env':
         this.change(e.change);
+        return false;
+      case 'telegraph':
+        if (this.ringTele === -1 && e.shape.k === 'ring' && e.dur > 0) {
+          this.ringTele = e.id;
+          if (this.gloom.covers(e.shape.r)) this.gloom.aim(e.x, e.y, e.shape.r, e.dur);
+          else this.gloom.open();
+        }
+        return false;
+      case 'telegraphEnd':
+        if (this.ringTele > 0 && this.ringTele === e.id) {
+          this.ringTele = 0;
+          this.gloom.open();
+        }
         return false;
       case 'vfx': {
         const id = e.fx;
@@ -136,7 +152,9 @@ export class RoomSignals {
     if (bond !== undefined) this.bond.set(bond);
     const sky = ECLIPSE[id];
     if (sky) {
-      if ('close' in sky) this.gloom.close(sky.close);
+      const closing = 'close' in sky;
+      this.ringTele = closing ? -1 : 0;
+      if (closing) this.gloom.close(sky.close);
       else this.gloom.hit();
     }
     if (STANDERS_LEAVE[id] === 'courtier') this.standing.dismissCourt();

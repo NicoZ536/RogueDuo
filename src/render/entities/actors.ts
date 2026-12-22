@@ -53,6 +53,16 @@ const S_WET = statusBit('wet');
 const A_SPAWN = ANIM_IDS.indexOf('spawn');
 const A_REVIVE = ANIM_IDS.indexOf('revive');
 const A_BURROW = ANIM_IDS.indexOf('burrow');
+const A_DEFEAT = ANIM_IDS.indexOf('defeat');
+
+/**
+ * Downed heroes lie, bled-out ones are gone — until a failed run ends: then all of them kneel
+ * (sim/expedition/finale.ts). A hero who falls alone counts as dead at that very moment.
+ */
+export function bodyMode(flags: number, anim: number, hero: boolean): number {
+  if (hero && anim === A_DEFEAT) return AnimMode.Normal;
+  return flags & EntFlag.Dead ? AnimMode.Dead : flags & EntFlag.Downed ? AnimMode.Downed : AnimMode.Normal;
+}
 const A_DASH = ANIM_IDS.indexOf('dash');
 
 const TINT_BURN = new Color(0xff7a3c);
@@ -304,7 +314,8 @@ export class ActorVisual {
     }
 
     // ── animation inputs ──────────────────────────────────────────────────────────────────────────────
-    const dead = (flags & EntFlag.Dead) !== 0 || this.dying;
+    const mode = this.dying ? AnimMode.Dead : bodyMode(flags, e.anim, this.isPlayer);
+    const dead = mode === AnimMode.Dead;
     const status = e.status;
     const inp = this.input;
     inp.anim = e.anim;
@@ -325,7 +336,7 @@ export class ActorVisual {
     inp.forward = (e.vx * s + e.vy * c) * inv;
     inp.side = (e.vx * c - e.vy * s) * inv;
     inp.turnRate = turnRate;
-    inp.mode = dead ? AnimMode.Dead : flags & EntFlag.Downed ? AnimMode.Downed : AnimMode.Normal;
+    inp.mode = mode;
     inp.stunned = (status & (S_STUN | S_FEAR)) !== 0;
     inp.frozen = (status & S_FREEZE) !== 0;
     const burrowed = (flags & EntFlag.Burrowed) !== 0;
@@ -578,7 +589,7 @@ export class ActorVisual {
     }
 
     if (this.isPlayer && this.auraColor >= 0 && !dead && presence > 0.05) drawAura(ctx, this.x, this.y, this.z, tpl.shadowRadius * rel, this.auraColor, presence, this.entId);
-    if (this.isPlayer && flags & EntFlag.Downed && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
+    if (this.isPlayer && flags & EntFlag.Downed && this.input.mode !== AnimMode.Normal && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
 
     // ── condition: armour, open side, beacon ──────────────────────────────────────────────────────────
     if (this.kind === EntKind.Enemy && !dead && !phantom && presence > 0.3) {
