@@ -1,11 +1,30 @@
 /** Snapshot writer: fills pooled SnapEntity objects from the world (registry indices via DB.<cat>.index). */
+import { DB } from '../data/registry';
 import { STATUS_IDS } from '../shared/ids';
 import { EntFlag, EntKind, createSnapEntity, type SnapEntity, type Snapshot } from './api';
 import { CAST_CHANNEL } from './abilities/types';
 import { CC, TEAM_ENEMY } from './core/entities';
+import { S } from './core/stats';
 import type { World } from './core/world';
 
 const ENRAGE_BIT = 1 << STATUS_IDS.indexOf('enrage');
+/** From this much extra damage on an enemy counts as exposed (EntFlag.Exposed). */
+const EXPOSED_FROM = 1.1;
+/** Common statuses that raise the damage taken (vulnerable, mark, curse, enrage ...) have an icon of their own and open no window. */
+const softBits: number[] = [];
+const softAdds: number[] = [];
+function softAdd(mask: number): number {
+  if (softBits.length === 0) {
+    for (let i = 0; i < STATUS_IDS.length; i++) {
+      const stats = DB.statuses.find(STATUS_IDS[i]!)?.stats;
+      if (stats) for (const m of stats) if (m.stat === 'damageTaken' && m.op !== 'more' && m.value > 0) softBits.push(1 << i), softAdds.push(m.value);
+    }
+    if (softBits.length === 0) softBits.push(0), softAdds.push(0);
+  }
+  let add = 0;
+  for (let i = 0; i < softBits.length; i++) if ((mask & softBits[i]!) !== 0) add += softAdds[i]!;
+  return add;
+}
 
 function next(out: Snapshot, n: number): SnapEntity {
   let e = out.ents[n];
@@ -54,6 +73,10 @@ export function writeSnapshot(w: World, out: Snapshot): void {
     } else if (a.ai) {
       if (a.ai.spawnT > 0) f |= EntFlag.Spawning;
       if (a.ai.state === 2) f |= EntFlag.Channeling;
+      if (a.staggerT > 0 || (1 + a.statAdd[S.damageTaken] - softAdd(a.statusMask)) * a.statMul[S.damageTaken] >= EXPOSED_FROM) f |= EntFlag.Exposed;
+      // open on every side = exposed, else the side that is open
+      if (a.ai.weakHalf >= Math.PI) f |= EntFlag.Exposed;
+      else if (a.ai.weakHalf > 0) f |= Math.cos(a.ai.weakDir) < 0 ? EntFlag.WeakBack : EntFlag.WeakFront;
     }
     e.flags = f;
     e.status = a.statusMask;
@@ -154,7 +177,7 @@ export function writeSnapshot(w: World, out: Snapshot): void {
     e.anim = 0;
     e.animSeq = 0;
     e.animDur = 0;
-    e.flags = (it.on ? EntFlag.Active : 0) | (it.highlight ? EntFlag.Highlight : 0) | (it.hidden ? EntFlag.Hidden : 0);
+    e.flags = (it.on ? EntFlag.Active : 0) | (it.highlight ? EntFlag.Highlight : 0) | (it.hidden ? EntFlag.Hidden : 0) | (!it.on && !it.usable ? EntFlag.Locked : 0);
     e.status = 0;
     e.owner = 0;
     e.scale = 1;
@@ -182,8 +205,9 @@ export function writeSnapshot(w: World, out: Snapshot): void {
     e.flags = 0;
     e.status = 0;
     e.owner = 0;
-    e.scale = 1;
-    e.extra = 0;
+    const inst = p.propIndex >= 0 ? w.layout.props[p.propIndex] : undefined;
+    e.scale = inst && inst.scale > 0 ? inst.scale : 1;
+    e.extra = inst ? inst.variant & 255 : 0;
   }
   out.count = n;
   for (let i = 0; i < 2; i++) {

@@ -97,7 +97,8 @@ describe('bot fights at equal level', () => {
     it(`${id} against ${team().map((t) => t.classId).join(' + ')}`, () => {
       const r = fight(id, team());
       expect(r.won).toBe(true);
-      expect(r.time).toBeGreaterThan(35);
+      // the thorn queen falls to two bots after 36 s on average, 32–41 s depending on the seed
+      expect(r.time).toBeGreaterThan(30);
       expect(r.time).toBeLessThan(170);
       expect(r.phases).toEqual([0, 1]);
       // a kiting caster rarely lets the warden use its close-range swing

@@ -29,9 +29,28 @@ export interface EnvContext {
   gpu?: { renderer: WebGLRenderer; uploadGeometry(g: BufferGeometry): void };
 }
 
+/**
+ * What a kit draws itself, so that the shared layers (fx/signals) leave it alone. Defaults: a kit that implements
+ * `handleHazard` draws all its hazards, its weather and the matter in its storms, a kit without it none.
+ */
+export interface EnvOwned {
+  /** true / false for all, or a test by HazardDef id. */
+  hazards?: boolean | ((def: string) => boolean);
+  /** The air of the room (RoomLayout.weather, env 'weather_<id>'). */
+  weather?: boolean;
+  /** Matter that a storm carries through the air. The arrows and strokes on the ground stay with the shared layer. */
+  wind?: boolean;
+  /**
+   * Share (0..1, default 1) of the room's own darkness (RoomLayout.darkness at the start) that the shared limited sight
+   * still adds. For kits whose mood already draws the night in colour. Darkness that comes later counts in full.
+   */
+  sight?: number;
+}
+
 export interface EnvironmentInstance {
   /** Root object; the renderer adds / removes it from the scene. */
   readonly group: Object3D;
+  readonly owns?: EnvOwned;
   /** Optional mood override for this room (else the registered profile of scene / theme is used). */
   readonly lightProfile?: LightProfile;
   /** Per-frame animation (water, fog cards, flicker …). Must not allocate. Focus is in sim coordinates. */
@@ -40,8 +59,12 @@ export interface EnvironmentInstance {
   setTile(index: number, tile: number): void;
   /** Environment change ('env' event). Return true when handled (suppresses the default profile blend). */
   handleEnv(change: string): boolean;
-  /** Hazard state change ('hazard' event). */
-  handleHazard?(id: number, state: 'warn' | 'on' | 'off', dur: number): void;
+  /** Hazard state change ('hazard' event). `dir`: new direction of a hazard that turned (currents, storms). */
+  handleHazard?(id: number, state: 'warn' | 'on' | 'off', dur: number, dir?: number): void;
+  /** A force blows over the whole room from now on (storm, tipping gravity): direction in radians, sim axes. */
+  handleWind?(dir: number): void;
+  /** A prop of the layout was moved ('propMove'). Entities follow the snapshots by themselves; this is for kits that draw props. */
+  handlePropMove?(index: number, x: number, y: number, rot: number): void;
   /** Quality changed while the room is alive (optional; default = rebuild through setLayout). */
   setQuality?(q: QualitySettings): void;
   dispose(): void;

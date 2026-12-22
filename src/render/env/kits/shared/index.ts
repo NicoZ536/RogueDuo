@@ -7,6 +7,7 @@ import { registerInteractableVisual, registerPropVisual } from '../../props';
 import type { StaticVisualDef } from '../../props';
 import { registerFluesterwaldProps } from '../fluesterwald/props';
 import { RK } from './build';
+import { fireBowl, lanternPost, processionLantern } from './lamps';
 import { banner, bones, campfire, crate, tent, urn } from './goods';
 import { cage, chest, gate, lever, merchant, plate, secretWall } from './mechanics';
 import { altar, exitDoor, exitPortal, fountain, loreTablet, memoryEcho, runeStone, shrine, soulCrystal, trainingConsole } from './sacred';
@@ -50,6 +51,17 @@ export function registerSharedVisuals(): void {
   registerInteractableVisual('cage', { ...SPENT, parts: cage, height: 2.2, glow: RK.cyan, light: { color: RK.cyan, intensity: 0.6, radius: 4, z: 0.9 } });
   registerInteractableVisual('secret_wall', { ...SPENT, parts: secretWall, height: 2.3, glow: RK.violet });
   registerInteractableVisual('campfire_rest', { ...SPENT, parts: (v) => campfire(1.1, v === 0, true), castShadow: false, lightByVariant: [1, 0.35], height: 1.5, glow: RK.ember, light: { color: 0xff8a3c, intensity: 1.4, radius: 8, z: 0.8, flicker: 0.35 } });
+  // fires that protect: radius of the circle = the rule of the region (heat 5 m, light 6 m)
+  const fire = { ...AWAKE, quietActive: true, lightByVariant: [0, 1] };
+  const bowl = { ...fire, parts: fireBowl, height: 1.9, glow: RK.ember, light: { color: 0xff8a3c, intensity: 1.5, radius: 8, z: 1.3, flicker: 0.35 } };
+  registerInteractableVisual('fk_brazier', { ...bowl, shelter: { radius: 5, color: 0xffa04a } });
+  registerPropVisual('fk_brazier', { ...bowl, castShadow: true });
+  const post = { ...fire, parts: lanternPost, height: 3, glow: RK.corona, light: { color: 0xffcf80, intensity: 1.5, radius: 9, z: 2.1, flicker: 0.12 } };
+  registerInteractableVisual('fi_lantern_post', { ...post, shelter: { radius: 6, color: 0xffcf80 } });
+  registerPropVisual('fi_lantern_post', { ...post, light: undefined });
+  const carried = { ...fire, parts: processionLantern, height: 2.3, glow: RK.gold, light: { color: 0xffc264, intensity: 1.1, radius: 6.5, z: 1.6, flicker: 0.2 } };
+  registerInteractableVisual('fk_lantern_procession', carried);
+  registerPropVisual('fk_lantern_procession', { ...carried, variants: 1, parts: () => processionLantern(1) });
   registerInteractableVisual('training_console', { parts: trainingConsole, castShadow: true, height: 1.5, glow: RK.cyan, light: { color: RK.cyan, intensity: 0.6, radius: 4, z: 1.2 } });
 }
 

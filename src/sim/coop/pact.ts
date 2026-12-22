@@ -12,7 +12,7 @@ import { addBuff, removeBuff } from '../combat/buffs';
 import { dealDamage } from '../combat/damage';
 import { HF } from '../combat/flags';
 import { reportBrokenShields } from '../combat/guards';
-import { TEAM_ENEMY, type Actor } from '../core/entities';
+import { CC, TEAM_ENEMY, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import type { World } from '../core/world';
 import type { PlayerState } from '../players/player';
@@ -76,10 +76,11 @@ export function shareDamage(w: World, p: PlayerState, amount: number): number {
 
 /**
  * True damage without any reaction: shields first, then hp, never below 1 hp. Fires no triggers, no retaliation,
- * no further redirection.
+ * no further redirection. An invulnerable recipient swallows its share without a loss.
  */
 export function redirectDamage(w: World, tgt: Actor, amount: number, from: Actor | null): void {
   if (!(amount > 0) || !tgt.alive || tgt.downed) return;
+  if (tgt.invulnT > 0 || tgt.godmode || (tgt.cc & CC.Invulnerable) !== 0) return;
   let left = amount;
   let keyed = false;
   if (tgt.shield > 0) {

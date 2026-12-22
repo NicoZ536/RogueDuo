@@ -51,6 +51,11 @@ export interface StaticVisualDef {
   stateVariant?: (flags: number, extra: number) => number;
   /** Active means "spent" for this visual (opened chest): the affordance ring under it is not drawn. */
   quietActive?: boolean;
+  /**
+   * Interactables that protect while they are lit (EntFlag.Active): a warm circle on the floor at the real radius in
+   * metres; crossed out while nobody may light them (EntFlag.Locked).
+   */
+  shelter?: { radius: number; color: number };
   /** Light multiplier by geometry variant (0 = spent shrine). Default 1. */
   lightByVariant?: readonly number[];
 }

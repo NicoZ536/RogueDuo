@@ -173,7 +173,11 @@ ausgewichen (`dodge`), von `barrier` geblockt oder bei Blendung verfehlt werden.
 Ressource/Ultimate-Ladung, Trigger, Status-Interaktionen, Synergien, Tod. Hit-Flags `HF` (`combat/flags.ts`):
 `Melee Ranged Spell Aoe Basic Skill Ultimate` (aus Tags/Slot), `Dot`, `NoCrit`, `ForceCrit`, `Proc` (keine
 onHit-Trigger), `NoLifesteal`, `NoReact` (keine Interaktionen/Synergien), `Unavoidable`, `True`, `Thorns`, `Zone`.
-Zusatzwerte für den nächsten Treffer: `hitOpt.critBonus/critDmgBonus/armorPen`; Ergebnis in `lastHit`.
+Zusatzwerte für den nächsten Treffer: `hitOpt.critBonus/critDmgBonus/armorPen`; Ergebnis in `lastHit` (beschreibt immer
+den eigenen Treffer, nie dessen Folgeschaden). Ein abgewehrter Treffer (`lastHit.avoided`: ausgewichen, pariert,
+Barriere-Stapel, immun) landet mit nichts: Status und Rückstoß immer über `landHit` (`combat/hits.ts`) direkt nach
+`dealDamage` anwenden. `Projectile.onHitFn` läuft auch dann und bekommt `avoided` als letztes Argument. Ein Schuss
+trifft jede zerstörbare Requisite wie jeden Akteur nur einmal je Flug.
 
 **Status** (`combat/status.ts`, Daten `content/core/statuses.ts`): `applyStatus(w, tgt, idx, stacks, duration, src)`
 bzw. `applyStatusId`. Engine-Regeln: Stacking `refresh|stack|independent`; DoT-Tick =
@@ -183,9 +187,10 @@ Erhalt entfernt); `kind: 'cc'` wird um `ccResist` verkürzt; `immunityAfter` nac
 `statusDuration`/`duration` des Verursachers verlängern. Fest verdrahtet: `barrier` (Stapel blocken Treffer),
 `stealth` (Gegner verlieren das Ziel; erster direkter Treffer kritisch, beendet die Tarnung — aber erst nach seinen
 eigenen `onHit`/`onCrit`-Auslösern, damit `selfStatus: 'stealth'` greift; deren Folgeschaden ist kein weiterer
-Eröffnungstreffer). `silence` auf Gegnern lässt nur den Angriff mit der kürzesten Abklingzeit zu.
+Eröffnungstreffer; Zonenticks und Procs nutzen und beenden sie nie). `silence` auf Gegnern lässt nur den Angriff mit der kürzesten Abklingzeit zu.
 Erreichen genug Stapel auf einmal die Schwelle einer Selbst-Interaktion (5 × `chill`), löst sie auch auf einem frischen
-Ziel aus.
+Ziel aus. Kann das Ziel den Folgestatus gerade nicht bekommen (Immunität gegen `freeze`), bleiben die Stapel stehen.
+Ein DoT-/HoT-Tick, der mit dem Ende des Status zusammenfällt, zählt noch (Brennen 4 s = 8 Ticks).
 **Interaktionen** (`StatusInteractionDef`): mit `incomingStatus` beim Auftragen, sonst bei Treffern
 (`incomingDtype` oder jeder Treffer); Felder `minStacks`, `consume`, `blockIncoming`, `damageMul`, `effects`,
 `icd` (je Ziel) sowie die additiven Vertragsfelder `minHitPct` (Treffer ≥ Anteil der max. LP) und `requiresCrit`.
@@ -301,7 +306,9 @@ w.nextGrantId(), … })`.
   mit `dtype`/`tag`), `zone_ability` (Fähigkeit/Projektil trifft Zone mit Tag; Tags = Fähigkeit ∪ Projektil-Def ∪
   Tags der auslösenden damage-Op), `status_status`, `zone_zone` (4 Hz), `ability_ability` (Zeitfenster, ≤ 12 m).
   `requiresTwoPlayers: false` zündet auch solo mit `soloPower`. Globale `icd` je Synergie, `consume`,
-  `soulEnergy`, Events `synergy` + `progress`, `onSynergy`-Trigger für Beteiligte.
+  `soulEnergy`, Events `synergy` + `progress`, `onSynergy`-Trigger für Beteiligte. Zonen des Partners gehen eigenen vor;
+  ein tödlicher Treffer zählt mit den Status, mit denen das Ziel starb. Ohne lebenden Gegner laufen Effekte und
+  Trigger, aber es gibt keine Seelenenergie und keinen Auftragsfortschritt.
 - **Seelenenergie / Seelenakte** (`coop/soul.ts`): Kills (2 / Elite 8 / Siegelwächter 15 / Boss 30, solo ×1,5),
   Synergien, Nähe (0,5/s unter 8 m im Kampf), `soulEnergy`-Ops, Kugeln; alles × (1 + höchstes `soulGain`)
   über `w.gainSoulEnergy`. Maximum `w.soulEnergyMax` (100 + Koop-Talent).
@@ -383,7 +390,7 @@ Klassendokument (dort steht, was anzupassen ist). Tests: `tests/unit/sim/semanti
 | T3 | `resourceAbove` / `resourceBelow` | Anteile des aktuellen Maximums: above = `Ressource / Max ≥ x`, below = `< x`. Bei `onCast` / `onUltimate` zählt der Stand **vor** dem Bezahlen der Kosten. | neu (vorher absolut) |
 | T4 | `onCast` | feuert im **Effektmoment** (Ende des Windups; abgebrochene Casts feuern nicht) für Fähigkeiten in Skill-Slots und das Ultimate (dieses zusätzlich `onUltimate`); nie für Grundangriff und Dash. | war so · **abweichend** von Paladin G13 („beim Drücken“) — die Ressourcenbedingung verhält sich trotzdem wie dort gewünscht (T3) |
 | T5 | `onDamaged` / `onBlock` | schließen sich aus: `onDamaged` = direkter Treffer, der LP gekostet hat; `onBlock` = direkter Treffer, den Schilde vollständig geschluckt haben, oder ein `barrier`-Stapel. DoT-Ticks feuern keines von beiden. | neu |
-| T6 | `onShieldBreak` | Schild auf dem Besitzer durch Schaden aufgebraucht (nicht Ablauf). | war so |
+| T6 | `onShieldBreak` | **Ein** Schild auf dem Besitzer durch einen Treffer aufgebraucht (nicht Ablauf), auch wenn weitere Schilde noch halten; höchstens 1× je Treffer. | geändert (vorher erst beim letzten Schild) |
 | T7 | `onHeal` | je Heilungsinstanz, die der **Spieler-Akteur** selbst verursacht (Fähigkeiten, Projektil-`onHit`, Zonenticks) — auch wenn das Ziel schon volle LP hat (`lastHeal.overheal`). Zonenticks höchstens 1×/s je geheiltem Ziel. **Kein** `onHeal`: Heilungen aus Trigger-Effekten (`HF.Quiet`), Tränke, Lebensraub, `hpRegen`, Status `regen`, Heilungen von Beschwörungen. | neu · **abweichend** von Paladin G12 (Trigger-Heilungen) und Druidin Trigger 2 (Naturgeist) |
 | T8 | Proc-Regel | Schaden aus Trigger-Effekten, Synergien, Projektil-`onHit`-Ops und Zonenticks ist `HF.Proc`: löst kein `onHit` / `onBasicHit` / `onSkillHit` / `onCrit` aus, erzeugt keine Ressource — zählt aber für `onKill`. Trigger-Verschachtelung endet bei Tiefe 3. | war so |
 | T9 | Zonenticks als Treffer | Standard: Proc (T8). **Opt-in je Zone** durch das Klassenskript: `zoneTicksAsHits(z)` (`abilities/prims.ts`) — dann zählen Schadensticks als direkte Treffer der erzeugenden Fähigkeit (`onHit`/`onSkillHit`, Ressource, Ultimate-Ladung). Erster Tick ≤ 0,15 s nach dem Erscheinen. | neu · **abweichend** von Druidin 5.0.6 / Trigger 3 (dort Standard): Druidin-Skripte rufen das Opt-in auf |

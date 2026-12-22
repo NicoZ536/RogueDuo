@@ -6,7 +6,7 @@
  * aliases, lunge and multi-hit chains.
  */
 import { turnTowards } from '../../../shared/math';
-import { killActor } from '../../combat/damage';
+import { killActor, lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { moveActor } from '../../core/collision';
 import { registerAttackPattern } from '../../enemies/ai';
@@ -164,7 +164,7 @@ registerAttackPattern('slam', {
         const d = Math.sqrt((t.x - x) * (t.x - x) + (t.y - y) * (t.y - y));
         if (d + t.radius < inner) continue;
         enemyStrike(c, t, 1, HF.Aoe);
-        if (kb > 0) knockback(t, x, y, kb);
+        if (kb > 0 && !lastHit.avoided) knockback(t, x, y, kb);
       }
     } else enemyHitCircle(c, x, y, r, 1, HF.Aoe | HF.Melee);
     c.w.vfx(c.atk.vfx ?? `slam_${c.atk.dtype}`, x, y, 0, r);
@@ -228,7 +228,7 @@ registerAttackPattern('sweep', {
       if (rel + pad < lo || rel - pad > hi || Math.abs(rel) > arc / 2 + pad) continue;
       if (!hitOnce(c, t.id)) continue;
       enemyStrike(c, t, 1, HF.Melee | HF.Aoe);
-      if (kb > 0) knockback(t, e.x, e.y, kb);
+      if (kb > 0 && !lastHit.avoided) knockback(t, e.x, e.y, kb);
     }
     e.facing = ai.aimDir + a1;
     if (cur >= 1) {

@@ -49,7 +49,12 @@ const nodes: TalentNode[] = [
     requiredLevel: 8,
     exclusiveGroup: 'drm_heilkreis',
     atRank1: {
-      abilityMods: [flag('dr_heilkreis', 'dornenring'), param('dr_heilkreis', 'ringCoeff', 'add', 0.22), param('dr_heilkreis', 'healCoeff', 'more', -0.2)],
+      abilityMods: [
+        flag('dr_heilkreis', 'dornenring'),
+        param('dr_heilkreis', 'ringCoeff', 'add', 0.22),
+        param('dr_heilkreis', 'healCoeff', 'more', -0.2),
+        param('dr_heilkreis', 'healPct', 'more', -0.2),
+      ],
     },
     previewAbility: 'dr_heilkreis',
   },

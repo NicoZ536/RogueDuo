@@ -359,7 +359,7 @@ registerEliteAffixScript('elite_spiegelnd', {
         s.mirrorOn = false;
         s.mirrorWarned = false;
         s.mirrorT = MIRROR_DOWN;
-        e.flags &= ~EntFlag.Shielded;
+        e.flags &= ~(EntFlag.Shielded | EntFlag.Reflecting);
       }
       return;
     }
@@ -370,7 +370,7 @@ registerEliteAffixScript('elite_spiegelnd', {
     if (s.mirrorT <= 0) {
       s.mirrorOn = true;
       s.mirrorT = MIRROR_UP;
-      e.flags |= EntFlag.Shielded;
+      e.flags |= EntFlag.Shielded | EntFlag.Reflecting;
       w.vfx('mirror_shield', e.x, e.y, 0, e.radius * 2, e.id);
       w.emit({ t: 'float', text: 'Spiegelschild!', x: e.x, y: e.y, style: 'bad' });
     }

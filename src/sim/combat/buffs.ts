@@ -13,7 +13,12 @@ export function addBuff(a: Actor, id: string, name: string, icon: string, stats:
   for (let i = 0; i < a.buffCount; i++) {
     const b = a.buffs[i];
     if (b.id !== id) continue;
-    if (b.stacks < maxStacks) {
+    if (b.spent) {
+      // used up by an attack of this tick (consume_buff_on_attack) but not removed yet: this is a new charge
+      b.spent = false;
+      b.stacks = 1;
+      a.statsDirty = true;
+    } else if (b.stacks < maxStacks) {
       b.stacks++;
       a.statsDirty = true;
     }

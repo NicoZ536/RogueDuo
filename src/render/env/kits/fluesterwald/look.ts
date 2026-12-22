@@ -56,7 +56,7 @@ const EDGE: Record<FwTheme, EdgeSpec> = {
     extra: [{ id: 'fw_meadow', from: 0.2, to: 0.66, spacing: 0.75, density: 1.3, scale: [0.9, 1.35], tint: 1.05, low: true, detail: true }],
   },
   temple: {
-    trees: 0.24, dead: 0.03, giants: 0.05, rocks: 0.12, bushes: 0.22, ferns: 0.45, grass: 1.1, roots: 0.05, shrooms: 0,
+    trees: 0.24, dead: 0.03, giants: 0.05, rocks: 0.12, bushes: 0.13, ferns: 0.45, grass: 1.1, roots: 0.05, shrooms: 0,
     // the wood has not won here yet: walls and columns still stand on the bank
     extra: [
       { id: 'fw_ruin_wall', from: 0.5, to: 0.72, spacing: 2.9, density: 0.3, scale: [0.95, 1.2], tint: 0.95, low: true, sink: 0.25, faces: true, squash: 0.5 },
@@ -133,7 +133,7 @@ function forest(theme: FwTheme): Species[] {
     { id: theme === 'marsh' ? 'fw_tree_dead_marsh' : 'fw_tree_dead', from: 0.6, to: 0.98, spacing: 3.0, density: e.dead, scale: [0.9, 1.4], tint: 0.9, tall: true, sink: 0.2, veil: 3.5 },
     { id: 'fw_verge' + s, from: 0.36, to: 0.56, spacing: 0.95, density: 1.5, scale: [0.8, 1.5], tint: 0.95, low: true, sink: 0.02 },
     { id: 'fw_rock_mossy', from: 0.47, to: 0.74, spacing: 1.6, density: e.rocks, scale: [0.9, 1.7], tint: 0.95, low: true, sink: 0.12, squash: 0.72 },
-    { id: 'fw_bush' + s, from: 0.52, to: 0.9, spacing: 1.4, density: e.bushes, scale: [0.8, 1.25], tint: 0.92, low: true, sink: 0.05, detail: true, squash: 0.72 },
+    { id: 'fw_bush' + s, from: 0.52, to: 0.9, spacing: 1.4, density: e.bushes, scale: [0.8, 1.25], tint: theme === 'temple' ? 0.74 : theme === 'roots' ? 0.8 : 0.92, low: true, sink: 0.05, detail: true, squash: 0.72 },
     { id: 'fw_fern', from: 0.42, to: 0.8, spacing: 0.8, density: e.ferns, scale: [0.9, 1.5], tint: 1, low: true, detail: true },
     { id: 'fw_grass', from: 0.36, to: 0.7, spacing: 0.55, density: e.grass, scale: [0.8, 1.3], tint: 1, low: true, detail: true },
     { id: 'fw_roots', from: 0.42, to: 0.6, spacing: 2.2, density: e.roots, scale: [1.0, 1.6], tint: 0.95, low: true, detail: true },
@@ -174,7 +174,7 @@ const LOOKS: Record<FwTheme, ThemeLook> = {
     profile: GROVE,
     shade: 0.86,
     ground: GROVE_GROUND,
-    bank: { top: 0x3f6056, topDark: 0x263c42, rock: 0x5a686e, rockDark: 0x38444e, soft: true, rise: 0.45 },
+    bank: { top: 0x486c66, topDark: 0x33525c, rock: 0x5f7078, rockDark: 0x42525e, soft: true, rise: 0.45 },
     pools: { radius: 5.4, strength: 0.72, per100: 1.3, small: 0.66, onPath: 0.9 },
     atmosphere: { mist: 0.7, mistColor: 0x8fb4c0, shafts: 4, shaftStrength: 0.07, motes: 160, moteColor: FW.cyan, blink: 1, leaves: 20, leafColor: 0x4a6a58 },
   },
@@ -182,7 +182,7 @@ const LOOKS: Record<FwTheme, ThemeLook> = {
     profile: ROOTS,
     shade: 0.86,
     ground: ROOTS_GROUND,
-    bank: { top: 0x80684c, topDark: 0x574742, rock: 0x86766a, rockDark: 0x5a4c49, soft: true, rise: 0.45 },
+    bank: { top: 0x6c5642, topDark: 0x443634, rock: 0x86766a, rockDark: 0x5a4c49, soft: true, rise: 0.45 },
     pools: { radius: 5.4, strength: 0.74, per100: 1.4, small: 0.66, onPath: 0.9 },
     atmosphere: { mist: 0.45, mistColor: 0xc8a898, shafts: 6, shaftStrength: 0.2, motes: 80, moteColor: 0xffc070, blink: 0.1, leaves: 95, leafColor: 0xb8662e },
   },
@@ -230,8 +230,10 @@ export function fluesterwaldLook(layout: RoomLayout): RegionLook {
     growth: { color: TONES[tones].moss, amount: theme === 'temple' ? 0.8 : 1 },
     pools: t.pools,
     atmosphere: t.atmosphere,
-    tall: /tree|arch|gate_living|giant_shroom|pillar(?!_broken)|statue|banner|canopy/,
-    propTint: theme === 'grove' ? (v) => (/fern|bush|grass/.test(v) ? 0.78 : 1) : undefined,
+    tall: /tree|arch|gate_living|giant_shroom|pillar|statue|banner|canopy/,
+    // the grove is night by its colour; hatched shut on top of that, wolves would be found too late
+    sight: 0.15,
+    propTint: theme === 'grove' || theme === 'temple' ? (v) => (/fern|bush|grass/.test(v) ? 0.78 : 1) : undefined,
     lowStandIn: (v) => (/tree|shroom/.test(v) ? 'fw_bush' + suffix : v),
     remap: (v) => (suffix && /^fw_(tree|bush|tree_giant|root_arch|gate_living)$/.test(v) ? v + suffix : theme === 'marsh' && v === 'fw_tree_dead' ? 'fw_tree_dead_marsh' : theme === 'roses' && v === 'fw_bramble' ? 'fw_rose_bramble' : v),
   };

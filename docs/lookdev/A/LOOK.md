@@ -39,7 +39,9 @@ hohe Requisite (mit Sichtfenster), Boden. Gemeinsame Werte liegen in `ink/shared
 | Lichtkarte (Cookie) | pro Raum gebacken: R Sonnenlicht samt Baumschatten, G kühles und B warmes Leuchten, A Nässe | beliebig viele statische Lichter ohne Kosten pro Licht |
 | Koronakante | dünne fahlgoldene Linie an Konturen, die zur Sonne zeigen; an Fell und Laub nur 30 % | trennt Figur vom Grund |
 | Moos | wächst im Shader auf Stein und Rinde, die zum Himmel zeigt (`uMoss`: Farbe und Menge je Gebiet, auch Schnee, Asche, Sand) | nicht modellieren |
-| Sichtfenster | hohe Requisiten zwischen Kamera und Held werden gerastert durchsichtig | alles Hohe muss in `RegionLook.tall` stehen |
+| Zurückweichen (`INK_CUT`) | hohe Requisiten südlich eines Helden oder der Bildmitte ziehen sich als Ganzes in ihren Fuß zurück (Stumpf, Bögen in zwei Füße) statt gerastert durchsichtig zu werden; kein `discard`, keine schwarzen Rasterflecken | alles Hohe muss in `RegionLook.tall` stehen; das alte Raster-Fenster (`INK_TALL`) nutzen nur noch Gebäude der Zuflucht und einzelne Großstücke |
+| Kontur kleiner Pflanzen | Farn, Gras, Blumen verlieren ihre Außenkontur, je weniger Bildpunkte sie haben (`aLift`, `uDetail.y`) | automatisch aus der Form gemessen (`measureShape` in `env/ink/chunks.ts`) |
+| Bodenhelligkeit | `RegionLook.groundShade` (0–1): Schattenton des begehbaren Bodens, hebt ihn über seine Umgebung | Flüsterwald .8–.86; 0 = altes Verhalten |
 | Kontur | aus dem Tiefenpuffer im Composite-Pass; große Tiefensprünge ergeben kräftigere Linien; Linie liegt außen | keine Hüllen-Geometrie, kein zweiter Zeichenpass |
 
 Ablauf eines Bildes auf `high`:
@@ -229,7 +231,7 @@ Raumaufbau: Malen, Pflanzen und Zusammenfügen dauerten auf dem stark ausgelaste
 4. **Ladepause beim Raumwechsel:** Der Aufbau läuft auf dem Hauptfaden. Er gehört hinter die Blende oder in Etappen bzw.
    einen Worker (das Malen kann schon `OffscreenCanvas`).
 5. **Erstübersetzung** von 22 Programmen kann beim ersten Raum ruckeln; im Ladebildschirm vorwärmen.
-6. `discard` (Sichtfenster, Auflösen) schaltet frühe Tiefentests ab. Deshalb hat nur die hohe Variante das Fenster.
+6. `discard` (Sichtfenster, Auflösen) schaltet frühe Tiefentests ab. Deshalb weichen hohe Requisiten im Vertex-Shader zurück (`INK_CUT`); nur `INK_TALL` hat noch das Fenster.
 
 ## 13. Was ich noch verbessern würde
 

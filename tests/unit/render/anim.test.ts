@@ -175,7 +175,7 @@ describe('animator', () => {
       for (let f = 0; f < 20; f++) a.update(0.05, input, ma);
       for (let i = 0; i < ma.length; i++) expect(Number.isFinite(ma[i] as number)).toBe(true);
     }
-  });
+  }, 120_000); // grows with every region; slow on a busy machine
 
   it('evaluates the bind pose to identity skin matrices and parents transforms correctly', () => {
     for (const arch of ARCHETYPES) {

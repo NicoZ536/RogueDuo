@@ -42,6 +42,8 @@ export interface InteractionInfo {
   incomingStatus: number;
   /** -1 = any damage type. */
   incomingDtype: number;
+  /** Consuming interaction that only turns `has` into one other status on the target (chill → freeze): its index, else -1. */
+  turnsInto: number;
 }
 
 const FLAG_CC: Record<StatusFlag, number> = {
@@ -106,11 +108,30 @@ function ensureTables(): void {
       hasIdx: STATUS_IDS.indexOf(def.has),
       incomingStatus: def.incomingStatus ? STATUS_IDS.indexOf(def.incomingStatus) : -1,
       incomingDtype: def.incomingDtype ? DAMAGE_TYPES.indexOf(def.incomingDtype) : -1,
+      turnsInto: turnsInto(def),
     };
     if (info.hasIdx < 0) continue;
     if (info.incomingStatus >= 0) ixByIncoming[info.incomingStatus].push(info);
     else ixHitByHas[info.hasIdx].push(info);
   }
+}
+
+function turnsInto(def: StatusInteractionDef): number {
+  if (!def.consume || !def.blockIncoming || !def.effects || def.effects.length !== 1) return -1;
+  const op = def.effects[0];
+  return op.op === 'status' && op.target === 'target' ? STATUS_IDS.indexOf(op.status) : -1;
+}
+
+/** Would status `idx` be rejected by the target right now (immunity, immunity window, unstoppable, full CC resistance)? */
+function rejects(w: World, tgt: Actor, idx: number): boolean {
+  const info = table[idx];
+  if (!info) return true;
+  if (info.debuff && (tgt.statusImmuneMask & info.bit) !== 0) return true;
+  if (info.def.hardCc && (tgt.cc & CC.Unstoppable) !== 0) return true;
+  if (w.time < tgt.immuneUntil[idx]) return true;
+  if (info.def.kind !== 'cc') return false;
+  if (tgt.statsDirty) refreshStats(tgt);
+  return tgt.stats[S.ccResist] >= 1;
 }
 
 export function statusInfo(idx: number): StatusInfo | null {
@@ -256,6 +277,8 @@ export function applyStatus(w: World, tgt: Actor, idx: number, stacks: number, d
       // when a status interacts with itself the incoming stacks count towards the threshold
       const total = ix.hasIdx === idx ? ((tgt.statusMask & hasBit) !== 0 ? have.stacks : 0) + stacks : have.stacks;
       if (ix.def.minStacks && total < ix.def.minStacks) continue;
+      // nothing to turn into (freeze immunity): the stacks stay instead of being eaten for nothing
+      if (ix.turnsInto >= 0 && rejects(w, tgt, ix.turnsInto)) continue;
       if (!interactionReady(w, tgt, ix)) continue;
       if (ix.def.consume) removeStatus(w, tgt, ix.hasIdx, false);
       if (ix.def.vfx) w.vfx(ix.def.vfx, tgt.x, tgt.y);
@@ -413,7 +436,10 @@ export function pctHpMul(a: Actor): number {
   return a.boss ? 0.1 : a.miniboss ? 0.25 : 1;
 }
 
-/** Advance timers and DoT / HoT ticks of all statuses on an actor. */
+/** Slack for tick timers: a tick due in the very step the status ends must not get lost to rounding. */
+const TICK_EPS = 1e-6;
+
+/** Advance timers and DoT / HoT ticks of all statuses on an actor. A tick due when the status ends still happens. */
 export function tickStatuses(w: World, a: Actor, dt: number): void {
   let m = a.statusMask;
   while (m !== 0) {
@@ -425,6 +451,25 @@ export function tickStatuses(w: World, a: Actor, dt: number): void {
     if (!info) {
       removeStatus(w, a, i, true);
       continue;
+    }
+    if (info.ticks) {
+      inst.tickT -= dt;
+      if (inst.tickT <= TICK_EPS) {
+        inst.tickT += info.def.tickInterval as number;
+        const def = info.def;
+        const src = inst.srcId ? w.getAlive(inst.srcId) : null;
+        const pct = (def.tickPctMaxHp ?? 0) * a.maxHp * (info.heals ? 1 : pctHpMul(a)) * inst.stacks;
+        const amount = (def.tickCoeff ?? 0) * inst.snap * inst.stacks;
+        if (info.heals) healActor(w, src ?? a, a, amount + pct, true);
+        else {
+          if (a.lastHitBy < 0 && inst.srcPlayer >= 0) a.lastHitBy = inst.srcPlayer;
+          // the share of max hp never scales with the attacker's bonuses (it would grow with both sides' level)
+          if (src && amount > 0) hitOpt.flat = pct;
+          dealDamage(w, src, a, src && amount > 0 ? amount : amount + pct, info.dtypeIdx, HF.Dot | HF.NoCrit | HF.Proc | HF.NoReact | HF.NoLifesteal | (amount > 0 ? 0 : HF.NoScale), null, null);
+          if (!a.alive) return;
+        }
+        if ((a.statusMask & low) === 0) continue; // the tick itself ended it
+      }
     }
     if (info.def.stacking === 'independent' && inst.stackT.length > 0) {
       let longest = 0;
@@ -449,25 +494,6 @@ export function tickStatuses(w: World, a: Actor, dt: number): void {
     }
     if (inst.t <= 0 || inst.stacks <= 0) {
       removeStatus(w, a, i, true);
-      continue;
-    }
-    if (info.ticks) {
-      inst.tickT -= dt;
-      if (inst.tickT <= 0) {
-        inst.tickT += info.def.tickInterval as number;
-        const def = info.def;
-        const src = inst.srcId ? w.getAlive(inst.srcId) : null;
-        const pct = (def.tickPctMaxHp ?? 0) * a.maxHp * (info.heals ? 1 : pctHpMul(a)) * inst.stacks;
-        const amount = (def.tickCoeff ?? 0) * inst.snap * inst.stacks;
-        if (info.heals) healActor(w, src ?? a, a, amount + pct, true);
-        else {
-          if (a.lastHitBy < 0 && inst.srcPlayer >= 0) a.lastHitBy = inst.srcPlayer;
-          // the share of max hp never scales with the attacker's bonuses (it would grow with both sides' level)
-          if (src && amount > 0) hitOpt.flat = pct;
-          dealDamage(w, src, a, src && amount > 0 ? amount : amount + pct, info.dtypeIdx, HF.Dot | HF.NoCrit | HF.Proc | HF.NoReact | HF.NoLifesteal | (amount > 0 ? 0 : HF.NoScale), null, null);
-          if (!a.alive) return;
-        }
-      }
     }
   }
 }

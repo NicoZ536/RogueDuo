@@ -80,7 +80,7 @@ export function registerFluesterwaldProps(): void {
   prop('fw_meadow', meadow, 0.5, 5);
   prop('fw_fern', (v) => fernParts(v, v % 2 === 0 ? [FW.leafLight, FW.leaf] : [FW.leaf, FW.leafDeep]), 0.5, 4);
   prop('fw_roots', (v) => rootParts(v, FW.bark), 0.2, 4);
-  prop('fw_bramble', (v) => brambleParts(v, FW.barkDark, 0xb9a07c, FW.leafDeep), 1, 3);
+  prop('fw_bramble', (v) => brambleParts(v, FW.bark, 0xb9a07c, FW.leafDeep), 1, 3);
   prop('fw_rose_bramble', roseBramble, 1, 3);
   prop('fw_thorn_wall', thornWall, 2, 4);
   prop('fw_glowshroom', shroom, 0.5, 4);

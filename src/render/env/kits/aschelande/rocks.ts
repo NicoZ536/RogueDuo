@@ -1,5 +1,6 @@
 /** Volcanic stone: obsidian needles, hexagonal basalt, slag, crusts, geyser vents, ash that the wind has laid down. */
 import { tufts } from '../../../models/anatomy';
+import { crust } from '../../../models/recipes/aschelande/crust';
 import { AK } from './palette';
 import { B, CLEAN, coals, ember, fire, hash, hex, hexBundle, lump, shard } from './shapes';
 import type { P, V3 } from './shapes';
@@ -102,22 +103,21 @@ const drift = (color: number) => (v: number): P[] => {
 export const dune = drift(0x8a827c);
 export const soot = drift(0x584c48);
 
-/** Heap of tapped slag with a few embers still alive in it. */
+/** Heap of tapped slag: it set from outside in, so the floes are cold and the cracks towards the room still burn. */
 export const slagHeap = (v: number): P[] => {
-  const out: P[] = [lump([0, 0.2, 0], [0.84, 0.5, 0.78], v + 2, AK.slagDark, { gloss: 0.12, amp: 0.5 })];
-  // clinker: a dozen lumps, coarse below and fine on top
-  for (let i = 0; i < 12; i++) {
-    const u = i / 12;
-    const a = i * 2.4 + v;
-    const d = 0.74 * (1 - u * 0.95);
-    const s = 0.34 - u * 0.13 + hash(v + i) * 0.08;
-    out.push(lump([Math.cos(a) * d, 0.12 + u * 0.86, Math.sin(a) * d], [s * 1.15, s * 0.85, s], v * 5 + i, i % 3 === 0 ? AK.slag : i % 3 === 1 ? AK.slagDark : AK.basaltDark, { gloss: 0.12, amp: 0.6 }));
+  const tones = [0x433d42, AK.basaltDark, AK.obsidian] as const;
+  const s = v % 2 ? 1 : -1;
+  const out: P[] = [
+    ...crust(B, [0, 0.12, 0], [0.86, 0.98, 0.8], { n: 34, seed: v * 7 + 3, colors: tones, gap: 0.045, lift: 0.07, floor: -0.12, rough: 0.12, gloss: 0.14, hot: [{ d: [0.15 * s, 0.5, 0.85], a: 54 }, { d: [-0.5 * s, 0.7, -0.5], a: 40 }], fire: { color: AK.ember, emissive: 0.9 } }),
+    ...crust(B, [0.62 * s, 0.05, 0.36], [0.46, 0.44, 0.44], { n: 18, seed: v * 5 + 11, colors: tones, gap: 0.035, lift: 0.05, floor: -0.12, gloss: 0.14, hot: [{ d: [0.4 * s, 0.6, 0.7], a: 48 }], fire: { color: AK.ember, emissive: 0.9 } }),
+  ];
+  // clinker that rolled off, ash that settled in the lee
+  for (let i = 0; i < 6; i++) {
+    const a = i * 1.05 + v;
+    const k = 0.1 + hash(v + i) * 0.1;
+    out.push(lump([Math.cos(a) * 1.08, 0.05, Math.sin(a) * 1.0], [k * 1.3, k * 0.8, k], v * 5 + i, i % 2 ? AK.slagDark : AK.basaltDark, { detail: 0, gloss: 0.12 }));
   }
-  out.push(
-    ember([[-0.42, 0.52, 0.52], [-0.14, 0.42, 0.72], [0.14, 0.5, 0.66], [0.3, 0.3, 0.84]], 0.042),
-    ember([[0.44, 0.66, 0.26], [0.6, 0.46, 0.46], [0.86, 0.26, 0.4]], 0.034),
-    { shape: 'sphere', bone: B, r: 0.07, detail: 0, pos: [-0.2, 0.96, 0.24], color: AK.emberHot, emissive: 0.9 },
-  );
+  out.push(lump([-0.3 * s, -0.02, -0.1], [1.25, 0.14, 1.12], v + 6, AK.ashDark, { smooth: 40 }));
   return out;
 };
 

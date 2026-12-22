@@ -9,13 +9,14 @@ import type { CastCtx } from '../../abilities/types';
 import { addBuff, buffStacks, removeBuff } from '../../combat/buffs';
 import { addShield, healActor, lastHit } from '../../combat/damage';
 import { registerAbilityFlags } from '../../combat/flags';
+import { registerClassGuard } from '../../combat/guards';
 import { applyStatus } from '../../combat/status';
 import { TE, fireTriggers } from '../../combat/triggers';
 import { hasLos } from '../../core/collision';
 import type { Actor, Delayed, Projectile } from '../../core/entities';
 import { S } from '../../core/stats';
 import { World } from '../../core/world';
-import { SLOW, SOULROT, areaHit, gainResource, isOwnMinion, lineVfx, refundCast } from './state';
+import { SLOW, SOULROT, areaHit, gainResource, isOwnMinion, lineVfx, neState, refundCast } from './state';
 
 const scratch: Actor[] = [];
 
@@ -222,8 +223,8 @@ registerAbilityFlags('ne_seelenexplosion', { se_overflow: 'spends all Seelenkraf
 // ── Seelenschwarm ─────────────────────────────────────────────────────────────
 
 /** n0 = stacks, n1 = duration of the soul rot. */
-function swarmHit(w: World, p: Projectile, t: Actor): void {
-  if (t.alive) applyStatus(w, t, SOULROT, p.n0, p.n1, w.getAlive(p.ownerId));
+function swarmHit(w: World, p: Projectile, t: Actor, _dealt: number, avoided: boolean): void {
+  if (t.alive && !avoided) applyStatus(w, t, SOULROT, p.n0, p.n1, w.getAlive(p.ownerId));
 }
 registerAbilityScript('ne_seelenschwarm', {
   fire(c) {
@@ -276,17 +277,25 @@ function burstArmor(w: World, a: Actor): void {
   w.vfx('burst_physical', a.x, a.y, 0, r, a.id);
   w.emit({ t: 'shake', amount: 0.25, dur: 0.15 });
 }
-/** Watches the shield every tick; used up, expired: one burst. */
-function watchArmor(w: World, d: Delayed): void {
-  const a = w.getAlive(d.srcId);
-  if (!a) return;
-  if (armorUp(a)) {
-    d.fn = watchArmor;
-    d.t = 0;
-    return;
-  }
-  burstArmor(w, a);
-}
+// The armour is watched by the class step, not by a delayed action: the shield outlives a room change, timers do not.
+registerClassGuard({
+  classId: 'nekromant',
+  reset(_w, p, room) {
+    if (room) return;
+    const st = neState(p);
+    st.armor = false; // a new run clears the shields
+    // the dead of the last run do not march into the next one (the hub fires no onRoomStart that would drop them)
+    for (let i = 0; i < st.carry.length; i++) st.carry[i].id = 0;
+    for (let i = 0; i < st.rising.length; i++) st.rising[i].id = 0;
+  },
+  /** Used up or expired: one burst. */
+  step(w, p) {
+    const st = neState(p);
+    if (!st.armor || armorUp(p.actor)) return;
+    st.armor = false;
+    burstArmor(w, p.actor);
+  },
+});
 
 registerAbilityScript('ne_knochenpanzer', {
   fire(c) {
@@ -294,10 +303,10 @@ registerAbilityScript('ne_knochenpanzer', {
     const a = c.actor;
     const amount = a.maxHp * c.p('shieldPct', 0.2) * c.scale;
     const dur = c.dur(c.p('duration', 6));
-    const renewed = armorUp(a);
-    if (renewed) burstArmor(w, a); // recast: the old armour bursts, its watcher keeps running for the new one
+    const st = c.player ? neState(c.player) : null;
+    if (st && st.armor) burstArmor(w, a); // recast: the old armour bursts
     addShield(w, a, a, amount, dur, ARMOR_KEY, 0, true);
-    if (!renewed && armorUp(a)) w.schedule(0, watchArmor).srcId = a.id;
+    if (st) st.armor = armorUp(a);
     w.vfx('shield_physical', a.x, a.y, undefined, undefined, a.id);
     if (!c.flag('kp_minions')) return;
     for (let i = 0; i < w.actors.length; i++) {

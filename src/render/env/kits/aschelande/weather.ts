@@ -105,7 +105,7 @@ void main() {
   float rim = 1.0 - smoothstep( 0.0, 0.02 + fwidth( body ) * 1.5, abs( body - 0.02 ) );
   vec3 c = mix( vec3( 0.16, 0.125, 0.12 ), vec3( 0.075, 0.058, 0.06 ), tone );
   c = mix( c, uInk, max( l * 0.4, rim * 0.8 ) );
-  gl_FragColor = vec4( c, a * mix( 0.42, 0.62, tone ) );
+  gl_FragColor = vec4( c, a * mix( 0.34, 0.52, tone ) );
   #include <fog_fragment>
 }`;
 

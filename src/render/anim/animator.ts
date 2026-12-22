@@ -93,10 +93,12 @@ export class Animator {
 
   private readonly last: Float32Array;
   private readonly snap: Float32Array;
-  private readonly set: string;
-  private readonly idle: CompiledClip;
-  private readonly walk: CompiledClip;
-  private readonly run: CompiledClip;
+  private set: string;
+  private idle: CompiledClip;
+  private walk: CompiledClip;
+  private run: CompiledClip;
+  /** Boss phase whose clip set is in use (−1 = the model's own set), see ModelAnimHints.phases. */
+  private form = -1;
   private readonly grip: CompiledClip | null;
   private readonly walkSpeed: number;
   private readonly runSpeed: number;
@@ -204,6 +206,23 @@ export class Animator {
     this.localT = 0;
     this.localClip = getCompiledClip(this.set, animIndex, this.rig);
     this.beginTransition(0.06);
+  }
+
+  /** Switch to the clip set of a boss phase (0-based). Cross-fades; without `phases` in the recipe nothing happens. */
+  setForm(phase: number): void {
+    const sets = this.template.recipe.anim?.phases;
+    if (!sets || phase === this.form || sets.length === 0) return;
+    this.form = phase;
+    const rig = this.rig;
+    this.set = clipSetFor(rig.archetype, sets[Math.max(0, Math.min(sets.length - 1, phase))]);
+    this.idle = getCompiledClip(this.set, A_IDLE, rig);
+    this.walk = getCompiledClip(this.set, A_WALK, rig);
+    this.run = getCompiledClip(this.set, A_RUN, rig);
+    this.action = null;
+    this.localClip = null;
+    this.localAnim = -1;
+    this.curSeq = -1;
+    this.beginTransition(0.7);
   }
 
   /** Additive hit reaction. (pushX, pushZ) = push direction in model space, strength ~1 for a normal hit. */

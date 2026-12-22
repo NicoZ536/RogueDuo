@@ -9,7 +9,8 @@
  * requiresTwoPlayers: the halves must come from different players. Otherwise the synergy also fires when one
  * player (or the environment) provides both halves — as an "Elementarreaktion" scaled by `soloPower`.
  * Each synergy has a global internal cooldown (`icd`), may consume its triggering status / zone, grants shared
- * soul energy and fires onSynergy triggers for the involved players.
+ * soul energy and fires onSynergy triggers for the involved players. Without a living enemy the effects and
+ * triggers run, but there is no soul energy and no quest progress (a cleared room is not a filling station).
  */
 import { DB } from '../../data/registry';
 import type { SynergyDef } from '../../data/types';
@@ -88,18 +89,23 @@ function fire(w: World, info: SynInfo, mask: number, solo: boolean, src: Actor |
   const def = info.def;
   ready[info.index] = w.time + def.icd;
   const scale = solo ? (def.soloPower ?? 0.5) : 1;
-  w.counters.synergies++;
-  w.gainSoulEnergy(def.soulEnergy * scale);
+  const counts = w.enemiesAlive > 0; // read before the effects; the last enemy of a room still counts in the tick it falls
+  if (counts) {
+    w.counters.synergies++;
+    w.gainSoulEnergy(def.soulEnergy * scale);
+  }
   w.emit({ t: 'synergy', id: def.id, x, y, players: mask });
-  w.emit({ t: 'progress', ev: { p: 'synergy', id: def.id } });
+  if (counts) w.emit({ t: 'progress', ev: { p: 'synergy', id: def.id } });
   if (def.vfx) w.vfx(def.vfx, x, y);
   if (def.audio) w.emit({ t: 'sfx', id: def.audio, x, y });
   runEffects(w, def.effects, src, tgt, x, y, scale, HF.Proc | HF.NoReact | HF.Unavoidable, null, -1, -1, TEAM_PLAYER);
+  const energy = w.soulEnergy;
   for (let i = 0; i < 2; i++) {
     if ((mask & (1 << i)) === 0) continue;
     const p = w.players[i];
     if (p && p.up) fireTriggers(w, p, TE.onSynergy, tgt, null, null, -1, -1, def.id, 1, x, y);
   }
+  if (!counts && w.soulEnergy > energy) w.soulEnergy = energy; // nor through onSynergy triggers with a `soulEnergy` op
   return true;
 }
 
@@ -110,12 +116,16 @@ function mode(def: SynergyDef, otherMask: number, player: number): number {
   return def.requiresTwoPlayers ? 0 : 2;
 }
 
-/** status_hit: called by the damage pipeline for direct hits of player-side actors on enemies. */
+/**
+ * status_hit: called by the damage pipeline for direct hits of player-side actors on enemies. A target killed by the
+ * hit has lost its statuses already: then those it died with count (StatusInst.srcMask outlives the removal).
+ */
 export function synergyOnHit(w: World, player: number, src: Actor | null, tgt: Actor, dt: number, tags: readonly string[] | null): void {
-  if (tgt.statusMask === 0) return;
+  const dead = !tgt.alive;
+  let m = dead ? tgt.deathStatusMask : tgt.statusMask;
+  if (m === 0) return;
   ensureTables();
   if (all.length === 0) return;
-  let m = tgt.statusMask;
   while (m !== 0) {
     const low = m & -m;
     const i = 31 - Math.clz32(low);
@@ -125,11 +135,14 @@ export function synergyOnHit(w: World, player: number, src: Actor | null, tgt: A
       const info = list[k];
       if (info.dtypeIdx >= 0 && info.dtypeIdx !== dt) continue;
       if (info.tag !== null && (!tags || !tags.includes(info.tag))) continue;
-      if ((tgt.statusMask & low) === 0) break; // consumed by an earlier synergy
+      if (!dead && (tgt.statusMask & low) === 0) break; // removed by an earlier synergy
       const md = mode(info.def, tgt.st[i].srcMask, player);
       if (md === 0) continue;
       const mask = md === 1 ? tgt.st[i].srcMask | (1 << player) : 1 << player;
-      if (fire(w, info, mask, md === 2, src, tgt, tgt.x, tgt.y) && info.def.consume) removeStatus(w, tgt, i, false);
+      if (fire(w, info, mask, md === 2, src, tgt, tgt.x, tgt.y) && info.def.consume) {
+        removeStatus(w, tgt, i, false);
+        break;
+      }
     }
   }
 }
@@ -178,6 +191,9 @@ export function synergyOnAbilityAt(
     if (!tags.includes(t.abilityTag)) continue;
     const bit = info.index < 31 ? 1 << info.index : 0;
     if (proj && (proj.synDone & bit) !== 0) continue;
+    // a zone of the partner wins over an own one, whichever is older
+    let zone: Zone | null = null;
+    let md = 0;
     for (let i = 0; i < w.zones.length; i++) {
       const z = w.zones[i];
       if (!z.active || z.team !== TEAM_PLAYER || !z.tags.includes(t.zoneTag)) continue;
@@ -185,16 +201,18 @@ export function synergyOnAbilityAt(
       const aid = proj ? proj.abilityId : abilityId;
       if (aid !== null && z.abilityId === aid && z.ownerPlayer === player) continue;
       if (!zoneContains(z, x, y, r)) continue;
-      const md = mode(info.def, z.ownerPlayer >= 0 ? 1 << z.ownerPlayer : 0, player);
-      if (md === 0) continue;
-      const mask = md === 1 ? (1 << z.ownerPlayer) | (1 << player) : 1 << player;
-      if (fire(w, info, mask, md === 2, src, null, z.x, z.y)) {
-        fired = true;
-        if (proj) proj.synDone |= bit;
-        if (info.def.consume) removeZone(w, z, false);
-      }
-      break;
+      const m = mode(info.def, z.ownerPlayer >= 0 ? 1 << z.ownerPlayer : 0, player);
+      if (m === 0 || (m === 2 && zone !== null)) continue;
+      zone = z;
+      md = m;
+      if (m === 1) break;
     }
+    if (zone === null) continue;
+    const mask = md === 1 ? (1 << zone.ownerPlayer) | (1 << player) : 1 << player;
+    if (!fire(w, info, mask, md === 2, src, null, zone.x, zone.y)) continue;
+    fired = true;
+    if (proj) proj.synDone |= bit;
+    if (info.def.consume) removeZone(w, zone, false);
   }
   return fired;
 }
@@ -256,20 +274,19 @@ export function stepSynergies(w: World, dt: number): void {
     const info = zoneZone[k];
     const t = info.def.trigger as { a: string; b: string };
     if ((co.synReady[info.index] ?? 0) > w.time) continue;
+    // zones of both players first (want 1), only then the solo version (want 2)
     let done = false;
-    for (let i = 0; i < w.zones.length && !done; i++) {
-      const za = w.zones[i];
-      if (!za.active || za.team !== TEAM_PLAYER || !za.tags.includes(t.a)) continue;
-      for (let j = 0; j < w.zones.length; j++) {
-        const zb = w.zones[j];
-        if (j === i || !zb.active || zb.team !== TEAM_PLAYER || !zb.tags.includes(t.b)) continue;
-        if (!zonesOverlap(za, zb)) continue;
-        if (za.ownerPlayer < 0 || zb.ownerPlayer < 0) continue;
-        const md = mode(info.def, 1 << za.ownerPlayer, zb.ownerPlayer);
-        if (md === 0) continue;
-        const mask = (1 << za.ownerPlayer) | (1 << zb.ownerPlayer);
-        const owner = w.getAlive(zb.ownerId);
-        if (fire(w, info, mask, md === 2, owner, null, (za.x + zb.x) / 2, (za.y + zb.y) / 2)) {
+    for (let want = 1; want <= 2 && !done; want++) {
+      for (let i = 0; i < w.zones.length && !done; i++) {
+        const za = w.zones[i];
+        if (!za.active || za.team !== TEAM_PLAYER || za.ownerPlayer < 0 || !za.tags.includes(t.a)) continue;
+        for (let j = 0; j < w.zones.length; j++) {
+          const zb = w.zones[j];
+          if (j === i || !zb.active || zb.team !== TEAM_PLAYER || zb.ownerPlayer < 0 || !zb.tags.includes(t.b)) continue;
+          if (mode(info.def, 1 << za.ownerPlayer, zb.ownerPlayer) !== want || !zonesOverlap(za, zb)) continue;
+          const mask = (1 << za.ownerPlayer) | (1 << zb.ownerPlayer);
+          const owner = w.getAlive(zb.ownerId);
+          if (!fire(w, info, mask, want === 2, owner, null, (za.x + zb.x) / 2, (za.y + zb.y) / 2)) continue;
           if (info.def.consume) {
             removeZone(w, za, false);
             removeZone(w, zb, false);

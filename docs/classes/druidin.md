@@ -423,7 +423,8 @@ generische Wächter `tests/unit/sim/talent-effects.test.ts` ist für alle 111 Kn
 9. **Dash-Spur** ist eine einzige Rechteck-Zone über den Weg (statt überlappender Kreise, die mehrfach wirkten).
 10. **Sturmböe** zielt automatisch auf Gegner (`enemy` statt `dir`); der Sog wirkt gleichmäßig (2,2 m/s) statt je Tick.
 11. **Rindenhaut:** Dornen als Buff `dr_rindenhaut` über den Stat `thorns` — physischer Schaden, je Nahkampftreffer, ohne
-    0,5-s-Sperre; der Engine-Status `thorns` (0,6×) wird nicht zusätzlich gesetzt.
+    0,5-s-Sperre; der Engine-Status `thorns` (0,6×) wird nicht zusätzlich gesetzt. Bei zwei Druidinnen hat jede ihre
+    eigene Rinde samt Dornen; Rinde und Splittern überstehen einen Raumwechsel.
 12. **Lebensblüte** ist technisch eine Zone am Träger; wird er kampfunfähig, verwelkt sie ohne Erblühen.
 13. **Dornenwall** lässt auch Siegelwächter und fliegende Gegner durch.
 14. **Nachhall der Wildnis** verkürzt nur die drei Skill-Slots (E1). Einklang und Fotosynthese wirken nur im Kampf (T19).

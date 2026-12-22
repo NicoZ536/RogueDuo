@@ -43,7 +43,7 @@ const ANIM_ATTACK = ANIM_IDS.indexOf('attack1');
 const ANIM_SHOOT = ANIM_IDS.indexOf('shoot');
 const ANIM_CAST = ANIM_IDS.indexOf('cast1');
 const ANIM_LEAP = ANIM_IDS.indexOf('leap');
-/** Beyond this distance a companion is brought back to the druid. */
+/** Beyond this distance a companion is brought back to the player it follows (the druid, or the partner of a twin spirit). */
 const LEASH = 14;
 /** Enemies are searched this far around the druid. */
 const HUNT_RADIUS = 12;
@@ -173,8 +173,8 @@ function speedOf(a: Actor): number {
   return a.baseSpeed * Math.max(0.1, 1 + a.stats[S.moveSpeed]);
 }
 
-/** Walk to a point; blocked lines are resolved with the flow field that leads back to the druid. */
-function walk(w: World, a: Actor, owner: Actor, x: number, y: number, dt: number, stop: number, mul = 1): void {
+/** Walk to a point; blocked lines are resolved with the flow field that leads back to the player it follows. */
+function walk(w: World, a: Actor, leader: Actor, x: number, y: number, dt: number, stop: number, mul = 1): void {
   let dx = x - a.x;
   let dy = y - a.y;
   const d = Math.sqrt(dx * dx + dy * dy);
@@ -182,8 +182,8 @@ function walk(w: World, a: Actor, owner: Actor, x: number, y: number, dt: number
   let step = Math.min(speedOf(a) * mul * dt, d - stop);
   dx /= d;
   dy /= d;
-  if (!a.flying && owner.ownerPlayer >= 0 && !walkable(w.layout, a.x, a.y, x, y, false, a.radius * 0.8)) {
-    if (w.nav.toPlayer[owner.ownerPlayer].direction(a.x, a.y, navDir)) {
+  if (!a.flying && leader.ownerPlayer >= 0 && !walkable(w.layout, a.x, a.y, x, y, false, a.radius * 0.8)) {
+    if (w.nav.toPlayer[leader.ownerPlayer].direction(a.x, a.y, navDir)) {
       dx = navDir.x;
       dy = navDir.y;
       step = speedOf(a) * mul * dt;
@@ -193,14 +193,14 @@ function walk(w: World, a: Actor, owner: Actor, x: number, y: number, dt: number
   a.facing = Math.atan2(dy, dx);
 }
 
-/** Best enemy for a companion: near to it and to the druid, marked ones first, reachable ones preferred. */
-function choose(w: World, a: Actor, owner: Actor, radius: number): Actor | null {
-  const n = w.queryTargets(owner.x, owner.y, radius, World.enemyTeam(a.team), candidates);
+/** Best enemy for a companion: near to it and to the player it follows, marked ones first, reachable ones preferred. */
+function choose(w: World, a: Actor, leader: Actor, radius: number): Actor | null {
+  const n = w.queryTargets(leader.x, leader.y, radius, World.enemyTeam(a.team), candidates);
   let best: Actor | null = null;
   let bs = Infinity;
   for (let i = 0; i < n; i++) {
     const e = candidates[i];
-    let score = Math.hypot(e.x - a.x, e.y - a.y) * 0.65 + Math.hypot(e.x - owner.x, e.y - owner.y) * 0.35;
+    let score = Math.hypot(e.x - a.x, e.y - a.y) * 0.65 + Math.hypot(e.x - leader.x, e.y - leader.y) * 0.35;
     if ((e.statusMask & (1 << MARK)) !== 0) score -= 6;
     if (e.id === a.atkTargetId) score -= 1.5; // no dithering between two equal targets
     if (!hasLos(w, a.x, a.y, e.x, e.y)) score += 8;
@@ -212,7 +212,7 @@ function choose(w: World, a: Actor, owner: Actor, radius: number): Actor | null 
   return best;
 }
 
-function currentTarget(w: World, a: Actor, owner: Actor, s: AiState, radius: number): Actor | null {
+function currentTarget(w: World, a: Actor, leader: Actor, s: AiState, radius: number): Actor | null {
   if ((a.cc & CC.Confuse) !== 0) return null;
   if (s.n[N_FOCUS] !== 0) {
     const f = w.getAlive(s.n[N_FOCUS]);
@@ -224,7 +224,7 @@ function currentTarget(w: World, a: Actor, owner: Actor, s: AiState, radius: num
   }
   let t = a.atkTargetId ? w.getAlive(a.atkTargetId) : null;
   if (t && (!t.targetable || t.team === a.team)) t = null;
-  if (!t || (w.tick + a.id) % 15 === 0) t = choose(w, a, owner, radius);
+  if (!t || (w.tick + a.id) % 15 === 0) t = choose(w, a, leader, radius);
   a.atkTargetId = t ? t.id : 0;
   return t;
 }
@@ -294,13 +294,13 @@ function stepLeap(w: World, a: Actor, def: SummonDef, owner: Actor, s: AiState, 
   return true;
 }
 
-/** Common part of every tick. Returns false when the brain has nothing left to decide. */
-function basics(w: World, a: Actor, def: SummonDef, owner: Actor, s: AiState, dt: number): boolean {
+/** Common part of every tick; `leader` = the player it stays with. Returns false when the brain has nothing left to decide. */
+function basics(w: World, a: Actor, def: SummonDef, owner: Actor, leader: Actor, s: AiState, dt: number): boolean {
   syncPower(a, owner);
   if (stepLeap(w, a, def, owner, s, dt)) return false;
   if (a.atkCd > 0) a.atkCd -= dt * Math.max(0.2, 1 + a.stats[S.attackSpeed]);
-  if (Math.hypot(owner.x - a.x, owner.y - a.y) > LEASH) {
-    teleportActor(w, a, owner.x - Math.cos(owner.facing) * 1.2, owner.y - Math.sin(owner.facing) * 1.2);
+  if (Math.hypot(leader.x - a.x, leader.y - a.y) > LEASH) {
+    teleportActor(w, a, leader.x - Math.cos(leader.facing) * 1.2, leader.y - Math.sin(leader.facing) * 1.2);
     a.atkTargetId = 0;
     a.atkT = 0;
     w.vfx('spawn_nature', a.x, a.y, 0, 1, a.id);
@@ -310,11 +310,11 @@ function basics(w: World, a: Actor, def: SummonDef, owner: Actor, s: AiState, dt
 }
 
 /** Loose formation behind the leader, every companion on its own spot. */
-function idle(w: World, a: Actor, owner: Actor, leader: Actor, dt: number): void {
+function idle(w: World, a: Actor, leader: Actor, dt: number): void {
   const ang = leader.facing + Math.PI + ((a.id % 5) - 2) * 0.65;
   const x = leader.x + Math.cos(ang) * 2.1;
   const y = leader.y + Math.sin(ang) * 2.1;
-  if (Math.hypot(x - a.x, y - a.y) > 0.9) walk(w, a, owner, x, y, dt, 0.4);
+  if (Math.hypot(x - a.x, y - a.y) > 0.9) walk(w, a, leader, x, y, dt, 0.4);
   separate(w, a, dt);
 }
 
@@ -323,7 +323,7 @@ function idle(w: World, a: Actor, owner: Actor, leader: Actor, dt: number): void
 /** Wolf and bear: run at the target and bite / sweep. */
 function meleeBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: number): void {
   const s = mind(a);
-  if (!basics(w, a, def, owner, s, dt)) return;
+  if (!basics(w, a, def, owner, owner, s, dt)) return;
   const atk = def.attack;
   if (a.atkT > 0) {
     a.atkT -= dt;
@@ -336,7 +336,7 @@ function meleeBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: number
   const canMove = (a.cc & CC_NO_MOVE) === 0;
   const t = currentTarget(w, a, owner, s, HUNT_RADIUS);
   if (!t) {
-    if (canMove) idle(w, a, owner, owner, dt);
+    if (canMove) idle(w, a, owner, dt);
     return;
   }
   const d = Math.hypot(t.x - a.x, t.y - a.y);
@@ -360,7 +360,7 @@ function ravenBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: number
   const s = mind(a);
   a.flying = true;
   a.taunt = -0.5; // attackers prefer everybody else
-  if (!basics(w, a, def, owner, s, dt)) return;
+  if (!basics(w, a, def, owner, owner, s, dt)) return;
   a.z = 1.1;
   const atk = def.attack;
   const canMove = (a.cc & CC_NO_MOVE) === 0;
@@ -380,7 +380,7 @@ function ravenBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: number
   }
   if (!canMove) return;
   if (!t) {
-    idle(w, a, owner, owner, dt);
+    idle(w, a, owner, dt);
     return;
   }
   const dx = t.x - a.x;
@@ -417,9 +417,10 @@ function patient(w: World, a: Actor, range: number): Actor | null {
 /** Naturgeist: floats beside its player, shoots homing sparks and mends the more wounded player. */
 function spiritBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: number): void {
   const s = mind(a);
-  if (!basics(w, a, def, owner, s, dt)) return;
-  const partner = s.n[N_FOLLOW] > 0 ? w.playerActor(s.n[N_FOLLOW] - 1) : null;
-  const leader = partner ?? owner;
+  // a twin spirit belongs to the partner; while he is down or gone it returns to the druid
+  const partner = s.n[N_FOLLOW] > 0 ? w.players[s.n[N_FOLLOW] - 1] : null;
+  const leader = partner && partner.up ? partner.actor : owner;
+  if (!basics(w, a, def, owner, leader, s, dt)) return;
   // healing: numbers come from the (talent-modified) ability, also for spirits raised by items
   const ab = abilityOf(owner, 'dr_naturgeist');
   s.n[N_HEAL_T] += dt;
@@ -435,7 +436,7 @@ function spiritBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: numbe
     }
   }
   const atk = def.attack;
-  const t = currentTarget(w, a, owner, s, atk.range + 2);
+  const t = currentTarget(w, a, leader, s, atk.range + 2);
   if (a.atkT > 0) {
     a.atkT -= dt;
     if (a.atkT <= 0) {
@@ -447,7 +448,7 @@ function spiritBrain(w: World, a: Actor, def: SummonDef, owner: Actor, dt: numbe
     a.atkT = atk.windup;
     play(a, ANIM_SHOOT, atk.windup + 0.25);
   }
-  if ((a.cc & CC_NO_MOVE) === 0) idle(w, a, owner, leader, dt);
+  if ((a.cc & CC_NO_MOVE) === 0) idle(w, a, leader, dt);
 }
 
 registerSummonBrain('summon_wolf', meleeBrain);

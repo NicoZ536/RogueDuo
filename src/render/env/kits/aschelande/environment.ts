@@ -21,7 +21,7 @@ import { AshWeather, weatherMix } from './weather';
 
 /** Height of the bell's suspension: drawn up under the gallows, let down over the fire. */
 export const BELL_HIGH = 8.6;
-export const BELL_LOW = 5.2;
+export const BELL_LOW = 6;
 /** Out of the picture: where the drawn-up bell goes while the fight is right behind it (seen from the camera). */
 export const BELL_AWAY = 16;
 

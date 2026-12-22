@@ -71,6 +71,8 @@ function inkUniforms(extra: Record<string, IUniform>): Record<string, IUniform> 
   u.uHero = inkShared.uHero;
   u.uMoss = inkShared.uMoss;
   u.uDetail = inkShared.uDetail;
+  u.uGloom = inkShared.uGloom;
+  u.uGloomRing = inkShared.uGloomRing;
   u.tInkNoise = inkShared.tInkNoise;
   u.tLightMap = inkShared.tLightMap;
   for (const k of Object.keys(extra)) u[k] = extra[k] as IUniform;

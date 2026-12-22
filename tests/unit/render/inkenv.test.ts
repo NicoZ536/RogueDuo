@@ -1,4 +1,4 @@
-import { DataUtils, Group } from 'three';
+import { BoxGeometry, DataUtils, Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Tile } from '../../../src/sim/api';
 import { TileField, isFloor, isMass } from '../../../src/render/env/ground/field';
@@ -82,7 +82,14 @@ describe('ink environment', () => {
     const tree = measureShape(propVisuals.geometry('fw_tree', 1)!);
     expect(tree.feet).toBeNull();
     expect(tree.over).toBeGreaterThan(1.1);
+    expect(tree.straight).toBe(false);
+    for (const id of ['fw_tree_giant', 'fw_tree_dead']) expect(measureShape(propVisuals.geometry(id, 1)!).straight, id).toBe(false);
+    // a column only gets lower
+    expect(measureShape(propVisuals.geometry('fw_ruin_pillar', 1)!).straight).toBe(true);
     expect(tree.fine).toBe(0);
+    const wall = measureShape(new BoxGeometry(1, 3, 0.4).toNonIndexed().translate(0, 1.5, 0));
+    expect(wall.straight).toBe(true);
+    expect(wall.feet).toBeNull();
     const arch = measureShape(propVisuals.geometry('fw_root_arch', 1)!);
     expect(arch.feet![0]).toBeLessThan(-2);
     expect(arch.feet![2]).toBeGreaterThan(2);
@@ -108,6 +115,24 @@ describe('ink environment', () => {
     expect(top).toBeGreaterThan(0.02);
     expect(top).toBeLessThan(0.2);
     chunks.dispose();
+  });
+
+  it('tells columns (they close into a stump) from walls (they only sink)', () => {
+    registerFluesterwaldProps();
+    const reach = (geo: Parameters<typeof measureShape>[0], scale: number): number => {
+      const chunks = new ChunkedMesh(8);
+      chunks.add(geo, 10, 0, 12, 0, scale, scale, 1, true);
+      chunks.build(new Group());
+      const z = DataUtils.fromHalfFloat(chunks.meshes[0]!.geometry.getAttribute('aBase').array[2] as number);
+      chunks.dispose();
+      return z;
+    };
+    for (const id of ['fw_ruin_pillar', 'fw_ruin_pillar_broken']) for (const scale of [1, 1.4]) {
+      expect(reach(propVisuals.geometry(id, 1)!, scale), id).toBeLessThan(0);
+      expect(reach(propVisuals.geometry(id, 1)!, scale), id).toBeGreaterThan(-30);
+    }
+    for (const scale of [1, 3]) expect(reach(propVisuals.geometry('fw_ruin_wall', 1)!, scale)).toBeLessThan(-30);
+    expect(reach(propVisuals.geometry('fw_tree', 1)!, 1)).toBeGreaterThan(20);
   });
 
   it('draws stepping stones through the dark grove without touching the room of the simulation', () => {

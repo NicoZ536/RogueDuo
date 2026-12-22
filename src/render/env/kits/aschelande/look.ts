@@ -11,7 +11,7 @@ const NONE = { radius: 0, height: 0, shadowWidth: 0, roots: 0 };
 const EMBER = (radius: number, strength: number) => ({ ch: 'b' as const, radius, strength });
 /** First match wins. */
 export const GROUND_INFO: readonly GroundInfo[] = [
-  [/_far|crane|winch_chain|gallows|bell|rails|ash_grass|pit_rim/, NONE],
+  [/_far|crane|winch_chain|bell|rails|ash_grass|pit_rim/, NONE],
   [/pyre/, { ...NONE, radius: 1.5, glow: EMBER(4.6, 0.75) }],
   [/furnace/, { radius: 1.7, height: 3.4, shadowWidth: 1.4, roots: 0, glow: EMBER(4.6, 0.7) }],
   [/brazier/, { radius: 0.45, height: 1.1, shadowWidth: 0.4, roots: 0, glow: EMBER(3.4, 0.62) }],
@@ -27,7 +27,7 @@ export const GROUND_INFO: readonly GroundInfo[] = [
   [/column/, { radius: 0.95, height: 3.2, shadowWidth: 0.8, roots: 0 }],
   [/charred_tree/, { radius: 0.5, height: 3.8, shadowWidth: 0.7, roots: 4 }],
   [/chain_mold/, { radius: 4.1, height: 3.2, shadowWidth: 3.8, roots: 0 }],
-  [/siege_wreck/, { radius: 1.9, height: 2.3, shadowWidth: 1.6, roots: 0 }],
+  [/siege_wreck/, { radius: 1.9, height: 1.7, shadowWidth: 1.6, roots: 0 }],
   [/banner/, { radius: 0.3, height: 3, shadowWidth: 0.55, roots: 0 }],
   [/hollow_rank/, { radius: 1.35, height: 1.6, shadowWidth: 1.2, roots: 0 }],
   [/link_buried/, { radius: 1.4, height: 1.3, shadowWidth: 1.2, roots: 0 }],
@@ -63,11 +63,11 @@ interface ThemeLook {
   atmosphere: RegionLook['atmosphere'];
 }
 const air = (mist: number, mistColor: number, motes: number, shafts: number): RegionLook['atmosphere'] => ({ mist, mistColor, shafts, shaftStrength: 0.13, motes, moteColor: 0xff8a4c, blink: 0.35, leaves: 0, leafColor: 0x5a5350 });
-const FLAT = { top: 0x57504d, topDark: 0x332c2b, rock: 0x57504d, rockDark: 0x332c2b, soft: false, flat: true };
+const FLAT = { top: 0x57504d, topDark: 0x3a3332, rock: 0x57504d, rockDark: 0x3a3332, soft: false, flat: true };
 /** `growth` is the ash that settled on stone: the higher the amount, the less of it lies there (ink/glsl.ts). */
 const LOOKS: Record<AlTheme, ThemeLook> = {
-  al_aschefeld: { bank: { top: 0x8a827b, topDark: 0x5a5250, rock: 0x5c5558, rockDark: 0x3f393d, soft: false }, species: FIELD_SPECIES, growth: { color: 0x8e8680, amount: 1.08 }, pools: { radius: 7, strength: 0.78, per100: 1.5, small: 0.62, onPath: 0.7 }, atmosphere: air(0.55, 0x9c8a84, 50, 2) },
-  al_lavastrom: { bank: { top: 0x5e575c, topDark: 0x3c363b, rock: 0x4c464c, rockDark: 0x332e34, soft: false }, species: GORGE_SPECIES, growth: { color: 0x7a7274, amount: 1.22 }, pools: { radius: 6.4, strength: 0.72, per100: 1.3, small: 0.55, onPath: 0.5 }, atmosphere: air(0.45, 0x8e6c64, 80, 2) },
+  al_aschefeld: { bank: { top: 0x635b59, topDark: 0x443d3f, rock: 0x504a4f, rockDark: 0x3a353b, soft: false, rise: 0.5 }, species: FIELD_SPECIES, growth: { color: 0x8e8680, amount: 1.08 }, pools: { radius: 7, strength: 0.78, per100: 1.5, small: 0.62, onPath: 0.7 }, atmosphere: air(0.55, 0x9c8a84, 50, 2) },
+  al_lavastrom: { bank: { top: 0x524c53, topDark: 0x3a353c, rock: 0x4a454c, rockDark: 0x353038, soft: false, rise: 0.5 }, species: GORGE_SPECIES, growth: { color: 0x7a7274, amount: 1.22 }, pools: { radius: 6.4, strength: 0.72, per100: 1.3, small: 0.55, onPath: 0.5 }, atmosphere: air(0.45, 0x8e6c64, 80, 2) },
   al_glutwerke: { bank: FLAT, species: [], growth: { color: 0x4c4442, amount: 1.4 }, pools: { radius: 5.6, strength: 0.7, per100: 1.1, small: 0.6, onPath: 0.5 }, atmosphere: air(0.32, 0x80625a, 70, 5) },
   al_kettenschmiede: { bank: FLAT, species: [], growth: { color: 0x7d6d58, amount: 1.36 }, pools: { radius: 5.8, strength: 0.72, per100: 1.1, small: 0.6, onPath: 0.4 }, atmosphere: air(0.32, 0x7a685a, 60, 5) },
   al_scheiterfeste: { bank: FLAT, species: [], growth: { color: 0x8a817b, amount: 1.24 }, pools: { radius: 7, strength: 0.76, per100: 1.4, small: 0.6, onPath: 0.4 }, atmosphere: air(0.5, 0x94786e, 70, 3) },
@@ -92,12 +92,12 @@ export function aschelandeLook(l: RoomLayout): RegionLook {
     bank: t.bank,
     species: t.species,
     groundInfo: GROUND_INFO,
-    groundShade: isHall(theme) ? 0.72 : 0.66,
+    groundShade: 0.84,
     growth: t.growth,
     pools: boss ? { ...t.pools, radius: 11, per100: 0.7 } : t.pools,
     atmosphere: t.atmosphere,
     tall: TALL,
-    remap: isHall(theme) ? (id) => (id === 'al_ash_dune' ? 'al_soot_drift' : id === 'al_basalt_column' ? 'al_hall_pillar' : id) : undefined,
+    remap: isHall(theme) ? (id) => (id === 'al_basalt_column' ? 'al_hall_pillar' : id) : undefined,
     lowStandIn: (id) => {
       for (const [re, low] of LOW) if (re.test(id)) return low;
       return id;

@@ -53,9 +53,10 @@ vec3 fieldAt( vec2 uv ) {
 }
 float edgeLine( float v, float at, float px ) { float w = fwidth( v ) * px + 0.002; return 1.0 - smoothstep( w * 0.45, w * 1.35, abs( v - at ) ); }
 const vec3 CRUST = vec3( 0.022, 0.013, 0.016 );
-const vec3 DEEP = vec3( 0.27, 0.02, 0.008 );
-const vec3 BODY = vec3( 0.72, 0.07, 0.012 );
-const vec3 HOT = vec3( 1.1, 0.27, 0.035 );
+// amber and brown, never the pure red of a warning area
+const vec3 DEEP = vec3( 0.16, 0.026, 0.012 );
+const vec3 BODY = vec3( 0.46, 0.1, 0.022 );
+const vec3 HOT = vec3( 0.98, 0.36, 0.06 );
 void main() {
   vec2 p = vWorld.xz;
   vec3 f = fieldAt( p * uRoom.xy );
@@ -105,12 +106,12 @@ void main() {
     vec2 q = p * 0.085 + wob * 0.8 + vec2( uTime * 0.0045, uTime * 0.002 );
     float fl = texture2D( tInkNoise, q ).r + ( texture2D( tInkNoise, q * 2.3 ).b - 0.5 ) * 0.22;
     float seams = smoothstep( 0.02, 0.035, abs( texture2D( tInkNoise, q * 1.9 + 0.3 ).b - texture2D( tInkNoise, q.yx * 1.7 ).b ) );
-    float plate = smoothstep( 0.55, 0.57, fl ) * seams * smoothstep( 0.56, 0.6, w );
+    float plate = smoothstep( 0.47, 0.49, fl ) * seams * smoothstep( 0.56, 0.6, w );
     float line = abs( fract( ( p.y + ( vein - 0.5 ) * 0.7 ) * 5.0 ) - 0.5 ) * 2.0;
     float burin = ( 1.0 - smoothstep( 0.12, 0.12 + fwidth( p.y * 5.0 ) * 2.2, line ) ) * smoothstep( 0.45, 0.6, fine );
-    vec3 rock = CRUST * ( 1.0 + 1.6 * smoothstep( 0.6, 0.75, fl ) ) + vec3( 0.05, 0.03, 0.03 ) * burin;
+    vec3 rock = vec3( 0.05, 0.038, 0.042 ) * ( 1.0 + 0.7 * smoothstep( 0.52, 0.7, fl ) ) + vec3( 0.05, 0.036, 0.036 ) * burin;
     melt = mix( melt, rock, plate );
-    melt = mix( melt, HOT, edgeLine( fl, 0.545, 1.3 ) * smoothstep( 0.56, 0.62, w ) * 0.8 );
+    melt = mix( melt, HOT, edgeLine( fl, 0.465, 1.3 ) * smoothstep( 0.56, 0.62, w ) * 0.8 );
     // the black sun stands in it
     vec3 V = normalize( cameraPosition - vWorld );
     vec2 rip = ( texture2D( tInkNoise, p * 0.11 + uTime * 0.01 ).rb - 0.5 ) * 0.035;

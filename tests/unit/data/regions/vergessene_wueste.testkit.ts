@@ -12,7 +12,7 @@ export const ROSTER: Record<string, { category: string; archetype: string; minSt
   vw_sandschreiber: { category: 'caster', archetype: 'caster', minStage: 2 },
   vw_urnenhueterin: { category: 'summoner', archetype: 'summoner', minStage: 2 },
   vw_truggestalt: { category: 'assassin', archetype: 'assassin', minStage: 2 },
-  vw_duenenbrecher: { category: 'brute', archetype: 'burrower', minStage: 2 },
+  vw_duenenbrecher: { category: 'brute', archetype: 'chaser', minStage: 2 },
   vw_namenloser: { category: 'support', archetype: 'support', minStage: 2 },
 };
 export const WARDENS = ['vw_mb_grabwaechter', 'vw_mb_skarabaeenmutter'];

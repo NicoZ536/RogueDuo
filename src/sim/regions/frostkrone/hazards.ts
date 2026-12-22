@@ -13,7 +13,7 @@ import type { HazardInst } from '../../api';
 import { spawnZone } from '../../abilities/zones';
 import { addBuff, findBuff, removeBuff } from '../../combat/buffs';
 import { dealDamage } from '../../combat/damage';
-import { HF } from '../../combat/flags';
+import { HF, registerKnownFlags } from '../../combat/flags';
 import { applyStatus } from '../../combat/status';
 import { moveActor } from '../../core/collision';
 import { CC, type Actor } from '../../core/entities';
@@ -26,10 +26,17 @@ import { COLD_MAX, FREEZE_ALL, FREEZE_MIDDLE, FREEZE_OFF, FREEZE_OUTER, addCold,
 import { prepareProps } from './props';
 import { DEG, modParam, setWeather } from './util';
 
+registerKnownFlags({
+  fk_ice_sure: '[sim] sure footing: glazed ground does not slide the owner (fk_ice_floor)',
+  fk_cold_slow_30: '[sim] the cold of fk_frost_aura rises 30 % slower for the owner',
+});
+
 const CHILL = STATUS_IDS.indexOf('chill');
 const FREEZE = STATUS_IDS.indexOf('freeze');
 const scratch: Actor[] = [];
 export const MOD_WINTER = 'fk_mod_ewiger_winter';
+/** No storm blows under the roofs of the keep and the crypt. */
+export const underSky = (w: World): boolean => w.layout.theme !== 'fk_hochfirn' && w.layout.theme !== 'fk_stille_halle';
 export const MOD_THIN_ICE = 'fk_mod_duennes_eis';
 
 // ── slippery ground ──────────────────────────────────────────────────────────
@@ -185,7 +192,7 @@ export function coldRate(w: World, h: HazardRuntime, index: number): number {
 registerHazardScript('fk_frost_aura', {
   init(w) {
     fkRoom(w).hasCold = true;
-    if (modParam(w, MOD_WINTER, 'forceBlizzard', 0) > 0) setWeather(w, 'blizzard');
+    if (modParam(w, MOD_WINTER, 'forceBlizzard', 0) > 0 && underSky(w)) setWeather(w, 'blizzard');
   },
   step(w, h, dt) {
     const p = h.def.params;

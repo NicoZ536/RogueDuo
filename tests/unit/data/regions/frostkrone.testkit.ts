@@ -36,7 +36,7 @@ export const BRIEF_PROPS = [
 ];
 export const BRIEF_DESTRUCTIBLE = ['fk_ice_pillar_cracked', 'fk_icicle_cluster', 'fk_ice_wall', 'fk_weapon_rack_frozen', 'fk_frost_crystal', 'fk_sled_wreck'];
 export const BRIEF_TALL = ['fk_ice_pillar', 'fk_ice_pillar_cracked', 'fk_pine_frozen', 'fk_steel_gate', 'fk_statue_king', 'fk_ice_wall'];
-export const BRIEF_DECOR = ['fk_snow_drift', 'fk_banner_hochfirn', 'fk_ice_bridge'];
+export const BRIEF_DECOR = ['fk_snow_drift', 'fk_banner_hochfirn', 'fk_ice_bridge', 'fk_bedroll'];
 
 export const LIBRARY_PATTERNS = new Set([
   'melee_arc', 'thrust', 'slam', 'ground_aoe', 'charge', 'leap', 'shot', 'spread', 'burst', 'ring', 'spiral', 'mortar', 'beam', 'breath',

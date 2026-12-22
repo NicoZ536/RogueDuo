@@ -23,7 +23,11 @@ export interface StatusOnHit {
 }
 
 export type ProjectileEndFn = (w: World, p: Projectile, hit: Actor | null) => void;
-export type ProjectileHitFn = (w: World, p: Projectile, hit: Actor) => void;
+/**
+ * Runs for every actor the projectile reaches, also when the hit was `avoided` (dodge, parry, barrier stack, immune):
+ * scripts keep count of their targets here. Effects on the target belong behind `!avoided`. `dealt` = damage dealt.
+ */
+export type ProjectileHitFn = (w: World, p: Projectile, hit: Actor, dealt: number, avoided: boolean) => void;
 export type ProjectileTickFn = (w: World, p: Projectile, dt: number) => void;
 
 export class Projectile {

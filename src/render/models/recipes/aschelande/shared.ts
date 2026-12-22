@@ -16,12 +16,14 @@ export const AL = {
   ash: 0x918a83,
   ashDark: 0x655e5a,
   ashDeep: 0x484241,
-  iron: 0x564a43,
-  ironLight: 0x7a6c62,
+  iron: 0x5e6069,
+  ironLight: 0x9d9893,
   leather: 0x6e5a48,
-  leatherDark: 0x463931,
+  leatherDark: 0x4a3f3c,
   brass: 0xa07c46,
-  ember: 0xff6a3c,
+  /** Faded oxide red of the marshal's colours. */
+  rust: 0x7d3b30,
+  ember: 0xf4501c,
 } as const;
 
 export const AL_PALETTE: Palette = { base: AL.iron, secondary: AL.leather, metal: AL.iron, skin: AL.ashDark, accent: AL.ember, dark: AL.soot, bone: AL.ash };
@@ -49,7 +51,7 @@ export const slab = (bone: string, outline: [number, number][], depth: number, p
 
 /** Crooked glowing seam along a poly-line on the surface of a part. */
 export const seam = (bone: string, pts: P3[], r = 0.012, o: { mirror?: boolean } = {}): PartDef => ({
-  shape: 'loft', bone, path: pts.map((p, i): [number, number, number, number] => [p[0], p[1], p[2], i === 0 || i === pts.length - 1 ? r * 0.25 : r]), sides: 4, subdiv: 0, color: 'accent', emissive: 1, mirror: o.mirror,
+  shape: 'loft', bone, path: pts.map((p, i): [number, number, number, number] => [p[0], p[1], p[2], i === 0 || i === pts.length - 1 ? r * 0.25 : r]), sides: 4, subdiv: 0, color: 'accent', emissive: 0.8, mirror: o.mirror,
 });
 
 /** Tongues of fire: S-curved, tapering, of uneven height. */
@@ -63,7 +65,7 @@ export function flames(bone: string, c: P3, r: number, h: number, n: number, see
     const z = c[2] + Math.sin(a) * d;
     const s = i % 2 === 0 ? 1 : -1;
     const w = r * (i === 0 ? 0.62 : 0.44);
-    out.push({ shape: 'loft', bone, path: [[x, c[1], z, w * 0.7], [x + s * w * 0.25, c[1] + h * k * 0.28, z, w], [x - s * w * 0.35, c[1] + h * k * 0.62, z + w * 0.2, w * 0.55], [x + s * w * 0.2, c[1] + h * k, z, 0.004]], sides: 5, subdiv: 1, color: 'accent', emissive: 1 });
+    out.push({ shape: 'loft', bone, path: [[x, c[1], z, w * 0.7], [x + s * w * 0.25, c[1] + h * k * 0.28, z, w], [x - s * w * 0.35, c[1] + h * k * 0.62, z + w * 0.2, w * 0.55], [x + s * w * 0.2, c[1] + h * k, z, 0.004]], sides: 5, subdiv: 1, color: i === 0 ? 0xff7a24 : 0xe8481c, emissive: i === 0 ? 0.6 : 0.55 });
   }
   return out;
 }

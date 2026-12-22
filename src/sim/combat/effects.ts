@@ -232,6 +232,8 @@ function execOp(c: EffectCtx, op: EffectOp, targets: Actor[]): void {
         synergyOnAbilityAt(w, src.ownerPlayer, src, op.tags, cx, cy, op.radius ?? 1, null, c.abilityId);
       }
       if (op.vfx && targets.length === 0 && aoe) w.vfx(op.vfx, c.tgt ? c.tgt.x : c.x, c.tgt ? c.tgt.y : c.y);
+      // a victim of the triggering hit takes nothing any more, but the chain still starts from it
+      if (!last && (op.target === 'target' || op.target === 'aoeTarget') && c.tgt && !c.tgt.alive) last = c.tgt;
       if (op.chains && last) {
         visited.length = 0;
         for (let i = 0; i < targets.length; i++) visited.push(targets[i].id);

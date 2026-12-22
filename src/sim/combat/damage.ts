@@ -90,7 +90,11 @@ function chargeUltimate(w: World, sp: PlayerState, weight: number, bonus: number
   sp.ultRoom -= g;
   sp.ultCharge = Math.min(100, sp.ultCharge + g * (1 + bonus));
 }
-/** Result details of the most recent dealDamage call. */
+/**
+ * Result details of the most recent dealDamage call (hits it triggered never leak in: every call writes its own values
+ * again at the end). `avoided` = dodged, missed, parried, blocked by a barrier stack or immune: nothing of the hit lands
+ * (statuses, knockback, on-hit effects — see combat/hits.landHit). A hit swallowed by shields is not avoided.
+ */
 export const lastHit = { crit: false, killed: false, amount: 0, avoided: false, dt: 0 };
 /** Result details of the most recent healActor call: scaled heal before clamping, hp actually restored, the excess. */
 export const lastHeal = { raw: 0, amount: 0, overheal: 0 };
@@ -98,6 +102,13 @@ export const lastHeal = { raw: 0, amount: 0, overheal: 0 };
 const killCtx: { abilityId: string | null; tags: readonly string[] | null; dt: number } = { abilityId: null, tags: null, dt: -1 };
 
 const ixStack: InteractionInfo[] = [];
+
+function setAvoided(): void {
+  lastHit.crit = false;
+  lastHit.killed = false;
+  lastHit.amount = 0;
+  lastHit.avoided = true;
+}
 
 function miss(w: World, a: Actor, reason: 'dodge' | 'immune' | 'block'): void {
   if (!w.eventsSaturated) w.emit({ t: 'miss', target: a.id, x: a.x, y: a.y, reason });
@@ -150,7 +161,7 @@ export function dealDamage(
 
   // class guards: parries, reflecting shields (combat/guards)
   if (tp && direct && (hf & HF.Thorns) === 0 && hitNegated(w, tgt, src, base, hf, abilityId)) {
-    lastHit.avoided = true;
+    setAvoided();
     return 0;
   }
   if (direct && (hf & HF.Unavoidable) === 0) {
@@ -162,15 +173,15 @@ export function dealDamage(
     const dodge = tgt.stats[S.dodge];
     if (dodge > 0 && rng.next() < dodge) {
       miss(w, tgt, 'dodge');
-      lastHit.avoided = true;
       if (tp) fireTriggers(w, tp, TE.onDodge, src);
+      setAvoided(); // after the triggers: a riposte is a hit of its own
       return 0;
     }
     if ((tgt.statusMask & BARRIER_BIT) !== 0) {
       consumeStack(w, tgt, BARRIER_IDX);
       miss(w, tgt, 'block');
-      lastHit.avoided = true;
       if (tp) fireTriggers(w, tp, TE.onBlock, src);
+      setAvoided();
       return 0;
     }
   }
@@ -179,6 +190,8 @@ export function dealDamage(
   let amount = base;
   let crit = false;
   let endsStealth = false;
+  // procs and zone ticks neither profit from stealth nor end it (all classes)
+  const opener = direct && (hf & (HF.Proc | HF.Zone)) === 0;
   if (src) {
     const A = src.statAdd;
     const M = src.statMul;
@@ -242,14 +255,14 @@ export function dealDamage(
     }
     // DoT ticks only crit for players with PlayerState.dotCrit (bundle flag `ne_dot_crit`)
     if ((hf & (HF.NoCrit | HF.Dot)) === 0 || ((hf & HF.Dot) !== 0 && src.player !== null && src.player.dotCrit)) {
-      const stealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
+      const stealth = opener && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
       if (forceCrit || stealth || rng.next() < src.stats[S.critChance] + critBonus + (tgt.ai !== null ? tgt.ai.critTaken : 0)) {
         crit = true;
         amount *= 1.5 + src.stats[S.critDamage] + critDmgBonus;
       }
     }
     // the opening hit ends stealth, but only after its own triggers ran (they may ask for selfStatus 'stealth')
-    endsStealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
+    endsStealth = opener && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
     if (direct && (hf & HF.Proc) === 0) {
       const pl = src.player;
       // coop_double_retaliation: the partner was hit → this player's next direct hit on an enemy is empowered
@@ -341,7 +354,9 @@ export function dealDamage(
       sh.amount -= take;
       left -= take;
       absorbed += take;
-      if (sh.amount <= 0 && sh.key !== '') sh.broke = keyedBroke = true;
+      if (sh.amount > 0) continue;
+      shieldBroke = true; // any shield used up counts, even while others still hold (one onShieldBreak per hit)
+      if (sh.key !== '') sh.broke = keyedBroke = true;
     }
     tgt.shield -= absorbed;
     if (tgt.shield <= 0.001) {
@@ -499,7 +514,8 @@ export function dealDamage(
   }
 
   // ── reactions ──────────────────────────────────────────────────────────────
-  // co-op synergies first: they may consume the status an interaction is about to remove
+  // co-op synergies first: they may consume the status an interaction is about to remove (a victim of this hit counts
+  // with the statuses it died with)
   if (sp && direct && (hf & HF.NoReact) === 0 && tgt.team === TEAM_ENEMY) synergyOnHit(w, sp.index, src, tgt, dt, tags);
   if (ixStack.length > ixBase) {
     // nested dealDamage calls push above `end` and restore the stack length, so this slice stays intact
@@ -514,6 +530,11 @@ export function dealDamage(
   }
   if (src && src.player && direct && (hf & HF.Proc) === 0 && amount > 0) hitHooksAfter(w, src.player, tgt, hf, abilityId);
   if (w.damageWatchers.length > 0 && amount > 0) notifyDamageWatchers(w, src, tgt, amount, hf, kill);
+  lastHit.crit = crit;
+  lastHit.killed = kill;
+  lastHit.amount = amount;
+  lastHit.avoided = false;
+  lastHit.dt = dt;
   return amount;
 }
 
@@ -575,8 +596,9 @@ const shieldReq: ShieldRequest = { amount: 0, duration: 0, key: '', cap: 0 };
 
 /**
  * Add an absorb shield (scaled by the source's shieldPower). Anonymous shields each take a slot. A `key` names the
- * shield: applying the same key again adds to it (limited by `cap`) or, with `replace`, overwrites it, and refreshes
- * its time; when damage uses it up the granting player's guard is told (combat/guards.shieldBroken).
+ * shield of its caster: applying the same key again adds to it (limited by `cap`) or, with `replace`, overwrites it,
+ * and refreshes its time. Two players with the same key each keep a shield of their own; when damage uses it up the
+ * granting player's guard is told (combat/guards.shieldBroken).
  */
 export function addShield(w: World, src: Actor | null, tgt: Actor, amount: number, duration: number, key = '', cap = 0, replace = false): number {
   if (!tgt.alive || tgt.downed || !(amount > 0)) return 0;
@@ -602,11 +624,12 @@ export function addShield(w: World, src: Actor | null, tgt: Actor, amount: numbe
     cap = shieldReq.cap;
     if (!(amount > 0)) return 0;
   }
+  const by = src ? src.ownerPlayer : -1;
   let slot = tgt.shields[0];
   let same = false;
   for (let i = 0; i < tgt.shields.length && key !== ''; i++) {
     const s = tgt.shields[i];
-    if (s.amount <= 0 || s.key !== key) continue;
+    if (s.amount <= 0 || s.key !== key || s.by !== by) continue;
     slot = s;
     same = true;
     break;
@@ -632,7 +655,7 @@ export function addShield(w: World, src: Actor | null, tgt: Actor, amount: numbe
     slot.amount = amount;
     slot.t = duration;
     slot.key = key;
-    slot.by = src ? src.ownerPlayer : -1;
+    slot.by = by;
     slot.broke = false;
   }
   let total = 0;

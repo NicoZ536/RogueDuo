@@ -18,6 +18,7 @@ import { TEAM_ENEMY, type Actor } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
 import { tauntEnemy } from '../../enemies/ai';
+import type { PlayerState } from '../../players/player';
 import { CURSE, CarryEntry, SOULROT, gainResource, hasTag, isOwnMinion, neState, ownerOf } from './state';
 
 type Args = Record<string, number | string | boolean>;
@@ -143,6 +144,43 @@ function carryDrop(w: World, a: Actor): void {
   if (e && e.id === a.id) e.id = 0;
 }
 
+/** Leichenexplosion blew `m` up: remember what gets up again. Returns the number of the entry. */
+export function noteRising(w: World, p: PlayerState, m: Actor, life: number, hpFrac: number): number {
+  const st = neState(p);
+  let i = 0;
+  while (i < st.rising.length && st.rising[i].id !== 0) i++;
+  if (i === st.rising.length) st.rising.push(new CarryEntry());
+  const e = st.rising[i];
+  e.id = ++st.riseSeq;
+  e.def = m.summonDef;
+  e.life = life;
+  e.hpFrac = hpFrac;
+  e.dmgMul = m.dmgCoeffMul;
+  e.extra = m.extraSummon;
+  e.room = w.roomSerial;
+  return e.id;
+}
+/** A blown up minion gets up again — unless its place in the pool is taken by now. No onSummon. */
+export function rise(w: World, p: PlayerState, e: CarryEntry, x: number, y: number): void {
+  const a = p.actor;
+  const def = e.def;
+  if (!def) return;
+  let have = 0;
+  for (let i = 0; i < w.actors.length; i++) {
+    const m = w.actors[i];
+    if (isOwnMinion(m, a) && m.summonDef?.id === def.id && m.extraSummon === e.extra) have++;
+  }
+  const ab = p.build.ability(def.id === MAGE ? 'ne_skelettmagier' : 'ne_skelettbeschwoerung');
+  const cap = e.extra || !ab ? def.cap : Math.max(1, ab.params.cap + Math.round(a.stats[S.minionCount]));
+  if (have >= cap) return;
+  const m = spawnSummon(w, def, a, x, y, 1, e.extra, 0, 0, 99);
+  m.life = e.life;
+  m.dmgCoeffMul = e.dmgMul;
+  if (m.statsDirty) refreshStats(m);
+  m.hp = Math.max(1, m.maxHp * e.hpFrac);
+  w.vfx('spawn_shadow', m.x, m.y, undefined, undefined, m.id);
+}
+
 const marching: CarryEntry[] = [];
 registerEffectScript('ne_undead_march', (c: EffectCtx) => {
   const w = c.w;
@@ -178,6 +216,16 @@ registerEffectScript('ne_undead_march', (c: EffectCtx) => {
     u.base.add[S.maxHp] = m.maxHp;
     refreshStats(u);
     u.hp = Math.max(1, u.maxHp * m.hpFrac);
+  }
+  // blown up in the last room and not back on their feet yet: they get up here
+  const rising = neState(p).rising;
+  for (let i = 0; i < rising.length; i++) {
+    const e = rising[i];
+    if (e.id === 0 || e.room === w.roomSerial) continue;
+    e.id = 0;
+    if (!w.rules.combat) continue;
+    const ang = a.facing + Math.PI + (i % 2 === 0 ? 0.5 : -0.5) * (1 + (i >> 1));
+    rise(w, p, e, a.x + Math.cos(ang) * 2.2, a.y + Math.sin(ang) * 2.2);
   }
 });
 

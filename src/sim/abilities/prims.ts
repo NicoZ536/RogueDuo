@@ -11,8 +11,7 @@ import { distToSegment, inCone } from '../../shared/math';
 import { damageProp, dealDamage, hitOpt } from '../combat/damage';
 import { runEffects } from '../combat/effects';
 import { HF } from '../combat/flags';
-import { applyHitStatuses } from '../combat/hits';
-import { knockback } from '../core/collision';
+import { applyHitStatuses, landHit } from '../combat/hits';
 import type { Actor, Delayed, Projectile, Zone } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import { World } from '../core/world';
@@ -62,11 +61,7 @@ export function hit(c: CastCtx, t: Actor, coeff: number, extraHf = 0): number {
   hitOpt.armorPen = pr.armorPen ?? 0;
   hitOpt.weight = castWeight(c);
   const dmg = dealDamage(c.w, c.actor, t, c.wd * coeff, DTYPE_INDEX[ab.dtype], ab.hf | extraHf, ab.id, ab.tags);
-  if (t.alive) {
-    if (ab.statuses.length > 0) applyHitStatuses(c.w, c.actor, t, ab.statuses);
-    const kb = pr.knockback;
-    if (kb) knockback(t, c.actor.x, c.actor.y, kb);
-  }
+  if (t.alive) landHit(c.w, c.actor, t, ab.statuses, pr.knockback ?? 0, c.actor.x, c.actor.y);
   return dmg;
 }
 
@@ -276,9 +271,7 @@ export function blastNow(w: World, d: Delayed): void {
     hitOpt.dirX = a.x - d.x; // away from the centre of the blast
     hitOpt.dirY = a.y - d.y;
     dealDamage(w, src, a, d.amount, dt, d.hf, d.abilityId, d.tags);
-    if (!a.alive) continue;
-    if (d.statuses) applyHitStatuses(w, src, a, d.statuses);
-    if (d.knockback) knockback(a, d.x, d.y, d.knockback);
+    if (a.alive) landHit(w, src, a, d.statuses, d.knockback, d.x, d.y);
   }
   release();
   for (let i = 0; i < w.props.length; i++) {

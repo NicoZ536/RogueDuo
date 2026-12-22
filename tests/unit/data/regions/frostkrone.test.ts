@@ -170,8 +170,9 @@ describe('frostkrone: roster', () => {
       }
       within(e.speed, 2.5, 5.5, `${e.id} speed`);
     }
-    for (const w of FK_WARDENS) within(w.hp, 2600, 3400, `${w.id} hp`);
-    within(FK_BOSS.hp, 7000, 9500, 'boss hp');
+    // tuned by the bot fights (tests/unit/sim/regions/frostkrone/bosses.test.ts)
+    for (const w of FK_WARDENS) within(w.hp, 2600, 4000, `${w.id} hp`);
+    within(FK_BOSS.hp, 6500, 8000, 'boss hp');
   });
 
   it('gives no two enemies the same attack set', () => {

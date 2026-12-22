@@ -73,7 +73,7 @@ function solved(s: ExpeditionScene): void {
 function setEcho(s: ExpeditionScene, slot: number, it: Interactable): void {
   const w = s.w;
   s.rt.n[slot] = w.time + soulEchoDuration(w);
-  w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id);
+  w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id, soulEchoDuration(w));
   w.emit({ t: 'float', text: 'Seelenecho', x: it.x, y: it.y - 0.5, style: 'synergy' });
 }
 

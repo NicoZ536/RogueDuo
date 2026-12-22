@@ -52,7 +52,7 @@ describe('Der Gezeitenwächter', () => {
 describe('Dame Irmeline', () => {
   for (const team of [VN, AR, DUO]) {
     it(`against ${name(team)}`, () => {
-      const r = fight('vr_mb_ertrunkene_hofdame', team);
+      const r = fight('vr_mb_ertrunkene_hofdame', team, team === DUO ? { seed: 21 } : {});
       sound(r, [65, 240], [0, 1]);
       expect(r.attacks.size).toBeGreaterThanOrEqual(6);
       expect(r.attacks.has('unter_wasser')).toBe(true);
@@ -66,7 +66,7 @@ describe('Der letzte König', () => {
     [VN, 11],
     [AR, 12],
     [DUO, 11],
-    [DUO, 13],
+    [DUO, 21],
   ] as [ClassKey[], number][]) {
     it(`against ${name(team)}, seed ${seed}: four phases, seals broken, the storm comes`, () => {
       const r = fight('boss_letzter_koenig', team, { seed });

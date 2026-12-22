@@ -16,6 +16,7 @@
  *   stage    calm | fight | boss | grove: composed look-dev moment in the showcase room (see stage.ts)
  *   still    seconds: fast-forward at thumbnail size, draw two full frames, then stop (deterministic screenshots)
  *            with model=<id,…> [anim, at=<s>, facing=<deg>, walk=<m/s>] the stage shows only those models
+ *   scene=signals&board=<id>  hazards, conditions and standing pictures with the real content (see signals.ts)
  *   layout   url of a RoomLayout JSON (tiles as array) to render instead of the built-in rooms
  *
  * Automation hooks: window.__harness = { ready, errors, stats(), frames, renderer }.
@@ -30,6 +31,7 @@ import type { GameRendererInternals } from '../index';
 import { FakeSim } from './fakeSim';
 import { registerHarnessFixtures } from './fixtures';
 import { Gallery, galleryModelIds } from './gallery';
+import { SignalBoard } from './signals';
 import { Stage } from './stage';
 
 interface HarnessApi {
@@ -96,6 +98,8 @@ function buildPanel(renderer: GameRendererInternals): HTMLPreElement {
 }
 
 async function start(): Promise<void> {
+  // the boards show real definitions; everything else runs on fixtures
+  if (sceneParam === 'signals') await import('../../data/content');
   registerHarnessFixtures();
   const quality = QUALITY_PRESETS[qualityParam] ?? QUALITY_PRESETS.high;
   const renderer = createGameRendererWithInternals(canvas, { quality });
@@ -136,6 +140,14 @@ async function start(): Promise<void> {
     const zoom = params.has('zoom') ? Number(params.get('zoom')) : Math.min(3.6, Math.max(0.45, Math.min(fitW, fitH)));
     void renderer.camera.moveTo(gallery.centerX, gallery.centerY + 0.2, zoom, 0);
     if (sceneParam === 'portraits') buildPortraits(renderer);
+  } else if (sceneParam === 'signals') {
+    const board = new SignalBoard(params);
+    await renderer.setLayout(board.layout);
+    frame = board.frame;
+    events = board.events;
+    step = (dt) => board.step(dt);
+    const f = params.has('focus') ? (params.get('focus') as string).split(',').map(Number) : board.focus;
+    void renderer.camera.moveTo(f[0] ?? 20, f[1] ?? 13, Number(params.get('zoom') ?? 1), 0);
   } else if (params.has('stage') || params.has('layout')) {
     let layout;
     if (params.has('layout')) {

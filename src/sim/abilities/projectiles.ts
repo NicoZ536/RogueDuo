@@ -6,12 +6,11 @@ import { DB } from '../../data/registry';
 import type { ProjectileDef } from '../../data/types';
 import type { DamageType } from '../../shared/ids';
 import { turnTowards } from '../../shared/math';
-import { applyHitStatuses } from '../combat/hits';
+import { landHit } from '../combat/hits';
 import { damageProp, dealDamage, hitOpt } from '../combat/damage';
 import { runEffects } from '../combat/effects';
 import { HF } from '../combat/flags';
-import { knockback } from '../core/collision';
-import { type Actor, type Projectile } from '../core/entities';
+import { type Actor, type Projectile, type PropEnt } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
 import { World } from '../core/world';
 import { synergyOnAbilityAt } from '../coop/synergy';
@@ -97,15 +96,14 @@ function strike(w: World, p: Projectile, a: Actor, amount: number, extraHf: numb
   const blast = (extraHf & HF.Aoe) !== 0;
   hitOpt.dirX = blast ? a.x - p.x : p.vx;
   hitOpt.dirY = blast ? a.y - p.y : p.vy;
-  dealDamage(w, owner, a, amount, DTYPE_INDEX[p.dtype], p.hf | extraHf, p.abilityId, p.tags);
-  if (p.statuses && a.alive) applyHitStatuses(w, owner, a, p.statuses);
-  if (p.knockback > 0) knockback(a, p.x - p.vx * 0.05, p.y - p.vy * 0.05, p.knockback);
-  if (p.onHit) runEffects(w, p.onHit, owner, a, a.x, a.y, p.scale, p.hf | HF.Proc, p.abilityId, -1, -1, p.team);
-  if (p.onHitFn) p.onHitFn(w, p, a);
+  const dealt = dealDamage(w, owner, a, amount, DTYPE_INDEX[p.dtype], p.hf | extraHf, p.abilityId, p.tags);
+  const landed = landHit(w, owner, a, p.statuses, p.knockback, p.x - p.vx * 0.05, p.y - p.vy * 0.05);
+  if (landed && p.onHit) runEffects(w, p.onHit, owner, a, a.x, a.y, p.scale, p.hf | HF.Proc, p.abilityId, -1, -1, p.team);
+  if (p.onHitFn) p.onHitFn(w, p, a, dealt, !landed);
 }
 
-/** Area damage of an exploding projectile at its current position (the directly hit actor is excluded). */
-export function explodeProjectile(w: World, p: Projectile, except: Actor | null): void {
+/** Area damage of an exploding projectile at its current position (the directly hit actor / prop is excluded). */
+export function explodeProjectile(w: World, p: Projectile, except: Actor | null, exceptProp: PropEnt | null = null): void {
   const r = p.explodeRadius;
   const team = World.enemyTeam(p.team);
   const n = w.queryTargets(p.x, p.y, r, team, scratch);
@@ -117,18 +115,18 @@ export function explodeProjectile(w: World, p: Projectile, except: Actor | null)
   }
   for (let i = 0; i < w.props.length; i++) {
     const pr = w.props[i];
-    if (!pr.active) continue;
+    if (!pr.active || pr === exceptProp) continue;
     const dx = pr.x - p.x;
     const dy = pr.y - p.y;
     if (dx * dx + dy * dy <= (r + pr.radius) * (r + pr.radius)) damageProp(w, pr, p.amount * p.explodeMul, w.getAlive(p.ownerId), p.dtype);
   }
 }
 
-function endProjectile(w: World, p: Projectile, hit: Actor | null, impact: boolean): void {
+function endProjectile(w: World, p: Projectile, hit: Actor | null, impact: boolean, hitProp: PropEnt | null = null): void {
   if (!p.active) return;
   p.active = false;
   if (impact) {
-    if (p.explodeRadius > 0) explodeProjectile(w, p, hit);
+    if (p.explodeRadius > 0) explodeProjectile(w, p, hit, hitProp);
     const fx = p.vfxImpact ?? (p.explodeRadius > 0 ? `explosion_${p.dtype}` : `hit_${p.dtype}`);
     w.vfx(fx, p.x, p.y, p.dir, p.explodeRadius > 0 ? p.explodeRadius : undefined);
     if (p.ownerPlayer >= 0 && p.tags) synergyOnAbilityAt(w, p.ownerPlayer, w.getAlive(p.ownerId), p.tags, p.x, p.y, Math.max(p.radius, p.explodeRadius), p);
@@ -244,10 +242,11 @@ export function stepProjectiles(w: World, dt: number): void {
         const dx = pr.x - p.x;
         const dy = pr.y - p.y;
         const rr = pr.radius + p.radius;
-        if (dx * dx + dy * dy > rr * rr) continue;
+        if (dx * dx + dy * dy > rr * rr || alreadyHit(p, pr.id)) continue;
+        markHit(p, pr.id); // one hit per prop and flight, like actors
         damageProp(w, pr, p.amount, w.getAlive(p.ownerId), p.dtype);
         if (p.pierce === 0) {
-          endProjectile(w, p, null, true);
+          endProjectile(w, p, null, true, pr);
           stopped = true;
         } else if (p.pierce > 0) p.pierce--;
         break;

@@ -77,17 +77,17 @@ function shieldAlly(w: World, p: PlayerState, t: Actor, amount: number, dur: num
   w.vfx('shield_holy_small', t.x, t.y, undefined, undefined, t.id);
 }
 
-function throwHit(w: World, pr: Projectile, e: Actor): void {
+function throwHit(w: World, pr: Projectile, e: Actor, _dealt: number, avoided: boolean): void {
   const p = pr.ownerPlayer >= 0 ? w.players[pr.ownerPlayer] : null;
   const ab = p ? p.build.ability(ID.wurf) : null;
   if (!p || !ab || pr.n2 === 1) return;
   const a = p.actor;
   pr.n1++;
-  if (e.alive) applyStatus(w, e, STATUS.weaken, 1, ab.params.weakenDuration ?? 3, a);
-  addShield(w, a, a, a.maxHp * (ab.params.shieldPctPerHit ?? 0.02), ab.params.shieldDuration ?? 4, SHIELD.throw, a.maxHp * THROW_CAP);
+  if (e.alive && !avoided) applyStatus(w, e, STATUS.weaken, 1, ab.params.weakenDuration ?? 3, a);
+  if (!avoided) addShield(w, a, a, a.maxHp * (ab.params.shieldPctPerHit ?? 0.02), ab.params.shieldDuration ?? 4, SHIELD.throw, a.maxHp * THROW_CAP);
   if (pr.n1 > 1) w.vfx('hit_holy', e.x, e.y);
   if (ab.flags.has('richter')) {
-    if (pr.n1 === 1 && e.alive) applyStatus(w, e, STATUS.stun, 1, ab.params.stunDuration ?? 0.5, a);
+    if (pr.n1 === 1 && e.alive && !avoided) applyStatus(w, e, STATUS.stun, 1, ab.params.stunDuration ?? 0.5, a);
     return;
   }
   const keeper = ab.flags.has('hueter');

@@ -42,7 +42,8 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   for (let i = props.length - 1; i >= 0; i--) {
     const p = props[i] as PropInst;
     if (p.def !== 'al_ash_dune') continue;
-    if (kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < (isHall(theme) ? 5 : 3.4))) props.splice(i, 1);
+    // where people fight the ash is only painted: a drift keeps to the foot of the bank
+    if (flat || wall.at(p.x, p.y) < 0.3 || kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < 3.4)) props.splice(i, 1);
     else kept.push(p);
   }
   if (src.tags.mold_n) for (let i = 0; i < props.length; i++) {

@@ -342,7 +342,7 @@ registerBossMechanic(SEAL, {
         s.n[3 + i] = on ? s.n[3 + i] + c.dt : 0;
         if (on && s.n[3 + i] >= 1 && w.time >= s.n[1 + i] - 1) {
           if (w.time >= s.n[1 + i]) {
-            w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id);
+            w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id, echoTime(w, bp(c, 'siegel_echoTime', 20)));
             w.emit({ t: 'float', text: 'Seelenecho', x: it.x, y: it.y - 0.5, style: 'synergy' });
           }
           s.n[1 + i] = w.time + echoTime(w, bp(c, 'siegel_echoTime', 20));

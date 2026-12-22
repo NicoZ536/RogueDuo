@@ -6,10 +6,11 @@ Vorgabe: `docs/REGION_BRIEFS.md` §5, `docs/STORY_BIBLE.md` Kapitel V.
 Daten: `src/data/content/enemies/vergessene_wueste/**` (9 Gegner, 2 Siegelwächter, Hauptboss, 8 Geschosse, 9 Zonen,
 Mechanik-Tabelle `VW_BOSS_MECHANICS`) und `src/data/content/world/vergessene_wueste/**` (Region, 3 Expeditionen,
 8 Gefahren, 25 Props, 8 Segen + 1 Zone, 2 Modifikatoren). Selbsttest: `tests/unit/data/regions/vergessene_wueste.test.ts`.
-Registrierung: `import '…/enemies/vergessene_wueste'` und `import '…/world/vergessene_wueste'` (der Lead trägt beide in
-die Bereichs-Indizes ein).
+Simulation: `src/sim/regions/vergessene_wueste/**` (Muster, Mechaniken, Gefahren, KI, Generator `gen/`), Tests:
+`tests/unit/sim/regions/vergessene_wueste/**`. Registrierung in `enemies/index.ts`, `world/index.ts` und `sim/index.ts`.
+**Was umgesetzt ist und wo es abweicht, steht im Abschnitt „Umsetzungsstand“ am Ende.**
 
-Dieses Dokument ist die Übergabe an Engine- und Art-Verdrahtung. Alle Zahlen stehen in den Daten (`params`); hier
+Dieses Dokument beschreibt Engine- und Art-Verdrahtung. Alle Zahlen stehen in den Daten (`params`); hier
 steht, **was sie bedeuten**. Der Selbsttest prüft, dass jede hier geforderte Skript-id in den Daten vorkommt und umgekehrt.
 
 **Gemeinsame Konventionen der Daten**
@@ -17,6 +18,8 @@ steht, **was sie bedeuten**. Der Selbsttest prüft, dass jede hier geforderte Sk
 - `windup` ist die Dauer der Bodenankündigung; der Schaden fällt am Ende des Windups. Winkel in Grad (voller
   Öffnungswinkel), Längen in Metern, Zeiten in Sekunden. `dmg` multipliziert den Schadenswert des Gegners.
 - `trackUntil`: Sekunden ab Windup-Beginn, in denen die Ankündigung dem Ziel folgt; danach steht sie fest.
+- `knockback`/`force` stehen in Engine-Einheiten: 9 entspricht 1 m Rückstoß.
+- `needsLos: 0`: der Angriff braucht keine freie Sichtlinie (sonst stünde der Boss hinter einem Regal untätig da).
 - `cdGroup`: Angriffe desselben Gegners mit gleicher Gruppe teilen sich die Abklingzeit. `supersedes: 1`: ist dieser
   Angriff verfügbar (Schwierigkeit/NG+), fällt die schwächere Variante derselben Gruppe aus der Auswahl.
 - `weight: 0`: wird nie zufällig gewählt, sondern nur durch die genannte Regel ausgelöst (`vw_rewind`, `vw_devour`, `enrage`).
@@ -28,7 +31,7 @@ steht, **was sie bedeuten**. Der Selbsttest prüft, dass jede hier geforderte Sk
 
 ## Engine-Anforderungen
 
-### (a) Eigene Angriffsmuster (13)
+### (a) Eigene Angriffsmuster (18)
 
 **`vw_glyph`** – Glyphe schreiben (Sandschreiber `schweigeglyphe`/`fluchglyphe`, Grabwächter `glyphenplatten`,
 Skarabäenmutter `glyphe_brand`/`glyphe_reif`/`glyphe_funke`).
@@ -96,13 +99,14 @@ zeigen Rechteck-Ankündigungen mit Reihenfolge-Marken. Windup-Ende: Bahn 1 feuer
 `status`). Jede weitere Bahn feuert `lanePause` s nach der vorigen; ihre Ankündigung füllt sich in dieser Pause.
 Bolzen enden an hohen Props (Deckung an den Hallensäulen).
 
-**`vw_burrow_strike`** – Eingraben und Auftauchen (Skarabäenmutter `eingraben`, Sandverschlinger `auftauchen`).
+**`vw_burrow_strike`** – Eingraben und Auftauchen (Dünenbrecher `auftauchen`, Skarabäenmutter `eingraben`,
+Sandverschlinger `auftauchen`; dort mit `needsLos: 0`).
 1. Anim `burrow`; `burrowTime` s unter dem Sand: nicht anvisierbar, unverwundbar (`EntFlag.Burrowed`), bewegt sich
-   zum Ziel (sichtbare Sandwelle).
+   mit `burrowSpeed` m/s zum Ziel (sichtbare Sandwelle).
 2. Danach beginnt `windup`: Kreis `radius` am Ziel, folgt `trackUntil` s, steht dann fest.
-3. Einschlag: `dmg`, Rückstoß `knockback` m vom Zentrum, `status`; `zone` mit `zoneRadius` für `zoneDuration` s
-   (Gegner mit Tag `burrower` und der Wirker ignorieren sie).
-4. `exposed` s danach: handlungsunfähig, +25 % erlittener Schaden (offener Bauch).
+3. Einschlag: `dmg`, Rückstoß `knockback` vom Zentrum, `status`; `zone` mit `zoneRadius` für `zoneDuration` s
+   (Gegner mit `ignoresQuicksand` und der Wirker ignorieren sie).
+4. `exposed` s danach: handlungsunfähig, +`exposedTaken` erlittener Schaden (offener Bauch, Standard +25 %).
 5. Sandverschlinger in Phase III (`ai.params.stationaryFromPhase`): Der Leib bleibt im Zentrum; stattdessen bricht
    eine Körperschlinge am Ziel aus dem Boden (gleiche Ankündigung/Wirkung, ohne Schritt 1 und 4).
 
@@ -137,56 +141,71 @@ Maul, Windup 0,6 s (Zuschnappen). Wer am Ende noch im Kreis steht und nicht dash
    Prop-Durchmesser × `shadowWidth` (gleiche Definition wie `hz_sandstorm`). Erinnerungsinseln schützen nicht vor Wind.
 5. Der Boss greift währenddessen weiter an (kein `schlund`). Nach der letzten Welle leuchten die Silbenplatten
    (`vw_name_syllables`, refs.afterAttack).
+6. Angezeigt werden die **sicheren** Streifen (Stil „soul“, nicht feindlich), nicht die Gefahrenfläche. `needsLos: 0`.
 
-### (b) Bibliotheksmuster und die Parameter, auf die sich die Daten verlassen (22)
+**`vw_urn_throw`** – Urnenwurf (Urnenhüterin). Kreis `radius` am Ziel ab Windup-Beginn, `airTime` s Flug, Einschlag mit
+`dmg`; `summonCount` Käfer schlüpfen, solange weniger als `cap` Beschworene der Wirkerin leben.
+
+**`vw_glass_beam`** – Brennstrahl (Glasschütze). Rechteck `length` × `width`, folgt dem Ziel `trackUntil` s; danach
+`duration` s Strahl mit Treffern alle `tickInterval` s. `blockedByTall: 1`: endet am ersten hohen Prop. `refract: 1`:
+trifft er eine `vw_sunglass_lens`, läuft er von dort zum nächsten Spieler (≤ 10 m); die Ankündigung zeigt den Knick.
+
+**`vw_cross_waves`** – Gegenläufige Sandwogen (Sandverschlinger `sandwoge`, `needsLos: 0`). `count` Rechtecke `length` ×
+`width` nebeneinander, seitlicher Versatz `lateralOffset`, `opposite: 1`: die zweite läuft vom anderen Rand entgegen.
+Die Front läuft nach dem Windup mit `speed` m/s; je eine Gasse bleibt frei.
+
+**`vw_inscribe`** – Beschrieben (Skarabäenmutter `beschrieben`). Kreis `radius` am Ziel, folgt `trackUntil` s;
+`preferFarther: 1` wählt den weiter entfernten Spieler. Treffer hängt den Schwarm an (Mechanik `vw_inscribed`).
+
+**`vw_brood_call`** – Brutruf (Skarabäenmutter `brutruf`). `sacs` Eisäcke beginnen sofort, in `hatchTime` s zu schlüpfen
+(`count` Käfer je Sack, Deckel `cap`); steht kein Sack mehr, kommen `fallbackCount` neben ihr aus dem Boden.
+
+### (b) Bibliotheksmuster und die Parameter, auf die sich die Daten verlassen (19)
 
 | Muster | Parameter (Bedeutung) | Verwendet von |
 |---|---|---|
-| `melee_arc` | `reach` Radius des Bogens ab Angreifermitte · `angle` voller Winkel, Richtung bei Windup-Beginn fest · `hits`/`hitInterval` Mehrfachtreffer (je `dmg`) · `knockback` m | Buchkäfer, Sandläufer, Truggestalt, Dünenbrecher, Grabwächter, Skarabäenmutter |
+| `melee_arc` | `reach` Radius des Bogens ab Angreifermitte · `angle` voller Winkel, Richtung bei Windup-Beginn fest · `hits`/`hitInterval` Mehrfachtreffer (je `dmg`) · `knockback` | Buchkäfer, Sandläufer, Truggestalt, Dünenbrecher, Grabwächter, Skarabäenmutter |
 | `thrust` | `length`, `width` Rechteck ab Angreifer · `lunge` m Vorwärtsbewegung im Stoß | Stundenwächter, Grabwächter |
 | `slam` | `radius` · `offset` Abstand des Kreiszentrums vor dem Angreifer (0 = um sich) · `knockback` | Stundenwächter, Grabwächter, Sandverschlinger |
-| `ground_aoe` | `radius` · `count` Kreise · `atPlayers` so viele liegen auf Spielern (Ziel zuerst) · `spread` Streuradius der übrigen · `interval` s zwischen den Einschlägen · `knockback` · `zoneDuration`/`zoneRadius` für `zone` an jedem Einschlag · `fromBurrow: 1` nur aus dem Untergrund, Gegner taucht im Kreiszentrum auf | Dünenbrecher, Grabwächter, Sandverschlinger |
+| `ground_aoe` | `radius` · `count` Kreise · `perTarget` so viele Kreise je Spieler · `spread` Streuradius der übrigen · `interval` s zwischen den Einschlägen · `zoneDuration`/`zoneRadius` für `zone` an jedem Einschlag · `needsLos` | Grabwächter `stundenglasfeld`, Sandverschlinger `treibsandfeld`, `stundenglas` |
 | `leap` | `radius` Landekreis (steht ab Windup-Ende fest) · `maxDist` · `airTime` · `quicksandStuck` s festgesetzt und verwundbar, wenn der Landepunkt in Treibsand liegt | Buchkäfer, Sandläufer |
 | `shot` | `count` · `proj` | Namenloser |
 | `spread` | `count` Geschosse · `angle` Fächerwinkel | Glasschütze |
-| `burst` | `count` · `interval` s zwischen Schüssen · `spread` Streuung in Grad · `retarget: 1` zielt je Schuss neu | Sandverschlinger `tafelwurf` |
-| `ring` | `count` je Ring · `rings` · `ringInterval` · `offsetDeg` Verdrehung zwischen Ringen | Skarabäenmutter `papiersturm` |
-| `spiral` | `arms` · `duration` · `rate` Schüsse/s je Arm · `turnDeg` Grad/s | Sandverschlinger `scherbenspirale` |
-| `mortar` | `count` · `radius` Einschlagkreis · `spread` Streuung um das Ziel · `airTime` Flugzeit (Ankündigung sichtbar ab Windup-Beginn) · `interval` · `zoneDuration` für `zone` · `summonCount`/`cap`: am Einschlag entstehen `summon`-Gegner, solange weniger als `cap` leben | Urnenhüterin, Sandverschlinger `glasregen` |
-| `beam` | `length`, `width` · `duration` aktive Zeit · `tickInterval` · `trackUntil` · `blockedByTall: 1` endet am ersten hohen Prop · `refract: 1` trifft der Strahl eine `vw_sunglass_lens`, wird er von dort zum nächsten Spieler (≤ 10 m) umgelenkt; die Ankündigung zeigt den Knick | Glasschütze |
+| `burst` | `count` · `interval` s zwischen Schüssen · `jitterDeg` Streuung in Grad · `retarget: 1` zielt je Schuss neu | Sandverschlinger `tafelwurf` |
+| `ring` | `count` je Ring · `rings` · `ringInterval` · `rotateEach` Verdrehung zwischen Ringen in Grad | Skarabäenmutter `papiersturm` |
+| `spiral` | `arms` · `duration` · `interval` s zwischen Schüssen je Arm · `rotSpeed` Grad/s | Sandverschlinger `scherbenspirale` |
+| `mortar` | `count` · `radius` Einschlagkreis · `spread` Streuung um das Ziel · `airTime` Flugzeit · `interval` · `zoneDuration` für `zone` · `needsLos` | Sandverschlinger `glasregen` |
 | `breath` | `length`, `angle` · `duration` · `tickInterval`; Richtung ab Windup-Ende fest | Skarabäenmutter `seitensturm` |
-| `wave` | `length` Laufstrecke · `width` · `speed` · `count` · `opposite: 1` zweite Welle läuft vom anderen Ende entgegen · `lateralOffset` seitlicher Versatz, sodass je eine Gasse frei bleibt (Boss: Wellen starten am Arenarand) | Dünenbrecher, Sandverschlinger |
-| `charge` | `length`, `width`, `speed` · `knockback` · `wallStun` s Selbstbetäubung bei Aufprall auf Wand/unzerstörbares hohes Prop · `destroysProps: 1` zerstört zerstörbare Props und Arena-Regale in der Bahn · `repeats` Anzahl in Folge · `retarget` s Neuausrichtung dazwischen | Skarabäenmutter, Sandverschlinger `duenenwalze` |
+| `wave` | `length` Laufstrecke · `width` · `speed` · `count` | Dünenbrecher `sandwoge` |
+| `charge` | `length`, `width`, `speed` · `knockback` · `wallStun` s Selbstbetäubung bei Aufprall auf eine Wand · `destroysProps: 1` zerstört zerstörbare Props und Arena-Regale in der Bahn · `followUp: 1` = nur als Fortsetzung (`nachsturm` nach `doppelsturm`) | Skarabäenmutter, Sandverschlinger `duenenwalze` |
 | `push` | `reach`, `angle` · `force` Rückstoß in m | Urnenhüterin |
 | `sweep` | `reach` · `angle` überstrichener Bogen · `sweepTime` s für den Bogen (Treffer, wenn die Linie passiert) · `knockback` · `alternate: 1` wechselt die Startseite | Grabwächter `pendelhieb`, Sandverschlinger `armfeger` |
-| `teleport_strike` | `radius` Kreis am Ankunftspunkt (ab Windup-Beginn sichtbar) · `behind` m hinter dem Ziel · `fade` s unsichtbar vor dem Erscheinen | Truggestalt |
-| `summon` | `count` Gegner je Brutstelle · `cap` · `sacs` Eisäcke (Tags `egg*`), die sofort mit `hatchTime` s schlüpfen · `fallbackCount` neben dem Boss, wenn kein Eisack mehr steht | Skarabäenmutter `brutruf` |
+| `teleport_strike` | `radius` Kreis am Ankunftspunkt (ab Windup-Beginn sichtbar) · `behind` m hinter dem Ziel | Truggestalt |
 | `buff_allies` | `radius` · `cleanse` Anzahl entfernter Schwächungen je Verbündetem · `duration` (0 = kein Buff) | Namenloser `tilgen` |
-| `mark_target` | `radius` + `trackUntil` Kreis am Ziel; Treffer setzt `status` (mark) und hängt `zone` an den Spieler · `duration` · `preferFarther: 1` wählt den weiter entfernten Spieler | Skarabäenmutter `beschrieben` |
 | `enrage` | `dmgMul`, `speedMul`, `cooldownMul`; ausgelöst nur durch `enrageAfter` · `permanentStorm: 1` (Sandverschlinger): `vw_sandstorm_waves` läuft danach ohne Pausen | beide Wächter, Sandverschlinger (`raserei`) |
 
 ### (c) Boss-Mechaniken
 
-Zahlen und Verweise: `VW_BOSS_MECHANICS` in `enemies/vergessene_wueste/mechanics.ts` (Vertragslücke:
-`BossPhaseDef.mechanics` trägt keine Parameter – siehe „Offene Punkte“).
+Zahlen und Verweise: `VW_BOSS_MECHANICS` in `enemies/vergessene_wueste/mechanics.ts`; die Phasen tragen sie als
+`BossPhaseDef.mechanicParams`.
 
-**`rune_channel`** (wiederverwendet) – Grabwächter Phase 2, „Zwei Schlüssel“. `anchors` Platten (Interaktionsobjekt
+**`vw_key_plates`** – Grabwächter Phase 2, „Zwei Schlüssel“. `anchors` Platten (Interaktionsobjekt
 `plate`, Tags `key1`, `key2`) leuchten `firstDelay` s nach Phasenbeginn auf. Stehen **gleichzeitig** Spieler auf allen
 Platten und halten das `hold` s, blockiert das Federwerk: Boss `stun` s handlungsunfähig (Skript-Zustand, ignoriert
 Statusimmunität), +`damageTaken` erlittener Schaden, laufende Angriffe brechen ab. Danach sind die Platten `rearm` s
-dunkel. Verlässt jemand die Platte vor Ablauf, beginnt das Halten neu (`failReset`). **Solo:** Interaktion setzt auf
-der ersten Platte ein Seelenecho, das sie `soloEcho` s belastet; der Spieler läuft zur zweiten.
+dunkel. Verlässt jemand die Platte vor Ablauf, beginnt das Halten neu. **Solo:** Wer kurz auf der ersten Platte steht,
+lässt dort ein Seelenecho zurück, das sie `soloEcho` s belastet; der Spieler läuft zur zweiten.
 
-**`arena_hazard_cycle`** (wiederverwendet) – Grabwächter Phase 2 und Sandverschlinger Phase I–III. Löst alle
-`interval` s (erstmals nach `firstDelay`) die Instanzen der Gefahr `refs.hazard` (`hz_shifting_room`) an den Ankern
-`refs.anchorTag` aus, mit `announce` s Vorwarnung.
-- Grabwächter: zwei Schienenwände (`rail1`, `rail2`) wechseln zwischen zwei Stellungen und verlegen den direkten Weg
-  zwischen den Schlüsselplatten.
-- Sandverschlinger: der äußere Bodenring (r 10–18 m, `segments` Segmente) dreht sich um `stepDeg`; alles darauf
-  (Spieler, Gegner, Regale, Treibsand- und Scherbenzonen) fährt mit. Die Silbenplatten fahren erst ab Schwierigkeit
-  `platesRideMinDifficulty` mit; darunter bleiben sie ortsfest.
+**`vw_shifting_walls`** – Grabwächter Phase 2. Zwei Schienenwände (`rail1`, `rail2`) wechseln alle `interval` s
+(erstmals nach `firstDelay`) zwischen zwei Stellungen und verlegen den direkten Weg zwischen den Schlüsselplatten;
+Vorwarnung, Fahrt und Schieben wie `hz_shifting_room`.
 
-**`add_waves`** (wiederverwendet) – Skarabäenmutter, Eisäcke. `anchors` Eisäcke (Prop `vw_egg_sac`, Tags `egg1…6`)
+**`vw_turning_ring`** – Sandverschlinger Phase I–III. Der äußere Bodenring (r 10–18 m, sechs Segmente) dreht sich alle
+`interval` s (erstmals nach `firstDelay`) nach `announce` s Vorwarnung in `moveTime` s um `stepDeg`; alles darauf
+(Spieler, Gegner, Regale, Treibsand- und Scherbenzonen) fährt mit. Die Silbenplatten fahren erst ab Schwierigkeit
+`platesRideMinDifficulty` mit; darunter bleiben sie ortsfest.
+
+**`vw_egg_sacs`** – Skarabäenmutter, Eisäcke (Prop `vw_egg_sac`, Tags `egg1…6`)
 stehen von Beginn an. Alle `interval` s (erstmals nach `firstDelay`) beginnt ein zufälliger stehender Sack zu schlüpfen: `hatchTime` s
 Kreis-Ankündigung (r 1,5 m, Stil „hazard“) und Pulsieren; wird er in dieser Zeit zerstört, schlüpft nichts, sonst
 platzt er und entlässt `count` × `refs.enemy` (solange weniger als `cap` leben). Phase 2: langsamerer Takt, und
@@ -206,22 +225,22 @@ brennen den Schwarm ab. Die Fackelbahn funktioniert auch im Koop als zweite Lös
 (Tag `belly`) versetzt; dort greifen ihn `bellyAdds` × `refs.enemy` an („Gelesenes“), und alle `bellyTickInterval` s
 erleidet er den Schaden von `verschlingen` als Mahl-Tick. Am
 Boss leuchtet die Kehle (`refs.weakPointVfx`) als Schwachpunkt mit `throatHpPct` der Boss-max.-LP. **Koop:** Der
-Partner zerstört die Kehle → Ausspeien. **Solo** (oder Partner kampfunfähig): Der Verschluckte richtet im Leib
-`soloBellyHpPct` der Boss-max.-LP Schaden an der Leibwand an (jeder Treffer im Leib zählt) → Ausspeien. Ausspeien:
+Partner trifft die Kehle (Treffer von vorn zählen doppelt) → Ausspeien. **Solo** (oder Partner kampfunfähig): Der Verschluckte richtet im Leib
+`soloBellyHpPct` der Boss-max.-LP Schaden an (jeder Treffer im Leib zählt) oder tötet alles „Gelesene“ → Ausspeien. Ausspeien:
 Spieler landet 6 m vor dem Maul, Boss taumelt `spitStagger` s und erleidet +`spitDamageTaken`. Nach `bellyDuration` s
 ohne Befreiung: `failDmgPctMaxHp` Schaden, Ausspeien ohne Taumeln. Danach ist dieser Spieler `immunityAfter` s nicht
 erneut verschlingbar. Im Leib erlittener Schaden kann den Spieler kampfunfähig machen; er wird dann ausgespien.
 
-**`vw_name_syllables`** – Sandverschlinger Phase II und III, „Der Name“ (**Koop-Pflichtmechanik**). `plates`
-Silbenplatten (`plate`, Tags `syl1…6`; `pairs` richtige Paare) tragen die Silben `ME, REK, THO, LEN, SAH, REM` (Zuordnung je Kampf zufällig;
+**`vw_name_syllables`** – Sandverschlinger Phase II und III, „Der Name“ (**Koop-Pflichtmechanik**). Sechs
+Silbenplatten (`plate`, Tags `syl1…6`) tragen die Silben `ME, REK, THO, LEN, SAH, REM` (Zuordnung je Kampf zufällig;
 zusammengehörige Silben liegen mindestens 120° auseinander). Sie leuchten nach jedem `sturm` und sonst alle
-`interval` s (erstmals nach `firstDelay`) für `glow` s. Stehen beide Spieler `hold` s gleichzeitig auf **ME + REK**,
+`interval` s (erstmals nach `firstDelay`) für `glow` s (allein `soloGlow` s). Stehen beide Spieler `hold` s gleichzeitig auf **ME + REK**,
 erlischt dieses Paar und **THO + LEN** ist gefordert (innerhalb desselben Leuchtens oder beim nächsten). Jedes richtige
 Paar: Boss „zögert“ `stun` s (benommen, Angriffe brechen ab) und erleidet +`damageTaken` Schaden. Nach THO + LEN
-beginnt die Folge von vorn. Betritt ein Spieler eine falsche Platte (SAH, REM oder die zweite Hälfte vor der ersten),
+beginnt die Folge von vorn. Steht ein Spieler länger als 0,35 s auf einer falschen Platte (SAH, REM oder die zweite Hälfte vor der ersten),
 trifft ihn sofort `vergessen` (`wrongLock` s, ohne Ankündigung, kein Schaden) und das Leuchten endet. Leuchtende
-Platten sind in Phase III sicherer Boden (kein Sog). **Solo:** Interaktion auf der ersten Platte setzt ein Seelenecho
-(`soloEcho` s), der Spieler stellt sich auf die zweite. **Schwierigkeit:** ab Veteran (`wanderMinDifficulty`) fahren die Platten mit dem
+Platten sind in Phase III sicherer Boden (kein Sog). **Solo:** Wer kurz auf der ersten Platte steht, lässt ein Seelenecho
+zurück (`soloEcho` s) und stellt sich auf die zweite. **Schwierigkeit:** ab Veteran (`platesRideMinDifficulty`) fahren die Platten mit dem
 Bodenring; ab Albtraum ersetzt `vergessen_beide` das einfache `vergessen`; ab Verdammnis stehen nur vier Regale.
 **NG+** (`ngBlurred`): Die Silben sind verwischt und nur lesbar, solange ein `vw_zone_hourglass`-Feld die Platte
 überdeckt oder der Betrachter in einem steht. **Musik:** Bei jedem richtigen Paar spielt `refs.music` eine weitere
@@ -229,7 +248,7 @@ Stimme des Themas ein (Audio-Zustand an die Mechanik koppeln).
 
 **`vw_maelstrom`** – Sandverschlinger Phase III. Die Arena wird zum Strudel: Außerhalb der Erinnerungsinseln zieht es
 alle Spieler mit `pull` m/s zum Zentrum und setzt alle `sandedEvery` s einen Stapel `sanded`. Im Kern (`coreRadius`
-um `center`) zusätzlich `coreDmgPctMaxHp` Schaden je Sekunde. Von `anchors` Inselankern (`island1…6`, ortsfest) sind
+um `center`, dauerhaft markiert, scharf nach 2 s) zusätzlich `coreDmgPctMaxHp` Schaden je Sekunde. Von den sechs Inselankern (`island1…6`, ortsfest) sind
 `activeIslands` aktiv (Kreis `islandRadius`, kein Sog, kein `sanded`); alle `swapInterval` s versinkt eine Insel und
 eine andere steigt auf (`swapAnnounce` s Vorwarnung: die sinkende bröckelt, die neue schimmert). Treibsand- und
 Scherbenzonen entstehen weiterhin, auch auf Inseln. Kein Solo-Unterschied.
@@ -249,13 +268,13 @@ Scherbenzonen entstehen weiterhin, auch auf Inseln. Kein Solo-Unterschied.
 (Fackelbahn brennt) · `vw_sv_p1_buried` (Sanddecke geschlossen, Platten verborgen, 6 Regale / 4 ab Verdammnis) ·
 `vw_sv_p2_archive` (Glaskuppel im Zentrum sichtbar, Platten frei) · `vw_sv_p3_maelstrom` (Strudel, Inseln, Sturm).
 
-**Raserei:** `enrageAfter` (Wächter 300 s, Boss 540 s) löst den Angriff `raserei` (Muster `enrage`) aus.
+**Raserei:** `enrageAfter` (Wächter 300 s, Boss 660 s) löst den Angriff `raserei` (Muster `enrage`) aus.
 
 ### (d) Gefahren-Skripte
 
 | Skript | Gefahr(en) | Regeln und Parameter |
 |---|---|---|
-| `quicksand` (generisch) | `hz_quicksand`, Zonen mit Tag `quicksand` | Im Feld: Bewegung −`slow`. Ein Sinkwert je Einheit füllt sich in `sinkTime` s (außerhalb baut er sich mit `sinkDecay`/s ab). Voll: `root` bis zur Befreiung, einmalig `dmgPctMaxHp`, langsamer Zug zum Zentrum (`pullToCentre` m/s). Befreiung: eigener Dash, **Zug des Partners** (Interaktion „Herausziehen“, `pullHold` s halten, Reichweite `pullRange`) oder nach `rootMax` s von selbst. Gegner mit Bedrohung ≤ `lightThreatMax`, Tag `light` oder `ai.params.ignoresQuicksand` ignorieren das Feld; andere Gegner sinken ebenso ein (Sandläufer: `quicksandStuck`). |
+| `vw_quicksand` | `hz_quicksand`, Zonen mit Tag `quicksand` | Im Feld: Bewegung −`slow`. Ein Sinkwert je Einheit füllt sich in `sinkTime` s (außerhalb baut er sich mit `sinkDecay`/s ab). Voll: `root` bis zur Befreiung, einmalig `dmgPctMaxHp`, langsamer Zug zum Zentrum (`pullToCentre` m/s). Befreiung: eigener Dash, **Zug des Partners** (Interaktion „Herausziehen“, `pullHold` s halten, Reichweite `pullRange`) oder nach `rootMax` s von selbst. Gegner mit Bedrohung ≤ `lightThreatMax`, Tag `light` oder `ai.params.ignoresQuicksand` ignorieren das Feld; andere Gegner sinken ebenso ein (Sandläufer: `quicksandStuck`). |
 | `vw_sandstorm` | `hz_sandstorm` | Nur bei Wetter `sandstorm`. Wellen alle `interval` s (erste nach `firstDelay`), je `announce` s Ankündigung (Windpfeile, Ton, HUD-Hinweis), dann `waveDuration` s Sturm aus einer Richtung (je Welle neu, in der Ankündigung sichtbar). Im Sturm: Sichtradius `sightRadius`; außerhalb des Windschattens alle `tickInterval` s `dmgPctMaxHp` und alle `sandedEvery` s ein Stapel `sanded`. Windschatten: auf der windabgewandten Seite jedes hohen Props ein Rechteck der Länge `shadowLength` und der Breite Prop-Durchmesser × `shadowWidth`. Gegner sind nicht betroffen; Truggestalt: nur die echte wirft einen Schatten. |
 | `vw_hidden_trap` | `hz_hidden_trap` (`kind` 0), `hz_hidden_trap_blade` (1), `hz_hidden_trap_floor` (2) | Unsichtbare Druckplatte (`plateRadius`) an der HazardInst-Position, Darstellung nur als Schimmer mit Deckkraft `shimmer`. Betritt eine nicht fliegende Einheit die Platte, läuft `delay` s eine normale rot-orange Ankündigung, dann: **0 Pfeilsalve** – Rechteck `length` × `width` in `dir`, `volleys` Salven im Abstand `volleyInterval`, je `dmgPctMaxHp` + `bleed` (Chance `bleedChance`); **1 Pendelklinge** – Kegel `radius`/`angle` in `dir`, `swings` Schwünge im Abstand `swingInterval`; **2 Fallboden** – Rechteck der Instanz (`r` × `h`) wird für `openTime` s zu Pit; wer darauf steht, stürzt (`dmgPctMaxHp`) und erscheint am nächsten Rand. Danach `rearm` s inaktiv. **Entschärfhebel:** Solange ein Spieler den `lever` mit Tag `disarm` hält (oder ein Seelenecho ihn 20 s hält), sind alle Fallen des Raums inaktiv und sichtbar. Gegner lösen Fallen aus und werden getroffen. |
 | `vw_shifting_room` | `hz_shifting_room` | Die Instanz (Rechteck) beschreibt eine Schiene; alle Props `vw_bookshelf_rail` (bzw. Arena-Segmente) darin gehören zur Gruppe. Alle `interval` s (+ `phase` der Instanz): `announce` s Vorwarnung (Sandrieseln-Partikel, Ticken, Bodenlinie der Zielstellung), dann fährt die Gruppe in `moveTime` s zur nächsten von `positions` Stellungen entlang `dir`. Einheiten im Weg werden mit `pushSpeed` m/s **geschoben**, nie gequetscht (steht eine Wand dahinter, hält die Gruppe an und versucht es 1 s später erneut). Kollision und Sichtlinien folgen der neuen Stellung. |
@@ -264,23 +283,23 @@ Scherbenzonen entstehen weiterhin, auch auf Inseln. Kein Solo-Unterschied.
 
 ### (e) KI-Sonderwünsche je Gegner
 
-Allgemeine Archetyp-Parameter, die die Daten setzen: `aggroRange` (m, ab hier wird das Ziel verfolgt),
-`preferredRange`/`fleeRange` (Wunschabstand bzw. Abstand, unter dem geflohen wird), `strafe: 1` (seitliches Ausweichen
-beim Abstandhalten), `leapMin`/`leapMax` (Distanzfenster für Sprünge), `guardRadius` (m um bewachte Verbündete),
-`turnRate` (Grad/s), `idleGap` (s Pause zwischen Boss-Angriffen), `ignoresQuicksand: 1` (kein Einsinken, keine Bremse).
+Allgemeine Archetyp-Parameter, die die Daten setzen: `aggro` (m, ab hier wird das Ziel verfolgt), `min`/`max`
+(Wunschabstand), `orbit` (m, Umkreisen zwischen Sprüngen/Stichen), `retreat` (s Rückzug nach dem Stich), `protectRadius`
+(m um bewachte Verbündete), `blockArc`/`blockReduce` (Schildbogen in Grad, Schadensanteil), `turnRate` (Grad/s),
+`comboGap` (s Pause zwischen Boss-Angriffen), `ignoresQuicksand: 1` (kein Einsinken, keine Bremse).
 
 | Gegner | Archetyp | Über den Archetyp hinaus |
 |---|---|---|
-| `vw_buchkaefer` | `chaser` | `surround`: umkreist das Ziel statt Schlange zu stehen; `separation` m Mindestabstand im Schwarm; ignoriert Treibsand. Wird vom `schlund` eingesogen. |
-| `vw_sandlaeufer` | `leaper` | Umkreist `circleTime` s zwischen Sprüngen; Verlangsamungen (`slow`, `chill`, `sanded`) halten `slowDurationMul`-fach; landet er in Treibsand: `quicksandStuck` s festgesetzt. |
-| `vw_stundenwaechter` | `guardian` | Dreht sich mit `turnRate` Grad/s (umlaufbar); stellt sich zwischen Spieler und schwächere Verbündete (`protectAllies`); Aufzieh-Zähler `attacksPerWind` = `vw_rewind.after`. |
+| `vw_buchkaefer` | `chaser` | `surround`: umkreist das Ziel statt Schlange zu stehen; ignoriert Treibsand. Wird vom `schlund` eingesogen. Geschlüpfte Käfer geben keine Beute. |
+| `vw_sandlaeufer` | `leaper` | Verlangsamungen (`slow`, `chill`, `sanded`) halten `slowDurationMul`-fach; landet er in Treibsand: `quicksandStuck` s festgesetzt und verwundbar. |
+| `vw_stundenwaechter` | `guardian` | Dreht sich mit `turnRate` Grad/s (umlaufbar); stellt sich zwischen Spieler und Verbündete (`protectRadius`); zieht sich nach `vw_rewind.after` Angriffen auf. |
 | `vw_glasschuetze` | `kiter` | Ein Nahkampftreffer (Tag `melee`) im Windup/Kanal des `brennstrahl` bricht ihn ab (`interruptOnMeleeHit`). Stellt sich bevorzugt so, dass eine `vw_sunglass_lens` zwischen ihm und dem Ziel liegt. |
 | `vw_sandschreiber` | `caster` | `interruptible` (siehe `vw_glyph`). Wählt `streichung` nur, wenn das Ziel mindestens einen Segen hat. |
-| `vw_urnenhueterin` | `summoner` | Flieht mit `fleeSpeedMul` × Tempo; stellt Urnen hinter Deckung ab; `maxSummons` Gesamtdeckel; `onDeath` entlässt zwei Käfer (Effekt-Skript `vw_spawn_enemies`). |
-| `vw_truggestalt` | `assassin` | `preferWeaker`: Ziel mit weniger LP-Anteil; nach dem Stich `retreatAfterStrike` s Rückzug auf `orbitRange`. Darstellung: Trugbilder tragen ein Illusions-Kennzeichen (Snapshot); im Sandsturm zeichnet der Renderer nur für die echte einen Schatten; bei Wetter `heat_shimmer` alle Körper mit 55 % Deckkraft (`shimmerInHeat`). |
-| `vw_duenenbrecher` | `burrower` | Zyklus: `surfaceTime` s oben, dann `burrowTime` s unten (Tempo `burrowSpeed`), Auftauchen per `auftauchen`. Danach `exposedTime` s offener Bauch: +`exposedDamageTaken` erlittener Schaden, keine Aktion. Frostschaden oder `chill`/`freeze`: `frostLock` s kein Abtauchen. Ignoriert Treibsand. |
-| `vw_namenloser` | `support` | Hält `preferredRange`, flieht unter `fleeRange`, bleibt im Umkreis `allyRange` seiner Verbündeten; `vergessen` nie auf markierte Ziele (`markBlocksForget`); greift nur mit `leere_seite` an, wenn kein Verbündeter Hilfe braucht. |
-| `vw_mb_grabwaechter` | `boss` | `meleeBias`: Anteil Nahkampfangriffe, wenn ein Spieler in Reichweite ist; `idleGap` s Pause zwischen Angriffen; bleibt nach `fallenbahn` stehen, bis die erste Bahn gefeuert hat. Der Wortwechsel `dlg_mb_grabwaechter` läuft in `cs_vw_mb_grabwaechter_intro`. |
+| `vw_urnenhueterin` | `summoner` | `hideBehindAllies`: hält Verbündete zwischen sich und den Spielern; Gesamtdeckel `cap` der Muster; `onDeath` entlässt zwei Käfer (Effekt-Skript `vw_spawn_enemies`). |
+| `vw_truggestalt` | `assassin` | Nach dem Stich `retreat` s Rückzug auf `orbit`. Trugbilder tragen `EntFlag.Illusion` (Snapshot); Schatten im Sandsturm und Deckkraft bei `heat_shimmer` leitet der Renderer daraus ab. |
+| `vw_duenenbrecher` | `chaser` | Läuft oben und taucht mit `auftauchen` (`vw_burrow_strike`) ab; danach offener Bauch: +`exposedTaken` erlittener Schaden, keine Aktion. Frostschaden oder `chill`/`freeze`: `frostLock` s kein Abtauchen. Ignoriert Treibsand. |
+| `vw_namenloser` | `support` | Hält den Abstand `min`–`max` und bleibt bei seinen Verbündeten; `vergessen` nie auf markierte oder unverletzte Ziele; greift nur mit `leere_seite` an, wenn kein Verbündeter Hilfe braucht. |
+| `vw_mb_grabwaechter` | `boss` | `meleeBias`: Anteil Nahkampfangriffe, wenn ein Spieler in Reichweite ist; `comboGap` s Pause zwischen Angriffen; bleibt nach `fallenbahn` stehen, bis die erste Bahn gefeuert hat. Der Wortwechsel `dlg_mb_grabwaechter` läuft in `cs_vw_mb_grabwaechter_intro`. |
 | `vw_mb_skarabaeenmutter` | `boss` | Sturmlauf bevorzugt Bahnen, in denen ein Spieler vor einer Wand steht; meidet eigene Eisäcke **nicht** (Spieler können sie ködern). |
 | `boss_sandverschlinger` | `boss` | `burrowedInPhase: 1`: in Phase I außerhalb seiner Angriffe unter dem Sand (nicht anvisierbar, sichtbare Sandwelle), nach jedem Angriff `recover` lang oben und verwundbar. Phase II: aufgerichtet, bewegt sich langsam. `stationaryFromPhase: 3`: ab Phase III ortsfest im Zentrum (dreht sich nur). |
 
@@ -324,29 +343,22 @@ Archivgrüfte → Stundenarchiv · `vw_exp3` Glaswüste (Ebenen 1–5) → Stund
   `vw_sunglass_lens`, kaltes Türkislicht), `ritual_archive` (`sb_vw_5`: Vorraum der Rotunde, ein Pult mit dem Vertrag),
   `ritual_archive_after` (`sb_vw_6`: die Arena nach dem Kampf, Sand ruht, Glaskuppel frei).
 
-**`arena_grabwaechter`** (Gruftvorhalle, Raumtyp `miniboss`): Rechteck 30 × 22 m, `Floor` Stein, `FloorAlt` für die vier
-Fallenbahnen. Tags: `boss` (Nordmitte vor dem versiegelten Tor), `center`, `lane1…4` (West-Ost-Bahnen bei y = 5, 9,
-13, 17; je 2,4 m breit; Tag = Startpunkt an der Westwand), `key1` (5, 11) und `key2` (25, 11) – 20 m auseinander –,
-`rail1`, `rail2` (Schienenwände aus je drei `vw_bookshelf_rail` zwischen Mitte und Platten, zwei Stellungen). Vier
-`vw_sandstone_pillar` (hoch) bei (10, 7), (20, 7), (10, 15), (20, 15) als Deckung gegen Bolzen und `namensraub`.
-Spawns Südmitte. `darkness` 0,3, türkises Licht aus dem Federwerk des Wächters und den Platten.
+**`arena_grabwaechter`** (Gruftvorhalle, Raumtyp `miniboss`, 36 × 29 im Raster): Halle mit abgetreppten Seitenkammern,
+Pfeilerreihe und versiegeltem Tor im Norden. Tags: `boss`, `center`, `seal`, `lane1…4` (West-Ost-Fallenbahnen, je
+2,4 m breit, `FloorAlt`), `key1`/`key2` (Schlüsselplatten in den Seitenkammern, rund 20 m auseinander), `rail1`, `rail2`
+(Schienenwände aus `vw_bookshelf_rail`, fahren Nord–Süd). Vier hohe Säulen als Deckung gegen Bolzen und `namensraub`.
 Zustände: `vw_gw_p1_sealed`, `vw_gw_p2_walls` (siehe c).
 
-**`arena_skarabaeenmutter`** (eingestürzter Lesesaal, `miniboss`): Oval 34 × 26 m, `Floor` mit `FloorAlt`-Schuttflächen,
-keine `Sand`-Kacheln zu Beginn. Tags: `boss`/`center`, `egg1…6` (je drei an Nord- und Südwand, 2,5 m vor der Wand –
-ein Sturmlauf gegen die Wand zermalmt sie), `torch1…5` (fünf `vw_brazier` im Abstand von 3 m entlang des Ostrands;
-die Linie dazwischen ist die Fackelbahn, 14 × 2 m). Vier `vw_sandstone_pillar_broken` und zwei `vw_bookshelf` als
-Hindernisse. `darkness` 0,3; Licht: Türkis aus der Schrift unter den Flügeldecken, ab Phase 2 warm von der Fackelbahn.
-Zustände: `vw_sm_p1_brood`, `vw_sm_p2_torches`.
+**`arena_skarabaeenmutter`** (eingestürzter Lesesaal, `miniboss`, 41 × 33): unregelmäßiges Oval mit Schuttkegeln und
+Nischen. Tags: `boss`/`center`, `egg1…6` (je drei vor Nord- und Südwand – ein Sturmlauf gegen die Wand zermalmt sie),
+`torch1…5` (die Fackelbahn am Ostrand; die `vw_brazier` stehen 1,7 m **neben** der Bahn, damit man hindurchdashen kann).
+Säulenstümpfe und Regale als Hindernisse. Zustände: `vw_sm_p1_brood`, `vw_sm_p2_torches`.
 
-**`arena_sandverschlinger`** (Rotunde, `boss`): Kreis r 20 m in einem 44 × 44-Raster, außen `Wall`. `Floor` Sand über
-einer Glaskuppel; `FloorAlt` für den Ringsaum (r 10 und r 18) und die Kuppel im Zentrum (r 8, ab Phase II sichtbar).
-Tags: `center` = `boss`; `segment1…6` (äußerer Ring r 10–18 in sechs 60°-Segmenten); `shelf1…6` (sechs `vw_bookshelf`
-bei r 13, je Segment eines; **für Spieler unzerstörbar platziert**, nur `duenenwalze` reißt sie um; ab Verdammnis nur
-`shelf1…4`); `glass1…4` (vier `vw_hourglass_large` bei r 8 auf den Diagonalen, ortsfest, unzerstörbar); `syl1…6`
-(Silbenplatten bei r 16, mittig je Segment); `island1…6` (Inselanker bei r 11, um 30° gegen die Segmentmitten
-versetzt, ortsfest); `belly` (Leibkammer 9 × 9 m in einer Rasterecke außerhalb des Kreises, ringsum `Wall`, nur per
-Mechanik erreichbar). Spawns am Südrand. Gefahrenanker: eine `hz_shifting_room`-Instanz über dem Ring.
+**`arena_sandverschlinger`** (Rotunde, `boss`, 52 × 40): Rund r ≈ 18 m mit vier Pfeilern an den Segmentgrenzen und sechs
+Lesenischen, Ringfugen aus `FloorAlt`, Glaskuppel in der Mitte. Tags: `center` = `boss` = `seal`; `segment1…6`; `shelf1…6`
+(`vw_bookshelf` bei r 12,4; ab Verdammnis nur vier); `glass1…4` (`vw_hourglass_large` bei r 8 auf den Diagonalen);
+`syl1…6` (Silbenplatten bei r 15,6); `island1…6` (Inselanker bei r 11, um 30° versetzt); `belly` (Leibkammer mit
+Rippenbögen im Osten, von Wand umschlossen, nur per Mechanik erreichbar). Spawns am Südrand.
 Zustände: `vw_sv_p1_buried` → `vw_sv_p2_archive` → `vw_sv_p3_maelstrom` (siehe c).
 
 **Tags für Zwischensequenzen** (vom Story-Paket benutzt): alle drei Arenen brauchen `boss`, `center` und `exit`; die
@@ -369,10 +381,10 @@ muss: `vw_sand_still` (Strudel und Sturm enden, Sand ruht, Glaskuppel frei), `we
   `count` zufällige Segen je Spieler für `duration` s gestrichen, Anzeige wie `vw_strike_boon`).
 - **Segen**: `tag:projectile` + Param `pierce`, `slot:dash`/`tag:movement` + `cooldown`; `EffectOp cooldown` ohne
   `ability` verkürzt alle laufenden Abklingzeiten. Zone `vw_zone_boon_treibsand` gehört dem Spieler.
-- **Vertragslücken (additiv lösbar):** (1) Parameter für `BossPhaseDef.mechanics` – derzeit Seitentabelle
-  `VW_BOSS_MECHANICS`; (2) je-Spieler-Zustände „Fähigkeit vergessen“, „Segen gestrichen“, „Seelenakt gesperrt“ samt
-  HUD-Anzeige beim Partner; (3) Illusions-Kennzeichen im Snapshot; (4) `HazardInst` kennt keine Variante – deshalb drei
-  HazardDefs für die verborgene Falle; (5) Props, die je Instanz unzerstörbar platziert werden (Arena-Regale).
+- **Frühere Vertragslücken:** (1) Mechanik-Parameter → `BossPhaseDef.mechanicParams`; (2) „Fähigkeit vergessen“, „Segen
+  gestrichen“, „Seelenakt gesperrt“ → `src/sim/players/denials.ts`, `SlotHud.locked`, `PlayerHud.boonStruck`,
+  `PlayerHud.soulActLock`, Ereignis `denied`; (3) Illusionen → `EntFlag.Illusion`; (4) `HazardInst` ohne Variante → drei
+  HazardDefs für die verborgene Falle; (5) fahrende Props → `PropEnt.facing`, Ereignis `propMove`.
 
 ---
 
@@ -535,7 +547,7 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
 - **Gefühl:** Ungeziefer-Panik, die in Vertrauen umschlägt – der Moment, in dem man den Partner bittet, auf einen
   einzuschlagen.
 
-### Der Sandverschlinger – Minute für Minute (Ziel 6–8 min)
+### Der Sandverschlinger – Minute für Minute (Ziel 6–10 min)
 
 - **Phase I „Der Hunger“ (0:00–2:00).** Leere Rotunde, der Boden atmet. Ein Sandwulst wandert; `auftauchen` reißt
   Krater und lässt Treibsand zurück. Die `duenenwalze` pflügt durch die Arena und reißt Regale um – die Spieler
@@ -556,7 +568,7 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
   Stundenglas-Säulen vor dem Wind – die Spieler müssen sich zwischen beidem entscheiden und ansagen. Nach jedem Sturm
   leuchten die Platten; leuchtende Platten sind sicherer Boden. Der Kampf endet meist in einem Zögern nach THO + LEN:
   Der Name ist ausgesprochen, das Thema vollständig.
-- **Raserei (9:00):** Dauersturm ohne Pausen – ein klares „jetzt oder nie“.
+- **Raserei (11:00):** Dauersturm ohne Pausen – ein klares „jetzt oder nie“.
 - **Gefühl:** erst Naturgewalt, dann ein alter Mann, der sich wehrt, erinnert zu werden. Die Spieler gewinnen nicht
   durch Schaden allein, sondern indem sie gemeinsam aussprechen, was er vergessen wollte.
 
@@ -566,9 +578,10 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
 
 1. **Stufenbereich:** Auftrag 34–42, `REGION_BRIEFS` §0 nennt 32–40. Die Daten folgen dem Auftrag
    (`levels: [34, 42]`, Expeditionen 34/38/42).
-2. **Mechanik-Parameter** liegen in der Seitentabelle `VW_BOSS_MECHANICS`; Vorschlag: additives Feld
-   `BossPhaseDef.mechanicParams?: Record<string, Record<string, number | string>>`.
-3. **Reihenfolge der Schwierigkeiten** als 0–3 angenommen (Verdammnis = 3 laut Brief).
+2. **Art:** Für die Wüste gibt es im Renderer noch keine eigenen Prop- und Bodenmodelle (Platzhalterformen). Trugbild-
+   Schatten, Hitzeflimmern, durchgestrichene Segen und gesperrte Fähigkeiten liegen als Daten an und müssen in Renderer
+   und HUD gezeichnet werden.
+3. **Boss-Werte** weichen von `BALANCE.md` §1 ab (siehe „Umsetzungsstand“).
 4. **`BossDef.lore`** ist als kurzer Akten-Text gefüllt; die langen Akten `lore_akte_grabwaechter`,
    `lore_akte_skarabaeenmutter`, `lore_boss_sandverschlinger` gehören dem Story-Paket.
 5. **Musik-ids:** `music_boss_<kurz>_p1…` laut Auftrag (Brief: ohne `_p1`); zusätzlich `music_boss_sandverschlinger_name`
@@ -579,3 +592,58 @@ Luft), `cloud_nature_beetles`, `storm_sand`, `storm_sand_small`, `trap_physical_
    `cs_vw_mb_skarabaeenmutter_intro` (als `introCutscene` verdrahtet); Todes-Sequenzen gibt es für die Wächter nicht.
 8. **Boss-Musik in `cs_boss_sandverschlinger_intro`:** Die Zwischensequenz startet `music_boss_sandverschlinger`
    (ohne `_p1`), die Phasen nutzen `music_boss_sandverschlinger_p1…p3` – im Audio-Manifest zusammenführen.
+
+---
+
+## Umsetzungsstand
+
+Pfade ohne Präfix liegen in `src/sim/regions/vergessene_wueste/`.
+
+| Anforderung | Stand | Datei | Test (`tests/unit/sim/regions/vergessene_wueste/`) |
+|---|---|---|---|
+| (a) `vw_glyph`, `vw_strike_boon`, `vw_plate_rotation`, `vw_rewind`, `vw_brood_urn`, `vw_urn_throw`, `vw_mirage_split`, `vw_forget_ally`, `vw_glass_beam` | erledigt | `patterns.ts`, Zustände in `marks.ts`, `state.ts` | `patterns.test.ts`, `enemies.test.ts` |
+| (a) `vw_trap_lanes`, `vw_burrow_strike`, `vw_maw`, `vw_devour`, `vw_forget_skill` | erledigt | `patterns_boss.ts` | `patterns.test.ts`, `mechanics.test.ts` |
+| (a) `vw_sandstorm_waves`, `vw_cross_waves`, `vw_inscribe`, `vw_brood_call` | erledigt | `patterns_arena.ts` | `patterns.test.ts`, `mechanics.test.ts` |
+| (b) Bibliotheksparameter | erledigt | Daten auf die Parameternamen der Bibliothek umgestellt | `patterns.test.ts` |
+| (c) `vw_key_plates`, `vw_shifting_walls`, `vw_gw_overwind` | erledigt | `tombguard.ts` | `mechanics.test.ts`, `wardens.test.ts` |
+| (c) `vw_egg_sacs`, `vw_inscribed`, `vw_sm_open_wings` | erledigt | `mother.ts` | `mechanics.test.ts`, `wardens.test.ts` |
+| (c) `vw_turning_ring`, `vw_devour`, `vw_maelstrom`, `vw_sv_rise`, `vw_sv_maelstrom` | erledigt | `devourer.ts` | `mechanics.test.ts`, `sandverschlinger.test.ts` |
+| (c) `vw_name_syllables` | erledigt | `name.ts` | `mechanics.test.ts`, `sandverschlinger.test.ts` |
+| (d) `vw_quicksand`, `vw_glass_shards` | erledigt | `ground.ts` | `hazards.test.ts` |
+| (d) `vw_sandstorm`, `vw_dust_devil` | erledigt | `storm.ts` | `hazards.test.ts` |
+| (d) `vw_hidden_trap`, `vw_shifting_room` | erledigt | `traps.ts` | `hazards.test.ts` |
+| (e) KI-Sonderwünsche | erledigt | `enemies.ts`, Bosse `brains.ts` | `enemies.test.ts` |
+| (f) Generator, fünf Themen, alle Raumtypen und Stagings | erledigt | `gen/**` | `generator.test.ts`, `expeditions.test.ts` |
+| (f) drei Arenen mit Zustandswechseln | erledigt | `gen/arenas.ts` | `generator.test.ts`, `mechanics.test.ts` |
+| (g) Effekt- und Modifikator-Skripte | erledigt | `effects.ts` | `hazards.test.ts` |
+
+### Abweichungen
+
+- **Eigene Mechanik-ids** statt der wiederverwendeten: Die gemeinsamen Varianten kennen weder Echo durch Stehen noch
+  Eisäcke als Props oder einen drehenden Boden.
+- **Seelenecho durch Stehen** statt durch Interaktion: eine Hand bleibt fürs Kämpfen frei, die Platte verhält sich
+  allein und zu zweit gleich.
+- **Falsche Silbe erst nach 0,35 s**: Überqueren einer Platte im Ausweichen ist kein Fehler. Allein leuchten die Platten
+  22 statt 14 s, und nach dem ersten Paar bleiben mindestens 12 (Koop 4) s über das Zögern hinaus für das zweite.
+- **Rotunde** r ≈ 18 im 52 × 40-Raster (Obergrenze der Raumgröße) statt r 20 in 44 × 44; der Ring dreht über die Mechanik,
+  ohne `hz_shifting_room`-Instanz; Kernradius 3,6 m; der Sog endet am Leib des Bosses.
+- **Kehle**: Treffer von vorn zählen doppelt (statt eines eigenen Treffpunkts).
+- **Sturm** zeigt die sicheren Streifen statt der Gefahrenfläche.
+- **Dünenbrecher** nutzt den Archetyp `chaser` mit `vw_burrow_strike` statt `burrower` (Abtauchen als lesbarer Angriff).
+- **Truggestalt** erscheint ohne Ausblendzeit; Schatten und Flimmern sind Sache des Renderers (`EntFlag.Illusion`).
+- **Grundrisse**: Die Grüfte sind Hallen mit Umgängen statt BSP-Kammern, Kämme im Dünenmeer sind auch innen Wände,
+  Elite-Plätze innen kleiner als 26 × 26 m, der Geheimraum liegt hinter der allgemeinen `secret_wall` zwischen zwei Regalen.
+- **Werte nach Bot-Kämpfen**: Grabwächter 4000 LP/50 Rüstung; Skarabäenmutter 4000 LP/40 Rüstung/21 Schaden;
+  Sandverschlinger 6200 LP/20 Rüstung/23 Schaden, Raserei nach 660 s, `sturm` alle 48 s mit 0,25 je Tick. `BALANCE.md` §1
+  nennt für Hauptbosse 8000–10000 LP; damit lag der Einzelkampf des Vernichters nahe an der Raserei.
+
+### Gemessene Kampfzeiten
+
+Regelgetreue Bots (Ankündigungen, Platten, Windschatten, Inseln; nur Eingaben), gleiche Stufe, Ausrüstung nach
+`BALANCE.md` §3.2, ohne Talente. Menschen brauchen erfahrungsgemäß das 1,5- bis 2-Fache.
+
+| Kampf | Vernichter allein | Arkanistin allein | Zu zweit | Größter Einzeltreffer |
+|---|---|---|---|---|
+| Grabwächter (Stufe 34) | 176–188 s | 99–100 s | 89–114 s | 22 % der LP |
+| Skarabäenmutter (Stufe 38) | 160–174 s | 98–120 s (4 von 5 gewonnen) | 99–101 s | < 35 % der LP |
+| Sandverschlinger (Stufe 42) | 339–537 s | 243–298 s (4 von 5 gewonnen) | 224–227 s | 21 % der LP |

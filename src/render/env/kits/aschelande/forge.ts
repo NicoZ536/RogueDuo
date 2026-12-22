@@ -2,7 +2,7 @@
 import { place } from '../../../models/compose';
 import { AK } from './palette';
 import { B, bar, box, chainRun, CLEAN, coals, crest, cut, ember, fire, hash, link, lump, tally, shard } from './shapes';
-import type { P } from './shapes';
+import type { P, V3 } from './shapes';
 
 const BRICK = [AK.brickDark, AK.brick, AK.brickLight] as const;
 const SAND = [AK.sandstoneDark, AK.sandstone, AK.sandstoneLight] as const;
@@ -80,14 +80,20 @@ export const chainMold = (v: number): P[] => {
   const link2 = (r: number, tube: number, y: number, color: number, sy: number, o: Partial<P> = {}): P => ({ shape: 'torus', bone: B, r, tube, segs: 26, sides: 5, scale: [1.95, sy, 1], pos: [0, y, 0.2], color, mat: 'stone', gloss: CLEAN, ...o }) as P;
   out.push(
     { shape: 'extrude', bone: B, outline: foot, depth: 0.8, pos: [0, 0.4, 0], rot: [-90, 0, 0], color: AK.sandstone, mat: 'stone', gloss: CLEAN, smooth: 0 },
-    { shape: 'extrude', bone: B, outline: top, depth: 0.5, pos: [0, 3.2, 0], rot: [-90, 0, 0], color: AK.sandstoneLight, mat: 'stone', gloss: CLEAN, smooth: 0 },
-    link2(1.12, 0.36, 3.46, AK.black, 0.2, { mat: 'cloth' }),
-    link2(1.56, 0.11, 3.48, AK.sandstone, 1),
-    link2(0.68, 0.11, 3.48, AK.sandstone, 1),
-    link2(1.12, 0.07, 3.54, AK.ember, 0.4, { mat: undefined, gloss: undefined, emissive: 0.9 }),
+    { shape: 'extrude', bone: B, outline: top, depth: 0.5, pos: [0, 3.2, 0], rot: [-90, 0, 0], color: AK.sandstone, mat: 'stone', gloss: CLEAN, smooth: 0 },
+    // worked top: courses of flags with open joints, tallies of the castings, the marshal's crest
+    ...Array.from({ length: 8 }, (_, i): P => {
+      const a = i * 0.7854;
+      return cut([2.5, 0.09, 0.62], [Math.cos(a) * 3.0, 3.68, Math.sin(a) * 3.0], v * 3 + i, { rot: [0, 90 - i * 45, 0], tones: [AK.sandstoneDark, AK.sandstone, AK.sandstoneLight] });
+    }),
+    ...tally(35, -1.5, 3.72, 2.0, 0.26, AK.black, { rot: [-90, 0, 0], per: 35 }).map((q): P => ({ ...q, pos: [(q.pos as V3)[0] * 0.8, 3.705, 2.28] }) as P),
+    link2(1.12, 0.36, 3.68, AK.black, 0.12, { mat: 'cloth' }),
+    link2(1.56, 0.11, 3.7, AK.sandstone, 1),
+    link2(0.68, 0.11, 3.7, AK.sandstone, 1),
+    link2(1.12, 0.07, 3.75, 0xe8481c, 0.4, { mat: undefined, gloss: undefined, emissive: 0.6 }),
     // the parting line and the sprue where the iron was poured
-    box([1.0, 0.06, 0.09], [-3.2, 3.47, 0.2], AK.black, { mat: 'cloth' }),
-    box([1.0, 0.06, 0.09], [3.2, 3.47, 0.2], AK.black, { mat: 'cloth' }),
+    box([1.0, 0.06, 0.09], [-3.2, 3.76, 0.2], AK.black, { mat: 'cloth' }),
+    box([1.0, 0.06, 0.09], [3.2, 3.76, 0.2], AK.black, { mat: 'cloth' }),
     { shape: 'lathe', bone: B, profile: [[0.42, 3.4], [0.5, 3.75], [0.36, 3.78], [0.24, 3.5]], sides: 10, pos: [0, 0, -2.5], color: AK.iron, mat: 'metal' },
   );
   // clamps over the parting line, lifting eyes

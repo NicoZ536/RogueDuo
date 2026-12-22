@@ -8,26 +8,27 @@ import type { AlTheme } from './palette';
 const f = (kind: FloorPattern['kind'], stone: string, stoneLight: string, stoneDark: string, bed: string, stain: string, edging = 0): FloorPattern => ({ kind, level: 1, stone, stoneLight, stoneDark, bed, stain, edging });
 
 /** [floor, accent (FloorAlt), grate over a channel] */
+const GRATE = f('grate', '#6a615c', '#877e78', '#544b48', '#33231f', '#5a504c');
 const FLOORS: Partial<Record<AlTheme, readonly [FloorPattern, FloorPattern, FloorPattern]>> = {
   al_lavastrom: [
-    f('hex', '#706a70', '#918a8c', '#595459', '#2c2429', '#5a5353'),
-    f('hex', '#706a70', '#918a8c', '#595459', '#7a2c18', '#5a5353'),
-    f('grate', '#5c534f', '#857b74', '#433b38', '#241210', '#4a403c'),
+    f('hex', '#837d83', '#97918f', '#736d73', '#4a4247', '#716a6b'),
+    f('hex', '#7d7476', '#91888a', '#6d6466', '#5e3a30', '#6b6060'),
+    GRATE,
   ],
   al_glutwerke: [
-    f('ashlar', '#847a74', '#a3978c', '#6b625f', '#2c2323', '#4a3f3d'),
-    f('plates', '#6d625c', '#94857a', '#584e4a', '#1f1817', '#76452f'),
-    f('grate', '#5c534f', '#857b74', '#433b38', '#241210', '#4a403c'),
+    f('ashlar', '#90867f', '#a3998f', '#7f7570', '#544946', '#766a65'),
+    f('plates', '#827670', '#978a81', '#71665f', '#4a403d', '#7c6457'),
+    GRATE,
   ],
   al_kettenschmiede: [
-    f('ashlar', '#8b8071', '#ab9e88', '#6f665c', '#33291f', '#5a4e3f'),
-    f('crazy', '#746959', '#958872', '#5e5549', '#2e251d', '#4d4234'),
-    f('grate', '#5c534f', '#857b74', '#433b38', '#241210', '#4a403c'),
+    f('ashlar', '#968b7c', '#aba08c', '#847a6d', '#594e42', '#7a6e5e'),
+    f('crazy', '#86796a', '#9b8e7a', '#756a5d', '#52473b', '#6d6153'),
+    GRATE,
   ],
   al_scheiterfeste: [
-    f('ashlar', '#8a817b', '#aca297', '#6f6764', '#332a2a', '#5b5150'),
-    f('crazy', '#6b6361', '#877d76', '#58504f', '#2a2324', '#4a4140'),
-    f('grate', '#5c534f', '#857b74', '#433b38', '#2c130e', '#4a403c'),
+    f('ashlar', '#948b85', '#a9a097', '#837a76', '#574c4b', '#786e6b'),
+    f('crazy', '#7f7673', '#938a84', '#6f6664', '#4c4343', '#685e5c'),
+    GRATE,
   ],
 };
 
@@ -105,11 +106,11 @@ export function floorPlan(l: RoomLayout, theme: AlTheme): GroundPlan | undefined
 const BRIDGE = ['#6d625c', '#574d49', '#1c1413'] as const;
 const WASH: Record<AlTheme, Partial<GroundStyle>> = {
   // trodden ash; the paths are plates of dark stone the wind keeps free
-  al_aschefeld: { earth: '#8b847e', earthDark: '#6a6361', earthLight: '#aba49a', moss: '#5f5855', mossDark: '#49423f', stone: '#6b6566', stoneLight: '#8b8482', stoneDark: '#555053', pebbles: 1.3, mossiness: 0.3, baseLight: 0.36, dapples: 1.2 },
-  al_lavastrom: { earth: '#6b6468', earthDark: '#4c464a', earthLight: '#8b8384', moss: '#4f484a', mossDark: '#393336', stone: '#706a70', stoneLight: '#918a8c', stoneDark: '#595459', pebbles: 0.8, mossiness: 0.2, baseLight: 0.32 },
-  al_glutwerke: { earth: '#5d5351', earthDark: '#413937', earthLight: '#7a6e69', moss: '#443a38', mossDark: '#322a29', stone: '#847a74', stoneLight: '#a3978c', stoneDark: '#6b625f', pebbles: 0.4, mossiness: 0.15, baseLight: 0.33 },
-  al_kettenschmiede: { earth: '#867760', earthDark: '#65583f', earthLight: '#a6967a', moss: '#5a4d3c', mossDark: '#44392c', stone: '#8b8071', stoneLight: '#ab9e88', stoneDark: '#6f665c', pebbles: 0.5, mossiness: 0.12, baseLight: 0.33 },
-  al_scheiterfeste: { earth: '#7b726d', earthDark: '#59514e', earthLight: '#9b9188', moss: '#544b49', mossDark: '#3f3736', stone: '#8a817b', stoneLight: '#aca297', stoneDark: '#6f6764', pebbles: 0.6, mossiness: 0.18, baseLight: 0.33 },
+  al_aschefeld: { earth: '#968f88', earthDark: '#7d7672', earthLight: '#aaa39a', moss: '#6e6663', mossDark: '#5b5452', stone: '#827b7a', stoneLight: '#97908b', stoneDark: '#706968', pebbles: 0.5, mossiness: 0.12, baseLight: 0.42, dapples: 0.5 },
+  al_lavastrom: { earth: '#7d7679', earthDark: '#655e62', earthLight: '#918a8a', moss: '#5a5358', mossDark: '#4b454b', stone: '#837d83', stoneLight: '#97918f', stoneDark: '#736d73', pebbles: 0.4, mossiness: 0.1, baseLight: 0.42 },
+  al_glutwerke: { earth: '#6a5f5b', earthDark: '#574d4a', earthLight: '#7a6f69', moss: '#5a504d', mossDark: '#4c4341', stone: '#90867f', stoneLight: '#a3998f', stoneDark: '#7f7570', pebbles: 0.2, mossiness: 0.08, baseLight: 0.42 },
+  al_kettenschmiede: { earth: '#6f6455', earthDark: '#5b5145', earthLight: '#807462', moss: '#5d5347', mossDark: '#4e463c', stone: '#968b7c', stoneLight: '#aba08c', stoneDark: '#847a6d', pebbles: 0.2, mossiness: 0.08, baseLight: 0.42 },
+  al_scheiterfeste: { earth: '#716866', earthDark: '#5c5453', earthLight: '#837a75', moss: '#5e5554', mossDark: '#4f4747', stone: '#948b85', stoneLight: '#a9a097', stoneDark: '#837a76', pebbles: 0.25, mossiness: 0.08, baseLight: 0.42 },
 };
 
 export function groundStyle(l: RoomLayout, theme: AlTheme): GroundStyle {

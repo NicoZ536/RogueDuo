@@ -4,6 +4,7 @@
  */
 import { DB } from '../../../data/registry';
 import { removeZone, spawnZone, zoneContains } from '../../abilities/zones';
+import { lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { knockback, pullTowards } from '../../core/collision';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type Delayed, type Zone } from '../../core/entities';
@@ -472,7 +473,10 @@ registerAttackPattern('push', {
       const t = scratch[i];
       if (t === e) continue;
       if (angle < 360 && !inCone(e.x, e.y, c.ai.aimDir, (angle / 2) * DEG, r, t.x, t.y, t.radius)) continue;
-      if (c.amount > 0) enemyStrike(c, t, 1, HF.Aoe);
+      if (c.amount > 0) {
+        enemyStrike(c, t, 1, HF.Aoe);
+        if (lastHit.avoided) continue;
+      }
       knockback(t, e.x, e.y, force);
     }
     c.w.vfx(c.atk.vfx ?? `nova_${c.atk.dtype}`, e.x, e.y, c.ai.aimDir, r, e.id);

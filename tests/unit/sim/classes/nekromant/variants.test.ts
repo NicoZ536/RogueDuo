@@ -9,11 +9,11 @@ import { Slot, applyStatusId, cast, castRaw, drain, foe, hasStatus, hitsOn, lab,
 const SK = (extra: Record<string, number>): Record<string, number> => ({ nem_sk_verstaerkung: 1, ...extra });
 
 describe('Skelettbeschwörung', () => {
-  it('Gehärtetes Gebein: +8 % skeleton damage and +0.2 impact per rank, +1 m impact radius at rank 3', () => {
+  it('Gehärtetes Gebein: +8 % skeleton damage and +20 % impact per rank, +1 m impact radius at rank 3', () => {
     const l = lab({ talents: { nem_sk_verstaerkung: 3 } });
     const e = foe(l, 12, 5);
     cast(l, Slot.Skill1, 0.25);
-    expect(lost(e)).toBeCloseTo(120, 0);
+    expect(lost(e)).toBeCloseTo(60 * 1.6, 0);
     expect(minions(l)[0]!.summonDef!.damageCoeff).toBeCloseTo(0.2 * 1.24, 4);
     expect(l.pl.build.ability('ne_skelettbeschwoerung')!.params.impactRadius).toBe(3);
   });
@@ -123,7 +123,7 @@ describe('Seelenraub', () => {
   const T = (extra: Record<string, number>): Record<string, number> => ({ nem_sr_tiefer_zug: 1, ...extra });
   it('Tiefer Zug: damage, Seelenkraft and at rank 3 a shorter cooldown', () => {
     const ab = lab({ talents: { nem_sr_tiefer_zug: 3 } }).pl.build.ability('ne_seelenraub')!;
-    expect([ab.params.coeff, ab.params.resourceGain, ab.cooldown].map((v) => Math.round(v * 100) / 100)).toEqual([1.95, 24, 4]);
+    expect([ab.params.coeff, ab.params.resourceGain, ab.cooldown].map((v) => Math.round(v * 1000) / 1000)).toEqual([2.175, 24, 4]); // 1.5 × 1.45
   });
 
   it('Seelenkette: three more victims with 20 % less damage each, every soul pays', () => {
@@ -131,7 +131,7 @@ describe('Seelenraub', () => {
     const es = [foe(l, 12, 5), foe(l, 15, 5), foe(l, 18, 5), foe(l, 21, 5), foe(l, 24, 5)];
     l.pl.resource = 0;
     castRaw(l, Slot.Skill2, 0.18);
-    expect(es.map((e) => Math.round(lost(e)))).toEqual([165, 132, 106, 84, 0]);
+    expect(es.map((e) => Math.round(lost(e)))).toEqual([173, 138, 110, 88, 0]);
     expect(vfx(drain(l.sim))).toContain('chain_soul');
     stepSec(l.sim, 1.2);
     expect(l.pl.resource).toBeGreaterThanOrEqual(4 * 12);
@@ -150,8 +150,8 @@ describe('Seelenraub', () => {
     expect(mid).toBeGreaterThan(12);
     stepSec(l.sim, 1.6);
     drain(l.sim);
-    // 8 ticks × 0.36 × 1.65 / 1.5, 8 × 4 × 20 / 18 Seelenkraft
-    expect(l.pl.abilityDmg.get('ne_seelenraub')!).toBeCloseTo(8 * 36 * (1.65 / 1.5), 0);
+    // 8 ticks × 0.36 × 1.15, 8 × 4 × 20 / 18 Seelenkraft
+    expect(l.pl.abilityDmg.get('ne_seelenraub')!).toBeCloseTo(8 * 36 * 1.15, 0);
     expect(l.pl.resource).toBeGreaterThanOrEqual(35.5);
     expect(l.pl.resource).toBeLessThan(37.5);
     expect(l.a.hp / l.a.maxHp).toBeGreaterThan(0.535);
@@ -253,7 +253,7 @@ describe('übrige Fähigkeiten', () => {
     cast(l, Slot.Skill2, 0.05);
     expect(l.a.shield / l.a.maxHp).toBeCloseTo(0.28, 2);
     expect(minions(l)[0]!.shield).toBeCloseTo(l.a.shield / 2, 0);
-    expect(l.pl.build.ability('ne_knochenpanzer')!.params.burstCoeff).toBeCloseTo(2.2, 5);
+    expect(l.pl.build.ability('ne_knochenpanzer')!.params.burstCoeff).toBeCloseTo(1.4 * 1.8, 5);
   });
 
   it('Blutzoll: more Seelenkraft for less blood', () => {
@@ -277,7 +277,7 @@ describe('übrige Fähigkeiten', () => {
     const l = lab({ talents: { nesk_golemherz: 3 } });
     const e = foe(l, 12, 5);
     cast(l, Slot.Ultimate, 0.45);
-    expect(lost(e)).toBeCloseTo(470, 0);
+    expect(lost(e)).toBeCloseTo(350 * 2.2, 0);
     const g = minions(l, 'summon_knochengolem')[0]!;
     expect(g.life).toBeGreaterThan(33);
     expect(e.ai!.tauntId).toBe(0);
@@ -289,7 +289,7 @@ describe('übrige Fähigkeiten', () => {
   it('Sprengknochen: +1 m, +60 % damage, minions return after 1.5 s', () => {
     const l = lab({ talents: { nesk_sprengknochen: 2 }, skills: ['ne_skelettbeschwoerung', 'ne_leichenexplosion', 'ne_seelenraub'] });
     const ab = l.pl.build.ability('ne_leichenexplosion')!;
-    expect([ab.params.radius, Math.round(ab.params.coeff * 10), ab.params.reviveDelay]).toEqual([4.5, 28, 1.5]);
+    expect([ab.params.radius, Math.round(ab.params.coeff * 100), Math.round(ab.params.fallbackCoeff * 100), ab.params.reviveDelay]).toEqual([4.5, 352, 176, 1.5]);
     foe(l, 12, 5);
     cast(l, Slot.Skill1, 0.6);
     cast(l, Slot.Skill2, 0.5);
@@ -355,7 +355,7 @@ describe('übrige Fähigkeiten', () => {
     const e = foe(l, 13, 5);
     expect(l.pl.build.ability('ne_siechtum')!.params).toMatchObject({ radius: 5, duration: 11 });
     cast(l, Slot.Skill2, 0.7);
-    expect(lost(e)).toBeCloseTo(200, 0);
+    expect(lost(e)).toBeCloseTo(120 * 1.8, 0);
     expect(hasStatus(e, 'silence')).toBe(true);
     expect(e.st.some((s) => s.active && s.dur > 2.9 && s.dur < 3.1)).toBe(true); // root 2 + 1 s
     const ult = l.pl.build.ability('ne_schwarze_ernte')!.params;

@@ -249,7 +249,7 @@ export const NE_TREE_CLASS: TalentTreeDef = {
         dv: { v: ranks(2, 40), v2: ranks(2, 4) },
         requires: ['nec_knochenpanzer'],
         preview: 'ne_knochenpanzer',
-        perRank: { abilityMods: [pm('ne_knochenpanzer', 'burstCoeff', 0.4), pm('ne_knochenpanzer', 'shieldPct', 0.04)] },
+        perRank: { abilityMods: [pm('ne_knochenpanzer', 'burstCoeff', 0.4, 'inc'), pm('ne_knochenpanzer', 'shieldPct', 0.04)] },
         atMax: { abilityMods: [fl('ne_knochenpanzer', 'kp_minions'), pm('ne_knochenpanzer', 'minionShieldPct', 0.5)] },
       },
     ),

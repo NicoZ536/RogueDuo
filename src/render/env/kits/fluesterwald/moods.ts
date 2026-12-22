@@ -46,14 +46,14 @@ export const TEMPLE = profile('temple', {
 });
 export const GROVE = profile('grove', {
   key: { color: 0xdce6f0, intensity: 3.6 },
-  ambient: { sky: 0x7292a6, ground: 0x40505e, intensity: 1.95 },
+  ambient: { sky: 0x7a9cb2, ground: 0x546c80, intensity: 2.05 },
   rim: { color: 0x6aa2ac, intensity: 1.0, azimuth: 58, elevation: 28 },
   fog: { color: 0x08151e, density: 0.022 },
   background: 0x04090e,
-  grading: { exposure: 1.4, lift: [0.006, 0.014, 0.024], gamma: [1, 1, 1], gain: [0.95, 1.0, 1.02], tint: 0xffffff, saturation: 0.86, contrast: 1.07 },
+  grading: { exposure: 1.4, lift: [0.008, 0.019, 0.034], gamma: [1, 1, 1], gain: [0.95, 1.0, 1.02], tint: 0xffffff, saturation: 0.86, contrast: 1.07 },
   bloom: { threshold: 1.0, knee: 0.5, intensity: 0.95 },
-  vignette: { intensity: 0.42, color: 0x03060a },
-  ink: { color: 0x0b1020, corona: 0xfff0c8, coronaStrength: 1.2, hatch: 0.92, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: FW.cyan, glowB: 0xff8644 },
+  vignette: { intensity: 0.3, color: 0x061220 },
+  ink: { color: 0x101c34, corona: 0xfff0c8, coronaStrength: 1.2, hatch: 0.92, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: FW.cyan, glowB: 0xff8644 },
 });
 export const ROOTS = profile('roots', {
   key: { color: 0xffe2b4, intensity: 3.9 },
@@ -105,9 +105,9 @@ deriveLightProfile('benchmark', 'fluesterwald', {});
 // ── ground plates ──────────────────────────────────────────────────────────────────────────────────────────
 
 export const CLEARING_GROUND: GroundStyle = {
-  earth: '#77756a',
-  earthDark: '#58594f',
-  earthLight: '#a09a82',
+  earth: '#838176',
+  earthDark: '#65665b',
+  earthLight: '#a9a48c',
   moss: '#788657',
   mossDark: '#4f6446',
   stone: '#98938a',
@@ -132,9 +132,9 @@ export const CLEARING_GROUND: GroundStyle = {
 /** Temple halls: laid slabs instead of crazy paving, bleached dust between them, little undergrowth. */
 export const TEMPLE_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#6a6670',
-  earthDark: '#4c4958',
-  earthLight: '#928c8c',
+  earth: '#7f7b88',
+  earthDark: '#615e70',
+  earthLight: '#a39e9e',
   moss: '#74826a',
   mossDark: '#4d5f56',
   stone: '#a19c98',
@@ -174,14 +174,14 @@ export const GROVE_GROUND: GroundStyle = {
 /** Copper beech wood: trodden red earth under a carpet of leaves. */
 export const ROOTS_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#7f6c60',
-  earthDark: '#5c4b48',
-  earthLight: '#a68d74',
+  earth: '#9c8a7a',
+  earthDark: '#76645c',
+  earthLight: '#bda68c',
   moss: '#83783f',
   mossDark: '#5a5636',
-  stone: '#968880',
-  stoneLight: '#b9aa96',
-  stoneDark: '#6f625f',
+  stone: '#aa9d94',
+  stoneLight: '#cabda9',
+  stoneDark: '#85786f',
   root: '#6a4c3a',
   leaf: ['#c48a42', '#a65634', '#8a3f30', '#d0a458'],
   waterBed: '#2a2a3a',
@@ -197,9 +197,9 @@ export const ROOTS_GROUND: GroundStyle = {
 /** Marsh: sodden peat, standing water everywhere, few sunken stones. */
 export const MARSH_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#6e705c',
-  earthDark: '#4e5345',
-  earthLight: '#8f9062',
+  earth: '#7a7c68',
+  earthDark: '#5b6152',
+  earthLight: '#999b70',
   moss: '#868c58',
   mossDark: '#596840',
   stone: '#8b8f82',
@@ -219,9 +219,9 @@ export const MARSH_GROUND: GroundStyle = {
 /** Court of roses: broken flags under fallen petals. */
 export const ROSES_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#746e68',
-  earthDark: '#534d4e',
-  earthLight: '#94807a',
+  earth: '#827b78',
+  earthDark: '#625b5e',
+  earthLight: '#a08e88',
   moss: '#6a7450',
   mossDark: '#46503f',
   stone: '#9c918e',
@@ -237,14 +237,14 @@ export const ROSES_GROUND: GroundStyle = {
 /** Under the Herzbaum: dark humus and moss, nothing laid by hands except the old ritual circle. */
 export const HEART_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#6b6b5e',
-  earthDark: '#4a4f48',
-  earthLight: '#8a8462',
-  moss: '#6d7b58',
-  mossDark: '#48584a',
-  stone: '#8f8d80',
-  stoneLight: '#b4b099',
-  stoneDark: '#686a66',
+  earth: '#86877a',
+  earthDark: '#66706a',
+  earthLight: '#a39c7c',
+  moss: '#7f8f68',
+  mossDark: '#5b6e5c',
+  stone: '#a19f92',
+  stoneLight: '#c4c0aa',
+  stoneDark: '#7c7e7a',
   leaf: ['#b8883e', '#8f5f3e', '#6b6a3c', '#c79c52'],
   waterBed: '#20333a',
   ink: '#121424',

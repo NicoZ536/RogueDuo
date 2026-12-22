@@ -8,7 +8,7 @@ const basket: PartDef[] = [
   { shape: 'lathe', bone: 'hips', profile: [[0.1, -0.14], [0.15, -0.02], [0.175, 0.12], [0.16, 0.125]], sides: 14, lobes: 7, lobeDepth: 0.1, pos: [0.235, -0.1, -0.02], rot: [0, 0, -8], color: AL.soot, mat: 'metal' },
   { shape: 'torus', bone: 'hips', r: 0.172, tube: 0.018, segs: 12, sides: 4, pos: [0.252, 0.018, -0.02], rot: [0, 0, -8], color: AL.iron, mat: 'metal' },
   { shape: 'torus', bone: 'hips', r: 0.15, tube: 0.012, segs: 12, sides: 3, pos: [0.234, -0.1, -0.02], rot: [0, 0, -8], color: AL.iron, mat: 'metal' },
-  { shape: 'sphere', bone: 'hips', r: 0.145, detail: 1, squash: [1, 0.4, 1], noise: [0.04, 9, 3], smooth: 10, pos: [0.25, 0.0, -0.02], color: 'accent', emissive: 1 },
+  { shape: 'sphere', bone: 'hips', r: 0.145, detail: 1, squash: [1, 0.4, 1], noise: [0.04, 9, 3], smooth: 10, pos: [0.25, 0.0, -0.02], color: 'accent', emissive: 0.75 },
   ...[0, 1, 2, 3, 4, 5, 6].map((i): PartDef => ({ shape: 'sphere', bone: 'hips', r: 0.05 - (i % 3) * 0.008, detail: 0, pos: [0.252 + Math.cos(i * 0.9) * 0.115, 0.04, -0.02 + Math.sin(i * 0.9) * 0.115], rot: [i * 40, i * 70, 0], color: AL.black, mat: 'stone' })),
   ...flames('hips', [0.25, 0.03, -0.02], 0.085, 0.3, 4, 2),
 ];
@@ -58,7 +58,7 @@ export const funkenschleuderer: ModelRecipe = {
     // the sling: two cords and a loaded pouch
     { shape: 'chain', bone: '', chain: 'sling', link: { shape: 'loft', bone: '', path: [[0.012, 0.01, 0, 0.007], [0.018, -0.15, 0, 0.007]], sides: 3, color: AL.leatherDark, mat: 'leather' } },
     { shape: 'chain', bone: '', chain: 'sling', link: { shape: 'loft', bone: '', path: [[-0.012, 0.01, 0, 0.007], [-0.018, -0.15, 0, 0.007]], sides: 3, color: AL.leatherDark, mat: 'leather' } },
-    { shape: 'sphere', bone: 'sling_2', r: 0.062, detail: 0, squash: [1.1, 0.9, 1], pos: [0, -0.17, 0], color: 'accent', emissive: 1 },
+    { shape: 'sphere', bone: 'sling_2', r: 0.062, detail: 0, squash: [1.1, 0.9, 1], pos: [0, -0.17, 0], color: 'accent', emissive: 0.75 },
     { shape: 'shell', bone: 'sling_2', r: [0.085, 0.075, 0.08], az: [0, 360], pol: [86, 150], thickness: 0.01, segs: [8, 2], pos: [0, -0.165, 0], color: AL.leather, mat: 'leather' },
   ],
   portrait: { yaw: -26, center: 0.66, zoom: 1.0 },

@@ -14,7 +14,7 @@ import { DB } from '../../data/registry';
 import type { ZoneDef } from '../../data/types';
 import { angleDiff } from '../../shared/math';
 import { applyHitStatuses } from '../combat/hits';
-import { dealDamage } from '../combat/damage';
+import { dealDamage, lastHit } from '../combat/damage';
 import { effectHeal, runEffects } from '../combat/effects';
 import { HF } from '../combat/flags';
 import { pullTowards } from '../core/collision';
@@ -119,7 +119,10 @@ function tickZone(w: World, z: Zone): void {
       const a = inside[i];
       if (!a.alive) continue;
       if (def.enemyTick) runEffects(w, def.enemyTick, owner, a, a.x, a.y, z.scale, z.hf | HF.Zone, z.abilityId, z.amount, z.snap, z.team);
-      else if (z.amount >= 0) dealDamage(w, owner, a, z.amount * z.scale, dt, z.hf | HF.Aoe | HF.Zone, z.abilityId, z.tags);
+      else if (z.amount >= 0) {
+        dealDamage(w, owner, a, z.amount * z.scale, dt, z.hf | HF.Aoe | HF.Zone, z.abilityId, z.tags);
+        if (lastHit.avoided) continue; // a dodged or blocked tick carries no status either
+      }
       if (z.statuses && a.alive) applyHitStatuses(w, owner, a, z.statuses);
     }
   }

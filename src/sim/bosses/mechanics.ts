@@ -17,7 +17,7 @@ import { addSpot, atkStatuses, clampX, clampY, countAdds, livingPlayers, rawBlas
 import { addBuff, removeBuff } from '../combat/buffs';
 import { dealDamage, healActor } from '../combat/damage';
 import { HF } from '../combat/flags';
-import { applyHitStatuses } from '../combat/hits';
+import { landHit } from '../combat/hits';
 import { EntFlag } from '../api';
 import { TEAM_PLAYER, type Actor } from '../core/entities';
 import { DTYPE_INDEX, S } from '../core/stats';
@@ -387,7 +387,7 @@ registerBossMechanic(SOAK, {
       const dy = p.actor.y - y;
       if (dx * dx + dy * dy > (radius + p.actor.radius) * (radius + p.actor.radius)) continue;
       dealDamage(w, boss, p.actor, share, dt, HF.Aoe | HF.Unavoidable | HF.NoCrit, car?.id ?? null, null);
-      if (statuses && p.actor.alive) applyHitStatuses(w, boss, p.actor, statuses);
+      landHit(w, boss, p.actor, statuses, 0, 0, 0);
     }
     w.vfx(car?.vfx ?? 'explosion_soul', x, y, 0, radius);
   },

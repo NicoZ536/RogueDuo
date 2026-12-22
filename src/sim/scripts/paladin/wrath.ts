@@ -25,7 +25,7 @@ function land(w: World, d: Delayed): void {
   const p = d.ownerPlayer >= 0 ? w.players[d.ownerPlayer] : null;
   if (!p) return;
   const st = stateOf(p);
-  if (st.leapUntil < 0) return; // cancelled by a dash, room change …
+  if (st.leapUntil < 0 || d.n0 !== st.leapSeq) return; // cancelled by a dash, room change … (maybe already leaping again)
   endLeap(p);
   if (!p.up) return;
   const a = p.actor;
@@ -111,6 +111,7 @@ registerAbilityScript(ID.hammer, {
     const e = w.schedule(t, land);
     e.srcId = a.id;
     e.ownerPlayer = p.index;
+    e.n0 = ++st.leapSeq;
   },
 });
 registerAbilityFlags(ID.hammer, {

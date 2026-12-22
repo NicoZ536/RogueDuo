@@ -3,7 +3,7 @@ import { Tile } from '../../api';
 import { registerModifierScript } from '../../enemies/modifiers';
 import type { World } from '../../core/world';
 import { addRuntimeHazard } from '../versunkenes_reich/effects';
-import { MOD_THIN_ICE, MOD_WINTER } from './hazards';
+import { MOD_THIN_ICE, MOD_WINTER, underSky } from './hazards';
 import { FK, setWeather } from './util';
 
 const has = (w: World, def: string): boolean => w.layout.hazards.some((h) => h.def === def);
@@ -15,7 +15,7 @@ function isFight(w: World): boolean {
 // "Ewiger Winter": every open room lies in the storm
 registerModifierScript(MOD_WINTER, {
   onRoomStart(w, def) {
-    if ((def.params?.forceBlizzard ?? 1) <= 0 || !isFight(w) || !has(w, 'hz_frost_aura')) return;
+    if ((def.params?.forceBlizzard ?? 1) <= 0 || !isFight(w) || !underSky(w) || !has(w, 'hz_frost_aura')) return;
     setWeather(w, 'blizzard');
     if (!has(w, 'hz_blizzard_gust')) addRuntimeHazard(w, { def: 'hz_blizzard_gust', shape: 'rect', x: w.layout.w / 2, y: w.layout.h / 2, r: 0, h: 0, dir: 0 });
   },

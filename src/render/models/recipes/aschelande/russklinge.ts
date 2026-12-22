@@ -7,7 +7,7 @@ import { AL, AL_PALETTE, band } from './shared';
 const splinter: PartDef[] = [
   { shape: 'loft', bone: '', path: [[0, -0.1, 0, 0.022], [0, 0.05, 0, 0.026]], sides: 5, color: AL.leatherDark, mat: 'leather' },
   { shape: 'extrude', bone: '', outline: [[-0.05, 0.04], [0.045, 0.05], [0.07, 0.2], [0.05, 0.44], [0.0, 0.66], [-0.035, 0.36], [-0.065, 0.22]], depth: 0.034, bevel: 0.012, color: AL.obsidianLight, mat: 'stone', gloss: 0.7, smooth: 0 },
-  { shape: 'extrude', bone: '', outline: [[0.042, 0.08], [0.072, 0.2], [0.053, 0.44], [0.0, 0.68], [0.028, 0.42], [0.042, 0.2]], depth: 0.044, color: 'accent', emissive: 1, smooth: 0 },
+  { shape: 'extrude', bone: '', outline: [[0.042, 0.08], [0.072, 0.2], [0.053, 0.44], [0.0, 0.68], [0.028, 0.42], [0.042, 0.2]], depth: 0.044, color: 'accent', emissive: 0.75, smooth: 0 },
 ];
 const SMOKE = 0x4c4649;
 /** Rags of smoke around a body segment, streaming backwards. */

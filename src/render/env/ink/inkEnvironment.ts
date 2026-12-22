@@ -23,7 +23,7 @@ import { inkShared, setInkLightMap } from '../../ink/shared';
 import type { LightProfile } from '../../lighting/profile';
 import type { LightSource } from '../../lighting/rig';
 import { Atmosphere } from '../atmosphere';
-import type { EnvContext, EnvironmentInstance } from '../environment';
+import type { EnvContext, EnvironmentInstance, EnvOwned } from '../environment';
 import { TileField, isFloor, isMass } from '../ground/field';
 import { Rand } from '../ground/strokes';
 import type { GroundProp, GroundStyle, LightPool, PaintOptions } from '../inkGround';
@@ -48,6 +48,8 @@ export interface RegionLook {
   groundInfo: readonly GroundInfo[];
   /** Brightness of the open ground in the shade, 0..1 of the lit tone (default: the common shade tone 0.6). */
   groundShade?: number;
+  /** Share of RoomLayout.darkness that is still drawn as limited sight (default 1), see EnvOwned.sight. */
+  sight?: number;
   /** Moss / snow / ash that settles on old stone and bark: colour and amount 0..1. */
   growth: { color: number; amount: number };
   /** Main light pool at the room centre and the smaller ones (count per 100 m², strength). */
@@ -99,6 +101,7 @@ interface Dirty {
 export class InkEnvironment implements EnvironmentInstance {
   readonly group = new Group();
   readonly lightProfile: LightProfile;
+  readonly owns: EnvOwned;
   private readonly tiles: Uint8Array;
   private readonly lightSources: LightSource[] = [];
   private readonly pools: LightPool[];
@@ -118,6 +121,7 @@ export class InkEnvironment implements EnvironmentInstance {
     this.tiles = new Uint8Array(layout.tiles);
     this.quality = { ...ctx.quality };
     this.lightProfile = look.profile;
+    this.owns = { sight: look.sight };
     this.group.name = 'env.' + layout.scene;
     this.pools = this.lightPools(layout, new TileField(this.tiles, layout.w, layout.h, isMass, 1));
     this.start(this.buildAll());

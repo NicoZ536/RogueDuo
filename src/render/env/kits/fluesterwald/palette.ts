@@ -21,7 +21,7 @@ export const FW = {
   disc: 0x0c0a12,
 } as const;
 /** Closed-canopy tones of the dark grove: everything shifts towards teal ink. */
-export const FW_DARK = { leafLight: 0x5d7d68, leaf: 0x3f6257, leafDeep: 0x2f4c4d, leafCore: 0x1f3236, moss: 0x4f7460, bark: 0x55525a } as const;
+export const FW_DARK = { leafLight: 0x5d7d68, leaf: 0x3f6257, leafDeep: 0x3b6064, leafCore: 0x30505a, moss: 0x4f7460, bark: 0x55525a } as const;
 
 /** Foliage and bark of one wood: light / middle / deep leaf, the dark heart of a crown, bark, moss. */
 export interface Tones {
@@ -35,7 +35,7 @@ export const TONES = {
   /** lichtung: olive summer wood */
   clearing: { leaf: [FW.leafLight, FW.leaf, FW.leafDeep], core: 0x33452f, bark: FW.bark, moss: FW.moss },
   /** dunkelhain: teal, closed */
-  dark: { leaf: [FW_DARK.leafLight, FW_DARK.leaf, FW_DARK.leafDeep], core: 0x1f3436, bark: FW_DARK.bark, moss: FW_DARK.moss },
+  dark: { leaf: [FW_DARK.leafLight, FW_DARK.leaf, FW_DARK.leafDeep], core: 0x33565f, bark: FW_DARK.bark, moss: FW_DARK.moss },
   /** tempelruine: silver leaves over pale stone */
   silver: { leaf: [0xa2ab98, 0x74887e, 0x52676c], core: 0x38474c, bark: 0x716a6c, moss: 0x66785c },
   /** wurzelpfad: old copper beeches, eternal autumn */

@@ -272,6 +272,8 @@ export interface ModelAnimHints {
   idleScale?: number;
   /** Playback-rate multiplier for all action clips of this model (heavy creatures < 1). */
   tempo?: number;
+  /** Bosses that change shape: one clip set per BossDef phase (Animator.setForm); replaces `set` while it applies. */
+  phases?: readonly string[];
 }
 
 export interface ModelRecipe {

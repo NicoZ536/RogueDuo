@@ -10,7 +10,7 @@ export const emberSword = (len: number, w: number): PartDef[] => [
   { shape: 'loft', bone: '', path: [[0, -0.13, 0, 0.03], [0, -0.1, 0, 0.034], [0, -0.08, 0, 0.02], [0, 0.07, 0, 0.022]], sides: 6, color: AL.leatherDark, mat: 'leather' },
   { shape: 'extrude', bone: '', outline: [[-0.13, 0.05], [0, 0.075], [0.13, 0.05], [0.14, 0.09], [0, 0.12], [-0.14, 0.09]], depth: 0.045, color: AL.brass, mat: 'metal', smooth: 0 },
   { shape: 'extrude', bone: '', outline: [[-w, 0.1], [w * 0.55, 0.1], [w * 0.62, len * 0.8], [-w * 0.2, len], [-w * 1.05, len * 0.86]], depth: 0.03, bevel: 0.01, color: AL.obsidianLight, mat: 'metal', smooth: 0 },
-  { shape: 'extrude', bone: '', outline: [[w * 0.5, 0.12], [w * 0.92, 0.13], [w * 1.0, len * 0.8], [-w * 0.18, len * 1.015], [w * 0.52, len * 0.78]], depth: 0.02, color: 'accent', emissive: 1, smooth: 0 },
+  { shape: 'extrude', bone: '', outline: [[w * 0.5, 0.12], [w * 0.92, 0.13], [w * 1.0, len * 0.8], [-w * 0.18, len * 1.015], [w * 0.52, len * 0.78]], depth: 0.02, color: 'accent', emissive: 0.75, smooth: 0 },
 ];
 
 /** Skirt of riveted plates to the knee, follows the thighs. */
@@ -41,7 +41,9 @@ export const glutsoldat: ModelRecipe = {
     { shape: 'loft', bone: 'chest', path: [[0, -0.22, 0.0, 0.158, 0.135], [0, -0.1, 0.015, 0.19, 0.165], [0, 0.05, 0.018, 0.225, 0.18], [0, 0.17, 0.004, 0.19, 0.145], [0, 0.23, 0.0, 0.115, 0.105]], sides: 10, subdiv: 0, power: 2.4, capStart: 'none', color: 'metal', mat: 'metal' },
     slab('chest', [[-0.02, -0.23], [0.02, -0.23], [0.026, 0.0], [0.014, 0.18], [-0.014, 0.18], [-0.026, 0.0]], 0.03, [0, 0, 0.19], [-3, 0, 0], AL.ironLight, { mat: 'metal' }),
     band('hips', [0, 0.06, 0], 0.165, 0.145, 0.03, AL.leatherDark),
-    ...plateSkirt(0.175, 0.46, AL.iron),
+    ...plateSkirt(0.175, 0.46, AL.soot),
+    // tabard in the marshal's faded red
+    { shape: 'extrude', bone: 'hips', outline: [[-0.085, 0.06], [0.085, 0.06], [0.1, -0.38], [0.05, -0.44], [0.015, -0.4], [-0.045, -0.47], [-0.1, -0.41]], depth: 0.016, pos: [0, 0, 0.215], rot: [-13, 0, 0], color: AL.rust, mat: 'cloth', smooth: 0 },
     tag('chest', [0.09, 0.02, 0.196], [-6, 22, 0], 1.0),
     ...greatHelm(),
     lame('upperarm_L', [-0.02, -0.01, 0], [0.145, 0.13, 0.15], [0, 0, -18]),
@@ -53,7 +55,7 @@ export const glutsoldat: ModelRecipe = {
     leg(0.43, 0.4, [0.088, 0.086, 0.064, 0.074, 0.052], { color: AL.leatherDark, mat: 'leather', sides: 6 }),
     { shape: 'lathe', bone: 'shin_L', profile: [[0.06, -0.34], [0.082, -0.14], [0.078, -0.02]], sides: 8, color: 'metal', mat: 'metal', mirror: true },
     boot(0.28, 0.058, 0.095, { color: AL.soot, mat: 'metal', sides: 6 }),
-    { shape: 'ribbon', bone: '', chain: 'rag', width: 0.32, width2: 0.4, cols: 6, folds: 2, foldDepth: 0.03, bow: 0.06, rows: 1, jag: 0.9, color: AL.ashDark },
+    { shape: 'ribbon', bone: '', chain: 'rag', width: 0.32, width2: 0.4, cols: 6, folds: 2, foldDepth: 0.03, bow: 0.06, rows: 1, jag: 0.9, color: AL.rust },
   ],
   held: { grip: 'none', parts: inHand(emberSword(0.72, 0.062), 'R', 1) },
   portrait: { yaw: 24, center: 0.68, zoom: 1.0 },

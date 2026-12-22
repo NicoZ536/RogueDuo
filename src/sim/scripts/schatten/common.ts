@@ -8,10 +8,10 @@ import { STATUS_IDS } from '../../../shared/ids';
 import { projDef, zoneDef } from '../../abilities/prims';
 import { spawnZone } from '../../abilities/zones';
 import type { ResolvedAbility } from '../../build/ability';
-import { damageProp, dealDamage, hitOpt } from '../../combat/damage';
+import { damageProp, dealDamage, hitOpt, lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import type { DamageWatcher } from '../../combat/hitHooks';
-import { applyHitStatuses } from '../../combat/hits';
+import { landHit } from '../../combat/hits';
 import { knockback } from '../../core/collision';
 import { TEAM_ENEMY, type Actor, type Zone } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
@@ -132,14 +132,14 @@ export function param(ab: ResolvedAbility, name: string, dflt = 0): number {
   return v === undefined ? dflt : v;
 }
 
-/** One hit of `ab` on `t` outside of a cast context: crit params, on-hit statuses and knockback apply. */
+/** One hit of `ab` on `t` outside of a cast context: crit params and on-hit statuses apply. */
 export function strike(w: World, p: PlayerState, ab: ResolvedAbility, t: Actor, amount: number, dtype: DamageType, hf: number, tags: readonly string[]): number {
   const pr = ab.params;
   hitOpt.critBonus = pr.critBonus ?? 0;
   hitOpt.critDmgBonus = pr.critDmgBonus ?? 0;
   hitOpt.armorPen = pr.armorPen ?? 0;
   const dealt = dealDamage(w, p.actor, t, amount, DTYPE_INDEX[dtype], hf, ab.id, tags);
-  if (t.alive && ab.statuses.length > 0) applyHitStatuses(w, p.actor, t, ab.statuses);
+  if (t.alive) landHit(w, p.actor, t, ab.statuses, 0, 0, 0);
   return dealt;
 }
 
@@ -160,7 +160,7 @@ export function areaHit(w: World, p: PlayerState, ab: ResolvedAbility, x: number
     for (let i = 0; i < n; i++) {
       const t = list[i];
       strike(w, p, ab, t, amount, dtype, hf | HF.Aoe, tags);
-      if (kb > 0 && t.alive) knockback(t, x, y, kb);
+      if (kb > 0 && t.alive && !lastHit.avoided) knockback(t, x, y, kb);
       if (each) each(w, p, t);
     }
   } finally {

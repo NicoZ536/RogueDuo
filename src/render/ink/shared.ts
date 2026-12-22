@@ -102,6 +102,10 @@ export interface InkSharedUniforms {
   uHero: { value: [Vector4, Vector4] };
   /** Moss that settles on old stone and bark: rgb, a = amount 0..1 (0 = none; set by the environment kit). */
   uMoss: { value: Vector4 };
+  /** Limited sight (fx/signals/gloom.ts): x = darkness 0..1 (0 = off), y = metres of clear sight around the heroes. */
+  uGloom: { value: Vector4 };
+  /** Ring of darkness that closes over a room: centre x / z, radius (m), strength 0..1 (0 = off). */
+  uGloomRing: { value: Vector4 };
   /** Shading detail: x = liquids (1 full, 0 simple), y = height of the scene picture in pixels. */
   uDetail: { value: Vector4 };
   tInkNoise: { value: Texture };
@@ -123,6 +127,8 @@ export const inkShared: InkSharedUniforms = {
   uTime: { value: 0 },
   uHero: { value: [new Vector4(0, 0, 1, 0), new Vector4(0, 0, 1, 0)] },
   uMoss: { value: new Vector4(0.13, 0.17, 0.07, 0) },
+  uGloom: { value: new Vector4(0, 10, 0, 0) },
+  uGloomRing: { value: new Vector4(0, 0, 0, 0) },
   uDetail: { value: new Vector4(1, 0, 0, 0) },
   tInkNoise: { value: inkNoiseTexture },
   tLightMap: { value: neutralLightMap },

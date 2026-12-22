@@ -18,7 +18,7 @@ import { mechState, setBossSpecial } from '../../bosses/framework';
 import { addBuff, removeBuff } from '../../combat/buffs';
 import { dealDamage, killActor } from '../../combat/damage';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
+import { landHit } from '../../combat/hits';
 import { TEAM_PLAYER, type Actor, type Delayed } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
@@ -142,7 +142,8 @@ function noteStep(w: World, d: Delayed): void {
     const t = scratch[i];
     const edge = Math.sqrt(dist2(t.x, t.y, d.x, d.y)) - t.radius;
     if (edge <= prev || edge > cur) continue;
-    if (dealDamage(w, src, t, d.amount, DTYPE_INDEX[d.dtype], HF.Aoe, d.abilityId, null) > 0 && d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
+    dealDamage(w, src, t, d.amount, DTYPE_INDEX[d.dtype], HF.Aoe, d.abilityId, null);
+    landHit(w, src, t, d.statuses, 0, 0, 0);
   }
   d.n0 = cur;
   if (cur < d.n2) {

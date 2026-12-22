@@ -6,7 +6,8 @@ import { AL, AL_PALETTE, band, flames, ring } from './shared';
 /** Censer hanging from the last bone of its chain: pierced bowl, spire lid, embers inside. */
 const censer = (b: string): PartDef[] => [
   { shape: 'lathe', bone: b, profile: [[0.02, -0.2], [0.05, -0.17], [0.15, -0.08], [0.165, 0.0], [0.14, 0.035]], sides: 12, subdiv: 0, lobes: 6, lobeDepth: 0.05, pos: [0, -0.2, 0], color: AL.brass, mat: 'metal' },
-  { shape: 'lathe', bone: b, profile: [[0.142, 0.03], [0.146, 0.09]], sides: 12, pos: [0, -0.2, 0], color: 'accent', emissive: 1 },
+  { shape: 'lathe', bone: b, profile: [[0.15, 0.02], [0.144, 0.05], [0.15, 0.095]], sides: 12, pos: [0, -0.2, 0], color: AL.brass, shade: 0.72, mat: 'metal' },
+  ...[30, 90, 150, 210, 270, 330].map((a): PartDef => ({ shape: 'loft', bone: b, path: [[Math.sin(a / 57.3) * 0.12, -0.31, Math.cos(a / 57.3) * 0.12, 0.007], [Math.sin(a / 57.3) * 0.166, -0.2, Math.cos(a / 57.3) * 0.166, 0.016], [Math.sin(a / 57.3) * 0.15, -0.12, Math.cos(a / 57.3) * 0.15, 0.005]], sides: 4, subdiv: 0, color: 'accent', emissive: 0.75 })),
   ...[0, 60, 120, 180, 240, 300].map((a): PartDef => ({ shape: 'loft', bone: b, path: [[Math.sin((a * Math.PI) / 180) * 0.152, -0.175, Math.cos((a * Math.PI) / 180) * 0.152, 0.012], [Math.sin((a * Math.PI) / 180) * 0.15, -0.1, Math.cos((a * Math.PI) / 180) * 0.15, 0.012]], sides: 4, color: AL.brass, mat: 'metal' })),
   { shape: 'lathe', bone: b, profile: [[0.16, 0.085], [0.12, 0.13], [0.05, 0.16], [0.035, 0.22], [0.0, 0.27]], sides: 12, lobes: 6, lobeDepth: 0.08, pos: [0, -0.2, 0], color: AL.brass, mat: 'metal', shade: 0.9 },
   ...flames(b, [0, 0.03, 0], 0.045, 0.15, 2, 5),

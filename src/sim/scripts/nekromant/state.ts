@@ -9,8 +9,7 @@ import type { CastCtx } from '../../abilities/types';
 import type { ResolvedAbility } from '../../build/ability';
 import { damageProp, dealDamage, hitOpt } from '../../combat/damage';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
-import { knockback } from '../../core/collision';
+import { landHit } from '../../combat/hits';
 import type { Actor } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import { World } from '../../core/world';
@@ -40,6 +39,8 @@ export class CarryEntry {
   maxHp = 1;
   dmgMul = 1;
   extra = false;
+  /** Rising units: World.roomSerial of the explosion. */
+  room = -1;
 }
 
 export class NeState {
@@ -51,7 +52,12 @@ export class NeState {
   ghostGained = 0;
   /** Ätherhaut: next time the shield effect may be shown. */
   shieldFxAt = 0;
+  /** Knochenpanzer holds: it bursts when its shield is gone (watched by the class step). */
+  armor = false;
   readonly carry: CarryEntry[] = [];
+  /** Blown up minions (Leichenexplosion) that will get up again; `id` = number of the pending rise. */
+  readonly rising: CarryEntry[] = [];
+  riseSeq = 0;
 }
 
 const states = new WeakMap<PlayerState, NeState>();
@@ -120,9 +126,7 @@ export function areaHit(w: World, src: Actor, ab: ResolvedAbility, x: number, y:
       hitOpt.critDmgBonus = pr.critDmgBonus ?? 0;
       hitOpt.armorPen = pr.armorPen ?? 0;
       dealDamage(w, src, t, amount * (mul ? mul(t) : 1), dt, ab.hf | HF.Aoe, ab.id, ab.tags);
-      if (!t.alive) continue;
-      if (ab.statuses.length > 0) applyHitStatuses(w, src, t, ab.statuses);
-      if (pr.knockback) knockback(t, x, y, pr.knockback);
+      if (t.alive) landHit(w, src, t, ab.statuses, pr.knockback ?? 0, x, y);
     }
   } finally {
     depth--;

@@ -225,6 +225,39 @@ Lebensbalken (Gegner unter 100 %, Elite immer, Boss nie) und Schadenszahlen sind
   Füllung bis zum Einschlag, verbündete dünner in Stilfarbe (`danger | boss | hazard | heal | soul`).
 - Nicht vom Renderer behandelt: `float` (Text → HUD, Position über `camera.worldToScreen`), `sfx`, `announce`.
 
+### Zeichen des Raums (`fx/signals`)
+
+Alles Gefährliche oder Wirksame, das zu keiner Entity gehört, zeichnet `RoomSignals` (ein Objekt im `VfxSystem`, beginnt mit
+`vfx.enterRoom(layout, env)` nach dem Raumaufbau). Bilder und Vokabular stehen als Daten in `fx/signals/data.ts`:
+
+| Teil | Quelle in der Sim | Erweitern mit |
+|---|---|---|
+| `hazards` | `RoomLayout.hazards`, `hazard`-Events (`warn/on/off`, `dir`), `env pool_<id>_<Radius·10>` | `registerHazardLook(visual, look)` |
+| `flow` | Schwerkraft- und Windansagen (`ab_gravity_arrow`, `wind_warn_sand` …): Pfeile in der Warnung, Striche solange es zieht | `registerFlow(look, when)` |
+| `weather` | `RoomLayout.weather`, `env weather_<id>`; Qualitätsschalter `quality.weather` | `registerWeather(id, look)` |
+| `gloom` | `RoomLayout.darkness`, `env darkness_<0..100>`, `eclipse_warn` / `eclipse_strike` (Ring von außen) | `ECLIPSE`, `EnvOwned.sight` |
+| `bond` | `env bond_*`, `soul_overfill` | `registerBondState(change, look)` |
+| `standing` | `vfx court_row`, `soul_echo` (Dauer in `dur`), `shield_holy_seal` | `STANDERS`, `STANDERS_LEAVE` |
+
+**Wer zeichnet?** `EnvironmentInstance.owns = { hazards, weather, wind, sight }`. Ohne Angabe gilt: Ein Kit mit `handleHazard`
+zeichnet Gefahren, Wetter und Sturmmaterie selbst, eines ohne nichts davon. `hazards` darf eine Prüfung je `HazardDef.id` sein.
+Richtungspfeile bleiben immer bei der gemeinsamen Schicht; `handleWind(dir)` sagt dem Kit, wohin sein Sturm zeigen muss.
+`handleHazard` erhält als vierten Wert `dir`, `handlePropMove(index, x, y, rot)` meldet bewegte Requisiten (während des
+Raumaufbaus gesammelt und danach nachgereicht).
+
+**Stimmungen:** `lighting/moods.ts`. Jede `env`-Änderung sucht zuerst ein Profil `'<scene>[/<theme>]:<change>'`, dann eine
+`Mood` aus der Tabelle (`registerMood`), die auf das Grundprofil angewandt wird, ohne die Sonne zu bewegen. `seal_restored`
+gilt wie `seal_restore`; Stimmungen mit `hold` geben nach ihrer Zeit an die vorige zurück.
+
+**Gegner lesen** (`fx/condition.ts`): drei Rüstungen (`Shielded` = kreisende Schildblätter, `Invulnerable` = stiller Doppelring,
+`Reflecting` = rot-weiße Scherben), offene Seite (`WeakBack` / `WeakFront` = goldene Klammer am Boden, `Exposed` = Riss),
+höchstens drei Medaillen nach Wichtigkeit (`SIGNS`). `Ghost` = Schraffurkörper ohne Ring und Balken (kann nicht wehtun),
+`AltForm` = zweites Gesicht. `Exposed` zählt verbreitete Status wie `vulnerable`, `mark`, `curse` nicht mit.
+
+**Dinge:** `SnapEntity.extra` ≥ 8 an Interactables = Fortschrittsring (kleinere Werte sind Zahlen mit eigener Bedeutung),
+an Requisiten = Variante. `StaticVisualDef.shelter { radius, color }` zeichnet den Schutzkreis, solange `Active` steht;
+`Locked` = Kreuz darüber. Fallen (`trap_*`-Zonen) sind dünn, bis `Active` sie scharf meldet.
+
 ## 6. Umgebung und Licht
 
 `registerEnvironmentKit('fluesterwald' | 'fluesterwald/<theme>', (layout, ctx) => EnvironmentInstance)`.
@@ -278,7 +311,8 @@ Harness-Parameter: `scene=arena|gallery|portraits`, `quality=low|medium|high|ult
 `env=<change>`, `dynres=1`, `lose=1` (Kontextverlust), `ui=0`, `pitch=<Grad>`, `focus=x,y`, `boss=<id>`, `weapon=`, `weapon2=`.
 Standbilder für Look-Arbeit: `stage=calm|fight|boss|grove|lineup|solo` (feste Aufstellungen in `harness/stage.ts`),
 `still=<Sekunden>` (hält deterministisch an diesem Zeitpunkt), `layout=<url>` (RoomLayout als JSON), `theme=`; für `solo`
-zusätzlich `model=`, `anim=`, `at=t1,t2…`, `walk=`, `facing=`. Die Galerie zeigt jedes registrierte Rezept, alle
+zusätzlich `model=`, `anim=`, `at=t1,t2…`, `walk=`, `facing=`. Raumzeichen: `scene=signals&board=hazards|abgrund|wueste|gravity|
+storm|dark|status|armour|phantoms|lamps|court|seal|bond|hits|plain`, dazu `weather=`, `darkness=`, `apart=`, `env=a,b`. Die Galerie zeigt jedes registrierte Rezept, alle
 Waffenvarianten der Klassen und je ein Stand-in pro Archetyp. Fixtures (Klassen-/Gegner-/Projektil-Defs) registriert
 der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
 
@@ -287,7 +321,7 @@ der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
 - Auf echter Hardware noch nicht gemessen (headless nur SwiftShader): Bildraten, GPU-Timer und Half-Float-Pfad auf iOS
   sind unbestätigt; der RGBA8-Fallback ist implementiert, aber nicht separat getestet.
 - Umgebungen: Nur der Flüsterwald hat einen eigenen Look; Zuflucht, Training und Gebiete 2–7 laufen über `genericLook()`.
-  `fog: 'volumetric'`, `liquids`, `ao`, `weather` wertet der Kern nicht aus. Nebel ist `FogExp2` plus Nebelflächen.
+  `fog: 'volumetric'`, `liquids`, `ao` wertet der Kern nicht aus. Nebel ist `FogExp2` plus Nebelflächen.
 - Der Raumaufbau (Boden malen, pflanzen, verschmelzen) läuft in kleinen Schritten hinter der Blende, siehe PERFORMANCE.md §11.
 - VFX: nur Default-Pulse, kein Partikelsystem; `QualitySettings.particles` wird vom Kern nicht ausgewertet.
 - Elite: farbiger Fresnel-Rand + Bodenrune in Affixfarbe, zusätzlich zur Tuschekontur, die jede Figur hat.

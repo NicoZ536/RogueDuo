@@ -129,7 +129,10 @@ Gemessene Größen (`tests/unit/net/measure.test.ts`, QR-Fehlerkorrektur M bis 1
 
 Nach einem Verbindungsabbruch können dieselben Sitzungen den Austausch wiederholen (`createOffer()` erneut);
 die Sitzung wird dann fortgesetzt, nicht neu begonnen. Der Austausch muss innerhalb von `reconnectWindowMs` begonnen
-werden; solange er läuft, bleibt das Fenster bis zu 3 min offen (`manualAnswerWaitMs`).
+werden; solange er läuft, bleibt das Fenster bis zu 3 min offen (`manualAnswerWaitMs`). Offline gilt für den Gast ein
+längeres Fenster, weil nur ein neuer Austausch ihn zurückbringt: angezeigt werden 240 s (`offlineGuestWindowMs`), gehalten
+wird die Sitzung bis zu 420 s, damit ein spät begonnener Austausch seine volle Zeit bekommt. Der Host spielt nach seinen
+60 s allein weiter; seine Sitzung bleibt fortsetzbar, ein später Austausch bringt den Partner zurück.
 
 **Neu verbinden im Spiel:** Reißt eine Offline-Sitzung ab, kann kein Vermittlungsdienst helfen. Das Abbruch-Fenster zeigt dann
 „Per QR neu verbinden“ (`src/ui/game/reconnectQr.ts`): beide wiederholen den Code-Tausch, die laufende Sitzung geht weiter. Geprüft mit
@@ -199,6 +202,12 @@ Fehlerzuordnung (`LobbyError`):
      (ICE über TURN oder Mobilfunk braucht unter Umständen länger).
   4. Nach `reconnectWindowMs` (60 s): `disconnected {final:true}`. Der Host öffnet die Lobby wieder
      (derselbe Code, Gültigkeit verlängert), der Client schließt mit `timeout`.
+- **Zurück nach einem Neustart der App:** Solange beide spielen, verlängert der Host den Lobby-Code laufend. Der Partner kommt
+  über das Hauptmenü („Zurück zu deinem Partner“, 15 min lang), den Code, den QR-Code oder den Link zurück. Beim Host
+  erscheint die Beitrittsfrage im Spiel (`src/ui/screens/lobby/joinAssist.ts`): groß in der Mitte, wenn das Spiel auf den
+  Partner wartet, sonst am Rand. Wer mit demselben Namen und derselben Klasse zurückkommt, findet Segen, Lebenspunkte,
+  Tränke und Ultimate-Ladung wieder (`src/sim/players/seat.ts`). Ist der Partner endgültig weg, schließt die Lobby nach
+  15 min (`lobbyTtl`). Geprüft mit `tests/e2e/net/ingame-rejoin.cjs`.
 - **Zuverlässige Nachrichten überleben Reconnects:** Jede Nachricht trägt eine Sequenznummer je Sender; unbestätigte
   Nachrichten werden nach der Wiederverbindung erneut gesendet, der Empfänger verwirft Doppelte. Während
   `reconnecting` wird gepuffert (Grenze 4000 Nachrichten / 8 Mio. Zeichen, danach endet die Sitzung).

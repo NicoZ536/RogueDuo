@@ -83,7 +83,7 @@ export function plateLoad(w: World, n: Float64Array, at: number, x: number, y: n
       if (n[at] >= settle) {
         n[at] = 0;
         n[at + 1] = w.time + echoTime(w, echo);
-        w.vfx('soul_echo', x, y, undefined, undefined, ent);
+        w.vfx('soul_echo', x, y, undefined, undefined, ent, echoTime(w, echo));
         w.emit({ t: 'float', text: 'Seelenecho', x, y: y - 0.5, style: 'synergy' });
       }
     } else if (on < 0) n[at] = 0;

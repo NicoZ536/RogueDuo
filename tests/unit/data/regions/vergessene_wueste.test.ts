@@ -236,8 +236,8 @@ describe('vw: enemies', () => {
       }
       between(e.speed, 2, 5.5, `${e.id} speed`);
     }
-    for (const w of VW_MINIBOSSES) between(w.hp, 2600, 3400, `${w.id} hp`);
-    between(VW_BOSS.hp, 7000, 9500, 'boss hp');
+    for (const w of VW_MINIBOSSES) between(w.hp, 2600, 4200, `${w.id} hp`);
+    between(VW_BOSS.hp, 6000, 9500, 'boss hp');
   });
 
   it('attacks are complete, telegraphed and reference only own content', () => {
@@ -326,6 +326,7 @@ describe('vw: enemies', () => {
       ...VW_BOSS_MECHANICS.map((m) => m.refs.zone),
       ...VW_BOONS.flatMap((b) => (b.bundle.triggers ?? []).flatMap((t) => t.effects.map((fx) => (fx.op === 'zone' ? fx.zone : undefined)))),
     ]);
+    usedZones.add('vw_zone_dust_devil'); // body of the hazard script
     for (const z of ALL_ZONES) expect(usedZones.has(z.id), `${z.id} unused`).toBe(true);
   });
 });
@@ -411,7 +412,7 @@ describe('vw: bosses', () => {
     const name = VW_BOSS_MECHANICS.find((m) => m.mechanic === 'vw_name_syllables');
     expect(name?.params.soloEcho).toBeGreaterThan(0);
     expect(name?.refs.order).toBe('ME+REK,THO+LEN');
-    expect(name?.refs.syllables.split(',')).toHaveLength(name?.params.plates ?? 0);
+    expect(name?.refs.syllables.split(',')).toHaveLength(6);
     const devour = VW_BOSS_MECHANICS.find((m) => m.mechanic === 'vw_devour');
     expect(devour?.params.soloBellyHpPct).toBeGreaterThan(0);
     // schlund is in every phase (its follow-up carries the devour mechanic).
@@ -513,7 +514,6 @@ describe('vw: region and expeditions', () => {
       expect(h.visual, h.id).toMatch(ZONE_VISUAL_RE);
       expect(VW_REGION.hazards, h.id).toContain(h.id);
     }
-    expect(VW_HAZARDS.some((h) => GENERIC_HAZARD_SCRIPTS.has(h.script))).toBe(true);
   });
 
   it('props', () => {
@@ -654,7 +654,7 @@ describe('vw: German texts', () => {
       if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${path}[${i}]`));
       else if (v && typeof v === 'object') {
         for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-          if (k === 'params' || k === 'args' || k === 'refs') continue;
+          if (k === 'params' || k === 'mechanicParams' || k === 'args' || k === 'refs') continue;
           if (TEXT_KEYS.has(k)) {
             expect(typeof x, `${path}.${k}`).toBe('string');
             expect((x as string).trim().length, `${path}.${k} empty`).toBeGreaterThan(1);

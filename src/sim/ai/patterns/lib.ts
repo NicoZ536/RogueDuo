@@ -12,9 +12,9 @@ import { SIM_DT, STATUS_IDS } from '../../../shared/ids';
 import { distToSegment } from '../../../shared/math';
 import { EntKind, type TelegraphShape } from '../../api';
 import { spawnZone } from '../../abilities/zones';
-import { dealDamage } from '../../combat/damage';
+import { dealDamage, lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
+import { landHit } from '../../combat/hits';
 import { knockback } from '../../core/collision';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type AiState, type Delayed, type StatusOnHit, type Zone } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
@@ -162,8 +162,7 @@ function blastFire(w: World, d: Delayed): void {
       const t = scratch[i];
       if (t === src) continue;
       dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
-      if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
-      if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
+      landHit(w, src, t, d.statuses, d.knockback, d.x, d.y);
     }
   }
   if (d.vfx) w.vfx(d.vfx, d.x, d.y, 0, d.radius);
@@ -235,8 +234,7 @@ function linesFire(w: World, d: Delayed): void {
     }
     if (!inside) continue;
     dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
-    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
-    if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
+    landHit(w, src, t, d.statuses, d.knockback, d.x, d.y);
   }
   if (d.vfx) for (let k = 0; k < arms; k++) w.vfx(d.vfx, d.x, d.y, d.dir + (k * Math.PI * 2) / arms, len);
 }
@@ -316,9 +314,15 @@ function waveStep(w: World, d: Delayed): void {
       if (rel > step / 2) rel = step - rel;
       if (rel <= d.n3 / 2) continue;
     }
+    if (t.player) {
+      // whoever runs along with the front meets it again every tick: once is enough (waves have no telegraph of
+      // their own, the field holds the players already hit)
+      const bit = 1 << t.player.index;
+      if (d.teleId & bit) continue;
+      d.teleId |= bit;
+    }
     dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
-    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
-    if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
+    landHit(w, src, t, d.statuses, d.knockback, d.x, d.y);
   }
   d.n0 = cur;
   if (cur < d.n2) {
@@ -501,8 +505,7 @@ function lineWaveStep(w: World, d: Delayed): void {
       if (Math.abs(rel - lane / 2) <= d.n3 / 2) continue;
     }
     dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
-    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
-    if (d.knockback > 0) knockback(t, t.x - cx, t.y - cy, d.knockback);
+    landHit(w, src, t, d.statuses, d.knockback, t.x - cx, t.y - cy);
   }
   d.n0 = cur;
   if (cur < d.n2) {
@@ -542,8 +545,7 @@ function rawBlastFire(w: World, d: Delayed): void {
     const t = scratch[i];
     if (t === src) continue;
     dealDamage(w, src, t, d.amount, dt, d.hf, d.abilityId, null);
-    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
-    if (d.knockback > 0) knockback(t, d.x, d.y, d.knockback);
+    landHit(w, src, t, d.statuses, d.knockback, d.x, d.y);
   }
   if (d.vfx) w.vfx(d.vfx, d.x, d.y, 0, d.radius);
   const zd = d.ref as ZoneDef | null;
@@ -628,7 +630,7 @@ export function hitRect(c: AttackCtx, x: number, y: number, dir: number, len: nu
     if (along < -t.radius || along > len + t.radius) continue;
     if (Math.abs(-rx * cy + ry * cx) > half + t.radius) continue;
     enemyStrike(c, t, mul, hf);
-    if (kb > 0) knockback(t, x, y, kb);
+    if (kb > 0 && !lastHit.avoided) knockback(t, x, y, kb);
     k++;
   }
   return k;

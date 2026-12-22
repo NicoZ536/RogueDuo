@@ -5,8 +5,11 @@
 import { describe, expect, it } from 'vitest';
 import '../../../../../src/data/content/enemies';
 import type { SimEvent } from '../../../../../src/sim/api';
+import type { GameSimImpl } from '../../../../../src/sim';
+import { reach, walkMask } from '../../../../../src/sim/world/validate';
 import { roomMeta } from '../../../../../src/sim/world/roomgen';
-import { Bots, DB, SETUP, drain, loadout, mkSim, scene } from '../../expedition/kit';
+import { DB, SETUP, drain, loadout, mkSim, scene } from '../../expedition/kit';
+import { SmashBots } from './smash';
 
 interface Run {
   success: boolean;
@@ -18,11 +21,24 @@ interface Run {
   events: SimEvent[];
   time: number;
 }
+/** Is this place closed for somebody who smashes nothing, but open for somebody who does? */
+function needsSwing(sim: GameSimImpl, what: string): boolean {
+  const at = /@ ([\d.]+),([\d.]+)/.exec(what);
+  if (!at) return false;
+  const l = sim.layout;
+  const live = { ...l, props: l.props.filter((p) => p.ent === 0 || !sim.world.deadProps.has(p.ent)) };
+  const open = (smash: boolean): boolean => {
+    const seen = reach(live, walkMask(live, undefined, smash), l.spawns[0]);
+    for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) if (Math.hypot(ox, oy) <= 1.5 && seen[Math.floor(Number(at[2]) + oy) * l.w + Math.floor(Number(at[1]) + ox)]) return true;
+    return false;
+  };
+  return !open(false) && open(true);
+}
 function play(expeditionId: string, players: number, seed: number): Run {
   const sim = mkSim(players === 2 ? [loadout('vernichter'), loadout('arkanistin')] : [loadout('arkanistin')], seed);
   drain(sim);
   sim.startExpedition({ ...SETUP, regionId: 'frostkrone', expeditionId, seed });
-  const bots = new Bots(sim);
+  const bots = new SmashBots(sim);
   const out: Run = { success: false, rooms: [], themes: [], warnings: [], repairs: [], gaveUp: [], events: bots.events, time: 0 };
   let last = -1;
   let seen = 0;
@@ -35,12 +51,8 @@ function play(expeditionId: string, players: number, seed: number): Run {
         out.themes.push(sim.layout.theme);
         out.repairs.push(...roomMeta(sim.layout).warnings);
       }
-      // coins lying among crates only need a swing at the crates (the bots do not smash them)
-      for (; seen < bots.gaveUp.length; seen++) {
-        const at = /@ ([\d.]+),([\d.]+)/.exec(bots.gaveUp[seen]);
-        const near = at && sim.layout.props.some((p) => DB.props.get(p.def).destructible && Math.hypot(p.x - Number(at[1]), p.y - Number(at[2])) < 1.2);
-        if (!near) out.gaveUp.push(bots.gaveUp[seen]);
-      }
+      // the bots smash nothing but ice walls: what an urn or a figure walls in only needs a swing at it
+      for (; seen < bots.gaveUp.length; seen++) if (!needsSwing(sim, bots.gaveUp[seen])) out.gaveUp.push(bots.gaveUp[seen]);
       if (sim.run.summary) {
         out.success = sim.run.summary.success;
         out.warnings = scene(sim).warnings.slice();
@@ -56,7 +68,9 @@ function play(expeditionId: string, players: number, seed: number): Run {
 
 /** Themes each stage may show (docs/regions/frostkrone.md, section f). */
 const STAGE_THEMES: Record<string, string[]> = {
-  fk_exp1: [],
+  fk_exp1: ['fk_nordpass', 'fk_gefrorener_zug', 'fk_gletscherspalte'],
+  fk_exp2: ['fk_hochfirn', 'fk_gletscherspalte', 'fk_gefrorener_zug'],
+  fk_exp3: ['fk_stille_halle', 'fk_hochfirn'],
 };
 
 describe('frostkrone: story expeditions with bots', () => {

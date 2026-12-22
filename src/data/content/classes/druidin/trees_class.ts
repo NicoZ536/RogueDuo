@@ -92,7 +92,7 @@ const nodes: TalentNode[] = [
     pos: { x: 7, y: 1 },
     requires: ['drc_tauperlen'],
     requiredPoints: 3,
-    perRank: { abilityMods: [param('dr_heilkreis', 'healCoeff', 'inc', 0.1)] },
+    perRank: { abilityMods: [param('dr_heilkreis', 'healCoeff', 'inc', 0.1), param('dr_heilkreis', 'healPct', 'inc', 0.1)] },
     previewAbility: 'dr_heilkreis',
   },
 

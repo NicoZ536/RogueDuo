@@ -235,7 +235,7 @@ registerHazardScript('darkness', {
 
 // ── cloud: lingering cloud that drifts on a circle around its origin ─────────
 // params: tick, drift (m/s), driftRadius. Centre(t) = origin + driftRadius·(cos, sin)(phase + drift/driftRadius·t);
-// the renderer reproduces the motion from the same formula with Snapshot.time (room time).
+// the renderer reproduces the motion from the same formula with Snapshot.time (FrameView.simTime).
 export function cloudCentre(h: HazardRuntime, time: number, out: { x: number; y: number }): void {
   const p = h.def.params;
   const R = p.driftRadius ?? 0;
@@ -250,8 +250,8 @@ export function cloudCentre(h: HazardRuntime, time: number, out: { x: number; y:
 }
 const cloudPos = { x: 0, y: 0 };
 registerHazardScript('cloud', {
-  init(_w, h) {
-    h.n[0] = 0; // local time
+  init(w, h) {
+    h.n[0] = w.time; // the clock of the snapshots
   },
   step(w, h, dt) {
     h.n[0] += dt;

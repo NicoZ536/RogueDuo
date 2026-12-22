@@ -57,19 +57,6 @@ export const bell = (_v: number): P[] => [
   ...crest([0, -1.12, 0.71], [16, 0, 0], 0.5, AK.ironLight, 0.05),
   ...chainRun([0, 0.2, 0], [0, 2.6, 0], 0, 0.11, AK.iron),
 ];
-/** Gallows crane that holds the bell over the pyre: mast and arm; the arm ends at the origin, mast towards −X. */
-export const gallows = (_v: number): P[] => [
-  cut([1.5, 0.6, 1.5], [-4.6, -0.05, 0], 3, { color: AK.basaltDark }),
-  bar([-4.6, 0.4, 0], [-4.6, 7.2, 0], 0.24, AK.charLight, { mat: 'wood', sides: 7, r1: 0.18 }),
-  { shape: 'loft', bone: B, path: [[-4.9, 6.7, 0, 0.17], [-2.4, 7.05, 0, 0.17], [0.4, 6.9, 0, 0.13]], sides: 6, subdiv: 1, color: AK.char, mat: 'wood' },
-  bar([-4.6, 4.7, 0], [-2.6, 6.95, 0], 0.13, AK.charLight, { mat: 'wood', sides: 6 }),
-  ...[1.6, 3.4, 5.2].map((y): P => ({ shape: 'torus', bone: B, r: 0.24, tube: 0.05, segs: 9, sides: 4, pos: [-4.6, y, 0], color: AK.iron, mat: 'metal' })),
-  { shape: 'torus', bone: B, r: 0.26, tube: 0.07, segs: 12, sides: 5, pos: [0, 6.8, 0], rot: [90, 0, 0], color: AK.iron, mat: 'metal' },
-  ...chainRun([-0.2, 6.9, 0], [-4.6, 6.6, 0], 0.3, 0.1, AK.ironLight),
-  bar([-4.6, 1.2, 0.6], [-4.6, 0.2, 1.3], 0.09, AK.char, { mat: 'wood' }),
-  bar([-4.6, 1.2, -0.6], [-4.6, 0.2, -1.3], 0.09, AK.char, { mat: 'wood' }),
-];
-
 /** Drum of a chain winch (dressing behind the shared lever visual), axis along X; the chain leaves towards −Z. */
 export const winch = (v: number): P[] => [
   ...[-0.85, 0.85].flatMap((x, i): P[] => [

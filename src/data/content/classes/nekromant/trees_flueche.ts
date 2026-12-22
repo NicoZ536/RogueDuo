@@ -183,7 +183,7 @@ export const NE_TREE_FLUECHE: TalentTreeDef = {
         dv: { v: ranks(2, 40), v2: ranks(2, 1) },
         requires: ['nef_grabesgriff'],
         preview: 'ne_grabesgriff',
-        perRank: { abilityMods: [pm('ne_grabesgriff', 'coeff', 0.4), pm('ne_grabesgriff', 'weakenDuration', 1)] },
+        perRank: { abilityMods: [pm('ne_grabesgriff', 'coeff', 0.4, 'inc'), pm('ne_grabesgriff', 'weakenDuration', 1)] },
         atMax: { abilityMods: [fl('ne_grabesgriff', 'gg_silence'), pm('ne_grabesgriff', 'silenceDuration', 2)] },
       },
     ),

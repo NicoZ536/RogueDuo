@@ -391,7 +391,7 @@ function courtRows(w: World, a: Audience, count: number): void {
     const s = 2 + (len * (k + 0.5)) / per;
     for (const side of [-1, 1]) {
       const o = a.at + (side * a.width) / 2;
-      w.vfx('court_row', a.vertical ? o : s, a.vertical ? s : o, side > 0 ? Math.PI : 0, 1);
+      w.vfx('court_row', a.vertical ? o : s, a.vertical ? s : o, a.vertical ? (side > 0 ? Math.PI : 0) : (side > 0 ? -Math.PI / 2 : Math.PI / 2), 1);
     }
   }
 }

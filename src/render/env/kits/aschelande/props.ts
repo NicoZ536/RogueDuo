@@ -8,18 +8,23 @@ import { registerInteractableVisual, registerPropVisual } from '../../props';
 import type { StaticVisualDef } from '../../props';
 import { gravesFar, hollowFar, hollowRank, powderKeg, siegeWreck, swordHilt, swordRow, tallyStone, warBanner } from './field';
 import { anvil, brazier, chainLink, chainMold, chainPile, coolingTrough, crane, furnace, furnaceFar, hallCurb, hallPillar, hallWall, linkBuried, pitRim, pyre, rails, tub } from './forge';
-import { bell, fresco, gallows, gateHouse, lectern, parapet, rampart, winch, winchChain } from './fortress';
+import { bell, fresco, gateHouse, lectern, parapet, rampart, winch, winchChain } from './fortress';
 import { AK } from './palette';
 import { ashGrass, basaltBroken, basaltColumn, basaltCurb, basaltWall, charredTree, cliff, dune, emberNest, lavaCrust, slagHeap, soot, spire, stones, vent } from './rocks';
 
 const FIRE = (intensity: number, radius: number, z: number, flicker = 0.25): StaticVisualDef['light'] => ({ color: 0xffa26a, intensity: intensity * 0.85, radius, z, flicker });
 
+/** Every piece this kit registered (tests, gallery). */
+export const AL_PROP_IDS: string[] = [];
 let registered = false;
 /** Register the kit pieces (idempotent). */
 export function registerAschelandeProps(): void {
   if (registered) return;
   registered = true;
-  const prop = (id: string, parts: StaticVisualDef['parts'], height: number, variants = 1, more: Partial<StaticVisualDef> = {}): void => registerPropVisual(id, { parts, variants, height, castShadow: false, ...more });
+  const prop = (id: string, parts: StaticVisualDef['parts'], height: number, variants = 1, more: Partial<StaticVisualDef> = {}): void => {
+    AL_PROP_IDS.push(id);
+    registerPropVisual(id, { parts, variants, height, castShadow: false, ...more });
+  };
   const solid = { castShadow: true };
 
   // ── the ids of the region ──────────────────────────────────────────────────────────────────────────────
@@ -76,7 +81,6 @@ export function registerAschelandeProps(): void {
   prop('al_lectern', lectern, 1.5, 1);
   prop('al_winch_drum', winch, 1.5, 2);
   prop('al_winch_chain', winchChain, 5, 1);
-  prop('al_gallows', gallows, 7, 1);
   prop('al_bell', bell, 2, 1);
   prop('al_gate_house', gateHouse, 4.4, 2);
   // walls: `_wall` = full height, `_curb` = towards the camera

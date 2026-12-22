@@ -64,7 +64,9 @@ for (const id of ['mod_elite_rate', 'mod_budget', 'mod_no_orbs', 'mod_cursed_che
 
 registerModifierScript('mod_darkness', {
   onRoomStart(w) {
-    if (w.layout.scene !== 'hub' && w.layout.darkness < 1) w.layout.darkness = 1;
+    if (w.layout.scene === 'hub' || w.layout.darkness >= 1) return;
+    w.layout.darkness = 1;
+    w.emit({ t: 'env', change: 'darkness_100' });
   },
 });
 

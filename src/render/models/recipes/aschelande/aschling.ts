@@ -1,6 +1,7 @@
 /** al_aschling — a knee-high heap of ash clods that will not stay down: two stubs of arms, two embers for eyes. */
 import { tine, tufts } from '../../anatomy';
 import type { ModelRecipe, PartDef } from '../../types';
+import { crust } from './crust';
 import { AL, AL_PALETTE, chunk } from './shared';
 
 export const aschling: ModelRecipe = {
@@ -15,8 +16,9 @@ export const aschling: ModelRecipe = {
   anim: { set: 'al_asche', walkSpeed: 1.4, runSpeed: 3.6, lean: 10, idleScale: 1.3 },
   parts: [
     // body: clods that slid against each other, the biggest one leaning forward
-    chunk('body', [0, -0.04, 0.02], [0.33, 0.27, 0.3], [0, 20, 6], 3, AL.ash, { gloss: 0 }),
-    chunk('core', [0.05, 0.05, 0.03], [0.24, 0.2, 0.22], [10, 50, -14], 8, AL.ash, { gloss: 0, shade: 1.08 }),
+    ...crust('body', [0, -0.03, 0.0], [0.33, 0.27, 0.3], { n: 20, seed: 3, colors: [AL.ash, AL.ashDark], gap: 0.022, lift: 0.03, floor: -0.3, gloss: 0, hollow: true, hot: [{ d: [0.2, 0.8, -0.5], a: 58 }] }),
+    { shape: 'sphere', bone: 'body', r: 1, detail: 1, squash: [0.29, 0.24, 0.27], pos: [0, -0.03, 0], color: AL.soot, mat: 'stone' },
+    chunk('core', [0.04, 0.05, 0.02], [0.23, 0.19, 0.2], [10, 50, -14], 8, AL.ash, { gloss: 0, shade: 1.12 }),
     chunk('core', [-0.1, 0.16, -0.06], [0.14, 0.12, 0.14], [0, 0, 24], 13, AL.ashDark, { gloss: 0 }),
     chunk('lobe_0', [-0.05, -0.05, -0.05], [0.19, 0.15, 0.18], [0, 30, 0], 21, AL.ashDark, { gloss: 0 }),
     chunk('lobe_1', [0.04, -0.06, -0.04], [0.21, 0.17, 0.17], [0, 70, 0], 34, AL.ash, { gloss: 0, shade: 0.92 }),
@@ -27,9 +29,9 @@ export const aschling: ModelRecipe = {
     ...([-0.05, 0.0, 0.05] as const).map((x): PartDef => tine('lobe_0', [[0.09 + x, 0.04, 0.24], [0.1 + x * 1.5, 0.0, 0.33], [0.09 + x * 1.5, -0.06, 0.36]], 0.024, { color: AL.ashDeep, mat: 'stone', sides: 4, subdiv: 0 })),
     ...([-0.05, 0.0, 0.05] as const).map((x): PartDef => tine('lobe_1', [[-0.09 + x, 0.04, 0.24], [-0.1 + x * 1.5, 0.0, 0.33], [-0.09 + x * 1.5, -0.06, 0.36]], 0.024, { color: AL.ashDeep, mat: 'stone', sides: 4, subdiv: 0 })),
     // sockets with an ember in each, one higher than the other
-    ...([[0.115, 0.06, 0.205, 1], [-0.06, 0.03, 0.225, 0.82]] as const).flatMap(([x, y, z, k]): PartDef[] => [
+    ...([[0.12, 0.135, 0.185, 1.12], [-0.065, 0.105, 0.2, 0.95]] as const).flatMap(([x, y, z, k]): PartDef[] => [
       { shape: 'sphere', bone: 'core', r: 0.066 * k, detail: 0, squash: [1.15, 0.85, 0.7], pos: [x, y, z], color: AL.black, mat: 'cloth' },
-      { shape: 'sphere', bone: 'core', r: 0.045 * k, detail: 0, squash: [1.1, 0.8, 0.8], pos: [x, y, z + 0.028], color: 'accent', emissive: 1 },
+      { shape: 'sphere', bone: 'core', r: 0.045 * k, detail: 0, squash: [1.1, 0.8, 0.8], pos: [x, y, z + 0.028], color: 'accent', emissive: 0.75 },
     ]),
     // ash that keeps trickling off
     tufts('body', [0, -0.12, 0], 0.32, 0.3, [{ y: -0.02, n: 15, len: 0.16, droop: 34, w: 0.42 }], { color: AL.ashDeep, mat: 'fur', seed: 6, vary: 0.5 }),

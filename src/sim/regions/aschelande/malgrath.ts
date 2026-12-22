@@ -226,7 +226,7 @@ function winchUsed(w: World, it: Interactable): void {
   it.on = true;
   w.emit({ t: 'sfx', id: 'sfx_plate_down', x: it.x, y: it.y });
   if (echo) {
-    w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id);
+    w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id, y.pulled[i] - w.time);
     w.emit({ t: 'float', text: 'Seelenecho', x: it.x, y: it.y - 0.5, style: 'synergy' });
   } else w.emit({ t: 'float', text: 'Kette gespannt!', x: it.x, y: it.y - 0.5, style: 'synergy' });
 }

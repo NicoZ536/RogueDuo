@@ -17,6 +17,7 @@ import { CC, type Actor } from '../../core/entities';
 import { DTYPE_INDEX } from '../../core/stats';
 import type { World } from '../../core/world';
 import { registerBossMechanic } from '../../enemies/boss';
+import { registerEnemyScript } from '../../enemies/scripts';
 import { spawnEnemy } from '../../enemies/spawn';
 import { setBossSpecial } from '../../bosses/framework';
 import { addCold } from './room';
@@ -37,6 +38,8 @@ interface Cell {
   y: number;
   presses: number;
   amount: number;
+  /** Life of the block after the last blow that counted. */
+  hp: number;
 }
 export interface PrisonLog {
   caught: number;
@@ -48,7 +51,7 @@ interface Prison {
   cells: [Cell, Cell];
   log: PrisonLog;
 }
-const cell = (): Cell => ({ id: 0, block: 0, boss: 0, atk: null, t: 0, x: 0, y: 0, presses: 0, amount: 0 });
+const cell = (): Cell => ({ id: 0, block: 0, boss: 0, atk: null, t: 0, x: 0, y: 0, presses: 0, amount: 0, hp: 0 });
 const prisons = new WeakMap<World, Prison>();
 function prisonOf(w: World): Prison {
   let p = prisons.get(w);
@@ -67,25 +70,32 @@ export function imprisoned(w: World, id: number): boolean {
   return !!p && id !== 0 && (p.cells[0].id === id || p.cells[1].id === id);
 }
 
+/** The block closes around the prisoner of cell `c`. */
+function freeze(w: World, c: Cell, boss: Actor, maxHp: number): boolean {
+  const b = spawnEnemy(w, BLOCK, c.x, c.y, { level: Math.max(1, boss.level), spawnedBy: boss.id, passive: true, spawnDelay: 0 });
+  if (!b) return false;
+  b.maxHp = maxHp;
+  b.hp = c.hp;
+  b.taunt = 3; // the partner's automatic aim turns to the block first
+  b.kbFactor = 0;
+  b.noAi = true;
+  b.targetable = true;
+  c.block = b.id;
+  return true;
+}
 export function imprison(w: World, boss: Actor, atk: EnemyAttackDef, t: Actor, amount: number): boolean {
   const pl = t.player;
   if (!pl || imprisoned(w, t.id)) return false;
   const p = prisonOf(w);
   const c = p.cells[pl.index];
-  const def = spawnEnemy(w, BLOCK, t.x, t.y, { level: Math.max(1, boss.level), spawnedBy: boss.id, passive: true, spawnDelay: 0 });
-  if (!def) return false;
-  def.maxHp = def.hp = Math.max(1, boss.maxHp * ap(atk, 'blockHpPctBossHp', 0.006));
-  def.taunt = 3; // the partner's automatic aim turns to the block first
-  def.kbFactor = 0;
-  def.noAi = true;
-  def.targetable = true;
+  c.x = t.x;
+  c.y = t.y;
+  c.hp = Math.max(1, boss.maxHp * ap(atk, 'blockHpPctBossHp', 0.006));
+  if (!freeze(w, c, boss, c.hp)) return false;
   c.id = t.id;
-  c.block = def.id;
   c.boss = boss.id;
   c.atk = atk;
   c.t = ap(atk, 'prisonDuration', 6);
-  c.x = t.x;
-  c.y = t.y;
   c.presses = 0;
   c.amount = amount;
   p.log.caught++;
@@ -105,9 +115,9 @@ function helper(w: World, index: number): boolean {
 function open(w: World, c: Cell): Actor | null {
   const t = w.getActor(c.id);
   const block = w.getAlive(c.block);
-  if (block) killActor(w, block, null);
   c.id = 0;
   c.block = 0;
+  if (block) killActor(w, block, null);
   if (!t || !t.player) return null;
   removeBuff(t, BUFF);
   if (!hasStatus(t, 'stun')) t.cc &= ~CC.Stun;
@@ -198,6 +208,29 @@ export function openPrisons(w: World): void {
   if (shown.delete(w)) setBossSpecial(w, -1);
 }
 
+function cellOfBlock(w: World, e: Actor): number {
+  const p = prisons.get(w);
+  if (!p) return -1;
+  return p.cells[0].id !== 0 && p.cells[0].block === e.id ? 0 : p.cells[1].id !== 0 && p.cells[1].block === e.id ? 1 : -1;
+}
+const ownerOf = (a: Actor | null): number => (!a ? -1 : a.player ? a.player.index : a.ownerPlayer);
+// only the partner and what fights for him gets through: what the prisoner left behind (servants, shots in the air) does not
+registerEnemyScript(BLOCK, {
+  onDamaged(w, e, src) {
+    const i = cellOfBlock(w, e);
+    if (i < 0) return;
+    const c = prisonOf(w).cells[i];
+    if (ownerOf(src) === 1 - i) c.hp = e.hp;
+    else e.hp = c.hp;
+  },
+  onDeath(w, e, killer) {
+    const i = cellOfBlock(w, e);
+    if (i < 0 || ownerOf(killer) === 1 - i) return;
+    const c = prisonOf(w).cells[i];
+    const boss = w.getAlive(c.boss);
+    if (boss) freeze(w, c, boss, e.maxHp);
+  },
+});
 registerBossMechanic('fk_ice_prison', {
   tick(c) {
     stepPrisons(c.w, c.dt);

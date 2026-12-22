@@ -35,7 +35,8 @@ uniform vec4 uHero[ 2 ];
 float inkStepAside( vec2 at, vec2 south, float from, float to ) {
 	vec2 d = aBase.xy - at;
 	float side = abs( d.x * south.y - d.y * south.x );
-	return smoothstep( from, to, dot( d, south ) ) * ( 1.0 - smoothstep( aBase.z, aBase.z + 1.0, side ) );
+	float reach = mod( abs( aBase.z ), 30.0 );
+	return smoothstep( from, to, dot( d, south ) ) * ( 1.0 - smoothstep( reach, reach + 1.0, side ) );
 }
 #endif
 varying vec3 vViewPosition;
@@ -80,17 +81,30 @@ void main() {
 		// The room is a stage with an open front: a tree, column or arch between the camera and a hero (or the middle of
 		// the picture) draws back into its foot and leaves a stump. The whole piece moves, so there is no raster and no
 		// half a crown, and the contour stays clean.
-		if ( aBase.z > 0.0 && worldPosition.y > aBase.w ) {
+		if ( aBase.z != 0.0 && worldPosition.y > aBase.w ) {
 			vec3 fwd = - vec3( viewMatrix[ 0 ].z, viewMatrix[ 1 ].z, viewMatrix[ 2 ].z );
 			vec2 south = - normalize( fwd.xz + vec2( 0.0, - 1e-4 ) );
 			vec2 focus = cameraPosition.xz + fwd.xz * ( ( cameraPosition.y - 0.7 ) / max( 0.2, - fwd.y ) );
-			float gone = inkStepAside( focus, south, 1.2, 2.8 );
+			// the lower third belongs to the fight and the thumbs: over its whole width
+			float gone = smoothstep( 1.4, 3.2, dot( aBase.xy - focus, south ) );
 			gone = max( gone, uHero[ 0 ].w * inkStepAside( uHero[ 0 ].xy, south, 0.5, 1.7 ) );
 			gone = max( gone, uHero[ 1 ].w * inkStepAside( uHero[ 1 ].xy, south, 0.5, 1.7 ) );
-			vec3 foot = vec3( aBase.x, aBase.w, aBase.y );
-			worldPosition.xyz = foot + ( worldPosition.xyz - foot ) * ( 1.0 - gone );
-			// what is left closes into a low mound: it looks at the sky, so moss and light settle on it
-			objectNormal = mix( objectNormal, vec3( 0.0, 1.0, 0.0 ), smoothstep( 0.5, 1.0, gone ) );
+			if ( aBase.z < 0.0 ) {
+				// walls and columns are as wide below as above: they only sink (a rest of height keeps their layers apart)
+				float above = worldPosition.y - aBase.w;
+				worldPosition.y = aBase.w + above * ( 1.0 - 0.96 * gone );
+				if ( aBase.z > - 30.0 ) {
+					// a column: the shaft closes into its broken face; its capital must not land on it as a slab
+					float shut = gone * smoothstep( 0.35, 1.3, above );
+					worldPosition.xz = aBase.xy + ( worldPosition.xz - aBase.xy ) * ( 1.0 - 0.98 * shut );
+					objectNormal = mix( objectNormal, vec3( 0.0, 1.0, 0.0 ), 0.5 * shut );
+				}
+			} else {
+				vec3 foot = vec3( aBase.x, aBase.w, aBase.y );
+				worldPosition.xyz = foot + ( worldPosition.xyz - foot ) * ( 1.0 - gone );
+				// what is left closes into a low mound: it looks at the sky, so moss and light settle on it
+				objectNormal = mix( objectNormal, vec3( 0.0, 1.0, 0.0 ), smoothstep( 0.5, 1.0, gone ) );
+			}
 			vFx.x *= 1.0 - gone;
 		}
 	#endif
@@ -132,6 +146,8 @@ uniform vec3 uEclipseDirW;
 uniform float uTime;
 uniform vec4 uHero[ 2 ];
 uniform vec4 uMoss;
+uniform vec4 uGloom;
+uniform vec4 uGloomRing;
 uniform sampler2D tInkNoise;
 uniform sampler2D tLightMap;
 #ifdef INK_CHARACTER
@@ -267,6 +283,8 @@ void main() {
 	vec3 Nw = normalize( ( vec4( N, 0.0 ) * viewMatrix ).xyz );
 	float fres = 1.0 - ndv;
 
+	// 0..1: a cushion of moss or leaves that looks at the sky (it keeps its drawn grain in full light)
+	float nap = 0.0;
 	#ifdef INK_PROP
 		// moss settles on everything old that looks at the sky: weathered stone and bark, thinning out with height
 		if ( matId > 9.5 || ( matId > 5.5 && matId < 6.5 && uMoss.a > 0.0 && gloss < 0.05 && vWorldPos.y > - 0.4 ) ) {
@@ -278,6 +296,11 @@ void main() {
 			albedo = mix( albedo, uMoss.rgb * ( 0.7 + 0.6 * mn ), mossy );
 			albedo *= 1.0 - 0.45 * rim;
 			if ( mossy > 0.5 ) matId = 7.0;
+		}
+		if ( matId > 6.5 && matId < 7.5 ) {
+			nap = smoothstep( 0.55, 0.85, Nw.y );
+			vec4 grain = texture2D( tInkNoise, vWorldPos.xz * 0.27 );
+			albedo *= mix( 1.0, 0.74 + 0.44 * smoothstep( 0.3, 0.7, grain.b * 0.6 + grain.r * 0.4 ), nap );
 		}
 	#endif
 
@@ -460,10 +483,11 @@ void main() {
 		float w2 = smoothstep( 0.82, 1.0, dark ) * 0.3 * hatchAmt;
 	#endif
 	float hatch = max( inkHatch( hp, ax1, al1, w1, fp ), inkHatch( hp, ax2, al2, w2, fp ) );
-	if ( dark * stippleAmt > 0.02 ) {
+	float grainy = max( dark, nap * 0.5 );
+	if ( grainy * stippleAmt > 0.02 ) {
 		vec3 an = abs( Nw );
 		vec2 sq = an.y > 0.6 ? vWorldPos.xz : ( an.x > an.z ? hp.zy : hp.xy );
-		hatch = max( hatch, inkStipple( sq, dark * stippleAmt, fp ) * uHatch.w );
+		hatch = max( hatch, inkStipple( sq, grainy * stippleAmt, fp ) * uHatch.w );
 	}
 	float hatchStrength = uHatch.y;
 	#ifdef INK_CHARACTER
@@ -531,6 +555,26 @@ void main() {
 			col += uCorona.rgb * ( uCorona.a * corona * 0.3 );
 		#endif
 	#endif
+
+	// ── limited sight: beyond the light of the heroes the plate is hatched shut ──────────────────────────────
+	if ( uGloom.x + uGloomRing.w > 0.001 ) {
+		float gn = texture2D( tInkNoise, vWorldPos.xz * 0.083 ).b - 0.5;
+		float far = 1e3;
+		if ( uHero[ 0 ].w > 0.01 ) far = min( far, length( vWorldPos.xz - uHero[ 0 ].xy ) );
+		if ( uHero[ 1 ].w > 0.01 ) far = min( far, length( vWorldPos.xz - uHero[ 1 ].xy ) );
+		if ( far > 999.0 ) far = 0.0;
+		float gloom = uGloom.x * smoothstep( uGloom.y, uGloom.y * 1.3 + 2.4, far + gn * 2.2 );
+		gloom = max( gloom, uGloomRing.w * smoothstep( - 1.4, 1.8, length( vWorldPos.xz - uGloomRing.xy ) + gn * 2.6 - uGloomRing.z ) );
+		// lamps, fires and glowing plants cut their own hole into it
+		gloom *= 1.0 - 0.75 * saturate( inkLum( glow ) * 1.3 + inkLum( pointSum ) * 1.6 );
+		#ifdef INK_CHARACTER
+			gloom *= 0.5; // whoever comes out of the dark is seen before he strikes
+		#endif
+		vec3 gx = vec3( 0.7986, 0.0, 0.6018 );
+		float gl = inkHatch( vWorldPos + vWorldPos.y * vec3( 0.4, 0.0, 0.7 ), gx, vec3( - gx.z, 0.0, gx.x ), smoothstep( 0.08, 0.95, gloom ) * 0.62, fp );
+		col *= 1.0 - gloom * 0.76;
+		col = mix( col, uInk * ( 0.8 + inkLum( light ) * 0.4 ), max( gl * 0.9 * smoothstep( 0.05, 0.25, gloom ), gloom * 0.36 ) );
+	}
 
 	// ── luminous parts: burning gold leaf / glowing ink ─────────────────────────────────────────────────────
 	#ifdef INK_CHARACTER

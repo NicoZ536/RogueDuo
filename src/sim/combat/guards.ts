@@ -19,7 +19,7 @@ import type { PlayerState } from '../players/player';
 export interface ShieldRequest {
   amount: number;
   duration: number;
-  /** '' = anonymous. Keyed shields share one slot: re-applying adds to it (or replaces it) and refreshes the time. */
+  /** '' = anonymous. Keyed shields have one slot per caster: re-applying adds to it (or replaces it) and refreshes the time. */
   key: string;
   /** Upper limit for the total of a keyed shield (0 = none). */
   cap: number;

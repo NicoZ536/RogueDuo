@@ -81,7 +81,7 @@ function blow(w: World, d: Delayed): void {
 }
 function announceWind(w: World, dir: number, length: number, width: number, warn: number, wave: number): void {
   markLee(w, dir, length, width, warn + wave);
-  w.vfx('wind_warn_sand', w.layout.w / 2, w.layout.h / 2, dir, warn);
+  w.vfx('wind_warn_sand', w.layout.w / 2, w.layout.h / 2, dir, Math.min(w.layout.w, w.layout.h) / 2, undefined, warn);
 }
 /** Let the storm loose without a roar (the attack itself, and the endless storm of his rage). */
 export function startGale(w: World, boss: Actor, atk: AttackCtx['atk'], amount: number, dir: number): void {

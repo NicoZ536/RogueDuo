@@ -36,6 +36,8 @@ export interface ViewEntity extends SnapEntity {
 export interface FrameView {
   /** Presentation time in seconds (monotonic). */
   time: number;
+  /** Optional, additive: simulation time shown right now (Snapshot.time); drives motion that follows a formula. */
+  simTime?: number;
   roomId: number;
   count: number;
   /** Pooled; only [0, count) valid. */

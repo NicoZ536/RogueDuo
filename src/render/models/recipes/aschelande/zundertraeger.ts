@@ -31,8 +31,8 @@ export const zundertraeger: ModelRecipe = {
     torso([[0, -0.12, 0, 0.14, 0.13], [0, 0.03, 0.01, 0.17, 0.155], [0, 0.16, 0.03, 0.165, 0.145], [0, 0.32, 0.07, 0.22, 0.16], [0, 0.48, 0.1, 0.1, 0.1]], ['hips', 'hips', 'spine', 'chest', 'chest'], { color: AL.leather, mat: 'leather', sides: 9 }),
     ...keg,
     { shape: 'chain', bone: '', chain: 'fuse', link: { shape: 'loft', bone: '', path: [[0, 0, 0, 0.017], [0.018, 0.02, -0.08, 0.017], [0.02, 0.037, -0.15, 0.015]], sides: 4, color: AL.ash, mat: 'cloth' } },
-    { shape: 'sphere', bone: 'fuse_4', r: 0.05, detail: 0, pos: [0.02, 0.04, -0.16], color: 'accent', emissive: 1 },
-    ...[0, 72, 144, 216, 288].map((a, i): PartDef => ({ shape: 'crystal', bone: 'fuse_4', r: 0.013, h: 0.24 - (i % 2) * 0.07, pos: [0.02 + Math.sin(a / 57.3) * 0.07, 0.04 + Math.cos(a / 57.3) * 0.07, -0.18], rot: [0, 0, -a], color: 'accent', emissive: 1 })),
+    { shape: 'sphere', bone: 'fuse_4', r: 0.05, detail: 0, pos: [0.02, 0.04, -0.16], color: 'accent', emissive: 0.75 },
+    ...[0, 72, 144, 216, 288].map((a, i): PartDef => ({ shape: 'crystal', bone: 'fuse_4', r: 0.013, h: 0.24 - (i % 2) * 0.07, pos: [0.02 + Math.sin(a / 57.3) * 0.07, 0.04 + Math.cos(a / 57.3) * 0.07, -0.18], rot: [0, 0, -a], color: 'accent', emissive: 0.75 })),
     // sapper's apron, tools in the belt
     { shape: 'ribbon', bone: '', chain: 'apron', width: 0.34, width2: 0.42, cols: 6, folds: 1, foldDepth: 0.02, bow: -0.05, rows: 1, jag: 0.35, color: AL.leatherDark, mat: 'leather' },
     { shape: 'loft', bone: 'chest', path: [[0, -0.24, 0.12, 0.15, 0.05], [0, -0.05, 0.16, 0.13, 0.05], [0, 0.08, 0.15, 0.09, 0.04]], sides: 8, color: AL.leatherDark, mat: 'leather' },

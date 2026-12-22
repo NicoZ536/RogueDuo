@@ -29,8 +29,8 @@ export const glutrufer: ModelRecipe = {
     // the drum: a kettle as wide as he is, skin branded with tally strokes
     { shape: 'lathe', bone: 'spine', profile: [[0.12, -0.24], [0.3, -0.2], [0.365, -0.04], [0.36, 0.1], [0.35, 0.115]], sides: 16, subdiv: 0, pos: [0, -0.06, 0.42], rot: [34, 0, 0], color: 0x7b4a3a, mat: 'wood' },
     { shape: 'lathe', bone: 'spine', profile: [[0.345, 0.1], [0.33, 0.125], [0.0, 0.128]], sides: 16, pos: [0, -0.06, 0.42], rot: [34, 0, 0], color: 0x9c8e78, mat: 'skin' },
-    { shape: 'torus', bone: 'spine', r: 0.358, tube: 0.026, segs: 18, sides: 4, pos: [0, 0.03, 0.482], rot: [34, 0, 0], color: AL.brass, mat: 'metal' },
-    { shape: 'torus', bone: 'spine', r: 0.335, tube: 0.02, segs: 18, sides: 3, pos: [0, -0.17, 0.345], rot: [34, 0, 0], color: AL.iron, mat: 'metal' },
+    { shape: 'torus', bone: 'spine', r: 0.358, tube: 0.026, segs: 16, sides: 3, pos: [0, 0.03, 0.482], rot: [34, 0, 0], color: AL.brass, mat: 'metal' },
+    { shape: 'torus', bone: 'spine', r: 0.335, tube: 0.02, segs: 14, sides: 3, pos: [0, -0.17, 0.345], rot: [34, 0, 0], color: AL.iron, mat: 'metal' },
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((i): PartDef => {
       const a = (i / 8) * 6.283;
       const c = Math.cos(34 / 57.3);
@@ -51,9 +51,9 @@ export const glutrufer: ModelRecipe = {
     ...[-1, 1].map((s): PartDef => ({ shape: 'loft', bone: 'chest', path: [[s * 0.15, -0.2, -0.2, 0.022], [s * 0.17, 0.16, -0.24, 0.024], [s * 0.2, 0.36, -0.28, 0.02]], sides: 5, color: AL.soot, mat: 'metal' })),
     { shape: 'loft', bone: 'chest', path: [[-0.17, 0.06, -0.23, 0.018], [0.17, 0.06, -0.23, 0.018]], sides: 5, color: AL.soot, mat: 'metal' },
     { shape: 'lathe', bone: 'chest', profile: [[0.06, 0.0], [0.2, 0.06], [0.29, 0.18], [0.31, 0.26], [0.27, 0.25]], sides: 16, subdiv: 0, lobes: 8, lobeDepth: 0.05, pos: [0, 0.3, -0.36], rot: [-6, 0, 0], color: AL.soot, mat: 'metal' },
-    { shape: 'torus', bone: 'chest', r: 0.305, tube: 0.02, segs: 16, sides: 3, pos: [0, 0.555, -0.387], rot: [-6, 0, 0], color: AL.iron, mat: 'metal' },
-    { shape: 'sphere', bone: 'chest', r: 0.25, detail: 1, squash: [1, 0.35, 1], noise: [0.05, 7, 5], smooth: 10, pos: [0, 0.54, -0.386], color: 'accent', emissive: 1 },
-    ...[0, 1, 2, 3].map((i): PartDef => ({ shape: 'sphere', bone: 'chest', r: 0.075, detail: 0, pos: [Math.cos(i * 1.7) * 0.15, 0.6, -0.386 + Math.sin(i * 1.7) * 0.14], rot: [i * 50, i * 31, 0], color: AL.black, mat: 'stone' })),
+    { shape: 'torus', bone: 'chest', r: 0.305, tube: 0.02, segs: 14, sides: 3, pos: [0, 0.555, -0.387], rot: [-6, 0, 0], color: AL.iron, mat: 'metal' },
+    { shape: 'sphere', bone: 'chest', r: 0.25, detail: 1, squash: [1, 0.35, 1], noise: [0.05, 7, 5], smooth: 10, pos: [0, 0.54, -0.386], color: 'accent', emissive: 0.75 },
+    ...[0, 1, 2, 3, 4, 5, 6].map((i): PartDef => ({ shape: 'sphere', bone: 'chest', r: 0.05 + (i % 3) * 0.012, detail: 0, pos: [Math.cos(i * 0.9) * (0.12 + (i % 2) * 0.05), 0.6, -0.386 + Math.sin(i * 0.9) * (0.12 + (i % 2) * 0.05)], rot: [i * 50, i * 31, 0], color: i % 3 ? AL.slagDark : AL.black, mat: 'stone' })),
     ...flames('chest', [0, 0.58, -0.386], 0.13, 0.42, 5, 1),
     ...[0, 1, 2].map((i): PartDef => tine('chest', [[Math.sin(i * 2.1 + 0.4) * 0.3, 0.55, -0.386 + Math.cos(i * 2.1 + 0.4) * 0.3], [Math.sin(i * 2.1 + 0.4) * 0.38, 0.68, -0.386 + Math.cos(i * 2.1 + 0.4) * 0.38], [Math.sin(i * 2.1 + 0.4) * 0.34, 0.8, -0.386 + Math.cos(i * 2.1 + 0.4) * 0.34]], 0.022, { color: AL.iron, mat: 'metal', sides: 4 })),
     // kettle hat over a cloth-wound face

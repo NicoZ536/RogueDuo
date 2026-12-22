@@ -27,6 +27,163 @@ Allgemeine Regeln, die für alle Gegner des Gebiets gelten:
 
 ---
 
+## Umsetzungsstand
+
+Alles unter `src/sim/regions/frostkrone/` (Kurzform: `datei.ts`), Tests unter `tests/unit/sim/regions/frostkrone/`.
+**erledigt** = umgesetzt wie unten beschrieben; **abweichend** = umgesetzt, aber anders (Begründung in der Zeile);
+**entfällt** = bewusst nicht gebaut. Wo diese Tabelle und die Spezifikation weiter unten sich widersprechen, gilt die Tabelle.
+
+### Allgemeine Regeln
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-G1, E-G2, E-G4 | erledigt | gemeinsame KI / Boss-Rahmen | `minDifficulty`, `ngPlus`, `enrage`, `resist` |
+| E-G3 | erledigt | `patterns_ylvara.ts` | `fk_storm_circle`, `fk_wiegenlied`, `fk_gletschersturz` sind reine Träger |
+| E-G5, E-G6 | erledigt | `hazards.ts`, `room.ts` | Flags `fk_ice_sure`, `fk_cold_slow_30` |
+| E-G7 | erledigt | `props.ts` (`prepareProps`) | |
+
+### (a) Muster
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-P1 `fk_icicle_slam` | erledigt | `patterns.ts` | |
+| E-P2 `fk_ice_wall` | abweichend | `patterns.ts`, `props.ts` | ein Dash geht wie durch alle Props auch durch Eiswände (gemeinsame Regel der Engine, nicht geändert) |
+| E-P3 `fk_thaw_frozen` | erledigt | `patterns.ts` | `priority` 2: sie klagt, sobald sie darf |
+| E-P4 `fk_douse_brazier` | erledigt | `patterns.ts` | |
+| E-P5 `fk_burrow_emerge` | abweichend | `patterns_boss.ts` | die Flugbahnen der Splitter werden beim Fixieren als Streifen (`shardLane` m) angekündigt – vorher kamen sie ohne Vorwarnung |
+| E-P6 `fk_breath_lanes` | erledigt | `patterns_boss.ts` | |
+| E-P7 `fk_storm_circle` | erledigt | `wyrm.ts` | |
+| E-P8 `fk_halberd_combo` | erledigt | `patterns_boss.ts` | |
+| E-P9 `fk_ice_prison_cast` | erledigt | `patterns_boss.ts` | |
+| E-P10 `fk_twin_rings` | erledigt | `patterns_ylvara.ts` | |
+| E-P11 `fk_gefrierblick` | abweichend | `patterns_ylvara.ts` | wer im Blick erstarrt ist, nimmt nur `frozenMul` (0,3) des Takts: sonst war der erste Fehler tödlich; bricht die Deckung, muss der Strahl 0,2 s sichtbar sein, bevor er dort trifft |
+| E-P12 `fk_wiegenlied` | erledigt | `ylvara.ts` | |
+| E-P13 `fk_gletschersturz` | abweichend | `ylvara.ts` | die Splitter der Bruchkante zeigen 0,9 s vorher ihre Bahnen |
+
+Zusätzlich eigene Fassungen, wo das Bibliotheksmuster die Parameter nicht kannte (nichts Gemeinsames geändert):
+`fk_tail_sweep` (Schwanzschlag: `rearArc`; statt `melee_arc` mit `rear`), `fk_ice_wave` (Zapfenkamm, Frostschneise: statt `wave`),
+`fk_storm_push` (Eissturm: statt `push`), `fk_death_light` (Totenlicht: statt `mark_target`; markiert den Kälteren).
+
+### (b) Bibliotheksmuster
+
+| id | Stand | Anmerkung |
+|---|---|---|
+| E-L1, E-L2, E-L5 – E-L11, E-L14, E-L16, E-L18 | erledigt | |
+| E-L3 `charge` | abweichend | `iceOvershoot` ist kein Parameter mehr: der Schwung auf Glatteis trägt weiter (`hazards.ts`, `slideEnemy`); `iceRecover`, `breaksIce`, `exposed` in `enemies.ts` |
+| E-L4 `leap` | abweichend | Flugzeit heißt `airTime`; `fromStealthMul` entfällt, ein Sprung aus der Tarnung trifft über die gemeinsame Regel immer kritisch; die Kette läuft über `EnemyAttackDef.chain` |
+| E-L5 `shot` | abweichend | der Zielfehler `aimScatterP3` entfällt: eine Lanze neben ihrer Linie wäre unfair |
+| E-L7 `burst` | abweichend | Splittersturm mit `track` 0: Kegel und Schüsse bleiben deckungsgleich |
+| E-L12 `wave`, E-L13 `push`, E-L17 `mark_target` | erledigt | eigene Fassungen, siehe (a) |
+| E-L15 `shield_allies` | abweichend | `fireShieldMul` entfällt (die Schilde der Engine kennen keine Schadensart) |
+
+Namen in den Daten, die von der Spezifikation unten abweichen (gemeinsame Namen der Engine):
+
+| Name in den Daten | in der Spezifikation | Bedeutung |
+|---|---|---|
+| `blockArc`, `blockReduce`, `protectRadius` | `frontArc`, `frontDamageMul`, `guardRange` | Schild des Gletscherschilds; `blockReduce` = verringerter Anteil |
+| `stealth`, `stealthTime`, `orbit`, `strikes`, `retreat` | `stealthAlpha`, –, –, `bitesBeforeRetreat`, `retreatDist` | Firnschleicher (`assassin`): tarnt sich, umkreist in `orbit` m, nach `strikes` Bissen `retreat` s Rückzug |
+| `shieldPct` | `shieldPctMaxHp` | Eispanzer des Kältelichts |
+| `perTarget` | `split` | Zapfen des Zapfenregens je Spieler |
+| `iceSpacing` | fest 2,5 m | Abstand der Glatteisflecken entlang einer Bahn oder Welle (4–5 m: sonst ist bald die ganze Arena Eis) |
+| `firstDelay` | – | s nach Phasenbeginn, bevor der Wyrm zum ersten Mal abtaucht |
+
+Ausgewichene, parierte oder von einer Barriere gefangene Treffer hinterlassen auch keinen Status (gemeinsame Regel
+`landHit`; gilt ebenso für Frostring, Schlusston und `fk_delayed_burst`).
+
+`zoneDmg` −1 an Mustern, die `fk_zone_glatteis` hinterlassen: Glatteis schadet nicht, es rutscht nur.
+
+### (c) Mechaniken und Skripte
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-M1 `fk_twin_braziers` | erledigt | `fires.ts`, `wyrm.ts`, `ylvara.ts` | zu zweit, solo (Seelenecho), mit gefallenem Partner und NG+-Reihenfolge getestet |
+| E-M2 `fk_ice_prison` | erledigt | `prison.ts` | der Block ist ein Gegner-Körper (`fk_eisblock`); was dem Gefangenen selbst gehört, beschädigt ihn nicht |
+| E-M3 `fk_stille_halle` | erledigt | `ylvara.ts`, `props.ts` | Mindestabstand 4,5 m statt 7 (sonst jagt man sie nur) |
+| E-M4 `fk_ring_collapse` | erledigt | `ylvara.ts` | |
+| E-M5 `weak_point` | abweichend | `tjark.ts` | eigene Mechanik `fk_shield_front`: Front und Rücken aus einer Hand, bei Betäubung überall offen |
+| E-M6 `arena_hazard_cycle` | abweichend | `arena_state.ts` | eigene Mechanik `fk_arena_state` für alle drei Bosse: schaltet Wetter, Kälte, Böen, Zapfen, Felder je Zustand |
+| E-S1, E-S2, E-S3 | erledigt | `wyrm.ts`, `tjark.ts`, `ylvara.ts` | |
+| E-S4 `fk_delayed_burst` | erledigt | `collapse.ts` | |
+| E-S5 `fk_release_figure` | erledigt | `props.ts` | |
+| E-S6 `fk_mod_ewiger_winter` | erledigt | `modifiers.ts` | Sturm nur unter freiem Himmel, nicht in Hochfirn und Stiller Halle |
+| E-S7 `fk_mod_duennes_eis` | erledigt | `modifiers.ts` | einzelne Platten im Raster: auch wenn alle brechen, bleibt der Weg offen (Test) |
+
+### (d) Gefahren
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-H1 `hz_ice_floor` | abweichend | `hazards.ts` (`fk_ice_floor`) | eigenes Skript statt `slippery`; für Spieler rechnet die gemeinsame Bewegung (`slip`), Werte dort, nicht `accelMul` / `brakeMul` |
+| E-H2 `hz_frost_aura` | abweichend | `hazards.ts` (`fk_frost_aura`) | eigenes Skript statt `freezing`; `soloRiseMul` 0,5 statt 0,65 (allein wie mit Partner). HUD: Effekt „Kälte“ mit Stapelzahl |
+| E-H3 `hz_freeze_zone` | erledigt | `hazards.ts` (`fk_freeze_zone`) | eigenes Skript statt `periodic_zone` (Arenazustände schalten Felder) |
+| E-H4 `hz_collapsing_ice` | erledigt | `collapse.ts` | Zapfen nur in Instanzen mit `dir` 1 |
+| E-H5 `hz_blizzard_gust` | erledigt | `hazards.ts` | |
+
+### (e) KI
+
+| id | Stand | Anmerkung (reguläre Gegner in `enemies.ts`) |
+|---|---|---|
+| E-K1 `fk_frostling` | abweichend | Umzingeln über das gemeinsame `surround` statt `packSpread` / `flankChance` |
+| E-K2 `fk_reifklinge` | erledigt | |
+| E-K3 `fk_gletscherschild` | erledigt | |
+| E-K4 `fk_zapfenschuetze` | erledigt | gemeinsamer `kiter` |
+| E-K5 `fk_schneeweberin` | erledigt | |
+| E-K6 `fk_klagefrau` | erledigt | Spawn-Regel eingeschlossen |
+| E-K7 `fk_firnschleicher` | abweichend | gemeinsame Tarnung; `stealthAlpha` ist Sache des Renderers |
+| E-K8 `fk_gletscherhauer`, E-K9 `fk_kaeltelicht` | erledigt | |
+| E-K10 `fk_mb_frostwyrm` | abweichend | `wyrm.ts`; statt `rearAttackArc` hat der Schwanzschlag `rearArc` und `priority` 1 |
+| E-K11 `fk_mb_eisgardist` | erledigt | `tjark.ts` |
+| E-K12 `boss_ylvara` | abweichend | `ylvara.ts`; `comboGap` / `comboGapP3` statt `globalCooldown` / `globalCooldownP3`, `aimScatterP3` entfällt |
+
+### (f) Raumgenerator und Arenen
+
+**erledigt**, abweichend in den unten genannten Maßen. Dateien unter `gen/`: `build.ts` (Ablauf, Stationen),
+`themes.ts`, je Thema eine Datei, `calm.ts` und `story.ts` (E-R6), `arenas.ts` (E-R7 – E-R9), `ways.ts` (sichere Wege).
+Eigene räumliche Grammatik je Thema:
+
+| id | Thema | Grundrisse |
+|---|---|---|
+| E-R1 | `fk_nordpass` | Grat mit Sims darunter · Sattel zwischen zwei Gipfeln mit Ziegenpfad · Hufeisen um den Abgrund mit Sporn |
+| E-R2 | `fk_gefrorener_zug` | Höhenweg im S zwischen Fels mit Buchten und Tal · Kehre auf zwei Terrassen mit Stützmauer und zwei Treppen |
+| E-R3 | `fk_gletscherspalte` | drei bis vier Schollen um eine Kluft · eine Gletscherzunge, von Spalten zerschnitten (je Paar ein Steg und eine Rippe) |
+| E-R4 | `fk_hochfirn` | Torhaus mit Wachgang · Saalflucht mit Seitenschiffen, Rüstkammer, Kapelle · Wehrgang um den Bergfried |
+| E-R5 | `fk_stille_halle` | Rundgrab mit Umgang · Oktogon mit vier Kapellen · Doppelgruft aus zwei Kreisen |
+
+Die Arenen tragen das Thema ihrer Umgebung (`fk_nordpass`, `fk_hochfirn`, `fk_stille_halle`), nicht die Arena-id.
+Räume sind bis zu 52 × 40 groß (etwas mehr als unten angegeben), damit Umwege Platz haben. Wo ein Pflichtweg über
+dünnes Eis führte, liegt fester Boden. Arenen: um 2 m Felsrahmen verschoben; die Schalen der Galerie stehen versetzt
+(4,5/9,5 und 41/16,5), damit keine im Laufweg steht. Der Sargraum hinter `crypt_ice` ist betretbar.
+`halle_sturm`: Kälte × 1 statt × 1,25, weil der Blizzard schon × 1,5 gibt. Beute eines Kampfs fällt neben das
+Wahrzeichen der Raummitte, nie hinein.
+
+### (g) Tests
+
+| Datei | Prüft |
+|---|---|
+| `patterns.test.ts` | jeder Angriff wird vorher angekündigt und trifft nur in seiner Form (44 Fälle) |
+| `mechanics.test.ts` | alle Mechaniken zu zweit und solo, NG+-Reihenfolge, Arenazustände, Wutanfall |
+| `hazards.test.ts`, `roster.test.ts`, `puzzle.test.ts` | Gefahren, Eis-Props; KI-Besonderheiten und Registrierung; Seelenrätsel und Modifikatoren |
+| `generator.test.ts` | alle Themen × Raumtypen über viele Seeds, Arenen, Regeln je Thema |
+| `bosses.test.ts`, `ylvara.test.ts` | Bosskämpfe durch Bots, keine unangekündigten Treffer |
+| `expeditions.test.ts` | alle drei Expeditionen bis zum Ende, solo und zu zweit. Die Bots sind hier verstärkt: Das prüft Sackgassen, nicht die Schwierigkeit |
+
+### Bosskämpfe – gemessen
+
+Bots auf Gebietsstufe (26 / 31 / 34), echte Regeln, Ausrüstung nach `docs/BALANCE.md`, **ohne** Talente, Resistenzen
+und Segen, Seeds 101–103 (Ylvara dazu 1–4). In allen 39 Kämpfen kein Treffer des Bosses ohne Ankündigung.
+
+| Boss | Vernichter solo | Arkanistin solo | zu zweit | erlittener Schaden (× max. LP) | größter Treffer |
+|---|---|---|---|---|---|
+| Frostwyrm | 3/3 · 215–225 s | 3/3 · 115–178 s | 3/3 · 96–143 s | 0–0,8 | 11 % |
+| Tjark | 3/3 · 275–280 s | 3/3 · 75–87 s | 3/3 · 80–82 s | 0,2–3,0 | 16 % |
+| Ylvara | 7/7 · 327–381 s | 7/7 · 137–164 s | 7/7 · 161–209 s | 0,9–4,5 | 20 % |
+
+Zu zweit liegt das nahe an `docs/BALANCE.md` (Wächter 60–90 s, Hauptboss 2,5–4 min), aber deutlich unter den Zielen
+in „Minute für Minute“ unten (3–4 und 6–7 min); nur der Vernichter allein erreicht sie. Menschen zielen und laufen
+schlechter als diese Bots und brauchen länger; das ist nicht gemessen. Allein überschreitet der Vernichter bei Tjark die Wutanfall-Uhr
+(270 s) knapp und gewinnt trotzdem. Angepasste Werte: LP 3900 / 3500 / 6700, Schaden 26 / 23 / 15, Wutanfall Ylvara 480 s.
+
+---
+
 ## Engine-Anforderungen
 
 ### (a) Eigene Angriffsmuster (`fk_…`)
@@ -451,6 +608,7 @@ Reif `#d4e4ee`. **Ein** emissiver Akzent je Figur: Eisblau `#a8d8ff` – nie See
 | A-M10 | `fk_mb_frostwyrm` | serpent | 14 m Schlangenleib aus zwölf Eisschollen-Segmenten `#9cc4dc` / `#e8f2f8`, flügellos, Kopf keilförmig mit Geweih aus sechs Zapfen, Unterseite Tiefeis `#4f7d9c`. Emissiv: Rachen. Silhouette: Geweih + Wellenlinie. Sonder-Anims: `special1` (Atem, Kopf schwenkt), `spin` (Schwanzschlag), `burrow` (Ab-/Auftauchen), `special2` (Abheben und Kreisen im Sturm – er „schwimmt“ durch den Schnee der Luft), `stunned` (geblendet, Kopf am Boden), `death` (legt sich quer vor das Tor, wie ein Hund vor eine Tür). |
 | A-M11 | `fk_mb_eisgardist` | heavy | 2,9 m, breiter dunkler Stahlharnisch `#2a3038`, Visier unter einer glatten Eisschicht, Hellebarde mit Eisblatt (3,5 m), Turmschild mit dem Wappen von Hochfirn (Krone über Gipfel). Emissiv: Hellebardenblatt. Silhouette: lange Stangenwaffe + Rechteckschild. Sonder-Anims: `spawn` (Salut), `attack3` (dreiteilige Folge), `block` (Schildsturm), `roar` („Ruhe!“), `cast_ground` (Eisgefängnis), `summon`, `death` (zerbricht in Platten). |
 | A-M12 | `boss_ylvara` | floater | 3,5-fache Mannshöhe, schmal; Krone aus sieben Eiszacken über einem Reifschleier (kein Gesicht sichtbar), Kleid aus überlappenden Eisschollen `#e8f2f8` / `#9cc4dc`, darunter Harnisch `#2a3038`; Hände leer, lang. Emissiv: Krone. Silhouette: hohe Nadel mit Zackenkranz. Sonder-Anims: `cast1`/`cast2` (sparsame Handbewegungen), `channel` (Blick: Kopf ruhig, Hände sinken; Lied: Hände wie um ein Kind), `cast_ground`, `spin` (Kronensplitter), `special1` (Splittersturm, fahrig), `special2` (Eissturm, Arme ausgebreitet vor dem Sarg), `special3` (Gletschersturz, eine Hand senkt sich), `special4` (Letzter Winter), `stunned` (benommen, Schleier hängt), `death` (sinkt vor dem Sarg zusammen, das Kleid wird Schnee). Phase III: Bewegungen verlieren die Symmetrie. |
+| A-M13 | `fk_eisblock` | Block | Hilfskörper der Mechanik `fk_ice_prison`: gezackter Eisblock (r 1 m, 2,4 m hoch, `#c8dbe6`, halbdurchsichtig) um den Gefangenen; Risse wachsen mit dem Schaden. |
 
 ### Props (PropDef.id = visual)
 
@@ -477,6 +635,8 @@ Reif `#d4e4ee`. **Ein** emissiver Akzent je Figur: Eisblau `#a8d8ff` – nie See
 | A-P19 | `fk_sled_wreck` | zerbrochener Lastschlitten mit Kisten, 2,5 m, Holz `#4a3f38`, eingeschneit. |
 | A-P20 | `fk_ice_bridge` | Steg-Dekor: durchscheinendes Eis mit Rissen über dem Abgrund; Risse leuchten kurz vor dem Bruch. |
 | A-P21 | `fk_ice_coffin` | der Eissarg: klarer Block 2,6 × 1,2 × 1 m auf Stufensockel; darin eine kleine, liegende Gestalt, Gesicht des Laternenkinds (nur angedeutet). Sehr schwaches Innenlicht `#a8d8ff`. Nie Trefferfunken, nie Risse. |
+| A-P22 | `fk_bedroll` | Schlafrolle aus grauem Filz, 1,8 × 0,7 m, zurückgeschlagen, Reif auf der Kante. |
+| A-P23 | `fk_campfire_out` | erloschenes Lagerfeuer: Steinring 0,9 m, verkohlte Scheite, Schnee darauf, kein Licht. |
 
 ### Umgebungskit
 
@@ -614,12 +774,18 @@ Glatteis und verknappt die Wärme (die Hälfte der Schalen ist aus).
 1. **Stufenbereich:** Die Aufgabe nennt Gegnerstufen 26–34, `REGION_BRIEFS.md` §0 nennt 24–32. Umgesetzt: 26 / 30 / 34.
 2. **`fk_ice_coffin`** ist ein 21. Prop über die Liste des Briefs hinaus (eigener Sarg der Bossarena).
 3. **Interaktionen `fk_brazier`, `fk_lantern_procession`** sind zusätzlich als `InteractableDef` registriert (Art `lever`).
-4. **Feuer gegen Eis-Props:** „Feuer doppelt wirksam“ (`fk_ice_wall`) lässt sich an `PropDef` nicht ausdrücken;
+4. **Feuer gegen Eis-Props:** (über `PropEnt.onDamage` gelöst, siehe `props.ts`; der Vorschlag bleibt als Alternative) „Feuer doppelt wirksam“ (`fk_ice_wall`) lässt sich an `PropDef` nicht ausdrücken;
    Vorschlag: additives Feld `destructible.weak?: Partial<Record<DamageType, number>>`. Bis dahin gilt es nur für
    Wände aus `fk_ice_wall`-Angriffen und für den Block des Eisgefängnisses.
 5. **Modellteil ausblenden** (`fk_shield_melt`) braucht ein Signal Sim → Renderer, das auch nach einem Resync stimmt.
 6. **Zwischensequenzen in Phasenwechseln:** Die Story-Bibel kennt nur `cs_boss_ylvara_intro` / `_death`; die
    Phasen nutzen deshalb nur Ansagen.
-7. **Gebietsmaterialien** (`mat_fk_ewigeis`, `mat_fk_wyrmschuppe`) stehen in keiner Beutetabelle; gedacht: Wyrmschuppe
-   von `fk_mb_frostwyrm` und `fk_gletscherhauer`, Ewigeis von allen übrigen.
-8. **Koop-Segen im Einzelspiel:** `boon_fk_zweisam` trägt das Tag `coop`; die Segenauswahl sollte es solo ausfiltern.
+7. **Gebietsmaterialien** (`mat_fk_ewigeis`, `mat_fk_wyrmschuppe`) – erledigt: `src/sim/expedition/loot.ts` lässt sie über
+   `RegionDef.materials` fallen (Wyrmschuppe zu 30 %), nicht nach einzelnen Gegnern getrennt.
+8. **Koop-Segen im Einzelspiel:** `boon_fk_zweisam` trägt das Tag `coop`; die Segenauswahl (`rollBoons` in
+   `src/sim/coop/runflags.ts`, gemeinsamer Code) filtert es solo noch nicht aus.
+9. **Modelle fehlen** für `fk_eisblock`, `fk_bedroll`, `fk_campfire_out` (Art-Tabelle A-M13, A-P…).
+10. **Darstellung:** Der Renderer nimmt `env`-Ereignisse entgegen, für Frostkrone fehlen aber noch Lichtprofile
+    (`halle_…`, `grat_…`) und die Reaktion auf `weather_…`; gelöschte Schalen behalten ihr festes Raumlicht.
+11. **Koop-Vorhersage:** Eiswände und Block entstehen erst im Kampf; der Client sagt Zusammenstöße mit ihnen nicht
+    voraus und wird vom Host korrigiert.

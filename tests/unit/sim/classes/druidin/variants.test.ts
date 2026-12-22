@@ -38,7 +38,7 @@ describe('Heilkreis variants', () => {
     const ev = drain(l.sim);
     expect(hitsOn(ev, e)[0]!.amount).toBeCloseTo(22, 0);
     expect(hasStatus(e, 'slow')).toBe(true);
-    expect(healsOn(ev, l.a)[0]!).toBeCloseTo((16 + l.a.maxHp * 0.012) * 1.03, 0); // + first Lebenstau
+    expect(healsOn(ev, l.a)[0]!).toBeCloseTo((20 + l.a.maxHp * 0.012) * 0.8 * 1.03, 1); // + first Lebenstau
   });
   it('Blütenregen heals 60 % of a full circle at once, then stays 3.4 s', () => {
     const l = lab({ talents: { drm_hk_tiefe_wurzeln: 1, drm_hk_bluetenregen: 1 } });

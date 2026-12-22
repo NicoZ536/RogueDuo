@@ -19,7 +19,8 @@ mkdir -p "$SNAP"
 for attempt in $(seq 1 "$TRIES"); do
   # the snapshot directory belongs to this script alone (marker file), so it can be emptied safely
   if [ -n "$(ls -A "$SNAP")" ] && [ ! -f "$SNAP/.rde-snapshot" ]; then echo "$SNAP is not a snapshot directory"; exit 1; fi
-  find "$SNAP" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+  # the marker stays until the end: a run stopped half way must not lock out the next one
+  find "$SNAP" -mindepth 1 -maxdepth 1 ! -name .rde-snapshot -exec rm -rf {} +
   touch "$SNAP/.rde-snapshot"
   if [ -n "${PUBLISH_PATHS:-}" ]; then
     # last commit plus exactly these files / directories: independent of what is half finished elsewhere

@@ -120,7 +120,8 @@ function feuerballGround(w: World, owner: Actor, ab: ResolvedAbility, x: number,
   }
 }
 
-function feuerballHit(w: World, p: Projectile, hit: Actor): void {
+function feuerballHit(w: World, p: Projectile, hit: Actor, _dealt: number, avoided: boolean): void {
+  if (avoided) return;
   const f = feuerballOf(w, p.ownerId);
   if (f && f.ab.flags.has('elemental')) elementalReaction(w, f.owner, f.ab, hit, p.amount);
 }

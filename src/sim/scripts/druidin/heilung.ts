@@ -7,11 +7,13 @@ import type { ResolvedAbility } from '../../build/ability';
 import { addBuff, removeBuff } from '../../combat/buffs';
 import { healActor } from '../../combat/damage';
 import { HF, registerAbilityFlags } from '../../combat/flags';
+import { registerClassGuard } from '../../combat/guards';
 import { registerHealHook } from '../../combat/hooks';
 import { applyStatus, cleanse } from '../../combat/status';
 import type { Actor, Delayed, Zone } from '../../core/entities';
 import { S } from '../../core/stats';
 import { World } from '../../core/world';
+import type { PlayerState } from '../../players/player';
 import { UNSTOPPABLE, abilityOf, areaOf, findShield, impactSfx, keyedShield, placeZone, statusList } from './common';
 
 const scratch: Actor[] = [];
@@ -126,21 +128,27 @@ registerHealHook({
 
 // ── Rindenhaut ─────────────────────────────────────────────────────────────────
 const RH = 'dr_rindenhaut';
-const BARK_POLL = 0.05;
+/** Thorns buff by caster: two druids can cover the same bearer, each shield brings its own thorns. */
+const BARK_BUFF: readonly string[] = [RH, `${RH}_2`];
 /** thorns stat 1 × buff scale (= thornsCoeff in units of the bearer's own attack damage). */
 const BARK_STATS: StatMod[] = [{ stat: 'thorns', op: 'add', value: 1 }];
 
-/** Watches the shield: thorns end with it, the splintering variant bursts when it breaks or runs out. */
-function barkWatch(w: World, d: Delayed): void {
-  const t = d.ref as Actor;
-  if (!t.active || t.id !== d.n0) return;
-  if (t.alive && !t.downed && findShield(t, RH) >= 0) {
-    d.fn = barkWatch;
-    d.t = BARK_POLL;
-    return;
-  }
-  removeBuff(t, RH);
-  const owner = w.getAlive(d.srcId);
+/** Bearers of the running barks of one druid by player slot (entity id, 0 = none). Outlives a room change like the shield. */
+class DrState {
+  readonly bark = [0, 0];
+}
+function stateOf(p: PlayerState): DrState {
+  if (p.guardState instanceof DrState) return p.guardState;
+  const s = new DrState();
+  p.guardState = s;
+  return s;
+}
+
+/** The bark on `t` is gone (used up, expired): thorns end with it, the splintering variant bursts. */
+function barkEnds(w: World, p: PlayerState, t: Actor): void {
+  stateOf(p).bark[t.ownerPlayer] = 0;
+  removeBuff(t, BARK_BUFF[p.index]);
+  const owner = w.getAlive(p.actor.id);
   const ab = abilityOf(owner, RH);
   if (!owner || !ab) return;
   impactSfx(w, ab, t.x, t.y);
@@ -149,27 +157,44 @@ function barkWatch(w: World, d: Delayed): void {
   thornBlast(w, owner, ab, t.x, t.y, areaOf(owner, ab.params.splinterRadius ?? 3.5), coeff, 'shatter_nature').statuses = statusList('slow', 1, 2);
 }
 
-function bark(w: World, owner: Actor, ab: ResolvedAbility, t: Actor, share: number): void {
-  const p = ab.params;
-  const dur = p.duration * (1 + owner.stats[S.duration]);
-  const amount = (p.shieldCoeff * owner.stats[S.weaponDamage] + p.shieldPct * t.maxHp) * share;
-  const renewed = findShield(t, RH) >= 0;
+registerClassGuard({
+  classId: 'druidin',
+  reset(_w, p, room) {
+    if (!room) stateOf(p).bark.fill(0); // a new run clears shields and buffs, a new room keeps them
+  },
+  step(w, p) {
+    const bark = stateOf(p).bark;
+    for (let i = 0; i < bark.length; i++) {
+      if (bark[i] === 0) continue;
+      const t = w.playerActor(i);
+      if (!t || t.id !== bark[i]) bark[i] = 0; // the bearer left the game
+      else if (!t.alive || t.downed || findShield(t, RH, p.index) < 0) barkEnds(w, p, t);
+    }
+  },
+});
+
+/** Ability targeting 'ally': the bearer is always one of the players. */
+function bark(w: World, p: PlayerState, ab: ResolvedAbility, t: Actor, share: number): void {
+  const owner = p.actor;
+  const pr = ab.params;
+  const st = stateOf(p);
+  // broken in this very tick and cast anew: the old bark still splinters
+  if (st.bark[t.ownerPlayer] === t.id && findShield(t, RH, p.index) < 0) barkEnds(w, p, t);
+  const dur = pr.duration * (1 + owner.stats[S.duration]);
+  const amount = (pr.shieldCoeff * owner.stats[S.weaponDamage] + pr.shieldPct * t.maxHp) * share;
   const own = keyedShield(w, owner, t, RH, amount, dur, amount * (1 + owner.stats[S.shieldPower]));
-  addBuff(t, RH, 'Rindenhaut', 'barrier:nature', BARK_STATS, dur, 1, (p.thornsCoeff * owner.stats[S.weaponDamage]) / Math.max(1, t.stats[S.weaponDamage]));
+  addBuff(t, BARK_BUFF[p.index], 'Rindenhaut', 'barrier:nature', BARK_STATS, dur, 1, (pr.thornsCoeff * owner.stats[S.weaponDamage]) / Math.max(1, t.stats[S.weaponDamage]));
   w.vfx(ab.def.vfx?.impact ?? 'shield_nature', t.x, t.y, undefined, undefined, t.id);
-  if (!own || renewed) return; // the running watch covers a renewed shield
-  const d = w.schedule(BARK_POLL, barkWatch);
-  d.ref = t;
-  d.n0 = t.id;
-  d.srcId = owner.id;
+  if (own) st.bark[t.ownerPlayer] = t.id;
 }
 
 registerAbilityScript(RH, {
   fire(c) {
-    const { w, actor: a, ab } = c;
-    const t = c.target && c.target.team === a.team && c.target.alive ? c.target : a;
-    bark(w, a, ab, t, c.scale);
-    if (t !== a && c.p('selfShare') > 0) bark(w, a, ab, a, c.p('selfShare') * c.scale);
+    const { w, actor: a, ab, player: p } = c;
+    if (!p) return;
+    const t = c.target && c.target.player && c.target.team === a.team && c.target.alive ? c.target : a;
+    bark(w, p, ab, t, c.scale);
+    if (t !== a && c.p('selfShare') > 0) bark(w, p, ab, a, c.p('selfShare') * c.scale);
     w.vfx(ab.def.vfx?.cast ?? 'cast_nature', a.x, a.y, c.dir, 1, a.id);
   },
 });

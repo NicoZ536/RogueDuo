@@ -81,10 +81,10 @@ function lanceHit(w: World, pr: Projectile, e: Actor): void {
   w.vfx('burst_holy_small', e.x, e.y, pr.dir);
 }
 /** Sonnenspeer: everybody caught in the explosion is blinded. */
-function spearHit(w: World, pr: Projectile, e: Actor): void {
+function spearHit(w: World, pr: Projectile, e: Actor, _dealt: number, avoided: boolean): void {
   const p = pr.ownerPlayer >= 0 ? w.players[pr.ownerPlayer] : null;
   const ab = p ? p.build.ability(ID.lanze) : null;
-  if (p && ab && e.alive) applyStatus(w, e, STATUS.blind, 1, ab.params.blindDuration ?? 2, p.actor);
+  if (p && ab && e.alive && !avoided) applyStatus(w, e, STATUS.blind, 1, ab.params.blindDuration ?? 2, p.actor);
 }
 function spearEnd(w: World, pr: Projectile): void {
   healPassed(w, pr, pr.explodeRadius);

@@ -1,6 +1,6 @@
 /** Nekromant: the summoning abilities (skeletons, mages, golem, spirit army) and Leichenexplosion. */
 import type { SummonDef } from '../../../data/types';
-import { applyStatus, refreshStats } from '../../combat/status';
+import { applyStatus } from '../../combat/status';
 import { killActor } from '../../combat/damage';
 import { registerAbilityFlags } from '../../combat/flags';
 import { hit, hitCircle } from '../../abilities/prims';
@@ -10,8 +10,8 @@ import type { CastCtx } from '../../abilities/types';
 import type { Actor, Delayed } from '../../core/entities';
 import { S } from '../../core/stats';
 import { World } from '../../core/world';
-import { GOLEM, RUNNER, adoptVariant, armyDef, golemDef, mageDef, minionDef, warriorDef } from './minions';
-import { FEAR, STUN, areaHit, hasTag, isOwnMinion } from './state';
+import { GOLEM, RUNNER, adoptVariant, armyDef, golemDef, mageDef, minionDef, noteRising, rise, warriorDef } from './minions';
+import { FEAR, STUN, areaHit, hasTag, isOwnMinion, neState } from './state';
 
 const scratch: Actor[] = [];
 const struck: number[] = [];
@@ -136,11 +136,7 @@ function burstMinion(w: World, d: Delayed): void {
     back.srcId = a.id;
     back.x = x;
     back.y = y;
-    back.ref = m.summonDef;
-    back.n0 = Math.max(10, m.life);
-    back.n1 = m.dmgCoeffMul;
-    back.n2 = m.extraSummon ? 1 : 0;
-    back.n3 = ab.params.reviveHpPct;
+    back.n0 = noteRising(w, p, m, Math.max(10, m.life), ab.params.reviveHpPct);
   }
   areaHit(w, a, ab, x, y, r, d.amount);
   w.vfx('explosion_shadow', x, y, 0, r);
@@ -148,27 +144,18 @@ function burstMinion(w: World, d: Delayed): void {
   if (m.alive) killActor(w, m, null);
 }
 
-/** The blown up minion gets up again — unless its place in the pool is taken by now. No onSummon. */
+/** The blown up minion gets up again: n0 = NeState.rising entry. After a room change ne_undead_march raises it instead. */
 function riseAgain(w: World, d: Delayed): void {
   const a = w.getAlive(d.srcId);
-  const def = d.ref as SummonDef;
   const p = a ? a.player : null;
-  if (!a || !p || !p.up) return;
-  const extra = d.n2 > 0;
-  let have = 0;
-  for (let i = 0; i < w.actors.length; i++) {
-    const m = w.actors[i];
-    if (isOwnMinion(m, a) && m.summonDef?.id === def.id && m.extraSummon === extra) have++;
+  if (!p) return;
+  const list = neState(p).rising;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].id !== d.n0) continue;
+    list[i].id = 0;
+    if (p.up) rise(w, p, list[i], d.x, d.y);
+    return;
   }
-  const ab = p.build.ability(def.id === 'summon_skelettmagier' ? 'ne_skelettmagier' : 'ne_skelettbeschwoerung');
-  const cap = extra || !ab ? def.cap : Math.max(1, ab.params.cap + Math.round(a.stats[S.minionCount]));
-  if (have >= cap) return;
-  const m = spawnSummon(w, def, a, d.x, d.y, 1, extra, 0, 0, 99);
-  m.life = d.n0;
-  m.dmgCoeffMul = d.n1;
-  if (m.statsDirty) refreshStats(m);
-  m.hp = Math.max(1, m.maxHp * d.n3);
-  w.vfx('spawn_shadow', m.x, m.y, undefined, undefined, m.id);
 }
 
 registerAbilityScript('ne_leichenexplosion', {

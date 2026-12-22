@@ -138,7 +138,38 @@ export function buildFk(req: RoomRequest): RoomLayout {
   hazards(b, s, t, storm);
   const out = b.finish();
   marks(b, s);
+  if (fight) rewardSpots(b);
   return out;
+}
+
+/** What drops at the centre after a fight lands beside the landmark, never inside it: firm, open, in reach. */
+function rewardSpots(b: RoomBuilder): void {
+  const { l, meta } = b;
+  const mask = walkMask(l);
+  const free = reach(l, mask, l.spawns[0]);
+  const beside = (p: Point): Point => {
+    let best = p;
+    let bd = Infinity;
+    for (let y = 2; y < l.h - 2; y++) {
+      for (let x = 2; x < l.w - 2; x++) {
+        const d = (x + 0.5 - p.x) ** 2 + (y + 0.5 - p.y) ** 2;
+        if (d >= bd) continue;
+        let ok = true;
+        for (let k = 0; ok && k < 9; k++) {
+          const i = (y + Math.floor(k / 3) - 1) * l.w + x + (k % 3) - 1;
+          ok = free[i] === 1 && l.tiles[i] !== Tile.Cracked && l.tiles[i] !== Tile.Bridge;
+        }
+        if (!ok) continue;
+        bd = d;
+        best = { x: x + 0.5, y: y + 0.5 };
+      }
+    }
+    return best;
+  };
+  l.tags.center = beside(l.tags.center);
+  if (!meta.anchors.elite) return;
+  meta.anchors.elite = beside(meta.anchors.elite);
+  l.tags.elite = { ...meta.anchors.elite };
 }
 
 /** Hidden doors and alcoves go into the side wall that costs the drawing least. */

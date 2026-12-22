@@ -81,7 +81,7 @@ export class ReconnectQr {
     this.view(
       qrCard(blob),
       'Schritt 1: Code zeigen',
-      'Dein Partner tippt ebenfalls auf „Per QR neu verbinden“ und scannt diesen Code.',
+      'Dein Partner tippt ebenfalls auf „Per QR neu verbinden“ und scannt diesen Code. Hat er die App neu gestartet: „Lobby beitreten“ und dann „Offline-Modus“.',
       0,
       button({
         label: 'Antwort scannen',

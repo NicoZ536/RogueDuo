@@ -87,9 +87,9 @@ export function registerSummonHooks(defId: string, hooks: SummonHooks): void {
   hooksById.set(defId, hooks);
 }
 
-const projHit = (w: World, p: Projectile, tgt: Actor): void => {
+const projHit = (w: World, p: Projectile, tgt: Actor, dealt: number): void => {
   const a = w.getAlive(p.ownerId);
-  if (a !== null && a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, lastHit.amount);
+  if (a !== null && a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, dealt);
 };
 
 export function countSummons(w: World, ownerId: number, def: SummonDef | null): number {
@@ -262,7 +262,7 @@ function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
     for (let i = 0; i < n; i++) {
       const o = scratch[i];
       const dealt = dealDamage(w, a, o, amount, dt, hfBase | HF.Aoe, def.id, def.tags);
-      if (statusIdx >= 0 && o.alive) applyStatus(w, o, statusIdx, 1, 0, a);
+      if (statusIdx >= 0 && o.alive && !lastHit.avoided) applyStatus(w, o, statusIdx, 1, 0, a);
       if (a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, o, dealt);
     }
     w.vfx(a.areaVfx ?? `explosion_${atk.dtype}`, tgt.x, tgt.y, 0, atk.radius);
@@ -273,7 +273,7 @@ function performAttack(w: World, a: Actor, def: SummonDef, tgt: Actor): void {
   const reach = atk.range + a.radius + tgt.radius + 0.8;
   if (dx * dx + dy * dy > reach * reach) return; // target escaped during the windup
   const dealt = dealDamage(w, a, tgt, amount, dt, hfBase | HF.Melee, def.id, def.tags);
-  if (statusIdx >= 0 && tgt.alive) applyStatus(w, tgt, statusIdx, 1, 0, a);
+  if (statusIdx >= 0 && tgt.alive && !lastHit.avoided) applyStatus(w, tgt, statusIdx, 1, 0, a);
   if (a.summonHooks !== null && a.summonHooks.onHit) a.summonHooks.onHit(w, a, tgt, dealt);
   w.vfx(`hit_${atk.dtype}`, tgt.x, tgt.y);
 }

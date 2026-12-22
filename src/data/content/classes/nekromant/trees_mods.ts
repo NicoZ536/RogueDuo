@@ -34,7 +34,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
       {
         dv: { v: ranks(3, 8), v2: ranks(3, 20) },
         preview: SK,
-        perRank: { abilityMods: [pm(SK, 'dmgMul', 0.08), pm(SK, 'impactCoeff', 0.2)] },
+        perRank: { abilityMods: [pm(SK, 'dmgMul', 0.08), pm(SK, 'impactCoeff', 0.2, 'inc')] },
         atMax: { abilityMods: [pm(SK, 'impactRadius', 1)] },
       },
     ),
@@ -115,7 +115,7 @@ export const NE_TREE_MODS: TalentTreeDef = {
       {
         dv: { v: ranks(3, 15), v2: ranks(3, 2) },
         preview: SR,
-        perRank: { abilityMods: [pm(SR, 'coeff', 0.15), pm(SR, 'resourceGain', 2)] },
+        perRank: { abilityMods: [pm(SR, 'coeff', 0.15, 'inc'), pm(SR, 'resourceGain', 2)] },
         atMax: { abilityMods: [pm(SR, 'cooldown', -1)] },
       },
     ),

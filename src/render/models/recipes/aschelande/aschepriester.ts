@@ -14,7 +14,9 @@ const book: PartDef[] = [
 /** Barrel-sized censer at the end of the chain. */
 const barrel = (b: string): PartDef[] => [
   { shape: 'lathe', bone: b, profile: [[0.02, -0.34], [0.07, -0.29], [0.15, -0.24], [0.185, -0.12], [0.18, 0.0]], sides: 14, lobes: 7, lobeDepth: 0.05, pos: [0, -0.14, 0], color: AL.brass, mat: 'metal' },
-  { shape: 'lathe', bone: b, profile: [[0.155, -0.02], [0.155, 0.07]], sides: 12, pos: [0, -0.14, 0], color: 'accent', emissive: 1 },
+  { shape: 'lathe', bone: b, profile: [[0.182, -0.01], [0.172, 0.03], [0.178, 0.075]], sides: 14, pos: [0, -0.14, 0], color: AL.brass, shade: 0.72, mat: 'metal' },
+  // the embers show through upright slits
+  ...[26, 77, 129, 180, 231, 283, 334].map((a): PartDef => ({ shape: 'loft', bone: b, path: [[Math.sin(a / 57.3) * 0.13, -0.42, Math.cos(a / 57.3) * 0.13, 0.008], [Math.sin(a / 57.3) * 0.18, -0.29, Math.cos(a / 57.3) * 0.18, 0.02], [Math.sin(a / 57.3) * 0.18, -0.18, Math.cos(a / 57.3) * 0.18, 0.006]], sides: 4, subdiv: 0, color: 'accent', emissive: 0.75 })),
   ...[0, 51, 103, 154, 206, 257, 308].map((a): PartDef => ({ shape: 'loft', bone: b, path: [[Math.sin(a / 57.3) * 0.176, -0.155, Math.cos(a / 57.3) * 0.176, 0.014], [Math.sin(a / 57.3) * 0.17, -0.06, Math.cos(a / 57.3) * 0.17, 0.014]], sides: 4, color: AL.brass, mat: 'metal' })),
   { shape: 'lathe', bone: b, profile: [[0.19, 0.06], [0.14, 0.12], [0.06, 0.16], [0.04, 0.24], [0, 0.3]], sides: 14, lobes: 7, lobeDepth: 0.08, pos: [0, -0.14, 0], color: AL.brass, shade: 0.88, mat: 'metal' },
   tine(b, [[0, -0.46, 0], [0, -0.55, 0], [0.01, -0.66, 0]], 0.04, { color: AL.iron, mat: 'metal', sides: 5 }),
@@ -24,7 +26,8 @@ export const aschepriester: ModelRecipe = {
   archetype: 'humanoid',
   proportions: { hipY: 1.04, hipW: 0.1, spineY: 1.18, chestY: 1.42, neckY: 1.72, headY: 1.8, headZ: 0.03, shoulderW: 0.24, shoulderY: 1.64, upperArm: 0.36, foreArm: 0.35, thigh: 0.5, shin: 0.46 },
   palette: { ...AL_PALETTE, base: AL.ash, secondary: AL.soot },
-  scale: 1.0,
+  // 5.7 m with the scale of the enemy: three heroes tall, so narrow that he still blocks no view
+  scale: 1.36,
   glow: 1.5,
   height: 2.45,
   shadowRadius: 0.62,
@@ -47,15 +50,22 @@ export const aschepriester: ModelRecipe = {
     ring('hips', [0.035, -0.02, 0.17], [0, 60, 12], 0.045, { color: AL.brass }),
     // shoulder cape of soot with a stiff collar
     { shape: 'lathe', bone: 'chest', profile: [[0.37, -0.12], [0.33, 0.06], [0.2, 0.22], [0.12, 0.29]], sides: 20, lobes: 10, lobeDepth: 0.06, squash: [1, 0.72], color: AL.soot, mat: 'cloth' },
+    { shape: 'torus', bone: 'chest', r: 1, tube: 0.04, segs: 20, sides: 4, scale: [0.352, 0.36, 0.254], pos: [0, -0.02, 0], color: AL.brass, mat: 'metal' },
     tufts('chest', [0, -0.08, 0], 0.35, 0.25, [{ y: 0, n: 19, len: 0.24, droop: 70, w: 0.28 }], { color: AL.ashDeep, mat: 'cloth', seed: 8 }),
     { shape: 'shell', bone: 'chest', r: [0.19, 0.3, 0.17], az: [40, 320], pol: [34, 84], thickness: 0.016, segs: [12, 2], pos: [0, 0.24, -0.03], rot: [-10, 0, 0], color: AL.soot, mat: 'leather' },
     slab('chest', [[-0.06, -0.09], [0, -0.14], [0.06, -0.09], [0.075, 0.05], [0, 0.09], [-0.075, 0.05]], 0.03, [0, 0.03, 0.235], [-14, 0, 0], AL.brass, { mat: 'metal' }),
     // face of a drowned candle; mitre split like a chimney
     { shape: 'loft', bone: 'neck', path: [[0, -0.05, 0, 0.055], [0, 0.1, 0.03, 0.045]], sides: 7, color: 'skin', mat: 'skin' },
     { shape: 'loft', bone: 'head', path: [[0, -0.12, 0.045, 0.035, 0.04], [0, -0.04, 0.02, 0.068, 0.085], [0, 0.06, 0.0, 0.088, 0.105], [0, 0.12, -0.01, 0.08, 0.1]], sides: 9, color: 0xb3a99c, mat: 'skin' },
-    { shape: 'sphere', bone: 'head', r: 0.027, detail: 0, squash: [1.1, 1.3, 0.6], pos: [0.034, 0.015, 0.097], color: AL.black, mat: 'cloth', mirror: true },
-    { shape: 'extrude', bone: 'head', outline: [[-0.02, -0.05], [0.02, -0.05], [0.025, 0.0], [0, 0.012], [-0.025, 0]], depth: 0.02, pos: [0, -0.052, 0.092], color: AL.black, mat: 'cloth', smooth: 0 },
+    // death mask of candle wax, long as a sermon: the pale spot the eye finds from above
+    { shape: 'extrude', bone: 'head', outline: [[-0.03, -0.3], [0.025, -0.31], [0.07, -0.19], [0.105, -0.04], [0.11, 0.06], [0.06, 0.1], [-0.06, 0.1], [-0.11, 0.06], [-0.105, -0.04], [-0.07, -0.18]], depth: 0.07, bevel: 0.03, pos: [0, 0.03, 0.125], rot: [-24, 0, 0], color: 0xd9cdb6, mat: 'bone', smooth: 40 },
+    tine('head', [[0, 0.09, 0.15], [0, 0.0, 0.205], [0, -0.05, 0.185]], 0.026, { color: 0xc9bca4, mat: 'bone', sides: 4, subdiv: 0 }),
+    { shape: 'extrude', bone: 'head', outline: [[-0.034, -0.012], [0.03, -0.024], [0.036, 0.012], [-0.022, 0.024]], depth: 0.03, pos: [0.05, 0.03, 0.166], rot: [-24, 0, -8], color: AL.black, mat: 'cloth', smooth: 0, mirror: true },
+    { shape: 'extrude', bone: 'head', outline: [[-0.016, -0.07], [0.016, -0.07], [0.022, 0.0], [0, 0.02], [-0.022, 0]], depth: 0.03, pos: [0, -0.12, 0.206], rot: [-24, 0, 0], color: AL.black, mat: 'cloth', smooth: 0 },
     ...[-1, 1].map((s): PartDef => ({ shape: 'loft', bone: 'head', path: [[0, 0.07, s * 0.025, 0.1, 0.07], [0, 0.2, s * 0.05, 0.135, 0.06], [0, 0.38, s * 0.06, 0.14, 0.05], [0, 0.55, s * 0.045, 0.085, 0.035], [s * 0.01, 0.68, s * 0.02, 0.008, 0.008]], sides: 8, subdiv: 1, power: 2.4, color: AL.soot, mat: 'cloth', smooth: 40 })),
+    // orphreys: brass seams along the edge and up the middle of the mitre
+    { shape: 'loft', bone: 'head', path: [[0.112, 0.12, 0.05, 0.012], [0.142, 0.26, 0.075, 0.014], [0.135, 0.42, 0.075, 0.014], [0.08, 0.57, 0.055, 0.012], [0.008, 0.69, 0.03, 0.01]], sides: 4, subdiv: 1, color: AL.brass, mat: 'metal', mirror: true },
+    { shape: 'loft', bone: 'head', path: [[0, 0.5, 0.1, 0.012], [0, 0.6, 0.075, 0.01], [0, 0.7, 0.035, 0.008]], sides: 4, subdiv: 0, color: AL.brass, mat: 'metal' },
     // a flame cut in brass, tally strokes under it
     { shape: 'extrude', bone: 'head', outline: [[0, 0], [0.05, 0.05], [0.055, 0.12], [0.025, 0.1], [0.03, 0.2], [0, 0.3], [-0.012, 0.19], [-0.04, 0.23], [-0.055, 0.1]], depth: 0.02, pos: [0, 0.2, 0.112], rot: [-1, 0, 0], color: AL.brass, mat: 'metal', smooth: 0 },
     ...[-0.045, -0.015, 0.015, 0.045].map((x): PartDef => ({ shape: 'box', bone: 'head', size: [0.008, 0.05, 0.02], pos: [x, 0.16, 0.112], color: AL.brass, mat: 'metal' })),
@@ -66,8 +76,8 @@ export const aschepriester: ModelRecipe = {
     // wide sleeves
     lame('upperarm_L', [-0.02, 0.0, 0], [0.12, 0.12, 0.13], [0, 0, -14], AL.soot, { mat: 'cloth' }),
     arm(0.36, 0.35, [0.07, 0.072, 0.064, 0.09, 0.125], { color: AL.ash, mat: 'cloth', sides: 8 }),
-    tufts('forearm_L', [0, -0.27, 0], 0.1, 0.1, [{ y: 0, n: 8, len: 0.34, droop: 82, w: 0.24 }], { color: AL.ashDark, mat: 'cloth', seed: 24 }),
-    tufts('forearm_R', [0, -0.27, 0], 0.1, 0.1, [{ y: 0, n: 8, len: 0.34, droop: 82, w: 0.24 }], { color: AL.ashDark, mat: 'cloth', seed: 25 }),
+    tufts('forearm_L', [0, -0.27, 0], 0.1, 0.1, [{ y: 0, n: 8, len: 0.2, droop: 74, w: 0.34 }], { color: AL.ashDark, mat: 'cloth', seed: 24 }),
+    tufts('forearm_R', [0, -0.27, 0], 0.1, 0.1, [{ y: 0, n: 8, len: 0.2, droop: 74, w: 0.34 }], { color: AL.ashDark, mat: 'cloth', seed: 25 }),
     { shape: 'rbox', bone: 'hand_L', size: [0.06, 0.11, 0.075], round: 0.6, segs: 0, pos: [0, -0.06, 0.01], color: 'skin', mat: 'skin', mirror: true },
     ...[-0.022, 0.0, 0.022].map((x): PartDef => tine('hand_L', [[x, -0.1, 0.02], [x * 1.4, -0.16, 0.05], [x * 1.4, -0.2, 0.03]], 0.013, { color: 'skin', mat: 'skin', sides: 4, subdiv: 0, mirror: true })),
     ...book,

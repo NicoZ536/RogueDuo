@@ -77,6 +77,10 @@ interface Shape {
   max: number;
   /** Half width of what hangs overhead (above 1.4 m). */
   over: number;
+  /** As wide where it is cut as above (walls, columns): it may only get lower, narrowing it would tear a wall open. */
+  straight: boolean;
+  /** Straight, slim and as deep as wide: what is far above the cut closes into the shaft instead of landing on it. */
+  column: boolean;
   /** 0..1: thin leaves and twigs that turn into scribbles when they are drawn small. */
   fine: number;
   /** Two separate feet (arches): x / z of the left and the right one. */
@@ -91,6 +95,10 @@ export function measureShape(geo: BufferGeometry): Shape {
   let min = Infinity;
   let max = -Infinity;
   let over = 0;
+  let overX = 0;
+  let overZ = 0;
+  let under = 0;
+  let neck = 0;
   let wide = 0;
   let gap = Infinity;
   const foot = [0, 0, 0, 0, 0, 0];
@@ -100,8 +108,13 @@ export function measureShape(geo: BufferGeometry): Shape {
     const z = p.getZ(i);
     min = Math.min(min, y);
     max = Math.max(max, y);
-    if (y > 1.4) over = Math.max(over, Math.hypot(x, z));
+    if (y > 1.4) {
+      over = Math.max(over, Math.hypot(x, z));
+      overX = Math.max(overX, Math.abs(x));
+      overZ = Math.max(overZ, Math.abs(z));
+    } else if (y > 0.5) neck = Math.max(neck, Math.hypot(x, z));
     if (y > 0.5) continue;
+    under = Math.max(under, Math.hypot(x, z));
     wide = Math.max(wide, Math.abs(x));
     gap = Math.min(gap, Math.abs(x));
     const o = x < 0 ? 0 : 3;
@@ -110,6 +123,7 @@ export function measureShape(geo: BufferGeometry): Shape {
     foot[o + 2] = (foot[o + 2] as number) + 1;
   }
   let area = 0;
+  let open = true;
   for (let i = 0; i + 2 < p.count; i += 3) {
     const ax = p.getX(i + 1) - p.getX(i);
     const ay = p.getY(i + 1) - p.getY(i);
@@ -117,16 +131,23 @@ export function measureShape(geo: BufferGeometry): Shape {
     const bx = p.getX(i + 2) - p.getX(i);
     const by = p.getY(i + 2) - p.getY(i);
     const bz = p.getZ(i + 2) - p.getZ(i);
+    // something solid near the ground spans the middle: a wall, not an arch
+    if (Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < 0.5 && Math.min(p.getX(i), p.getX(i + 1), p.getX(i + 2)) < -0.05 && Math.max(p.getX(i), p.getX(i + 1), p.getX(i + 2)) > 0.05) open = false;
     area += Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) * 0.5;
   }
   const grain = Math.sqrt(area / Math.max(1, p.count / 3));
   const nl = foot[2] as number;
   const nr = foot[5] as number;
-  const arch = max > 1.8 && nl > 0 && nr > 0 && gap > wide * 0.35;
+  const arch = open && max > 1.8 && nl > 0 && nr > 0 && gap > wide * 0.35;
+  // Roots spread, so the trunk decides (a plain wall has no point between its foot and its top); a slim column may
+  // have a plinth and a capital.
+  const straight = !arch && (over <= (neck > 0 ? neck : under) * 1.25 || (over < 1.1 && over <= under * 1.25));
   out = {
     min,
     max,
     over,
+    straight,
+    column: straight && over > 0 && over < 1.1 && Math.max(overX, overZ) < Math.min(overX, overZ) * 1.35,
     fine: max > 1.3 ? 0 : Math.max(0, Math.min(1, (0.2 - grain) / 0.08)),
     feet: arch ? [(foot[0] as number) / nl, (foot[1] as number) / nl, (foot[3] as number) / nr, (foot[4] as number) / nr] : null,
   };
@@ -157,8 +178,11 @@ export class ChunkedMesh {
     return c;
   }
 
-  /** Place a prop geometry (position / normal / color / aFx) at a ground point; `tint` multiplies its colours. */
-  add(geo: BufferGeometry, x: number, y: number, z: number, yaw: number, scale: number, scaleY = scale, tint = 1, tall = false): void {
+  /**
+   * Place a prop geometry (position / normal / color / aFx) at a ground point; `tint` multiplies its colours.
+   * `stump` = absolute height a tall piece draws back to (default: knee-high above its own foot).
+   */
+  add(geo: BufferGeometry, x: number, y: number, z: number, yaw: number, scale: number, scaleY = scale, tint = 1, tall = false, stump?: number): void {
     const gp = geo.getAttribute('position');
     const gn = geo.getAttribute('normal');
     const gc = geo.getAttribute('color');
@@ -178,10 +202,13 @@ export class ChunkedMesh {
     const base = out.base;
     const { feet } = shape;
     // the stump that stays: knee-high; what floats (crowns without a trunk) leaves nothing behind
-    const cut = DataUtils.toHalfFloat(shape.min > 1 ? y + shape.min * scaleY : y + Math.min(0.85, 0.3 * shape.max * scaleY));
+    const cut = DataUtils.toHalfFloat(stump !== undefined ? stump : shape.min > 1 ? y + shape.min * scaleY : y + Math.min(0.85, 0.3 * shape.max * scaleY));
     // a slim piece only steps aside for what is right behind it, a crown covers half the picture
     const wide = shape.over * scale;
-    const reach = DataUtils.toHalfFloat(wide > 1.1 ? 60 : wide + 1.2);
+    // how it draws back, see INK_CUT: > 0 into its foot, 0 .. -30 a column, below -30 a wall that only sinks;
+    // the rest of a division by 30 is the reach sideways in metres
+    const side = wide > 1.1 && !shape.column ? 29 : Math.min(28, wide + 1.2);
+    const reach = DataUtils.toHalfFloat(shape.column ? -side : shape.straight ? -30 - side : side);
     const cs = Math.cos(yaw);
     const sn = Math.sin(yaw);
     const fxA = DataUtils.toHalfFloat(feet ? x + (feet[0] * cs + feet[1] * sn) * scale : x);
@@ -215,9 +242,12 @@ export class ChunkedMesh {
     out.n += count;
   }
 
-  /** One raw vertex-coloured triangle in world space (terrain). */
-  tri(p: readonly number[], n: readonly number[], c: readonly number[], mat: number, cavity: number): void {
-    const out = this.sink(((p[0] as number) + (p[3] as number) + (p[6] as number)) / 3, ((p[2] as number) + (p[5] as number) + (p[8] as number)) / 3, false);
+  /**
+   * One raw vertex-coloured triangle in world space (terrain). With `stump` it is part of a tall mass that sinks to
+   * that height like the straight pieces of add() do, every vertex on its own spot, so the mass never tears.
+   */
+  tri(p: readonly number[], n: readonly number[], c: readonly number[], mat: number, cavity: number, stump?: number): void {
+    const out = this.sink(((p[0] as number) + (p[3] as number) + (p[6] as number)) / 3, ((p[2] as number) + (p[5] as number) + (p[8] as number)) / 3, stump !== undefined);
     out.reserve(3);
     const hm = DataUtils.toHalfFloat(mat);
     const hc = DataUtils.toHalfFloat(cavity);
@@ -234,6 +264,12 @@ export class ChunkedMesh {
       out.fx[i4 + 1] = 0;
       out.fx[i4 + 2] = hm;
       out.fx[i4 + 3] = hc;
+      if (out.base && stump !== undefined) {
+        out.base[i4] = DataUtils.toHalfFloat(p[k * 3] as number);
+        out.base[i4 + 1] = DataUtils.toHalfFloat(p[k * 3 + 2] as number);
+        out.base[i4 + 2] = DataUtils.toHalfFloat(-59);
+        out.base[i4 + 3] = DataUtils.toHalfFloat(stump);
+      }
     }
     out.n += 3;
   }

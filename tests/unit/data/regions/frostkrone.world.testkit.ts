@@ -98,7 +98,7 @@ export function registerWorldSuites(): void {
         if (h.status) expect(STATUSES.has(h.status), h.id).toBe(true);
       }
       const byId = new Map(FK_HAZARDS.map((h) => [h.id, h]));
-      expect(byId.get('hz_ice_floor')?.script).toBe('slippery');
+      expect(byId.get('hz_ice_floor')?.script).toBe('fk_ice_floor');
       expect(byId.get('hz_ice_floor')?.params.accelMul).toBeCloseTo(0.3);
       expect(byId.get('hz_ice_floor')?.params.dashDistanceMul).toBeCloseTo(1.4);
       expect(byId.get('hz_frost_aura')?.params.partnerRange).toBe(5);

@@ -261,6 +261,8 @@ const BUILDERS: Record<Archetype, (p: Proportions | undefined) => BoneSpec[]> = 
       sides(out, `leg_#${i}_0`, 'body', w, y - 0.02, zs[i] as number);
       sides(out, `leg_#${i}_1`, `leg_#${i}_0`, w + reach, y + 0.2, (zs[i] as number) + (spread[i] as number) * 0.6);
     }
+    // hinges of a pair of wing cases (unused by spiders)
+    sides(out, 'elytron_#', 'body', num(p, 'elytronX', 0.04), y + num(p, 'elytronY', 0.2), num(p, 'elytronZ', 0.05));
     return out;
   },
 

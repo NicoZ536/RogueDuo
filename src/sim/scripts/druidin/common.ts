@@ -77,18 +77,18 @@ export function statusList(status: StatusId, stacks: number, duration = 0): read
   return list;
 }
 
-/** Index of the actor's live shield with this key, or -1. */
-export function findShield(a: Actor, key: string): number {
-  for (let i = 0; i < a.shields.length; i++) if (a.shields[i].amount > 0 && a.shields[i].key === key) return i;
+/** Index of the actor's live shield with this key granted by player `by`, or -1. */
+export function findShield(a: Actor, key: string, by: number): number {
+  for (let i = 0; i < a.shields.length; i++) if (a.shields[i].amount > 0 && a.shields[i].key === key && a.shields[i].by === by) return i;
   return -1;
 }
 
 /**
- * Shield that can be found again by `key`. An existing one is topped up to at most `cap` and refreshed.
+ * Shield that can be found again by `key` and caster. An existing one of the same caster is topped up to at most `cap` and refreshed.
  * Returns false when no slot of its own was free (it was merged into another shield).
  */
 export function keyedShield(w: World, src: Actor, tgt: Actor, key: string, amount: number, duration: number, cap = Infinity): boolean {
-  const have = findShield(tgt, key);
+  const have = findShield(tgt, key, src.ownerPlayer);
   if (have >= 0) {
     const s = tgt.shields[have];
     const next = Math.max(s.amount, Math.min(cap, s.amount + amount * (1 + src.stats[S.shieldPower])));
@@ -98,7 +98,7 @@ export function keyedShield(w: World, src: Actor, tgt: Actor, key: string, amoun
     return true;
   }
   let free = -1;
-  for (let i = 0; i < tgt.shields.length && free < 0; i++) if (tgt.shields[i].amount <= 0) free = i;
+  for (let i = 0; i < tgt.shields.length && free < 0; i++) if (tgt.shields[i].amount <= 0 && !tgt.shields[i].broke) free = i;
   if (addShield(w, src, tgt, Math.min(amount, cap), duration) <= 0 || free < 0) return false;
   tgt.shields[free].key = key;
   return true;

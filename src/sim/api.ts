@@ -241,6 +241,14 @@ export const EntFlag = {
   Miniboss: 16384,
   Hidden: 32768, // not rendered (secret walls before discovery …)
   Illusion: 65536, // enemies: mirage without substance (same model as the real one; casts no shadow in a sandstorm)
+  // additive, presentation only:
+  Exposed: 131072, // enemies: takes more damage right now (broken stagger bar, named weakness windows)
+  Locked: 262144, // interactables: neither active nor usable at the moment (a lantern nobody may relight yet)
+  Reflecting: 524288, // enemies: direct hits are thrown back (mirror shield)
+  WeakBack: 1048576, // enemies: hits from behind count more
+  WeakFront: 2097152, // enemies: hits from the front count more (open maw)
+  AltForm: 4194304, // enemies: the second of two faces is turned to the front
+  Ghost: 8388608, // enemies: an image nobody can touch (repeated attack, faded phase), set together with Illusion
 } as const;
 
 /**
@@ -284,6 +292,7 @@ export interface SnapEntity {
    *  Pickup: rarity index or amount
    *  Interactable: state / progress 0..255
    *  Zone: remaining lifetime fraction 0..255
+   *  Prop: variant seed of the placed prop (PropInst.variant)
    *  Projectile: 0
    */
   extra: number;

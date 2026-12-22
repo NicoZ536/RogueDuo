@@ -184,7 +184,13 @@ const nodes: TalentNode[] = [
     pos: { x: 3, y: 5 },
     requires: ['drh_rindenhaut'],
     requiredPoints: 10,
-    perRank: { abilityMods: [param('dr_rindenhaut', 'shieldCoeff', 'inc', 0.12), param('dr_rindenhaut', 'duration', 'add', 0.5)] },
+    perRank: {
+      abilityMods: [
+        param('dr_rindenhaut', 'shieldCoeff', 'inc', 0.12),
+        param('dr_rindenhaut', 'shieldPct', 'inc', 0.12),
+        param('dr_rindenhaut', 'duration', 'add', 0.5),
+      ],
+    },
     previewAbility: 'dr_rindenhaut',
   },
   {

@@ -85,7 +85,7 @@ function onLit(w: World, slot: number, player: number): void {
   d.n0 = mate;
   d.n1 = t.serial;
   d.ref = r.layout;
-  w.vfx('soul_echo', it.x, it.y, 0, t.hold, it.id);
+  w.vfx('soul_echo', it.x, it.y, undefined, undefined, it.id, t.hold);
   w.emit({ t: 'float', text: 'Seelenecho', x: it.x, y: it.y - 0.8, style: 'synergy' });
 }
 

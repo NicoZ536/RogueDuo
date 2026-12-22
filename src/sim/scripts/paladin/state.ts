@@ -90,6 +90,8 @@ export class PaState {
 
   // Hammer des Zorns
   leapUntil = -1;
+  /** Number of the last leap: the landing timer of a cancelled leap must not end the next one. Never reset. */
+  leapSeq = 0;
   leapSteer = 0;
   sky = false;
   freeLeapUntil = -1;

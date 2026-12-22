@@ -30,6 +30,21 @@ export function effectiveRange(a: Actor, ab: ResolvedAbility): number {
   return ab.tags.includes('melee') ? ab.range : ab.range * (1 + a.stats[S.range]);
 }
 
+/**
+ * Factor on an enemy's aiming score for this caster: 1 = as usual, above 1 = the aim assist prefers others (bosses
+ * with rules about who should strike whom). Only the automatic choice changes; manual aim hits whatever it hits.
+ */
+export type AimBiasHook = (w: World, a: Actor, e: Actor) => number;
+const biases: AimBiasHook[] = [];
+export function registerAimBias(fn: AimBiasHook): void {
+  biases.push(fn);
+}
+function aimBias(w: World, a: Actor, e: Actor): number {
+  let m = 1;
+  for (let i = 0; i < biases.length; i++) m *= biases[i](w, a, e);
+  return m;
+}
+
 /** Best enemy for single-target aiming, or null. */
 export function pickEnemy(w: World, a: Actor, range: number, prefDir: number, needLos: boolean): Actor | null {
   const n = w.queryTargets(a.x, a.y, range, World.enemyTeam(a.team), scratch);
@@ -44,6 +59,7 @@ export function pickEnemy(w: World, a: Actor, range: number, prefDir: number, ne
     let score = d * (1 + (ang / Math.PI) * 1.2) + ang * 0.5;
     if (needLos && !hasLos(w, a.x, a.y, e.x, e.y)) score += 8;
     if (e.taunt > 0) score /= 1 + e.taunt; // things that want to be hit first (the ice block around a partner)
+    score *= aimBias(w, a, e);
     if (score < bs || (score === bs && best !== null && e.id < best.id)) {
       bs = score;
       best = e;
@@ -73,6 +89,7 @@ export function pickCluster(w: World, a: Actor, range: number, radius: number): 
     const dx = e.x - a.x;
     const dy = e.y - a.y;
     const d = dx * dx + dy * dy;
+    c /= aimBias(w, a, e);
     if (c > bc || (c === bc && (d < bd || (d === bd && best !== null && e.id < best.id)))) {
       bc = c;
       bd = d;

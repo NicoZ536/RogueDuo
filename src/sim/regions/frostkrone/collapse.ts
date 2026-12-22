@@ -8,7 +8,7 @@ import { STATUS_IDS, type StatusId } from '../../../shared/ids';
 import { Tile } from '../../api';
 import { spawnZone } from '../../abilities/zones';
 import { registerEffectScript } from '../../combat/effects';
-import { dealDamage } from '../../combat/damage';
+import { dealDamage, lastHit } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { applyStatus } from '../../combat/status';
 import { TEAM_ENEMY, TEAM_PLAYER, type Actor, type Delayed } from '../../core/entities';
@@ -194,7 +194,10 @@ function burst(w: World, d: Delayed): void {
   for (let i = 0; i < n; i++) {
     const a = scratch[i];
     const amount = d.amount > 0 ? d.amount : a.maxHp * (a.team === TEAM_ENEMY ? d.n1 : d.n0) * (a.boss || a.miniboss ? 0.1 : 1);
-    if (amount > 0) dealDamage(w, null, a, amount, DTYPE_INDEX[d.dtype], HF.Aoe | HF.Proc | HF.NoReact | HF.NoCrit, null, null);
+    if (amount > 0) {
+      dealDamage(w, null, a, amount, DTYPE_INDEX[d.dtype], HF.Aoe | HF.Proc | HF.NoReact | HF.NoCrit, null, null);
+      if (lastHit.avoided) continue;
+    }
     if (d.n2 > 0 && a.alive) applyStatus(w, a, d.n2 - 1, Math.max(1, d.n3), 0, null);
   }
   const zone = d.ref ? DB.zones.find(d.ref as string) : undefined;

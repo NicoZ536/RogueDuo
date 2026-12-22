@@ -423,7 +423,7 @@ Bewegung ≥ 60 %).
 | C9 | `ne_guard_partner` | `minions.ts`; das Argument `leash` entfiel (die Diener-KI folgt ihrem Schützling ab 3 m). Verspottet wird, wer den Partner **anvisiert** (6 m), nicht erst nach einem Treffer; je Wache alle 4 s. |
 | C10 | `ne_minion_frenzy` | `minions.ts` |
 | C11 | `ne_bone_storm` (neu, `nesk_knochensturm`) | `minions.ts`; ersetzt die `projectile`-Op, die immer beim Spieler startet, durch Splitter am Ort des gefallenen Dieners. |
-| C12 | `ne_undead_march` (neu, Klassenpassiv) | `minions.ts`; setzt D9 um: Räume leeren alle Einheiten, das Skript stellt untote Diener mit Restdauer und LP wieder auf (nicht in der Zuflucht). |
+| C12 | `ne_undead_march` (neu, Klassenpassiv) | `minions.ts`; setzt D9 um: Räume leeren alle Einheiten, das Skript stellt untote Diener mit Restdauer und LP wieder auf (nicht in der Zuflucht, nicht im nächsten Lauf). Gesprengte Diener, deren Wiederkehr noch aussteht, erheben sich im neuen Raum. |
 
 ### 5.4 (d) Beschwörungen
 

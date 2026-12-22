@@ -238,9 +238,10 @@ export class World {
   get eventsSaturated(): boolean {
     return this.events.length > EVENT_SOFT_CAP;
   }
-  vfx(fx: string, x: number, y: number, dir?: number, scale?: number, ent?: number): void {
+  /** `scale` = radius in metres (or a factor), `dur` = seconds a lasting picture stands. */
+  vfx(fx: string, x: number, y: number, dir?: number, scale?: number, ent?: number, dur?: number): void {
     if (this.events.length > EVENT_SOFT_CAP) return;
-    this.events.push({ t: 'vfx', fx, x, y, dir, scale, ent });
+    this.events.push(dur === undefined ? { t: 'vfx', fx, x, y, dir, scale, ent } : { t: 'vfx', fx, x, y, dir, scale, ent, dur });
   }
   telegraph(shape: TelegraphShape, x: number, y: number, dir: number, dur: number, hostile: boolean, follow?: number, style?: 'danger' | 'boss' | 'heal' | 'soul' | 'hazard'): number {
     const id = this.nextTelegraph++;
@@ -559,6 +560,7 @@ export class World {
       p.radius = Math.max(0.3, def.radius * inst.scale);
       p.hp = p.maxHp = def.destructible.hp;
       p.propIndex = i;
+      p.facing = inst.rot;
       inst.ent = p.id;
     }
     for (let i = 0; i < 2; i++) {

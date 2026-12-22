@@ -7,7 +7,7 @@ import { SIM_DT } from '../../../shared/ids';
 import { DEG, P, atkStatuses, playerTargets, retele, startWave, teleExtra, telesEnd } from '../../ai/patterns/lib';
 import { dealDamage } from '../../combat/damage';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
+import { landHit } from '../../combat/hits';
 import { applyStatusId, hasStatus } from '../../combat/status';
 import { moveActor } from '../../core/collision';
 import { TEAM_PLAYER, type Actor, type Delayed } from '../../core/entities';
@@ -39,7 +39,7 @@ function shrink(w: World, d: Delayed): void {
     const edge = Math.sqrt(dist2(t.x, t.y, d.x, d.y)) + t.radius;
     if (edge > prev || edge <= cur) continue;
     dealDamage(w, src, t, d.amount, DTYPE_INDEX[d.dtype], HF.Aoe, d.abilityId, null);
-    if (d.statuses && t.alive) applyHitStatuses(w, src, t, d.statuses);
+    landHit(w, src, t, d.statuses, 0, 0, 0);
   }
   d.n0 = cur;
   if (cur > 0) {
@@ -83,7 +83,7 @@ registerAttackPattern('fk_twin_rings', {
 });
 
 // ── fk_gefrierblick ──────────────────────────────────────────────────────────
-// n[4] seconds left · n[5] next tick · n[6], n[7] exposure per player · Actor.s2 1 = the wall comes first
+// n[3], n[1], n[0] length of the beam as shown now and in the two pictures before · n[2] its direction · n[4] seconds left · n[5] next tick · n[6], n[7] exposure per player · Actor.s2 1 = the wall comes first
 
 /** The player without cover, otherwise the nearer one. */
 function gazeTarget(c: AttackCtx): Actor | null {
@@ -146,24 +146,34 @@ registerAttackPattern('fk_gefrierblick', {
   fire(c) {
     c.ai.n[4] = P(c, 'duration', 5);
     c.ai.n[5] = 0;
+    c.ai.n[0] = c.ai.n[1] = gazeLen(c);
+    c.ai.n[3] = 0;
   },
   active(c) {
     const w = c.w;
     const ai = c.ai;
     const e = c.e;
     gazeTurn(c);
-    const len = gazeLen(c);
     const width = P(c, 'width', 1.6);
-    if (w.tick % 6 === 0) {
-      retele(c, { k: 'rect', len, width }, e.x, e.y, ai.aimDir, 0.16, false);
-      w.vfx(c.atk.vfx ?? 'beam_frost', e.x, e.y, ai.aimDir, len, e.id);
+    if (w.tick % 6 === 0 || ai.n[3] === 0) {
+      if (ai.n[3] > 0) {
+        ai.n[0] = ai.n[1];
+        ai.n[1] = ai.n[3];
+      }
+      ai.n[2] = ai.aimDir;
+      ai.n[3] = gazeLen(c);
+      retele(c, { k: 'rect', len: ai.n[3], width }, e.x, e.y, ai.aimDir, 0.16, false);
+      w.vfx(c.atk.vfx ?? 'beam_frost', e.x, e.y, ai.aimDir, ai.n[3], e.id);
     }
+    // the beam turns on every tick but is drawn on every sixth: what is drawn is what hits, and where a broken cover
+    // lets it through it has to be seen for 0.2 s before it hurts
+    const len = Math.min(ai.n[0], ai.n[1], ai.n[3]);
     const every = Math.max(0.05, P(c, 'tickInterval', 0.25));
     ai.n[5] -= c.dt;
     if (ai.n[5] <= 0) {
       ai.n[5] += every;
-      const cx = Math.cos(ai.aimDir);
-      const cy = Math.sin(ai.aimDir);
+      const cx = Math.cos(ai.n[2]);
+      const cy = Math.sin(ai.n[2]);
       const n = playerTargets(w, players);
       let inside = 0;
       for (let i = 0; i < n; i++) {

@@ -124,6 +124,8 @@ export function buildVw(req: RoomRequest): RoomLayout {
     b.mask = reach(l, walkMask(l), l.spawns[0]);
     b.enemySpawns(count);
     b.refreshMask();
+    // a passage still blocked by dressing: the repair clears the way to everyone who stands behind it
+    if (b.meta.enemySpawns.length < Math.min(count, 8)) b.enemySpawns(count - b.meta.enemySpawns.length);
   }
   if (fight) fightHazards(b, n, t, req);
   if (type === 'challenge') storm(l, n.wind, true);
@@ -234,9 +236,17 @@ function finds(b: RoomBuilder): void {
   let i = 0;
   for (const a of b.plan?.areas ?? []) {
     if (a.role !== 'nook' || !b.rng.chance(i === 0 ? 0.85 : 0.35)) continue;
-    const x = Math.max(3, Math.min(b.l.w - 3, a.x));
-    const y = Math.max(3, Math.min(b.l.h - 3, a.y));
-    if (!b.mask[Math.floor(y) * b.l.w + Math.floor(x)] || hitsAny(b.keepOut, x, y, 1.1)) continue;
+    // the middle of the nook, or the nearest free spot around it
+    let x = 0;
+    let y = 0;
+    let ok = false;
+    for (let k = 0; k < 9 && !ok; k++) {
+      const off = k === 0 ? 0 : 1.6;
+      x = Math.max(3, Math.min(b.l.w - 3, a.x + Math.cos(k * 0.785) * off));
+      y = Math.max(3, Math.min(b.l.h - 3, a.y + Math.sin(k * 0.785) * off));
+      ok = !!b.mask[Math.floor(y) * b.l.w + Math.floor(x)] && !hitsAny(b.keepOut, x, y, 1.1);
+    }
+    if (!ok) continue;
     const r = b.rng.next();
     const [def, tag] = r < 0.45 ? ['chest', 'nook_chest'] : r < 0.72 ? ['cage', 'nook_cage'] : ['lore_tablet', 'nook_lore'];
     b.station(def, `${tag}${i}`, x, y, 1.1);

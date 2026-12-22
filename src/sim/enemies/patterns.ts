@@ -13,7 +13,7 @@ import { inCone, distToSegment } from '../../shared/math';
 import type { TelegraphShape } from '../api';
 import { spawnProjectile } from '../abilities/projectiles';
 import { spawnZone } from '../abilities/zones';
-import { dealDamage } from '../combat/damage';
+import { dealDamage, lastHit } from '../combat/damage';
 import { HF } from '../combat/flags';
 import { applyStatus } from '../combat/status';
 import { knockback } from '../core/collision';
@@ -47,7 +47,7 @@ export function enemyHitCircle(c: AttackCtx, x: number, y: number, r: number, mu
   for (let i = 0; i < n; i++) {
     const t = scratch[i];
     enemyStrike(c, t, mul, hf);
-    if (kb > 0 && t !== c.e) knockback(t, x, y, kb);
+    if (kb > 0 && t !== c.e && !lastHit.avoided) knockback(t, x, y, kb);
   }
   return n;
 }
@@ -60,7 +60,7 @@ export function enemyHitArc(c: AttackCtx, x: number, y: number, dir: number, r: 
     const t = scratch[i];
     if (t === c.e || !inCone(x, y, dir, half, r, t.x, t.y, t.radius)) continue;
     enemyStrike(c, t, mul, hf);
-    if (kb > 0) knockback(t, x, y, kb);
+    if (kb > 0 && !lastHit.avoided) knockback(t, x, y, kb);
     k++;
   }
   return k;

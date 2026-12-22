@@ -62,10 +62,10 @@ export const siegeWreck = (v: number): P[] => {
   return place([
     { shape: 'rbox', bone: B, segs: 0, size: [3.7, 0.26, 0.3], pos: [0, 0.55, 0.92], round: 0.15, rot: [0, 0, 5], color: AK.charLight, mat: 'wood' },
     { shape: 'rbox', bone: B, segs: 0, size: [3.4, 0.26, 0.3], pos: [0.1, 0.5, -0.92], round: 0.15, rot: [0, 0, 4], color: AK.char, mat: 'wood' },
-    ...rib(-1.35, 2.7, 1), ...rib(-0.45, 2.95, 1), ...rib(0.5, 2.5, -1), ...rib(1.35, 1.5, 2),
-    bar([-1.6, 2.72, 0.06], [0.7, 2.86, 0.06], 0.08, AK.char, { mat: 'wood' }),
+    ...rib(-1.35, 1.75, 1), ...rib(-0.45, 1.9, 1), ...rib(0.5, 1.6, -1), ...rib(1.35, 1.1, 2),
+    bar([-1.6, 1.76, 0.06], [0.7, 1.86, 0.06], 0.08, AK.char, { mat: 'wood' }),
     // charred boarding, half of it gone
-    ...[0, 1, 2, 3, 4].map((i): P => box([0.36, 1.5 - (i % 2) * 0.4, 0.06], [-1.3 + i * 0.4, 1.7 + (i % 3) * 0.1, 0.72 - (i % 2) * 0.05], i % 2 ? AK.char : AK.charLight, { rot: [-26, 0, (hash(v + i) - 0.5) * 12], mat: 'wood' })),
+    ...[0, 1, 2, 3, 4].map((i): P => box([0.36, 0.95 - (i % 2) * 0.3, 0.06], [-1.3 + i * 0.4, 1.2 + (i % 3) * 0.08, 0.72 - (i % 2) * 0.05], i % 2 ? AK.char : AK.charLight, { rot: [-26, 0, (hash(v + i) - 0.5) * 12], mat: 'wood' })),
     // the ram: iron head with the hammer mark
     { shape: 'loft', bone: B, path: [[-1.9, 0.9, 0, 0.2], [0.8, 1.16, 0, 0.22], [2.0, 0.86, 0, 0.21]], sides: 7, color: AK.wood, mat: 'wood' },
     { shape: 'loft', bone: B, path: [[1.9, 0.88, 0, 0.25], [2.25, 0.8, 0, 0.3], [2.5, 0.74, 0, 0.12]], sides: 6, subdiv: 0, color: AK.iron, mat: 'metal' },

@@ -429,7 +429,8 @@ export function stepEnemy(w: World, e: Actor, dt: number): void {
       ai.atkT -= dt;
       fillAttackCtx(w, e, def, ai, atk, dt);
       if (pattern.windup) pattern.windup(actx, ai.atkT);
-      if (ai.atkT <= 0) fireAttack(w, e, def, ai, atk, dt);
+      // (the windup itself may have ended the attack: a broken verse, a daze)
+      if (ai.atkT <= 0 && ai.pattern === pattern) fireAttack(w, e, def, ai, atk, dt);
     } else if (ai.state === AI_ACTIVE) {
       fillAttackCtx(w, e, def, ai, atk, dt);
       const cont = pattern.active ? pattern.active(actx) : false;
