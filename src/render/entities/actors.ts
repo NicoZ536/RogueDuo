@@ -4,7 +4,9 @@
  * material uniforms and animator inputs, including death + dissolve "ghosts" after the entity is gone.
  */
 import { downedSign } from '../fx/markers';
+import { SHIELD_NONE, altSign, armourSigns, shieldLook, shieldTint, statusSigns, weakSide } from '../fx/condition';
 import { Color, Vector4 } from 'three';
+import { DB, isBossDef } from '../../data/registry';
 import { statusBit } from '../../shared/ids';
 import { angleDiff, clamp01 } from '../../shared/math';
 import { EntFlag, EntKind } from '../../sim/api';
@@ -23,6 +25,15 @@ import type { ActorLods } from './lod';
 import type { HealthBarBatch } from './overlays';
 import type { VisualContext } from './registries';
 
+/** Phase of a boss after its health (0-based): known to every client at any time, unlike the bossPhase event. */
+function bossPhaseAt(def: number, hp: number): number {
+  const d = DB.enemies.byIndex(def);
+  if (!d || !isBossDef(d)) return 0;
+  let k = 0;
+  while (k + 1 < d.phases.length && hp <= (d.phases[k + 1] as { hpBelow: number }).hpBelow) k++;
+  return k;
+}
+
 /** Seconds after the impact marker at which a blow is frozen (blade already in the body). */
 const CONTACT = 0.022;
 const S_BURN = statusBit('burn');
@@ -37,6 +48,7 @@ const S_STEALTH = statusBit('stealth');
 const S_ENRAGE = statusBit('enrage');
 const S_HOLY = statusBit('blessed') | statusBit('regen') | statusBit('fortify');
 const S_FEAR = statusBit('fear') | statusBit('confuse');
+const S_WET = statusBit('wet');
 
 const A_SPAWN = ANIM_IDS.indexOf('spawn');
 const A_REVIVE = ANIM_IDS.indexOf('revive');
@@ -51,9 +63,15 @@ const TINT_CURSE = new Color(0x8a4fe0);
 const TINT_HOLY = new Color(0xffe9a8);
 const TINT_ENRAGE = new Color(0xff3020);
 const TINT_FEAR = new Color(0x6a6fa8);
+const TINT_WET = new Color(0x24405c);
+const TINT_GHOST = new Color(0x9a86d8);
+/** Second face of a boss that turns round (EntFlag.AltForm). */
+const ALT_ACCENT = new Color(0xd06bff);
+const COL_EXPOSED = new Color(0xffc23c);
 const COL_ELITE = new Color(ART.coronaGold);
 const COL_BOSS = new Color(ART.blood);
-const COL_SHIELD = new Color(ART.soulCyan);
+/** Ground ring of every ordinary enemy (own hero gold, partner cyan): found at a glance on dark or leafy ground. */
+const RING_ENEMY = 0xff5a34;
 const tmpColor = new Color();
 /** Colours of weapon strokes: heroes cut in gold leaf, enemies in dull red. */
 const STROKE_HERO = 0xffb850;
@@ -135,10 +153,14 @@ export class ActorVisual {
   strokeColor = -1;
   auraColor = -1;
   private blinkT = 0;
+  /** 0 first face .. 1 second face. */
+  private alt = 0;
   // throw of the dying body
   private throwDir = 0;
   private throwForce = 0;
   private throwT = 1;
+  /** Shape of a boss that changes with its phases; never goes back when it heals. */
+  private form = 0;
 
   /** Bind to a new entity. */
   begin(e: ViewEntity, instance: ModelInstance, resKey: string, defScale: number): void {
@@ -165,8 +187,10 @@ export class ActorVisual {
     this.clock.reset();
     this.contact.reset();
     this.blinkT = 0;
+    this.alt = e.flags & EntFlag.AltForm ? 1 : 0;
     this.throwForce = 0;
     this.throwT = 1;
+    this.form = 0;
     this.spawnFade = 1;
     this.accentOverride = false;
     this.yaw = Math.PI / 2 - e.facing;
@@ -260,6 +284,7 @@ export class ActorVisual {
     this.z = e.z;
     this.scale = tpl.scale * this.defScale * (e.scale > 0 ? e.scale : 1);
     this.hp = e.maxHp > 0 ? clamp01(e.hp / e.maxHp) : 1;
+    if (tpl.recipe.anim?.phases && e.kind === EntKind.Enemy && !this.dying) inst.animator.setForm((this.form = Math.max(this.form, bossPhaseAt(e.def, this.hp))));
 
     if (flags & EntFlag.Hidden) {
       inst.mesh.visible = false;
@@ -351,6 +376,9 @@ export class ActorVisual {
     const inst = this.instance as ModelInstance;
     const tpl = inst.template;
     const flags = this.flags;
+    // an image without substance: `ghost` (repeated attack, untouchable phase) is plainly one, a mirage almost real
+    const phantom = this.kind === EntKind.Enemy && (flags & EntFlag.Ghost) !== 0;
+    const mirage = this.kind === EntKind.Enemy && !phantom && (flags & EntFlag.Illusion) !== 0;
     const dead = this.input.mode === AnimMode.Dead;
     const rel = this.scale / Math.max(1e-3, tpl.scale);
     const height = tpl.height * rel;
@@ -394,6 +422,8 @@ export class ActorVisual {
     if ((flags & EntFlag.Stealthed) !== 0 || (status & S_STEALTH) !== 0) {
       wantAlpha = this.kind === EntKind.Enemy ? 0.1 : 0.42;
     }
+    // now and then the air trembles through a mirage: a tenth of a second, every three
+    if (mirage) wantAlpha *= Math.sin(ctx.time * 2.1 + this.entId * 1.7) > 0.93 ? 0.5 : 0.96;
     this.alpha += (wantAlpha - this.alpha) * (1 - Math.exp(-10 * dt));
     const opacity = this.alpha * this.spawnFade * (1 - clamp01(this.burrow * 1.4 - 0.4));
 
@@ -410,11 +440,12 @@ export class ActorVisual {
       const want = Math.PI / 2 - (this.throwDir + Math.PI);
       this.yaw += angleDiff(this.yaw, want) * (1 - Math.exp(-16 * dt));
     }
-    inst.setTransform(this.x, this.z - sink + lift, this.y, this.yaw, this.scale);
+    const haze = mirage ? 0.018 * Math.sin(ctx.time * 9 + this.entId) : 0;
+    inst.setTransform(this.x + haze, this.z - sink + lift, this.y, this.yaw, this.scale);
     if (tilt > 0.001) inst.tilt(Math.cos(this.throwDir), Math.sin(this.throwDir), tilt);
     const show = visible && this.dissolve < 1 && opacity > 0.02;
     inst.mesh.visible = show;
-    inst.mesh.castShadow = show && d2 < info.shadowRange * info.shadowRange && this.dissolve < 0.25 && opacity > 0.6;
+    inst.mesh.castShadow = show && d2 < info.shadowRange * info.shadowRange && this.dissolve < 0.25 && opacity > 0.6 && !phantom && !mirage;
 
     // ── material uniforms ─────────────────────────────────────────────────────────────────────────────
     const fx = inst.fx;
@@ -453,6 +484,10 @@ export class ActorVisual {
     } else if (status & S_HOLY) {
       tint = TINT_HOLY;
       tintAmt = 0.16;
+    } else if (status & S_WET) {
+      // soaked: darker cloth, and the frost channel below lends it its sheen
+      tint = TINT_WET;
+      tintAmt = 0.42;
     }
     const C = fx.uFxC.value;
     this.tint += (tintAmt - this.tint) * (1 - Math.exp(-12 * dt));
@@ -462,7 +497,7 @@ export class ActorVisual {
       C.z = tint.b;
     }
     C.w = this.tint;
-    const wantFrost = status & S_FREEZE ? 1 : status & S_CHILL ? 0.45 : 0;
+    const wantFrost = status & S_FREEZE ? 1 : status & S_CHILL ? 0.45 : status & S_WET ? 0.2 : 0;
     this.frost += (wantFrost - this.frost) * (1 - Math.exp(-10 * dt));
 
     // elite / boss / shield outline glow
@@ -475,11 +510,17 @@ export class ActorVisual {
       glow = 0.22 + 0.08 * Math.sin(ctx.time * 2);
       glowColor = COL_BOSS;
     }
-    if (flags & (EntFlag.Shielded | EntFlag.Invulnerable) || shield > 0) {
-      glow = Math.max(glow, 0.42);
-      glowColor = COL_SHIELD;
+    const armour = phantom || dead ? SHIELD_NONE : shieldLook(flags, shield, this.kind === EntKind.Enemy);
+    const exposed = !dead && !phantom && this.kind === EntKind.Enemy && (flags & EntFlag.Exposed) !== 0;
+    if (armour !== SHIELD_NONE) {
+      glow = Math.max(glow, shieldTint(armour, ctx.time, tmpColor, this.kind === EntKind.Enemy));
+      glowColor = tmpColor;
+    } else if (exposed) {
+      // open to every blow: a hard gold line that flickers like a crack in a lamp
+      glow = 0.75 + 0.35 * (Math.sin(ctx.time * 13 + this.entId) > 0 ? 1 : 0);
+      glowColor = COL_EXPOSED;
     }
-    if (dead) glow = 0;
+    if (dead || phantom) glow = 0;
     this.glow += (glow - this.glow) * (1 - Math.exp(-8 * dt));
     const D = fx.uFxD.value;
     D.x = glowColor.r;
@@ -487,6 +528,12 @@ export class ActorVisual {
     D.z = glowColor.b;
     D.w = this.frost;
     B.w = this.glow;
+    if (phantom && !dead) {
+      // cut out of coloured paper in straight lines, the way the afterimage of a dash is drawn
+      C.set(TINT_GHOST.r, TINT_GHOST.g, TINT_GHOST.b, 1.86);
+      B.y = 0.3 + 0.08 * Math.sin(ctx.time * 5 + this.entId);
+      this.tint = 0;
+    }
 
     // accent: channeling pulses, corpses cool down
     const A = fx.uFxA.value;
@@ -498,24 +545,30 @@ export class ActorVisual {
     let glowMul = 1;
     if (flags & EntFlag.Channeling) glowMul = 1.35 + 0.3 * Math.sin(ctx.time * 12);
     if (dead) glowMul = Math.max(0.15, 1 - this.deadTime * 1.2);
-    A.x = base.r;
-    A.y = base.g;
-    A.z = base.b;
-    A.w = tpl.glow * glowMul;
+    this.alt += ((flags & EntFlag.AltForm ? 1 : 0) - this.alt) * (1 - Math.exp(-6 * dt));
+    A.x = base.r + (ALT_ACCENT.r - base.r) * this.alt;
+    A.y = base.g + (ALT_ACCENT.g - base.g) * this.alt;
+    A.z = base.b + (ALT_ACCENT.b - base.b) * this.alt;
+    A.w = tpl.glow * glowMul * (1 + 0.5 * this.alt);
 
     if (!visible) return;
 
     // ── ground contact ────────────────────────────────────────────────────────────────────────────────
     const presence = opacity * (1 - this.dissolve) * (1 - this.burrow);
-    if (!info.shadowsOff && presence > 0.05) {
+    // a mirage hardly darkens the ground, and not at all while the sand flies: that is how to know it
+    const weight = phantom ? 0 : mirage ? (ctx.signals?.flow.running ? 0 : 0.28) : 1;
+    if (!info.shadowsOff && presence * weight > 0.05) {
       const r = (tpl.shadowRadius * rel) / (1 + this.z * 0.35);
-      const a = (info.blobShadows ? 0.62 : 0.34) * presence;
+      const a = (info.blobShadows ? 0.62 : 0.34) * presence * weight;
       ctx.shadows.push(DecalShape.Blob, this.x, this.y, r * 1.25, r * 1.25, 0, 0x000000, 1, a);
     }
-    if (!dead && (flags & (EntFlag.Elite | EntFlag.Boss | EntFlag.Miniboss)) !== 0) {
+    if (!dead && !phantom && (flags & (EntFlag.Elite | EntFlag.Boss | EntFlag.Miniboss)) !== 0) {
       const r = Math.max(0.7, tpl.shadowRadius * rel * 1.7);
       tmpColor.copy(flags & EntFlag.Elite ? this.eliteColor : COL_BOSS);
       ctx.decals.push(DecalShape.Rune, this.x, this.y, r, r, 0, tmpColor.getHex(), 1.2, 0.85 * presence, 1, 0, 0.03, 0.03, 0.6, this.entId);
+    } else if (this.kind === EntKind.Enemy && !dead && !phantom && presence > 0.05) {
+      const r = Math.max(0.5, tpl.shadowRadius * rel) * 1.45;
+      ctx.decals.push(DecalShape.Corona, this.x, this.y, r, r, Math.PI / 2 - this.yaw, RING_ENEMY, 1, 0.9 * presence, 1, 0, 0.03, 0.03, 0.75, this.entId);
     }
     // the two heroes stand in their own small corona: gold = you, cyan = your partner
     if (this.isPlayer && !dead && !(flags & EntFlag.Downed) && presence > 0.05 && (this.entId === info.localEnt || this.entId === info.partnerEnt)) {
@@ -527,9 +580,22 @@ export class ActorVisual {
     if (this.isPlayer && this.auraColor >= 0 && !dead && presence > 0.05) drawAura(ctx, this.x, this.y, this.z, tpl.shadowRadius * rel, this.auraColor, presence, this.entId);
     if (this.isPlayer && flags & EntFlag.Downed && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
 
+    // ── condition: armour, open side, beacon ──────────────────────────────────────────────────────────
+    if (this.kind === EntKind.Enemy && !dead && !phantom && presence > 0.3) {
+      const foot = Math.max(0.55, tpl.shadowRadius * rel);
+      if (armour !== SHIELD_NONE) armourSigns(ctx, armour, this.x, this.y, this.z, foot, height, this.entId);
+      if (exposed || (flags & (EntFlag.WeakBack | EntFlag.WeakFront)) !== 0) weakSide(ctx, flags, this.x, this.y, foot, height, Math.PI / 2 - this.yaw, this.entId, (flags & (EntFlag.Boss | EntFlag.Miniboss | EntFlag.Elite)) !== 0);
+      if (flags & EntFlag.Highlight) {
+        const pulse = 0.7 + 0.3 * Math.sin(ctx.time * 5 + this.entId);
+        ctx.decals.push(DecalShape.Rune, this.x, this.y, foot * 2.2, foot * 2.2, 0, 0xffc65c, 1.4, 0.95 * pulse, 1, 0, 0.03, 0.034, 0.7, this.entId);
+        ctx.glows.pushBeam(this.x, this.y, 0, 0.34, height + 2.2, 0xffc65c, 0.6 * pulse);
+      }
+      if (this.alt > 0.05) altSign(ctx, this.x, this.y, foot, height, this.alt, this.entId);
+    }
+
     // ── health bar ────────────────────────────────────────────────────────────────────────────────────
     this.barFlash = Math.max(0, this.barFlash - real * 5);
-    if (info.showHealthBars && !dead && !this.isPlayer && (flags & EntFlag.Boss) === 0 && maxHp > 0 && presence > 0.3) {
+    if (info.showHealthBars && !dead && !phantom && !this.isPlayer && (flags & EntFlag.Boss) === 0 && maxHp > 0 && presence > 0.3) {
       const frac = clamp01(hp / maxHp);
       const special = (flags & (EntFlag.Elite | EntFlag.Miniboss)) !== 0;
       this.barHold -= real;
@@ -545,6 +611,7 @@ export class ActorVisual {
         if (stagger) info.bars.pushStagger(this.x, this.y, top, halfW * 0.86, stagger.open > 0 ? Math.max(0, stagger.open / stagger.openDur) : stagger.value, stagger.open > 0, stagger.flash, ctx.time);
       }
     }
+    if (this.kind === EntKind.Enemy && !dead && !phantom && status !== 0 && presence > 0.3) statusSigns(ctx, status, this.x, this.y, this.z + height + (flags & EntFlag.Boss ? 0.25 : 0.62));
   }
 
   /** Detach from the model instance (the layer returns it to the pool). */

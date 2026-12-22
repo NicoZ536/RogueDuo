@@ -48,6 +48,8 @@ export interface ZoneLook {
   crest: number;
   /** Loose matter that rises from it (-1 = none). */
   mote: number;
+  /** A trap: thin and closing while it arms (EntFlag.Active missing), crest and full strength once it is armed. */
+  trap: boolean;
 }
 
 const STAND: Record<ElementId, [cell: number, frames: number, size: number, wide: number, dark: number, glow: number]> = {
@@ -83,7 +85,7 @@ export function zoneLook(p: ParsedVisualId): ZoneLook {
   const st = STAND[el];
   let arch = p.archetype;
   if (!p.matched) arch = has('trail') ? 'field' : has('rift') ? 'rift' : 'circle';
-  const l: ZoneLook = { sign: 'edge', body: 'none', el, color: TONES[el].main, floor: TONES[el].main, cell: st[0], frames: st[1], size: st[2], wide: st[3], dark: st[4], per: 0.95, glow: st[5], boil: 0.25, crest: -1, mote: MOTE[el] };
+  const l: ZoneLook = { sign: 'edge', body: 'none', el, color: TONES[el].main, floor: TONES[el].main, cell: st[0], frames: st[1], size: st[2], wide: st[3], dark: st[4], per: 0.95, glow: st[5], boil: 0.25, crest: -1, mote: MOTE[el], trap: arch === 'trap' };
   // the floor of a fire is embers, not red: red belongs to the danger signs
   if (el === 'fire') l.floor = 0xff9a34;
   switch (arch) {
@@ -185,14 +187,40 @@ export class ZoneVisual implements EntityVisual {
   private id = 0;
   private hostile = false;
   private left = 0;
+  /** Traps: 0 while arming .. 1 armed, and seconds since it snapped. */
+  private armed = 1;
+  private snapT = 1;
 
   constructor(parsed: ParsedVisualId) {
     this.look = zoneLook(parsed);
   }
 
+  /** Colour of the ground sign. */
+  get floor(): number {
+    return this.look.floor;
+  }
+
   spawn(): void {
     this.age = 0;
     this.next = 0;
+    this.armed = 0;
+    this.snapT = 1;
+  }
+
+  /** Draw a lasting place of the room (a hazard) instead of an entity. rect: `r` = half length along `facing`. */
+  place(ctx: VisualContext, id: number, shape: 'circle' | 'rect', x: number, y: number, r: number, halfW: number, facing: number, hostile: boolean, open: number, alpha: number): void {
+    if (!ctx.fx || r <= 0.05) return;
+    this.shape = shape;
+    this.x = x;
+    this.y = y;
+    this.r = r;
+    this.halfW = halfW;
+    this.facing = facing;
+    this.id = id % 997;
+    this.hostile = hostile;
+    this.armed = 1;
+    this.snapT = 1;
+    this.draw(ctx, ctx.fx, open, alpha);
   }
 
   update(e: ViewEntity, ctx: VisualContext): void {
@@ -209,7 +237,19 @@ export class ZoneVisual implements EntityVisual {
     this.hostile = (e.flags & EntFlag.Hostile) !== 0;
     const life = e.extra > 0 ? e.extra / 255 : 1;
     const open = Math.min(1, this.age * 5);
+    if (this.look.trap) this.arm(e, ctx);
     this.draw(ctx, ctx.fx, 1 - (1 - open) * (1 - open), Math.min(1, life * 7));
+  }
+
+  /** The crest snaps in with one glint when the trap is armed. */
+  private arm(e: ViewEntity, ctx: VisualContext): void {
+    const now = (e.flags & EntFlag.Active) !== 0;
+    this.snapT += ctx.dt;
+    if (now && this.armed < 1) {
+      this.armed = 1;
+      this.snapT = 0;
+      if (this.age > 0.1) ctx.fx?.particles.spawn(Cell.StarThin, e.x, e.y, 0.35, 0.22, 0.5, this.hostile ? 0xffc0a0 : TONES[this.look.el].hot, 2.1);
+    } else if (!now) this.armed = Math.min(0.92, this.age / 0.8);
   }
 
   despawn(): boolean {
@@ -227,6 +267,14 @@ export class ZoneVisual implements EntityVisual {
   private draw(ctx: VisualContext, k: FxKit, open: number, alpha: number): void {
     const l = this.look;
     const r = this.r * (0.55 + 0.45 * open);
+    if (l.trap && this.armed < 1) {
+      // not yet dangerous: two thin rings that run together
+      const c = this.hostile ? DANGER : l.floor;
+      const far = r * (1.45 - 0.45 * this.armed);
+      ctx.decals.push(DecalShape.Ring, this.x, this.y, far, far, 0, c, 0.7, alpha * 0.8, 0, 0.93, 0.02, 0.034, 0.35, this.id);
+      ctx.decals.push(DecalShape.Gauge, this.x, this.y, r, r, Math.PI / 2, c, 0.6, alpha * 0.8, this.armed, 0.93, 0.02, 0.032, 0.35, this.id);
+      return;
+    }
     this.ground(ctx, r, alpha * open);
     if (l.body !== 'none') this.bodies(ctx, k, r, open, alpha);
     this.motes(k, r, alpha);
@@ -275,9 +323,9 @@ export class ZoneVisual implements EntityVisual {
         D.push(DecalShape.Circle, x, y, inner, inner, 0, l.floor, g * 0.8, alpha, 0, 0, 0.03 / Math.max(0.6, r * 0.5), 0.03, cover, seed);
     }
     if (l.crest >= 0) {
-      const s = Math.min(1.1, r * 0.46);
+      const s = Math.min(1.1, r * 0.46) * (this.snapT < 0.12 ? 1.8 - 6.7 * this.snapT : 1);
       const a = -Math.PI / 2;
-      ctx.fx?.cards.push(l.crest, x, y, 0.045, Math.cos(a) * s, Math.sin(a) * s, 0, -s * (l.crest === Cell.Arrow ? 0.35 : 0.9), l.floor, g * 0.9, alpha * 0.85, 0.6);
+      ctx.fx?.cards.push(l.crest, x, y, 0.045, Math.cos(a) * s, Math.sin(a) * s, 0, -s * (l.crest === Cell.Arrow ? 0.35 : 0.9), l.trap && this.hostile ? 0xff7a50 : l.floor, g * (l.trap ? 1.15 : 0.9), alpha * (l.trap ? 1 : 0.85), l.trap ? 0.85 : 0.6);
     }
     if (this.hostile) D.push(DecalShape.Circle, x, y, r, r, 0, DANGER, 0.72, alpha, 0, 0, 0.045 / Math.max(0.6, r * 0.5), 0.038, 0.85, seed);
   }

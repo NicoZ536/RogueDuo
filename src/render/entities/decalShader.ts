@@ -4,9 +4,13 @@
  *
  * param1 per shape: Ring = inner radius (0..1) · Cone / Slash = half angle (rad) · Rect = aspect (set by the batch) ·
  * Pool = how strongly it boils (0 still .. 1) · Vortex = turns per second (sign = direction) · Rays = inner radius.
+ * Arrow: a broad arrow along the direction, fill = how far its body has filled · Stream = open strokes that run along the
+ * direction (param1 = metres per second; a large quad covers a whole floor) · Dial = clock face, param1 = turns of its hand
+ * per second · Murk = a pool of darkness, hatched · Gauge = ring that fills with `fill`, param1 = inner radius ·
+ * Bracket = arc of a circle open to the rest, param1 = half angle.
  * fill per shape: Splat / Crack / Slash = progress · Shock / Rays / Scorch = age 0..1 (lines break up and dry out).
  */
-export const DecalShape = { Blob: 0, Circle: 1, Ring: 2, Cone: 3, Rect: 4, Rune: 5, Corona: 6, Slash: 7, Splat: 8, Crack: 9, Shock: 10, Pool: 11, Vortex: 12, Scorch: 13, Sun: 14, Rays: 15 } as const;
+export const DecalShape = { Blob: 0, Circle: 1, Ring: 2, Cone: 3, Rect: 4, Rune: 5, Corona: 6, Slash: 7, Splat: 8, Crack: 9, Shock: 10, Pool: 11, Vortex: 12, Scorch: 13, Sun: 14, Rays: 15, Arrow: 16, Stream: 17, Dial: 18, Murk: 19, Gauge: 20, Bracket: 21 } as const;
 
 export const DECAL_VERT = /* glsl */ `
 attribute vec4 aXform;   // x, z, rotation (radians, around Y), y offset
@@ -284,6 +288,112 @@ void main() {
       a = ray * (1.0 - 0.45 * k) * 0.95 + ring * 1.4 + outer * 0.7;
       hot = ring * 0.6 + ray * (1.0 - k) * 0.4;
       cov = max(max(inside(d), ray * 0.8), max(ring, outer * 0.7));
+    } else if (shape > 15.5) {
+      if (shape < 16.5) {
+        // a signpost cut into the floor: head, shaft and two chevrons that run ahead; fill walks from tail to tip
+        vec2 hs = vec2(abs(vUv.x) < 1e-4 ? R : vM.x / vUv.x, abs(vUv.y) < 1e-4 ? R : vM.y / vUv.y);
+        float L = max(hs.y, 0.1);
+        float W = max(hs.x, 0.1);
+        float px = abs(vM.x);
+        float py = vM.y;
+        float headL = min(L * 0.8, W * 1.15);
+        float neck = L - 0.12 - headL;
+        float dHead = max(neck - py, (px - (L - 0.12 - py) * (W - 0.1) / headL) * 0.75);
+        float tailEnd = - L + 0.1;
+        float notch = tailEnd + (W * 0.4 - px) * 0.9;           // swallow tail
+        float dShaft = max(max(px - W * 0.4, py - neck - 0.02), notch - py);
+        float d = min(dHead, dShaft);
+        float in0 = inside(d);
+        float rim = lineAt(d, 0.045);
+        float lip = lineAt(d + 0.09, 0.03);
+        float prog = (py + L) / (2.0 * L);
+        float full = in0 * inside((prog - vShape.z) * L * 2.0);
+        float front = full * smoothstep(vShape.z - 0.16, vShape.z, prog);
+        float run = inside(abs(fract((py - px * -0.9) / 0.9 - uTime * 1.2) - 0.5) * 0.9 - 0.13) * in0;
+        a = (lip * 0.95 + full * 0.5 + front * 0.45 + run * 0.35 + in0 * 0.12) * (1.0 - rim);
+        hot = front * 0.25 + lip * 0.1;
+        cov = max(in0 * 0.7, rim);
+      } else if (shape < 17.5) {
+        // drift: burin strokes that all run one way, swelling and breaking; whoever stands in them reads the direction
+        float lane = vM.x * 1.05 + 0.35 * noise1(vM.y * 0.21, vEdge.y);
+        float id = floor(lane);
+        float h1 = hash1(id * 0.37 + vEdge.y);
+        float h2 = hash1(id * 0.73 + 4.0 + vEdge.y);
+        float run = (vM.y - uTime * vShape.y * (0.75 + 0.5 * h1)) / (4.6 + 3.0 * h2) + h1 * 7.0;
+        float k = fract(run) / (0.36 + 0.3 * h2);               // 0 tail .. 1 head
+        float on = step(k, 1.0) * step(hash1(floor(run) * 0.31 + h1 * 9.0), 0.72);
+        float w = 0.045 * pow(k, 0.7) * (1.0 - smoothstep(0.94, 1.0, k)) * (0.7 + 0.8 * h1);
+        float side = abs(fract(lane) - 0.5) / 1.05;
+        float l = inside(side - w) * on;
+        float ink = inside(side - w - 0.035) * on * step(0.05, k);
+        // a small barb at the head of every second stroke
+        float hd = (1.0 - k) * (0.36 + 0.3 * h2) * (4.6 + 3.0 * h2);
+        float barb = inside(abs(side - hd * 0.62) - 0.03) * step(hd, 0.42) * on * step(0.45, h1);
+        float edge = smoothstep(1.0, 0.8, abs(vUv.x)) * smoothstep(1.0, 0.8, abs(vUv.y));
+        a = max(l * (0.35 + 0.75 * k), barb) * edge;
+        hot = l * smoothstep(0.7, 1.0, k) * 0.3;
+        cov = max(ink * 0.6, max(l, barb) * 0.8) * edge;
+      } else if (shape < 18.5) {
+        // clock face: hour cuts on the rim, the hand and its fading trail tell how fast time runs in here
+        float d = (r - 0.95) * R;
+        float th = ang;
+        float rimA = lineAt(d, 0.05);
+        float ink = lineAt(d, 0.1);
+        float thin = lineAt(d + 0.17, 0.014);
+        float n = 12.0;
+        float t = fract(th * n + 0.5) - 0.5;
+        float hour = inside(abs(t) * 6.28318 * r * R / n - 0.035) * step(-0.62, d) * step(d, -0.22);
+        float m = fract(th * 60.0 + 0.5) - 0.5;
+        float minute = inside(abs(m) * 6.28318 * r * R / 60.0 - 0.014) * step(-0.34, d) * step(d, -0.22);
+        float turn = fract(uTime * vShape.y);
+        float behind = fract(turn - th);                        // 0 at the hand, grows against its way
+        float handW = abs(sin((th - turn) * 6.28318)) * r * R;
+        float hand = inside(handW - 0.05 * (1.1 - r)) * step(cos((th - turn) * 6.28318), 1.0) * step(0.0, cos((th - turn) * 6.28318)) * step(r, 0.72) * step(0.06, r);
+        float sweep = step(behind, 0.32) * (1.0 - behind / 0.32) * step(r, 0.72);
+        float wind = lineAt((fract(r * R * 0.9 + th * 3.0 * sign(vShape.y) - uTime * vShape.y * 2.0) - 0.5) / 0.9, 0.02) * step(0.5, ringNoise(ang * 17.0, 17.0, vEdge.y)) * step(r, 0.88);
+        a = rimA * 1.15 + thin * 0.6 + hour * 0.95 + minute * 0.5 + hand * 1.1 + sweep * 0.3 + wind * 0.32 + step(d, 0.0) * 0.08;
+        hot = rimA * 0.25 + hand * 0.5;
+        cov = max(max(ink, hour), max(hand, step(d, 0.0) * (0.24 + 0.2 * sweep)));
+      } else if (shape < 19.5) {
+        // darkness that lies on the floor like spilt ink: solid in the middle, torn into hatching at the shore
+        float edge = 0.9 - 0.16 * ringNoise(ang * 11.0, 11.0, vEdge.y) + 0.02 * sin(uTime * 0.9 + ang * 19.0);
+        float d = (r - edge) * R;
+        float deep = smoothstep(0.0, -1.3, d);
+        float u = (vGround.x * 0.62 - vGround.y * 0.78) * 5.2;
+        float wv = abs(fract(u + 0.5 * noise1(vGround.x * 0.7 + vGround.y, 3.0)) - 0.5);
+        float lines = clamp((0.5 * deep + 0.1 - wv) / (fwidth(u) + 1e-4) + 0.5, 0.0, 1.0) * step(d, 0.0);
+        float curl = lineAt(d + 0.24 + 0.1 * sin(ang * 31.0 + uTime * 0.6), 0.02) * step(0.4, ringNoise(ang * 27.0, 27.0, vEdge.y + 1.0));
+        a = curl * 0.8;
+        cov = max(max(lines * 0.85, deep * 0.72), curl);
+      } else if (shape < 20.5) {
+        // a gauge: ink bed, the filled part burns, a tick marks where it stands
+        float inner = vShape.y;
+        float mid = (inner + 0.97) * 0.5;
+        float hw = (0.97 - inner) * 0.5;
+        float d = (abs(r - mid) - hw) * R;
+        float th = fract(atan(vUv.x, -vUv.y) / 6.28318 + 0.5);  // starts at the far side, runs clockwise on screen
+        float in0 = inside(d);
+        float done = step(th, vShape.z);
+        float tick = inside(abs(th - vShape.z) * 6.28318 * r * R - 0.035) * inside(d - 0.05);
+        float seg = inside(0.02 - abs(fract(th * 12.0 + 0.5) - 0.5) * 6.28318 * r * R / 12.0);
+        a = in0 * done * seg * 0.95 + lineAt(d, 0.014) * 0.4 + tick * 1.1;
+        hot = in0 * done * 0.15 + tick * 0.5;
+        cov = max(inside(d - 0.05) * 0.82, tick);
+      } else {
+        // bracket: an arc on one side of a figure with teeth that point inwards - strike here
+        float side = atan(vUv.x, vUv.y);
+        float half_ = vShape.y;
+        float k = abs(side) / half_;
+        float w = 0.045 * (1.0 - 0.8 * k * k) + 0.006;
+        float d = max(abs(r - 0.92) - w, (abs(side) - half_) * r);
+        float seg = side / half_ * 1.5;
+        float tooth = (abs(fract(seg + 0.5) - 0.5) / 1.5 * half_ * r) - (r - 0.56) * 0.42;
+        d = min(d, max(max(tooth, r - 0.86), max(0.56 - r, k - 0.98)));
+        float m = inside(d * R);
+        a = m * 1.05;
+        hot = m * 0.3;
+        cov = inside((d - 0.03) * R);
+      }
     } else {
       // speed lines: wedges of light thrown out from the centre, the engraver's sign for a blow
       float n = 26.0;

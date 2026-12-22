@@ -12,8 +12,11 @@ import type { Object3D } from 'three';
 import type { FrameView } from '../api';
 import type { SimEvent } from '../../sim/api';
 import type { VisualContext } from '../entities/registries';
+import type { EnvironmentInstance } from '../env/environment';
+import type { RoomLayout } from '../../sim/api';
 import { playFx } from '../fx/effects';
 import type { VfxEvent } from '../fx/effects';
+import { RoomSignals } from '../fx/signals';
 import { impactDust, lastLight, pingMark, reviveFx, staggerBreak, togetherFx } from '../fx/moments';
 import { CombatFeel } from '../fx/feel';
 import { FxKit } from '../fx/kit';
@@ -65,6 +68,8 @@ export class VfxSystem {
   readonly kit: FxKit;
   readonly feel = new CombatFeel();
   readonly trails: MotionTrails;
+  /** Signs of the room itself: hazards, storms, weather, sight, the bond (fx/signals). */
+  readonly signals = new RoomSignals();
   private readonly telegraphs = new Telegraphs();
   private frame: FrameView | null = null;
 
@@ -77,7 +82,8 @@ export class VfxSystem {
     ctx.fx = this.kit;
     ctx.feel = this.feel;
     ctx.trails = this.trails;
-    root.add(this.kit.cards.mesh, this.kit.ribbons.mesh);
+    root.add(this.kit.cards.mesh, this.kit.ribbons.mesh, this.signals.object);
+    ctx.signals = this.signals;
     for (const f of layerFactories) {
       try {
         const layer = f(ctx);
@@ -100,8 +106,13 @@ export class VfxSystem {
     return -1;
   }
 
+  /** The room is ready to be shown. */
+  enterRoom(layout: RoomLayout, env: EnvironmentInstance | null): void {
+    this.signals.begin(layout, env);
+  }
+
   handleEvent(e: SimEvent): void {
-    let consumed = false;
+    let consumed = this.signals.handleEvent(e);
     for (let i = 0; i < this.layers.length; i++) {
       const l = this.layers[i] as VfxLayer;
       if (l.handleEvent && l.handleEvent(e, this.ctx) === true) consumed = true;
@@ -200,6 +211,7 @@ export class VfxSystem {
     this.frame = frame;
     const ctx = this.ctx;
     for (let i = 0; i < this.layers.length; i++) (this.layers[i] as VfxLayer).update(dt, frame, ctx);
+    this.signals.update(dt, frame, ctx, ctx.camera.focusX, ctx.camera.focusY);
     this.trails.crowd = frame.count;
     this.trails.update(dt);
     this.kit.update(dt);
@@ -212,6 +224,7 @@ export class VfxSystem {
     this.kit.clear();
     this.trails.clear();
     this.telegraphs.clear();
+    this.signals.clear();
     this.feel.clear();
     for (const l of this.layers) l.clear?.();
   }
@@ -228,7 +241,8 @@ export class VfxSystem {
     }
     this.layers.length = 0;
     this.trails.dispose();
-    this.root.remove(this.kit.cards.mesh, this.kit.ribbons.mesh);
+    this.root.remove(this.kit.cards.mesh, this.kit.ribbons.mesh, this.signals.object);
+    this.signals.dispose();
     this.kit.dispose();
   }
 }

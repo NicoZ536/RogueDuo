@@ -42,7 +42,7 @@ interface Ctx {
 
 /** Radius when an event does not say. */
 const DEFAULT_R: Partial<Record<FxRecipe, number>> = {
-  hit: 1, explosion: 1.8, nova: 2.4, burst: 1.1, shatter: 1.4, slash: 2.2, ground_crack: 1.6, slam: 2, thrust: 2.6, breath: 3, wave: 2.6, implode: 2, cast: 1, aura: 1.3, spawn: 1, death: 1, heal: 1, shield: 1, levelup: 1.6, pickup: 0.6, teleport: 1, pillar: 1, sign: 1.2, meteor: 1.8, motes: 1.4, bash: 0.8,
+  hit: 1, explosion: 1.8, nova: 2.4, burst: 1.1, shatter: 1.4, slash: 2.2, ground_crack: 1.6, slam: 2, thrust: 2.6, breath: 3, wave: 2.6, implode: 2, cast: 1, aura: 1.3, spawn: 1, death: 1, heal: 1, shield: 1, levelup: 1.6, pickup: 0.6, teleport: 1, pillar: 1, sign: 1.2, meteor: 1.8, motes: 1.4, bash: 0.8, snap: 1, weak: 0.8, darts: 2,
 };
 
 /** The matter a free name asks for on top of its element. */
@@ -453,6 +453,86 @@ const DRAW: Record<FxRecipe, Draw> = {
       q.delay = fall - t + (t * i) / 5;
       if (c.el !== 'fire' && c.el !== 'lava') q.cell = Cell.Smoke;
     }
+  },
+
+  snap(k, c) {
+    // a chain or rope is cut: a hard bright crack, both halves whip back and their links scatter
+    const P = k.particles;
+    const { x, y } = c.e;
+    const dir = c.e.dir ?? 0;
+    const soul = c.el === 'soul' || c.el === 'blood';
+    const col = soul ? c.main : 0xffe2a0;
+    const f = Math.min(2.2, Math.max(0.9, c.r));
+    star(k, x, y, 0.95, 0.42 * f, 0xfff0c8, 2.4, 0.14, false);
+    rays(k, x, y, 1.1 * f, 0.16, 0xfff0c8, 1.9);
+    for (const side of [0, PI]) {
+      const a = dir + side;
+      // the loose end curls away
+      k.marks.link(LinkKind.Cord, x + Math.cos(a) * 0.25, y + Math.sin(a) * 0.25, 1, x + Math.cos(a + 0.35) * 1.9 * f, y + Math.sin(a + 0.35) * 1.9 * f, 0.35, 0.13, col, 1.4, 0.32);
+      const n = P.amount(5 * f, 3);
+      for (let i = 0; i < n; i++) {
+        const b = a + P.range(-0.5, 0.5);
+        const p = P.spawn(i % 3 === 0 ? Cell.LinkHalf : Cell.Link, x + Math.cos(a) * 0.3 * i, y + Math.sin(a) * 0.3 * i, 0.95, P.range(0.55, 0.9), 0.17, soul ? c.main : 0xcfc6b4, 1.15);
+        const v = P.range(3.5, 7.5) * (0.6 + 0.4 * f);
+        p.vx = Math.cos(b) * v;
+        p.vy = Math.sin(b) * v;
+        p.vz = P.range(1.5, 4);
+        p.grav = 12;
+        p.drag = 1;
+        p.rot = P.rand() * TAU;
+        p.spin = P.range(-16, 16);
+        p.rests = true;
+        p.mirror = i % 2 ? 1 : -1;
+      }
+    }
+    sparks(k, { ...c.b, z: 0.9, r: 0.6 }, P.amount(8), 8, 0xffe2a0, 2.1);
+    k.light(x, y, 1.2, 0xffdca0, 1.8, 5, 0.2);
+  },
+
+  weak(k, c) {
+    // the blow went into the open side: plate cracks in gold. Much louder than a hit, always on that side
+    const P = k.particles;
+    const dir = c.e.dir ?? PI / 2;
+    const reach = clampRange(c.e.scale ?? 0.7, 0.4, 3.5);
+    const x = c.e.x + Math.cos(dir) * reach * 0.9;
+    const y = c.e.y + Math.sin(dir) * reach * 0.9;
+    const s = 0.5 + 0.22 * Math.min(2.4, reach);
+    const p = P.spawn(Cell.CrackStar, x, y, 1, 0.24, s, 0xffc23c, 2);
+    p.pop = 0.03;
+    p.s1 = s * 1.25;
+    p.rot = P.range(-0.4, 0.4);
+    p.bias = -0.8;
+    const m = k.mark(S.Bracket, c.e.x, c.e.y, reach * 1.5, reach * 1.9, 0.34, 0xffc23c, 1.9, 0.85);
+    m.dir = dir;
+    m.p1 = 0.85;
+    m.grow = 0.3;
+    m.hold = 0.4;
+    const b: Blast = { ...c.b, x, y, z: 0.95, r: 0.7, dir, half: 0.8, rich: 1, color: 0xffc23c, hot: 0xfff0c0 };
+    fling(k, b, Cell.Glass, P.amount(5, 3), 0.15, 0xffd070, 1.7, 5, 3.4, 11, 0.5);
+    fling(k, b, Cell.LeafGold, P.amount(5, 2), 0.08, 0xffd070, 1.8, 4, 3, 3, 0.6);
+    sparks(k, b, P.amount(7, 3), 10, 0xfff0c0, 2.2);
+  },
+
+  darts(k, c) {
+    // needles that leave the wall side by side, flat and fast
+    const P = k.particles;
+    const dir = c.e.dir ?? 0;
+    const w = clampRange(c.e.scale ?? 2, 0.6, 5);
+    const n = Math.max(3, Math.round(w / 0.42));
+    for (let i = 0; i < n; i++) {
+      const off = ((i + 0.5) / n - 0.5) * w;
+      const v = P.range(19, 25);
+      const p = P.spawn(Cell.Arrow, c.e.x - Math.sin(dir) * off, c.e.y + Math.cos(dir) * off, P.range(0.55, 0.85), P.range(0.32, 0.46), 0.42, 0xf0dcb0, 1.35);
+      p.orient = Orient.Fly;
+      p.wide = 0.2;
+      p.vx = Math.cos(dir) * v;
+      p.vy = Math.sin(dir) * v;
+      p.vz = -0.4;
+      p.delay = P.rand() * 0.05;
+      p.pop = 0;
+      k.marks.link(LinkKind.Thrust, p.x, p.y, 0.7, p.x + Math.cos(dir) * 3.4, p.y + Math.sin(dir) * 3.4, 0.65, 0.045, 0xffe2b0, 1.3, 0.2);
+    }
+    lowDust(k, c.e.x + Math.cos(dir) * 0.3, c.e.y + Math.sin(dir) * 0.3, w * 0.3, P.amount(4), 3, 0.2, dir, 0.5);
   },
 
   motes(k, c) {

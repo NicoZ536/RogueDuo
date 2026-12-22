@@ -34,7 +34,8 @@ const PLAIN: Mood = { key: 1, ambient: 1, rim: 1, fog: 1, saturation: 1, exposur
 const mood = (p: Partial<Mood>): Mood => ({ ...PLAIN, ...p });
 
 const calm = mood({ blend: 2.5 });
-const eclipse = mood({ key: 0.55, ambient: 0.82, rim: 1.3, keyTint: T(0xffd9a0, 0.7), rimTint: T(0xc8384a, 0.8), vignette: 0.78, edge: 0x080002 });
+// (it can stay for a whole room that is played in: dusk by colour, the ground must still carry the figures)
+const eclipse = mood({ key: 0.72, ambient: 0.96, rim: 1.3, keyTint: T(0xffd9a0, 0.7), rimTint: T(0xc8384a, 0.8), vignette: 0.6, edge: 0x080002 });
 const total = mood({ key: 0.42, ambient: 0.8, rim: 1.5, saturation: 0.72, keyTint: T(0xffb070, 0.8), rimTint: T(0xc8384a, 0.9), airTint: T(0x0a0208, 0.7), vignette: 0.92, edge: 0x060001 });
 const restored = mood({ key: 1.28, ambient: 1.16, fog: 0.55, saturation: 1.06, exposure: 1.05, keyTint: T(0xfff0cc, 0.65), skyTint: T(0x9aa8d8, 0.3), vignette: 0.3 });
 const dawn = mood({ key: 1.35, ambient: 1.22, fog: 0.5, exposure: 1.08, keyTint: T(0xffe2a8, 0.8), skyTint: T(0xc8a0a8, 0.35), airTint: T(0x6a5a5c, 0.5), vignette: 0.22 });
@@ -120,6 +121,8 @@ export interface MoodStep {
 export class MoodDirector {
   private base: LightProfile | null = null;
   private stay: LightProfile | null = null;
+  /** Light of a running cutscene. It lies over `stay` and goes with 'cutscene_end'. */
+  private cut: LightProfile | null = null;
   private left = 0;
   private back = 1;
   private scene = '';
@@ -127,26 +130,33 @@ export class MoodDirector {
 
   begin(base: LightProfile, scene: string, theme: string): void {
     this.base = this.stay = base;
+    this.cut = null;
     this.left = 0;
     this.scene = scene;
     this.theme = theme;
   }
 
   /** null = this change has nothing to do with light. */
-  change(raw: string): MoodStep | null {
+  change(raw: string, inCutscene = false): MoodStep | null {
     const base = this.base;
     if (!base) return null;
+    if (raw === 'cutscene_end') {
+      if (!this.cut || !this.stay) return null;
+      this.cut = null;
+      this.left = 0;
+      return { profile: this.stay, seconds: 2.5 };
+    }
     const id = envAlias(raw);
     // an authored profile of the region wins, under the original name as well
     const own = this.authored(raw) ?? this.authored(id) ?? this.authored(LIKE[id] ?? '');
-    if (own) return this.settle(own, 2.5);
-    if (id === 'normal') return this.settle(base, 2.5);
+    if (own) return this.settle(own, 2.5, inCutscene);
+    if (id === 'normal') return this.settle(base, 2.5, inCutscene);
     const m = TABLE.get(id);
     if (!m) return null;
-    if (m.hold <= 0) return this.settle(applyMood(base, m), m.blend);
+    if (m.hold <= 0) return this.settle(applyMood(base, m), m.blend, inCutscene);
     this.left = m.hold;
     this.back = Math.max(0.6, m.blend);
-    return { profile: applyMood(this.stay ?? base, m), seconds: m.blend };
+    return { profile: applyMood(this.cut ?? this.stay ?? base, m), seconds: m.blend };
   }
   private authored(name: string): LightProfile | null {
     if (name === '') return null;
@@ -154,8 +164,12 @@ export class MoodDirector {
     if ((theme !== '' && hasLightProfile(scene + '/' + theme + ':' + name)) || hasLightProfile(scene + ':' + name)) return getLightProfile(scene, theme || undefined, name);
     return null;
   }
-  private settle(p: LightProfile, seconds: number): MoodStep {
-    this.stay = p;
+  private settle(p: LightProfile, seconds: number, inCutscene: boolean): MoodStep | null {
+    if (inCutscene) this.cut = p;
+    else {
+      this.stay = p;
+      if (this.cut) return null; // the fight goes on behind the picture: its light shows when the cutscene is over
+    }
     this.left = 0;
     return { profile: p, seconds };
   }
@@ -164,6 +178,6 @@ export class MoodDirector {
   update(dt: number): MoodStep | null {
     if (this.left <= 0) return null;
     this.left -= dt;
-    return this.left <= 0 && this.stay ? { profile: this.stay, seconds: this.back } : null;
+    return this.left <= 0 && this.stay ? { profile: this.cut ?? this.stay, seconds: this.back } : null;
   }
 }

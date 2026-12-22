@@ -40,7 +40,11 @@ hohe Requisite (mit Sichtfenster), Boden. Gemeinsame Werte liegen in `ink/shared
 | Koronakante | dünne fahlgoldene Linie an Konturen, die zur Sonne zeigen; an Fell und Laub nur 30 % | trennt Figur vom Grund |
 | Moos | wächst im Shader auf Stein und Rinde, die zum Himmel zeigt (`uMoss`: Farbe und Menge je Gebiet, auch Schnee, Asche, Sand) | nicht modellieren |
 | Zurückweichen (`INK_CUT`) | hohe Requisiten südlich eines Helden oder der Bildmitte ziehen sich als Ganzes in ihren Fuß zurück (Stumpf, Bögen in zwei Füße) statt gerastert durchsichtig zu werden; kein `discard`, keine schwarzen Rasterflecken | alles Hohe muss in `RegionLook.tall` stehen; das alte Raster-Fenster (`INK_TALL`) nutzen nur noch Gebäude der Zuflucht und einzelne Großstücke |
-| Kontur kleiner Pflanzen | Farn, Gras, Blumen verlieren ihre Außenkontur, je weniger Bildpunkte sie haben (`aLift`, `uDetail.y`) | automatisch aus der Form gemessen (`measureShape` in `env/ink/chunks.ts`) |
+| Stumpf einer Säule | gerade, schlanke Stücke mit rundem oder quadratischem Grundriss (`measureShape().column`) schließen sich zu einer Bruchfläche; Mauern sinken nur | das Kapitell darf nie als Platte auf dem Sockel liegen |
+| Korn auf Moos | Moospolster und Laub, die zum Himmel zeigen, behalten auch im vollen Licht Punktierung und Tonflecken (`nap`) | sonst werden sie im Heldenlicht zu flachen hellen Scheiben |
+| Bodenringe der Figuren | eigener Held Gold, Partner Türkis, jeder gewöhnliche Gegner Glutrot (`RING_ENEMY` in `entities/actors.ts`), Elite und Bosse Runenkreis | dünne Linie, nie gefüllt: gefülltes Rot heißt Gefahr |
+| Raumdunkelheit | `RoomLayout.darkness` schraffiert die Ferne zu (`fx/signals/gloom.ts`); `RegionLook.sight` (0–1) dämpft das für Räume, die schon durch Farbe Nacht sind | Dunkelhain 0,15; Dunkelheit aus Modifikatoren zählt voll |
+| Kontur kleiner Pflanzen | Farn, Gras, Blumen verlieren ihre Außenkontur, je weniger Bildpunkte sie haben (`aLift`, `uDetail.y`) | automatisch aus der Form gemessen (`measureShape` in `env/ink/chunks.ts`); bei sehr grober Auflösung treten auch Innenkontur und Schraffur zurück (`vCoarse`) |
 | Bodenhelligkeit | `RegionLook.groundShade` (0–1): Schattenton des begehbaren Bodens, hebt ihn über seine Umgebung | Flüsterwald .8–.86; 0 = altes Verhalten |
 | Kontur | aus dem Tiefenpuffer im Composite-Pass; große Tiefensprünge ergeben kräftigere Linien; Linie liegt außen | keine Hüllen-Geometrie, kein zweiter Zeichenpass |
 

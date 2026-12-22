@@ -10,7 +10,7 @@ import type { ElementId } from '../visualIds';
 export type FxRecipe =
   | 'hit' | 'explosion' | 'cast' | 'burst' | 'nova' | 'slash' | 'pillar' | 'beam' | 'chain' | 'aura' | 'spawn' | 'death'
   | 'heal' | 'shield' | 'levelup' | 'pickup' | 'teleport' | 'shatter' | 'ground_crack'
-  | 'slam' | 'thrust' | 'breath' | 'wave' | 'implode' | 'cord' | 'sign' | 'meteor' | 'motes' | 'bash';
+  | 'slam' | 'thrust' | 'breath' | 'wave' | 'implode' | 'cord' | 'sign' | 'meteor' | 'motes' | 'bash' | 'snap' | 'weak' | 'darts';
 
 export interface FxMatch {
   recipe: FxRecipe;
@@ -28,7 +28,7 @@ const W = (words: string, r: FxRecipe): [string, FxRecipe][] => words.split(' ')
 const RECIPE_WORDS = new Map<string, FxRecipe>([
   ...W('slam quake fall bash', 'slam'),
   ...W('impact block interrupt', 'bash'),
-  ...W('thrust line strike reap swing gravity-arrow', 'thrust'),
+  ...W('thrust line strike reap swing', 'thrust'),
   ...W('breath gust spray wind', 'breath'),
   ...W('front whirlwave', 'wave'),
   ...W('meteor volley rain', 'meteor'),
@@ -38,7 +38,7 @@ const RECIPE_WORDS = new Map<string, FxRecipe>([
   ...W('blink despawn portal rift tear threshold phoenix', 'teleport'),
   ...W('break crack split collapse shatter prison caught verdict drop thaw', 'shatter'),
   ...W('blast blizzard flare flash ignite spread quell corona', 'nova'),
-  ...W('wave song still-wave', 'wave'),
+  ...W('wave song', 'wave'),
   ...W('mark sign target seal rune circle resonance mural stone script channel decree fail throne thronsiegel anchor', 'sign'),
   ...W('open reveal gain restore return ally guard revive heimruf licht steigt wingwall bell toll warp stop merge ghost echo', 'pillar'),
   ...W('spark sparks fuse dust brazier lantern torch torfeuer censer snuff lit out douse', 'burst'),
@@ -49,18 +49,24 @@ const RECIPE_WORDS = new Map<string, FxRecipe>([
 const E = (words: string, e: ElementId): [string, ElementId][] => words.split(' ').map((w) => [w, e]);
 const ELEMENT_WORDS = new Map<string, ElementId>([
   ...E('fire ember embers magma brandmal brazier lantern torch torfeuer phoenix scheiterhaufen malgrath ignite censer meteor ash flame volley', 'fire'),
-  ...E('ice snow blizzard thaw wyrm fk freeze', 'frost'),
+  ...E('ice snow blizzard thaw wyrm freeze', 'frost'),
   ...E('spark sparks fuse', 'lightning'),
   ...E('darkness silhouette hooded hands procession', 'shadow'),
-  ...E('gravity rift tear maw devour implosion ab threshold portal blink vortex eclipse black', 'void'),
-  ...E('corona sun light holy seal bell licht verdict decree heimruf krone boon chest gate secret al ally guard thronsiegel', 'holy'),
-  ...E('souls revive echo ghost legion voices memory geleitlied song chorus fi bond link totem tether link roll despawn', 'soul'),
+  ...E('gravity rift tear maw devour implosion threshold portal blink vortex eclipse black', 'void'),
+  ...E('corona sun light holy seal bell licht verdict decree heimruf krone boon chest gate secret ally guard thronsiegel', 'holy'),
+  ...E('souls revive echo ghost legion voices memory geleitlied song chorus bond link totem tether link roll despawn', 'soul'),
   ...E('mirror crystal quill page pages register script time warp swap mural split trail weak', 'arcane'),
-  ...E('thorn thornwall leaf fw burrow', 'nature'),
-  ...E('crimson', 'blood'),
-  ...E('vw clockwork hourglass charge', 'sand'),
-  ...E('vr blasen luftblase caustics dampf', 'water'),
+  ...E('thorn thornwall leaf burrow', 'nature'),
+  ...E('clockwork hourglass charge', 'sand'),
+  ...E('blasen luftblase caustics dampf', 'water'),
 ]);
+/** Words that decide whatever else stands in the id: a crimson bond is not the friendly soul colour. */
+const STRONG_WORDS = new Map<string, ElementId>([...E('crimson', 'blood'), ...E('devour maw', 'void')]);
+/** Region prefixes: only when no other word names an element. Never the cyan of the soul, that means friendly. */
+const PREFIX_ELEMENTS = new Map<string, ElementId>([['al', 'fire'], ['fk', 'frost'], ['ab', 'void'], ['fw', 'nature'], ['vw', 'sand'], ['vr', 'water'], ['fi', 'shadow']]);
+/** Something that ties two points together, and the words that tell it is torn. */
+const TIES = new Set(['chain', 'chains', 'kette', 'ketten', 'link', 'rope', 'seil', 'tether']);
+const TORN = new Set(['break', 'broken', 'snap', 'cut', 'reissen']);
 
 const MATTER_WORDS = new Map<string, FxMatch['matter']>([
   ['bone', 'bone'],
@@ -113,6 +119,20 @@ export function resolveFx(id: string): FxMatch {
       }
     }
   }
+  for (const t of tokens) {
+    const e = STRONG_WORDS.get(t);
+    if (!e) continue;
+    element = e;
+    hasElement = true;
+    break;
+  }
+  if (!hasElement) {
+    const e = PREFIX_ELEMENTS.get(tokens[0] ?? '');
+    if (e) {
+      element = e;
+      hasElement = true;
+    }
+  }
   let recipe: FxRecipe = p.archetype as FxRecipe;
   let known = p.matched;
   // a real archetype word wins, unless it only appears as a side note of a scripted name
@@ -124,6 +144,13 @@ export function resolveFx(id: string): FxMatch {
         break;
       }
     }
+  }
+  // pictures of their own, whatever archetype the id also contains
+  const special: FxRecipe | null = tokens.some((t) => TIES.has(t)) && tokens.some((t) => TORN.has(t)) ? 'snap' : tokens[0] === 'weak' ? 'weak' : tokens.includes('dart') || tokens.includes('darts') ? 'darts' : null;
+  if (special) {
+    recipe = special;
+    known = true;
+    if (special !== 'snap') element = 'physical';
   }
   let size = p.size;
   if (!p.matched) {

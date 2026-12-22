@@ -746,7 +746,7 @@ export type SimEvent =
   | { t: 'music'; id: string } // request a music state change (audio event id)
   | { t: 'dialog'; id: string } // RunState.dialog carries the progress
   | { t: 'cutscene'; id: string }
-  | { t: 'env'; change: string } // environment change (eclipse, flooding, arena state) for the renderer
+  | { t: 'env'; change: string; cut?: boolean } // environment change (eclipse, flooding, arena state) for the renderer; `cut`: set by a running cutscene, its light ends with 'cutscene_end'
   | { t: 'interact'; ent: number; player: number; kind: string }
   | { t: 'pickup'; player: number; kind: number; amount: number; x: number; y: number }
   // meta progression (reliable; applied to save profiles)

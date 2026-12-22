@@ -25,7 +25,8 @@ import '../env/kits/training';
 import '../env/kits/versunkenes_reich';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
-import { getLightProfile, hasLightProfile } from '../lighting/profile';
+import { MoodDirector } from '../lighting/moods';
+import { getLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import '../models';
 import { getCharacterDepthMaterial, getInstancedPropMaterial, getPropMaterial, getCutPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
@@ -73,6 +74,7 @@ export class Renderer implements GameRendererInternals {
   private readonly rig = new CameraRig();
   private readonly entities: EntityLayer;
   private readonly vfx: VfxSystem;
+  private readonly moods = new MoodDirector();
   private readonly dynres = new DynamicResolution();
   private readonly frameStats = new FrameStats();
   private readonly background = new Color();
@@ -301,7 +303,10 @@ export class Renderer implements GameRendererInternals {
     }
     this.env = env;
     this.scene.add(env.group);
-    this.lights.setProfile(env.lightProfile ?? getLightProfile(layout.scene, layout.theme));
+    const profile = env.lightProfile ?? getLightProfile(layout.scene, layout.theme);
+    this.lights.setProfile(profile);
+    this.moods.begin(profile, layout.scene, layout.theme);
+    this.vfx.enterRoom(layout, env);
     this.rig.boundsW = layout.w;
     this.rig.boundsH = layout.h;
     const spawn = layout.spawns[0];
@@ -400,7 +405,7 @@ export class Renderer implements GameRendererInternals {
     if (this.disposed) return;
     if (this.building) {
       // nothing to play an effect on yet, but the room must not miss a change (events are pooled: copy)
-      if (e.t === 'tile' || e.t === 'hazard' || e.t === 'env') this.deferred.push({ ...e });
+      if (e.t === 'tile' || e.t === 'hazard' || e.t === 'env' || e.t === 'propMove') this.deferred.push({ ...e });
       return;
     }
     this.vfx.handleEvent(e);
@@ -447,17 +452,15 @@ export class Renderer implements GameRendererInternals {
         this.env?.setTile(e.index, e.tile);
         break;
       case 'hazard':
-        this.env?.handleHazard?.(e.id, e.state, e.dur ?? 0);
+        this.env?.handleHazard?.(e.id, e.state, e.dur ?? 0, e.dir);
+        break;
+      case 'propMove':
+        this.env?.handlePropMove?.(e.index, e.x, e.y, e.rot);
         break;
       case 'env': {
         if (this.env && this.env.handleEnv(e.change)) break;
-        const scene = this.layout?.scene ?? 'hub';
-        const theme = this.layout?.theme;
-        if (e.change === 'normal' || e.change === 'eclipse_end' || e.change === 'reset') {
-          this.lights.setProfile(this.env?.lightProfile ?? getLightProfile(scene, theme), 2.5);
-        } else if (hasLightProfile(scene + ':' + e.change) || (theme && hasLightProfile(scene + '/' + theme + ':' + e.change))) {
-          this.lights.setProfile(getLightProfile(scene, theme, e.change), 2.5);
-        }
+        const next = this.moods.change(e.change, e.cut);
+        if (next) this.lights.setProfile(next.profile, next.seconds);
         break;
       }
       default:
@@ -537,6 +540,8 @@ export class Renderer implements GameRendererInternals {
     this.vfx.update(shown, frame, step);
     this.entities.finish();
     this.env?.update(step, this.time, rig.focusX, rig.focusY);
+    const back = this.moods.update(step);
+    if (back) this.lights.setProfile(back.profile, back.seconds);
     this.lights.update(step, rig.focusX, rig.focusY);
 
     const st = this.lights.state;

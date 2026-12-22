@@ -14,9 +14,9 @@ import type { Mark } from './marks';
 import { Particles } from './particles';
 import { RibbonBatch } from './ribbons';
 
-export const MAX_CARDS = 640;
+export const MAX_CARDS = 800;
 export const MAX_PARTICLES = 420;
-export const MAX_RIBBON_VERTS = 1400;
+export const MAX_RIBBON_VERTS = 1700;
 
 export class FxKit {
   readonly cards = new CardBatch(MAX_CARDS, 5);

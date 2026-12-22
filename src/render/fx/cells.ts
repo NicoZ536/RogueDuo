@@ -1,5 +1,6 @@
-/** Cell indices of the effect plate (see atlas.ts). */
+/** Columns and rows of the effect plate (see atlas.ts). */
 export const CELLS = 8;
+export const ROWS = 11;
 
 /** Cell indices. Multi-frame plates name their first frame. */
 export const Cell = {
@@ -51,4 +52,22 @@ export const Cell = {
   Shield: 61,
   Beetle: 62,
   Urn: 63,
+  // figures and signs (plateSigns.ts)
+  Courtier: 64,
+  Echo: 65,
+  CrackStar: 66,
+  LinkHalf: 67,
+  IcoMark: 68,
+  IcoVulnerable: 69,
+  IcoRoot: 70,
+  IcoSilence: 71,
+  IcoThorns: 72,
+  IcoBarrier: 73,
+  IcoSlow: 74,
+  IcoHaste: 75,
+  IcoBlind: 76,
+  IcoMight: 77,
+  IcoUnstoppable: 78,
+  IcoSanded: 79,
+  CourtierBack: 80,
 } as const;

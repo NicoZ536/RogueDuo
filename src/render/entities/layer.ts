@@ -73,7 +73,7 @@ function hexColor(v: string | null | undefined): number {
 
 export class EntityLayer {
   readonly root = new Group();
-  readonly decals = new DecalBatch(256, true, 2);
+  readonly decals = new DecalBatch(420, true, 2);
   readonly shadows = new DecalBatch(192, false, 1);
   readonly glows = new GlowBatch(512, 6);
   readonly shapes = new ShapeBatch(256, 5);

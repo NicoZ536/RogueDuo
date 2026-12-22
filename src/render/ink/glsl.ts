@@ -27,6 +27,7 @@ uniform float uTime;
 #ifdef INK_PROP
 attribute float aLift;
 uniform vec4 uDetail;
+varying float vCoarse;
 #endif
 #ifdef INK_CUT
 attribute vec4 aBase;
@@ -115,9 +116,14 @@ void main() {
 		// The contour is drawn from depth steps (core/postShaders.ts). Little plants are all edges: when a pixel covers
 		// more than a leaf they would turn into black scribbles. Their depth sinks towards the ground they grow on as the
 		// picture gets coarser, and the line gets thinner with it.
+		vCoarse = 0.0;
 		if ( aLift > 0.0 ) {
 			float metresPerPixel = - 2.0 * mvPosition.z / ( projectionMatrix[ 1 ].y * max( uDetail.y, 1.0 ) );
-			float d = - mvPosition.z + aLift * 8.0 * 0.95 * smoothstep( 0.006, 0.028, metresPerPixel );
+			// (how much further away the ground is that this pixel would show without the plant)
+			float above = max( 0.5, cameraPosition.y - worldPosition.y );
+			float d = - mvPosition.z * ( 1.0 + aLift * 8.0 / above * 0.95 * smoothstep( 0.006, 0.028, metresPerPixel ) );
+			// twigs thinner than a pixel are nothing but edge and hatching: both step back with the scale
+			vCoarse = smoothstep( 0.018, 0.036, metresPerPixel ) * min( 1.0, aLift * 30.0 );
 			gl_Position.z = ( projectionMatrix[ 3 ].z - projectionMatrix[ 2 ].z * d ) / d * gl_Position.w;
 		}
 	#endif
@@ -171,6 +177,9 @@ varying vec3 vWorldPos;
 varying vec3 vObjPos;
 varying vec3 vInkColor;
 varying vec4 vFx;
+#ifdef INK_PROP
+varying float vCoarse;
+#endif
 
 float inkLum( vec3 c ) { return dot( c, vec3( 0.299, 0.587, 0.114 ) ); }
 float inkHash3( vec3 p ) {
@@ -490,6 +499,9 @@ void main() {
 		hatch = max( hatch, inkStipple( sq, grainy * stippleAmt, fp ) * uHatch.w );
 	}
 	float hatchStrength = uHatch.y;
+	#ifdef INK_PROP
+		hatchStrength *= 1.0 - 0.6 * vCoarse;
+	#endif
 	#ifdef INK_CHARACTER
 		hatchStrength *= 0.72;
 	#endif
@@ -546,6 +558,9 @@ void main() {
 		// ── contours: ink swells on the unlit side, a pale-gold thread on every edge that faces the eclipse ─
 		float toward = smoothstep( - 0.25, 0.45, ndl );
 		float inkEdge = inkBand( fres + ( 1.0 - toward ) * 0.14, 0.87 );
+		#ifdef INK_PROP
+			inkEdge *= 1.0 - 0.8 * vCoarse;
+		#endif
 		col = mix( col, uInk, inkEdge * 0.9 );
 		float corona = inkBand( fres * ( 0.55 + 0.45 * toward ), 0.6 ) * toward * ( 1.0 - inkEdge ) * ( 0.35 + 0.65 * cookie );
 		if ( matId > 6.5 && matId < 8.5 ) corona *= 0.3; // fur and leaves are drawn by their edges, not gilded

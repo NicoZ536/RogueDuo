@@ -1,0 +1,166 @@
+/**
+ * The signs of a room that belong to no entity: permanent hazards, forces with a direction, weather, limited sight, the
+ * bond of the two souls, ghosts that stay. One object per renderer, owned by the VfxSystem; looks and vocabulary are in
+ * ./data.ts, what a region kit does itself is told by EnvironmentInstance.owns.
+ */
+import type { Object3D } from 'three';
+import type { RoomLayout, SimEvent } from '../../../sim/api';
+import type { VisualContext } from '../../entities/registries';
+import type { FrameView } from '../../api';
+import type { EnvironmentInstance } from '../../env/environment';
+import { inkShared } from '../../ink/shared';
+import { Bond } from './bond';
+import { ECLIPSE, STANDERS, STANDERS_LEAVE, TRAPS_ASLEEP, bondState, darknessChange, flowCue, poolChange, weatherChange } from './data';
+import { Flow } from './flow';
+import { Gloom } from './gloom';
+import { HazardLayer } from './hazards';
+import { Standing } from './standing';
+import { Weather } from './weather';
+
+export { registerBondState, registerFlow, registerHazardLook, registerWeather } from './data';
+export type { BondLook, FlowLook, HazardLook, WeatherLook } from './data';
+
+const ALL = (): boolean => true;
+const NOTHING = (): boolean => false;
+
+export class RoomSignals {
+  readonly hazards = new HazardLayer();
+  readonly flow = new Flow();
+  readonly weather = new Weather();
+  readonly gloom = new Gloom();
+  readonly bond = new Bond();
+  readonly standing = new Standing();
+  private layout: RoomLayout | null = null;
+  private env: EnvironmentInstance | null = null;
+  private lastDarkness = 0;
+  private ownAir = false;
+  private ownWind = false;
+
+  get object(): Object3D {
+    return this.weather.mesh;
+  }
+
+  /** A new room is ready. A kit with a hazard handler is taken to draw its hazards and its weather unless it says more. */
+  begin(layout: RoomLayout, env: EnvironmentInstance | null): void {
+    this.clear();
+    this.layout = layout;
+    const own = env?.owns;
+    const self = env?.handleHazard !== undefined;
+    const h = own?.hazards ?? self;
+    this.ownAir = own?.weather ?? self;
+    this.ownWind = own?.wind ?? self;
+    this.env = env;
+    this.hazards.begin(layout, h === true ? ALL : h === false ? NOTHING : h);
+    this.flow.begin(layout);
+    this.weather.set(this.ownAir ? '' : layout.weather, true);
+    for (const z of layout.hazards) if (z.dir !== undefined && z.r * 2 >= layout.w * 0.8) this.weather.turn(z.dir);
+    this.lastDarkness = layout.darkness;
+    const c = layout.tags.center;
+    this.gloom.begin(layout.darkness * (own?.sight ?? 1), c?.x ?? layout.w / 2, c?.y ?? layout.h / 2, Math.hypot(layout.w, layout.h) / 2);
+  }
+
+  clear(): void {
+    this.layout = null;
+    this.env = null;
+    this.hazards.list.length = 0;
+    this.flow.look = null;
+    this.flow.stop();
+    this.bond.clear();
+    this.standing.clear();
+    this.weather.set('', true);
+  }
+
+  /** Returns true when a 'vfx' event is completely taken care of. */
+  handleEvent(e: SimEvent): boolean {
+    switch (e.t) {
+      case 'hazard': {
+        const h = this.hazards.handle(e);
+        const id = h ? h.look.flow : '';
+        if (id !== '') {
+          this.flow.set(id, e.state === 'warn' ? 'warn' : e.state === 'on' ? 'run' : 'stop', e.dir, e.dur);
+          this.turnAir(e.dir);
+        }
+        return false;
+      }
+      case 'env':
+        this.change(e.change);
+        return false;
+      case 'vfx': {
+        const id = e.fx;
+        const cue = flowCue(id);
+        if (cue) {
+          this.flow.set(cue.flow, cue.phase, e.dir, e.dur);
+          this.turnAir(e.dir);
+          return true;
+        }
+        switch (STANDERS[id]) {
+          case 'courtier':
+            this.standing.courtier(e);
+            return true;
+          case 'echo':
+            this.standing.echo(e);
+            return true;
+          case 'seal':
+            this.standing.sealUp(e);
+            return false;
+          default:
+            return false;
+        }
+      }
+      default:
+        return false;
+    }
+  }
+
+  private turnAir(dir: number | undefined): void {
+    if (dir === undefined) return;
+    this.weather.turn(dir);
+    this.env?.handleWind?.(dir);
+  }
+
+  private change(id: string): void {
+    const pool = poolChange(id);
+    if (pool) {
+      this.hazards.resize(pool.id, pool.r);
+      return;
+    }
+    const dark = darknessChange(id);
+    if (dark >= 0) {
+      this.gloom.room = this.lastDarkness = dark;
+      if (this.layout) this.layout.darkness = dark;
+      return;
+    }
+    const cue = flowCue(id);
+    if (cue) this.flow.set(cue.flow, cue.phase, undefined, undefined);
+    const bond = bondState(id);
+    if (bond !== undefined) this.bond.set(bond);
+    const sky = ECLIPSE[id];
+    if (sky) {
+      if ('close' in sky) this.gloom.close(sky.close);
+      else this.gloom.hit();
+    }
+    if (STANDERS_LEAVE[id] === 'courtier') this.standing.dismissCourt();
+    const asleep = TRAPS_ASLEEP[id];
+    if (asleep !== undefined) this.hazards.asleep = asleep;
+    const air = weatherChange(id);
+    if (air !== undefined && !this.ownAir) this.weather.set(air);
+  }
+
+  /** `fx`, `fy` = middle of the picture. */
+  update(dt: number, frame: FrameView, ctx: VisualContext, fx: number, fy: number): void {
+    const l = this.layout;
+    // the host shares its layout object with the simulation, which may change the sight without an event
+    if (l && l.darkness !== this.lastDarkness) this.gloom.room = this.lastDarkness = l.darkness;
+    this.hazards.update(ctx, frame);
+    this.flow.update(ctx, fx, fy, !this.ownWind);
+    this.standing.update(ctx, frame);
+    this.bond.update(ctx, frame, this.standing.activeEcho);
+    this.gloom.update(dt, this.flow.gloom, inkShared.uGloom.value, inkShared.uGloomRing.value);
+    const q = ctx.quality;
+    this.weather.update(dt, fx, fy, q.weather ? Math.min(1.2, q.particles) * (ctx.reducedEffects ? 0.4 : 1) : 0);
+  }
+
+  dispose(): void {
+    this.weather.dispose();
+  }
+}

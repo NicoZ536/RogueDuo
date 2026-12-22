@@ -10,7 +10,7 @@
 import { AddEquation, BufferAttribute, Color, CustomBlending, DoubleSide, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial } from 'three';
 import type { InstancedBufferAttribute } from 'three';
 import { inkShared } from '../ink/shared';
-import { CELLS, fxAtlas } from './atlas';
+import { CELLS, ROWS, fxAtlas } from './atlas';
 import { commitInstanced, dynamicInstanced } from './buffers';
 
 const VERT = /* glsl */ `
@@ -40,7 +40,7 @@ void main() {
   float col = mod(aMisc.x, ${CELLS}.0);
   float row = floor(aMisc.x / ${CELLS}.0 + 0.001);
   vec2 uv = vec2(position.x * aMisc.w, -position.y) * 0.492 + 0.5;
-  vUv = (vec2(col, row) + uv) / ${CELLS}.0;
+  vUv = (vec2(col, row) + uv) / vec2(${CELLS}.0, ${ROWS}.0);
   vColor = aColor;
   vMisc = aMisc.yz;
 }`;

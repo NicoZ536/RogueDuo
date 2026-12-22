@@ -94,6 +94,8 @@ export class CutsceneController {
   rev = 0;
 
   /** Remaining seconds of the blocking step. */
+  /** This cutscene changed the light of the room; it has to be given back at the end. */
+  private lit = false;
   private wait = 0;
   private lineOpen = false;
   private skipHeld = false;
@@ -449,7 +451,8 @@ export class CutsceneController {
         this.d.sfx(s.id);
         return false;
       case 'env':
-        this.d.world({ t: 'env', change: s.change });
+        this.lit = true;
+        this.d.world({ t: 'env', change: s.change, cut: true });
         return false;
       case 'anim':
         // staged character animations are driven by the simulation; nothing to do on the presentation side
@@ -467,6 +470,10 @@ export class CutsceneController {
   /** End whatever runs: clean up, report if that has not happened yet. No-op when nothing is running. */
   finish(): void {
     if (this.mode !== 'playing' && this.mode !== 'deciding') return;
+    if (this.lit) {
+      this.lit = false;
+      this.d.world({ t: 'env', change: 'cutscene_end', cut: true });
+    }
     const { ambient, reported } = this;
     this.reset();
     this.letterbox = false;

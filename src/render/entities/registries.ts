@@ -18,6 +18,7 @@ import type { ParsedVisualId } from '../visualIds';
 import type { DecalBatch, GlowBatch, ShapeBatch } from './batches';
 import type { CombatFeel } from '../fx/feel';
 import type { FxKit } from '../fx/kit';
+import type { RoomSignals } from '../fx/signals';
 import type { MotionTrails } from '../fx/trails';
 import type { RelicBatch } from './relics';
 
@@ -41,6 +42,8 @@ export interface VisualContext {
   feel?: CombatFeel;
   /** Weapon strokes and afterimages, fed by the actor visuals. */
   trails?: MotionTrails;
+  /** Signs of the room (storm, weather, hazards): visuals may ask what is going on. */
+  signals?: RoomSignals;
   lights: LightRig;
   camera: CameraRig;
   quality: QualitySettings;
