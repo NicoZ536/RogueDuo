@@ -9,6 +9,7 @@ import './recipes/fluesterwald';
 import './recipes/aschelande';
 import './recipes/npcs';
 import './recipes/versunkenes_reich';
+import './recipes/frostkrone';
 import './recipes/vergessene_wueste';
 import './recipes/abgrund';
 
