@@ -4,7 +4,7 @@
  * Special roles (engine): fi_lantern_post (safe light, extinguishable, relightable), fi_bone_pile (summon source),
  * fi_hollow_citizen (member of hz_hollow_queue), fi_chain_anchor (Nharos phase III) — see docs/regions/finsternis.md.
  */
-import type { PropDef } from '../../../types';
+import type { InteractableDef, PropDef } from '../../../types';
 
 export const FI_PROPS: PropDef[] = [
   {
@@ -83,3 +83,17 @@ export const FI_PROP_RULES = {
   /** fi_bone_pile as summon source of fi_totenrufer: each call costs this fraction of the pile's hp. */
   bonePile: { callDamagePct: 0.34 },
 } as const;
+
+/** Interactables of the region. A lantern post is one: `on` = burning, so its state travels with every snapshot. */
+export const FI_INTERACTABLES: InteractableDef[] = [
+  {
+    id: 'fi_lantern',
+    kind: 'lever',
+    name: 'Laternenpfahl',
+    prompt: 'Entzünden',
+    visual: 'fi_lantern_post',
+    radius: 0.4,
+    range: FI_PROP_RULES.lantern.relightRange - 0.4,
+    holdTime: FI_PROP_RULES.lantern.relightHoldTime,
+  },
+];

@@ -12,6 +12,7 @@ damit die Daten dieses Gebiets spielbar werden. Die Zahlen stehen in den Daten; 
 | `…/boss_nharos.ts`, `…/nharos_attacks.ts`, `…/nharos_attacks_late.ts` | `boss_nharos` (5 Phasen, 30 Angriffe) |
 | `…/mechanics.ts` | `FI_MECHANICS` (Zahlen der Mechanik-Skripte), Muster-, Skript- und VFX-Vokabular |
 | `src/data/content/world/finsternis/*.ts` | Region, 3 Expeditionen, 5 Gefahren, 22 Props, 8 Segen, 2 Modifikatoren |
+| `…/enemies/finsternis/helpers.ts` | Körper, die es nur im Bosskampf gibt (Hälften, Kerne, Schatten, Anker) |
 | `tests/unit/data/regions/finsternis.test.ts` | Selbstprüfung der Daten |
 
 Registrierung: `import './finsternis'` in `content/enemies/index.ts` **und** `content/world/index.ts` (Lead).
@@ -30,6 +31,175 @@ Registrierung: `import './finsternis'` in `content/enemies/index.ts` **und** `co
   Animationssperre, kein globaler Cooldown). Der Boss spielt `anim` nur als Geste an.
 - Gebietsmods (`RegionDef.enemyMods`) addieren `res_shadow +0,40`, `res_soul +0,20`, `res_holy −0,25` auf jeden
   Gegner; die `resist`-Karten der Gegner kommen **dazu**.
+
+---
+
+## Umsetzungsstand
+
+Alles unter `src/sim/regions/finsternis/` (Kurzform: `datei.ts`), Tests unter `tests/unit/sim/regions/finsternis/`.
+**erledigt** = umgesetzt wie unten beschrieben; **abweichend** = umgesetzt, aber anders (Begründung in der Zeile).
+Wo diese Tabellen und die Spezifikation weiter unten sich widersprechen, gelten die Tabellen; Zahlen stehen in den Daten.
+Bilanz: 93 Anforderungen, davon 59 erledigt, 34 abweichend, 0 offen.
+
+### (a) Eigene Angriffsmuster
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-A01 `fi_salute` | erledigt | `patterns.ts` | |
+| E-A02 `fi_roll_call` | erledigt | `patterns.ts`, `queue.ts` | Reichweite 45 m: die Quelle muss nah sein, nicht der Spieler |
+| E-A03 `fi_cloak` | erledigt | `patterns.ts`, `enemies.ts` | |
+| E-A04 `fi_toll_pulse` | erledigt | `patterns.ts` | |
+| E-A05 `fi_verdict` | erledigt | `richter.ts` | |
+| E-A06 `fi_snuff_lantern` | erledigt | `patterns_boss.ts` | |
+| E-A07 `fi_devour` | abweichend | `nharos_patterns.ts` | `breakPct` 0,008, `soloBreakPct` 0,006, 2,5 % je Tick; allein nimmt der Schlund nie die letzten 30 % der LP |
+| E-A08 `fi_eclipse_pulse` | erledigt | `nharos.ts` | |
+| E-A09 `fi_chain_lash` | erledigt | `nharos_patterns.ts` | |
+| E-A10 `fi_double_echo` | erledigt | `nharos_echoes.ts` | |
+| E-A11 `fi_twin_strike` | erledigt | `nharos_patterns.ts` | |
+| E-A12 `fi_bond_strain` | erledigt | `nharos_bond.ts` | Soll-Bereich als Text am Zusatzbalken der Bossleiste und als Kreis bzw. Ring um jeden Spieler |
+| E-A13 `fi_swap` | erledigt | `nharos_bond.ts` | |
+| E-A14 `fi_overfill` | abweichend | `nharos_bond.ts` | **ein** Seelenakt entlädt das Band ganz („Entladen“): nur den Balken zu senken ließ sich im Kampf nicht lesen; ab 80 % Kreis auf beiden Spielern, mindestens 1,5 s vor dem Bersten |
+| E-A15 `fi_false_echo` | abweichend | `nharos_bond.ts`, `helpers.ts` | der Schatten nutzt eigene Angriffe (Hieb, Schritt) statt der Klassenfähigkeiten; die Klasse steht für das Modell in `Actor.extra` |
+| E-A16 `fi_bond_knot` | erledigt | `nharos_bond.ts` | |
+| E-A17 `fi_heimruf` | abweichend | `nharos_gate.ts` | 6 s statt 8, Balken −4 % statt −8 %; der Rand gibt nach, wer an ihn gezogen wird, fällt |
+| E-A18 `fi_ring_collapse` | abweichend | `nharos_gate.ts` | liegen beide dunklen Stücke auf verschiedenen Seiten der Steine, fällt nur eins: ein Weg zwischen den Steinen bleibt immer |
+
+Zusätzlich eigene Fassungen, wo das Bibliotheksmuster die Regel nicht kannte (nichts Gemeinsames geändert):
+`fi_mark` (Namen verlesen), `fi_judgement_beam` (Urteilsstrahl: `beam` mit Zielwahl), `fi_name_mark` (`mark_target` im Wechsel),
+`fi_cross_beam` (Kreuzverhör statt `sweep`), `fi_arm_sweep` (Armfeger statt `melee_arc`), `fi_summon` (Grenze je Angriff,
+Koop-Zahl, Seelenenergie), `fi_soul_pull` (Seelensog statt `pull`), `fi_thousand_hands` (Schachbrett statt `ground_aoe`),
+`fi_seal_echo` (alle sechs Siegelechos).
+
+### (b) Bibliotheksmuster
+
+| id | Stand | Anmerkung |
+|---|---|---|
+| E-B02, E-B03, E-B06, E-B07, E-B16, E-B19, E-B20, E-B23 | erledigt | |
+| E-B01 `melee_arc` | abweichend | Rechteck-Variante ist `fi_arm_sweep`; `soulDrain` liest `enemies.ts` |
+| E-B04 `ground_aoe` | abweichend | Schachbrett ist `fi_thousand_hands` (nur Felder ≤ 11 m um die Spieler werden angekündigt und treffen), Marsch und Anker stecken in `fi_seal_echo` |
+| E-B05 `charge` | erledigt | `pullsQueue` über das Gegnerskript des Gebeinriesen (`crossQueues`) |
+| E-B08 `ring` | abweichend | Namen der Engine: `rings`, `rotateEach`; der Klangring (Sereth) kündigt jede Bahn 0,5 s vorher an |
+| E-B09 `spiral`, E-B10 `mortar` | abweichend | Tempo kommt aus der `ProjectileDef`; `lead` statt `aimedShots` |
+| E-B11 `beam` | abweichend | nur noch über `fi_judgement_beam`; der Gefrierblick schlägt in angekündigten Abschnitten von 0,3 s |
+| E-B12 `breath` | abweichend | eine Lache je Atem statt vier (`zoneInterval` 4): vier machten Phase II unbegehbar |
+| E-B13 `wave` | abweichend | Flutwelle in `fi_seal_echo`: beide Hälften der Front werden markiert, die Lücke bleibt frei |
+| E-B14 `trail` | abweichend | `interval` 3,2 s statt 0,9: sonst ist der Platz nach zwei Spuren voll |
+| E-B15 `pull` | abweichend | Hakenvariante der Bibliothek (`pullTo`), Flächenvariante `fi_soul_pull` |
+| E-B17 `teleport_strike` | erledigt | Strafe des Partners und `soulSteal` in `enemies.ts` |
+| E-B18 `summon` | abweichend | `fi_summon` |
+| E-B21 `mark_target` | abweichend | ohne Schaden `fi_mark`, im Wechsel `fi_name_mark`, beide zugleich das Bibliotheksmuster |
+| E-B22 `sweep` | abweichend | `fi_cross_beam`: der ganze Halbkreis wird angekündigt, dann jeder Abschnitt 0,2 s vorher |
+
+Namen in den Daten, die von der Spezifikation abweichen (gemeinsame Namen der Engine): `stop` statt `attackRange`, `min`/`max` statt
+`preferredRange`, `retreat` statt `retreatRange`, `blockArc`/`blockReduce`/`protectRadius` statt `blockAngle`/`frontalBlock`/`guardRadius`,
+`comboGap` statt `globalCooldown`. `turnRate` von Bossen und Beinpanzer in Grad/s, beim Gebeinriesen in rad/s.
+
+### (c) Boss-Mechaniken
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-C01 `fi_fuersprache` | erledigt | `richter.ts` | zu zweit und allein getestet; das Echo wartet 6 m entfernt, der Verurteilte trägt den Kreis zu ihm |
+| E-C02 `fi_waagschalen` | erledigt | `richter.ts` | allein: je 1 s auf jeder Schale |
+| E-C03 `weak_point` | abweichend | `koloss.ts` | eigene id `fi_laternenkerne`: das gemeinsame `weak_point` öffnet sich durch Wandtreffer. Die Kerne sind eigene Trefferkörper; während sie liegen, steht er |
+| E-C04 `arena_hazard_cycle` | abweichend | `koloss.ts` | eigene id `fi_finsterniszyklus` |
+| E-C05 `fi_koloss_split` | erledigt | `koloss.ts`, `helpers.ts` | die Hälften sind eigene Gegner (`fi_koloss_haelfte`), der Boss bleibt als unsichtbarer Träger der Leiste; das Becken in der Mitte wird 2,5 s vorher angekündigt |
+| E-C06 `fi_legende` | abweichend | `nharos.ts` | eigene Ansage „Ihr kennt uns schon.“; `dlg_boss_nharos_pre_ng` startet die Erzählung, nicht die Mechanik |
+| E-C07 `fi_draengen` | abweichend | `nharos.ts` | nach 600 s statt 480: allein im Nahkampf fiel sie sonst mitten in Phase IV |
+| E-C08 `arena_hazard_cycle` | abweichend | `nharos.ts` | eigene id `fi_becken_zyklus`; 2 Becken alle 14 s, höchstens 4 |
+| E-C09 `fi_kettenanker` | erledigt | `nharos.ts`, `nharos_echoes.ts` | Trefferkörper `fi_kettenanker`; Flags aus `CampaignView.flags` |
+| E-C10 `soul_tether` | abweichend | `nharos.ts`, `nharos_bond.ts` | eigene id `fi_seelenband` |
+| E-C11 `fi_geliehener_funke` | erledigt | `nharos_bond.ts` | ist kein Funke mehr da, leiht die Phase genau einen |
+| E-C12 `rune_channel` | abweichend | `nharos_gate.ts` | eigene id `fi_schwellensteine`; `anchor7` bleibt auch in V sicher |
+| E-C13 `fi_tuer_halten` | abweichend | `nharos_gate.ts` | 30 s statt 45 und **vier Riegel**: bei 25/50/75 % rastet der Balken ein und fällt nicht mehr dahinter; Verfall und Verlust je Treffer gesenkt. Vorher pendelten Bots minutenlang zwischen Erfolg und Verlust |
+| E-C14 `enrageAfter` | erledigt | `koloss.ts`, gemeinsamer Boss-Rahmen | 480 s statt 360 (Richter) |
+| E-C15 Phasen-Skripte | erledigt | `koloss.ts`, `nharos.ts` | jeder Übergang bei Nharos reinigt, heilt 50 % und gibt 2 (allein 3) Tränke zurück |
+
+### (d) Gefahren, Prop-Rollen, Tags, Flags
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| E-D01 `fi_corruption_pool` | erledigt | `hazards.ts` | |
+| E-D02 `fi_eclipse_pulse` | abweichend | `hazards.ts`, `room.ts` | allein entsteht das Seelenecho von selbst dort, wo der Spieler 3 s vor der Ankündigung stand; liegt der Partner am Boden, gilt dasselbe für den anderen |
+| E-D03 `fi_soul_drain` | erledigt | `hazards.ts` | |
+| E-D04 `fi_hollow_queue` | abweichend | `queue.ts` | jeder Bürger ist ein passives Prop auf festem Platz; das Vorrücken einer vollen Reihe ist Sache des Bildes, nach einem Verlust rückt die Reihe wirklich auf |
+| E-D05 `random_strike` | erledigt | gemeinsames Skript | Linie über `shape` 1; keine Maximalzahl außer den sechs Plätzen des Skripts, bei 3,5 s Mindestabstand und 2 s Vorwarnung nie mehr als eine |
+| E-D06 `fi_lantern_post` | erledigt | `room.ts` | Interaktionsobjekt `fi_lantern`, `on` = brennt (im Snapshot) |
+| E-D07 `fi_bone_pile` | erledigt | `queue.ts`, `patterns.ts` | |
+| E-D08 `fi_chain_anchor` | erledigt | `nharos.ts` | |
+| E-D09 – E-D11 | erledigt | `hazards.ts` | nur Zonen mit `fi_`-id tragen diese Bedeutung |
+| E-D12 `coop_soak` | erledigt | `richter.ts` | |
+| E-D13 `fi_own_light` | erledigt | `room.ts` | |
+| E-D14 `fi_mod_deep_sun` | abweichend | `modifiers.ts` | die Pfähle stehen alle, aber nur die Hälfte brennt: so bleibt jeder Punkt mit einem Handgriff zu sichern |
+| E-D15 `fi_mod_hungry_threshold` | erledigt | `modifiers.ts` | |
+| E-D16 Prop-Effekte | erledigt | gemeinsame Prop-Effekte | |
+
+### (e) KI
+
+| id | Stand | Anmerkung (reguläre Gegner in `enemies.ts`) |
+|---|---|---|
+| E-E01, E-E02, E-E04 – E-E07, E-E09 | erledigt | |
+| E-E03 `fi_beinpanzer` | erledigt | auch der Schildbruch durch die gemeinsame Taumel-Leiste heilt nach 6 s |
+| E-E08 `fi_gebeinriese` | erledigt | bleibt zum Drehen stehen, bevor er angreift |
+| E-E10 `fi_mb_seelenrichter` | erledigt | gemeinsamer `boss`-Archetyp + `richter.ts` |
+| E-E11 `fi_mb_knochenkoloss` | erledigt | `koloss.ts` |
+| E-E12 `boss_nharos` | abweichend | `nharos.ts`; in IV steht **ein** Körper, die zwei Gestalten sind Ursprung der beiden Hiebe; allein bleibt er ≤ 16 m an der Mitte |
+
+Für alle großen Körper: `unstick.ts` setzt, wer zwei Sekunden lang laufen will und nicht vom Fleck kommt, auf den nächsten freien Boden.
+
+### (f) Raumgenerator und Arenen
+
+Dateien unter `gen/`: `build.ts` (Ablauf, Stationen), `board.ts` (Zeichenbrett), `themes.ts`, `hazards.ts`, `dress.ts`, je Thema eine
+Datei, `calm.ts` und `story.ts` (E-F06), `arenas.ts` (E-F07 – E-F09). Leitidee: In jedem Raum führt etwas vom Eingang zur Tür – ein
+Pflasterband, eine Reihe Wartender, ein Pfad zwischen Haufen.
+
+| id | Stand | Grundrisse |
+|---|---|---|
+| E-F01 `fi_auren_gassen` | erledigt | `zeilen` drei Gassen, zwei Durchgänge auf versetzter Höhe, Hinterhöfe · `markt` Platz mit schwarzem Brunnen, Standreihen als Gassen · `knick` eine Gasse, zweimal gefaltet, mit Abkürzungen |
+| E-F02 `fi_richthof` | abweichend | `halle` Pfeilerhalle mit Apsis · `zweischiff` · `registratur` versetzte Aktenwände. Deckung und Umwege brauchen 21–24 m Tiefe |
+| E-F03 `fi_knochenfeld` | abweichend | `gruben` zwei Gruben, Damm und Rippenstege · `wirbel` ein gewundener Grat mit Gruben in den Biegungen · `kessel` um einen Gebeinhügel; Räume ab 44 × 34 |
+| E-F04 `fi_sonnenhof` | abweichend | `ritualhof` mit Kapellen und Umgang · `galerie` mit zwei Spiegelbecken · `vorhof` drei Terrassen, die zum Palast hin enger werden (neu); 4–6 Laternen, damit jeder Punkt ≤ 14 m hat |
+| E-F05 `fi_schwelle` | erledigt | `bahn` drei Bögen eines Rings um die leere Mitte · `saat` Scherben entlang einer Diagonale · `waage` zwei gleiche Inseln, ein Balken, zwei Umwege |
+| E-F06 Raumtypen | abweichend | alle 13; ruhige Räume sind größer als angegeben (Start 27–30 × 18–20, Geheimraum 28–30 × 20–23), damit auch sie keine Kiste sind |
+| E-F07 `arena_seelenrichter` | erledigt | um 2 m Rahmen verschoben, mit Apsis, Vorhalle und Aktengalerien |
+| E-F08 `arena_knochenkoloss` | erledigt | dazu vier Talmündungen im Wall |
+| E-F09 `arena_nharos` | erledigt | der Boden fällt von der Mitte aus in 2,5 s; Kacheln und Props über `tile`- und `death`-Ereignisse beim Client |
+
+### (g) Tests
+
+| Datei | Prüft |
+|---|---|
+| `patterns.test.ts` | jeder Angriff wird vorher angekündigt und trifft nur in seiner Form (57 Angriffe) |
+| `mechanics.test.ts`, `nharos_mechanics.test.ts`, `threshold.test.ts` | alle Mechaniken zu zweit und allein, NG+-Regeln, Übergänge |
+| `hazards.test.ts`, `roster.test.ts`, `rooms.test.ts` | Gefahren, Laternen, Zonen-Tags, Modifikatoren; KI-Besonderheiten und Registrierung; Seelenrätsel, Auftrittsregeln |
+| `generator.test.ts` | jedes Thema, jeder Raumtyp, jede Inszenierung über viele Seeds; Gefahren, Reihen, Laternenabstände |
+| `bosses.test.ts`, `nharos.test.ts` | ganze Kämpfe regelgetreuer Bots |
+| `expeditions.test.ts` | alle drei Expeditionen vom Start bis zum Ergebnis, zu zweit und allein |
+
+### Bosskämpfe – gemessen
+
+Bots auf Gebietsstufe (52 / 56 / 60), echte Regeln, Ausrüstung nach `docs/BALANCE.md`, **ohne** Talente und Segen;
+Seeds 1–7 und 11, Nharos dazu 14. Alle gewerteten Kämpfe gewonnen.
+
+| Boss | Vernichter solo | Arkanistin solo | zu zweit | erlittener Schaden (× max. LP, je Spieler) | Niederschläge |
+|---|---|---|---|---|---|
+| Seelenrichter | 8/8 · 181–358 s | 8/8 · 128–162 s | 8/8 · 103–139 s | 0,2–3,0 | 0 |
+| Knochenkoloss | 8/8 · 145–194 s | 8/8 · 124–192 s | 8/8 · 119–203 s | 0–1,3 | 0 |
+| Nharos | 9/9 · 680–729 s | 9/9 · 353–425 s | 8/8 · 451–526 s | 2,3–7,5 | 6 (nur allein, je durch den Letzten Funken gerettet) |
+
+- Nharos zu zweit, Seed 11: Der Messlauf brach am Zeitlimit des Rechners ab und fehlt in der Tabelle; derselbe Kampf
+  steht in `nharos.test.ts` und wird dort gewonnen (519 s).
+- Die Nharos-Zeilen sind **vor** der letzten Änderung gemessen (Überfüllung markiert die Spieler jetzt immer mindestens
+  1,5 s vor dem Bersten). Danach liefen nur die drei Kämpfe aus `nharos.test.ts` noch einmal, alle gewonnen.
+- Dass kein Treffer ohne Ankündigung fällt, prüfen `bosses.test.ts` und `nharos.test.ts` nur für ihre eigenen Seeds
+  und `patterns.test.ts` je Angriff.
+- **Kürzer als der Entwurf** („Verlauf“ unten): Seelenrichter 4–5 min, Koloss 5 min, Nharos 12–15 min. Nur der
+  Vernichter allein kommt beim Richter und annähernd bei Nharos in die Nähe. Menschen zielen und laufen schlechter als
+  diese Bots und brauchen länger; Talente und Segen verkürzen. Beides ist nicht gemessen.
+- Während der Abstimmung gab es Niederlagen (Richter und Nharos gegen den Vernichter allein, Koloss gegen die
+  Arkanistin allein). Daraufhin geändert: Schaden von Urteilsstrahl, Namen schreiben, Seelensog und Zwillingshieb;
+  `fi_draengen` nach 600 statt 480 s; das Becken der Teilung liegt in der Arenamitte und wird 2,5 s vorher
+  angekündigt, statt unter dem Koloss zu entstehen.
+- Werte jetzt: LP 4300 / 3900 / 12500, Schaden 17 / 34 / 16.
 
 ---
 
@@ -487,7 +657,7 @@ Laternenpfähle gibt es hier nicht – sicher sind nur der Partner, die Anker un
 ### Offene Punkte für Vertrag und Verdrahtung
 
 1. **Enrage bei Nharos:** Die Aufgabenstellung verlangt eine Raserei, das Brief verbietet `enrageAfter`. Gelöst
-   über `fi_draengen` (nur Phasen I–IV, 480 s). Falls auch das unerwünscht ist: Mechanik aus den Phasen streichen.
+   über `fi_draengen` (nur Phasen I–IV, 600 s). Falls auch das unerwünscht ist: Mechanik aus den Phasen streichen.
 2. **`cs_boss_nharos_schwelle`** (Übergang IV → V) steht nicht in `STORY_BIBLE.md` §16.1, ist aber im Story-Paket `fi`
    vorhanden (`content/story/finsternis/cutscenes_finale.ts`); die Bibel sollte die id nachtragen.
 3. **Seelenecho frei setzbar:** Solo-Regeln (Puls, Fürsprache, Waage, Schwellenstein) setzen voraus, dass ein

@@ -27,7 +27,7 @@ export const FI_SCHEMEN: EnemyDef = {
   statusImmune: ['bleed'],
   xp: 12,
   threat: 1,
-  ai: { archetype: 'chaser', params: { aggroRange: 16, attackRange: 1.5, surround: 1, lanternSlow: 0.4, lanternRadius: 6 } },
+  ai: { archetype: 'chaser', params: { stop: 0.65, surround: 1, lanternSlow: 0.4, lanternRadius: 6 } },
   attacks: [
     {
       id: 'griff',
@@ -87,7 +87,7 @@ export const FI_STADTWACHE: EnemyDef = {
   resist: { frost: -0.1 },
   xp: 24,
   threat: 2,
-  ai: { archetype: 'chaser', params: { aggroRange: 14, attackRange: 2.6, saluteOnAggro: 1, slowVulnerability: 0.5 } },
+  ai: { archetype: 'chaser', params: { stop: 1.6, saluteOnAggro: 1, slowVulnerability: 0.5 } },
   attacks: [
     {
       // One-time greeting before the first attack: 0.5 s in which the guard stands still and takes +25 % damage.
@@ -100,7 +100,7 @@ export const FI_STADTWACHE: EnemyDef = {
       recover: 0,
       dmg: 0,
       dtype: 'physical',
-      params: { once: 1, damageTakenMul: 1.25 },
+      params: { once: 1, priority: 1, damageTakenMul: 1.25 },
       anim: 'special1',
       weight: 100,
       telegraph: 'none',
@@ -188,11 +188,10 @@ export const FI_BEINPANZER: EnemyDef = {
   ai: {
     archetype: 'guardian',
     params: {
-      aggroRange: 13,
-      guardRadius: 6,
-      turnRate: 2.2,
-      frontalBlock: 0.85,
-      blockAngle: 120,
+      protectRadius: 6,
+      turnRate: 126,
+      blockReduce: 0.85,
+      blockArc: 120,
       shieldBreakPct: 0.3,
       shieldBreakWindow: 3,
       shieldBrokenDuration: 6,
@@ -244,7 +243,7 @@ export const FI_BEINPANZER: EnemyDef = {
       recover: 0.5,
       dmg: 0,
       dtype: 'physical',
-      params: { radius: 6, shieldPct: 0.15, duration: 5, includeSelf: 0 },
+      params: { radius: 6, shieldPct: 0.15, duration: 5, includeSelf: 0, minAllies: 1 },
       anim: 'block',
       weight: 1,
       telegraph: 'none',
@@ -275,7 +274,7 @@ export const FI_RIPPENSCHUETZE: EnemyDef = {
   statusImmune: ['bleed'],
   xp: 24,
   threat: 2,
-  ai: { archetype: 'kiter', params: { aggroRange: 17, preferredRange: 10, retreatRange: 4, retreatSpeedMul: 0.6, strafe: 0, dodge: 0 } },
+  ai: { archetype: 'kiter', params: { min: 4, max: 11, retreatSpeedMul: 0.6 } },
   attacks: [
     {
       id: 'knochenpfeil',
@@ -356,7 +355,7 @@ export const FI_FINSTERNISPRIESTER: EnemyDef = {
   resist: { holy: -0.15, arcane: 0.15 },
   xp: 36,
   threat: 3,
-  ai: { archetype: 'caster', params: { aggroRange: 16, preferredRange: 9, retreatRange: 5, interruptible: 1, lanternCastMul: 2, lanternRadius: 6 } },
+  ai: { archetype: 'caster', params: { min: 5, max: 11, poise: 0.12, lanternCastMul: 2, lanternRadius: 6 } },
   attacks: [
     {
       id: 'verfinsterung',
@@ -368,7 +367,7 @@ export const FI_FINSTERNISPRIESTER: EnemyDef = {
       recover: 0.6,
       dmg: 1.2,
       dtype: 'shadow',
-      params: { radius: 3, count: 1, delay: 0 },
+      params: { radius: 3, count: 1, delay: 0.45 },
       status: { id: 'blind', chance: 1, duration: 2 },
       anim: 'cast_ground',
       weight: 3,
@@ -386,7 +385,7 @@ export const FI_FINSTERNISPRIESTER: EnemyDef = {
       recover: 0.7,
       dmg: 0.4,
       dtype: 'shadow',
-      params: { radius: 2.2, count: 1, delay: 0, duration: 12, maxZones: 3 },
+      params: { radius: 2.2, count: 1, delay: 0.45, zoneDuration: 12, zoneRadius: 2.2, zoneDmg: 0.15, maxZones: 3 },
       status: { id: 'soulrot', chance: 1, duration: 4 },
       anim: 'cast2',
       weight: 2,
@@ -414,7 +413,7 @@ export const FI_FINSTERNISPRIESTER: EnemyDef = {
       audio: 'sfx_fi_priester_lanze',
     },
     {
-      // Verdammnis: the sermon reaches its last line — three eclipses in a row walking towards the target.
+      // Verdammnis: the sermon reaches its last line — three eclipses in a row that follow the target.
       id: 'predigt',
       name: 'Letzter Satz der Predigt',
       pattern: 'ground_aoe',
@@ -424,7 +423,7 @@ export const FI_FINSTERNISPRIESTER: EnemyDef = {
       recover: 0.9,
       dmg: 1,
       dtype: 'shadow',
-      params: { radius: 2.6, count: 3, delay: 0.5, spacing: 3 },
+      params: { radius: 2.6, count: 3, delay: 0.7, stagger: 0.5, spread: 1.2, lead: 0.5 },
       status: { id: 'voidtouched', chance: 1, duration: 6 },
       anim: 'channel',
       weight: 1,

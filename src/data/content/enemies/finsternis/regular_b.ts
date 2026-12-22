@@ -21,7 +21,7 @@ export const FI_TOTENRUFER: EnemyDef = {
   resist: { holy: -0.1 },
   xp: 48,
   threat: 4,
-  ai: { archetype: 'summoner', params: { aggroRange: 18, hideDistance: 10, retreatRange: 5, sourceSearchRadius: 12, seekSource: 1 } },
+  ai: { archetype: 'summoner', params: { hideDistance: 10, retreat: 5, sourceSearchRadius: 12, seekSource: 1 } },
   attacks: [
     {
       // Calls 3 Schemen out of the nearest hz_hollow_queue or fi_bone_pile. No source in range → the cast fizzles.
@@ -29,12 +29,13 @@ export const FI_TOTENRUFER: EnemyDef = {
       name: 'Aufrufen',
       pattern: 'fi_roll_call',
       cooldown: 10,
-      range: [0, 20],
+      // the source has to be near, not the players
+      range: [0, 45],
       windup: 1.2,
       recover: 0.8,
       dmg: 0,
       dtype: 'soul',
-      params: { count: 3, searchRadius: 12, maxAlive: 6, pileDamagePct: 0.34, spawnDelay: 0.5 },
+      params: { count: 3, searchRadius: 12, maxAlive: 6, pileDamagePct: 0.34, spawnDelay: 0.5, needsLos: 0 },
       anim: 'summon',
       weight: 4,
       summon: 'fi_schemen',
@@ -63,14 +64,14 @@ export const FI_TOTENRUFER: EnemyDef = {
       // Reads one player's name: marked for 6 s, every Schemen in the room prefers the marked player.
       id: 'namen_verlesen',
       name: 'Namen verlesen',
-      pattern: 'mark_target',
+      pattern: 'fi_mark',
       cooldown: 14,
       range: [0, 18],
       windup: 0.8,
       recover: 0.5,
       dmg: 0,
       dtype: 'soul',
-      params: { duration: 6, focusTag: 1, delay: 0, radius: 0 },
+      params: { duration: 6, focusTag: 1 },
       status: { id: 'mark', chance: 1, duration: 6 },
       anim: 'cast1',
       weight: 1,
@@ -104,7 +105,7 @@ export const FI_SEELENHAESCHER: EnemyDef = {
   threat: 3,
   ai: {
     archetype: 'assassin',
-    params: { aggroRange: 18, targetLowestHp: 1, openFromStealth: 1, disengageTime: 2.5, disengageRange: 7, lanternReveal: 1, lanternRadius: 6 },
+    params: { orbit: 6, targetLowestHp: 1, openFromStealth: 1, disengageTime: 2.5, disengageRange: 7, lanternReveal: 1, lanternRadius: 6 },
   },
   attacks: [
     {
@@ -137,7 +138,7 @@ export const FI_SEELENHAESCHER: EnemyDef = {
       recover: 0.45,
       dmg: 0.6,
       dtype: 'physical',
-      params: { radius: 2, angle: 90, hits: 2, hitInterval: 0.18 },
+      params: { radius: 2, angle: 90, hits: 2, hitInterval: 0.45 },
       anim: 'attack2',
       weight: 2,
       telegraph: 'cone',
@@ -162,7 +163,7 @@ export const FI_SEELENHAESCHER: EnemyDef = {
       audio: 'sfx_fi_haescher_tarnung',
     },
     {
-      // Albtraum and above: hook throw that drags the hit player 4 m towards him.
+      // Albtraum and above: hook throw that drags the hit player up to 4 m in front of him.
       id: 'hakenwurf',
       name: 'Hakenwurf',
       pattern: 'pull',
@@ -172,7 +173,7 @@ export const FI_SEELENHAESCHER: EnemyDef = {
       recover: 0.7,
       dmg: 0.6,
       dtype: 'physical',
-      params: { length: 10, width: 0.9, speed: 16, pullDistance: 4 },
+      params: { length: 10, width: 0.9, pullTo: 4 },
       anim: 'shoot',
       weight: 1,
       proj: 'fi_hakenklinge',
@@ -206,7 +207,7 @@ export const FI_GEBEINRIESE: EnemyDef = {
   statusImmune: ['bleed', 'poison', 'fear'],
   xp: 72,
   threat: 6,
-  ai: { archetype: 'charger', params: { aggroRange: 18, chargeMinRange: 6, turnRate: 1.6, backCritMul: 1.5, backAngle: 110 } },
+  ai: { archetype: 'charger', params: { min: 6, max: 12, stop: 0.8, turnRate: 1.6, backCritMul: 1.5, backAngle: 110 } },
   attacks: [
     {
       id: 'keulenschlag',
@@ -235,7 +236,7 @@ export const FI_GEBEINRIESE: EnemyDef = {
       recover: 0.7,
       dmg: 0.9,
       dtype: 'physical',
-      params: { count: 1, radius: 2.8, delay: 1.2, interval: 0, spread: 0 },
+      params: { count: 1, radius: 2.8, delay: 1.2, spread: 0 },
       anim: 'special1',
       weight: 2,
       proj: 'fi_schaedelwurf',
@@ -272,7 +273,7 @@ export const FI_GEBEINRIESE: EnemyDef = {
       recover: 1,
       dmg: 0.9,
       dtype: 'physical',
-      params: { radius: 9, speed: 8, width: 1, count: 1, interval: 0, gaps: 0, gapDeg: 0, rotateDeg: 0 },
+      params: { radius: 9, speed: 8, rings: 1 },
       anim: 'special3',
       weight: 1,
       telegraph: 'ring',
@@ -304,7 +305,7 @@ export const FI_KLAGEGLOCKE: EnemyDef = {
   statusImmune: ['bleed', 'poison', 'blind', 'fear'],
   xp: 36,
   threat: 3,
-  ai: { archetype: 'support', params: { aggroRange: 18, followAllies: 1, keepDistance: 8, retreatRange: 5, extinguishRadius: 5, extinguishDelay: 1.5 } },
+  ai: { archetype: 'support', params: { followAllies: 1, keepDistance: 8, retreat: 5, extinguishRadius: 5, extinguishDelay: 1.5 } },
   attacks: [
     {
       // First toll: every enemy within `radius` gains haste + enrage for 6 s. Arms `zweiter_schlag` (4 s later).
@@ -317,7 +318,7 @@ export const FI_KLAGEGLOCKE: EnemyDef = {
       recover: 0.4,
       dmg: 0,
       dtype: 'shadow',
-      params: { radius: 10, duration: 6, haste: 1, enrage: 1, chainAttackDelay: 4 },
+      params: { radius: 10, duration: 6, haste: 1, enrage: 1, chainAttackDelay: 4, includeSelf: 0, minAllies: 0 },
       status: { id: 'haste', chance: 1, duration: 6 },
       anim: 'special1',
       weight: 1,

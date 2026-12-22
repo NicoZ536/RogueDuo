@@ -147,8 +147,9 @@ describe('finsternis: enemies', () => {
     }
     const br = by('fi_gebeinriese');
     expect(inRange(br.hp, 420, 560) && inRange(br.damage, 26, 34) && br.threat === 6).toBe(true);
-    for (const id of WARDEN_IDS) expect(inRange(by(id).hp, 2600, 3400), id).toBe(true);
-    expect(by(BOSS_ID).hp).toBe(12000);
+    // measured in bot fights (docs/regions/finsternis.md, "Bosskämpfe – gemessen"), not the first draft of the brief
+    for (const id of WARDEN_IDS) expect(inRange(by(id).hp, 3600, 4600), id).toBe(true);
+    expect(by(BOSS_ID).hp).toBe(12500);
   });
 
   it('covers the minStage plan of the brief (four enemies from stage 1, five from stage 2)', () => {
@@ -321,7 +322,8 @@ describe('finsternis: bosses', () => {
         expect(ph.music, w).toBe(`music_boss_${short}_p${i + 1}`);
         expect(ph.arenaState, w).toMatch(ID_RE);
         if (ph.speedMul !== undefined) expect(inRange(ph.speedMul, 0.7, 1.5), w).toBe(true);
-        if (ph.dmgMul !== undefined) expect(inRange(ph.dmgMul, 0.7, 1.5), w).toBe(true);
+        // in the last phase nobody is struck down: his blows only shake the door
+        if (ph.dmgMul !== undefined) expect(inRange(ph.dmgMul, ph.arenaState === 'corona' ? 0.1 : 0.7, 1.5), w).toBe(true);
         checkEffects(ph.onEnter?.effects, w);
         if (ph.onEnter?.script) expect(FI_PHASE_SCRIPTS, w).toContain(ph.onEnter.script);
         if (ph.onEnter?.cutscene) expect(ph.onEnter.cutscene, w).toMatch(/^cs_boss_nharos_/);
@@ -382,7 +384,7 @@ describe('finsternis: bosses', () => {
     for (const id of brief) expect(ids, id).toContain(id);
     expect(b.attacks.find((a) => a.id === 'nachhall_der_vierzehn')?.ngPlus).toBe(true);
     // phase V: the mandatory co-op mechanic, and the eclipse pulse runs from phase II to V
-    expect(b.phases[4]?.mechanics).toEqual(['rune_channel', 'fi_tuer_halten']);
+    expect(b.phases[4]?.mechanics).toEqual(['fi_schwellensteine', 'fi_tuer_halten']);
     for (let i = 1; i <= 4; i++) expect(b.phases[i]?.attacks, `phase ${i + 1}`).toContain('finsternispuls');
     expect(b.phases[0]?.attacks).not.toContain('finsternispuls');
   });
