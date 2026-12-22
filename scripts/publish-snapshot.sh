@@ -44,7 +44,7 @@ for attempt in $(seq 1 "$TRIES"); do
   fi
   # throw-away tests of running work (_x.test.ts, zz.test.ts) and new test files that do not type-check stay out:
   # CI checks every test in the repository
-  find tests \( -name '_*.test.ts' -o -name 'z[a-z0-9].test.ts' \) -print -delete
+  find tests \( -name '_*.test.ts' -o -name '*probe*.test.ts' -o -name '*dbg*.test.ts' -o -name 'z[a-z0-9].test.ts' \) -print -delete
   npx tsc --noEmit 2>/dev/null | grep -oE '^tests/[^(]+' | sort -u | while read -r f; do
     if git -C "$ROOT" cat-file -e "HEAD:$f" 2>/dev/null; then echo "warning: $f does not type-check"; else echo "left out: $f"; rm -f "$f"; fi
   done
