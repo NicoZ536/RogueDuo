@@ -211,7 +211,8 @@ describe('abgrund: enemies', () => {
       expect(e.xp, w('xp')).toBe(e.threat * 12);
     }
     for (const b of AB_WARDENS) {
-      between(b.hp, 2600, 3400, `${b.id}.hp`);
+      // measured in complete bot fights (tests/unit/sim/regions/abgrund/bosses.test.ts): the first draft fell in about a minute
+      between(b.hp, 4000, 5200, `${b.id}.hp`);
       expect(b.category).toBe('miniboss');
     }
     between(BOSS_STIMME_DER_LEERE.hp, 7000, 9500, 'boss hp');

@@ -39,7 +39,7 @@ export const AB_HAZARDS: HazardDef[] = [
     id: 'hz_shifting_arena',
     name: 'Wechselnder Boden',
     desc: 'Bodensegmente bekommen eine magentafarbene Kontur, verblassen nach zwei Sekunden und kehren nach sechs bis zehn Sekunden zurück. Wer darauf stehen bleibt, stürzt.',
-    script: 'tile_toggle',
+    script: 'ab_shifting_floor',
     // Each instance is one segment (rect). offTile = Tile.Pit (2); falling uses the hz_void_edge rule.
     params: { warn: 2, offMin: 6, offMax: 10, onMin: 9, onMax: 15, offTile: 2, maxOffPct: 0.3, neverUnderInteractables: 1, returnWarn: 1 },
     dtype: 'shadow',

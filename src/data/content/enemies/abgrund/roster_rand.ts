@@ -26,7 +26,7 @@ export const AB_SPLITTERLING: EnemyDef = {
   statusImmune: ['poison', 'bleed'],
   xp: 12,
   threat: 1,
-  ai: { archetype: 'chaser', params: { aggroRange: 14, surround: 1, hopRange: 5 } },
+  ai: { archetype: 'chaser', params: { aggro: 14, surround: 1, hopRange: 5 } },
   attacks: [
     {
       id: 'stich', name: 'Stich', pattern: 'melee_arc', cooldown: 1.4, range: [0, 1.4], windup: 0.45, recover: 0.4,
@@ -67,7 +67,7 @@ export const AB_LEERENKLINGE: EnemyDef = {
   statusImmune: ['bleed', 'poison'],
   xp: 24,
   threat: 2,
-  ai: { archetype: 'chaser', params: { aggroRange: 16, blinkSlowFactor: 0.5 } },
+  ai: { archetype: 'chaser', params: { aggro: 16, blinkSlowFactor: 0.5 } },
   attacks: [
     {
       id: 'blinzelhieb', name: 'Blinzelhieb', pattern: 'ab_blink_slash', cooldown: 4.5, range: [2.5, 6.5], windup: 0.6, recover: 0.7,
@@ -112,11 +112,11 @@ export const AB_KRISTALLHUETER: EnemyDef = {
   xp: 48,
   threat: 4,
   // reflectArc: frontal arc (deg) in which player projectiles are reflected; turnRate in deg/s.
-  ai: { archetype: 'guardian', params: { aggroRange: 14, guardRadius: 6, turnRate: 80, reflectArc: 120, reflectDmgPct: 0.6, reflectSpeedMul: 1 } },
+  ai: { archetype: 'guardian', params: { aggro: 14, protectRadius: 6, turnRate: 80, blockArc: 120, blockReduce: 0.3, reflectArc: 120, reflectDmgPct: 0.6, reflectSpeedMul: 1 } },
   attacks: [
     {
       id: 'faustschlag', name: 'Faustschlag', pattern: 'slam', cooldown: 3.6, range: [0, 2.8], windup: 0.8, recover: 0.9,
-      dmg: 1.3, dtype: 'physical', params: { radius: 2.5, offset: 1.2, knockback: 2 },
+      dmg: 1.3, dtype: 'physical', params: { radius: 2.5, offset: 1.2, knockback: 18 },
       anim: 'attack_heavy', weight: 3, telegraph: 'circle', vfx: 'ground_crack_physical', audio: 'sfx_ab_kristallhueter_schlag',
     },
     {
@@ -154,7 +154,7 @@ export const AB_ECHOSCHUETZE: EnemyDef = {
   statusImmune: ['bleed'],
   xp: 24,
   threat: 2,
-  ai: { archetype: 'kiter', params: { aggroRange: 18, preferredRange: 10, fleeRange: 4, strafe: 1 } },
+  ai: { archetype: 'kiter', params: { aggro: 18, min: 7, max: 10.5 } },
   attacks: [
     {
       id: 'echobolzen', name: 'Echobolzen', pattern: 'ab_echo_shot', cooldown: 2.8, range: [4, 14], windup: 0.6, recover: 0.5,
@@ -168,7 +168,7 @@ export const AB_ECHOSCHUETZE: EnemyDef = {
     },
     {
       id: 'bogenhieb', name: 'Bogenhieb', pattern: 'melee_arc', cooldown: 5, range: [0, 1.8], windup: 0.45, recover: 0.6,
-      dmg: 0.6, dtype: 'physical', params: { radius: 2, angle: 120, knockback: 2.5 },
+      dmg: 0.6, dtype: 'physical', params: { radius: 2, angle: 120, knockback: 22.5 },
       anim: 'attack1', weight: 2, telegraph: 'cone', vfx: 'slash_physical', audio: 'sfx_ab_echoschuetze_hieb',
     },
   ],
@@ -195,8 +195,8 @@ export const AB_IMPLOSIONSKEIM: EnemyDef = {
   statusImmune: ['poison', 'bleed', 'root'],
   xp: 24,
   threat: 2,
-  // armRange: distance at which it stops and starts the implosion; nearSpeedMul applies within nearRange.
-  ai: { archetype: 'bomber', params: { aggroRange: 16, armRange: 3, nearRange: 8, nearSpeedMul: 1.35 } },
+  // Starts the implosion within its attack range; `rush` = speed factor within `rushRange`.
+  ai: { archetype: 'bomber', params: { aggro: 16, rushRange: 8, rush: 1.35 } },
   attacks: [
     {
       id: 'implosion', name: 'Implosion', pattern: 'ab_implosion', cooldown: 99, range: [0, 3], windup: 1.1, recover: 0,

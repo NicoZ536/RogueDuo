@@ -25,8 +25,8 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
   model: 'boss_stimme_der_leere',
   scale: 3.2,
   radius: 1.8,
-  hp: 8800,
-  damage: 30,
+  hp: 8000,
+  damage: 11,
   speed: 2.4,
   armor: 40,
   resist: { shadow: 0.15, arcane: 0.1, soul: -0.1 },
@@ -38,24 +38,24 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
   ai: { archetype: 'boss', params: { hoverRadius: 6, retargetInterval: 6 } },
   attacks: [
     {
-      id: 'silbe', name: 'Silbe', pattern: 'burst', cooldown: 3, range: [0, 40], windup: 0.6, recover: 0.4,
-      dmg: 0.55, dtype: 'arcane', params: { count: 4, interval: 0.22, jitter: 3, retarget: 1 }, proj: 'ab_silbe',
+      id: 'silbe', name: 'Silbe', pattern: 'burst', cooldown: 3.2, range: [0, 40], windup: 0.6, recover: 0.4,
+      dmg: 0.42, dtype: 'arcane', params: { count: 4, interval: 0.22, jitter: 3, retarget: 1 }, proj: 'ab_silbe',
       anim: 'cast1', weight: 4, telegraph: 'line', vfx: 'cast_arcane', audio: 'sfx_boss_stimme_silbe',
     },
     {
       id: 'versstrahl', name: 'Versstrahl', pattern: 'beam', cooldown: 18, range: [0, 40], windup: 1.2, recover: 1.0,
-      dmg: 0.45, dtype: 'arcane', params: { count: 2, length: 22, width: 1.6, duration: 5, tickInterval: 0.25, rotSpeed: 26 },
+      dmg: 0.4, dtype: 'arcane', params: { count: 2, length: 22, width: 1.6, duration: 4.5, tickInterval: 0.25, rotSpeed: 20 },
       anim: 'channel', weight: 2, telegraph: 'line', vfx: 'beam_arcane_big', audio: 'sfx_boss_stimme_versstrahl',
     },
     {
       id: 'klangring', name: 'Klangring', pattern: 'ring', cooldown: 13, range: [0, 40], windup: 1.0, recover: 0.8,
-      dmg: 1.0, dtype: 'arcane', params: { radius: 20, speed: 7, width: 1.2, count: 3, interval: 1.1, gaps: 2, gapAngle: 50, gapShift: 60, knockback: 0, hitsEnemies: 0 },
+      dmg: 1.0, dtype: 'arcane', params: { radius: 20, speed: 7, rings: 3, interval: 1.2, gaps: 2, gapAngle: 60, rotateEach: 40 },
       anim: 'cast2', weight: 3, telegraph: 'ring', vfx: 'nova_arcane_big', audio: 'sfx_boss_stimme_klangring',
     },
     {
       id: 'widerhall', name: 'Widerhall', pattern: 'ab_widerhall', cooldown: 9, range: [0, 40], windup: 2.0, recover: 0.5,
       dmg: 0.6, dtype: 'arcane', params: { followChance: 0.5, quotesMinDifficulty: 1 },
-      anim: 'special1', weight: 2, telegraph: 'none', vfx: 'ab_echo_ghost', audio: 'sfx_boss_stimme_widerhall',
+      anim: 'special1', weight: 0, telegraph: 'none', vfx: 'ab_echo_ghost', audio: 'sfx_boss_stimme_widerhall',
     },
     {
       id: 'zitat_wurzel', name: 'Zitat: Die Wurzel', pattern: 'ab_quote_roots', cooldown: 20, range: [0, 40], windup: 1.1, recover: 0.8,
@@ -65,13 +65,13 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
     },
     {
       id: 'zitat_glut', name: 'Zitat: Die Glut', pattern: 'ground_aoe', cooldown: 20, range: [0, 40], windup: 0.6, recover: 0.8,
-      dmg: 1.3, dtype: 'fire', params: { quote: 2, count: 4, perPlayer: 0, radius: 2.8, delay: 1.1, spread: 6, interval: 0.25, lead: 0.5, duration: 4 }, zone: 'ab_glutfleck',
+      dmg: 1.3, dtype: 'fire', params: { quote: 2, count: 4, perPlayer: 0, radius: 2.8, delay: 1.1, spread: 6, interval: 0.25, lead: 0.5, zoneDuration: 4 }, zone: 'ab_glutfleck',
       status: { id: 'burn', chance: 1, stacks: 1 },
       anim: 'cast_ground', weight: 1, telegraph: 'circle', vfx: 'explosion_fire', audio: 'sfx_boss_stimme_zitat_glut',
     },
     {
       id: 'zitat_flut', name: 'Zitat: Die Flut', pattern: 'wave', cooldown: 20, range: [0, 40], windup: 1.3, recover: 1.0,
-      dmg: 0.8, dtype: 'physical', params: { quote: 3, length: 34, width: 12, speed: 9, push: 6 },
+      dmg: 0.8, dtype: 'physical', params: { quote: 3, length: 34, width: 12, speed: 9, knockback: 54 },
       status: { id: 'wet', chance: 1, duration: 6 },
       anim: 'cast2', weight: 1, telegraph: 'rect', vfx: 'burst_water', audio: 'sfx_boss_stimme_zitat_flut',
     },
@@ -83,32 +83,32 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
       anim: 'special2', weight: 1, telegraph: 'cone', vfx: 'burst_frost', audio: 'sfx_boss_stimme_zitat_frost',
     },
     {
-      id: 'zitat_sand', name: 'Zitat: Das Vergessen', pattern: 'pull', cooldown: 20, range: [0, 40], windup: 1.0, recover: 0.8,
+      id: 'zitat_sand', name: 'Zitat: Das Vergessen', pattern: 'ab_gravity_well', cooldown: 20, range: [0, 40], windup: 1.0, recover: 0.8,
       dmg: 1.4, dtype: 'physical', params: { quote: 5, radius: 6, duration: 2.5, pullSpeed: 3.2, endRadius: 3, lead: 0 }, zone: 'ab_sandstrudel',
       status: { id: 'sanded', chance: 1, stacks: 2 },
       anim: 'cast_ground', weight: 1, telegraph: 'circle', vfx: 'burst_sand', audio: 'sfx_boss_stimme_zitat_sand',
     },
     {
       id: 'schweigen', name: 'Schweigen', pattern: 'ground_aoe', cooldown: 15, range: [0, 40], windup: 0.6, recover: 0.8,
-      dmg: 0.6, dtype: 'shadow', params: { count: 1, perPlayer: 1, minCount: 2, radius: 5, delay: 1.2, spread: 0, lead: 0.3, duration: 8 }, zone: 'ab_stillezone',
+      dmg: 0.6, dtype: 'shadow', params: { count: 2, countCoop: 1, perPlayer: 1, radius: 5, delay: 1.2, spread: 5, spreadCoop: 0, lead: 0.3, zoneDuration: 8 }, zone: 'ab_stillezone',
       status: { id: 'silence', chance: 1, duration: 2 },
       anim: 'special3', weight: 2, telegraph: 'circle', vfx: 'nova_shadow', audio: 'sfx_boss_stimme_schweigen',
     },
     {
       id: 'leerensturz', name: 'Leerensturz', pattern: 'ab_leerensturz', cooldown: 22, range: [0, 60], windup: 2.0, recover: 0.6,
       dmg: 0, dtype: 'shadow', params: { segMin: 2, segMax: 3, maxFallenPct: 0.4, background: 1 },
-      anim: 'special4', weight: 2, telegraph: 'none', vfx: 'ab_segment_fall', audio: 'sfx_boss_stimme_leerensturz',
+      anim: 'special4', weight: 0, telegraph: 'none', vfx: 'ab_segment_fall', audio: 'sfx_boss_stimme_leerensturz',
     },
     {
       id: 'schwerkraftwechsel', name: 'Schwerkraftwechsel', pattern: 'ab_gravity_flip', cooldown: 12, range: [0, 60], windup: 3.0, recover: 0,
       dmg: 0, dtype: 'arcane', params: { duration: 6, pullSpeed: 2.5, background: 1 },
-      anim: 'special4', weight: 3, telegraph: 'none', vfx: 'ab_gravity_arrow', audio: 'sfx_boss_stimme_schwerkraft',
+      anim: 'special4', weight: 0, telegraph: 'none', vfx: 'ab_gravity_arrow', audio: 'sfx_boss_stimme_schwerkraft',
     },
     {
       // Threshold-triggered arena spell (80 / 50 / 20 % hp), never chosen by the normal rotation.
       id: 'schlussvers', name: 'Schlussvers', pattern: 'ab_schlussvers', cooldown: 999, range: [0, 99], windup: 7.0, recover: 1.0,
-      dmg: 3.0, dtype: 'soul', params: { t1: 0.8, t2: 0.5, t3: 0.2, maxHpCap: 0.6, failSegments: 1, pulseInterval: 2.2, pulseDmg: 0.6, pulseGaps: 3 },
-      anim: 'channel', weight: 0, telegraph: 'none', vfx: 'ab_verse_charge', audio: 'sfx_boss_stimme_schlussvers',
+      dmg: 3.0, dtype: 'soul', params: { t1: 0.8, t2: 0.5, t3: 0.2, maxHpCap: 0.6, failSegments: 1, pulseInterval: 2.2, pulseDmg: 0.6, pulseGaps: 3, soloWindup: 10 },
+      anim: 'channel', weight: 0, telegraph: 'ring', vfx: 'ab_verse_charge', audio: 'sfx_boss_stimme_schlussvers',
     },
     {
       id: 'kanon', name: 'Kanon', pattern: 'spiral', cooldown: 20, range: [0, 40], windup: 0.9, recover: 0.8,
@@ -123,13 +123,13 @@ export const BOSS_STIMME_DER_LEERE: BossDef = {
     {
       id: 'stimmen_der_spieler', name: 'Stimmen der Seelengebundenen', pattern: 'ab_player_quotes', cooldown: 30, range: [0, 40], windup: 1.2, recover: 0.8,
       dmg: 0.6, dtype: 'soul', params: { powerPct: 0.6, both: 1 },
-      anim: 'special3', weight: 1, telegraph: 'none', vfx: 'cast_soul', audio: 'sfx_boss_stimme_spielerstimmen', ngPlus: true,
+      anim: 'special3', weight: 1, telegraph: 'circle', vfx: 'cast_soul', audio: 'sfx_boss_stimme_spielerstimmen', ngPlus: true,
     },
     {
       // Fired once by the boss framework when `enrageAfter` elapses (not part of the phase rotation).
       id: 'endloser_vers', name: 'Endloser Vers', pattern: 'enrage', cooldown: 999, range: [0, 99], windup: 1.5, recover: 0.5,
       dmg: 0, dtype: 'soul', params: { dmgMul: 1.5, speedMul: 1, cdMul: 0.6, duration: 0, segmentInterval: 10 },
-      anim: 'roar', telegraph: 'none', vfx: 'aura_arcane', audio: 'sfx_boss_stimme_enrage',
+      anim: 'roar', weight: 0, telegraph: 'none', vfx: 'aura_arcane', audio: 'sfx_boss_stimme_enrage',
     },
   ],
   phases: [

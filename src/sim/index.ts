@@ -22,6 +22,7 @@ import './regions/aschelande';
 import './regions/versunkenes_reich';
 import './regions/vergessene_wueste';
 import './regions/frostkrone';
+import './regions/abgrund';
 
 export { createGameSim, GameSimImpl } from './sim';
 export { computeStatSheet, abilityTooltip, sheetFromBuild, tooltipFromBuild, expectedDamage } from './build/sheet';

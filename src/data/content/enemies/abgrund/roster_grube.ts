@@ -24,16 +24,16 @@ export const AB_SCHWERKRAFTWEBER: EnemyDef = {
   xp: 36,
   threat: 3,
   // interruptPct: damage (fraction of max hp) taken during a windup that cancels the cast and staggers for interruptStagger s.
-  ai: { archetype: 'caster', params: { aggroRange: 18, preferredRange: 9, fleeRange: 4, interruptPct: 0.12, interruptStagger: 1.2 } },
+  ai: { archetype: 'caster', params: { aggro: 18, min: 6, max: 10, interruptPct: 0.12, interruptStagger: 1.2 } },
   attacks: [
     {
-      id: 'schwerefeld', name: 'Schwerefeld', pattern: 'pull', cooldown: 7, range: [3, 13], windup: 0.9, recover: 0.6,
-      dmg: 1.4, dtype: 'arcane', params: { radius: 4, duration: 1.6, pullSpeed: 3, endRadius: 2.2, lead: 0.3 },
+      id: 'schwerefeld', name: 'Schwerefeld', pattern: 'ab_gravity_well', cooldown: 7, range: [3, 13], windup: 0.9, recover: 0.6,
+      dmg: 1.4, dtype: 'arcane', params: { radius: 4, duration: 1.6, pullSpeed: 3, endRadius: 2.2, lead: 0.3, awayFromEdge: 3 },
       anim: 'cast_ground', weight: 3, telegraph: 'circle', vfx: 'ab_gravity_well', audio: 'sfx_ab_schwerkraftweber_feld',
     },
     {
-      id: 'umkehr', name: 'Umkehr', pattern: 'ring', cooldown: 9, range: [0, 5], windup: 0.8, recover: 0.8,
-      dmg: 0.7, dtype: 'arcane', params: { radius: 5.5, speed: 11, width: 1.2, count: 1, knockback: 5, hitsEnemies: 1 },
+      id: 'umkehr', name: 'Umkehr', pattern: 'ab_reversal', cooldown: 9, range: [0, 5], windup: 0.8, recover: 0.8,
+      dmg: 0.7, dtype: 'arcane', params: { radius: 5.5, speed: 11, knockback: 45, hitsEnemies: 1 },
       anim: 'cast2', weight: 2, telegraph: 'ring', vfx: 'nova_arcane', audio: 'sfx_ab_schwerkraftweber_umkehr',
     },
     {
@@ -66,7 +66,7 @@ export const AB_SPALTRUFER: EnemyDef = {
   statusImmune: ['bleed'],
   xp: 48,
   threat: 4,
-  ai: { archetype: 'summoner', params: { aggroRange: 20, preferredRange: 11, fleeRange: 4.5, hideBehindAllies: 1, stayNearRift: 6 } },
+  ai: { archetype: 'summoner', params: { aggro: 20, min: 8, max: 12, hideBehindAllies: 1, stayNearRift: 6 } },
   attacks: [
     {
       id: 'riss_oeffnen', name: 'Riss öffnen', pattern: 'summon', cooldown: 12, range: [0, 22], windup: 1.2, recover: 0.8,
@@ -75,7 +75,7 @@ export const AB_SPALTRUFER: EnemyDef = {
     },
     {
       id: 'versetzen', name: 'Versetzen', pattern: 'ab_rift_step', cooldown: 7, range: [0, 4.5], windup: 0.5, recover: 0.4,
-      dmg: 0.9, dtype: 'shadow', params: { blink: 8, radius: 1.8, delay: 0.6 }, zone: 'ab_rissnarbe',
+      dmg: 0.9, dtype: 'shadow', params: { blink: 8, radius: 1.8, delay: 0.6, priority: 1 }, zone: 'ab_rissnarbe',
       status: { id: 'voidtouched', chance: 1, stacks: 1 },
       anim: 'special1', weight: 4, telegraph: 'circle', vfx: 'teleport_void', audio: 'sfx_ab_spaltrufer_versetzen',
     },
@@ -146,7 +146,7 @@ export const AB_NACHBILD: EnemyDef = {
   xp: 36,
   threat: 3,
   // trailDelay: how old the copied position is. tearWindow: both players (solo: two different abilities) must hit within it.
-  ai: { archetype: 'assassin', params: { aggroRange: 30, trailDelay: 2, tearWindow: 1, tearDamagePct: 1, fadeAfterStrike: 1.2, mimicPartner: 1 } },
+  ai: { archetype: 'assassin', params: { aggro: 30, trailDelay: 2, tearWindow: 1, tearDamagePct: 1, fadeAfterStrike: 1.2, mimicPartner: 1 } },
   attacks: [
     {
       id: 'spurschlag', name: 'Spurschlag', pattern: 'ab_trail_strike', cooldown: 3.6, range: [0, 30], windup: 0.6, recover: 0.7,
@@ -191,28 +191,28 @@ export const AB_KETTENSCHLEPPER: EnemyDef = {
   xp: 72,
   threat: 6,
   // edgePushHpBelow: below this hp fraction knockback may carry him across hz_void_edge (instant death, full loot).
-  ai: { archetype: 'charger', params: { aggroRange: 18, knockbackResist: 0.7, edgePushHpBelow: 0.3, edgeStagger: 1.5 } },
+  ai: { archetype: 'charger', params: { aggro: 18, knockbackResist: 0.7, edgePushHpBelow: 0.3, edgeStagger: 1.5 } },
   attacks: [
     {
       id: 'kettenschwung', name: 'Kettenschwung', pattern: 'melee_arc', cooldown: 6, range: [0, 5.5], windup: 1.0, recover: 2.0,
-      dmg: 1.3, dtype: 'physical', params: { radius: 6, angle: 200, knockback: 3 },
+      dmg: 1.3, dtype: 'physical', params: { radius: 6, angle: 200, knockback: 27 },
       anim: 'spin', weight: 3, telegraph: 'cone', vfx: 'slash_physical_big', audio: 'sfx_ab_kettenschlepper_schwung',
     },
     {
       id: 'kettenwurf', name: 'Kettenwurf', pattern: 'pull', cooldown: 9, range: [5, 12], windup: 0.8, recover: 0.6,
-      dmg: 0.8, dtype: 'physical', params: { length: 12, width: 1.2, speed: 24, pullTo: 2.5 },
+      dmg: 0.8, dtype: 'physical', params: { length: 12, width: 1.2, pullTo: 2.5 },
       anim: 'attack2', weight: 2, telegraph: 'line', vfx: 'chain_physical', audio: 'sfx_ab_kettenschlepper_wurf',
       // Combo: the slam follows at once (with its full 0.9 s windup, so the pulled player can still dash out).
       chain: 'aufschlag',
     },
     {
       id: 'aufschlag', name: 'Aufschlag', pattern: 'ab_fading_slam', cooldown: 8, range: [0, 3.6], windup: 0.9, recover: 1.1,
-      dmg: 1.5, dtype: 'physical', params: { radius: 3.5, knockback: 2.5, fadeRadius: 3.5, fadeWarn: 2, fadeDuration: 7 },
+      dmg: 1.5, dtype: 'physical', params: { radius: 3.5, knockback: 22.5, fadeRadius: 3.5, fadeWarn: 2, fadeDuration: 7 },
       anim: 'attack_heavy', weight: 2, telegraph: 'circle', vfx: 'ground_crack_void', audio: 'sfx_ab_kettenschlepper_aufschlag',
     },
     {
       id: 'kettenansturm', name: 'Kettenansturm', pattern: 'charge', cooldown: 11, range: [6, 12], windup: 0.9, recover: 1.2,
-      dmg: 1.2, dtype: 'physical', params: { length: 11, width: 2.2, speed: 13, knockback: 4, stunSelfOnWall: 1.5 },
+      dmg: 1.2, dtype: 'physical', params: { length: 11, width: 2.2, speed: 13, knockback: 36, stunSelfOnWall: 1.5 },
       anim: 'special1', weight: 2, telegraph: 'line', vfx: 'burst_physical', audio: 'sfx_ab_kettenschlepper_ansturm',
     },
   ],
@@ -221,6 +221,30 @@ export const AB_KETTENSCHLEPPER: EnemyDef = {
   audio: { aggro: 'sfx_ab_kettenschlepper_aggro', hit: 'sfx_ab_armor_hit', death: 'sfx_ab_kettenschlepper_death' },
 };
 
+/** Body of a resonance crystal in Sereth's second verse (mechanic ab_zweistimmig). Never acts, never spawns by itself. */
+export const AB_RESONANZKRISTALL: EnemyDef = {
+  id: 'ab_resonanzkristall',
+  name: 'Resonanzkristall',
+  region: 'abgrund',
+  category: 'turret',
+  desc: 'Er hält den Ton, den Sereth braucht. Zwei davon halten ihn für immer.',
+  weakness: 'Beide müssen fast zugleich verstummen.',
+  model: 'ab_resonanzkristall',
+  scale: 1,
+  radius: 0.8,
+  hp: 100, // replaced by the mechanic (crystalHpPct)
+  damage: 0,
+  speed: 0,
+  armor: 0,
+  ccResist: 1,
+  statusImmune: ['chill', 'freeze', 'burn', 'bleed', 'poison', 'fear', 'confuse', 'root', 'stun', 'slow'],
+  xp: 0,
+  threat: 0,
+  ai: { archetype: 'turret', params: {} },
+  attacks: [],
+  tags: ['crystal', 'helper', 'aux'],
+};
+
 export const AB_ROSTER_GRUBE: EnemyDef[] = [AB_SCHWERKRAFTWEBER, AB_SPALTRUFER, AB_NACHBILD, AB_KETTENSCHLEPPER];
 /** Auxiliary enemy defs (summon-only, not in RegionDef.enemies). */
-export const AB_AUX_ENEMIES: EnemyDef[] = [AB_SPALTRISS];
+export const AB_AUX_ENEMIES: EnemyDef[] = [AB_SPALTRISS, AB_RESONANZKRISTALL];

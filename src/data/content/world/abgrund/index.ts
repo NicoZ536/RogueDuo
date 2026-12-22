@@ -19,8 +19,8 @@ DB.regions.add(AB_REGION);
 export const AB_WORLD_SCRIPTS = ['ab_pylon_suppress', 'ab_mod_gravity_storm', 'ab_mod_echo'] as const;
 /** Hazard scripts: generic library scripts reused and custom ones. */
 export const AB_HAZARD_SCRIPTS = {
-  reused: ['teleporter', 'tile_toggle'],
-  custom: ['ab_distortion', 'ab_gravity_shift', 'ab_void_edge', 'ab_echo_zone'],
+  reused: ['teleporter'],
+  custom: ['ab_distortion', 'ab_gravity_shift', 'ab_void_edge', 'ab_echo_zone', 'ab_shifting_floor'],
 } as const;
 /** ModBundle flags introduced by this region's boons. */
 export const AB_BUNDLE_FLAGS = ['gravity_resist'] as const;
