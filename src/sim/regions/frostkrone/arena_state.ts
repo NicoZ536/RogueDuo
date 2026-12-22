@@ -26,7 +26,7 @@ const STATES: Readonly<Record<string, ArenaState>> = {
   galerie_eis: { weather: '', cold: 1, freeze: FREEZE_ALL, icicles: false, gusts: false, gustMul: 1, lit: false },
   halle_still: { weather: 'snow_still', cold: 0.5, freeze: FREEZE_OFF, icicles: false, gusts: false, gustMul: 1, lit: true },
   halle_wiegenlied: { weather: 'snow_still', cold: 1, freeze: FREEZE_OFF, icicles: false, gusts: false, gustMul: 1, lit: false },
-  halle_sturm: { weather: 'blizzard', cold: 1.25, freeze: FREEZE_OUTER, icicles: true, gusts: false, gustMul: 1, lit: false },
+  halle_sturm: { weather: 'blizzard', cold: 1, freeze: FREEZE_OUTER, icicles: true, gusts: false, gustMul: 1, lit: false },
   halle_nachklang: { weather: '', cold: 0, freeze: FREEZE_OFF, icicles: false, gusts: false, gustMul: 1, lit: false },
 };
 export function applyArena(w: World, id: string): boolean {

@@ -8,6 +8,7 @@ import './collapse';
 import './props';
 import './patterns';
 import './patterns_boss';
+import './patterns_ylvara';
 import './enemies';
 import './arena_state';
 import './prison';

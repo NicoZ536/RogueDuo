@@ -249,8 +249,8 @@ export class FrostBot {
         fd = d;
       }
     }
-    // badly hurt: out of his reach until the next potion
-    this.shy = a.hp < a.maxHp * (this.shy ? 0.6 : 0.4);
+    // badly hurt: out of his reach until the next potion (without one hiding only drags it out)
+    this.shy = p.potions > 0 && a.hp < a.maxHp * (this.shy ? 0.6 : 0.4);
     const want = this.shy ? 10 : melee ? 1.3 : 7;
     if (fd > want) go(foe.x, foe.y, 0.5);
     else if ((!melee || this.shy) && fd < (this.shy ? 8.5 : 5)) {
@@ -339,9 +339,9 @@ export class FrostBot {
       }
     }
 
-    // ── the gaze: run round her faster than she turns ──
+    // ── the gaze and the ragged storm of shards: run round her faster than she turns ──
     const atk = boss.ai && boss.ai.state !== 0 && boss.ai.atkIdx >= 0 ? boss.enemyDef!.attacks[boss.ai.atkIdx] : null;
-    if (atk?.pattern === 'fk_gefrierblick') {
+    if (atk?.pattern === 'fk_gefrierblick' || (atk?.pattern === 'burst' && boss.ai!.state < 3)) {
       const c = Math.cos(boss.ai!.aimDir);
       const n = Math.sin(boss.ai!.aimDir);
       const dx = a.x - boss.x;

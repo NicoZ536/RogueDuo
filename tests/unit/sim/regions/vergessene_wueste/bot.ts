@@ -7,13 +7,12 @@ import { Btn, type PlayerLoadout } from '../../../../../src/sim/api';
 import type { GameSimImpl } from '../../../../../src/sim';
 import { mechState } from '../../../../../src/sim/bosses/framework';
 import { statusStacks } from '../../../../../src/sim/combat/status';
-import { S } from '../../../../../src/sim/core/stats';
 import { TEAM_ENEMY, type Actor, type Interactable } from '../../../../../src/sim/core/entities';
 import { chewing, inBelly } from '../../../../../src/sim/regions/vergessene_wueste/devourer';
 import { swarmOn } from '../../../../../src/sim/regions/vergessene_wueste/mother';
 import { stormRaging } from '../../../../../src/sim/regions/vergessene_wueste/state';
 import { walkMask } from '../../../../../src/sim/world/validate';
-import { DB, Recorder, arenaOf, mkRoom, setInput, shapeContains, spawn, type RoomOpts, type TeleRec } from './kit';
+import { Recorder, arenaOf, mkRoom, setInput, shapeContains, spawn, type RoomOpts, type TeleRec } from './kit';
 
 const REACTION = 0.25;
 const SPEED = 5;
@@ -35,7 +34,6 @@ export class VwBot {
   private built = -99;
   private tick0 = 0;
   downs = 0;
-  why = '';
   /** Damage taken (health only). */
   taken = 0;
   private wasDown = false;
@@ -71,7 +69,7 @@ export class VwBot {
     return 0;
   }
   private inFire(x: number, y: number): boolean {
-    for (const z of this.sim.world.zones) if (z.active && z.team === TEAM_ENEMY && z.def.shape === 'circle' && z.def.enemyTick && Math.hypot(z.x - x, z.y - y) < z.radius + 0.4) return true;
+    for (const z of this.sim.world.zones) if (z.active && z.attachId === 0 && z.team === TEAM_ENEMY && z.def.shape === 'circle' && z.def.enemyTick && Math.hypot(z.x - x, z.y - y) < z.radius + 0.4) return true;
     return false;
   }
   private blocked(mask: Uint8Array, x: number, y: number): boolean {
@@ -169,17 +167,17 @@ export class VwBot {
       setInput(sim, this.player, 0, 0, 0);
       return;
     }
-    const mask = walkMask(l);
+    const ground = walkMask(l);
+    const mask = ground.slice();
     // nobody walks through burning ground on purpose
     for (const z of w.zones) {
-      if (!z.active || z.team !== TEAM_ENEMY || z.def.shape !== 'circle' || !z.def.enemyTick) continue;
+      if (!z.active || z.attachId !== 0 || z.team !== TEAM_ENEMY || z.def.shape !== 'circle' || !z.def.enemyTick) continue;
       const r = z.radius + 0.3;
       for (let cy = Math.max(0, Math.floor(z.y - r)); cy <= Math.min(l.h - 1, z.y + r); cy++) for (let cx = Math.max(0, Math.floor(z.x - r)); cx <= Math.min(l.w - 1, z.x + r); cx++) if ((cx + 0.5 - z.x) ** 2 + (cy + 0.5 - z.y) ** 2 < r * r) mask[cy * l.w + cx] = 0;
     }
     const solo = w.playerCount() < 2;
     const mate = w.players[1 - this.player];
     let mx = 0;
-    this.why = '';
     let my = 0;
     let buttons = 0;
     const go = (x: number, y: number, stop: number): boolean => {
@@ -260,13 +258,12 @@ export class VwBot {
     if (marked === this.player && !mateUp && l.tags.torch1) {
       const t1 = l.tags.torch1;
       const t5 = l.tags.torch5;
-      const y = Math.min(Math.max(a.y, Math.min(t1.y, t5.y) + 1), Math.max(t1.y, t5.y) - 1);
-      const side = a.x < t1.x ? -1 : 1;
-      if (Math.abs(a.x - t1.x) < 2 && Math.abs(y - a.y) < 0.6) {
-        mx = -side;
-        my = 0;
-        if (Math.abs(a.x - t1.x) < 1.6) buttons |= Btn.Dash;
-      } else go(t1.x + side * 1.3, y, 0.2);
+      // along the lane, up and down
+      if (Math.abs(a.x - t1.x) < 0.7) {
+        mx = 0;
+        my = a.y < (t1.y + t5.y) / 2 ? 1 : -1;
+        buttons |= Btn.Dash;
+      } else go(t1.x, Math.min(Math.max(a.y, Math.min(t1.y, t5.y) + 1), Math.max(t1.y, t5.y) - 1), 0.3);
     } else if (marked === this.player && mateUp) {
       if (Math.hypot(mate!.actor.x - a.x, mate!.actor.y - a.y) > 3) go(mate!.actor.x, mate!.actor.y, 2);
     } else if (marked >= 0 && mateUp && marked !== this.player) {
@@ -309,7 +306,6 @@ export class VwBot {
         } else if (Math.hypot(want[0].x - a.x, want[0].y - a.y) + Math.hypot(want[1].x - mate!.actor.x, want[1].y - mate!.actor.y) > Math.hypot(want[1].x - a.x, want[1].y - a.y) + Math.hypot(want[0].x - mate!.actor.x, want[0].y - mate!.actor.y) + 0.01) mine = want[1];
         else if (Math.hypot(want[0].x - a.x, want[0].y - a.y) + Math.hypot(want[1].x - mate!.actor.x, want[1].y - mate!.actor.y) < Math.hypot(want[1].x - a.x, want[1].y - a.y) + Math.hypot(want[0].x - mate!.actor.x, want[0].y - mate!.actor.y) - 0.01) mine = want[0];
         go(mine.x, mine.y, 0.5);
-        this.why = `plate steer ${mx.toFixed(1)},${my.toFixed(1)} v${Math.hypot(a.vx ?? 0, a.vy ?? 0).toFixed(1)} sp${a.stats[S.moveSpeed].toFixed(1)} cc${a.cc} cell${this.blocked(mask, a.x, a.y)} dist${this.dist[Math.floor(a.y) * l.w + Math.floor(a.x)]} ${want.indexOf(mine)} ${want.map((q) => Math.hypot(q.x - a.x, q.y - a.y).toFixed(1) + q.on)}`;
       }
     }
     // a storm: into the lee
@@ -350,7 +346,7 @@ export class VwBot {
         for (let d = 0.5; d <= 7; d += 0.5) {
           const x = a.x + cx * d;
           const y = a.y + cy * d;
-          if (this.blocked(mask, x, y)) break;
+          if (this.blocked(ground, x, y)) break;
           if (this.live.some((t) => this.danger(t, x, y)) || this.inFire(x, y)) continue;
           if (d < best) {
             best = d;
@@ -363,7 +359,6 @@ export class VwBot {
       let left = burning ? best / SPEED : Infinity;
       // long marks stay dangerous all the time (the maw): out of them at once
       for (const t of hot) left = Math.min(left, (t.shape.k === 'cone' && t.dur > 2.2) || t.dur > 60 ? 0 : t.t + t.dur - now);
-      this.why += ` hot ${hot.map((t) => t.shape.k + (t.t + t.dur - now).toFixed(1))} b${burning} best${best} left${left.toFixed(1)}`;
       if (left < best / SPEED + 0.35 && best < Infinity) {
         mx = ox;
         my = oy;
@@ -444,6 +439,7 @@ export function fight(bossId: string, team: PlayerLoadout[], o: FightOpts = {}):
   let time = 0;
   let evs = 0;
   let open = 0;
+  let storm = -9;
   while (boss.alive && time < (o.limit ?? 600) && w.players.some((q) => q && (q.up || q.autoReviveT > 0))) {
     rec.run(1 / 60, () => {
       for (const b of bots) b.tick(boss);
@@ -453,20 +449,19 @@ export function fight(bossId: string, team: PlayerLoadout[], o: FightOpts = {}):
         last = ai.atkIdx;
       } else if (ai.state !== 1) last = -1;
     });
+    // the wind itself has no shape: what is safe is marked instead (patterns_arena.ts)
+    if (stormRaging(w)) storm = sim.time;
     for (; checked < rec.damage.length; checked++) {
       const d = rec.damage[checked];
       const v = w.players.find((q) => q && q.actor.id === d.target);
       if (!v) continue;
       worst = Math.max(worst, d.amount / v.actor.maxHp);
       const from = w.getActor(d.source);
-      const kind = `${from === boss ? 'boss' : from?.enemyDef ? from.enemyDef.id : 'world'}:${d.dot ? 'dot' : d.inZone ? `zone ${belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6 ? 'belly' : w.zones.filter((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - d.x, z.y - d.y) <= z.radius + 0.6).map((z) => z.def.id.replace('vw_zone_', '')).slice(0, 2).join('+')}` : belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6 ? 'belly' : stormRaging(w) ? 'storm' : from === boss ? (boss.ai!.state !== 0 && boss.ai!.atkIdx >= 0 ? def.attacks[boss.ai!.atkIdx].id : 'late') : 'hit'}`;
-      if (process.env.AMT) { const k2 = `P${boss.ai!.phase + 1} ${(d.amount / v.actor.maxHp).toFixed(3)} ${d.dot ? 'dot' : ''}`; (globalThis as any).AMT ??= new Map(); (globalThis as any).AMT.set(k2, ((globalThis as any).AMT.get(k2) ?? 0) + 1); }
-      if (process.env.DBG && d.inZone && from === boss) console.log('#d', d.t.toFixed(2), d.target, d.amount.toFixed(0), d.x.toFixed(1), d.y.toFixed(1), kind.slice(5), 'st', boss.ai!.state, def.attacks[boss.ai!.atkIdx]?.id, boss.ai!.stateT?.toFixed(2));
+      const kind = `${from === boss ? 'boss' : from?.enemyDef ? from.enemyDef.id : 'world'}:${d.dot ? 'dot' : d.inZone ? `zone ${belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6 ? 'belly' : w.zones.filter((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - d.x, z.y - d.y) <= z.radius + 0.6).map((z) => z.def.id.replace('vw_zone_', '')).slice(0, 2).join('+')}` : belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6 ? 'belly' : sim.time <= storm + 0.1 ? 'storm' : from === boss ? (boss.ai!.state !== 0 && boss.ai!.atkIdx >= 0 ? def.attacks[boss.ai!.atkIdx].id : 'late') : 'hit'}`;
       sources.set(kind, (sources.get(kind) ?? 0) + d.amount / v.actor.maxHp);
-      if (d.source === boss.id && !d.dot && !d.inZone && !stormRaging(w) && !(belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6) && !rec.announced(d, 1.3, 0.15, 4)) unannounced.push(`${d.amount.toFixed(0)}@${d.t.toFixed(1)}:${boss.ai!.atkIdx >= 0 ? def.attacks[boss.ai!.atkIdx].id : ''}/${boss.ai!.state} ${(Math.hypot(d.x - boss.x, d.y - boss.y) - boss.radius).toFixed(1)}`);
+      if (d.source === boss.id && !d.dot && !d.inZone && sim.time > storm + 0.1 && !(belly && Math.hypot(d.x - belly.x, d.y - belly.y) < 6) && !rec.announced(d, 1.3, 0.15, 4)) unannounced.push(`${d.amount.toFixed(0)}@${d.t.toFixed(1)}:${boss.ai!.atkIdx >= 0 ? def.attacks[boss.ai!.atkIdx].id : ''}/${boss.ai!.state} ${(Math.hypot(d.x - boss.x, d.y - boss.y) - boss.radius).toFixed(1)}`);
     }
     for (; evs < rec.events.length; evs++) if (rec.events[evs].t === 'bossPhase') phaseAt.push(Math.round(time));
-    if (process.env.TRACE && Math.floor(time * 2) !== Math.floor((time - 1 / 60) * 2) && time > Number(process.env.TRACE) && time < Number(process.env.TRACE) + 60) { const q = w.players[0]!; console.log('#t', time.toFixed(1), def.attacks[boss.ai!.atkIdx]?.id, boss.ai!.state, boss.targetable, 'd', (Math.hypot(q.actor.x - boss.x, q.actor.y - boss.y) - boss.radius).toFixed(1), 'hp', (boss.hp / boss.maxHp).toFixed(3), q.actor.x.toFixed(1), q.actor.y.toFixed(1), bots[0].why, w.props.filter((k) => k.active && Math.hypot(k.x - q.actor.x, k.y - q.actor.y) < k.radius + 1).map((k) => k.def.id + k.x.toFixed(1) + ',' + k.y.toFixed(1) + 'r' + k.radius).join(), w.layout.props.filter((k) => Math.hypot(k.x - q.actor.x, k.y - q.actor.y) < DB.props.get(k.def).radius * k.scale + 0.6).map((k) => k.def + k.x.toFixed(1) + ',' + k.y.toFixed(1)).join(), 'kx', q.actor.kx.toFixed(1), 'cast', q.cast.state, JSON.stringify(sim.world.layout.tiles.slice(33 * 52 + 24, 33 * 52 + 31)), [...q.actor.buffs ?? []].map((k: { id?: string }) => k.id).join()); }
     if (boss.targetable) open += 1 / 60;
     time += 1 / 60;
   }

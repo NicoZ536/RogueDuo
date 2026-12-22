@@ -34,7 +34,7 @@ export const FK_HAZARDS: HazardDef[] = [
       risePerSec: 3, // alone: full after ~33 s of combat
       partnerRange: 5,
       partnerRiseMul: 0.5, // partner within range: half the rise
-      soloRiseMul: 0.65, // single-player runs
+      soloRiseMul: 0.5, // alone: as if a partner stood close by
       combatOnly: 1, // rises only while enemies are alive …
       idleFallPerSec: 2, // … and falls slowly otherwise
       heatRadius: 5, // lit fk_brazier / campfire / campfire_rest

@@ -21,6 +21,7 @@ import '../env/kits/generic';
 import '../env/kits/shared';
 import '../env/kits/hub';
 import '../env/kits/training';
+import '../env/kits/versunkenes_reich';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
@@ -341,23 +342,20 @@ export class Renderer implements GameRendererInternals {
   /** Fill the instance pools with the heroes and the scene's enemies, one model per step (first visit only). */
   private *warmActors(scene: SceneId): Steps {
     if (!this.warmed.has('classes')) {
-      this.warmed.add('classes');
       for (const c of DB.classes.all()) {
-        this.entities.prewarm(c.model, 1, null, { kind: 'class', color: c.color });
-        yield;
+        yield* this.entities.prewarmSteps(c.model, 1, null, { kind: 'class', color: c.color });
       }
+      this.warmed.add('classes'); // only when complete: a superseded room stops half way
     }
     const region = DB.regions.find(scene);
     if (!region || this.warmed.has(scene)) return;
-    this.warmed.add(scene);
     const ids = [...region.enemies.map((e) => e.id), ...region.minibosses, region.boss];
     for (const id of ids) {
       const def = DB.enemies.find(id);
       if (!def) continue;
-      this.entities.prewarm(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
-      yield;
-      yield* this.entities.lods.build();
+      yield* this.entities.prewarmSteps(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
     }
+    this.warmed.add(scene);
   }
 
   private async compile(): Promise<void> {
@@ -528,6 +526,7 @@ export class Renderer implements GameRendererInternals {
     const rig = this.rig;
     // slow motion scales what is only presentation; positions keep following the simulation
     const shown = this.vfx.beginFrame(step, frame);
+    this.entities.frameBoss(rig);
     rig.update(shown, local !== null, local ? local.x : 0, local ? local.y : 0, local ? local.vx : 0, local ? local.vy : 0, partner !== null, partner ? partner.x : 0, partner ? partner.y : 0);
 
     const shadowRange = rig.viewRadius;

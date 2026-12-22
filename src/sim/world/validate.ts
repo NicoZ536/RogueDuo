@@ -173,7 +173,9 @@ export function keyPoints(l: RoomLayout, meta: RoomMeta): KeyPoint[] {
 /** Returns a list of rule violations (empty = valid). */
 export function validateRoom(l: RoomLayout, meta: RoomMeta): string[] {
   const errs: string[] = [];
-  if (l.w < ROOM_MIN_W || l.h < ROOM_MIN_H || l.w > ROOM_MAX_W || l.h > ROOM_MAX_H) errs.push(`size ${l.w}x${l.h} out of bounds`);
+  // a boss arena may be as deep as it is wide
+  const maxH = l.roomType === 'boss' ? ROOM_MAX_W : ROOM_MAX_H;
+  if (l.w < ROOM_MIN_W || l.h < ROOM_MIN_H || l.w > ROOM_MAX_W || l.h > maxH) errs.push(`size ${l.w}x${l.h} out of bounds`);
   if (l.tiles.length !== l.w * l.h) errs.push('tile array length mismatch');
   if (l.spawns.length < 2) errs.push('needs two spawn points');
   const open: number[] = [];
@@ -188,8 +190,8 @@ export function validateRoom(l: RoomLayout, meta: RoomMeta): string[] {
     if (!full[c]) errs.push(`${p.name} unreachable`);
     else if (p.early && !early[c]) errs.push(`${p.name} only reachable through gates or breakables`);
   }
-  // closed gates / secret walls must really be closed
-  for (const g of meta.gates) for (const c of g.cells) if (l.tiles[c] !== Tile.Wall) errs.push(`gate ${g.tag} cell not solid`);
+  // closed gates / secret walls must really be closed (a gate over a pit is a bridge that has yet to appear)
+  for (const g of meta.gates) for (const c of g.cells) if (l.tiles[c] !== Tile.Wall && l.tiles[c] !== Tile.Pit) errs.push(`gate ${g.tag} cell not solid`);
   for (const s of meta.secretWalls) {
     for (const c of s.cells) if (l.tiles[c] !== Tile.Wall) errs.push('secret wall cell not solid');
     if (early[cellOf(l, s.inside)]) errs.push('secret area reachable without opening the wall');

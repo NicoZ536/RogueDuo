@@ -141,7 +141,7 @@ const YARDS: Record<HubBuildingId, readonly YardPart[]> = {
     { def: 'fw_statue', x: 2.6, y: 2.2, min: 3, rot: FRONT },
     { def: 'banner', x: 1.8, y: -2, min: 2, rot: FRONT },
     { def: 'banner', x: -1.8, y: -2, min: 4, rot: FRONT },
-    { def: 'fw_statue', x: 3.6, y: 0.4, min: 5, rot: FRONT },
+    { def: 'fw_statue', x: -3.2, y: 0.4, min: 5, rot: FRONT },
   ],
   portal: [
     { def: 'fw_ruin_pillar_broken', x: -4, y: -0.6, max: 1 },

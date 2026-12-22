@@ -397,8 +397,7 @@ export class InkEnvironment implements EnvironmentInstance {
         if (!next) ticket.abandon();
       }
       this.installGround(next);
-    }
-    else if (d.tiles.length > 0 && this.ground) {
+    } else if (d.tiles.length > 0 && this.ground) {
       yield* this.ground.patch(layout, this.look.ground, this.groundProps(layout), d.tiles, this.ctx.gpu, this.ctx.steps !== undefined);
     }
   }

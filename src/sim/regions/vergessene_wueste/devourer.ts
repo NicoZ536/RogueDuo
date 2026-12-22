@@ -313,6 +313,7 @@ registerBossMechanic(VORTEX, {
     vortices.set(w, v);
     s.t = mp(c, VORTEX, 'swapInterval', 20);
     s.t2 = 0;
+    s.n[2] = 2; // time to get out of the middle
     const active = Math.round(mp(c, VORTEX, 'activeIslands', 3));
     const first = w.rng.ai.int(0, 5);
     for (let k = 0; k < active; k++) {

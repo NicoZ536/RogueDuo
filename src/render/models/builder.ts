@@ -10,6 +10,8 @@
  *
  * Build-time code — allocations are fine; templates are cached by the registry.
  */
+import { drainSteps } from '../core/steps';
+import type { Steps } from '../core/steps';
 import { BufferAttribute, BufferGeometry, Color, Sphere, Vector3 } from 'three';
 import type { WeaponFamilyId } from '../../shared/ids';
 import { InkMat } from '../ink/glsl';
@@ -525,6 +527,11 @@ function bindToLegs(sink: Sink, rig: Rig, from: number, amount: number): void {
 
 /** Build a template. `weapon` selects a held set of class recipes (unknown → the recipe's first weapon). */
 export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFamilyId | null = null): ModelTemplate {
+  return drainSteps(buildTemplateSteps(id, recipe, weapon));
+}
+
+/** The same in resumable pieces, one part at a time (loading screens). */
+export function* buildTemplateSteps(id: string, recipe: ModelRecipe, weapon: WeaponFamilyId | null = null): Steps<ModelTemplate> {
   const { held, weapon: usedWeapon } = heldFor(recipe, weapon);
   const rig = buildRig(recipe.archetype, recipe.proportions, held?.chains ? [...(recipe.chains ?? []), ...held.chains] : recipe.chains, recipe.spinners);
   const sink: Sink = { pos: [], nrm: [], col: [], fx: [], skin: [] };
@@ -533,9 +540,13 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
     const from = sink.skin.length / 4;
     addPart(sink, rig, recipe.palette, part, false);
     if (part.legs) bindToLegs(sink, rig, from, part.legs);
+    yield;
   }
   const bodyEnd = sink.fx.length;
-  if (held) for (const part of held.parts) addPart(sink, rig, recipe.palette, part, false);
+  if (held) for (const part of held.parts) {
+    addPart(sink, rig, recipe.palette, part, false);
+    yield;
+  }
   // glowing parts of the held item carry their own mark: the weapon glow cosmetic recolours only them
   for (let i = bodyEnd; i < sink.fx.length; i += 4) if ((sink.fx[i] as number) > 0) sink.fx[i] = (sink.fx[i] as number) + 2;
   if (sink.pos.length === 0) {
@@ -561,6 +572,7 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
+  yield;
   // baked grounding: a little darker towards the feet; the cavity term (aFx.w) deepens the hatching under
   // overhangs (faces pointing down) — cheap ambient occlusion in the line language of the look
   const span = Math.max(0.2, maxY - Math.max(0, minY));
@@ -578,6 +590,7 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
     const w = sink.fx[v * 4 + 3] as number;
     sink.fx[v * 4 + 3] = w > 1 ? (under > 0.9 ? w : under) : w * under;
   }
+  yield;
 
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(sink.pos), 3));

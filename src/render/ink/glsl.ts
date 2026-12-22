@@ -441,12 +441,11 @@ void main() {
 			float ang = atan( dot( R, er ), dot( R, eu ) );
 			float rad = uWater.x;
 			float disc = 1.0 - smoothstep( rad * 0.97, rad * 1.03, ad );
-			// 'simple' liquids: an even ring instead of drawn rays, straight ripples
-			float ray = 0.5;
+			float ray = texture2D( tInkNoise, vec2( ang * 0.955, 0.37 ) ).r;
+			// 'simple' liquids keep the drawn rays and lose their fine structure and the bend of the ripples
 			float ray2 = 0.5;
 			float bend = 0.5;
 			if ( uDetail.x > 0.5 ) {
-				ray = texture2D( tInkNoise, vec2( ang * 0.955, 0.37 ) ).r;
 				ray2 = texture2D( tInkNoise, vec2( ang * 2.387, 0.81 ) ).r;
 				bend = texture2D( tInkNoise, vWorldPos.xz * 0.05 + uTime * 0.006 ).b;
 			}

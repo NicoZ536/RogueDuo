@@ -5,7 +5,7 @@
  */
 import type { ClassId } from '../shared/ids';
 
-const RELEASED: readonly ClassId[] = ['vernichter', 'arkanistin'];
+const RELEASED: readonly ClassId[] = ['vernichter', 'arkanistin', 'schatten', 'druidin', 'paladin', 'nekromant'];
 
 let playable: ReadonlySet<ClassId> = new Set<ClassId>(RELEASED);
 

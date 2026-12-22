@@ -23,7 +23,7 @@ export const FK_MB_EISGARDIST: BossDef = {
   model: 'fk_mb_eisgardist',
   scale: 1.7,
   radius: 0.9,
-  hp: 3800,
+  hp: 3500,
   damage: 23,
   speed: 3.6,
   armor: 110,

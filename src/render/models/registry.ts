@@ -6,7 +6,9 @@
  */
 import { Color } from 'three';
 import type { WeaponFamilyId } from '../../shared/ids';
-import { buildTemplate } from './builder';
+import { buildTemplate, buildTemplateSteps } from './builder';
+import { drainSteps } from '../core/steps';
+import type { Steps } from '../core/steps';
 import type { ModelTemplate } from './builder';
 import { REGION_PALETTES, fallbackRecipe } from './recipes/fallbacks';
 import type { Archetype, ModelRecipe, Palette } from './types';
@@ -120,6 +122,11 @@ export function resolveRecipe(id: string, hint?: ModelHint): { recipe: ModelReci
  * to a generated stand-in; the function never throws.
  */
 export function getModel(id: string, weapon: WeaponFamilyId | null = null, hint?: ModelHint): ModelTemplate {
+  return drainSteps(getModelSteps(id, weapon, hint));
+}
+
+/** getModel() in resumable pieces: big figures take tens of milliseconds on a phone. */
+export function* getModelSteps(id: string, weapon: WeaponFamilyId | null = null, hint?: ModelHint): Steps<ModelTemplate> {
   const safeId = typeof id === 'string' && id.length > 0 ? id : 'unknown';
   const key = weapon ? safeId + '|' + weapon : safeId;
   const cached = templates.get(key);
@@ -127,13 +134,18 @@ export function getModel(id: string, weapon: WeaponFamilyId | null = null, hint?
   let template: ModelTemplate;
   try {
     const { recipe } = resolveRecipe(safeId, hint);
-    template = buildTemplate(safeId, recipe, weapon);
+    template = yield* buildTemplateSteps(safeId, recipe, weapon);
   } catch (err) {
     if (!warned.has(safeId)) {
       warned.add(safeId);
       console.warn(`[render] model "${safeId}" failed to build, using a stand-in`, err);
     }
     template = buildTemplate(safeId, fallbackRecipe('humanoid', REGION_PALETTES.neutral as Palette), null);
+  }
+  const meanwhile = templates.get(key); // somebody needed it at once while the pieces were going on
+  if (meanwhile) {
+    template.geometry.dispose();
+    return meanwhile;
   }
   templates.set(key, template);
   return template;

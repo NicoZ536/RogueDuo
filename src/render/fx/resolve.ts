@@ -27,7 +27,7 @@ const W = (words: string, r: FxRecipe): [string, FxRecipe][] => words.split(' ')
 /** Order matters: earlier rows win when several words of an id are known. */
 const RECIPE_WORDS = new Map<string, FxRecipe>([
   ...W('slam quake fall bash', 'slam'),
-  ...W('impact block', 'bash'),
+  ...W('impact block interrupt', 'bash'),
   ...W('thrust line strike reap swing gravity-arrow', 'thrust'),
   ...W('breath gust spray wind', 'breath'),
   ...W('front whirlwave', 'wave'),

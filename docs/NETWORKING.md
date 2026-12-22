@@ -588,7 +588,8 @@ abgerissene Verbindung. Das Spiel läuft, wenn keines gesetzt ist. Der Gast erf�
 
 **„Allein fortsetzen“** (`GameClient.continueSolo`) nimmt den Gast aus dem Spiel. Die Sitzung wartet weiter auf ihn. Kehrt
 er zurück, schickt der Host `scene` mit `needHello`; der Gast stellt sich wie beim ersten Beitritt vor (`campaign`,
-`loadout`) und ist wieder dabei.
+`loadout`) und ist wieder dabei. Liegt seine App noch im Hintergrund, antwortet er erst, wenn sie wieder zu sehen ist; ist er
+noch im Spiel und nur die Verbindung kommt von selbst zurück, meldet er dem Host erneut, dass er weg ist (`pause`).
 
 **Expedition.** `scene` trägt bei einer laufenden Expedition `setup` und ihre Nummer `run`. Der Gast bezahlt Elixiere und
 Trankvorrat einmal je Nummer, auch bei späterem Beitritt. Sein `loadout` schickt er neu, wenn er ins Lager zurückkehrt, eine

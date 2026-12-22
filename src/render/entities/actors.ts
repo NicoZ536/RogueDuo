@@ -102,8 +102,8 @@ export class ActorVisual {
 
   private readonly input: AnimInput = createAnimInput();
   private yaw = 0;
-  private x = 0;
-  private y = 0;
+  x = 0;
+  y = 0;
   private z = 0;
   private scale = 1;
   private flags = 0;
@@ -338,6 +338,12 @@ export class ActorVisual {
     inp.stunned = false;
     this.present(ctx, info, ctx.feel ? dt * ctx.feel.worldRate : dt, dt, 0, 0, 1, 0);
     return this.dissolve < 1;
+  }
+
+  /** Height of the head above the ground when this is a living boss or warden, else 0 (camera framing). */
+  get bossTop(): number {
+    if ((this.flags & (EntFlag.Boss | EntFlag.Miniboss)) === 0 || (this.flags & (EntFlag.Dead | EntFlag.Hidden)) !== 0 || this.dying || !this.instance) return 0;
+    return this.instance.template.height * (this.scale / Math.max(1e-3, this.instance.template.scale));
   }
 
   /** `dt` = the figure's own time (hit stop, slow motion), `real` = wall clock (flashes, bars). */

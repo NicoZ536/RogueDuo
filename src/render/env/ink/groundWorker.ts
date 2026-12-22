@@ -3,8 +3,8 @@
  *
  * The painter (inkGround.ts) is the biggest part of building a room and needs nothing but a 2D canvas, so it runs in
  * a worker with an OffscreenCanvas wherever that exists (Chrome, Firefox, Safari ≥ 16.4). Everywhere else — and when
- * the worker cannot start or fails — the same generator runs on the main thread in small steps. Both give the same
- * pixels, because it is the same code and the same random numbers.
+ * the worker cannot start or fails — the same generator runs on the main thread in small steps. It is
+ * the same code with the same random numbers: the drawings differ at most in the anti-aliasing of single pixels.
  */
 import type { RoomLayout } from '../../../sim/api';
 import type { Steps } from '../../core/steps';

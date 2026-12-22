@@ -131,3 +131,9 @@ export function modParam(w: World, script: string, name: string, dflt: number): 
   }
   return dflt;
 }
+
+/** Direction limited to `max` radians away from `from`. */
+export function turnBy(from: number, to: number, max: number): number {
+  const d = angDiff(to, from);
+  return from + (d > max ? max : d < -max ? -max : d);
+}

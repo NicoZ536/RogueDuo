@@ -307,8 +307,22 @@ function announceRing(c: BossMechanicCtx, atk: EnemyAttackDef, inner: number, ou
   w.emit({ t: 'shake', amount: 0.4, dur: atk.windup });
   if (c.boss.ai && c.boss.ai.state === AI_IDLE) playAnim(c.boss, ANIM_GESTURE, 1);
 }
+/** Shards of the breaking edge: evenly spread, slightly past the middle so that the coffin stays the calm spot. */
+const SHARD_SKEW = 0.35;
+const LANE_LEAD = 0.9;
+/** Show where the shards will fly once the ring gives way. */
+function shardLanes(w: World, atk: EnemyAttackDef, inner: number, off: number, dur: number): void {
+  const m = w.layout.tags.center;
+  const def = DB.projectiles.find(atk.proj);
+  if (!def || !m) return;
+  const n = Math.round(atk.params.shardCount ?? 10);
+  for (let i = 0; i < n; i++) {
+    const a = off + (i / n) * TAU;
+    w.telegraph({ k: 'rect', len: def.speed * def.lifetime, width: 0.7 }, m.x + Math.cos(a) * (inner - 0.3), m.y + Math.sin(a) * (inner - 0.3), a + Math.PI + SHARD_SKEW, dur, true, undefined, 'boss');
+  }
+}
 /** Cells of the ring fall; islands stay under pillars and free standing figures. */
-export function breakRing(w: World, boss: Actor | null, atk: EnemyAttackDef, inner: number, outer: number): void {
+export function breakRing(w: World, boss: Actor | null, atk: EnemyAttackDef, inner: number, outer: number, off: number): void {
   const l = w.layout;
   const m = l.tags.center;
   if (!m) return;
@@ -356,11 +370,9 @@ export function breakRing(w: World, boss: Actor | null, atk: EnemyAttackDef, inn
   const def = DB.projectiles.find(atk.proj);
   if (!def || !boss) return;
   const n = Math.round(atk.params.shardCount ?? 10);
-  const off = w.rng.ai.next() * TAU;
   for (let i = 0; i < n; i++) {
     const a = off + (i / n) * TAU;
-    // from the broken edge inwards, slightly past the middle so that the coffin stays the calm spot
-    spawnProjectile(w, def, boss, m.x + Math.cos(a) * (inner - 0.3), m.y + Math.sin(a) * (inner - 0.3), a + Math.PI + 0.35, boss.stats[S.weaponDamage] * atk.dmg, atk.dtype);
+    spawnProjectile(w, def, boss, m.x + Math.cos(a) * (inner - 0.3), m.y + Math.sin(a) * (inner - 0.3), a + Math.PI + SHARD_SKEW, boss.stats[S.weaponDamage] * atk.dmg, atk.dtype);
   }
 }
 function onIsland(w: World, x: number, y: number): boolean {
@@ -396,12 +408,14 @@ registerBossMechanic(COLLAPSE, {
     if (s.step === 0 && s.t >= ap(atk, 'outerAt', 6)) {
       s.step = 1;
       s.t2 = atk.windup;
+      s.pts[2] = w.rng.ai.next() * TAU;
       announceRing(c, atk, RINGS.middle, RINGS.outer);
     } else if (s.step === 1) {
       s.t2 -= c.dt;
+      if (s.t2 <= LANE_LEAD && s.t2 + c.dt > LANE_LEAD) shardLanes(w, atk, RINGS.middle, s.pts[2], LANE_LEAD);
       if (s.t2 > 0) return;
       s.step = 2;
-      breakRing(w, e, atk, RINGS.middle, RINGS.outer);
+      breakRing(w, e, atk, RINGS.middle, RINGS.outer, s.pts[2]);
       r.freeze = FREEZE_MIDDLE;
       w.emit({ t: 'env', change: 'halle_ring_outer_broken' });
     } else if (s.step === 2 && (s.t >= ap(atk, 'middleAt', 45) || e.hp < e.maxHp * ap(atk, 'middleHpBelow', 0.12))) {
@@ -409,12 +423,14 @@ registerBossMechanic(COLLAPSE, {
       if (s.t2 > -6) return;
       s.step = 3;
       s.t2 = atk.windup;
+      s.pts[2] = w.rng.ai.next() * TAU;
       announceRing(c, atk, RINGS.inner, RINGS.middle);
     } else if (s.step === 3) {
       s.t2 -= c.dt;
+      if (s.t2 <= LANE_LEAD && s.t2 + c.dt > LANE_LEAD) shardLanes(w, atk, RINGS.inner, s.pts[2], LANE_LEAD);
       if (s.t2 > 0) return;
       s.step = 4;
-      breakRing(w, e, atk, RINGS.inner, RINGS.middle);
+      breakRing(w, e, atk, RINGS.inner, RINGS.middle, s.pts[2]);
       r.freeze = FREEZE_OFF;
       w.emit({ t: 'env', change: 'halle_ring_middle_broken' });
     }

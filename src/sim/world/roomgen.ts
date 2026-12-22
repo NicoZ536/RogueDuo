@@ -213,9 +213,9 @@ export class RoomBuilder {
     readonly req: RoomRequest,
     w: number,
     h: number,
-    opts?: { theme?: string; darkness?: number; weather?: string },
+    opts?: { theme?: string; darkness?: number; weather?: string; /** Arenas: take the size as it is (up to 52 × 52). */ exact?: boolean },
   ) {
-    const s = clampRoomSize(w, h);
+    const s = opts?.exact ? { w, h } : clampRoomSize(w, h);
     this.rng = new Rng(req.seed ^ 0x51ab3c);
     this.l = createLayout(s.w, s.h, req.scene, req.roomType, { roomId: req.roomId, seed: req.seed, theme: opts?.theme ?? req.theme ?? 'default', fill: Tile.Wall, weather: opts?.weather, darkness: opts?.darkness });
     this.l.spawns = [];

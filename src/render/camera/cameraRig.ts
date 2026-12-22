@@ -13,6 +13,11 @@ export const CAMERA_PITCH_DEG = 55;
 /** Distance from the focus at zoom 1 (metres). */
 export const CAMERA_DISTANCE = 15.5;
 const FOCUS_HEIGHT = 0.7;
+/** Share of the half picture height: where a boss' head may reach and how low the hero may stand (above the thumbs). */
+const HEAD_LINE = 0.84;
+const HERO_LINE = 0.56;
+const FEET_LINE = 0.78;
+const BOSS_ZOOM_MAX = 1.45;
 const DEG = Math.PI / 180;
 
 type Ease = 'linear' | 'inout' | 'out';
@@ -43,6 +48,12 @@ export class CameraRig implements CameraControl {
   private pairZoom = 1;
   private pairShiftX = 0;
   private pairShiftY = 0;
+  // boss framing: the big figure belongs into the picture, head included
+  private bossOn = false;
+  private bossX = 0;
+  private bossY = 0;
+  private bossTop = 0;
+  private bossBlend = 0;
   // cutscene override
   private cutActive = false;
   private cutBlend = 0; // 0 = follow, 1 = cutscene
@@ -187,6 +198,15 @@ export class CameraRig implements CameraControl {
     return this.punchAmount * inn * (2 - inn) * out * out * (3 - 2 * out);
   }
 
+  /** Boss or warden to keep in the picture this frame: ground position and height of the head (m); top 0 = none. */
+  setBoss(x: number, y: number, top: number): void {
+    this.bossOn = top > 0;
+    if (!this.bossOn) return;
+    this.bossX = x;
+    this.bossY = y;
+    this.bossTop = top;
+  }
+
   /** Jump to a position without smoothing (room change, first frame). */
   snapTo(x: number, y: number): void {
     this.focusX = x;
@@ -196,6 +216,8 @@ export class CameraRig implements CameraControl {
     this.pairZoom = 1;
     this.pairShiftX = 0;
     this.pairShiftY = 0;
+    this.bossOn = false;
+    this.bossBlend = 0;
     this.initialised = true;
   }
 
@@ -235,6 +257,39 @@ export class CameraRig implements CameraControl {
         const need = Math.max(Math.abs(dx - shiftX) / halfW, Math.abs(dy - shiftY) / halfH, (Math.abs(dx) * 0.5) / halfW, (Math.abs(dy) * 0.5) / halfH);
         wantPair = clamp(need, 1, 1.38);
       }
+      if (this.bossOn) {
+        const d0 = (CAMERA_DISTANCE / this.userZoom) * aspectPull;
+        const dx = this.bossX - lx;
+        const north = ly - this.bossY;
+        // a boss far off (the hero runs away) must not drag the picture along
+        const near = 1 - clamp((Math.hypot(dx, north) - 15) / 5, 0, 1);
+        const sp = Math.sin(CAMERA_PITCH_DEG * DEG);
+        const cp = Math.cos(CAMERA_PITCH_DEG * DEG);
+        const hh = this.bossTop - FOCUS_HEIGHT;
+        // Picture height of a point = up / (depth * tanV). Northern limit: the head stays below HEAD_LINE while the
+        // hero stays above HERO_LINE; both are linear in the distance, so the smallest one that fits is exact.
+        const t = HEAD_LINE * tanV;
+        const b = HERO_LINE * tanV;
+        const headK = sp - t * cp;
+        const perDist = b / (sp + b * cp);
+        const headFree = t / headK;
+        const headCost = (hh * (cp + t * sp)) / headK;
+        const needDist = (north + headCost) / (perDist + headFree);
+        wantPair = Math.max(wantPair, clamp(1 + (needDist / d0 - 1) * near, 1, BOSS_ZOOM_MAX));
+        const dist = d0 * wantPair;
+        const maxNorth = perDist * dist;
+        const minNorth = north + headCost - headFree * dist;
+        const lo = Math.min(minNorth, maxNorth) * near;
+        // a boss south of the hero: its feet stay above the lower edge
+        const f = FEET_LINE * tanV;
+        const hi = north + (f / (sp + f * cp)) * dist;
+        shiftY = -clamp(-shiftY, lo, near > 0 ? Math.max(lo, hi) : Infinity);
+        // sideways: half way towards the boss, as far as both fit
+        const halfW = dist * tanV * aspect * 0.8;
+        const wantX = clamp(dx * 0.5, -5, 5) * near;
+        if (Math.abs(dx - shiftX) + 1.5 > halfW) shiftX = wantX;
+      }
+      this.bossBlend = damp(this.bossBlend, this.bossOn ? 1 : 0, 2, dt);
       this.pairShiftX = damp(this.pairShiftX, shiftX, 2.6, dt);
       this.pairShiftY = damp(this.pairShiftY, shiftY, 2.6, dt);
       this.pairZoom = damp(this.pairZoom, wantPair, wantPair > this.pairZoom ? 2.4 : 1.2, dt);
@@ -254,7 +309,9 @@ export class CameraRig implements CameraControl {
       const halfW = dist * tanV * aspect * 0.62;
       const halfH = ((dist * tanV) / Math.sin(CAMERA_PITCH_DEG * DEG)) * 0.55;
       fx = this.boundsW > halfW * 2 ? clamp(fx, halfW, this.boundsW - halfW) : this.boundsW * 0.5;
-      fy = this.boundsH > halfH * 2 ? clamp(fy, halfH, this.boundsH - halfH) : fy;
+      // a boss at the northern wall needs the air above the wall
+      const north = halfH * (1 - 0.6 * this.bossBlend);
+      fy = this.boundsH > halfH * 2 ? clamp(fy, north, this.boundsH - halfH) : fy;
     }
 
     // cutscene override

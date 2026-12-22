@@ -308,10 +308,3 @@ registerAttackPattern('fk_death_light', {
     }
   },
 });
-
-export function inRear(c: AiCtx, arcDeg: number): boolean {
-  let d = (c.dir - c.e.facing) % (Math.PI * 2);
-  if (d > Math.PI) d -= Math.PI * 2;
-  else if (d < -Math.PI) d += Math.PI * 2;
-  return Math.abs(d) > Math.PI - (arcDeg * DEG) / 2;
-}

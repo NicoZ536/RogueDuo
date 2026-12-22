@@ -403,7 +403,7 @@ export class ActorLods {
     return this.crowd || this.always ? (this.ready.get(full) ?? full) : full;
   }
 
-  /** Build everything that is waiting (loading screen). */
+  /** Build everything that is waiting. */
   *build(): Steps {
     while (this.queue.length > 0) {
       const t = this.queue.shift()!;
@@ -414,7 +414,7 @@ export class ActorLods {
     }
   }
 
-  /** A little work between two frames, for figures that turn up unannounced. */
+  /** A little work between two frames: full detail stays on screen until the copy is ready. */
   tick(budgetMs: number): void {
     if (!this.job) {
       if (this.queue.length === 0) return;

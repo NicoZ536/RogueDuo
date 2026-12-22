@@ -6,6 +6,7 @@ import '../anim';
 import './weapons';
 import './recipes/classes';
 import './recipes/fluesterwald';
+import './recipes/aschelande';
 import './recipes/npcs';
 
 export * from './types';

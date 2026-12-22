@@ -69,13 +69,13 @@ export function spawnExit(s: ExpeditionScene, nodeId: number, x: number, y: numb
   s.rt.exits.push(it);
 }
 
-/** Open a gate (cells become floor). */
+/** Open a gate: wall cells become floor, pit cells a bridge. */
 export function openGate(s: ExpeditionScene, tag: string): void {
   const g = s.rt.gates.get(tag);
   if (!g || g.open) return;
   g.open = true;
   const l = s.w.layout;
-  for (const c of g.cells) s.w.setTile(c % l.w, (c / l.w) | 0, Tile.Floor);
+  for (const c of g.cells) s.w.setTile(c % l.w, (c / l.w) | 0, l.tiles[c] === Tile.Pit ? Tile.Bridge : Tile.Floor);
   const it = s.rt.its.get(tag);
   if (it) it.on = true;
   s.w.vfx('gate_open', g.cells.length > 0 ? (g.cells[0] % l.w) + 0.5 : 0, g.cells.length > 0 ? ((g.cells[0] / l.w) | 0) + 0.5 : 0);
@@ -96,7 +96,7 @@ export function closeGate(s: ExpeditionScene, tag: string): boolean {
     }
   }
   g.open = false;
-  for (const c of g.cells) w.setTile(c % l.w, (c / l.w) | 0, Tile.Wall);
+  for (const c of g.cells) w.setTile(c % l.w, (c / l.w) | 0, l.tiles[c] === Tile.Bridge ? Tile.Pit : Tile.Wall);
   const it = s.rt.its.get(tag);
   if (it) it.on = false;
   return true;

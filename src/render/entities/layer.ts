@@ -19,7 +19,8 @@ import type { FrameView, QualitySettings, ViewEntity } from '../api';
 import type { CameraRig } from '../camera/cameraRig';
 import type { LightRig } from '../lighting/rig';
 import { ModelInstance } from '../models/instance';
-import { getModel } from '../models/registry';
+import { getModel, getModelSteps } from '../models/registry';
+import type { Steps } from '../core/steps';
 import type { ModelHint } from '../models/registry';
 import { ART } from '../visualIds';
 import { castRecover } from './impact';
@@ -61,7 +62,7 @@ interface SimpleEntry {
 }
 
 const MAX_POOLED_PER_KEY = 40;
-/** Time per frame for crowd geometry of enemies nobody announced (normally built on the loading screen). */
+/** Time per frame for building crowd geometry; a region's enemies are done a few seconds after its first room appears. */
 const LOD_BUDGET_MS = 0.7;
 const dyeColor = new Color();
 /** '#rrggbb' → number, anything else → -1. */
@@ -226,7 +227,7 @@ export class EntityLayer {
     if (pooled && pooled.template === template) return pooled;
     pooled?.dispose(); // template was rebuilt (recipe re-registered)
     const inst = new ModelInstance(template);
-    if (hint.kind === 'enemy') {
+    if (hint.kind === 'enemy' && hint.category !== 'boss' && hint.category !== 'miniboss') {
       this.lods.want(template);
       drawShadowRange(inst.mesh);
     }
@@ -247,6 +248,13 @@ export class EntityLayer {
       this.root.remove(inst.mesh);
       inst.dispose();
     }
+  }
+
+  /** prewarm() in resumable pieces. */
+  *prewarmSteps(modelId: string, count: number, weapon: WeaponFamilyId | null = null, hint?: ModelHint): Steps {
+    yield* getModelSteps(modelId, weapon, hint);
+    this.prewarm(modelId, count, weapon, hint);
+    yield;
   }
 
   /** Build instances ahead of time so the first fight does not hitch. */
@@ -461,6 +469,21 @@ export class EntityLayer {
       }
     }
     return a;
+  }
+
+  /** Tell the camera which big figure has to fit into the picture (positions of the last frame). */
+  frameBoss(rig: { setBoss(x: number, y: number, top: number): void }): void {
+    let best: ActorVisual | null = null;
+    let top = 0;
+    for (let i = 0; i < this.actors.length; i++) {
+      const a = this.actors[i] as ActorVisual;
+      const h = a.bossTop;
+      if (h > top) {
+        top = h;
+        best = a;
+      }
+    }
+    rig.setBoss(best ? best.x : 0, best ? best.y : 0, top);
   }
 
   private applyAppearance(a: ActorVisual, e: ViewEntity, app: PlayerAppearance | undefined): void {
