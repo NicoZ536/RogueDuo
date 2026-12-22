@@ -151,7 +151,7 @@ Gefahr. Helligkeit der Grundfarben zwischen 25 und 75 %: Schwarz und Weiß entst
 - Großform mit klarer Verjüngung, eine Störung (Bruch, Neigung, fehlender Stein), dann ein bis zwei erzählende Details
   (eingeritzte Rune, Efeu, umgestürzte Trommel). Nie perfekt symmetrisch, nie genau senkrecht (2 bis 6° Neigung).
 - Mauerwerk aus einzelnen Quadern: `rbox` mit `segs: 0` kostet 44 Dreiecke und liefert die Gratlinien.
-- Pflanzen aus `env/kits/fw/growth.ts`: `trunkParts`, `crownParts`, `fernParts`, `grassParts`, `flowerParts`,
+- Pflanzen aus `env/kits/fluesterwald/growth.ts`: `trunkParts`, `crownParts`, `fernParts`, `grassParts`, `flowerParts`,
   `brambleParts`, `ivyParts`, `rootParts`. Kronen sind Blattkarten auf dunklem Kern; Normalen folgen der Krone, damit
   sie als eine Masse Licht fangen.
 - 3 bis 4 `variants`, `castShadow: false`. Der Schatten entsteht im Boden über einen Eintrag in `groundInfo`
@@ -173,7 +173,7 @@ Der Boden wird einmal pro Raum gemalt (`env/inkGround.ts`), nicht gekachelt.
 
 ## 9. Rezept: Neues Gebiet
 
-Ein Gebiet ist ein `RegionLook` (`env/ink/inkEnvironment.ts`). Vorlage: `env/kits/fw/look.ts`. Bis dahin zeichnet
+Ein Gebiet ist ein `RegionLook` (`env/ink/inkEnvironment.ts`). Vorlage: `env/kits/fluesterwald/look.ts`. Bis dahin zeichnet
 `env/kits/generic.ts` jedes Gebiet in seiner Kachelpalette; das ist eine Zwischenlösung, kein fertiger Look.
 
 1. Lichtprofil mit `deriveLightProfile` (nur Farbe, Stärke, Nebel, Farbkorrektur, `ink`), Sonnenstand unverändert.

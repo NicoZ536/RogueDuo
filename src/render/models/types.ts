@@ -145,7 +145,7 @@ export type PartDef =
   | (PartCommon & { shape: 'extrude'; outline: [number, number][]; depth: number; bevel?: number })
   /**
    * Raw triangles (9 numbers each, counter clockwise) from a generator function: gnarled trunks, leaf crowns, ferns
-   * (env/kits/fw/growth.ts). `normals` overrides the computed vertex normals (leaf cards shaded like the crown they
+   * (env/kits/fluesterwald/growth.ts). `normals` overrides the computed vertex normals (leaf cards shaded like the crown they
    * sit on), `tint` is a brightness factor per triangle (leaves that differ from their neighbours).
    */
   | (PartCommon & { shape: 'tris'; tris: readonly number[]; normals?: readonly number[]; tint?: readonly number[] })

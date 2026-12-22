@@ -1,7 +1,7 @@
 /**
  * Generic ink kit: every scene without an authored kit gets the full "Kupferstich" treatment — painted ground, baked
  * light with eclipse dapples, a rocky bank instead of square walls — in the colours of its tile palette. Region
- * artists replace it by registering their own RegionLook (see kits/fw/look.ts and docs/lookdev/A/LOOK.md).
+ * artists replace it by registering their own RegionLook (see kits/fluesterwald/look.ts and docs/lookdev/A/LOOK.md).
  */
 import { Color } from 'three';
 import type { RoomLayout } from '../../../sim/api';
@@ -10,7 +10,7 @@ import { registerEnvironmentKit } from '../environment';
 import { InkEnvironment } from '../ink/inkEnvironment';
 import type { GroundInfo, RegionLook } from '../ink/inkEnvironment';
 import { tilePaletteFor } from '../tilePalettes';
-import { registerFluesterwaldProps } from './fluesterwaldProps';
+import { registerFluesterwaldProps } from './fluesterwald/props';
 
 const PREFIX: Record<string, string> = { aschelande: 'al', versunkenes_reich: 'vr', frostkrone: 'fk', vergessene_wueste: 'vw', abgrund: 'ab', finsternis: 'fi' };
 /** What settles on old stone, and how much. */

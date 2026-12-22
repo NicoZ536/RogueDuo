@@ -98,7 +98,7 @@ Unregelmäßigkeit), `mirror` (zweite Kopie gespiegelt am `_L/_R`-Gegenknochen),
 | `rbox` | `size`, `round`, `taper`, `bulge`, `segs` | gerundeter Quader; `segs: 0` = Fasenquader mit 44 Dreiecken (Mauerwerk) |
 | `loft` | `path [[x, y, z, rx, rz?, twist?]…]`, `sides`, `subdiv`, `power`, `bones` | durchgehender Schlauch: Rümpfe, Glieder, Schnauzen, Stämme; `bones` bindet jede Station an einen Knochen |
 | `shell` | `r`, `az`, `pol`, `thickness`, `segs`, `flare` | Teil-Ellipsoid: Pauldrons, Helme, Masken |
-| `tris` | `tris`, `normals`, `tint` | rohe Dreiecke aus einem Generator (`env/kits/fw/growth.ts`) |
+| `tris` | `tris`, `normals`, `tint` | rohe Dreiecke aus einem Generator (`env/kits/fluesterwald/growth.ts`) |
 
 Bausteine in `models/anatomy.ts`: `torso()`, `arm()`, `leg()`, `boot()`, `tine()` (Horn, Dorn, Klaue entlang von
 Punkten), `tufts()` (Reihen aus Fell-, Feder- oder Blattbüscheln), `arcPoints()`. Neue Figuren beginnen damit.
@@ -267,7 +267,7 @@ handleHazard?, setQuality?, dispose() }`.
 `new InkEnvironment(layout, ctx, look)` (`env/ink/inkEnvironment.ts`). Der Look enthält Lichtprofil, `GroundStyle`,
 `BankStyle`, `species` (Bepflanzung der Wandmasse), `groundInfo` (Kontakt, Schatten und Leuchten je Requisite), `growth`,
 `pools`, `atmosphere`, `tall` (Regex: was vor den Helden zurückweicht), `groundShade` (Mindestton des begehbaren Bodens), `bank.rise` (Höhe der
-Böschungen), `propTint`, `remap`, `lowStandIn`; Pflanzenarten mit `front: true` wachsen nur im Vordergrund unter dem Spielfeld. Vorlage: `env/kits/fw/look.ts`. Szenen ohne
+Böschungen), `propTint`, `remap`, `lowStandIn`; Pflanzenarten mit `front: true` wachsen nur im Vordergrund unter dem Spielfeld. Vorlage: `env/kits/fluesterwald/look.ts`. Szenen ohne
 eigenen Look bekommen `genericLook()` (`env/kits/generic.ts`). Statische Requisiten werden in 8-m-Chunks verschmolzen und werfen
 keinen Echtzeitschatten: Ihr Schatten ist in die Lichtkarte des Raums gebacken.
 
@@ -316,14 +316,19 @@ storm|dark|status|armour|phantoms|lamps|court|seal|bond|hits|plain`, dazu `weath
 Waffenvarianten der Klassen und je ein Stand-in pro Archetyp. Fixtures (Klassen-/Gegner-/Projektil-Defs) registriert
 der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
 
-## 9. Bekannte Grenzen (Stand Renderer-Kern)
+## 9. Bekannte Grenzen
 
-- Auf echter Hardware noch nicht gemessen (headless nur SwiftShader): Bildraten, GPU-Timer und Half-Float-Pfad auf iOS
-  sind unbestätigt; der RGBA8-Fallback ist implementiert, aber nicht separat getestet.
-- Umgebungen: Nur der Flüsterwald hat einen eigenen Look; Zuflucht, Training und Gebiete 2–7 laufen über `genericLook()`.
-  `fog: 'volumetric'`, `liquids`, `ao` wertet der Kern nicht aus. Nebel ist `FogExp2` plus Nebelflächen.
-- Der Raumaufbau (Boden malen, pflanzen, verschmelzen) läuft in kleinen Schritten hinter der Blende, siehe PERFORMANCE.md §11.
-- VFX: nur Default-Pulse, kein Partikelsystem; `QualitySettings.particles` wird vom Kern nicht ausgewertet.
-- Elite: farbiger Fresnel-Rand + Bodenrune in Affixfarbe, zusätzlich zur Tuschekontur, die jede Figur hat.
-- Zweihandwaffen: die linke Hand folgt per Pose, nicht per IK.
-- Porträts lesen Pixel synchron zurück (`readPixels`, max. 512 px, animiert ~30 Hz) — für Menüs gedacht, nicht fürs HUD.
+- **Echte Hardware:** Gemessen wurde nur headless mit SwiftShader (0–2 Bilder/s bei DPR 2). Bildraten, GPU-Timer und der
+  Half-Float-Pfad auf iOS sind unbestätigt; der RGBA8-Rückfall ist gebaut, aber nicht eigens getestet.
+- **Reserve:** Der ungünstigste Fall (30 Gegner, alle Arten gemischt) liegt in einzelnen Räumen knapp unter 300k Dreiecken.
+  Neue Requisiten oder schwerere Effekte dort zuerst mit `renderer.stats()` prüfen.
+- **Stellvertreter statt Physik:** `fog: 'volumetric'` heißt mehr gezeichnete Lichtbahnen über `FogExp2`, `ao` heißt Falz- und
+  Diagonalkonturen, `liquids: 'full'` schaltet Detailstriche der Flüssigkeiten. Es gibt keinen Raymarching- oder SSAO-Pass.
+- **Vordergrund (`INK_CUT`):** Bäume und Bögen ziehen sich in ihren Fuß zurück, Säulen schließen zum Stumpf, Mauern sinken.
+  Ein Bogen öffnet sich, sobald der Held näher als etwa einen Meter ist. Gegner hinter einem hohen Teil in der oberen
+  Bildhälfte können verdeckt bleiben; ihr Bodenring hilft dort nur, wenn er frei liegt.
+- **Wetterwechsel mitten im Raum:** Der Shader eines noch nie gezeigten Wetters wird erst dann übersetzt (kurzer Ruck möglich,
+  nicht gemessen).
+- **Zweihandwaffen:** Die linke Hand folgt per Pose, nicht per IK.
+- **Porträts** lesen Pixel synchron zurück (`readPixels`, höchstens 512 px, animiert etwa 30 Hz) – für Menüs, nicht fürs HUD.
+- Der Raumaufbau läuft in kleinen Schritten hinter der Blende, siehe PERFORMANCE.md §11.

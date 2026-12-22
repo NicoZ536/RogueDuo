@@ -6,8 +6,8 @@ import { ActorLods, CROWD_OFF, CROWD_ON, drawShadowRange, simplifySteps } from '
 import { InkEnvironment } from '../../../src/render/env/ink/inkEnvironment';
 import { patchMask, patchRegion } from '../../../src/render/env/ink/roomGround';
 import type { EnvContext } from '../../../src/render/env/environment';
-import { fluesterwaldLook } from '../../../src/render/env/kits/fw/look';
-import { registerFluesterwaldProps } from '../../../src/render/env/kits/fluesterwaldProps';
+import { fluesterwaldLook } from '../../../src/render/env/kits/fluesterwald/look';
+import { registerFluesterwaldProps } from '../../../src/render/env/kits/fluesterwald/props';
 import { buildShowcaseLayout } from '../../../src/render/harness/showcaseLayout';
 import '../../../src/render/models';
 import { getModel } from '../../../src/render/models/registry';
