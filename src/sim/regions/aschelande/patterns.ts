@@ -15,8 +15,8 @@ import { registerPatternCondition } from '../../ai/select';
 import { damageProp, dealDamage, killActor } from '../../combat/damage';
 import { registerEffectScript } from '../../combat/effects';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
-import { knockback, moveActor } from '../../core/collision';
+import { landHit } from '../../combat/hits';
+import { moveActor } from '../../core/collision';
 import { CC, TEAM_ENEMY, TEAM_PLAYER, type Actor, type Delayed, type PropEnt, type StatusOnHit } from '../../core/entities';
 import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
@@ -135,9 +135,7 @@ function kegBlast(w: World, x: number, y: number, r: number, amount: number, fri
     const mul = foe ? friendlyMul * (t.boss || t.miniboss ? 0.1 : 1) : 1;
     if (mul <= 0) continue;
     dealDamage(w, foe ? null : src, t, amount * mul, DTYPE_INDEX.fire, HF.Aoe | (foe ? HF.Proc | HF.NoReact : 0), abilityId, null);
-    if (!t.alive) continue;
-    if (statuses) applyHitStatuses(w, src, t, statuses);
-    if (kb > 0) knockback(t, x, y, kb);
+    if (t.alive) landHit(w, src, t, statuses, kb, x, y);
   }
   // other kegs and heaps go up with it
   for (let i = 0; i < w.props.length; i++) {

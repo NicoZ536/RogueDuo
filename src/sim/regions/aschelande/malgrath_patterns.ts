@@ -15,7 +15,7 @@ import { P, atkStatuses, countAdds, freeTelegraph, playerTargets, startWave, tel
 import { registerPatternCondition } from '../../ai/select';
 import { dealDamage, killActor } from '../../combat/damage';
 import { HF } from '../../combat/flags';
-import { applyHitStatuses } from '../../combat/hits';
+import { landHit } from '../../combat/hits';
 import { applyStatus } from '../../combat/status';
 import { findFreeSpot, pullTowards } from '../../core/collision';
 import { TEAM_PLAYER, type Actor, type Delayed, type StatusOnHit } from '../../core/entities';
@@ -157,7 +157,7 @@ function volley(w: World, d: Delayed): void {
     for (let k = 0; k < s.lanes; k++) {
       if (Math.abs(lat - (s.off + k * s.pitch)) > s.width / 2 + t.radius * 0.5) continue;
       dealDamage(w, src, t, d.amount, DTYPE_INDEX[s.atk.dtype], HF.Aoe | HF.Ranged, s.atk.id, null);
-      if (s.statuses && t.alive) applyHitStatuses(w, src, t, s.statuses);
+      landHit(w, src, t, s.statuses, 0, 0, 0);
       break; // once per volley
     }
   }

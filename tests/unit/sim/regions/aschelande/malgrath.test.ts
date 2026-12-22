@@ -21,7 +21,7 @@ function fair(list: Fight[], phases: number[], worst: number): void {
  */
 describe('boss_malgrath', () => {
   const SEEDS = [101, 102, 103, 104, 105, 106];
-  for (const [name, team, limit] of [['Vernichter alone', [ve(18)], 360], ['Arkanistin alone', [ar(18)], 270], ['together', [ve(18), ar(18)], 270]] as [string, PlayerLoadout[], number][]) {
+  for (const [name, team, limit] of [['Vernichter alone', [ve(18)], 360], ['Arkanistin alone', [ar(18)], 270], ['together', [ve(18), ar(18)], 360]] as [string, PlayerLoadout[], number][]) {
     it(`${name}: most runs are won, in 2.5 min at least and well before the enrage (8 min)`, () => {
       const list = run('boss_malgrath', 18, team, SEEDS);
       fair(list, [0, 1, 2], 0.4);

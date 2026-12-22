@@ -9,7 +9,7 @@ import type { PlayerCommand, SimEvent } from '../../src/sim/api';
 import { createSnapshot } from '../../src/sim/api';
 import type { GameSimImpl } from '../../src/sim/sim';
 import { Rng } from '../../src/shared/rng';
-import { loadout, mkSim, SETUP } from '../unit/sim/expedition/kit';
+import { loadout, mkSim, SETUP, type ExpeditionScene } from '../unit/sim/expedition/kit';
 
 const TICKS_PER_MINUTE = 60 * 60;
 
@@ -75,6 +75,10 @@ class Monkey {
     for (let i = 0; i < 2; i++) {
       if (this.tick % 25 === i) this.heading[i] = rng.range(0, Math.PI * 2);
       const mag = rng.next() < 0.9 ? 1 : 0;
+      // two random walkers hardly ever meet in one doorway: with the doors open they mostly head for the first one
+      const door = sim.run.phase === 'choice' && this.tick % 600 < 450 ? (w.scene as Partial<ExpeditionScene>).rt?.exits[0] : undefined;
+      const me = w.players[i]?.actor;
+      if (door && me) this.heading[i] = Math.atan2(door.y - me.y, door.x - me.x);
       sim.setInput(i, { seq: ++this.seq, mx: Math.cos(this.heading[i]) * mag, my: Math.sin(this.heading[i]) * mag, buttons: rng.int(0, 511), ax: rng.range(-1, 1), ay: rng.range(-1, 1) });
       if (rng.next() < 0.08) sim.command(i, COMMANDS[rng.int(0, COMMANDS.length - 1)](rng));
     }
