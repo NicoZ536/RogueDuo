@@ -91,6 +91,10 @@
   display: flex;
   pointer-events: auto;
 }
+.rdh:not(.is-hub) .rdh-athome,
+.rdh.is-hub .rdh-onroad {
+  display: none;
+}
 /* quick buttons: a bare glyph on a 44 px touch target */
 .rdh-buttons .rd-iconbtn.rd-iconbtn {
   width: 44px;

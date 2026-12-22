@@ -152,6 +152,43 @@ function prettyId(id: string): string {
   return out || id;
 }
 
+/** Symbol per elite affix (EliteAffixDef has a colour but no icon). Unknown ids get a neutral sign. */
+const AFFIX_ICONS: Record<string, string> = {
+  brennend: 'flame',
+  vergiftend: 'poison',
+  gepanzert: 'armor',
+  schnell: 'speed',
+  explosiv: 'explosion',
+  vampirisch: 'fang',
+  beschwoerend: 'summon',
+  seelengebunden: 'link',
+  spiegelnd: 'mirror',
+  zeitverzerrt: 'hourglass',
+  leerenberuehrt: 'void',
+  unsterblich: 'totem',
+};
+export function affixIcon(id: string): string {
+  return AFFIX_ICONS[id] ?? 'exclaim';
+}
+
+/** Longest piece of advice that still fits into the two lines of a lesson. */
+const ADVICE_CHARS = 80;
+
+/** What to do about an elite affix, in one sentence: the last one of its description, without a long run-up. */
+export function affixAdvice(id: string): string {
+  const def = DB.eliteAffixes.find(id);
+  if (!def) return '';
+  const desc = def.desc.trim();
+  let text = desc.slice(desc.lastIndexOf('. ') + 1).trim();
+  if (text.length > ADVICE_CHARS) text = text.slice(text.lastIndexOf(': ') + 1).trim();
+  return `${def.name}: ${text}`;
+}
+
+export function boonInfo(id: string): { name: string; icon: string } {
+  const def = DB.boons.find(id);
+  return { name: def?.name ?? 'Segen', icon: def?.icon ?? 'halo' };
+}
+
 // ── items ────────────────────────────────────────────────────────────────────
 /**
  * How items are named and described in loot toasts, the shop and the results screen. The built-in presenter

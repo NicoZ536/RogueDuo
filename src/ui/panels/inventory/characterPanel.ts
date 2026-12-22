@@ -9,6 +9,7 @@ import type { ClassId } from '@/shared/ids';
 import { badge, button, kv, progressBar, scrollArea, sectionTitle, segmented, tabs } from '../../core/components';
 import { clear, h } from '../../core/dom';
 import { icon } from '../../core/icon';
+import { hasPanel } from '../../core/registry';
 import { Panel } from '../../core/view';
 import { classIcon } from '../../screens/shared';
 import {
@@ -281,7 +282,8 @@ export class CharacterPanel extends Panel {
     el.appendChild(sectionTitle('Ausgerüstete Fähigkeiten'));
     const grid = h('div.rd-char-abils');
     for (const a of abilityList(profile, classId, built.loadout, run)) grid.appendChild(this.abilityTile(a));
-    el.append(grid, h('p.rd-char-hint', 'Tippe eine Fähigkeit an: Die Zahlen berücksichtigen deine Talente, Ausrüstung und aktiven Boni. Belegt werden die Plätze im Talentbaum.'));
+    el.append(grid, h('p.rd-char-hint', 'Tippe eine Fähigkeit an: Die Zahlen berücksichtigen deine Talente, Ausrüstung und aktiven Boni.'));
+    if (hasPanel('skilltree')) el.appendChild(button({ label: 'Plätze im Talentbaum belegen', icon: 'talent', onClick: () => void this.ui.openPanel('skilltree') }));
   }
 
   // ── bonuses ────────────────────────────────────────────────────────────────

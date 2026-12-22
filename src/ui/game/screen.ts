@@ -19,6 +19,7 @@ import type { GameplaySettings } from '@/save/schema';
 import type { PlayerCommand, PlayerInput, RunState, SimEvent } from '@/sim/api';
 import { button } from '../core/components';
 import { h } from '../core/dom';
+import { dutiesOf } from './duties';
 import { hasPanel } from '../core/registry';
 import { openWorldPanel } from '../core/ui';
 import { handshakeOf } from '../screens/lobby/common';
@@ -144,7 +145,7 @@ export class GameScreen extends Screen {
     this.hud = new Hud({
       ctx,
       input: this.input,
-      tips: { seen: (key) => gameplay().hints.indexOf(key) >= 0, mark: markSeen },
+      tips: { seen: (key) => gameplay().hints.indexOf(key) >= 0, mark: markSeen, enabled: () => gameplay().hintsOff !== true },
       onPause: () => this.openPause(),
       onOpenPanel: (id) => void this.ui.openPanel(id),
       onLeave: () => this.leave(),
@@ -303,9 +304,19 @@ export class GameScreen extends Screen {
     const offProposal = client.on('proposal', (p) => {
       if (p === null) this.dropHubToasts();
     });
+    const mark = (): void => {
+      const profile = this.ctx.profile.profile;
+      const classId = client.run.players[client.localPlayer]?.classId ?? profile.activeClass;
+      if (!classId) return;
+      const due = dutiesOf(profile, classId);
+      this.hud.setDuties(due.rewards, due.points);
+    };
+    const offProfile = this.ctx.profile.on('change', mark);
+    mark();
     this.unbind = () => {
       offClosed();
       offProposal();
+      offProfile();
     };
   }
 

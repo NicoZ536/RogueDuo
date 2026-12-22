@@ -221,6 +221,8 @@ export class ClientGame implements GameClient {
     }
     // the host starts with what it knows: level, gear and queued elixirs have to be there first
     if (cmd.c === 'ready' && cmd.ready && this.proposal) this.sendLoadout();
+    // sold gear and claimed quests change the gold during a run: a paid option is checked against the current sum
+    if (cmd.c === 'eventPick') this.sendLoadout();
     this.session.send({ m: 'cmd', cmd });
   }
 

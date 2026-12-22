@@ -32,6 +32,8 @@ import type { AppContext, GameClient, ProfileStore, ScreenId } from './api';
 import { GameLoop } from './loop';
 import { HostGame } from './session/hostGame';
 import { ClientGame } from './session/clientGame';
+import { watchMainQuests } from './session/turnIn';
+import { claimQuestReward } from '../ui/panels/expedition/quests/actions';
 
 // Optional packages: bundled when present (panels register themselves on import).
 const panelModules = import.meta.glob('../ui/panels/*/index.ts', { eager: true }) as Record<string, Record<string, unknown>>;
@@ -125,7 +127,12 @@ class App {
         director.handleRun(run);
         looks.sync(run);
       }),
-      game.on('notice', (n) => ui.toast(n.text, n.kind === 'info' ? 'info' : 'good')),
+      game.on('notice', (n) => {
+        // in the refuge the message leads to the place where the player can act on it
+        const panel = game.run.scene !== 'hub' ? '' : n.kind === 'quest' ? 'quests' : n.kind === 'levelup' ? 'skilltree' : '';
+        ui.toast(n.text, n.kind === 'info' ? 'info' : 'good', panel && hasPanel(panel) ? { action: { label: 'Öffnen', run: () => void ui.openPanel(panel) } } : undefined);
+      }),
+      watchMainQuests(this.ctx, game, claimQuestReward),
       game.on('closed', (c) => this.onClosed(game, c.reason)),
     );
     if (game.layout) this.onLayout(game.layout);

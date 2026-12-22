@@ -91,7 +91,7 @@ export class MapPanel extends Panel {
     head.el.append(h('div.rdx-head__text', h('div.rdx-head__title.rd-ellipsis', ex.name), h('div.rd-note.rd-ellipsis', sub)), h('div.rd-grow'), h('div.rdx-tiles.rdx-tiles--row', time, shards, keys, statTile('Belohnung', `×${fmtNum(ex.rewardMul, 2)}`, 'gold')));
 
     // ── map ───────────────────────────────────────────────────────────────────
-    const layout = layoutMap(ex.map, run.phase === 'choice' ? run.votes : null);
+    const layout = layoutMap(ex.map, run.phase === 'choice' ? run.votes : null, ex.revealLayers);
     const canvas = this.buildCanvas(layout, run);
     const scroller = h('div.rd-scroll.rdx-map__scroll', { aria: { label: 'Karte der Expedition' } }, canvas);
     scope.add(dragScroll(scroller, { axis: 'x' }));
@@ -108,7 +108,7 @@ export class MapPanel extends Panel {
     }
     if (mods.length === 0) modList.appendChild(h('p.rd-note', 'Keine Modifikatoren aktiv. Diese Expedition läuft unter gewöhnlichen Bedingungen.'));
     const legend = h('div.rdx-legend');
-    for (const type of legendTypes(ex.map)) legend.appendChild(h('div.rdx-legend__item', icon(ROOM_ICONS[type], 22, { frame: 'round' }), h('span', ROOM_TYPE_NAMES[type])));
+    for (const type of legendTypes(ex.map, ex.revealLayers)) legend.appendChild(h('div.rdx-legend__item', icon(ROOM_ICONS[type], 22, { frame: 'round' }), h('span', ROOM_TYPE_NAMES[type])));
     legend.append(
       h('div.rdx-legend__item', h('i.rdx-legend__dot.is-current'), h('span', 'Euer Standort')),
       h('div.rdx-legend__item', h('i.rdx-legend__dot.is-choice'), h('span', 'Wählbar')),

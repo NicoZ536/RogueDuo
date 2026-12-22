@@ -440,6 +440,7 @@ export class SnapshotInterpolator {
     this.resync = false;
 
     out.time = presentationTime;
+    out.simTime = rt;
     out.roomId = this.roomId;
     out.localEnt = this.localPlayer === 0 ? this.playerEnt0 : this.playerEnt1;
     out.partnerEnt = this.localPlayer === 0 ? this.playerEnt1 : this.playerEnt0;

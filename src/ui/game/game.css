@@ -107,6 +107,25 @@
 }
 .rdg-pause__quick > * {
   flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-inline: 4px;
+}
+/* something waits there: a reward to collect, a point to spend */
+.rdg-due {
+  position: relative;
+}
+.rdg-due::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rd-gold-hi);
+  box-shadow: 0 0 0 2px #14101a;
 }
 .rdg-pause__col {
   display: flex;

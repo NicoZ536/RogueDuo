@@ -107,7 +107,7 @@ export class Callouts {
     }
   }
 
-  show(text: string, color: string, sub = ''): void {
+  show(text: string, color: string, sub = '', seconds = CALLOUT_SECONDS): void {
     const c = this.pool[this.next] as (typeof this.pool)[number];
     this.next = (this.next + 1) % this.pool.length;
     c.text.textContent = text;
@@ -120,7 +120,10 @@ export class Callouts {
     c.el.classList.toggle('is-b', !c.flip);
     // newest call-out sits in the middle, older ones drift up
     this.el.appendChild(c.el);
-    c.t = CALLOUT_SECONDS;
+    c.el.style.setProperty('--dur', `${seconds}s`);
+    // what has to be read longer is said more quietly
+    c.el.classList.toggle('is-calm', seconds > CALLOUT_SECONDS);
+    c.t = seconds;
     domStats.writes++;
   }
 

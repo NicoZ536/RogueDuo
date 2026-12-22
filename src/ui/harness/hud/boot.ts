@@ -7,7 +7,8 @@
  * fixed=1 (fixed joystick), aim=0 (manual aim off), hints=fresh (no coach mark seen yet) or hints=<id> (all but
  * this one seen), names=1 (ability names not introduced yet), safe=1 (notch) or
  * safe=<left>,<right>,<bottom> in px, scale=<HUD-Größe>, opacity=<0..1>,
- * stage=<beat>[,<beat>] (announce_boss, announce_region, warning, synergy, loot, resonance), away=1 (partner
+ * lessons=1 (one-time explanations not read yet), stage=<beat>[,<beat>] (announce_boss, announce_region, warning,
+ * synergy, loot, resonance and the signals of mockSignals.ts), away=1 (partner
  * off-screen), panel=<id> (pause, shop, settings …), editor=1 (control layout editor), layout=custom (a stored
  * custom layout), freeze=1 (stop the script after the first second – stable screenshots).
  *
@@ -20,6 +21,7 @@ import type { ClassId } from '@/shared/ids';
 import { createUi, registerPanel, Panel, h, hasPanel } from '../../index';
 import { installGameUi } from '../../game';
 import { domStats } from '../../hud';
+import { LESSONS } from '../../hud/lessons';
 import { registerMockClasses } from '../mockClasses';
 import { createMockContext } from '../mockContext';
 import { ensureHudContent } from './mockContent';
@@ -63,7 +65,7 @@ export async function bootHud(q: URLSearchParams, root: HTMLElement): Promise<vo
     if (q.has('scale')) s.controls.hudScale = Number(q.get('scale'));
     if (q.has('opacity')) s.controls.buttonOpacity = Number(q.get('opacity'));
     // names=1: abilities are introduced by name, otherwise everything counts as known
-    const known = ['move', 'attack', 'dash', 'skills', 'soul', 'revive', ...(q.get('names') === '1' ? [] : DB.abilities.all().map((a) => `ability:${a.id}`))];
+    const known = ['move', 'attack', 'dash', 'skills', 'soul', 'revive', ...(q.get('names') === '1' ? [] : DB.abilities.all().map((a) => `ability:${a.id}`)), ...(q.get('lessons') === '1' ? [] : [...Object.values(LESSONS).map((l) => l.key), ...DB.eliteAffixes.all().map((a) => `lesson:affix_${a.id}`)])];
     s.gameplay.hints = q.get('hints') === 'fresh' ? [] : known.filter((id) => id !== q.get('hints'));
     if (q.get('layout') === 'custom') s.controls.layout = { attack: { x: 0.86, y: 0.72, scale: 1.2 }, ultimate: { x: 0.62, y: 0.82, scale: 1 }, stick: { x: 0.2, y: 0.62, scale: 1.1 } };
   });

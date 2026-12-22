@@ -17,7 +17,7 @@ import type {
   RunState,
   SimEvent,
 } from '../sim/api';
-import type { LinkStats, LobbyState, NetFactory, NetSession } from '../net/api';
+import type { LinkStats, LobbyState, NetFactory, NetSession, PartnerHud } from '../net/api';
 import type { Profile, Settings } from '../save/schema';
 import type { AudioBus } from '../audio/api';
 import type { FrameView, GameRenderer } from '../render/api';
@@ -57,7 +57,7 @@ export interface GameClient {
   readonly run: RunState;
   readonly hud: PlayerHud;
   /** HUD of the partner as far as known (hp, downed state …) or null. */
-  readonly partnerHud: Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge'> | null;
+  readonly partnerHud: PartnerHud | null;
   readonly layout: RoomLayout | null;
   readonly session: NetSession | null;
 

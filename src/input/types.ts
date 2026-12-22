@@ -73,7 +73,7 @@ export interface AimState {
 }
 
 /** Non-simulation actions requested by keyboard / gamepad shortcuts. */
-export type UiAction = 'pause' | 'map' | 'inventory' | 'character';
+export type UiAction = 'pause' | 'map' | 'inventory' | 'character' | 'quests' | 'skilltree';
 
 export type InputDevice = 'touch' | 'keyboard' | 'gamepad';
 
@@ -81,7 +81,7 @@ export interface InputSystem {
   /** Fill `out` with the current movement, held buttons and aim; increments `out.seq`. Allocation free. */
   sample(out: PlayerInput): void;
   onCommand(fn: (cmd: PlayerCommand) => void): Unsubscribe;
-  /** Keyboard / gamepad shortcuts that open UI (Tab = map, I = inventory, C = character, P / Start = pause). */
+  /** Keyboard / gamepad shortcuts that open UI (Tab = map, I = inventory, C = character, O = journal, T = talents, P / Start = pause). */
   onAction(fn: (action: UiAction) => void): Unsubscribe;
   /**
    * Disabled: controls fade out, everything held is released, no commands are emitted. A thumb on the stick or the

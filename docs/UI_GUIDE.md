@@ -282,7 +282,29 @@ input.sample(playerInput); client.setInput(playerInput);   // pro Frame: Bewegun
 - **Optik:** Haarlinien statt Rahmen, keine Kästen hinter Text (nur Schatten), Symbole ohne Sockel. Was gelesen ist, blendet
   aus (`is-faded`: Raumtitel und Ziel nach 5 s, Bossuntertitel nach 6 s, „Seelenakt bereit" nach 4 s).
 - **Freie Mitte:** 55 % × 55 % der Safe Area bleiben im Kampf leer; das prüfen `mapping.test.ts` und das E2E-Skript.
-- Dateien: `hud.css` (Aufteilung, oben Mitte/rechts, Beute, Seelenenergie), `frames.css`, `feedback.css`, `world.css`, `actions.css`.
+- Dateien: `hud.css` (Aufteilung, oben Mitte/rechts, Beute, Seelenenergie), `frames.css`, `feedback.css`, `world.css`, `actions.css`,
+  `signals.css` und `marks.css` (alles aus der Tabelle unten).
+
+**Signale.** Jedes hat neben der Farbe ein Symbol oder eine Form.
+
+| Signal | Quelle | Anzeige | Datei |
+|---|---|---|---|
+| Text über Figuren | `float`, `miss` | 8 wiederverwendete Texte; eigene vor nahen vor fernen, gleiche werden zusammengefasst, Fehlschläge höchstens alle 0,6 s je Ziel | `floats.ts` |
+| Gesperrte Fähigkeit | `SlotHud.locked` | Schraffur, Strich durchs Symbol, Sekunden am Rand, schließender Ring; geht vor Abklingzeit | `actions.ts` |
+| Gesperrter Seelenakt | `soulActLock` | Siegel mit Schloss, „Seelenakt gesperrt n s" | `meters.ts` |
+| Entzug | `denied` | kurzer Ruf, Haptik, einmalige Erklärung; beim Partner blitzt dessen Rahmen | `hud.ts`, `feed.ts` |
+| Getroffener Segen | `boonStruck` | durchgestrichene Marke in der Buffreihe | `buffs.ts` |
+| Buffs, Kälte | `buffs`, `fk_cold` | Schwächungen zuerst (Pfeil nach unten), Rest als `+n`; Kälte als eigene Leiste mit Marken bei 50 und 80 | `buffs.ts`, `effects.ts` |
+| Partner | `PartnerHud.debuffs/locked/soulActLock/boonStruck` | höchstens 3 Marken unter dem Partnerrahmen | `buffs.ts` |
+| Boss | Taumelwert, offenes Fenster | gegliederte Leiste unter dem Leben, „Wehrlos", die Leiste zeigt die Restzeit | `meters.ts` |
+| Elite | `affixes` | Name und alle Affixe des zuletzt getroffenen Elitegegners | `elites.ts` |
+| Raumgefahr | Ereignisse des Raums | eine Marke oben: Finsternis, Schwerkraft (Pfeil), Sturm (Pfeil), Fallen; verdrängt solange den Bossuntertitel; Marke und Elitezeile verdrängen den Raumtitel, nie das Ziel | `threats.ts` |
+| Funde, Zurufe | `revealSecrets`, `emote`, `ping` | Zeichen in der Welt, außerhalb des Bildes am Rand | `markers.ts`, `emotes.ts` |
+
+- **Einmalige Erklärungen** (`lessons.ts`): eine kurze Notiz beim ersten Auftreten, hält das Spiel nicht an und nimmt keine Berührung
+  an. Gesehenes steht als `lesson:<id>` in `settings.gameplay.hints`; `hintsOff` schaltet sie ab.
+- **Zurufe:** Das Horn oben rechts gibt es nur im Koop. Tastatur und Gamepad haben dafür noch keine Belegung.
+- **Harness:** `stage=<beat>,<beat>` spielt Signale ab (`src/ui/harness/hud/mockSignals.ts`), `lessons=1` lässt Erklärungen zu.
 
 ## 14. Spielbildschirm und Overlays (`src/ui/game`)
 

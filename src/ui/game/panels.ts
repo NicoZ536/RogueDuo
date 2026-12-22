@@ -14,6 +14,7 @@ import { icon } from '../core/icon';
 import { hasPanel } from '../core/registry';
 import { Panel } from '../core/view';
 import { itemIcon, itemLines, itemName, rarityColor } from '../hud/content';
+import { dutiesOf } from './duties';
 import { shopDiscounts, shopPrice } from './shopPrice';
 
 function other(p: number): number {
@@ -43,9 +44,27 @@ export class PausePanel extends Panel {
     const main = h('div.rdg-pause__col', button({ label: 'Fortsetzen', icon: 'play', variant: 'primary', block: true, left: true, onClick: () => this.close() }), button({ label: 'Einstellungen', icon: 'gear', block: true, left: true, onClick: open('settings') }), button({ label: 'Anzeige und Tipps', icon: 'eye', block: true, left: true, onClick: open('hud_options') }));
     // quick access in one row, so the menu fits a phone with visible browser chrome without scrolling
     const quick = h('div.rdg-pause__quick');
-    if (hasPanel('character')) quick.appendChild(button({ label: 'Charakter', icon: 'user', size: 'sm', onClick: open('character') }));
-    if (hasPanel('inventory')) quick.appendChild(button({ label: 'Inventar', icon: 'backpack', size: 'sm', onClick: open('inventory') }));
-    if (hasPanel('map') && client?.run.expedition) quick.appendChild(button({ label: 'Karte', icon: 'map', size: 'sm', onClick: open('map') }));
+    const link = (id: string, label: string, glyph: string): HTMLButtonElement | null => {
+      if (!hasPanel(id)) return null;
+      const b = button({ label, icon: glyph, size: 'sm', onClick: open(id) });
+      quick.appendChild(b);
+      return b;
+    };
+    const journal = link('quests', 'Journal', 'quest');
+    const talents = link('skilltree', 'Talente', 'talent');
+    link('character', 'Charakter', 'user');
+    link('inventory', 'Inventar', 'backpack');
+    link('coop', 'Duo', 'duo');
+    if (client?.run.expedition) link('map', 'Karte', 'map');
+    const mark = (): void => {
+      const classId = client?.run.players[client.localPlayer]?.classId ?? ctx.profile.profile.activeClass;
+      if (!classId) return;
+      const due = dutiesOf(ctx.profile.profile, classId);
+      journal?.classList.toggle('rdg-due', due.rewards > 0);
+      talents?.classList.toggle('rdg-due', due.points > 0);
+    };
+    mark();
+    this.sub(ctx.profile.on('change', mark));
 
     const side = h('div.rdg-pause__col');
     const run = client?.run;

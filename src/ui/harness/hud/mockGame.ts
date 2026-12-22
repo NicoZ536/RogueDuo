@@ -13,6 +13,7 @@ import { Emitter } from '@/shared/emitter';
 import type { ClassId, Rarity } from '@/shared/ids';
 import { Btn, EntFlag, EntKind, PickupKind, SLOT_COUNT, Slot, createSnapEntity, type BuffHud, type PlayerCommand, type PlayerHud, type PlayerInput, type RoomLayout, type RunState, type RunSummary, type SimEvent, type SlotHud } from '@/sim/api';
 import type { HudContent } from './mockContent';
+import { SIGNALS } from './mockSignals';
 
 export const HUD_SCENARIOS = ['fight', 'boss', 'downed', 'partner_downed', 'doors', 'dialog', 'dialog_line', 'cutscene', 'boon', 'shop', 'event', 'event_result', 'results', 'failed', 'reconnect', 'hub', 'challenge'] as const;
 export type HudScenario = (typeof HUD_SCENARIOS)[number];
@@ -71,9 +72,9 @@ export class HudMockGame implements GameClient {
 
   private readonly events = new Emitter<GameClientEvents>();
   private readonly frame: FrameView;
-  private readonly me: ViewEntity;
+  readonly me: ViewEntity;
   private readonly partner: ViewEntity | null;
-  private readonly enemies: ViewEntity[] = [];
+  readonly enemies: ViewEntity[] = [];
   private boss: ViewEntity | null = null;
   private time = 0;
   private lastRev = -1;
@@ -402,6 +403,14 @@ export class HudMockGame implements GameClient {
 
   private readonly doors: ViewEntity[] = [];
 
+  /** Put something into the room that only stands there (chest, orb …). */
+  place(kind: number, def: number, x: number, y: number): void {
+    const e = ent(70 + this.doors.length, kind, x, y);
+    e.def = def;
+    this.doors.push(e);
+    this.rebuild();
+  }
+
   private rebuild(): void {
     const f = this.frame;
     f.ents.length = 0;
@@ -417,7 +426,7 @@ export class HudMockGame implements GameClient {
     this.run.rev++;
   }
 
-  private emit(e: SimEvent): void {
+  emit(e: SimEvent): void {
     this.o.onEvent(e);
     this.events.emit('event', e);
   }
@@ -674,6 +683,9 @@ export class HudMockGame implements GameClient {
         }
       }
     }
+    // what enemies took away comes back
+    for (const s of hud.slots) if (s.locked !== undefined && (s.locked -= dt) <= 0) s.locked = undefined;
+    if (hud.soulActLock !== undefined && (hud.soulActLock -= dt) <= 0) hud.soulActLock = undefined;
     if (hud.potionCd > 0) hud.potionCd = Math.max(0, hud.potionCd - dt);
     if (hud.soulActCd > 0) hud.soulActCd = Math.max(0, hud.soulActCd - dt);
     hud.resource = Math.min(hud.resourceMax, hud.resource + dt * 4);
@@ -709,7 +721,7 @@ export class HudMockGame implements GameClient {
       // soul energy and ultimate build up
       const before = Math.floor(run.soulEnergy);
       run.soulEnergy = Math.min(run.soulEnergyMax, run.soulEnergy + dt * 3.5);
-      hud.soulActUsable = run.soulEnergy >= 50 && hud.soulActCd <= 0;
+      hud.soulActUsable = run.soulEnergy >= 50 && hud.soulActCd <= 0 && hud.soulActLock === undefined;
       hud.ultCharge = Math.min(1, hud.ultCharge + dt * 0.03);
       if (Math.floor(run.soulEnergy) !== before && Math.floor(run.soulEnergy) % 10 === 0) this.touch();
 
@@ -836,7 +848,7 @@ export class HudMockGame implements GameClient {
   private hitAt: { x: number; y: number } | null = null;
 
   /** Scripted beats for screenshots: fire the events a scene wants to show immediately. */
-  stage(what: 'announce_boss' | 'announce_region' | 'synergy' | 'loot' | 'resonance' | 'warning'): void {
+  stage(what: 'announce_boss' | 'announce_region' | 'synergy' | 'loot' | 'resonance' | 'warning' | (string & {})): void {
     const me = this.me;
     switch (what) {
       case 'announce_boss':
@@ -861,6 +873,7 @@ export class HudMockGame implements GameClient {
         this.emit({ t: 'soulAct', id: 'seelenbarriere', player: this.localPlayer === 0 ? 1 : 0, resonance: false, x: me.x, y: me.y });
         break;
       default:
+        SIGNALS[what]?.(this);
         break;
     }
   }

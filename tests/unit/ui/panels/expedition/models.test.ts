@@ -89,6 +89,24 @@ describe('map', () => {
     expect(layout.height).toBeGreaterThan(0);
   });
 
+  it('conceals room types beyond the known layers; what was visited stays known', () => {
+    const map = generateMap(4242, 9, 'boss');
+    walkMap(map, 3);
+    const cur = map.nodes.find((n) => n.id === map.current)!.layer;
+    for (const n of layoutMap(map, null, 2).nodes) {
+      const walked = map.visited.includes(n.node.id) || n.node.id === map.current;
+      expect(n.concealed, String(n.node.id)).toBe(!walked && (n.node.layer > cur + 2 || !!n.node.hidden));
+      if (n.concealed) expect(n.name).toBe('Unbekannter Raum');
+    }
+    // one more layer from the talent shows more, and an old host without the field hides nothing
+    const open = (layers?: number): number => layoutMap(map, null, layers).nodes.filter((n) => !n.concealed).length;
+    expect(open(3)).toBeGreaterThan(open(2));
+    expect(open()).toBeGreaterThan(open(3));
+    // the legend does not give away what the map hides
+    expect(legendTypes(map, 2)).not.toContain('boss');
+    expect(legendTypes(map)).toContain('boss');
+  });
+
   it('builds the legend from the room types on the map (hidden rooms excluded)', () => {
     const map = generateMap(77, 10, 'boss');
     const legend = legendTypes(map);

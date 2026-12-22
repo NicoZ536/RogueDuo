@@ -42,7 +42,7 @@ const VIEWPORTS = [
   { name: '932x430', width: 932, height: 430, safe: '62,62,21' }, // large phone, installed
 ].filter((v) => !only || v.name === only);
 
-/** `q` = harness query, `wait` = ms before the shot, `until` = selector that must be visible first, `run` = page hook. */
+/** `q` = harness query, `wait` = ms before the shot, `until` = selector that must be visible first, `tap` = control to tap before the shot, `run` = page hook. */
 const SCENES = [
   { name: 'fight', q: 'hud=fight&stage=loot', wait: 1400 },
   { name: 'fight-synergy-callout', q: 'hud=fight&stage=synergy,announce_region', until: '.rdh-callout:not([hidden])', wait: 350 },
@@ -71,12 +71,22 @@ const SCENES = [
   { name: 'hint-attack', q: 'hud=fight&role=solo&hints=attack', until: '.rdg-coach:not([hidden]) .rdg-coach__text', wait: 500 },
   { name: 'hint-soul', q: 'hud=fight&hints=soul', until: '.rdg-coach:not([hidden]) .rdg-coach__text', wait: 500 },
   { name: 'ability-name', q: 'hud=fight&role=solo&names=1', until: '.rdh-act__label:not([hidden])', wait: 500 },
+  { name: 'signals-floats', q: 'hud=fight&stage=floats', until: '.rdh-float:not([hidden]) .rdh-float__text', wait: 150 },
+  { name: 'signals-denied', q: 'hud=fight&stage=denied_skill,denied_boon,denied_soul,partner', wait: 1000 },
+  { name: 'signals-crowded', q: 'hud=fight&stage=crowd,denied_boon,cold,partner', wait: 3200 },
+  { name: 'signals-elite-eclipse', q: 'hud=fight&stage=eclipse,elite', wait: 1300 },
+  { name: 'signals-boss-gravity', q: 'hud=boss&stage=gravity,stagger', wait: 1300 },
+  { name: 'signals-boss-open', q: 'hud=boss&stage=open', wait: 1000 },
+  { name: 'signals-finds', q: 'hud=fight&stage=finds,storm', wait: 1500 },
+  { name: 'signals-emotes', q: 'hud=fight&stage=emotes', wait: 900 },
+  { name: 'signals-emote-menu', q: 'hud=fight', tap: '.rdh-buttons button[aria-label="Zurufen"]', wait: 900 },
+  { name: 'signals-lesson', q: 'hud=fight&stage=denied_skill&lessons=1', wait: 1400 },
   { name: 'layout-editor', q: 'hud=fight&editor=1', wait: 1400 },
   { name: 'left-handed', q: 'hud=fight&left=1&stage=loot', wait: 1400 },
   { name: 'fixed-joystick-custom-layout', q: 'hud=fight&fixed=1&layout=custom', wait: 1200 },
 ];
 
-const FIT_SCENES = new Set(['fight', 'fight-solo', 'boss', 'challenge', 'hub', 'left-handed']);
+const FIT_SCENES = new Set(['fight', 'fight-solo', 'boss', 'challenge', 'hub', 'left-handed', 'signals-denied', 'signals-crowded', 'signals-elite-eclipse', 'signals-boss-gravity', 'signals-boss-open']);
 
 /** Runs in the browser: every visible touch control answers on at least `min` px (its box plus the ::before slop). */
 function auditControls(min) {
@@ -111,7 +121,7 @@ function auditFit([l, r, b, centre]) {
     const el = document.querySelector(sel);
     if (!el || !visible(el)) continue;
     // union of what is actually drawn: leaves (text, icons, bars), not stretched containers
-    const leaves = sel.startsWith('.rdi') ? [el] : Array.from(el.querySelectorAll('svg, .rdh-bar, .rd-num, span, .rdh-crest, .rdh-soul__disc')).filter((e) => visible(e) && e.getBoundingClientRect().width > 0);
+    const leaves = sel.startsWith('.rdi') ? [el] : Array.from(el.querySelectorAll('svg, .rdh-bar, .rd-num, span, .rdh-objective, .rdh-crest, .rdh-soul__disc')).filter((e) => visible(e) && e.getBoundingClientRect().width > 0);
     if (!leaves.length) continue;
     const rs = leaves.map((e) => e.getBoundingClientRect());
     const box = { sel, l: Math.min(...rs.map((q) => q.left)), t: Math.min(...rs.map((q) => q.top)), r: Math.max(...rs.map((q) => q.right)), b: Math.max(...rs.map((q) => q.bottom)) };
@@ -123,10 +133,10 @@ function auditFit([l, r, b, centre]) {
       const cy = (innerHeight - b) / 2;
       const hw = (innerWidth - l - r) * 0.275;
       const hh = (innerHeight - b) * 0.275;
-      // round buttons: corner distance, everything else: box
+      // round buttons: corner distance, everything else: each drawn part (rows of a group differ in length)
       const mx = (box.l + box.r) / 2;
       const my = (box.t + box.b) / 2;
-      const inside = sel.startsWith('.rdi') ? Math.hypot(Math.max(0, Math.abs(mx - cx) - hw), Math.max(0, Math.abs(my - cy) - hh)) < (box.r - box.l) / 2 - 0.5 : box.r > cx - hw && box.l < cx + hw && box.b > cy - hh && box.t < cy + hh;
+      const inside = sel.startsWith('.rdi') ? Math.hypot(Math.max(0, Math.abs(mx - cx) - hw), Math.max(0, Math.abs(my - cy) - hh)) < (box.r - box.l) / 2 - 0.5 : rs.some((q) => q.right > cx - hw && q.left < cx + hw && q.bottom > cy - hh && q.top < cy + hh);
       if (inside && !sel.includes('interact')) out.push({ sel, reachesIntoCentre: rect });
     }
   }
@@ -199,6 +209,10 @@ async function shots(browser, base, vp) {
     try {
       if (scene.until) await page.waitForSelector(scene.until, { state: 'visible', timeout: 25000 });
       await page.waitForTimeout(scene.wait ?? 1200);
+      if (scene.tap) {
+        await page.tap(scene.tap);
+        await page.waitForTimeout(300);
+      }
       await page.screenshot({ path: resolve(outDir, vp.name, `${scene.name}.png`) });
       for (const t of await page.evaluate(auditTouchTargets, MIN_TARGET)) note(vp.name, scene.name, 'touch-target', t);
       for (const t of await page.evaluate(auditControls, MIN_TARGET)) note(vp.name, scene.name, 'control', t);

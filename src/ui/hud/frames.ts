@@ -1,59 +1,13 @@
 /** Player frame (top left) and partner frame: hp + shield, class resource, level, buffs, potions, sparks. */
 import type { ClassId } from '@/shared/ids';
-import type { BuffHud, PlayerHud } from '@/sim/api';
+import type { PartnerHud } from '@/net/api';
+import type { PlayerHud } from '@/sim/api';
 import { h } from '../core/dom';
 import { fmtClock } from '../core/format';
 import { icon } from '../core/icon';
+import { BuffRow, ColdMeter, PartnerMarks } from './buffs';
 import { classColor, classGlyph, resourceInfo } from './content';
 import { BarCell, ClassCell, IntCell, ShowCell, StyleVarCell, TextCell, domStats } from './patch';
-
-export const MAX_BUFFS = 8;
-
-function buffTime(n: number): string {
-  return n >= 60 ? `${Math.floor(n / 60)}m` : String(n);
-}
-
-class BuffChip {
-  readonly el = h('div.rdh-buff', { hidden: true });
-  private readonly iconHost = h('div.rdh-buff__icon');
-  private readonly stacksEl = h('span.rdh-buff__stacks.rd-num', { hidden: true });
-  private readonly timeEl = h('span.rdh-buff__time.rd-num');
-  private readonly show = new ShowCell(this.el);
-  private readonly debuff = new ClassCell(this.el, 'is-debuff');
-  private readonly full = new ClassCell(this.el, 'is-full');
-  private readonly stacksShow = new ShowCell(this.stacksEl);
-  private readonly stacks = new IntCell(this.stacksEl, String);
-  private readonly time = new IntCell(this.timeEl, buffTime);
-  private readonly timeShow = new ShowCell(this.timeEl);
-  private readonly expiring = new ClassCell(this.el, 'is-expiring');
-  private key = '';
-
-  constructor() {
-    this.el.append(this.iconHost, this.stacksEl, this.timeEl);
-  }
-
-  set(b: BuffHud | null): void {
-    if (!b) {
-      this.show.set(false);
-      return;
-    }
-    this.show.set(true);
-    if (b.id !== this.key) {
-      this.key = b.id;
-      this.iconHost.replaceChildren(icon(b.icon || 'rune1', 14));
-      this.el.setAttribute('aria-label', b.name);
-      domStats.writes++;
-    }
-    this.debuff.set(b.debuff);
-    this.full.set(b.full === true);
-    this.stacksShow.set(b.stacks > 1);
-    if (b.stacks > 1) this.stacks.set(b.stacks);
-    const timed = b.t >= 0;
-    this.timeShow.set(timed);
-    if (timed) this.time.set(Math.ceil(b.t));
-    this.expiring.set(timed && b.t < 3);
-  }
-}
 
 export class PlayerFrame {
   readonly el: HTMLElement;
@@ -71,7 +25,8 @@ export class PlayerFrame {
   private readonly potionNum = h('span.rd-num');
   private readonly sparkEl = h('span.rdh-stat.rdh-stat--soul', { aria: { label: 'Seelenfunken' } });
   private readonly sparkNum = h('span.rd-num');
-  private readonly buffRow = h('div.rdh-buffs');
+  readonly buffRow = new BuffRow();
+  readonly cold = new ColdMeter();
 
   private readonly cHp: BarCell;
   private readonly cLag: BarCell;
@@ -92,7 +47,6 @@ export class PlayerFrame {
   private readonly cNoPotion: ClassCell;
   private readonly cColor: StyleVarCell;
   private readonly cResColor: StyleVarCell;
-  private readonly buffs: BuffChip[] = [];
   private classId: ClassId | null | undefined = undefined;
 
   constructor() {
@@ -100,15 +54,10 @@ export class PlayerFrame {
     const res = h('div.rdh-bar.rdh-bar--res', this.resFill);
     this.potionEl.append(icon('potion:blood', 12), this.potionNum);
     this.sparkEl.append(icon('revive:soul', 12), this.sparkNum);
-    for (let i = 0; i < MAX_BUFFS; i++) {
-      const chip = new BuffChip();
-      this.buffs.push(chip);
-      this.buffRow.appendChild(chip.el);
-    }
     this.el = h(
       'div.rdh-frame.rdh-frame--self',
       h('div.rdh-crest', this.crestIcon, this.levelEl),
-      h('div.rdh-frame__body', h('div.rdh-frame__row', hp, h('div.rdh-bar__text.rd-num', this.hpCur, h('i', '/'), this.hpMax)), h('div.rdh-frame__row', res, this.potionEl, this.sparkEl), this.buffRow),
+      h('div.rdh-frame__body', h('div.rdh-frame__row', hp, h('div.rdh-bar__text.rd-num', this.hpCur, h('i', '/'), this.hpMax)), h('div.rdh-frame__row', res, this.potionEl, this.sparkEl), this.cold.el, this.buffRow.el),
     );
     this.cHp = new BarCell(this.hpFill);
     this.cLag = new BarCell(this.hpLag);
@@ -142,7 +91,7 @@ export class PlayerFrame {
   }
 
   /** `potionStat`: show the potion count here (only needed while the potion button is hidden). */
-  update(hud: PlayerHud, potionStat = false): void {
+  update(hud: PlayerHud, potionStat = false, dt = 0): void {
     const max = hud.maxHp > 0 ? hud.maxHp : 1;
     const f = hud.hp / max;
     this.cHp.set(f);
@@ -166,13 +115,13 @@ export class PlayerFrame {
     }
     this.cSparkShow.set(hud.reviveTokens > 0);
     if (hud.reviveTokens > 0) this.cSparks.set(hud.reviveTokens);
-    const buffs = hud.buffs;
-    const n = buffs.length < MAX_BUFFS ? buffs.length : MAX_BUFFS;
-    for (let i = 0; i < MAX_BUFFS; i++) (this.buffs[i] as BuffChip).set(i < n ? (buffs[i] as BuffHud) : null);
+    this.cold.update(hud.buffs, dt);
+    this.buffRow.update(hud.buffs, hud.boonStruck, dt);
   }
 }
 
-export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge'>;
+/** Seconds the partner's sigil flashes after an enemy took something from them. */
+const DENIED_FLASH = 1.2;
 
 export class PartnerFrame {
   readonly el: HTMLElement;
@@ -184,6 +133,7 @@ export class PartnerFrame {
   private readonly downEl = h('div.rdh-partner__down', { hidden: true });
   private readonly downTime = h('span.rd-num');
   private readonly reviveFill = h('div.rdh-bar__fill');
+  private readonly marks = new PartnerMarks();
   private readonly ultEl = h('i.rdh-partner__ult', { aria: { label: 'Ultimative Fähigkeit bereit' } });
 
   private readonly cShow: ShowCell;
@@ -198,6 +148,8 @@ export class PartnerFrame {
   private readonly cOffline: ClassCell;
   private readonly cUlt: ClassCell;
   private readonly cLow: ClassCell;
+  private readonly cDenied: ClassCell;
+  private deniedT = 0;
   private readonly cColor: StyleVarCell;
   private readonly cQuality: ClassCell[] = [];
   private classId: ClassId | null | undefined = undefined;
@@ -211,7 +163,7 @@ export class PartnerFrame {
       'div.rdh-frame.rdh-frame--partner',
       { hidden: true },
       h('div.rdh-crest.rdh-crest--sm', this.crestIcon),
-      h('div.rdh-frame__body', h('div.rdh-partner__head', this.dot, this.nameEl, this.ultEl), hp, this.downEl),
+      h('div.rdh-frame__body', h('div.rdh-partner__head', this.dot, this.nameEl, this.ultEl), hp, this.marks.el, this.downEl),
     );
     this.cShow = new ShowCell(this.el);
     this.cHp = new BarCell(this.hpFill);
@@ -224,6 +176,7 @@ export class PartnerFrame {
     this.cName = new TextCell(this.nameEl);
     this.cOffline = new ClassCell(this.el, 'is-offline');
     this.cUlt = new ClassCell(this.ultEl, 'is-on');
+    this.cDenied = new ClassCell(this.el, 'is-denied');
     this.cLow = new ClassCell(this.el, 'is-low');
     this.cColor = new StyleVarCell(this.el, '--rdh-class');
     for (const cls of ['is-q0', 'is-q1', 'is-q2', 'is-q3', 'is-q4']) this.cQuality.push(new ClassCell(this.dot, cls));
@@ -250,7 +203,14 @@ export class PartnerFrame {
     for (let i = 0; i < 5; i++) (this.cQuality[i] as ClassCell).set(i === q);
   }
 
-  update(p: PartnerHud | null): void {
+  /** An enemy took a skill, a boon or the soul act from the partner. */
+  denied(): void {
+    this.deniedT = DENIED_FLASH;
+  }
+
+  update(p: PartnerHud | null, dt = 0): void {
+    if (this.deniedT > 0) this.deniedT -= dt;
+    this.cDenied.set(this.deniedT > 0);
     if (!p || !this.cShow.visible) return;
     const max = p.maxHp > 0 ? p.maxHp : 1;
     const downed = p.downedT >= 0;
@@ -265,5 +225,6 @@ export class PartnerFrame {
     }
     this.cLow.set(!downed && p.hp / max < 0.3);
     this.cUlt.set(p.ultCharge >= 1);
+    this.marks.update(downed ? null : p);
   }
 }

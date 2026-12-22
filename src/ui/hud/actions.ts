@@ -18,16 +18,24 @@ const FRESH_SECONDS = 0.9;
 /** Seconds an ability name stays next to its button the first time the ability is ready. */
 export const LABEL_SECONDS = 3.2;
 
-/** Remembers which ability names were already introduced (settings.gameplay.hints, entries `ability:<id>`). */
+/** Seconds a button stays at full opacity after an enemy gave its ability back. */
+const BACK_SECONDS = 1.6;
+const SHAKE_SECONDS = 0.45;
+
+/** Remembers what was already explained (settings.gameplay.hints, entries `ability:<id>` and `lesson:<id>`). */
 export interface TipStore {
   seen(key: string): boolean;
   mark(key: string): void;
+  /** Setting "Tipps" (missing = on). */
+  enabled?(): boolean;
 }
 
 class ActView {
   readonly el = h('div.rdh-act');
   private readonly iconHost = h('div.rdh-act__icon');
   private readonly sweep = h('div.rdh-act__cd');
+  /** Taken away by an enemy: hatching that closes, and a stroke through the icon. */
+  private readonly lockEl = h('div.rdh-act__lock', { hidden: true }, h('i.rdh-act__strike'));
   private readonly numEl = h('span.rdh-act__num.rd-num', { hidden: true });
   private readonly pipsEl = h('div.rdh-act__pips', { hidden: true });
   private readonly countEl = h('span.rdh-act__count.rd-num', { hidden: true });
@@ -48,6 +56,15 @@ class ActView {
   private readonly cLit: ClassCell;
   private readonly cFresh: ClassCell;
   private readonly cLabelShow: ShowCell;
+  private readonly cLocked: ClassCell;
+  private readonly cLockShow: ShowCell;
+  private readonly cLock: VarCell;
+  private readonly cBackA: ClassCell;
+  private readonly cBackB: ClassCell;
+  private readonly cShake: ClassCell;
+  private wasLocked = false;
+  private lockMax = 0;
+  private shakeT = 0;
   private freshT = 0;
   private glowing = false;
   private readonly cCountShow: ShowCell;
@@ -64,7 +81,7 @@ class ActView {
     readonly host: HTMLElement,
     readonly control: HTMLElement | null,
   ) {
-    this.el.append(this.iconHost, this.sweep, this.ring, this.numEl, this.pipsEl, this.countEl, this.labelEl);
+    this.el.append(this.iconHost, this.sweep, this.lockEl, this.ring, this.numEl, this.pipsEl, this.countEl, this.labelEl);
     host.appendChild(this.el);
     this.cCd = new VarCell(this.el, '--cd', 100);
     this.cNum = new IntCell(this.numEl, String);
@@ -83,6 +100,12 @@ class ActView {
     this.cCountShow = new ShowCell(this.countEl);
     this.cCount = new IntCell(this.countEl, String);
     this.cPipsShow = new ShowCell(this.pipsEl);
+    this.cLocked = new ClassCell(this.el, 'is-locked');
+    this.cLockShow = new ShowCell(this.lockEl);
+    this.cLock = new VarCell(this.lockEl, '--lock', 100);
+    this.cBackA = new ClassCell(this.el, 'is-back-a');
+    this.cBackB = new ClassCell(this.el, 'is-back-b');
+    this.cShake = new ClassCell(this.el, 'is-shaking');
   }
 
   setIcon(id: string, label?: string): void {
@@ -93,12 +116,25 @@ class ActView {
     domStats.writes++;
   }
 
-  /** Every frame: cheap state classes. */
-  setState(usable: boolean, active: boolean, onCd: boolean): void {
+  /** Every frame: cheap state classes. `locked` (taken away by an enemy) wins over the cooldown. */
+  setState(usable: boolean, active: boolean, cooling: boolean, locked = false): void {
+    const onCd = cooling && !locked;
     this.cOnCd.set(onCd);
-    this.cUnusable.set(!usable && !onCd);
+    this.cUnusable.set(!usable && !onCd && !locked);
     this.cActive.set(active);
-    if (this.wasOnCd && !onCd) {
+    this.cLocked.set(locked);
+    this.cLockShow.set(locked);
+    if (this.wasLocked && !locked) {
+      this.lockMax = 0;
+      this.flip = !this.flip;
+      this.cFlashA.set(false);
+      this.cFlashB.set(false);
+      this.cBackA.set(this.flip);
+      this.cBackB.set(!this.flip);
+      this.freshT = BACK_SECONDS;
+    } else if (this.wasOnCd && !onCd && !locked) {
+      this.cBackA.set(false);
+      this.cBackB.set(false);
       // cooldown finished: restart the "ready" shine by alternating between two identical animations
       this.flip = !this.flip;
       this.cFlashA.set(this.flip);
@@ -106,12 +142,20 @@ class ActView {
       this.freshT = FRESH_SECONDS;
     }
     this.wasOnCd = onCd;
+    this.wasLocked = locked;
   }
 
-  /** Every frame: the short full-opacity moment after a cooldown. */
+  /** An enemy just took this ability away. */
+  shake(): void {
+    this.shakeT = SHAKE_SECONDS;
+  }
+
+  /** Every frame: the short full-opacity moment after a cooldown; a locked button stays visible, too. */
   tick(dt: number): void {
     if (this.freshT > 0) this.freshT -= dt;
-    this.cFresh.set(this.freshT > 0);
+    if (this.shakeT > 0) this.shakeT -= dt;
+    this.cShake.set(this.shakeT > 0);
+    this.cFresh.set(this.freshT > 0 || this.wasLocked);
   }
 
   /** Ultimate charged / soul act affordable: the button asks for attention. */
@@ -144,6 +188,15 @@ class ActView {
     const num = showSeconds && cd >= 0.5;
     this.cNumShow.set(num);
     if (num) this.cNum.set(Math.ceil(cd));
+  }
+
+  /** ≤ 20 Hz: remaining seconds of a lock (its length is the longest value seen). */
+  setLock(left: number): void {
+    if (left > this.lockMax) this.lockMax = left;
+    this.seenMax = 0;
+    this.cLock.set(this.lockMax > 0 ? left / this.lockMax : 1);
+    this.cNumShow.set(true);
+    this.cNum.set(Math.ceil(left));
   }
 
   setCharges(charges: number, max: number): void {
@@ -227,6 +280,12 @@ export class ActionBar {
     return this.labelT > 0;
   }
 
+  /** An enemy took an ability slot or the soul act (`slot` undefined) away. */
+  denied(slot: number | undefined): void {
+    if (slot === undefined) this.soul?.shake();
+    else for (let i = 0; i < this.slots.length; i++) if (this.slots[i]!.slot === slot) this.slots[i]!.view.shake();
+  }
+
   /** Tips were reset: names may be introduced again. */
   forgetLabels(): void {
     for (let i = 0; i < this.named.length; i++) this.named[i] = '';
@@ -276,7 +335,8 @@ export class ActionBar {
       // with charges left the button stays usable while the next charge recharges
       const recharging = s.cd > 0;
       const onCd = recharging && !(s.maxCharges > 1 && s.charges > 0);
-      v.setState(s.usable, s.active, onCd);
+      const lock = s.locked ?? 0;
+      v.setState(s.usable, s.active, onCd, lock > 0);
       v.tick(dt);
       v.setCharges(s.charges, s.maxCharges);
       if (entry.slot === Slot.Ultimate) {
@@ -284,7 +344,10 @@ export class ActionBar {
         v.cRing.set(hud.ultCharge);
         v.setGlow(hud.ultCharge >= 1 && s.usable);
       }
-      if (tick) v.setCooldown(s.cd, s.cdMax, onCd);
+      if (tick) {
+        if (lock > 0) v.setLock(lock);
+        else v.setCooldown(s.cd, s.cdMax, onCd);
+      }
     }
 
     const potion = this.potion;
@@ -296,9 +359,14 @@ export class ActionBar {
     }
     const soul = this.soul;
     if (soul) {
-      soul.setState(hud.soulActUsable, false, hud.soulActCd > 0);
+      const lock = hud.soulActLock ?? 0;
+      soul.setState(hud.soulActUsable, false, hud.soulActCd > 0, lock > 0);
+      soul.tick(dt);
       soul.setGlow(hud.soulActUsable);
-      if (tick) soul.setCooldown(hud.soulActCd, 0);
+      if (tick) {
+        if (lock > 0) soul.setLock(lock);
+        else soul.setCooldown(hud.soulActCd, 0);
+      }
     }
     const it = this.interact;
     if (it && interact.prompt !== null) {

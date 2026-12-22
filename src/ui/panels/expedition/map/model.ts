@@ -73,7 +73,7 @@ export interface MapNodeView {
   x: number;
   y: number;
   state: NodeState;
-  /** Undiscovered secret: drawn as '?'. */
+  /** Undiscovered secret, or too far ahead to be known (RunState.expedition.revealLayers): drawn as '?'. */
   concealed: boolean;
   icon: string;
   name: string;
@@ -122,7 +122,17 @@ export function reachableFrom(map: ExpeditionMap, start: number): Set<number> {
   return seen;
 }
 
-export function layoutMap(map: ExpeditionMap, votes?: readonly number[] | null): MapLayout {
+/**
+ * Last layer whose room types are known: the layer of the current node + `revealLayers`. Absent = everything is known.
+ */
+export function knownLayer(map: ExpeditionMap, revealLayers: number | undefined): number {
+  if (revealLayers === undefined) return Infinity;
+  const cur = map.nodes.find((n) => n.id === map.current);
+  return (cur ? cur.layer : 0) + revealLayers;
+}
+
+export function layoutMap(map: ExpeditionMap, votes?: readonly number[] | null, revealLayers?: number): MapLayout {
+  const known = knownLayer(map, revealLayers);
   const byLayer = new Map<number, MapNode[]>();
   let maxLayer = 0;
   let maxPerLayer = 1;
@@ -159,7 +169,9 @@ export function layoutMap(map: ExpeditionMap, votes?: readonly number[] | null):
   for (const [layer, list] of byLayer) {
     list.forEach((node, i) => {
       const state: NodeState = node.id === map.current ? 'current' : visited.has(node.id) ? 'visited' : choices.has(node.id) ? 'choice' : reachable.has(node.id) ? 'open' : 'missed';
-      const concealed = !!node.hidden && state !== 'current' && state !== 'visited';
+      const walked = state === 'current' || state === 'visited';
+      const far = !node.hidden && !walked && node.layer > known;
+      const concealed = far || (!!node.hidden && !walked);
       const view: MapNodeView = {
         node,
         x: PAD_X + NODE_SIZE / 2 + layer * COL_W,
@@ -168,7 +180,7 @@ export function layoutMap(map: ExpeditionMap, votes?: readonly number[] | null):
         concealed,
         icon: concealed ? 'question:shadow' : ROOM_ICONS[node.type],
         name: concealed ? 'Unbekannter Raum' : ROOM_TYPE_NAMES[node.type],
-        desc: concealed ? 'Was hier wartet, zeigt sich erst, wenn ihr den Raum entdeckt.' : ROOM_DESCRIPTIONS[node.type],
+        desc: far ? 'Noch zu weit entfernt. Was hier wartet, zeigt sich, wenn ihr näher kommt.' : concealed ? 'Was hier wartet, zeigt sich erst, wenn ihr den Raum entdeckt.' : ROOM_DESCRIPTIONS[node.type],
         hint: hintText(node.hint),
         voters: voters.get(node.id) ?? [],
       };
@@ -201,10 +213,11 @@ export const NODE_STATE_TEXT: Record<NodeState, string> = {
 };
 
 /** Room types that occur on the map (in a stable display order), for the legend. */
-export function legendTypes(map: ExpeditionMap): RoomType[] {
+export function legendTypes(map: ExpeditionMap, revealLayers?: number): RoomType[] {
+  const known = knownLayer(map, revealLayers);
   const order = Object.keys(ROOM_ICONS) as RoomType[];
   const present = new Set<RoomType>();
-  for (const n of map.nodes) if (!n.hidden || map.visited.includes(n.id)) present.add(n.type);
+  for (const n of map.nodes) if ((!n.hidden && n.layer <= known) || map.visited.includes(n.id)) present.add(n.type);
   return order.filter((t) => present.has(t));
 }
 
@@ -224,5 +237,5 @@ export function mapKey(run: RunState): string {
   if (!ex) return `none:${run.scene}`;
   const m = ex.map;
   const hidden = m.nodes.reduce((n, x) => n + (x.hidden ? 1 : 0), 0);
-  return [m.nodes.length, hidden, m.current, m.visited.length, m.choices.join(','), run.phase === 'choice' ? run.votes.join(',') : '', ex.modifiers.join(',')].join(';');
+  return [m.nodes.length, hidden, m.current, m.visited.length, m.choices.join(','), run.phase === 'choice' ? run.votes.join(',') : '', ex.modifiers.join(','), ex.revealLayers ?? ''].join(';');
 }

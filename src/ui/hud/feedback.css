@@ -201,10 +201,10 @@
   line-height: 1.05;
 }
 .rdh-callout.is-a {
-  animation: rdh-callout-a 1.5s var(--rd-ease) 1 both;
+  animation: rdh-callout-a var(--dur, 1.5s) var(--rd-ease) 1 both;
 }
 .rdh-callout.is-b {
-  animation: rdh-callout-b 1.5s var(--rd-ease) 1 both;
+  animation: rdh-callout-b var(--dur, 1.5s) var(--rd-ease) 1 both;
 }
 @keyframes rdh-callout-a {
   0% {

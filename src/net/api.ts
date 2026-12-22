@@ -210,7 +210,12 @@ export type NetMessage =
   | { m: 'pong'; t: number };
 
 /** The slice of the partner's HUD that each device shows in its partner frame. */
-export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge'>;
+export type PartnerHud = Pick<PlayerHud, 'hp' | 'maxHp' | 'shield' | 'downedT' | 'reviveProgress' | 'ultCharge' | 'soulActLock' | 'boonStruck'> & {
+  /** Optional, additive: the partner's most important debuffs, worst first (at most four). */
+  debuffs?: PlayerHud['buffs'];
+  /** Optional, additive: seconds until the partner has every ability back; undefined = none is taken away. */
+  locked?: number;
+};
 
 /** RoomLayout with the tile array run-length encoded as base64 for JSON transport. */
 export type WireRoomLayout = Omit<RoomLayout, 'tiles'> & { tilesRle: string };

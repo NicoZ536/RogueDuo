@@ -10,20 +10,32 @@
 import type { AppContext, GameClient } from '@/app/api';
 import type { AimSpec, InputContext, InputSystem } from '@/input/types';
 import type { LinkStats } from '@/net/api';
-import type { FrameView } from '@/render/api';
+import type { FrameView, ViewEntity } from '@/render/api';
 import { SLOT_COUNT, type PlayerHud, type RunState, type SimEvent } from '@/sim/api';
 import { iconButton } from '../core/components';
 import { h } from '../core/dom';
 import { hasPanel } from '../core/registry';
 import { ActionBar, type InteractView, type TipStore } from './actions';
-import { aimSpecFor, soulActName } from './content';
+import { abilityName, affixAdvice, affixIcon, aimSpecFor, boonInfo, classColor, soulActName } from './content';
+import { EliteLabel } from './elites';
+import { EmoteMenu, EmoteSigns, emoteCommands } from './emotes';
 import { Announcer, Callouts, LootFeed } from './feed';
 import { PartnerFrame, PlayerFrame } from './frames';
+import { FloatTexts } from './floats';
 import { ConnectionIndicator, RunChips, TopInfo } from './info';
+import { LESSONS, LessonNote } from './lessons';
+import { EdgeMarks } from './markers';
 import { BossBar, SoulMeter } from './meters';
-import { ClassCell } from './patch';
+import { ClassCell, ShowCell } from './patch';
 import { DownedOverlay, PauseNote, Prompt, ReconnectOverlay, Vignette, type Absence } from './states';
-import { AimIndicator, DoorLabels, PartnerArrow } from './world';
+import { ThreatChip } from './threats';
+import { AimIndicator, DoorLabels, PartnerArrow, findEntity } from './world';
+
+/** Colour of everything an enemy takes away from a player. */
+const DENY_COLOR = 'var(--rd-deny)';
+const DENY_SECONDS = 2.4;
+/** The float of the simulation that names the same loss is skipped for this long: the call-out says it already. */
+const DENY_ECHO = 0.3;
 
 export interface HudOptions {
   ctx: AppContext;
@@ -70,11 +82,20 @@ export class Hud {
   readonly arrow = new PartnerArrow();
   readonly doors = new DoorLabels();
   readonly aim = new AimIndicator();
+  readonly floats = new FloatTexts();
+  readonly threat = new ThreatChip();
+  readonly elite = new EliteLabel();
+  readonly marks = new EdgeMarks();
+  readonly signs = new EmoteSigns();
+  readonly emotes: EmoteMenu;
+  readonly lessons: LessonNote;
   readonly actions: ActionBar;
 
   private readonly cCinematic: ClassCell;
   private readonly cBossMode: ClassCell;
   private readonly cHub: ClassCell;
+  private readonly cThreat: ClassCell;
+  private readonly cAlert: ClassCell;
   private readonly cDowned: ClassCell;
   private readonly cPhaseFlashA: ClassCell;
   private readonly cPhaseFlashB: ClassCell;
@@ -93,11 +114,40 @@ export class Hud {
   private linkAcc = 1;
   private phaseFlip = false;
   private wasDowned = false;
+  private readonly cCallShow: ShowCell;
+  /** Last frame and the own figure in it (events arrive between two frames). */
+  private frame: FrameView | null = null;
+  private me: ViewEntity | null = null;
+  private echoText = '';
+  private echoT = 0;
+
+  private readonly journalBtn: HTMLElement | null;
+  private readonly talentBtn: HTMLElement | null;
+
+  /** Dots on the journal and the talents: something waits there. */
+  setDuties(rewards: number, points: number): void {
+    this.journalBtn?.classList.toggle('rdg-due', rewards > 0);
+    this.talentBtn?.classList.toggle('rdg-due', points > 0);
+  }
 
   constructor(private readonly o: HudOptions) {
     const buttons = h('div.rdh-buttons');
-    if (hasPanel('map')) buttons.appendChild(iconButton({ icon: 'map', label: 'Karte', onClick: () => o.onOpenPanel('map') }));
+    // the refuge is where rewards are collected and points are spent; on the road the map takes their place
+    const place = (id: string, glyph: string, label: string, where: string): HTMLElement | null => {
+      if (!hasPanel(id)) return null;
+      const b = iconButton({ icon: glyph, label, onClick: () => o.onOpenPanel(id) });
+      b.classList.add(where);
+      buttons.appendChild(b);
+      return b;
+    };
+    this.journalBtn = place('quests', 'quest', 'Journal', 'rdh-athome');
+    this.talentBtn = place('skilltree', 'talent', 'Talente', 'rdh-athome');
+    place('map', 'map', 'Karte', 'rdh-onroad');
     if (hasPanel('inventory')) buttons.appendChild(iconButton({ icon: 'backpack', label: 'Inventar', onClick: () => o.onOpenPanel('inventory') }));
+    const call = iconButton({ icon: 'horn', label: 'Zurufen', onClick: () => this.emotes.toggle() });
+    this.cCallShow = new ShowCell(call);
+    this.cCallShow.set(false);
+    buttons.appendChild(call);
     buttons.appendChild(iconButton({ icon: 'pause', label: 'Pause', onClick: () => o.onPause() }));
 
     this.reconnect = new ReconnectOverlay({
@@ -111,13 +161,19 @@ export class Hud {
       rejoinByCode: () => o.onRejoinByCode?.(),
     });
     this.actions = new ActionBar(o.input, o.tips ?? null);
+    this.lessons = new LessonNote(o.tips ?? null);
+    this.emotes = new EmoteMenu((e) => emoteCommands(e, this.frame, this.me, (c) => this.client?.command(c)));
+    this.elite.onAffix = (id) => this.lessons.offer({ key: `lesson:affix_${id}`, icon: affixIcon(id), text: affixAdvice(id) });
+    this.player.cold.onShow = () => this.lessons.offer(this.client?.role === 'solo' ? LESSONS.coldSolo : LESSONS.cold);
+    // what the room and the elite in front are up to belongs to the lines at the top centre
+    this.info.el.append(h('div.rdh-alerts', this.threat.el, this.elite.el));
 
     this.el = h(
       'div.rdh',
       h('div.rdh-tl', this.player.el, this.partner.el, this.loot.el),
       h('div.rdh-tc', this.boss.el, this.info.el),
-      h('div.rdh-tr', h('div.rdh-tr__row', this.conn.el, buttons), this.chips.el),
-      h('div.rdh-bc', this.prompt.el, this.soul.el),
+      h('div.rdh-tr', h('div.rdh-tr__row', this.conn.el, buttons), this.chips.el, this.emotes.el),
+      h('div.rdh-bc', this.lessons.el, this.prompt.el, this.soul.el),
       // door labels sit above the touch controls: they are only up between fights and must stay readable
       this.doors.el,
       this.announcer.el,
@@ -126,10 +182,12 @@ export class Hud {
       this.pauseNote.el,
       this.reconnect.el,
     );
-    this.worldEl = h('div.rdh-world', this.vignette.el, this.arrow.el, this.aim.el);
+    this.worldEl = h('div.rdh-world', this.vignette.el, this.marks.el, this.floats.el, this.arrow.el, this.signs.el, this.aim.el);
     this.cCinematic = new ClassCell(this.el, 'is-cinematic');
     this.cBossMode = new ClassCell(this.el, 'is-boss');
     this.cHub = new ClassCell(this.el, 'is-hub');
+    this.cThreat = new ClassCell(this.el, 'has-threat');
+    this.cAlert = new ClassCell(this.el, 'has-alert');
     this.cDowned = new ClassCell(this.el, 'is-downed');
     this.cPhaseFlashA = new ClassCell(this.boss.el, 'is-shift-a');
     this.cPhaseFlashB = new ClassCell(this.boss.el, 'is-shift-b');
@@ -159,6 +217,9 @@ export class Hud {
     this.client = client;
     this.rev = -1;
     this.runRef = null;
+    this.frame = null;
+    this.me = null;
+    this.clearWorld();
     const session = client.session;
     this.link.connected = session ? session.state.link === 'connected' : true;
     this.link.reconnecting = session ? session.state.link === 'reconnecting' : false;
@@ -172,6 +233,13 @@ export class Hud {
     });
   }
 
+  /** Another room: nothing that hung in the old one stays. */
+  private clearWorld(): void {
+    this.floats.clear();
+    this.threat.clear();
+    this.marks.clear();
+  }
+
   /** Everything that only changes with RunState.rev. */
   private slow(client: GameClient, run: RunState): void {
     const local = client.localPlayer;
@@ -183,6 +251,7 @@ export class Hud {
     this.boss.setBoss(run.boss);
     this.cBossMode.set(run.boss !== null);
     this.cHub.set(run.scene === 'hub');
+    this.cCallShow.set(other !== null && other.connected);
     this.info.setRun(run);
     this.doors.setRun(run);
     this.inputCtx.soulHidden = !!me && me.soulAct === '';
@@ -200,12 +269,17 @@ export class Hud {
     const partnerHud = client.partnerHud;
     const camera = this.o.ctx.renderer.camera;
     const downed = hud.downedT >= 0;
+    const me = frame ? findEntity(frame, frame.localEnt) : null;
+    this.frame = frame;
+    this.me = me;
+    // the world stands still while the game is paused: its texts and countdowns do, too
+    const wdt = run.paused ? 0 : dt;
     const partnerDowned = partnerHud !== null && partnerHud.downedT >= 0;
 
-    this.player.update(hud, !this.o.ctx.profile.profile.settings.controls.showPotionButton);
-    this.partner.update(partnerHud);
+    this.player.update(hud, !this.o.ctx.profile.profile.settings.controls.showPotionButton, wdt);
+    this.partner.update(partnerHud, dt);
     this.soul.update(dt, frame ? frame.soulEnergy : run.soulEnergy, run.soulEnergyMax, hud);
-    this.boss.update(dt, run, frame ? frame.bossHp : -1);
+    this.boss.update(wdt, run, frame ? frame.bossHp : -1);
     this.info.update(dt, run);
     this.chips.update(dt, run);
 
@@ -246,6 +320,18 @@ export class Hud {
 
     this.arrow.update(frame, camera, this.vw, this.vh, partnerDowned, this.scale);
     this.doors.update(frame, camera, this.vw, this.vh, this.scale);
+    this.floats.update(wdt, me, camera, this.vw, this.vh, this.scale);
+    this.threat.update(wdt, me, camera);
+    this.cThreat.set(this.threat.visible);
+    this.elite.update(dt, frame, me);
+    this.cAlert.set(this.threat.visible || this.elite.visible);
+    this.marks.update(dt, run.revealSecrets === true, frame, me, camera, this.vw, this.vh, this.scale);
+    const partnerEnt = frame && client.role !== 'solo' ? findEntity(frame, frame.partnerEnt) : null;
+    const first = client.localPlayer === 0;
+    this.signs.update(dt, first ? me : partnerEnt, first ? partnerEnt : me, camera, this.vw, this.vh, this.scale);
+    this.emotes.update(dt, this.cCallShow.visible && !this.reconnect.visible);
+    this.lessons.update(dt, downed || iv.prompt !== null);
+    if (this.echoT > 0) this.echoT -= dt;
     this.aim.update(this.o.input.aim, frame, camera, this.vw, this.vh);
 
     this.announcer.update(dt);
@@ -279,8 +365,49 @@ export class Hud {
     return this.reconnect.visible;
   }
 
+  /** An enemy took an ability, a boon or the soul act from a player for a while. */
+  private denied(e: Extract<SimEvent, { t: 'denied' }>, client: GameClient): void {
+    const local = e.player === client.localPlayer;
+    const name = e.kind === 'skill' ? abilityName(e.id) : e.kind === 'boon' ? boonInfo(e.id).name : '';
+    if (!local) {
+      this.partner.denied();
+      return;
+    }
+    this.echoText = name;
+    this.echoT = name === '' ? 0 : DENY_ECHO;
+    const secs = `${Math.ceil(e.dur)} s`;
+    if (e.kind === 'soulAct') this.callouts.show('Seelenakt gesperrt', DENY_COLOR, secs, DENY_SECONDS);
+    else this.callouts.show(`${e.kind === 'skill' ? 'Vergessen' : 'Gestrichen'}: ${name}`, DENY_COLOR, secs, DENY_SECONDS);
+    if (e.kind === 'boon') this.player.buffRow.strike(e.dur);
+    else this.actions.denied(e.kind === 'skill' ? e.slot : undefined);
+    this.o.input.haptic([18, 40, 18]);
+    this.lessons.offer(LESSONS[e.kind]);
+  }
+
   handleEvent(e: SimEvent, client: GameClient): void {
+    this.threat.handleEvent(e, client.layout);
     switch (e.t) {
+      case 'float':
+        // the call-out names this loss already
+        if (this.echoT > 0 && e.text.endsWith(this.echoText)) break;
+        this.floats.push(e.text, e.style, e.x, e.y, this.me);
+        break;
+      case 'miss':
+        this.floats.miss(e.target, e.reason, e.x, e.y, this.me);
+        break;
+      case 'denied':
+        this.denied(e, client);
+        break;
+      case 'stagger':
+        if (e.state === 'break') this.boss.broke(e.ent, e.dur, client.run);
+        else if (e.state === 'fill' && client.run.boss?.ent === e.ent) this.lessons.offer(LESSONS.stagger);
+        break;
+      case 'emote':
+        this.signs.show(e.player, e.id, classColor(client.run.players[e.player]?.classId));
+        break;
+      case 'ping':
+        this.marks.point(e.x, e.y, classColor(client.run.players[e.player]?.classId));
+        break;
       case 'announce':
         this.announcer.push(e.text, e.sub, e.style);
         break;
@@ -307,7 +434,7 @@ export class Hud {
         if (e.target === client.hud.ent && e.amount > 0 && !e.dot) {
           this.vignette.hit();
           this.o.input.haptic(24);
-        }
+        } else if (e.source === client.hud.ent) this.elite.hit(e.target);
         break;
       case 'grant':
         this.loot.grant(e, client.localPlayer);
@@ -319,6 +446,7 @@ export class Hud {
         if (e.player === client.localPlayer) this.callouts.show('Zurück im Kampf', '#6fe3e1');
         break;
       case 'room':
+        this.clearWorld();
         this.announcer.clear();
         break;
       default:

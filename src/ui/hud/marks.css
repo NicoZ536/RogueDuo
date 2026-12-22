@@ -1,0 +1,327 @@
+/* Signals, second half (loaded right after signals.css): effects, cold, partner marks, edge marks, signs, lessons. */
+
+/* ── effects: harmful ones first, with a base line ──────────────────────── */
+.rdh-buffs {
+  flex-wrap: wrap;
+  row-gap: calc(4 * var(--u));
+  max-width: calc(200 * var(--u));
+}
+.rdh-buff.is-debuff .rdh-buff__icon,
+.rdh-buff.is-struck .rdh-buff__icon {
+  position: relative;
+}
+/* a small arrow head pointing down */
+.rdh-buff.is-debuff .rdh-buff__icon::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  margin-left: -3.5px;
+  border: 3.5px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+.rdh-buff.is-struck {
+  color: var(--rd-deny);
+}
+.rdh-buff.is-struck .rdh-buff__icon svg {
+  opacity: 0.75;
+}
+.rdh-buff.is-struck .rdh-buff__icon::after,
+.rdh-pmark.is-struck .rdh-pmark__icon::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  transform: rotate(-45deg);
+  background: var(--rd-deny);
+  box-shadow: 0 0 0 1px rgba(8, 7, 12, 0.85);
+}
+.rdh-buff__more {
+  align-self: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone-dim);
+}
+
+/* ── cold ───────────────────────────────────────────────────────────────── */
+.rdh-cold {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  height: 14px;
+  color: #a9e2ff;
+}
+.rdh-cold > svg {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+}
+.rdh-bar--cold {
+  height: calc(5 * var(--u));
+  width: calc(96 * var(--u));
+}
+.rdh-bar--cold .rdh-bar__fill {
+  background: linear-gradient(90deg, #3f86b8, #c8efff);
+  transition: transform 300ms linear;
+}
+.rdh-cold__mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(8, 7, 12, 0.8);
+}
+.rdh-cold__num {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+.rdh-cold__arrow {
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  visibility: hidden;
+}
+.rdh-cold.is-rising .rdh-cold__arrow {
+  visibility: visible;
+  border-bottom: 7px solid currentColor;
+  border-top: 0;
+}
+.rdh-cold.is-falling {
+  color: #ffc48a;
+}
+.rdh-cold.is-falling .rdh-bar__fill {
+  background: linear-gradient(90deg, #a8602c, #ffd09a);
+}
+.rdh-cold.is-falling .rdh-cold__arrow {
+  visibility: visible;
+  border-top: 7px solid currentColor;
+  border-bottom: 0;
+}
+.rdh-cold.is-critical:not(.is-falling) {
+  color: #fff;
+  animation: rdh-low 0.6s ease-in-out infinite;
+}
+
+/* ── partner marks ──────────────────────────────────────────────────────── */
+.rdh-pmarks {
+  display: flex;
+  gap: calc(6 * var(--u));
+}
+.rdh-pmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+  color: #ff9aa0;
+}
+.rdh-pmark__icon {
+  position: relative;
+  display: inline-flex;
+}
+.rdh-pmark__icon svg {
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  filter: drop-shadow(0 0 2px #000);
+}
+.rdh-pmark__num {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+}
+.rdh-pmark.is-denied {
+  color: var(--rd-deny);
+}
+.rdh-pmark.is-urgent {
+  animation: rdh-low 0.6s ease-in-out infinite;
+}
+.rdh-frame--partner.is-denied .rdh-crest {
+  --rdh-class: var(--rd-deny);
+  animation: rdh-shake 0.4s linear 2;
+}
+
+/* ── edge marks (finds, pings) ──────────────────────────────────────────── */
+.rdh-mark {
+  --rot: 0;
+  --d: calc(22 * var(--u));
+  --rdh-class: var(--rd-gold);
+}
+.rdh-mark__icon {
+  position: absolute;
+  left: calc(var(--d) / -2);
+  top: calc(var(--d) / -2);
+  width: var(--d);
+  height: var(--d);
+  display: grid;
+  place-items: center;
+}
+/* a diamond: the partner's arrow is the round one */
+.rdh-mark__icon::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  transform: rotate(45deg);
+  background: rgba(11, 10, 16, 0.66);
+  border: 1px solid var(--rdh-class);
+}
+.rdh-mark__icon svg {
+  position: relative;
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+}
+.rdh-mark__tip {
+  position: absolute;
+  left: -3.5px;
+  top: -3.5px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid var(--rdh-class);
+  border-right: 2px solid var(--rdh-class);
+  transform: rotate(calc(var(--rot) * 1rad)) translateX(calc(var(--d) * 0.78)) rotate(45deg);
+}
+.rdh-mark.is-here .rdh-mark__tip {
+  display: none;
+}
+.rdh-mark[data-kind='ping'] {
+  --d: calc(28 * var(--u));
+  color: var(--rdh-class);
+}
+.rdh-mark[data-kind='ping'] .rdh-mark__icon {
+  animation: rdh-ping 0.7s ease-in-out infinite alternate;
+}
+@keyframes rdh-ping {
+  to {
+    transform: scale(1.25);
+  }
+}
+
+/* ── calling out ────────────────────────────────────────────────────────── */
+.rdh-emotes {
+  position: absolute;
+  right: 4px;
+  top: 46px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  pointer-events: auto;
+  background: rgba(11, 10, 16, 0.82);
+  box-shadow: 0 0 0 1px var(--rd-line);
+  text-shadow: none;
+}
+.rdh-emotes__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 52px;
+  height: 46px;
+  padding: 0 3px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone);
+  background: none;
+  border: 0;
+}
+.rdh-emotes__btn svg {
+  color: var(--rd-gold-hi);
+}
+.rdh-emotes__btn:active {
+  background: var(--rd-gold-wash);
+}
+/* the sign above a figure: a speech card with a pointer */
+.rdh-sign__card {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  padding: calc(4 * var(--u)) calc(9 * var(--u));
+  white-space: nowrap;
+  font-size: max(12px, calc(13 * var(--u)));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--rd-bone);
+  background: rgba(11, 10, 16, 0.84);
+  border: 1px solid var(--rdh-class);
+  animation: rdh-door-sign 0.18s var(--rd-ease) 1;
+}
+.rdh-sign__card::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  transform: rotate(45deg);
+  background: var(--rdh-class);
+}
+.rdh-sign.is-away .rdh-sign__card::after {
+  display: none;
+}
+.rdh-sign__icon {
+  color: var(--rdh-class);
+}
+.rdh-sign__icon svg {
+  display: block;
+}
+@keyframes rdh-door-sign {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.8);
+  }
+}
+
+/* ── lessons: one quiet line above the soul meter ───────────────────────── */
+.rdh-lesson {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--u));
+  width: max-content;
+  max-width: calc(276 * var(--u));
+  /* beside the soul act button, over the empty side of the screen */
+  transform: translateX(calc(-62 * var(--u)));
+  padding: calc(3 * var(--u)) calc(12 * var(--u));
+  font-size: max(12px, calc(12.5 * var(--u)));
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--rd-bone);
+  background: linear-gradient(90deg, transparent, rgba(11, 10, 16, 0.66) 14%, rgba(11, 10, 16, 0.66) 86%, transparent);
+  animation: rdh-fade-in 300ms ease both;
+}
+/* mirrored controls */
+.rdg-game.is-left .rdh-lesson {
+  transform: translateX(calc(62 * var(--u)));
+}
+.rdh-lesson__icon {
+  flex: none;
+  color: var(--rd-gold-hi);
+}
+.rdh-lesson__icon svg {
+  display: block;
+}
+/* the soul meter's own line has the same place */
+.rdh-lesson:not([hidden]) ~ .rdh-soul .rdh-soul__label {
+  display: none;
+}
+
+/* a loss is named, not celebrated */
+.rdh-callout.is-calm .rdh-callout__text {
+  font-size: max(13px, calc(14 * var(--u)));
+}
+.rdh-callout.is-calm .rdh-callout__sub {
+  font-size: max(12px, calc(13 * var(--u)));
+  font-weight: 700;
+  opacity: 1;
+}

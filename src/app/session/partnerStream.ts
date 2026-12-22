@@ -6,10 +6,11 @@
  * The guest would book such an event a second time on top of a campaign that already contains it.
  */
 import { SIM_HZ, SNAPSHOT_HZ } from '../../shared/ids';
-import type { NetMessage, NetSession, PartnerHud } from '../../net/api';
+import type { NetMessage, NetSession } from '../../net/api';
 import { SnapshotEncoder } from '../../net/replication';
 import type { CampaignState } from '../../save/schema';
 import type { GameSim, SimEvent, Snapshot } from '../../sim/api';
+import { createPartnerView, fillPartnerView } from './partnerView';
 
 const SNAP_EVERY = Math.round(SIM_HZ / SNAPSHOT_HZ);
 const EVENT_FLUSH_S = 0.05;
@@ -24,7 +25,7 @@ export class PartnerStream {
   tick = 0;
 
   private readonly encoder = new SnapshotEncoder();
-  private readonly partner: PartnerHud = { hp: 0, maxHp: 1, shield: 0, downedT: -1, reviveProgress: 0, ultCharge: 0 };
+  private readonly partner = createPartnerView();
   private readonly events: SimEvent[] = [];
   private now = 0;
   private lastEvents = 0;
@@ -112,15 +113,7 @@ export class PartnerStream {
     if (this.runDirty && now - this.lastRun >= RUN_SEND_S) this.sendRun();
     if (now - this.lastHud >= HUD_SEND_S) {
       this.lastHud = now;
-      const own = this.sim.hud(0);
-      const p = this.partner;
-      p.hp = own.hp;
-      p.maxHp = own.maxHp;
-      p.shield = own.shield;
-      p.downedT = own.downedT;
-      p.reviveProgress = own.reviveProgress;
-      p.ultCharge = own.ultCharge;
-      this.session!.send({ m: 'hud', hud: this.sim.hud(1), partner: p });
+      this.session!.send({ m: 'hud', hud: this.sim.hud(1), partner: fillPartnerView(this.partner, this.sim.hud(0)) });
     }
     if (this.campaignDirty && now - this.lastCampaign >= CAMPAIGN_SYNC_S) {
       this.campaignDirty = false;

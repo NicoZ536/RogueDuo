@@ -4,6 +4,8 @@ import './hud.css';
 import './feedback.css';
 import './world.css';
 import './actions.css';
+import './signals.css';
+import './marks.css';
 
 export { Hud, type HudOptions } from './hud';
 export { domStats } from './patch';

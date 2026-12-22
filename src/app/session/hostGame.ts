@@ -33,6 +33,7 @@ import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
 import { MetaApplier } from './meta';
 import { PartnerStream } from './partnerStream';
+import { createPartnerView, fillPartnerView } from './partnerView';
 import { PauseState } from './pause';
 import { RoomGate } from './roomGate';
 import { RoomProps } from './roomProps';
@@ -99,7 +100,7 @@ export class HostGame implements GameClient {
   /** Counts the expeditions of this session (see NetMessage 'scene'). */
   private runNo = 0;
   private applyingRemoteCampaign = false;
-  private partnerPartnerHud: PartnerHud = { hp: 0, maxHp: 1, shield: 0, downedT: -1, reviveProgress: 0, ultCharge: 0 };
+  private readonly partnerView = createPartnerView();
 
   constructor(opts: HostGameOptions) {
     this.profile = opts.profile;
@@ -162,15 +163,7 @@ export class HostGame implements GameClient {
   }
   get partnerHud(): PartnerHud | null {
     if (!this.partnerJoined) return null;
-    const h = this.sim.hud(1);
-    const p = this.partnerPartnerHud;
-    p.hp = h.hp;
-    p.maxHp = h.maxHp;
-    p.shield = h.shield;
-    p.downedT = h.downedT;
-    p.reviveProgress = h.reviveProgress;
-    p.ultCharge = h.ultCharge;
-    return p;
+    return fillPartnerView(this.partnerView, this.sim.hud(1));
   }
   get layout(): RoomLayout | null {
     return this.sim.layout;
@@ -191,6 +184,8 @@ export class HostGame implements GameClient {
   }
 
   command(cmd: PlayerCommand): void {
+    // sold gear and claimed quests change the gold during a run: a paid option is checked against the current sum
+    if (cmd.c === 'eventPick') this.updateLoadout(this.profile.buildLoadout(this.classId));
     this.handleCommand(0, cmd);
   }
 

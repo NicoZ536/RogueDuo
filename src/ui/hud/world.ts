@@ -15,6 +15,7 @@ import { ClassCell, PosCell, ShowCell, StyleVarCell, VarCell, domStats } from '.
 
 const pt = { x: 0, y: 0 };
 const pt2 = { x: 0, y: 0 };
+const edge = { x: 0, y: 0, rot: 0 };
 
 export function findEntity(frame: FrameView, id: number): ViewEntity | null {
   if (id === 0) return null;
@@ -24,6 +25,29 @@ export function findEntity(frame: FrameView, id: number): ViewEntity | null {
     if (e.id === id) return e;
   }
   return null;
+}
+
+/**
+ * Project a world point. True = in view (`out` is its place), false = outside (`out` is the point on the inner
+ * rectangle in its direction, `out.rot` the direction). `mx`/`my` = distance of that rectangle from the screen edge.
+ */
+export function edgePoint(camera: CameraControl, x: number, y: number, z: number, vw: number, vh: number, mx: number, my: number, out: { x: number; y: number; rot: number }): boolean {
+  const front = camera.worldToScreen(x, y, z, out);
+  if (front && out.x >= mx * 0.5 && out.x <= vw - mx * 0.5 && out.y >= my * 0.5 && out.y <= vh - my * 0.5) return true;
+  const cx = vw / 2;
+  const cy = vh / 2;
+  let dx = out.x - cx;
+  let dy = out.y - cy;
+  if (!front) {
+    dx = -dx;
+    dy = -dy;
+  }
+  if (dx === 0 && dy === 0) dy = -1;
+  const k = Math.min((cx - mx) / Math.max(1e-3, Math.abs(dx)), (cy - my) / Math.max(1e-3, Math.abs(dy)));
+  out.x = cx + dx * k;
+  out.y = cy + dy * k;
+  out.rot = Math.atan2(dy, dx);
+  return false;
 }
 
 /** Arrow at the screen edge pointing to the partner while they are outside the view. */
@@ -61,29 +85,13 @@ export class PartnerArrow {
       this.cShow.set(false);
       return;
     }
-    const front = camera.worldToScreen(partner.x, partner.y, 1, pt);
-    const mx = 64 * scale;
-    const my = 72 * scale;
-    if (front && pt.x >= mx * 0.5 && pt.x <= vw - mx * 0.5 && pt.y >= my * 0.5 && pt.y <= vh - my * 0.5) {
+    if (edgePoint(camera, partner.x, partner.y, 1, vw, vh, 64 * scale, 72 * scale, edge)) {
       this.cShow.set(false);
       return;
     }
-    const cx = vw / 2;
-    const cy = vh / 2;
-    let dx = pt.x - cx;
-    let dy = pt.y - cy;
-    if (!front) {
-      dx = -dx;
-      dy = -dy;
-    }
-    if (dx === 0 && dy === 0) dy = -1;
-    // clamp the direction ray to the inner rectangle
-    const hx = cx - mx;
-    const hy = cy - my;
-    const k = Math.min(hx / Math.max(1e-3, Math.abs(dx)), hy / Math.max(1e-3, Math.abs(dy)));
     this.cShow.set(true);
-    this.cPos.set(cx + dx * k, cy + dy * k);
-    this.cRot.set(Math.atan2(dy, dx));
+    this.cPos.set(edge.x, edge.y);
+    this.cRot.set(edge.rot);
     this.cDowned.set(downed);
   }
 }

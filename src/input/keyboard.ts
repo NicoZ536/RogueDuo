@@ -1,6 +1,6 @@
 /**
  * Keyboard for desktop testing: WASD / arrows move, J or Space attack (hold), 1/2/3 or K/L/Ö skills, Shift dash,
- * R ultimate, F interact (hold), Q potion, G soul act; Tab map, I inventory, C character, P pause.
+ * R ultimate, F interact (hold), Q potion, G soul act; Tab map, I inventory, C character, O journal, T talents, P pause.
  * Escape is left to the UI's back handling (the game screen opens the pause menu on "back").
  */
 import type { ActionCore } from './core';
@@ -30,7 +30,7 @@ export const KEY_BUTTONS: Record<string, ButtonId> = {
 /** KeyboardEvent.key (lower case) fallbacks for layouts where `code` differs or is missing. */
 const KEY_FALLBACK: Record<string, ButtonId> = { ö: 'skill3', j: 'attack', ' ': 'attack', k: 'skill1', l: 'skill2', r: 'ultimate', f: 'interact', q: 'potion', g: 'soul', shift: 'dash' };
 
-export const KEY_ACTIONS: Record<string, UiAction> = { Tab: 'map', KeyM: 'map', KeyI: 'inventory', KeyC: 'character', KeyP: 'pause' };
+export const KEY_ACTIONS: Record<string, UiAction> = { Tab: 'map', KeyM: 'map', KeyI: 'inventory', KeyC: 'character', KeyO: 'quests', KeyT: 'skilltree', KeyP: 'pause' };
 
 const MOVE: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: 2, ArrowDown: 2, KeyA: 4, ArrowLeft: 4, KeyD: 8, ArrowRight: 8 };
 
