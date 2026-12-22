@@ -5,8 +5,8 @@ import { FRONT, circle, type Cluster, type ClusterPart } from '../../world/dress
 import { addHazard, addLight, addProp, type Point } from '../../world/grid';
 import type { RoomBuilder } from '../../world/roomgen';
 import { clearOfWalls, hitsAny, isWalkable } from '../../world/toolkit';
-import { cellOf, propRadius, reach, safeGround } from '../../world/validate';
-import { EMBER } from './util';
+import { cellOf, propRadius, reach, safeGround, walkMask } from '../../world/validate';
+import { EMBER, dist2 } from './util';
 
 type Light = NonNullable<Cluster['light']>;
 export const lit = (color: number, intensity = 1, radius = 7, z = 1.6, flicker = 0.15): Light => ({ color, intensity, radius, z, flicker });
@@ -146,13 +146,36 @@ export function firmReach(l: RoomLayout, open: readonly number[] = []): Uint8Arr
   return reach(l, ground, l.spawns[0]);
 }
 
+/** Ground the lava cut off without any slab (a nook behind the ring): the shortest line of stone leads there. */
+function causeway(l: RoomLayout, firm: Uint8Array, cut: number): boolean {
+  const from = new Int32Array(l.tiles.length).fill(-1);
+  const q = [cut];
+  from[cut] = cut;
+  for (let h = 0; h < q.length; h++) {
+    for (const o of [-1, 1, -l.w, l.w]) {
+      const n = q[h] + o;
+      if (n < 0 || n >= l.tiles.length || from[n] >= 0) continue;
+      if (firm[n]) {
+        for (let c = q[h]; ; c = from[c]) {
+          if (l.tiles[c] === Tile.Lava) for (const k of [0, -1, 1, -l.w, l.w]) if (l.tiles[c + k] === Tile.Lava) l.tiles[c + k] = Tile.FloorAlt;
+          if (c === from[c]) return true;
+        }
+      }
+      if (l.tiles[n] !== Tile.Lava && !safeGround(l.tiles[n])) continue;
+      from[n] = q[h];
+      q.push(n);
+    }
+  }
+  return false;
+}
+
 /**
  * Bridges are short cuts, never the only way: a slab that some ground depends on becomes solid stone. Every slab
  * that stays gets its hz_collapsing_bridge.
  */
 export function settleBridges(b: RoomBuilder): void {
   const l = b.l;
-  for (let pass = 0; pass < 6; pass++) {
+  for (let pass = 0; pass < 8; pass++) {
     const firm = firmReach(l);
     let cut = -1;
     for (let i = 0; i < l.tiles.length && cut < 0; i++) if (b.mask[i] && safeGround(l.tiles[i]) && l.tiles[i] !== Tile.Bridge && !firm[i]) cut = i;
@@ -160,8 +183,8 @@ export function settleBridges(b: RoomBuilder): void {
     // the group that touches firm ground on one side and the cut-off part on the other
     const groups = bridgeGroups(l);
     const g = groups.find((q) => q.some((c) => [-1, 1, -l.w, l.w].some((o) => firm[c + o])) && q.some((c) => [-1, 1, -l.w, l.w].some((o) => b.mask[c + o] && !firm[c + o] && safeGround(l.tiles[c + o]) && l.tiles[c + o] !== Tile.Bridge)));
-    if (!g) break;
-    for (const c of g) l.tiles[c] = Tile.FloorAlt;
+    if (g) for (const c of g) l.tiles[c] = Tile.FloorAlt;
+    else if (!causeway(l, firm, cut)) break;
   }
   for (const g of bridgeGroups(l)) {
     let x0 = Infinity;
@@ -179,6 +202,26 @@ export function settleBridges(b: RoomBuilder): void {
     // slabs without lava beside them (dry crossings, scraps) are plain stone
     if (!lava || g.length < 4) for (const c of g) l.tiles[c] = Tile.FloorAlt;
     else addHazard(l, 'hz_collapsing_bridge', 'rect', (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, { h: (y1 - y0) / 2 });
+  }
+}
+
+/**
+ * Entry points of the enemies must stand free of props (the shared picker only keeps two metres from the centre of
+ * large ones, and the repair pass would then clear the prop away — landmarks included). Blocked points are replaced.
+ */
+export function clearEntries(b: RoomBuilder): void {
+  const list = b.meta.enemySpawns;
+  if (list.length === 0) return;
+  const l = b.l;
+  const want = list.length;
+  const free = reach(l, walkMask(l), l.spawns[0]);
+  for (let i = list.length - 1; i >= 0; i--) if (!free[cellOf(l, list[i])]) list.splice(i, 1);
+  for (let t = 0; t < 400 && list.length < want; t++) {
+    const x = b.rng.range(3, l.w - 3);
+    const y = b.rng.range(4, l.h - 6);
+    const c = Math.floor(y) * l.w + Math.floor(x);
+    if (!free[c] || dist2(x, y, l.spawns[0].x, l.spawns[0].y) < 81 || list.some((p) => dist2(p.x, p.y, x, y) < (t < 200 ? 9 : 3))) continue;
+    list.push({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
   }
 }
 

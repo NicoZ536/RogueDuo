@@ -3,7 +3,7 @@
  * the last three are arena furniture needed by enemy and warden mechanics (brood urn, egg sac, brazier).
  * `tall` props block projectiles and give wind shadow against hz_sandstorm and the boss attack `sturm`.
  */
-import type { PropDef } from '../../../types';
+import type { InteractableDef, PropDef } from '../../../types';
 
 const REGION = 'vergessene_wueste' as const;
 
@@ -100,4 +100,9 @@ export const VW_PROPS: PropDef[] = [
   },
   // Brazier of the torch lane in the Skarabäenmutter arena; also a warm light island in archive rooms.
   { id: 'vw_brazier', visual: 'vw_brazier', radius: 0.4, region: REGION },
+];
+
+export const VW_INTERACTABLES: InteractableDef[] = [
+  // Appears on a player who is stuck in quicksand; only the partner can use it.
+  { id: 'vw_seil', kind: 'lever', name: 'Versunkener Gefährte', prompt: 'Herausziehen', visual: 'plate', radius: 0.3, range: 2.2, holdTime: 0.8 },
 ];

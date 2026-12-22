@@ -24,7 +24,7 @@ export const FK_SCHNEEWEBERIN: EnemyDef = {
   resist: { frost: 0.2, fire: -0.1 },
   xp: 36,
   threat: 3,
-  ai: { archetype: 'caster', params: { min: 7, max: 11, repositionEvery: 5, fleeBelow: 4, interruptible: 1 } },
+  ai: { archetype: 'caster', params: { min: 7, max: 11, repositionEvery: 5 } },
   attacks: [
     {
       id: 'fk_schneeweberin_schneefaden',
@@ -83,7 +83,6 @@ export const FK_SCHNEEWEBERIN: EnemyDef = {
         betweenPlayers: 1, // placed on the midpoint between both players, perpendicular to their connecting line
         minPlayerGap: 3, // only cast when the players are at least this far apart (co-op)
         segmentSpacing: 1.5,
-        pushOut: 1, // actors inside the rect are pushed to the nearer side, no damage
       },
       anim: 'cast2',
       telegraph: 'rect',
@@ -123,7 +122,6 @@ export const FK_KLAGEFRAU: EnemyDef = {
       max: 12,
       hideBehindAllies: 1,
       seekPropRange: 14, // walks towards the nearest fk_frozen_figure within this range before casting
-      interruptible: 1,
     },
   },
   attacks: [
@@ -132,16 +130,17 @@ export const FK_KLAGEFRAU: EnemyDef = {
       name: 'Klage',
       pattern: 'fk_thaw_frozen',
       cooldown: 12,
-      range: [0, 14],
+      range: [0, 30],
       windup: 1.6,
       recover: 0.8,
       dmg: 0,
       dtype: 'shadow',
       params: {
+        needsLos: 0,
+        priority: 2,
         searchRadius: 8, // frozen figures within this distance of the caster
         count: 2,
         maxAlive: 4, // thawed adds alive per caster
-        requireFigure: 1, // attack is unavailable without a figure in range
         xpMul: 0.25, // thawed adds grant a quarter xp and no loot
       },
       anim: 'summon',
@@ -172,7 +171,7 @@ export const FK_KLAGEFRAU: EnemyDef = {
       // Verdammnis+: marks the colder player; thawed guards focus the marked target for 6 s.
       id: 'fk_klagefrau_totenlicht',
       name: 'Totenlicht',
-      pattern: 'mark_target',
+      pattern: 'fk_death_light',
       cooldown: 16,
       range: [0, 14],
       windup: 0.9,
@@ -214,12 +213,14 @@ export const FK_FIRNSCHLEICHER: EnemyDef = {
   ai: {
     archetype: 'assassin',
     params: {
-      stealthAlpha: 0.08, // visibility while camouflaged (eyes stay emissive)
+      stealth: 1, // stalks under the 'stealth' status; the first bite out of it is a critical hit
+      stealthTime: 12,
+      orbit: 7.5,
       revealRadius: 5, // lit braziers / rest fires / fire zones / burning actors within this radius reveal it
       revealOnHit: 2.5, // seconds visible after taking damage
       restealthDelay: 3,
-      retreatDist: 9, // backs off this far after its combo, then re-stealths
-      bitesBeforeRetreat: 2,
+      strikes: 2, // bites after the leap before it backs off …
+      retreat: 1.8, // … for this many seconds
       targetColder: 1, // prefers the player with the higher cold meter (tie: lower hp fraction)
       hideInDrifts: 1, // waits inside fk_snow_drift props when one is within 8 m
     },
@@ -236,7 +237,7 @@ export const FK_FIRNSCHLEICHER: EnemyDef = {
       dmg: 1.3,
       dtype: 'physical',
       // The landing circle is locked when the windup starts; breaking stealth is part of the telegraph.
-      params: { radius: 1.8, speed: 20, maxDistance: 10, fromStealthMul: 1.25 },
+      params: { radius: 1.8, airTime: 0.45, maxDistance: 10 },
       status: { id: 'bleed', chance: 1, stacks: 2, duration: 5 },
       anim: 'leap',
       telegraph: 'circle',
@@ -267,14 +268,34 @@ export const FK_FIRNSCHLEICHER: EnemyDef = {
       cooldown: 14,
       range: [4, 10],
       windup: 0.7,
-      recover: 0.8,
+      recover: 0.5,
       dmg: 1.1,
       dtype: 'physical',
-      params: { radius: 1.8, speed: 20, maxDistance: 10, chain: 2, chainDelay: 0.6, chainOtherTarget: 1 },
+      params: { radius: 1.8, airTime: 0.45, maxDistance: 10, chainOtherTarget: 1 },
+      chain: 'fk_firnschleicher_nachsprung',
       status: { id: 'bleed', chance: 1, stacks: 1, duration: 5 },
       anim: 'leap',
       telegraph: 'circle',
       weight: 0.5,
+      vfx: 'slash_physical',
+      audio: 'sfx_fk_stalker_pounce',
+      minDifficulty: 3,
+    },
+    {
+      id: 'fk_firnschleicher_nachsprung',
+      name: 'Nachsprung',
+      pattern: 'leap',
+      cooldown: 14,
+      range: [0, 14],
+      windup: 0.65,
+      recover: 0.8,
+      dmg: 1.1,
+      dtype: 'physical',
+      params: { radius: 1.8, airTime: 0.45, maxDistance: 12 },
+      status: { id: 'bleed', chance: 1, stacks: 1, duration: 5 },
+      anim: 'leap',
+      telegraph: 'circle',
+      weight: 0, // only as the second half of the double leap
       vfx: 'slash_physical',
       audio: 'sfx_fk_stalker_pounce',
       minDifficulty: 3,
@@ -304,7 +325,7 @@ export const FK_GLETSCHERHAUER: EnemyDef = {
   statusImmune: ['chill', 'freeze', 'fear'],
   xp: 72,
   threat: 6,
-  ai: { archetype: 'charger', params: { chargeMinDist: 6, turnRate: 1.8, repositionAfterCharge: 1 } },
+  ai: { archetype: 'charger', params: { min: 6.5, max: 12, turnRate: 103 } },
   attacks: [
     {
       id: 'fk_gletscherhauer_sturmlauf',
@@ -320,7 +341,7 @@ export const FK_GLETSCHERHAUER: EnemyDef = {
         distance: 14,
         speed: 15,
         width: 2.8,
-        knockback: 5,
+        knockback: 14,
         wallStun: 1.5,
         breaksProps: 1, // destroys destructible props on its path
         breaksIce: 1, // Cracked / Bridge tiles under the path collapse immediately (hz_collapsing_ice)
@@ -342,7 +363,7 @@ export const FK_GLETSCHERHAUER: EnemyDef = {
       recover: 0.6,
       dmg: 1.1,
       dtype: 'physical',
-      params: { radius: 3.4, arc: 180, knockback: 3 },
+      params: { radius: 3.4, arc: 180, knockback: 11 },
       anim: 'attack_heavy',
       telegraph: 'cone',
       vfx: 'slash_physical_big',
@@ -394,7 +415,6 @@ export const FK_KAELTELICHT: EnemyDef = {
     archetype: 'support',
     params: {
       keepFromPlayers: 8,
-      followAllies: 5,
       fleeSpeedMul: 1.2,
       seekBrazierRange: 12, // drifts towards the nearest lit fk_brazier within this range when no ally needs a shield
     },
@@ -405,12 +425,12 @@ export const FK_KAELTELICHT: EnemyDef = {
       name: 'Eispanzer',
       pattern: 'shield_allies',
       cooldown: 10,
-      range: [0, 9],
+      range: [0, 40],
       windup: 0.8,
       recover: 0.5,
       dmg: 0,
       dtype: 'frost',
-      params: { radius: 8, count: 3, shieldPctMaxHp: 0.25, duration: 6, fireShieldMul: 2 },
+      params: { radius: 8, count: 3, shieldPct: 0.25, duration: 6, needsLos: 0 },
       status: { id: 'barrier', chance: 1, duration: 6 },
       anim: 'cast1',
       telegraph: 'none',
@@ -422,13 +442,13 @@ export const FK_KAELTELICHT: EnemyDef = {
       name: 'Löschen',
       pattern: 'fk_douse_brazier',
       cooldown: 8,
-      range: [0, 6],
+      range: [0, 40],
       windup: 1.5,
       recover: 0.4,
       dmg: 0,
       dtype: 'frost',
       // Channel; broken by hard CC or by losing interruptDmgPct of its max hp during the windup.
-      params: { radius: 6, relightLock: 4, interruptDmgPct: 0.15 },
+      params: { radius: 6, relightLock: 4, interruptDmgPct: 0.15, needsLos: 0, priority: 2 },
       anim: 'channel',
       telegraph: 'circle',
       weight: 1.5,

@@ -6,6 +6,7 @@
 import './hazards';
 import './effects';
 import './patterns';
+import './patterns_wardens';
 import './patterns_boss';
 import './enemies';
 import './boss_ai';

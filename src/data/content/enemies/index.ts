@@ -9,3 +9,5 @@ import './affixes';
 import './fluesterwald';
 import './versunkenes_reich';
 import './aschelande';
+import './vergessene_wueste';
+import './frostkrone';

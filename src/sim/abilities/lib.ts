@@ -334,6 +334,8 @@ export function beam(o?: PrimOpts): AbilityScript {
 export function startDash(c: CastCtx, dist: number, dur: number, leap: boolean): void {
   const a = c.actor;
   const p = c.player;
+  // ice carries a dash farther (region hazard)
+  if (p && !leap) dist *= p.dashDistMul;
   const end = sweepFree(c.w, a.x, a.y, c.dir, dist, a.radius, false);
   const ex = end.x;
   const ey = end.y;

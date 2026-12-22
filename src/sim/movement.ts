@@ -24,6 +24,8 @@ export interface MoveParams {
   flying?: boolean;
   /** Inverts the stick (confuse). */
   inverted?: boolean;
+  /** Grip override: 1 = slippery whatever the tile (zones of black ice), -1 = sure-footed on Tile.Ice. */
+  slip?: number;
 }
 
 /** Collision radius per PropDef id, provided by whoever owns the data registry (sim / client). */
@@ -158,7 +160,7 @@ export function stepMovement(
     if (ground === Tile.Sand) speed *= SAND_FACTOR;
     else if (ground === Tile.Water) speed *= WATER_FACTOR;
   }
-  const ice = !p.flying && ground === Tile.Ice;
+  const ice = !p.flying && (p.slip ? p.slip > 0 : ground === Tile.Ice);
 
   const tx = ix * speed;
   const ty = iy * speed;

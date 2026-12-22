@@ -62,7 +62,7 @@ export function alchemist(l: number): P[] {
     // back wall with shelves
     out.push(...wall(-2.0, l >= 4 ? 2.0 : 0.5, -1.8, 0.06, l >= 3 ? [6, 6] : [4, 5, 3], { seed: 2440, thick: 0.4, clean: l >= 4 }));
     out.push(beam([-1.95, 0.06, -0.72], [-1.95, 2.14, -0.72], 0.062, 11), beam([0.28, 0.06, -0.9], [0.28, 2.14, -0.9], 0.062, 12), beam([-2.12, 2.16, -0.76], [0.46, 2.16, -0.86], 0.066, 13));
-    out.push(...roof(2.7, 1.35, 0.5, [-0.84, 2.7, -2.0], 0, { seed: 2450, rows: 3, color: l >= 3 ? 0x57705f : 0x7a5f48, mat: l >= 3 ? 'stone' : 'wood', holes: l === 2 ? 0.1 : 0 }));
+    out.push(...roof(2.7, 1.35, 0.5, [-0.84, 2.7, -2.0], 0, { seed: 2450, rows: 3, color: l >= 3 ? 0x475c50 : 0x5c4638, mat: l >= 3 ? 'stone' : 'wood', holes: l === 2 ? 0.1 : 0 }));
     for (let i = 0; i < 4; i++) out.push(...herbs([-1.7 + i * 0.5, 2.1, -0.72], i + 2));
     out.push(...lamp([0.28, 2.08, -0.78], 0.9));
   }
@@ -81,7 +81,7 @@ export function alchemist(l: number): P[] {
     out.push({ shape: 'lathe', bone: B, profile: [[0.86, 1.9], [0.8, 2.2], [0.76, 3.5], [0.9, 3.66], [0.9, 3.76]], sides: 20, pos: [tx, 0, tz], color: RK.stone, mat: 'stone', gloss: 0.055, smooth: 40 });
     for (let c = 0; c < 4; c++) for (let i = 0; i < 6; i++) if ((c * 5 + i * 3) % 4 > 0) out.push(...place(place([block(0.5, 0.34, 0.16, 0, 2.1 + c * 0.38, 0.72, 2470 + c * 7 + i)], { bone: B, rot: [0, -90 + i * 36 + (c % 2) * 18, 0] }), { bone: B, pos: [tx, 0, tz] }));
     out.push(...at([{ shape: 'extrude', bone: B, outline: [[-0.17, 0], [0.17, 0], [0.17, 0.44], [0, 0.66], [-0.17, 0.44]], depth: 0.08, color: BREW, emissive: 1, smooth: 0 }], [tx, 2.6, tz + 0.8]));
-    if (l === 4) for (let k = 0; k < 3; k++) out.push({ shape: 'lathe', bone: B, profile: [[1.04 - k * 0.32, 3.74 + k * 0.5], [0.72 - k * 0.32, 4.36 + k * 0.5]], sides: 24, lobes: 12, lobeDepth: 0.03, pos: [tx, 0, tz], color: k % 2 ? 0x46594e : 0x57705f, mat: 'stone', gloss: 0.055, smooth: 20 });
+    if (l === 4) for (let k = 0; k < 3; k++) out.push({ shape: 'lathe', bone: B, profile: [[1.04 - k * 0.32, 3.74 + k * 0.5], [0.72 - k * 0.32, 4.36 + k * 0.5]], sides: 24, lobes: 12, lobeDepth: 0.03, pos: [tx, 0, tz], color: k % 2 ? 0x46594e : 0x475c50, mat: 'stone', gloss: 0.055, smooth: 20 });
     out.push({ shape: 'loft', bone: B, path: [[tx - 0.1, 1.9, -0.85, 0.07], [tx - 0.1, 2.5, -0.82, 0.07], [tx - 0.55, 3.0, -1.1, 0.065], [tx - 0.7, 3.4, -1.5, 0.06]], sides: 8, subdiv: 2, color: RK.copper, mat: 'metal', gloss: 0.8 });
     out.push(...at(books(-0.6, 0.6, 0, 0, 0.3, 91), [-0.8, 1.35, -1.52]));
   }

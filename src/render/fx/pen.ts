@@ -71,6 +71,10 @@ export class Pen {
     this.g.fillStyle = tone(t);
     this.g.fill();
   }
+  /** Fill with the current fillStyle ('#000' erases). */
+  fillRaw(): void {
+    this.g.fill();
+  }
   fillInk(): void {
     this.g.fillStyle = INK;
     this.g.fill();

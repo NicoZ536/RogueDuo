@@ -27,12 +27,25 @@ export const chest = (kind: keyof typeof CHESTS) => (v: number): P[] => {
   const open = v === 1;
   const { w, h, d } = c;
   const r = d * 0.52;
+  const top = 0.06 + h;
+  const metal = (size: [number, number, number], pos: [number, number, number], round = 0.3, shade = 1): P => ({ shape: 'rbox', bone: B, segs: 0, size, pos, round, color: c.band, shade, mat: 'metal', gloss: 0.7 });
+  const plank = (size: [number, number, number], pos: [number, number, number]): P => ({ shape: 'rbox', bone: B, segs: 0, size, pos, round: 0.12, color: c.wood, mat: 'wood' });
+  const T = 0.075;
   const out: P[] = [
-    { shape: 'rbox', bone: B, size: [w, h, d], pos: [0, 0.06 + h / 2, 0], round: 0.08, taper: [1.05, 1.05], color: c.wood, mat: 'wood', smooth: 30 },
-    { shape: 'rbox', bone: B, segs: 0, size: [w * 1.06, 0.09, d * 1.08], pos: [0, 0.07, 0], round: 0.4, color: c.band, shade: 0.8, mat: 'metal', gloss: 0.6 },
-    ...[-0.42, 0.42].map((k): P => ({ shape: 'rbox', bone: B, segs: 0, size: [0.12, h * 1.02, d * 1.1], pos: [k * w, 0.06 + h / 2, 0], round: 0.2, color: c.band, mat: 'metal', gloss: 0.7 })),
+    ...(open
+      ? [
+          plank([w, h, T], [0, 0.06 + h / 2, d / 2 - T / 2]),
+          plank([w, h, T], [0, 0.06 + h / 2, -d / 2 + T / 2]),
+          ...pair(plank([T, h, d], [w / 2 - T / 2, 0.06 + h / 2, 0])),
+          { shape: 'box', bone: B, size: [w * 0.94, 0.05, d * 0.94], pos: [0, 0.14, 0], color: 0x1c1420, mat: 'cloth' } as P,
+        ]
+      : [{ shape: 'rbox', bone: B, size: [w, h, d], pos: [0, 0.06 + h / 2, 0], round: 0.08, color: c.wood, mat: 'wood', smooth: 30 } as P]),
+    metal([w * 1.06, 0.09, d * 1.08], [0, 0.07, 0], 0.4, 0.8),
+    ...[-0.42, 0.42].flatMap((k) => [metal([0.12, h * 1.02, 0.05], [k * w, 0.06 + h / 2, d * 0.52]), metal([0.12, h * 1.02, 0.05], [k * w, 0.06 + h / 2, -d * 0.52])]),
     ...pair({ shape: 'torus', bone: B, r: 0.09, tube: 0.018, segs: 10, sides: 4, pos: [w * 0.55, 0.36, 0], rot: [0, 0, 84], color: c.band, mat: 'metal', gloss: 0.7 } as P),
-    { shape: 'rbox', bone: B, segs: 0, size: [w * 1.09, 0.08, d * 1.12], pos: [0, 0.05 + h, 0], round: 0.4, color: c.band, mat: 'metal', gloss: 0.7 },
+    metal([w * 1.09, 0.08, 0.1], [0, top - 0.01, d * 0.51]),
+    metal([w * 1.09, 0.08, 0.1], [0, top - 0.01, -d * 0.51]),
+    ...pair(metal([0.1, 0.08, d * 1.0], [w * 0.495, top - 0.01, 0])),
   ];
   const lid: P[] = [
     { shape: 'lathe', bone: B, profile: [[0.02, -w * 0.52], [r * 0.95, -w * 0.52], [r, -w * 0.46], [r, w * 0.46], [r * 0.95, w * 0.52], [0.02, w * 0.52]], sides: 20, pos: [0, 0, r], rot: [0, 0, 90], scale: [1, 1, 1], color: c.wood, shade: 1.12, mat: 'wood', smooth: 40 },
@@ -41,11 +54,24 @@ export const chest = (kind: keyof typeof CHESTS) => (v: number): P[] => {
   if (kind === 'rich') lid.push(...radial({ shape: 'crystal', bone: B, r: 0.03, h: 0.17, sides: 4, color: RK.gilt, mat: 'metal', gloss: 0.8 }, 7, 0, {}).map((p, i): P => ({ ...p, pos: [(i - 3) * 0.17, r * 1.08, r], rot: [0, 0, 0] })));
   if (kind === 'cursed') lid.push(...pair({ ...tine(B, [[0.3, r * 0.9, r], [0.46, r * 1.5, r - 0.04], [0.42, r * 2.1, r + 0.08]], 0.06, { color: 0x2b2530, mat: 'bone', sides: 6 }) } as P));
   if (open) {
-    // the lid leans back on its hinges; what is left of the treasure
-    out.push(...place(lid, { bone: B, pos: [0, h + 0.1, -d * 0.52], rot: [-104, 0, 0] }));
-    out.push({ shape: 'box', bone: B, size: [w * 0.88, 0.02, d * 0.82], pos: [0, h * 0.88 + 0.06, 0], color: 0x1c1420, mat: 'cloth' });
-    for (let i = 0; i < 5; i++) out.push({ shape: 'cyl', bone: B, r: 0.05, h: 0.016, sides: 8, pos: [(hash(i + 3) - 0.5) * w * 0.7, h * 0.88 + 0.08, (hash(i + 9) - 0.5) * d * 0.5], rot: [hash(i) * 30, 0, hash(i + 1) * 30], color: RK.gilt, mat: 'metal', gloss: 0.9 });
-    out.push(sheet((u, w2) => [(u - 0.2) * 0.5, h + 0.1 - w2 * 0.3, d * 0.5 + 0.05 + Math.sin(u * 9) * 0.03], 5, 2, kind === 'cursed' ? RK.plum : RK.red));
+    // the lid leans back on its hinges: a hollow half barrel; a few coins and the lining are all that is left
+    const ring = (ro: number, ri: number): [number, number][] => {
+      const o: [number, number][] = [];
+      for (let i = 0; i <= 10; i++) o.push([Math.cos((i / 10) * Math.PI) * ro, Math.sin((i / 10) * Math.PI) * ro]);
+      for (let i = 10; i >= 0; i--) o.push([Math.cos((i / 10) * Math.PI) * ri, Math.sin((i / 10) * Math.PI) * ri]);
+      return o;
+    };
+    const half = ring(r, 0.001).slice(0, 11);
+    const slice = (outline: [number, number][], depth: number, x: number, color: number, metalic: boolean, shade = 1): P => ({ shape: 'extrude', bone: B, outline, depth, pos: [x, 0, r], rot: [0, 90, 0], color, shade, mat: metalic ? 'metal' : 'wood', gloss: metalic ? 0.8 : undefined, smooth: 30 });
+    const hollow: P[] = [
+      slice(ring(r, r - 0.06), w * 1.02, 0, c.wood, false, 1.12),
+      ...[-0.5, 0.5].map((k) => slice(half, 0.05, k * w, c.wood, false, 0.95)),
+      ...[-0.42, 0, 0.42].map((k) => slice(ring(r * 1.07, r * 0.98), 0.12, k * w, c.band, true)),
+    ];
+    out.push(...place(hollow, { bone: B, pos: [0, top + 0.03, -d * 0.52], rot: [-98, 0, 0] }));
+    for (let i = 0; i < 9; i++) out.push({ shape: 'cyl', bone: B, r: 0.055, h: 0.018, sides: 8, pos: [(hash(i + 3) - 0.5) * w * 0.72, 0.18 + hash(i + 5) * 0.03, (hash(i + 9) - 0.5) * d * 0.62], rot: [hash(i) * 40, 0, hash(i + 1) * 40], color: RK.gilt, mat: 'metal', gloss: 0.9 });
+    out.push(sheet((u, q) => [(u - 0.2) * 0.5, q < 0.3 ? top + 0.045 : top + 0.045 - (q - 0.3) * 0.46, d * 0.42 + Math.min(q, 0.3) * 0.62 + Math.sin(u * 9) * 0.025 * q], 6, 4, kind === 'cursed' ? RK.plum : RK.red));
+    if (kind === 'rich') out.push(...pair({ shape: 'crystal', bone: B, r: 0.055, h: 0.12, sides: 6, pos: [0.33, 0.32, d * 0.53], rot: [90, 0, 0], color: 0xa8324a, mat: 'crystal', gloss: 0.9 } as P));
     return out;
   }
   out.push(...place(lid, { bone: B, pos: [0, h + 0.08, -r] }));
@@ -82,8 +108,8 @@ export const merchant = (_v: number): P[] => [
   ...wheel(-0.92, 0.45, -0.56, 0.45, 0),
   beam([1.0, 0.62, 0.2], [1.72, 0.16, 0.36], 0.04, 4, { round: true }),
   beam([1.0, 0.62, -0.2], [1.72, 0.16, -0.3], 0.04, 5, { round: true }),
-  ...[-1, 1].flatMap((s) => [beam([s * 0.98, 0.7, -0.42], [s * 1.0, 2.34, -0.5], 0.042, s + 9), beam([s * 0.98, 0.7, 0.42], [s * 1.04, 1.98, 0.5], 0.036, s + 12)]),
-  ...awning(0, 2.3, 2.36, -0.56, 1.92, 0.86, RK.plum, 2, 0.42),
+  ...[-1, 1].flatMap((s) => [beam([s * 0.98, 0.7, -0.42], [s * 1.0, 2.34, -0.5], 0.042, s + 9), beam([s * 0.98, 0.7, 0.42], [s * 1.04, 2.1, 0.12], 0.036, s + 12)]),
+  ...awning(0, 2.3, 2.42, -0.62, 2.06, 0.2, 0x574a5c, 2, 0.3),
   // counter goods
   ...at([{ shape: 'cyl', bone: B, r: 0.02, h: 0.5, sides: 6, pos: [0, 0.27, 0], color: RK.gilt, mat: 'metal', gloss: 0.8 }, { shape: 'cyl', bone: B, r: 0.1, r2: 0.05, h: 0.05, sides: 10, pos: [0, 0.03, 0], color: RK.gilt, mat: 'metal', gloss: 0.8 }, { shape: 'box', bone: B, size: [0.46, 0.025, 0.025], pos: [0, 0.5, 0], rot: [0, 0, 7], color: RK.gilt, mat: 'metal', gloss: 0.8 }, ...[-1, 1].map((s): P => ({ shape: 'lathe', bone: B, profile: [[0.0, 0], [0.1, 0.03], [0.11, 0.05], [0.09, 0.045], [0, 0.015]], sides: 10, pos: [s * 0.21, 0.24 + s * 0.05, 0], color: RK.gilt, mat: 'metal', gloss: 0.8 })), ...[-1, 1].map((s): P => ({ shape: 'cone', bone: B, r: 0.09, h: 0.2, sides: 3, pos: [s * 0.21, 0.29 + s * 0.05, 0], color: RK.rope, shade: 0.7, mat: 'cloth' }))], [-0.1, 0.78, 0.26], 8),
   ...flask(-0.66, 0.78, 0.3, 1, 0, 0x9c3f45),
@@ -197,10 +223,10 @@ export const secretWall = (v: number): P[] => {
   const open = v === 1;
   const out: P[] = [
     ...wall(-1.55, 1.55, 0, 0, [5, 6, 6, 5], { seed: 940, course: 0.38, thick: 0.6, gaps: open ? [[-0.62, 0.66, 4]] : undefined }),
-    ...place(ivyParts(95, 0.7, 0.5, 2.0, RK.leaf, 30, 0.34), { bone: B, pos: [-1.05, 0, 0] }),
+    ...place(ivyParts(95, 0.5, 0.34, 1.9, RK.leaf, 26, 0.34), { bone: B, pos: [-0.95, 0, 0] }),
   ];
   if (open) {
-    out.push(...rubble(12, 0.35, 1.25, 960, -80, 80), { shape: 'box', bone: B, size: [1.3, 1.5, 0.05], pos: [0, 0.75, -0.24], color: 0x120d1a, mat: 'stone' });
+    out.push(...rubble(12, 0.35, 1.25, 960, -80, 80), { shape: 'box', bone: B, size: [1.5, 1.62, 0.05], pos: [0, 0.79, -0.2], color: 0x120d1a, mat: 'stone', gloss: 0.055 }, { shape: 'box', bone: B, size: [1.3, 0.03, 0.62], pos: [0.02, 0.015, 0.08], color: 0x1f1828, mat: 'stone', gloss: 0.055 });
   } else {
     out.push({ shape: 'extrude', bone: B, outline: [[-0.08, 0.1], [0.02, 0.14], [-0.04, 0.6], [0.14, 0.92], [0.02, 1.4], [0.12, 2.0], [0.06, 2.02], [-0.06, 1.42], [0.06, 0.96], [-0.12, 0.62]], depth: 0.66, color: RK.violet, emissive: 1, smooth: 0 }, glyph(3, [0.42, 1.2, 0.32], [0, 0, 8], 1.7, RK.violet));
   }

@@ -6,7 +6,7 @@ export const FW = {
   leaf: 0x6f8450,
   leafDeep: 0x4b6a52,
   leafCore: 0x35463a,
-  moss: 0x6f7d4a,
+  moss: 0x66724a,
   stone: 0x98917f,
   stoneDark: 0x6a6664,
   stoneLight: 0xbcb297,
@@ -33,14 +33,16 @@ export interface Tones {
 /** Every theme has its own wood, so a room is recognisable by its crowns alone. */
 export const TONES = {
   /** lichtung: olive summer wood */
-  clearing: { leaf: [FW.leafLight, FW.leaf, FW.leafDeep], core: FW.leafCore, bark: FW.bark, moss: FW.moss },
+  clearing: { leaf: [FW.leafLight, FW.leaf, FW.leafDeep], core: 0x33452f, bark: FW.bark, moss: FW.moss },
   /** dunkelhain: teal, closed */
-  dark: { leaf: [FW_DARK.leafLight, FW_DARK.leaf, FW_DARK.leafDeep], core: FW_DARK.leafCore, bark: FW_DARK.bark, moss: FW_DARK.moss },
+  dark: { leaf: [FW_DARK.leafLight, FW_DARK.leaf, FW_DARK.leafDeep], core: 0x1f3436, bark: FW_DARK.bark, moss: FW_DARK.moss },
   /** tempelruine: silver leaves over pale stone */
-  silver: { leaf: [0xa2ab98, 0x74887e, 0x52676c], core: 0x34434c, bark: 0x716a6c, moss: 0x66785c },
+  silver: { leaf: [0xa2ab98, 0x74887e, 0x52676c], core: 0x38474c, bark: 0x716a6c, moss: 0x66785c },
   /** wurzelpfad: old copper beeches, eternal autumn */
-  copper: { leaf: [0xb8925e, 0x9a6c4a, 0x785248], core: 0x4a3836, bark: 0x735f54, moss: 0x7c7248 },
+  copper: { leaf: [0x9c7a52, 0x865a42, 0x6a4740], core: 0x4a302c, bark: 0x735f54, moss: 0x7c7248 },
+  /** dornenhof: smoke-bush purple gone dusty */
+  wine: { leaf: [0x9a7a78, 0x755a62, 0x564654], core: 0x352b36, bark: 0x6a5e60, moss: 0x6c7054 },
   /** sumpf: sallow willows */
-  marsh: { leaf: [0xa9a86e, 0x858a58, 0x5f6d4a], core: 0x3d4733, bark: 0x5c5648, moss: 0x808646 },
+  marsh: { leaf: [0x97976a, 0x777d56, 0x57634a], core: 0x3b442e, bark: 0x5c5648, moss: 0x808646 },
 } as const satisfies Record<string, Tones>;
 export type ToneId = keyof typeof TONES;

@@ -14,7 +14,7 @@ export function campfire(big: number, lit: boolean, rest: boolean): P[] {
   ];
   if (lit) {
     out.push(...flame(0, 0.1, 0, 0.86 * big, 3), ...at(flame(0, 0, 0, 0.5 * big, 7), [0.15 * big, 0.08, 0.1 * big], 40), ...at(flame(0, 0, 0, 0.42 * big, 9), [-0.16 * big, 0.08, 0.05 * big], 120));
-    out.push(...[0, 1, 2, 3, 4, 5].map((i): P => ({ shape: 'crystal', bone: B, r: 0.018, h: 0.05, sides: 4, pos: [(hash(i + 20) - 0.5) * 0.5 * big, (0.8 + hash(i + 30) * 0.7) * big, (hash(i + 40) - 0.5) * 0.4 * big], color: RK.gold, emissive: 1 })));
+    out.push(...[0, 1, 2, 3, 4, 5].map((i): P => ({ shape: 'crystal', bone: B, r: 0.024, h: 0.085, sides: 4, pos: [(hash(i + 20) - 0.5) * 0.5 * big, (0.8 + hash(i + 30) * 0.7) * big, (hash(i + 40) - 0.5) * 0.4 * big], color: 0xe8741c, emissive: 1 })));
   } else out.push(...[0, 1, 2, 3, 4, 5, 6].map((i): P => ({ shape: 'sphere', bone: B, r: 0.06, detail: 0, pos: [(hash(i) - 0.5) * 0.4, 0.05, (hash(i + 5) - 0.5) * 0.4], color: i % 2 ? 0xb8431c : 0x35303a, emissive: i % 2 ? 1 : undefined, mat: i % 2 ? undefined : 'stone' })));
   if (rest) {
     // tripod with kettle, two bedrolls, a leaning blade
@@ -93,14 +93,14 @@ export const tent = (v: number): P[] => {
       7,
       5,
       c,
-      { band: (u, q) => (q > 0.84 ? 0.72 : u > 0.42 && u < 0.6 && q > 0.35 && q < 0.7 ? 0.78 : 1) },
+      { mat: 'leather', band: (u, q) => (q > 0.84 ? 0.72 : u > 0.42 && u < 0.6 && q > 0.35 && q < 0.7 ? 0.78 : 1) },
     );
   return [
     side(1),
     side(-1),
     // back wall and the folded entrance flaps
-    sheet((u, q) => [(u - 0.5) * 2 * w * q, h - 0.1 - q * (h - 0.12), -l * 0.92], 4, 4, c, { shade: 0.8 }),
-    ...[-1, 1].map((s) => sheet((u, q) => [s * (0.08 + q * w * 0.92 - u * 0.24 * q), h - 0.06 - q * (h - 0.1), l * 0.98 + Math.sin(u * 7) * 0.05 + 0.05], 4, 5, c, { shade: 1.12 })),
+    sheet((u, q) => [(u - 0.5) * 2 * w * q, h - 0.1 - q * (h - 0.12), -l * 0.92], 4, 4, c, { mat: 'leather', shade: 0.8 }),
+    ...[-1, 1].map((s) => sheet((u, q) => [s * (0.08 + q * w * 0.92 - u * 0.24 * q), h - 0.06 - q * (h - 0.1), l * 0.98 + Math.sin(u * 7) * 0.05 + 0.05], 4, 5, c, { mat: 'leather', shade: 1.12 })),
     beam([-0.06, 0, l + 0.06], [0.02, h + 0.22, l + 0.02], 0.036, v, { round: true }),
     beam([0.05, 0, -l], [0, h + 0.12, -l], 0.036, v + 1, { round: true }),
     beam([0.02, h - 0.02, l + 0.12], [0, h - 0.04, -l - 0.08], 0.03, v + 2, { round: true }),

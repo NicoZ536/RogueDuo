@@ -10,7 +10,7 @@
  * next wave already comes in when only a quarter of the current one (at most three) is left standing.
  *
  * Budget = base(room type, layer) × difficulty × players × modifiers:
- *   base      13 + 2.2·layer (capped at 40) for combat; other kinds scale it (see BUDGET_FACTOR)
+ *   base      25 + 3·layer (capped at 64) for combat; other kinds scale it (see BUDGET_FACTOR)
  *   difficulty  1 + 0.15 · DifficultyDef.order
  *   players     ×1.5 with two players
  */
@@ -87,7 +87,7 @@ export function buildEnemyPool(region: RegionDef | null | undefined, stage: numb
 
 export function encounterBudget(w: World, kind: EncounterKind, layer: number, mul = 1): number {
   const diff = DB.difficulties.find(w.difficultyId);
-  const base = Math.min(40, 13 + 2.2 * layer);
+  const base = Math.min(64, 25 + 3 * layer);
   return base * BUDGET_FACTOR[kind] * (1 + 0.15 * (diff ? diff.order : 0)) * (w.playerCount() > 1 ? 1.5 : 1) * mul;
 }
 

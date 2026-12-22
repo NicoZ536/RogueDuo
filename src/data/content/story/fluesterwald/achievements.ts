@@ -46,7 +46,7 @@ const cosmetics: CosmeticDef[] = [
     name: 'Herbstlaub',
     desc: 'Rotgoldene Blätter, die um euch fallen – und liegen bleiben.',
     kind: 'aura',
-    value: 'fx_aura_herbstlaub',
+    value: '#d0662a',
     unlockDesc: 'Lasst den Wald welken.',
   },
 ];

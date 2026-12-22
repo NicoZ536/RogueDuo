@@ -3,7 +3,8 @@
  * Translates ViewEntity state (flags, status mask, anim fields, velocity) into ModelInstance transforms,
  * material uniforms and animator inputs, including death + dissolve "ghosts" after the entity is gone.
  */
-import { Color } from 'three';
+import { downedSign } from '../fx/markers';
+import { Color, Vector4 } from 'three';
 import { statusBit } from '../../shared/ids';
 import { angleDiff, clamp01 } from '../../shared/math';
 import { EntFlag, EntKind } from '../../sim/api';
@@ -12,11 +13,17 @@ import { AnimMode, createAnimInput } from '../anim/animator';
 import type { AnimInput } from '../anim/animator';
 import { ANIM_IDS } from '../../data/types';
 import type { ModelInstance } from '../models/instance';
+import { ActorClock, throwArc } from '../fx/feel';
+import type { MotionSample } from '../fx/trails';
 import { ART } from '../visualIds';
 import { DecalShape } from './batches';
+import { ImpactClock } from './impact';
+import type { ActorLods } from './lod';
 import type { HealthBarBatch } from './overlays';
 import type { VisualContext } from './registries';
 
+/** Seconds after the impact marker at which a blow is frozen (blade already in the body). */
+const CONTACT = 0.022;
 const S_BURN = statusBit('burn');
 const S_POISON = statusBit('poison');
 const S_BLEED = statusBit('bleed');
@@ -33,6 +40,7 @@ const S_FEAR = statusBit('fear') | statusBit('confuse');
 const A_SPAWN = ANIM_IDS.indexOf('spawn');
 const A_REVIVE = ANIM_IDS.indexOf('revive');
 const A_BURROW = ANIM_IDS.indexOf('burrow');
+const A_DASH = ANIM_IDS.indexOf('dash');
 
 const TINT_BURN = new Color(0xff7a3c);
 const TINT_POISON = new Color(0x8fd94a);
@@ -46,6 +54,10 @@ const COL_ELITE = new Color(ART.coronaGold);
 const COL_BOSS = new Color(ART.blood);
 const COL_SHIELD = new Color(ART.soulCyan);
 const tmpColor = new Color();
+/** Colours of weapon strokes: heroes cut in gold leaf, enemies in dull red. */
+const STROKE_HERO = 0xffb850;
+const STROKE_ENEMY = 0xe8502c;
+const sample: MotionSample = { ent: 0, inst: null as unknown as ModelInstance, anim: 0, animSeq: 0, sinceImpact: 0, rate: 1, x: 0, y: 0, color: 0, isPlayer: false, hostile: false };
 
 export interface ActorFrameInfo {
   /** Camera focus (sim) for LOD / shadow decisions. */
@@ -62,6 +74,8 @@ export interface ActorFrameInfo {
   shadowsOff: boolean;
   animLod: boolean;
   lowPreset: boolean;
+  /** Cheaper geometry for crowds. */
+  lods?: ActorLods;
 }
 
 export class ActorVisual {
@@ -106,8 +120,24 @@ export class ActorVisual {
   private lodAccum = 0;
   private hp = 1;
   private barFlash = 0;
+  /** Health shown before the last wound; drains after a short hold. */
+  private barTrail = 1;
+  private barHold = 0;
   private visible = true;
   private wasBurrowed = false;
+  private readonly clock = new ActorClock();
+  /** Moment of contact of the running action (animDur also holds the recovery). */
+  private readonly contact = new ImpactClock();
+  /** Cosmetics: dye of the cloth, glow of the weapon (alpha 0 = none), colour of strokes / aura (-1 = none). */
+  readonly dye = new Vector4(1, 1, 1, 0);
+  readonly weaponGlow = new Vector4(1, 1, 1, 0);
+  strokeColor = -1;
+  auraColor = -1;
+  private blinkT = 0;
+  // throw of the dying body
+  private throwDir = 0;
+  private throwForce = 0;
+  private throwT = 1;
 
   /** Bind to a new entity. */
   begin(e: ViewEntity, instance: ModelInstance, resKey: string, defScale: number): void {
@@ -131,10 +161,16 @@ export class ActorVisual {
     this.glow = 0;
     this.lodAccum = 0;
     this.barFlash = 0;
+    this.clock.reset();
+    this.contact.reset();
+    this.blinkT = 0;
+    this.throwForce = 0;
+    this.throwT = 1;
     this.spawnFade = 1;
     this.accentOverride = false;
     this.yaw = Math.PI / 2 - e.facing;
     this.hp = e.maxHp > 0 ? e.hp / e.maxHp : 1;
+    this.barTrail = this.hp;
     instance.resetFx();
     instance.animator.reset(e.id);
     instance.mesh.visible = true;
@@ -156,6 +192,7 @@ export class ActorVisual {
   hit(fromX: number, fromY: number, strength: number, crit: boolean): void {
     this.flash = crit ? 1.4 : 1;
     this.barFlash = 1;
+    this.barHold = 0.28;
     const inst = this.instance;
     if (!inst) return;
     let dx = this.x - fromX;
@@ -175,8 +212,23 @@ export class ActorVisual {
   }
 
   /** The sim reported the death (event) — also covers entities that vanish in the same tick. */
-  markDying(): void {
+  markDying(dir?: number, force?: number): void {
+    if (!this.dying && dir !== undefined && force !== undefined && force > 0.05) {
+      this.throwDir = dir;
+      this.throwForce = Math.min(4, force);
+      this.throwT = 0;
+    }
     this.dying = true;
+  }
+
+  /** The sim announced an action of this actor with its wind-up in seconds. */
+  castStarted(windup: number): void {
+    this.contact.cast(windup);
+  }
+
+  /** Hurt feedback of the local hero: the figure blinks three times. */
+  blink(): void {
+    this.blinkT = 0.3;
   }
 
   get isDying(): boolean {
@@ -200,8 +252,10 @@ export class ActorVisual {
     this.flags = e.flags;
     const flags = e.flags;
     const tpl = inst.template;
-    this.x = e.x;
-    this.y = e.y;
+    const clock = this.clock;
+    clock.step(ctx.feel ? ctx.feel.rateOf(e.id) : 1, e.x, e.y, e.animSeq, dt);
+    this.x = e.x + clock.offX;
+    this.y = e.y + clock.offY;
     this.z = e.z;
     this.scale = tpl.scale * this.defScale * (e.scale > 0 ? e.scale : 1);
     this.hp = e.maxHp > 0 ? clamp01(e.hp / e.maxHp) : 1;
@@ -230,7 +284,15 @@ export class ActorVisual {
     inp.anim = e.anim;
     inp.animSeq = e.animSeq;
     inp.animDur = e.animDur;
-    inp.animTime = e.animTime;
+    const impact = this.contact.step(dt, e.kind, e.def, e.anim, e.animSeq, e.animDur);
+    inp.windup = impact;
+    // a hit stop must freeze the CONTACT, not the last frame of the wind-up: step just past the impact marker
+    if (clock.rate === 0 && e.animDur > 0.02) {
+      const shown = e.animTime - clock.lag;
+      const contact = impact + CONTACT;
+      if (shown < contact && shown > impact - 0.09) clock.lag = e.animTime - contact;
+    }
+    inp.animTime = Math.max(0, e.animTime - clock.lag);
     const s = Math.sin(this.yaw);
     const c = Math.cos(this.yaw);
     const inv = 1 / Math.max(0.2, this.scale);
@@ -244,7 +306,21 @@ export class ActorVisual {
     if (burrowed && !this.wasBurrowed && !this.first) inst.animator.playLocal(A_BURROW);
     this.wasBurrowed = burrowed;
 
-    this.present(ctx, info, dt, status, e.hp, e.maxHp, e.shield);
+    this.present(ctx, info, dt * clock.rate, dt, status, e.hp, e.maxHp, e.shield);
+    if (this.visible && ctx.trails && !dead && inst.mesh.visible) {
+      sample.ent = e.id;
+      sample.inst = inst;
+      sample.anim = e.anim;
+      sample.animSeq = e.animSeq;
+      sample.sinceImpact = inp.animTime - impact;
+      sample.rate = clock.rate;
+      sample.x = this.x;
+      sample.y = this.y;
+      sample.isPlayer = this.isPlayer;
+      sample.hostile = this.kind === EntKind.Enemy;
+      sample.color = e.anim === A_DASH && this.isPlayer ? (this.strokeColor >= 0 ? this.strokeColor : this.entId === info.partnerEnt ? 0x5fe6e0 : 0xffc65c) : sample.hostile ? STROKE_ENEMY : this.strokeColor >= 0 ? this.strokeColor : STROKE_HERO;
+      ctx.trails.track(sample);
+    }
     this.first = false;
   }
 
@@ -259,11 +335,12 @@ export class ActorVisual {
     inp.mode = AnimMode.Dead;
     inp.frozen = false;
     inp.stunned = false;
-    this.present(ctx, info, dt, 0, 0, 1, 0);
+    this.present(ctx, info, ctx.feel ? dt * ctx.feel.worldRate : dt, dt, 0, 0, 1, 0);
     return this.dissolve < 1;
   }
 
-  private present(ctx: VisualContext, info: ActorFrameInfo, dt: number, status: number, hp: number, maxHp: number, shield: number): void {
+  /** `dt` = the figure's own time (hit stop, slow motion), `real` = wall clock (flashes, bars). */
+  private present(ctx: VisualContext, info: ActorFrameInfo, dt: number, real: number, status: number, hp: number, maxHp: number, shield: number): void {
     const inst = this.instance as ModelInstance;
     const tpl = inst.template;
     const flags = this.flags;
@@ -288,6 +365,8 @@ export class ActorVisual {
       this.lodAccum = 0;
     }
     this.visible = visible;
+    // crowds of ordinary enemies use the simplified figure (heroes, elites and bosses never do)
+    if (info.lods && this.kind === EntKind.Enemy) inst.mesh.geometry = flags & (EntFlag.Boss | EntFlag.Miniboss | EntFlag.Elite) ? tpl.geometry : info.lods.pick(tpl.geometry);
 
     // ── death / dissolve ──────────────────────────────────────────────────────────────────────────────
     if (dead) {
@@ -313,16 +392,30 @@ export class ActorVisual {
 
     // ── transform ─────────────────────────────────────────────────────────────────────────────────────
     const sink = this.burrow * height * 1.05;
-    inst.setTransform(this.x, this.z - sink, this.y, this.yaw, this.scale);
+    let lift = 0;
+    let tilt = 0;
+    if (this.throwT < 1) {
+      // thrown body: a flat arc, turning so that it falls on its back away from the blow
+      this.throwT = Math.min(1, this.throwT + dt / 0.6);
+      const t = this.throwT * 0.6;
+      lift = throwArc(t, this.throwForce);
+      tilt = Math.min(0.75, 0.3 + this.throwForce * 0.22) * Math.sin(Math.PI * Math.min(1, t / 0.42));
+      const want = Math.PI / 2 - (this.throwDir + Math.PI);
+      this.yaw += angleDiff(this.yaw, want) * (1 - Math.exp(-16 * dt));
+    }
+    inst.setTransform(this.x, this.z - sink + lift, this.y, this.yaw, this.scale);
+    if (tilt > 0.001) inst.tilt(Math.cos(this.throwDir), Math.sin(this.throwDir), tilt);
     const show = visible && this.dissolve < 1 && opacity > 0.02;
     inst.mesh.visible = show;
     inst.mesh.castShadow = show && d2 < info.shadowRange * info.shadowRange && this.dissolve < 0.25 && opacity > 0.6;
 
     // ── material uniforms ─────────────────────────────────────────────────────────────────────────────
     const fx = inst.fx;
-    this.flash = Math.max(0, this.flash - dt / 0.06);
+    // the flash runs in real time: it is over before the freeze is
+    this.flash = Math.max(0, this.flash - real / 0.06);
+    this.blinkT = Math.max(0, this.blinkT - real);
     const B = fx.uFxB.value;
-    B.x = Math.min(1, this.flash);
+    B.x = Math.min(1, Math.max(this.flash, this.blinkT > 0 && Math.sin(this.blinkT * 63) > 0.1 ? 0.55 : 0));
     B.y = this.dissolve;
     B.z = opacity;
 
@@ -390,6 +483,10 @@ export class ActorVisual {
 
     // accent: channeling pulses, corpses cool down
     const A = fx.uFxA.value;
+    if (this.isPlayer) {
+      fx.uFxE.value.copy(this.weaponGlow);
+      fx.uFxF.value.copy(this.dye);
+    }
     const base = this.accentOverride ? this.accent : tpl.accent;
     let glowMul = 1;
     if (flags & EntFlag.Channeling) glowMul = 1.35 + 0.3 * Math.sin(ctx.time * 12);
@@ -414,22 +511,30 @@ export class ActorVisual {
       ctx.decals.push(DecalShape.Rune, this.x, this.y, r, r, 0, tmpColor.getHex(), 1.2, 0.85 * presence, 1, 0, 0.03, 0.03, 0.6, this.entId);
     }
     // the two heroes stand in their own small corona: gold = you, cyan = your partner
-    if (this.isPlayer && !dead && presence > 0.05 && (this.entId === info.localEnt || this.entId === info.partnerEnt)) {
+    if (this.isPlayer && !dead && !(flags & EntFlag.Downed) && presence > 0.05 && (this.entId === info.localEnt || this.entId === info.partnerEnt)) {
       const own = this.entId === info.localEnt;
       const r = tpl.shadowRadius * rel * 1.85;
       ctx.decals.push(DecalShape.Corona, this.x, this.y, r, r, Math.PI / 2 - this.yaw, own ? 0xffc65c : 0x5fe6e0, 0.95, presence, 1, 0, 0.03, 0.03, 0.8, own ? 1 : 2);
     }
 
+    if (this.isPlayer && flags & EntFlag.Downed && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
+
     // ── health bar ────────────────────────────────────────────────────────────────────────────────────
-    this.barFlash = Math.max(0, this.barFlash - dt * 5);
+    this.barFlash = Math.max(0, this.barFlash - real * 5);
     if (info.showHealthBars && !dead && !this.isPlayer && (flags & EntFlag.Boss) === 0 && maxHp > 0 && presence > 0.3) {
       const frac = clamp01(hp / maxHp);
       const special = (flags & (EntFlag.Elite | EntFlag.Miniboss)) !== 0;
-      if (frac < 0.999 || special || shield > 0) {
+      this.barHold -= real;
+      if (this.barTrail < frac) this.barTrail = frac;
+      else if (this.barHold <= 0) this.barTrail = Math.max(frac, this.barTrail - real * 1.4);
+      const stagger = ctx.feel ? ctx.feel.staggerOf(this.entId) : null;
+      if (frac < 0.999 || special || shield > 0 || stagger) {
         const friendly = this.kind === EntKind.Summon || this.kind === EntKind.Npc;
         const halfW = (special ? 0.62 : 0.42) * Math.sqrt(Math.max(0.5, this.defScale));
         const color = friendly ? 0x6fd66a : special ? 0xe0a030 : 0xc23a44;
-        info.bars.push(this.x, this.y, this.z + height + 0.32, halfW, special ? 0.085 : 0.062, frac, clamp01(shield / maxHp), color, this.barFlash * 0.6);
+        const top = this.z + height + 0.32;
+        info.bars.push(this.x, this.y, top, halfW, special ? 0.08 : 0.055, frac, clamp01(shield / maxHp), color, this.barFlash, this.barTrail);
+        if (stagger) info.bars.pushStagger(this.x, this.y, top, halfW * 0.86, stagger.open > 0 ? Math.max(0, stagger.open / stagger.openDur) : stagger.value, stagger.open > 0, stagger.flash, ctx.time);
       }
     }
   }
@@ -443,6 +548,7 @@ export class ActorVisual {
     if (inst) {
       inst.mesh.visible = false;
       inst.mesh.castShadow = false;
+      inst.mesh.geometry = inst.template.geometry;
     }
     return inst;
   }

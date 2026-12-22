@@ -222,6 +222,28 @@ class Field {
       tryCell(c + l.w);
     }
   }
+
+  /** Goal in a one-cell niche between props: head for the reachable cell next to it (pickups fly the last bit). */
+  connect(w: World, gx: number, gy: number, ax: number, ay: number): void {
+    const l = w.layout;
+    if (this.dist[Math.floor(ay) * l.w + Math.floor(ax)] !== -1) return;
+    this.build(w, ax, ay);
+    let best = -1;
+    let bd = 9;
+    for (let oy = -3; oy <= 3; oy++) {
+      for (let ox = -3; ox <= 3; ox++) {
+        const x = Math.floor(gx) + ox;
+        const y = Math.floor(gy) + oy;
+        if (x < 0 || y < 0 || x >= l.w || y >= l.h || this.dist[y * l.w + x] < 0) continue;
+        const d = (x + 0.5 - gx) ** 2 + (y + 0.5 - gy) ** 2;
+        if (d < bd) {
+          bd = d;
+          best = y * l.w + x;
+        }
+      }
+    }
+    this.build(w, best < 0 ? gx : (best % l.w) + 0.5, best < 0 ? gy : Math.floor(best / l.w) + 0.5);
+  }
 }
 
 export interface BotOptions {
@@ -314,6 +336,7 @@ export class Bots {
     if (f.key !== key || this.tick % 20 === i) {
       f.key = key;
       f.build(w, gx, gy);
+      f.connect(w, gx, gy, a.x, a.y);
     }
     const l = w.layout;
     const cx = Math.floor(a.x);
@@ -420,6 +443,7 @@ export class Bots {
       if (!run.ready[i]) sim.command(i, { c: 'ready', ready: true });
       return;
     }
+    if (run.cutscene || run.dialog) this.goal[i].tick++; // reading does not count against the current goal
     if (run.cutscene) {
       this.input(i, 0, 0, 0);
       if (this.cutscene !== run.cutscene) {

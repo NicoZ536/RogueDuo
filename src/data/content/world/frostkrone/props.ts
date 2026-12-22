@@ -89,7 +89,10 @@ export const FK_PROPS: PropDef[] = [
   { id: 'fk_sled_wreck', visual: 'fk_sled_wreck', radius: 1.1, destructible: { hp: 70, loot: 'loot_prop' }, region: R },
   // Walkable dressing on Tile.Bridge cells (collapses with hz_collapsing_ice).
   { id: 'fk_ice_bridge', visual: 'fk_ice_bridge', radius: 0, region: R },
-  // Boss arena only: the coffin. Blocks movement, is never a target and absorbs nothing (not tall).
+  // Story camp (staging camp_snow): the bedrolls are two, and nobody comments on it; the fire has long gone out.
+  { id: 'fk_bedroll', visual: 'fk_bedroll', radius: 0, region: R },
+  { id: 'fk_campfire_out', visual: 'fk_campfire_out', radius: 0.5, region: R },
+  // The coffin of the boss arena and its anteroom. Blocks movement, is never a target, absorbs nothing (not tall).
   { id: 'fk_ice_coffin', visual: 'fk_ice_coffin', radius: 1.6, region: R },
 ];
 

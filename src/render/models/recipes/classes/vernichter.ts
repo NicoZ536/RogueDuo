@@ -9,7 +9,7 @@ import type { ModelRecipe, PartDef } from '../../types';
 import { weaponSets } from '../../weapons';
 import './anim/vernichter';
 import { HERO_BODY } from './proportions';
-import { DISC, GILT } from './shared';
+import { DISC, GILT, fist } from './shared';
 import './weapons/vernichter';
 
 const vernichter: ModelRecipe = {
@@ -21,9 +21,9 @@ const vernichter: ModelRecipe = {
   shadowRadius: 0.66,
   anim: { walkSpeed: 1.7, runSpeed: 4.6 },
   chains: [
-    { name: 'cape', bone: 'chest', pos: [0, 0.2, -0.19], dir: [0, -1, -0.3], segments: 4, segLen: 0.29, stiffness: 34, damping: 6.5, drag: 1.4, sway: 3 },
-    { name: 'plume', bone: 'head', pos: [0, 0.27, -0.06], dir: [0, -0.62, -0.8], segments: 3, segLen: 0.15, stiffness: 46, damping: 6, drag: 1.2, sway: 4 },
-    { name: 'tabard', bone: 'hips', pos: [0, 0, 0.17], dir: [0, -1, 0.05], segments: 3, segLen: 0.18, stiffness: 55, damping: 8, drag: 0.7, sway: 1.5 },
+    { name: 'cape', bone: 'chest', pos: [0, 0.2, -0.19], dir: [0, -1, -0.3], segments: 4, segLen: 0.29, stiffness: 34, damping: 6.5, drag: 1.4, sway: 3, hang: 0.75 },
+    { name: 'plume', bone: 'head', pos: [0, 0.27, -0.06], dir: [0, -0.62, -0.8], segments: 3, segLen: 0.15, stiffness: 46, damping: 6, drag: 1.2, sway: 4, hang: 0.4 },
+    { name: 'tabard', bone: 'hips', pos: [0, 0, 0.17], dir: [0, -1, 0.05], segments: 3, segLen: 0.18, stiffness: 55, damping: 8, drag: 0.7, sway: 1.5, hang: 0.6 },
   ],
   parts: [
     // ── body core ─────────────────────────────────────────────────────────────────────────────────────────
@@ -52,16 +52,16 @@ const vernichter: ModelRecipe = {
     // skirt of plates: outer thighs and back
     { shape: 'shell', bone: 'thigh_L', r: [0.165, 0.32, 0.17], az: [5, 175], pol: [56, 122], thickness: 0, segs: [7, 3], pos: [0.0, 0.17, 0], color: 'metal', shade: 0.92, mirror: true },
     { shape: 'shell', bone: 'thigh_L', r: [0.172, 0.33, 0.177], az: [5, 175], pol: [114, 124], thickness: 0, segs: [7, 2], pos: [0.0, 0.17, 0], color: GILT, mat: 'metal', gloss: 0.6, mirror: true },
-    { shape: 'ribbon', bone: '', chain: 'tabard', width: 0.19, width2: 0.17, cols: 5, folds: 1, foldDepth: 0.016, jag: 0.4, color: 'secondary' },
+    { shape: 'ribbon', bone: '', chain: 'tabard', width: 0.19, width2: 0.17, cols: 5, folds: 1, foldDepth: 0.016, jag: 0.4, color: 'secondary', dye: true },
     // ── fur mantle: ash-white, three rows of tufts ────────────────────────────────────────────────────────
     { shape: 'lathe', bone: 'chest', profile: [[0.27, 0.13], [0.31, 0.2], [0.25, 0.29], [0.12, 0.33]], sides: 14, subdiv: 1, squash: [1.12, 0.84], pos: [0, 0, -0.03], color: 0xa79c8e, mat: 'fur' },
     tufts('chest', [0, 0.0, -0.03], 0.31, 0.235, [
       { y: 0.18, k: 1.02, n: 20, len: 0.2, droop: 58, w: 0.32 },
       { y: 0.25, k: 0.9, n: 18, len: 0.19, droop: 34, w: 0.34 },
       { y: 0.31, k: 0.62, n: 13, len: 0.17, droop: 14, w: 0.36 },
-    ], { color: 0xcfc5b4, seed: 3 }),
+    ], { color: 0xcfc5b4, seed: 3, arc: [46, 314] }),
     // ── cape with the sewn eclipse ────────────────────────────────────────────────────────────────────────
-    { shape: 'ribbon', bone: '', chain: 'cape', width: 0.62, width2: 1.02, cols: 12, folds: 3, foldDepth: 0.06, bow: 0.12, rows: 2, jag: 0.6, color: 'secondary' },
+    { shape: 'ribbon', bone: '', chain: 'cape', width: 0.62, width2: 1.02, cols: 12, folds: 3, foldDepth: 0.06, bow: 0.12, rows: 2, jag: 0.6, color: 'secondary', dye: true },
     { shape: 'cyl', bone: 'cape_1', r: 0.17, h: 0.05, sides: 20, pos: [0, -0.17, -0.13], rot: [-73, 0, 0], color: DISC, mat: 'cloth' },
     { shape: 'torus', bone: 'cape_1', r: 0.19, tube: 0.022, segs: 18, sides: 4, pos: [0, -0.17, -0.14], rot: [-73, 0, 0], scale: [1, 1, 1], color: GILT, mat: 'metal', gloss: 0.5 },
     // ── great helm: narrow, forward pointed visor, ember slit, gilt brow, plume ───────────────────────────
@@ -71,7 +71,7 @@ const vernichter: ModelRecipe = {
     { shape: 'loft', bone: 'head', path: [[0.118, 0.105, 0.075, 0.012, 0.016], [0.07, 0.082, 0.155, 0.014, 0.018], [0.012, 0.062, 0.19, 0.012, 0.018]], sides: 5, subdiv: 1, color: 'accent', emissive: 1, mirror: true },
     { shape: 'loft', bone: 'head', path: [[0.136, 0.17, 0.02, 0.012, 0.022], [0.098, 0.135, 0.13, 0.014, 0.026], [0, 0.105, 0.196, 0.016, 0.03]], sides: 5, subdiv: 1, color: GILT, mat: 'metal', gloss: 0.7, mirror: true },
     { shape: 'loft', bone: 'head', path: [[0, 0.16, 0.13, 0.012, 0.02], [0, 0.265, 0.06, 0.016, 0.035], [0, 0.3, -0.04, 0.018, 0.04], [0, 0.24, -0.14, 0.012, 0.025]], sides: 6, subdiv: 1, color: GILT, mat: 'metal', gloss: 0.7 },
-    { shape: 'ribbon', bone: '', chain: 'plume', width: 0.1, width2: 0.2, thickness: 0.09, cols: 6, folds: 2, foldDepth: 0.03, jag: 0.8, color: 'secondary', shade: 1.15, mat: 'fur' },
+    { shape: 'ribbon', bone: '', chain: 'plume', width: 0.1, width2: 0.2, thickness: 0.09, cols: 6, folds: 2, foldDepth: 0.03, jag: 0.8, color: 'secondary', shade: 1.15, mat: 'fur', dye: true },
     // ── pauldrons: three lames, gilt rims, one great horn each ────────────────────────────────────────────
     // (the big lame rides on the chest so the silhouette stays calm while the arms swing)
     { shape: 'shell', bone: 'chest', r: [0.205, 0.17, 0.225], az: [0, 360], pol: [0, 92], thickness: 0, segs: [12, 4], pos: [0.385, 0.25, 0], rot: [0, 0, -20], color: 'metal', shade: 1.05, mirror: true },
@@ -83,7 +83,7 @@ const vernichter: ModelRecipe = {
     // ── gauntlets ─────────────────────────────────────────────────────────────────────────────────────────
     { shape: 'loft', bone: 'forearm_L', path: [[0, 0.05, -0.03, 0.05], [0, 0.0, -0.01, 0.098], [0, -0.12, 0, 0.105], [0, -0.27, 0, 0.078]], sides: 8, power: 2.3, capStart: 'round', capEnd: 'flat', color: 'metal', mirror: true },
     { shape: 'lathe', bone: 'forearm_L', profile: [[0.084, -0.02], [0.096, 0.0], [0.084, 0.02]], sides: 10, pos: [0, -0.25, 0], color: GILT, mat: 'metal', gloss: 0.7, mirror: true },
-    { shape: 'loft', bone: 'hand_L', path: [[0, 0.02, 0, 0.055, 0.06], [0, -0.06, 0.005, 0.068, 0.078], [0, -0.12, 0.01, 0.05, 0.06]], sides: 6, power: 2.6, color: 'metal', shade: 0.8, mirror: true },
+    fist(0.066, { color: 'metal', mat: 'metal', shade: 0.8 }),
     // ── legs: knee cops, greaves with a ridge, pointed sabatons ───────────────────────────────────────────
     { shape: 'loft', bone: 'shin_L', path: [[0, 0.1, 0.03, 0.07, 0.075], [0, 0.02, 0.045, 0.1, 0.105], [0, -0.08, 0.03, 0.078, 0.08]], sides: 8, power: 2.2, color: 'metal', shade: 1.1, mirror: true },
     { shape: 'loft', bone: 'shin_L', path: [[0, -0.06, 0.014, 0.092, 0.1], [0, -0.18, 0.008, 0.1, 0.108], [0, -0.38, 0.0, 0.074, 0.082]], sides: 9, power: 2.2, capStart: 'flat', capEnd: 'flat', color: 'metal', mirror: true },

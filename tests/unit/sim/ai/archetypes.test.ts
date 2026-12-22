@@ -6,7 +6,7 @@ import { brainOf } from '../../../../src/sim/ai/brain';
 import { navField } from '../../../../src/sim/ai/nav';
 import { isBurrowed } from '../../../../src/sim/ai/archetypes/special';
 import type { AiArchetype, BossDef } from '../../../../src/data/types';
-import { EntFlag } from '../../../../src/sim/api';
+import { EntFlag, Tile } from '../../../../src/sim/api';
 import { Recorder, attack, bossDef, enemy, loadout, mkRoom, obstacleRoom, openRoom, put, spawn, sturdy, walkTo } from './kit';
 
 const MELEE = attack('t_ai_hit', 'melee_arc', { range: [0, 1.4], cooldown: 1.2 });
@@ -250,5 +250,35 @@ describe('shared brain', () => {
     rec.run(6);
     expect(rec.events.some((ev) => ev.t === 'heal' && ev.target === ally.id)).toBe(true);
     expect(Math.hypot(s.x - p.x, s.y - p.y)).toBeGreaterThan(5);
+  });
+
+  it('support: two healers alone do not hide behind each other, they attack', () => {
+    const sim = mkRoom([loadout('vernichter')], openRoom());
+    const w = sim.world;
+    const p = sturdy(sim, 0);
+    put(sim, 0, 10, 15);
+    spawn(w, DEFS.support, 17, 14);
+    spawn(w, DEFS.support, 17, 16);
+    const rec = new Recorder(sim);
+    rec.run(10);
+    expect(rec.damage.some((d) => d.target === p.id)).toBe(true);
+  });
+
+  it('leaper: finds a player standing still behind a short wall instead of circling out of sight', () => {
+    const l = openRoom();
+    // the wall is long enough to hide the player from the whole near half of the orbit
+    for (let y = 11; y <= 19; y++) l.tiles[y * l.w + 13] = Tile.Wall;
+    const sim = mkRoom([loadout('vernichter')], l);
+    const w = sim.world;
+    const p = sturdy(sim, 0);
+    put(sim, 0, 11.5, 15);
+    for (const y of [13, 15, 17]) {
+      const e = spawn(w, DEFS.leaper, 16.8, y);
+      const rec = new Recorder(sim);
+      rec.run(8);
+      expect(rec.damage.some((d) => d.target === p.id), `from y ${y}`).toBe(true);
+      e.hp = 0;
+      e.alive = false;
+    }
   });
 });

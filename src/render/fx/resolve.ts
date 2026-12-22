@@ -29,7 +29,7 @@ const RECIPE_WORDS = new Map<string, FxRecipe>([
   ...W('slam quake fall bash', 'slam'),
   ...W('impact block', 'bash'),
   ...W('thrust line strike reap swing gravity-arrow', 'thrust'),
-  ...W('breath gust spray', 'breath'),
+  ...W('breath gust spray wind', 'breath'),
   ...W('front whirlwave', 'wave'),
   ...W('meteor volley rain', 'meteor'),
   ...W('implosion pull vortex drain devour maw hands close absorb inward sinkt gravity reverse', 'implode'),

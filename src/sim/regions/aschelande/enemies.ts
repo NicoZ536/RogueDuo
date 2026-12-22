@@ -119,7 +119,9 @@ const soldier = wrap('chaser', (c) => {
   const off = (line.slot - (n - 1) / 2) * c.p('formationSpacing', 1.6);
   const gx = line.x + dx * 1.4 - dy * off;
   const gy = line.y + dy * 1.4 + dx * off;
-  if (clearPath(c.w, c.e.x, c.e.y, gx, gy, c.e.radius, false)) steerTo(c, gx, gy, 0.92);
+  // whoever is ahead of the rank shortens his step until the others have closed up
+  const ahead = (c.e.x - line.x) * dx + (c.e.y - line.y) * dy;
+  if (clearPath(c.w, c.e.x, c.e.y, gx, gy, c.e.radius, false)) steerTo(c, gx, gy, Math.min(1, Math.max(0.6, 0.92 - ahead * 0.25)));
   else steerTo(c, t.x, t.y);
   commit(c, b);
   return true;

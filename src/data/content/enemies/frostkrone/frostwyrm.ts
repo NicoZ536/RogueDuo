@@ -36,10 +36,9 @@ export const FK_MB_FROSTWYRM: BossDef = {
   ai: {
     archetype: 'boss',
     params: {
-      preferredRange: 4,
-      globalCooldown: 1.1, // minimum pause between two attacks
-      turnRate: 2.4,
-      rearAttackArc: 150, // targets inside this rear arc favour the tail swipe
+      stop: 1.4,
+      comboGap: 1.1, // minimum pause between two attacks
+      turnRate: 137, // °/s
     },
   },
   arena: 'arena_frostwyrm',
@@ -56,7 +55,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
       recover: 0.5,
       dmg: 1,
       dtype: 'physical',
-      params: { length: 4.8, width: 1.6, lunge: 1.5, knockback: 1.5 },
+      params: { length: 4.8, width: 1.6, lunge: 1.5, knockback: 6 },
       anim: 'attack1',
       telegraph: 'line',
       vfx: 'slash_frost',
@@ -84,14 +83,14 @@ export const FK_MB_FROSTWYRM: BossDef = {
     {
       id: 'fk_frostwyrm_schwanzschlag',
       name: 'Schwanzschlag',
-      pattern: 'melee_arc',
+      pattern: 'fk_tail_sweep',
       cooldown: 5,
-      range: [0, 4.5],
+      range: [0, 4.6],
       windup: 0.9,
       recover: 0.7,
       dmg: 1.2,
       dtype: 'physical',
-      params: { radius: 5, arc: 200, knockback: 5, rear: 1 },
+      params: { radius: 5, arc: 200, knockback: 14, rearArc: 200, priority: 1 },
       anim: 'spin',
       telegraph: 'cone',
       vfx: 'slash_physical_big',
@@ -112,7 +111,9 @@ export const FK_MB_FROSTWYRM: BossDef = {
         travelTime: 1.4, // underground travel; a snow ridge shows the path
         radius: 3,
         trackUntil: 0.5, // the emerge circle follows the target until 0.5 s before the hit
-        knockback: 4,
+        knockback: 14,
+        firstDelay: 9,
+        needsLos: 0,
         shardCount: 8, // radial fk_proj_eissplitter on emerge
         shardDmgMul: 0.4,
       },
@@ -143,10 +144,12 @@ export const FK_MB_FROSTWYRM: BossDef = {
         igniteHold: 1.5, // interaction hold time, interrupted by damage
         crashStun: 8, // blinded and vulnerable in the centre
         crashDamageTaken: 0.2, // bonus damage taken while blinded
+        ngOrdered: 1, // Ewige Finsternis: the bowls carry the signs I and II
         soloEcho: 1, // solo: the first brazier leaves a Seelenecho that lights the second one after igniteHold
       },
       anim: 'special2',
       telegraph: 'none',
+      weight: 0,
       vfx: 'fk_blizzard_front',
       audio: 'sfx_fk_wyrm_takeoff',
     },
@@ -162,6 +165,8 @@ export const FK_MB_FROSTWYRM: BossDef = {
       dtype: 'frost',
       params: {
         air: 1, // usable only while circling
+        needsLos: 0,
+        iceSpacing: 5, // one patch of black ice every 5 m along a lane
         lanes: 3,
         laneWidth: 3,
         laneGap: 3.5, // safe strip between two lanes
@@ -207,7 +212,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
       recover: 0.8,
       dmg: 1.3,
       dtype: 'frost',
-      params: { air: 1, lanes: 2, laneWidth: 3, laneGap: 5, stagger: 0.4, cross: 1, iceDuration: 8 },
+      params: { air: 1, needsLos: 0, iceSpacing: 5, lanes: 2, laneWidth: 3, laneGap: 5, stagger: 0.4, cross: 1, iceDuration: 8 },
       status: { id: 'chill', chance: 1, stacks: 2 },
       anim: 'special1',
       zone: 'fk_zone_glatteis',
@@ -228,6 +233,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
       dmg: 0,
       dtype: 'frost',
       params: { dmgMul: 1.5, speedMul: 1.25, cooldownMul: 0.6 },
+      weight: 0,
       status: { id: 'enrage', chance: 1 },
       anim: 'roar',
       telegraph: 'none',
@@ -240,7 +246,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
       name: 'Am Grat',
       hpBelow: 1,
       attacks: ['fk_frostwyrm_biss', 'fk_frostwyrm_frostatem', 'fk_frostwyrm_schwanzschlag', 'fk_frostwyrm_auftauchen', 'fk_frostwyrm_zapfenkamm', 'fk_frostwyrm_raserei'],
-      mechanics: ['arena_hazard_cycle'],
+      mechanics: ['fk_arena_state'],
       onEnter: { announce: 'Etwas hebt den Schnee vor dem Tor. Es hat lange gewartet.', duration: 1.5 },
       music: 'music_boss_frostwyrm_p1',
       arenaState: 'grat_ruhe',
@@ -257,7 +263,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
         'fk_frostwyrm_zapfenkamm',
         'fk_frostwyrm_raserei',
       ],
-      mechanics: ['fk_twin_braziers', 'arena_hazard_cycle'],
+      mechanics: ['fk_twin_braziers', 'fk_arena_state'],
       onEnter: {
         announce: 'Der Wyrm steigt in den Sturm. Nur Feuer holt ihn herab.',
         effects: [

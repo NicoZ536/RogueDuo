@@ -36,14 +36,16 @@ void main() {
   float hot = 0.0;
   if (style < 0.5) {
     // dry brush: solid at the edge of the blade, breaking into single hairs towards the hilt and the tail
-    float hair = texture2D(tNoise, vec2(v * 0.52 + vUv.w, u * 0.16 + vUv.w * 1.7)).r;
-    float body = smoothstep(0.98 - v * 0.42 - (1.0 - u) * 0.34, 1.12 - v * 0.42 - (1.0 - u) * 0.34, hair + 0.42);
-    float lip = band(v - 0.86, 0.1) * smoothstep(1.0, 0.72, u);
-    float edge = band(v - 0.98, 0.05);
-    a = body * (0.35 + 0.5 * (1.0 - u)) * 0.85 + lip * 1.25;
-    hot = lip * 0.75;
-    cov = max(max(body * 0.6, lip), edge) * (1.0 - u * 0.65);
-    a *= 1.0 - edge * 0.85;
+    float hair = texture2D(tNoise, vec2(v * 1.35 + vUv.w, u * 0.2 + vUv.w * 1.7)).r;
+    float th = 0.98 - v * 0.46 - (1.0 - u) * 0.36;
+    float body = smoothstep(th, th + 0.07, hair + 0.42);
+    float rimmed = smoothstep(th - 0.13, th - 0.06, hair + 0.42);   // ink around every hair
+    float lip = band(v - 0.8, 0.13) * smoothstep(1.0, 0.7, u);
+    float edge = band(v - 0.96, 0.07) * smoothstep(1.0, 0.75, u);
+    a = body * (0.45 + 0.55 * (1.0 - u)) + lip * 1.1;
+    hot = lip * 0.7 + body * (1.0 - u) * 0.15;
+    cov = max(max(rimmed * 0.85, lip), edge) * (1.0 - u * 0.55);
+    a *= 1.0 - edge * 0.95;
   } else if (style < 1.5) {
     // beam: white core between two ink lines, thin parallel cuts racing along
     float av = abs(v);
@@ -59,7 +61,7 @@ void main() {
   } else if (style < 2.5) {
     // comet tail: tapers to a point, cut by lines that run with the flight
     float av = abs(v);
-    float w = (1.0 - u) * (0.72 + 0.4 * (texture2D(tNoise, vec2(u * 0.5 - uTime * 1.3, vUv.w)).r - 0.5));
+    float w = (1.0 - u) * smoothstep(-0.02, 0.16, u) * (0.8 + 0.4 * (texture2D(tNoise, vec2(u * 0.5 - uTime * 1.3, vUv.w)).r - 0.5));
     float m = clamp((w - av) / (fwidth(av) + 1e-4) + 0.5, 0.0, 1.0);
     float line = band(av - w, 0.1);
     float cut = smoothstep(0.55, 0.62, texture2D(tNoise, vec2(v * 0.45 + vUv.w, u * 0.1)).r);
@@ -72,9 +74,9 @@ void main() {
     float s1 = sin(u * 3.4 - uTime * 5.0) * 0.5;
     float l1 = band(v - s1, 0.13);
     float l2 = band(v + s1, 0.1);
-    float bead = clamp((0.34 - length(vec2(fract(u * 0.54 - uTime * 0.8) - 0.5, v * 0.28) * vec2(2.2, 1.0))) * 14.0, 0.0, 1.0);
+    float bead = clamp((0.2 - length(vec2(fract(u * 0.54 - uTime * 0.8) - 0.5, v * 0.28) * vec2(2.0, 1.0))) * 18.0, 0.0, 1.0);
     a = l1 * 1.0 + l2 * 0.7 + bead * 0.9;
-    hot = bead * 0.8;
+    hot = bead * 0.5;
     cov = max(max(band(v - s1, 0.24), band(v + s1, 0.2)) * 0.8, bead);
   }
   vec3 c = vColor.rgb;

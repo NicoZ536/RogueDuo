@@ -78,6 +78,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   hud.radius = a.radius;
   hud.moveFlags.inverted = (a.cc & CC.Confuse) !== 0;
   hud.moveFlags.flying = a.flying || p.dashT > 0;
+  hud.moveFlags.slip = p.slip !== 0 ? p.slip : undefined;
   for (let i = 0; i < SLOT_COUNT; i++) {
     const s = p.slots[i];
     const h = hud.slots[i];
@@ -93,7 +94,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   }
   const dash = p.slots[Slot.Dash].ab;
   if (dash && hud.dash) {
-    hud.dash.dist = dash.def.targeting === 'dir' ? (dash.params.distance ?? 0) : 0;
+    hud.dash.dist = dash.def.targeting === 'dir' ? (dash.params.distance ?? 0) * p.dashDistMul : 0;
     hud.dash.dur = dash.def.script === 'blink' ? 0 : (dash.params.duration ?? 0.2);
   }
   hud.ultCharge = p.ultCharge / 100;

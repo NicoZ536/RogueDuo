@@ -5,8 +5,8 @@
  *   position  f32 x3   bind-pose model space
  *   normal    f32 x3   weighted vertex normal (smooth below the part's crease angle, hard above it)
  *   color     f32 x3   linear colour (palette * shade * baked height gradient)
- *   aFx       f32 x4   emissive mask, gloss, material id (ink/glsl.ts InkMat), cavity (1 = open, lower = occluded)
- *   skinIndex u8  x4   bone index in .x (single-bone rigid skinning; the character shader only reads .x)
+ *   aFx       f32 x4   emissive mask (+2 = held item, -1 = dyeable cloth), gloss, material id (ink/glsl.ts InkMat), cavity (1 = open, lower = occluded)
+ *   skinIndex u8  x4   bone in .x; optional second bone in .y with weight .z / 255 (cloth over the legs)
  *
  * Build-time code — allocations are fine; templates are cached by the registry.
  */
@@ -283,7 +283,7 @@ function defaultGloss(part: PartDef): number {
 function surfaceOf(part: PartDef, palette: Palette, statics: boolean): Surface {
   const rgb: Vec3Tuple = [0, 0, 0];
   resolveColor(part.color, palette, rgb);
-  return { rgb, shade: part.shade ?? 1, emissive: part.emissive ?? 0, gloss: defaultGloss(part), mat: surfaceId(part, statics) };
+  return { rgb, shade: part.shade ?? 1, emissive: part.emissive ?? (part.dye ? -1 : 0), gloss: defaultGloss(part), mat: surfaceId(part, statics) };
 }
 
 function addPart(sink: Sink, rig: Rig, palette: Palette, part: PartDef, statics: boolean, scaleMul = 1): void {
@@ -503,16 +503,41 @@ function heldFor(recipe: ModelRecipe, weapon: WeaponFamilyId | null): { held: He
   return { held: recipe.held ?? null, weapon: null };
 }
 
+/** Blend cloth from its bone to the thighs: fully at the sides and the hem, not at the waist or in the middle. */
+function bindToLegs(sink: Sink, rig: Rig, from: number, amount: number): void {
+  const l = rig.index.get('thigh_L') ?? -1;
+  const r = rig.index.get('thigh_R') ?? -1;
+  if (l < 0 || r < 0) return;
+  const top = rig.restWorld[l * 3 + 1] as number;
+  const s01 = (v: number): number => {
+    const t = Math.max(0, Math.min(1, v));
+    return t * t * (3 - 2 * t);
+  };
+  for (let v = from; v < sink.skin.length / 4; v++) {
+    const x = sink.pos[v * 3] as number;
+    const down = (top + 0.02 - (sink.pos[v * 3 + 1] as number)) / Math.max(0.2, top * 0.62);
+    const w = amount * s01(down) * s01((Math.abs(x) + 0.03) / 0.2);
+    if (w < 0.01) continue;
+    sink.skin[v * 4 + 1] = x >= 0 ? l : r;
+    sink.skin[v * 4 + 2] = Math.round(w * 255);
+  }
+}
+
 /** Build a template. `weapon` selects a held set of class recipes (unknown → the recipe's first weapon). */
 export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFamilyId | null = null): ModelTemplate {
-  const rig = buildRig(recipe.archetype, recipe.proportions, recipe.chains, recipe.spinners);
-  const sink: Sink = { pos: [], nrm: [], col: [], fx: [], skin: [] };
   const { held, weapon: usedWeapon } = heldFor(recipe, weapon);
+  const rig = buildRig(recipe.archetype, recipe.proportions, held?.chains ? [...(recipe.chains ?? []), ...held.chains] : recipe.chains, recipe.spinners);
+  const sink: Sink = { pos: [], nrm: [], col: [], fx: [], skin: [] };
   for (const part of recipe.parts) {
     if (part.onlyWeapons && (!usedWeapon || !part.onlyWeapons.includes(usedWeapon))) continue;
+    const from = sink.skin.length / 4;
     addPart(sink, rig, recipe.palette, part, false);
+    if (part.legs) bindToLegs(sink, rig, from, part.legs);
   }
+  const bodyEnd = sink.fx.length;
   if (held) for (const part of held.parts) addPart(sink, rig, recipe.palette, part, false);
+  // glowing parts of the held item carry their own mark: the weapon glow cosmetic recolours only them
+  for (let i = bodyEnd; i < sink.fx.length; i += 4) if ((sink.fx[i] as number) > 0) sink.fx[i] = (sink.fx[i] as number) + 2;
   if (sink.pos.length === 0) {
     // never hand out an empty mesh
     addPart(sink, rig, recipe.palette, { shape: 'box', bone: 'root', size: [0.4, 0.4, 0.4], pos: [0, 0.2, 0] }, false);

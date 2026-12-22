@@ -101,12 +101,12 @@ export class Telegraphs {
       const style = COLORS[t.style] ?? COLORS.danger!;
       const fill = Math.min(1, t.t / t.dur);
       let alpha = Math.min(1, t.t * 12);
-      let boost = 1 + fill * 0.45;
+      let boost = 0.85 + fill * 0.3;
       const left = t.dur - t.t;
       if (left < Math.min(0.25, t.dur * 0.22)) boost += 0.35 * (0.5 + 0.5 * Math.sin(t.t * 48));
       if (t.ending >= 0) {
         alpha = 1 - t.ending / FLASH;
-        boost = 2.3;
+        boost = 1.9;
       }
       const hostile = t.hostile;
       const edge = hostile ? 0.08 : 0.035;

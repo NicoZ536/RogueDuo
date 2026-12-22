@@ -24,7 +24,7 @@ export const VW_BUCHKAEFER: EnemyDef = {
   resist: { fire: -0.5, poison: 0.2 },
   xp: 12,
   threat: 1,
-  ai: { archetype: 'chaser', params: { aggroRange: 14, surround: 1, separation: 0.8, ignoresQuicksand: 1 } },
+  ai: { archetype: 'chaser', params: { aggro: 14, surround: 1, ignoresQuicksand: 1 } },
   attacks: [
     {
       id: 'biss',
@@ -83,7 +83,7 @@ export const VW_SANDLAEUFER: EnemyDef = {
   resist: { frost: -0.15 },
   xp: 24,
   threat: 2,
-  ai: { archetype: 'leaper', params: { aggroRange: 15, leapMin: 4, leapMax: 9, circleTime: 1.2, slowDurationMul: 1.5 } },
+  ai: { archetype: 'leaper', params: { aggro: 15, orbit: 6, slowDurationMul: 1.5 } },
   attacks: [
     {
       id: 'duenensprung',
@@ -162,7 +162,7 @@ export const VW_STUNDENWAECHTER: EnemyDef = {
   statusImmune: ['bleed', 'poison', 'fear'],
   xp: 48,
   threat: 4,
-  ai: { archetype: 'guardian', params: { aggroRange: 13, guardRadius: 6, turnRate: 110, protectAllies: 1, attacksPerWind: 3 } },
+  ai: { archetype: 'guardian', params: { aggro: 13, protectRadius: 6, turnRate: 110, blockArc: 120, blockReduce: 0.5 } },
   attacks: [
     {
       id: 'hammerschlag',
@@ -174,7 +174,7 @@ export const VW_STUNDENWAECHTER: EnemyDef = {
       recover: 0.8,
       dmg: 1.5,
       dtype: 'physical',
-      params: { radius: 2.5, offset: 1.5, knockback: 3 },
+      params: { radius: 2.5, offset: 1.5, knockback: 27 },
       anim: 'attack_heavy',
       weight: 3,
       telegraph: 'circle',
@@ -255,12 +255,12 @@ export const VW_GLASSCHUETZE: EnemyDef = {
   resist: { fire: 0.3, frost: -0.15 },
   xp: 24,
   threat: 2,
-  ai: { archetype: 'kiter', params: { aggroRange: 16, preferredRange: 9, fleeRange: 4, strafe: 1, interruptOnMeleeHit: 1 } },
+  ai: { archetype: 'kiter', params: { aggro: 16, min: 5, max: 10, interruptOnMeleeHit: 1 } },
   attacks: [
     {
       id: 'brennstrahl',
       name: 'Brennstrahl',
-      pattern: 'beam',
+      pattern: 'vw_glass_beam',
       cooldown: 7,
       range: [4, 13],
       windup: 1,

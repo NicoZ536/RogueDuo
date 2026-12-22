@@ -138,4 +138,15 @@ export const VW_ZONES: ZoneDef[] = [
     tags: ['swarm', 'burnable'],
     visual: 'cloud_nature_beetles',
   },
+  {
+    // Carrier of a wandering dust devil (hazard script vw_dust_devil): position and look only, no ticks.
+    id: 'vw_zone_dust_devil',
+    name: 'Staubteufel',
+    shape: 'circle',
+    radius: 1.6,
+    duration: 600,
+    tickInterval: 1,
+    tags: ['wind'],
+    visual: 'storm_sand_small',
+  },
 ];

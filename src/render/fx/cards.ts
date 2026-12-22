@@ -61,7 +61,7 @@ void main() {
   vec3 c = vColor.rgb;
   float m = max(max(c.r, c.g), c.b);
   vec3 shade = c * 0.26 + uInk * 0.4;
-  vec3 hot = mix(c, vec3(1.0, 0.93, 0.76) * m, 0.72) * 1.35;
+  vec3 hot = mix(c, vec3(1.0, 0.9, 0.62) * m, 0.6) * 1.3;
   vec3 col = tone < 0.62 ? mix(shade, c, smoothstep(0.22, 0.6, tone)) : mix(c, hot, smoothstep(0.62, 0.94, tone));
   // ink bodies (shadow, void): the flat is black, only the highest tone glows
   col = mix(col, uInk * 0.7 + c * smoothstep(0.66, 0.96, tone) * 1.2, vMisc.y);

@@ -60,7 +60,7 @@ const ults = (c: MoveContext): MoveSet => ({ special1: summon(c, 0.4), special2:
     runSway: 3,
   };
   const c: MoveContext = { st, hold: 'book' };
-  const off: [V3, V3] = [[34, -30, 0.7], [40, -38, 0.76]];
+  const off: [V3, V3] = [[20, -22, 0.62], [62, -34, 0.84]];
   const flick = (back: [number, number], w: number, r: number, pw: number) => thrust(st, { w, r, back, out: [0, 10], hel: 4, reach: 1.05, L: off, step: 0.22, power: pw, recoil: [14, 0.1] });
-  registerMoves('hero_runenbuch', B, st, { ...commonMoves(c), cast1: flick([-60, 70], 0.18, 0.2, 0.5), shoot: flick([-60, 70], 0.12, 0.14, 0.4), ...ults(c) });
+  registerMoves('hero_runenbuch', B, st, { ...commonMoves(c), cast1: flick([-150, 60], 0.18, 0.2, 1.5), shoot: flick([-130, 60], 0.12, 0.14, 1.1), ...ults(c) });
 }

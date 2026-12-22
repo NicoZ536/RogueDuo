@@ -58,12 +58,12 @@ export function training(l: number): P[] {
   else out.push(...rack(-1.75, 0.95, 30, 3));
   // the gate behind the ring
   const gz = -2.0;
-  if (l === 1) out.push(beam([-1.0, 0, gz], [-0.94, 2.5, gz], 0.09, 1), beam([1.0, 0, gz], [0.94, 2.46, gz], 0.09, 2), beam([-1.3, 2.3, gz], [1.3, 2.36, gz], 0.08, 3), ...skull([0, 2.5, gz + 0.1], [14, 0, 0], 0.95, 1), ...hanging(0.6, 1.1, RK.ochre, [-0.48, 2.24, gz + 0.1], { seed: 3, torn: 0.4 }));
+  if (l === 1) out.push(beam([-1.0, 0, gz], [-0.94, 2.5, gz], 0.09, 1), beam([1.0, 0, gz], [0.94, 2.46, gz], 0.09, 2), beam([-1.3, 2.3, gz], [1.3, 2.36, gz], 0.08, 3), ...skull([0, 2.5, gz + 0.1], [14, 0, 0], 0.95, 1), ...hanging(0.6, 1.1, 0x7d4030, [-0.48, 2.24, gz + 0.1], { seed: 3, torn: 0.4 }));
   else {
     const h = l >= 4 ? 7 : 5;
     const top = 0.06 + h * 0.36;
     for (const s of [-1, 1]) out.push(...wall(s * 1.25 - 0.4, s * 1.25 + 0.4, gz, 0, [h, h], { seed: 2950 + s * 11, thick: 0.62, bond: 0.7, clean: l >= 4 }), block(1.0, 0.16, 0.84, s * 1.25, top, gz, 2960 + s, { tone: RK.stoneDark, clean: l >= 4 }));
-    out.push(...voussoirs(0, top - 0.22, gz, 1.02, 9, { a0: 8, a1: 172, size: [0.34, 0.4, 0.54], key: true, seed: 2970, clean: l >= 4 }), ...skull([0, top + 1.12, gz + 0.3], [18, 0, 0], l >= 4 ? 1.35 : 1.1, 1.15), ...hanging(0.62, 1.4, RK.ochre, [-1.25, top - 0.1, gz + 0.38], { seed: 5, torn: 0.2 }), ...hanging(0.62, 1.4, RK.ochre, [1.25, top - 0.1, gz + 0.38], { seed: 8, torn: 0.2 }));
+    out.push(...voussoirs(0, top - 0.22, gz, 1.02, 9, { a0: 8, a1: 172, size: [0.34, 0.4, 0.54], key: true, seed: 2970, clean: l >= 4 }), ...skull([0, top + 1.12, gz + 0.3], [18, 0, 0], l >= 4 ? 1.35 : 1.1, 1.15), ...hanging(0.62, 1.4, 0x7d4030, [-1.25, top - 0.1, gz + 0.38], { seed: 5, torn: 0.2 }), ...hanging(0.62, 1.4, 0x7d4030, [1.25, top - 0.1, gz + 0.38], { seed: 8, torn: 0.2 }));
     out.push({ shape: 'box', bone: B, size: [1.7, top - 0.1, 0.06], pos: [0, top / 2, gz - 0.2], color: 0x1a1422, mat: 'stone' });
   }
   if (l === 2) out.push(...rubble(5, 1.9, 2.3, 2980, 100, 170), ...lamp([-0.86, 1.7, gz + 0.36], 1));

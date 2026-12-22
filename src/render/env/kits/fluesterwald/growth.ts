@@ -111,7 +111,7 @@ export function trunkParts(t: TrunkSpec, bark: ColorRef, barkShade = 1): PartDef
     const len = t.r * (t.rootLen ?? 2.4) * (0.7 + rnd() * 0.6);
     const s0 = t.r * 1.25;
     const path: [number, number, number, number, number?][] = [];
-    const steps = 6;
+    const steps = t.r > 0.6 ? 6 : 4;
     let ang = a;
     let x = Math.sin(a) * s0 * 0.75;
     let z = Math.cos(a) * s0 * 0.75;
@@ -123,7 +123,7 @@ export function trunkParts(t: TrunkSpec, bark: ColorRef, barkShade = 1): PartDef
       x += Math.sin(ang) * (len / steps);
       z += Math.cos(ang) * (len / steps);
     }
-    parts.push({ shape: 'loft', bone: B, path, sides: 6, subdiv: 0, capStart: 'none', capEnd: 'none', color: bark, shade: barkShade * (0.92 + rnd() * 0.16), mat: 'bark', noise: [0.03 * t.r, 3 / t.r, i + t.seed] });
+    parts.push({ shape: 'loft', bone: B, path, sides: t.r > 0.6 ? 6 : 5, subdiv: 0, capStart: 'none', capEnd: 'none', color: bark, shade: barkShade * (0.92 + rnd() * 0.16), mat: 'bark', noise: [0.03 * t.r, 3 / t.r, i + t.seed] });
   }
   return parts;
 }
@@ -184,26 +184,21 @@ export interface CrownSpec {
   droop?: number;
 }
 
-/**
- * One sprig: a pointed leaf at the tip and two pairs of side leaves, six triangles. Reads as burin-drawn foliage at
- * play distance, where a single big card would read as a paper square.
- */
-function sprig(out: Tri, p: readonly number[], d: readonly number[], side: readonly number[], up: readonly number[], len: number, skew: number): void {
-  const at = (f: number, s: number, u: number): number[] => [0, 1, 2].map((k) => (p[k] as number) + (d[k] as number) * f * len + (side[k] as number) * s * len + (up[k] as number) * u * len);
-  const n1 = at(0.12, 0, 0.02);
-  const n2 = at(0.42, 0, 0.09);
-  const tip = at(1, skew * 0.2, -0.05);
-  // tip leaf
-  push(out, n2, at(0.66, -0.15, 0.03), tip);
-  push(out, n2, tip, at(0.62, 0.15, 0.03));
-  // side leaves, alternating so no two sprigs share a silhouette
-  push(out, n1, at(0.36 + skew * 0.1, -0.5, -0.02), at(0.44, -0.12, 0.08));
-  push(out, n1, at(0.42, 0.12, 0.08), at(0.32 - skew * 0.1, 0.5, -0.02));
-  push(out, n2, at(0.76 - skew * 0.08, -0.42, -0.03), at(0.68, -0.08, 0.06));
-  push(out, n2, at(0.66, 0.08, 0.06), at(0.72 + skew * 0.08, 0.42, -0.03));
+/** One shingle of a crown: a broad pointed leaf bunch, folded along its midrib; the halves catch different light. */
+function shingle(out: Tri, p: readonly number[], d: readonly number[], side: readonly number[], up: readonly number[], len: number, w: number, skew: number): void {
+  const at = (f: number, o: number, u: number): number[] => [0, 1, 2].map((k) => (p[k] as number) + (d[k] as number) * f * len + (side[k] as number) * o * w + (up[k] as number) * u * len);
+  const base = at(-0.12, 0, 0);
+  const tip = at(1, skew * 0.4, -0.04);
+  const mid = at(0.4, 0, 0.14);
+  const l = at(0.34, -1, -0.02);
+  const r = at(0.42, 1, -0.02);
+  push(out, base, l, mid);
+  push(out, mid, l, tip);
+  push(out, base, mid, r);
+  push(out, mid, tip, r);
 }
 
-/** A clump of foliage: a dark, lumpy core and overlapping sprigs that hang like shingles. */
+/** A clump of foliage: a dark, lumpy core and overlapping bunches of leaves that hang like shingles. */
 export function crownParts(s: CrownSpec, tone: number, core: number): PartDef[] {
   const rnd = seq(s.seed);
   const tris: Tri = [];
@@ -230,12 +225,13 @@ export function crownParts(s: CrownSpec, tone: number, core: number): PartDef[] 
     up = up.map((x) => x / ul);
     const side = [(up[2] as number) * (d[1] as number) - (up[1] as number) * (d[2] as number), (up[0] as number) * (d[2] as number) - (up[2] as number) * (d[0] as number), (up[1] as number) * (d[0] as number) - (up[0] as number) * (d[1] as number)];
     const before = tris.length / 9;
-    sprig(tris, p, d, side.map((x) => -x), up, s.size * (0.75 + rnd() * 0.5) * (1 + droop * 0.6), rnd() * 2 - 1);
-    const f = 0.76 + rnd() * 0.44 + 0.14 * cy;
+    const len = s.size * (0.92 + rnd() * 0.62) * (1 + droop * 0.6);
+    shingle(tris, p, d, side.map((x) => -x), up, len, len * (0.36 + rnd() * 0.13) * (1 - droop * 0.25), rnd() * 2 - 1);
+    const f = 0.66 + rnd() * 0.5 + 0.16 * cy;
     for (let q = before; q < tris.length / 9; q++) {
       tint.push(f * (q % 2 === 0 ? 1.07 : 0.93));
       for (let c = 0; c < 3; c++) {
-        // shaded like the crown, with a hint of the sprig's own plane
+        // shaded like the crown, with a hint of the leaf's own plane
         const nx = n[0] * 0.78 + (up[0] as number) * 0.22;
         const ny = n[1] * 0.78 + (up[1] as number) * 0.22 + 0.1;
         const nz = n[2] * 0.78 + (up[2] as number) * 0.22;
@@ -245,7 +241,7 @@ export function crownParts(s: CrownSpec, tone: number, core: number): PartDef[] 
     }
   }
   return [
-    { shape: 'sphere', bone: B, r: 1, detail: 1, squash: [s.r[0] * 0.8, s.r[1] * 0.72, s.r[2] * 0.8], pos: s.c, noise: [0.2, 2.6, s.seed % 50], color: core, mat: 'foliage', smooth: 90 },
+    { shape: 'sphere', bone: B, r: 1, detail: s.r[0] > 1.1 ? 1 : 0, squash: [s.r[0] * 0.76, s.r[1] * 0.68, s.r[2] * 0.76], pos: s.c, noise: [0.16, 2.6, s.seed % 50], color: core, mat: 'foliage', smooth: 90 },
     { shape: 'tris', bone: B, tris, normals, tint, color: tone, mat: 'foliage' },
   ];
 }

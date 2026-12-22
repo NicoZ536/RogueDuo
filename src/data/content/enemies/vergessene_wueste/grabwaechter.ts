@@ -1,9 +1,10 @@
 /**
  * Seal warden 1 of Die vergessene Wüste: vw_mb_grabwaechter — Der Grabwächter (finale of vw_exp1).
- * Clockwork warden of the archive crypt. Two phases; co-op mechanic "Zwei Schlüssel" (rune_channel on the two key
+ * Clockwork warden of the archive crypt. Two phases; co-op mechanic "Zwei Schlüssel" (vw_key_plates on the two key
  * plates, solo fallback: Seelenecho). Mechanic numbers: ./mechanics.ts.
  */
 import type { BossDef } from '../../../types';
+import { vwMechanicParams } from './mechanics';
 
 export const VW_MB_GRABWAECHTER: BossDef = {
   id: 'vw_mb_grabwaechter',
@@ -31,7 +32,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
   statusImmune: ['bleed', 'poison', 'fear', 'freeze', 'confuse', 'stun', 'root'],
   xp: 240,
   threat: 20,
-  ai: { archetype: 'boss', params: { turnRate: 140, idleGap: 0.9, meleeBias: 0.6 } },
+  ai: { archetype: 'boss', params: { turnRate: 140, comboGap: 0.9, meleeBias: 0.6 } },
   loot: 'loot_miniboss',
   tags: ['construct', 'clockwork', 'seal_warden'],
   audio: { aggro: 'sfx_vw_grabwaechter_aggro', hit: 'sfx_vw_grabwaechter_hit', death: 'sfx_vw_grabwaechter_death' },
@@ -46,7 +47,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
       recover: 0.7,
       dmg: 1.3,
       dtype: 'physical',
-      params: { reach: 5, angle: 160, knockback: 2 },
+      params: { reach: 5, angle: 160, knockback: 18 },
       anim: 'attack1',
       weight: 4,
       telegraph: 'cone',
@@ -174,7 +175,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
       recover: 0.6,
       dmg: 0,
       dtype: 'arcane',
-      params: { radius: 4, count: 2, atPlayers: 2, spread: 6, zoneDuration: 8, zoneRadius: 4 },
+      params: { radius: 4, perTarget: 1, zoneDuration: 8, zoneRadius: 4 },
       anim: 'cast1',
       weight: 2,
       zone: 'vw_zone_hourglass',
@@ -192,7 +193,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
       recover: 1.1,
       dmg: 1.9,
       dtype: 'physical',
-      params: { radius: 5.5, offset: 0, knockback: 6 },
+      params: { radius: 5.5, offset: 0, knockback: 54 },
       anim: 'attack_heavy',
       weight: 2,
       telegraph: 'circle',
@@ -209,7 +210,7 @@ export const VW_MB_GRABWAECHTER: BossDef = {
       recover: 0.9,
       dmg: 1.4,
       dtype: 'physical',
-      params: { reach: 6, angle: 300, sweepTime: 0.8, knockback: 3 },
+      params: { reach: 6, angle: 300, sweepTime: 0.8, knockback: 27 },
       status: { id: 'bleed', chance: 0.5, duration: 4 },
       anim: 'spin',
       weight: 2,
@@ -295,7 +296,8 @@ export const VW_MB_GRABWAECHTER: BossDef = {
         'pendelhieb',
         'aufziehen_schnell',
       ],
-      mechanics: ['rune_channel', 'arena_hazard_cycle'],
+      mechanics: ['vw_key_plates', 'vw_shifting_walls'],
+      mechanicParams: vwMechanicParams('vw_mb_grabwaechter', 2),
       onEnter: {
         announce: '„Genommen. – Frist abgelaufen.“',
         script: 'vw_gw_overwind',

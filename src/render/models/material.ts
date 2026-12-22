@@ -5,13 +5,15 @@
  * them compile to ONE WebGL program: identical sources + defines. Props share one material object, the ground of a
  * room has one more (same template, INK_GROUND variant). Program family: character, prop, ground (+ depth).
  *
- * Per-instance character uniforms (packed into four vec4):
+ * Per-instance character uniforms (packed into vec4s):
  *   uFxA  rgb = accent / emissive colour, a = emissive intensity
  *   uFxB  x = hit flash 0..1, y = dissolve 0..1, z = opacity 0..1 (dithered: stealth, spawn fade), w = elite glow
  *   uFxC  rgb = status tint colour, a = tint amount
  *   uFxD  rgb = elite / outline colour, a = frost amount (desaturate + gloss)
+ *   uFxE  rgb = glow colour of the held item, a = intensity (0 = same as uFxA)        — cosmetic
+ *   uFxF  rgb = dye of the marked cloth, a = amount (0 = own colours)                  — cosmetic
  *
- * Skinning is single-bone rigid: only skinIndex.x is read (one bone matrix fetch per vertex).
+ * Skinning is rigid (skinIndex.x); cloth over the legs blends to a second bone (.y, weight .z / 255).
  */
 import { FrontSide, MeshDepthMaterial, ShaderMaterial, UniformsLib, UniformsUtils, Vector4 } from 'three';
 import type { IUniform, Texture } from 'three';
@@ -23,6 +25,8 @@ export interface CharacterUniforms {
   uFxB: { value: Vector4 };
   uFxC: { value: Vector4 };
   uFxD: { value: Vector4 };
+  uFxE: { value: Vector4 };
+  uFxF: { value: Vector4 };
 }
 
 /** Process-wide shared uniforms (the renderer writes them once per frame). Alias of the ink block. */
@@ -31,6 +35,7 @@ export const sharedCharacterUniforms = inkShared;
 const SKIN_BASE = /* glsl */ `
 #ifdef USE_SKINNING
 	mat4 boneMatX = getBoneMatrix( skinIndex.x );
+	if ( skinIndex.z > 0.5 ) boneMatX += ( getBoneMatrix( skinIndex.y ) - boneMatX ) * ( skinIndex.z / 255.0 );
 #endif
 `;
 const SKIN_NORMAL = /* glsl */ `
@@ -65,6 +70,7 @@ function inkUniforms(extra: Record<string, IUniform>): Record<string, IUniform> 
   u.uTime = inkShared.uTime;
   u.uHero = inkShared.uHero;
   u.uMoss = inkShared.uMoss;
+  u.uDetail = inkShared.uDetail;
   u.tInkNoise = inkShared.tInkNoise;
   u.tLightMap = inkShared.tLightMap;
   for (const k of Object.keys(extra)) u[k] = extra[k] as IUniform;
@@ -94,6 +100,8 @@ export function createCharacterMaterial(): ShaderMaterial {
     uFxB: { value: new Vector4(0, 0, 1, 0) },
     uFxC: { value: new Vector4(1, 1, 1, 0) },
     uFxD: { value: new Vector4(1, 1, 1, 0) },
+    uFxE: { value: new Vector4(1, 1, 1, 0) },
+    uFxF: { value: new Vector4(1, 1, 1, 0) },
   };
   const m = inkMaterial('INK_CHARACTER', fx as unknown as Record<string, IUniform>);
   m.userData.fx = fx;
@@ -112,7 +120,7 @@ export function getCharacterDepthMaterial(): MeshDepthMaterial {
     depthMaterial.onBeforeCompile = (shader) => {
       shader.vertexShader = patchSkinning(shader.vertexShader);
     };
-    depthMaterial.customProgramCacheKey = () => 'rde-character-depth-v1';
+    depthMaterial.customProgramCacheKey = () => 'rde-character-depth-v2';
   }
   return depthMaterial;
 }

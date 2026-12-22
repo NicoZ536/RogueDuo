@@ -21,7 +21,7 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
   region: 'versunkenes_reich',
   category: 'miniboss',
   desc: 'Ein Stundenwerk aus Sahrem, gebaut, um die Kronschleusen zu stellen. Sein letzter Befehl lautete „Fluten“ – niemand hat ihn je abbestellt.',
-  weakness: 'Dreht im Hochwasser beide Ventilräder innerhalb von drei Sekunden: Das Wasser läuft ab und er überhitzt. Sein Rücken mit den Druckventilen ist die Schwachstelle.',
+  weakness: 'Das Hochwasser kühlt ihn: Dreht beide Ventilräder innerhalb von drei Sekunden, dann läuft es ab und er überhitzt. Sein Rücken mit den Druckventilen ist die Schwachstelle.',
   model: 'vr_mb_gezeitenwaechter',
   scale: 2.2,
   radius: 1.6,
@@ -51,7 +51,8 @@ export const VR_MB_GEZEITENWAECHTER: BossDef = {
       // vr_zwei_raeder (phase 2)
       raeder_window: 3,
       raeder_vulnerable: 6,
-      raeder_damageTaken: 0.5,
+      raeder_damageTaken: 0.6,
+      raeder_cooled: 0.3,
       raeder_cooldown: 14,
       raeder_echoTime: 20,
     },

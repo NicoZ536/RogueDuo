@@ -69,7 +69,7 @@ export function findInteractable(w: World, p: PlayerState): Interactable | null 
   let bd = Infinity;
   for (let i = 0; i < w.interactables.length; i++) {
     const it = w.interactables[i];
-    if (!it.active || !it.usable || it.hidden) continue;
+    if (!it.active || !it.usable || it.hidden || it.exceptPlayer === p.index) continue;
     if (!inRange(it, a.x, a.y)) continue;
     const d = (it.x - a.x) * (it.x - a.x) + (it.y - a.y) * (it.y - a.y);
     if (d < bd || (d === bd && best !== null && it.id < best.id)) {

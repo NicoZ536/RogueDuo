@@ -11,10 +11,13 @@ import { enable } from '../../expedition/util';
 import { flipCurrents, holdRafts } from './hazards';
 
 const WINDOW = 3;
+/** Every failed attempt gives a team more time, so that nobody gets stuck here (bad connection, no agreement). */
+const WINDOW_STEP = 3;
+const WINDOW_MAX = 15;
 const TEXT = 'Dreht beide Schleusenräder gleichzeitig';
 const base: RoomLogic = ROOM_LOGIC.puzzle;
 
-/** rt.state 0 unsolved / 1 solved · rt.n[1..2] = time a wheel was turned */
+/** rt.state 0 unsolved / 1 solved · rt.n[1..2] = time a wheel was turned / n[3] failed attempts */
 function solve(s: ExpeditionScene): void {
   const w = s.w;
   s.rt.state = 1;
@@ -42,12 +45,12 @@ registerRoomLogic('puzzle', {
     if (s.rt.variant !== 'sluice') return base.start(s);
     const w = s.w;
     s.rt.n[1] = s.rt.n[2] = -100;
+    s.rt.n[3] = 0;
     w.setPhase('cleared');
     w.setObjective('Seelenrätsel');
     w.run.challenge = { text: TEXT, timeLeft: -1, progress: 0, goal: 2 };
     w.touchRun();
     w.emit({ t: 'announce', text: 'Seelenrätsel', sub: TEXT, style: 'objective' });
-    enable(s.it('chest'), false);
     holdRafts(w, true);
     for (const tag of ['lock1', 'lock2']) {
       const it = s.it(tag);
@@ -61,7 +64,7 @@ registerRoomLogic('puzzle', {
     const w = s.w;
     let team = 0;
     for (let i = 0; i < 2; i++) if (w.players[i]?.connected) team++;
-    const window = team < 2 ? soulEchoDuration(w) : WINDOW;
+    const window = team < 2 ? soulEchoDuration(w) : Math.min(WINDOW_MAX, WINDOW + WINDOW_STEP * s.rt.n[3]);
     let held = 0;
     let left = -1;
     for (let i = 1; i <= 2; i++) {
@@ -75,6 +78,7 @@ registerRoomLogic('puzzle', {
       }
       it.on = false;
       it.usable = true;
+      s.rt.n[3]++;
       w.emit({ t: 'sfx', id: 'sfx_vr_sluice_back', x: it.x, y: it.y });
     }
     if (held === 2) {

@@ -54,7 +54,7 @@ const PATTERN_LIBRARY = new Set([
   'wave', 'trail', 'pull', 'push', 'teleport_strike', 'summon', 'heal_allies', 'buff_allies', 'shield_allies', 'mine', 'tether',
   'mark_target', 'sweep', 'enrage',
 ]);
-const NON_DAMAGING_PATTERNS = new Set(['summon', 'heal_allies', 'buff_allies', 'shield_allies', 'enrage', 'vr_open_currents']);
+const NON_DAMAGING_PATTERNS = new Set(['summon', 'heal_allies', 'buff_allies', 'shield_allies', 'enrage', 'vr_open_currents', 'vr_summon']);
 const MECHANIC_LIBRARY = new Set(['rune_channel', 'soul_tether', 'split_soak', 'add_waves', 'arena_hazard_cycle', 'weak_point']);
 const GENERIC_HAZARD_SCRIPTS = new Set([
   'periodic_zone', 'eruption', 'current', 'quicksand', 'snare', 'darkness', 'cloud', 'tile_toggle', 'collapse', 'teleporter', 'gravity_well',
@@ -314,8 +314,9 @@ describe('versunkenes_reich: roster', () => {
           throw new Error(`unexpected category ${e.category} on ${e.id}`);
       }
     }
-    for (const w of VR_WARDENS) within(w.hp, 2600, 3400, `${w.id} hp`);
-    within(BOSS_LETZTER_KOENIG.hp, 7000, 9500, 'boss hp');
+    // measured fights: docs/regions/versunkenes_reich.md, "Bosskämpfe – gemessen"
+    for (const w of VR_WARDENS) within(w.hp, 4000, 5000, `${w.id} hp`);
+    within(BOSS_LETZTER_KOENIG.hp, 9000, 11000, 'boss hp');
   });
 });
 
@@ -375,7 +376,8 @@ describe('versunkenes_reich: attacks', () => {
         }
         // bosses: heavy hits are slow enough to read
         if (isBoss(e) && a.dmg >= 1.4) expect(a.windup, `${where}: big boss hits need 0.9–1.6 s`).toBeGreaterThanOrEqual(0.9);
-        if (isBoss(e)) expect(a.windup).toBeLessThanOrEqual(2);
+        // the arena lightning is announced longer: the platforms have to be reachable through high water
+        if (isBoss(e)) expect(a.windup).toBeLessThanOrEqual(a.pattern === 'vr_arena_lightning' ? 2.5 : 2);
       }
     }
   });
@@ -526,7 +528,7 @@ describe('versunkenes_reich: bosses', () => {
     expect(inPhase('ruf')).toEqual([false, false, false, true]);
     // no summons in the last two phases
     for (const p of k.phases.slice(2)) {
-      for (const id of p.attacks) expect(k.attacks.find((a) => a.id === id)?.pattern).not.toBe('summon');
+      for (const id of p.attacks) expect(k.attacks.find((a) => a.id === id)?.pattern).not.toMatch(/summon/);
     }
     expect(k.introCutscene).toBe('cs_boss_letzter_koenig_intro');
     expect(k.deathCutscene).toBe('cs_boss_letzter_koenig_death');

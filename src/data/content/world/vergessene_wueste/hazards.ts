@@ -11,7 +11,7 @@ export const VW_HAZARDS: HazardDef[] = [
     id: 'hz_quicksand',
     name: 'Treibsand',
     desc: 'Bremst um 60 %. Wer drei Sekunden darin bleibt, sinkt ein und steckt fest – ein Dash oder der Zug des Partners befreit. Leichte Gegner laufen einfach darüber.',
-    script: 'quicksand',
+    script: 'vw_quicksand',
     params: {
       slow: 0.6,
       sinkTime: 3,

@@ -10,6 +10,7 @@ import './hazards';
 import './enemies';
 import './patterns';
 import './malgrath_patterns';
+import './malgrath_pyre';
 import './wardens';
 import './malgrath';
 import './modifiers';

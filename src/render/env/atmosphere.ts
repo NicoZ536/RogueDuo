@@ -78,13 +78,18 @@ void main() {
   float n1 = texture2D(tInkNoise, p * 0.021 + vec2(t * 0.004, t * 0.0017)).a;
   float n2 = texture2D(tInkNoise, p * 0.047 - vec2(t * 0.006, -t * 0.003)).b;
   float dens = smoothstep(0.56, 0.86, n1 * 0.62 + n2 * 0.38);
-  vec4 lm = texture2D(tLightMap, p * uLightMapXf.xy + uLightMapXf.zw);
-  float lit = smoothstep(0.3, 0.7, lm.r);
   // flowing engraved lines: they bend with a slow wave and break up where the mist thins out
   float wave = sin(p.x * 0.55 + t * 0.12 + n2 * 4.0) * 0.5 + (n1 - 0.5) * 1.6;
   float u = (p.y + wave) * 4.5;
   float fw = fwidth(u) + 1e-4;
   float s = abs(fract(u) - 0.5) * 2.0;
+  // most of the plane carries no mist at all: stop before the other reads
+  if (dens <= 0.0) {
+    gl_FragColor = vec4(0.0);
+    return;
+  }
+  vec4 lm = texture2D(tLightMap, p * uLightMapXf.xy + uLightMapXf.zw);
+  float lit = smoothstep(0.3, 0.7, lm.r);
   float w = 0.08 + 0.2 * dens;
   float line = clamp((w - s) / fw + 0.5, 0.0, 1.0) * smoothstep(0.9, 0.35, fw);
   float seg = texture2D(tInkNoise, vec2(p.x * 0.06 + floor(u) * 0.173 + t * 0.01, floor(u) * 0.31)).r;

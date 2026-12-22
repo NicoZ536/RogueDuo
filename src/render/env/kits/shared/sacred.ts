@@ -21,8 +21,8 @@ export const exitDoor = (v: number): P[] => {
   out.push(...voussoirs(0, 2.42, 0, 1.12, 9, { size: [0.36, 0.5, 0.72], key: true, seed: 31 }), block(2.6, 0.14, 1.5, 0, -0.02, 0.24, 120, { tone: RK.stoneDark }), block(2.1, 0.12, 0.5, 0, -0.02, 1.16, 121));
   out.push(...sun(0.17, [0, 3.6, 0.46], [90, 0, 0], RK.corona, 1), ...rays(9, 0.24, 0.46, 0.035, [0, 3.6, 0.42], { a0: -78, arc: 156 }));
   // the opening: daylight of the corona (open) or black (closed)
-  out.push({ shape: 'extrude', bone: B, outline: [[-0.92, 0.12], [0.92, 0.12], [0.92, 2.4], [0.76, 2.92], [0.42, 3.22], [0, 3.32], [-0.42, 3.22], [-0.76, 2.92], [-0.92, 2.4]], depth: 0.04, pos: [0, 0, -0.3], color: open ? 0xf2b75c : 0x15101e, emissive: open ? 1 : undefined, mat: open ? undefined : 'stone', smooth: 0 });
-  if (open) out.push(...rays(11, 0.3, 1.0, 0.06, [0, 1.5, -0.26], { a0: -90, arc: 180, color: 0xffe9bd, emissive: 1, depth: 0.02 }));
+  out.push({ shape: 'extrude', bone: B, outline: [[-0.92, 0.12], [0.92, 0.12], [0.92, 2.4], [0.76, 2.92], [0.42, 3.22], [0, 3.32], [-0.42, 3.22], [-0.76, 2.92], [-0.92, 2.4]], depth: 0.04, pos: [0, 0, -0.3], color: open ? 0xb46a28 : 0x15101e, emissive: open ? 1 : undefined, mat: open ? undefined : 'stone', smooth: 0 });
+  if (open) out.push(...rays(11, 0.3, 1.0, 0.06, [0, 1.5, -0.26], { a0: -90, arc: 180, color: 0xf0b45c, emissive: 1, depth: 0.02 }));
   const leaf: P[] = [...boards(4, 0.22, 0.09, 2.5, [0.44, 1.38, 0], [90, 0, 0], 3), ...[0.62, 2.06].map((y): P => ({ shape: 'box', bone: B, size: [0.86, 0.1, 0.13], pos: [0.44, y, 0], color: RK.iron, mat: 'metal', gloss: 0.5 })), { shape: 'torus', bone: B, r: 0.09, tube: 0.018, segs: 10, sides: 4, pos: [0.74, 1.3, 0.09], rot: [90, 0, 0], color: RK.gilt, mat: 'metal', gloss: 0.7 }];
   out.push(...at(leaf, [-0.92, 0, 0.02], open ? -74 : 0), ...at(leaf.map((p) => ({ ...p, pos: [-(p.pos?.[0] ?? 0), p.pos?.[1] ?? 0, p.pos?.[2] ?? 0] }) as P), [0.92, 0, 0.02], open ? 70 : 0));
   return out;

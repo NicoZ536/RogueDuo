@@ -1,7 +1,8 @@
 /** Household of the refuge: small, warm, asymmetric still lifes along the walls. Fronts (+Z) look into the ward. */
 import { radial } from '../../../models/compose';
+import { campfire } from '../shared/goods';
 import { crownParts, hash } from '../fluesterwald/growth';
-import { at, B, barrel, beam, block, boards, cat, crateBox, flask, lamp, openBook, pair, raven, RK, rope, sack, sheet } from '../shared/build';
+import { at, B, barrel, beam, block, boards, cat, crateBox, flask, flame, lamp, openBook, pair, raven, RK, roof, rope, sack, sheet, wall } from '../shared/build';
 import type { P } from '../shared/build';
 
 /** Split logs under a small lean-to, an axe in the block. */
@@ -97,3 +98,51 @@ export const toddlerToys = (_v: number): P[] => [
 ];
 export const ravens = (v: number): P[] => [...raven([-0.5, 2.84, 0.3], 20 + v * 50, 1.1), ...(v ? raven([0.1, 2.3, 0.36], -40, 1) : [])];
 export const catByFire = (v: number): P[] => cat([0, 0, 0], v ? 30 : -20, v ? 0x8a6440 : 0x5a5058, v === 0);
+
+/** The fire of the refuge: a wide stone ring, a blaze as tall as a child, stew on the tripod. */
+export const hearthFire = (_v: number): P[] => [
+  ...campfire(1.5, false, false).filter((p) => p.shape !== 'sphere' || p.mat === 'stone'),
+  ...flame(0, 0.16, 0, 1.5, 3),
+  ...at(flame(0, 0, 0, 1.0, 7), [0.3, 0.12, 0.16], 30),
+  ...at(flame(0, 0, 0, 0.86, 9), [-0.32, 0.12, 0.1], -24),
+  ...at(flame(0, 0, 0, 0.6, 4), [0.02, 0.12, 0.36], 0),
+  ...Array.from({ length: 9 }, (_q, i): P => ({ shape: 'crystal', bone: B, r: 0.02, h: 0.055, sides: 4, pos: [(hash(i + 20) - 0.5) * 0.9, 1.0 + hash(i + 30) * 1.1, (hash(i + 40) - 0.5) * 0.6], color: RK.gold, emissive: 1, mat: 'foliage' })),
+];
+/** Cottage of salvaged stone and timber under the curtain wall: lit window, crooked door, smoke hole. Front +Z. */
+export const hovel = (v: number): P[] => {
+  const w = 1.15 + (v % 2) * 0.2;
+  const h = 1.35 + (v % 3) * 0.12;
+  const s = 5000 + v * 77;
+  const col = [0x5c4638, RK.slate, 0x55493c, 0x4d5a4a][v % 4] as number;
+  const front = 0.72;
+  const out: P[] = [
+    ...wall(-w, w, front, -0.2, [2, 2], { seed: s, thick: 0.34, bond: 0.56 }),
+    { shape: 'box', bone: B, size: [w * 2 - 0.06, h - 0.4, 0.2], pos: [0, 0.4 + h / 2 - 0.2, front], color: 0xb3a68f, shade: 0.92, mat: 'cloth' },
+    { shape: 'box', bone: B, size: [0.2, h + 0.3, 1.7], pos: [-w + 0.08, h / 2 - 0.1, -0.1], color: 0xa39782, shade: 0.8, mat: 'cloth' },
+    { shape: 'box', bone: B, size: [0.2, h + 0.3, 1.7], pos: [w - 0.08, h / 2 - 0.1, -0.1], color: 0xa39782, shade: 0.8, mat: 'cloth' },
+    beam([-w, 0.36, front + 0.1], [-w + 0.02, h + 0.02, front + 0.1], 0.06, s),
+    beam([w, 0.36, front + 0.1], [w - 0.02, h + 0.02, front + 0.1], 0.06, s + 1),
+    beam([-w - 0.1, h, front + 0.1], [w + 0.1, h, front + 0.1], 0.07, s + 2),
+    beam([-w, 0.44, front + 0.1], [-w * 0.4, h, front + 0.1], 0.045, s + 3),
+    beam([w, 0.44, front + 0.1], [w * 0.42, h, front + 0.1], 0.045, s + 4),
+  ];
+  const door = v % 2 ? -0.45 : 0.42;
+  out.push(...boards(3, 0.19, 0.06, 1.12, [door, 0.42, front + 0.16], [90, 0, 0], s + 5, RK.woodDark), { shape: 'box', bone: B, size: [0.05, 0.05, 0.05], pos: [door + 0.2, 0.42, front + 0.22], color: RK.gilt, mat: 'metal' });
+  const wx = -door;
+  out.push({ shape: 'box', bone: B, size: [0.4, 0.42, 0.04], pos: [wx, h * 0.62, front + 0.11], color: RK.gold, emissive: 1 }, { shape: 'box', bone: B, size: [0.04, 0.44, 0.07], pos: [wx, h * 0.62, front + 0.12], color: RK.woodDark, mat: 'wood' }, { shape: 'box', bone: B, size: [0.42, 0.04, 0.07], pos: [wx, h * 0.62, front + 0.12], color: RK.woodDark, mat: 'wood' }, { shape: 'box', bone: B, size: [0.52, 0.06, 0.14], pos: [wx, h * 0.62 - 0.25, front + 0.14], color: RK.wood, mat: 'wood' });
+  // steep lean-to or ridge roof, sagging
+  if (v % 2) {
+    out.push(...at(roof(w * 2 + 0.4, 1.2, 0.78, [0, h + 0.86, -0.1], 0, { seed: s + 20, rows: 4, color: col, w: 0.34, mat: v === 1 ? 'stone' : 'wood', holes: 0.04 }), [0, 0, 0]), ...roof(w * 2 + 0.4, 1.0, 0.8, [0, h + 0.86, -0.1], 180, { seed: s + 60, rows: 3, color: col, w: 0.4, mat: v === 1 ? 'stone' : 'wood' }), beam([-w - 0.24, h + 0.88, -0.1], [w + 0.24, h + 0.84, -0.1], 0.06, s + 6));
+  } else {
+    // gable towards the ward
+    const r = h + w * 0.92;
+    for (const q of [-1, 1]) out.push(...roof(1.9, w + 0.28, r - h + 0.2, [0, r + 0.06, -0.05], q * 90, { seed: s + 20 + q, rows: 4, color: col, w: 0.36, mat: v === 0 ? 'wood' : 'stone', holes: 0.05 }));
+    out.push({ shape: 'extrude', bone: B, outline: [[-w + 0.06, h], [w - 0.06, h], [0, r - 0.04]], depth: 0.16, pos: [0, 0, front], color: 0xb3a68f, shade: 0.86, mat: 'cloth', smooth: 0 }, beam([-w - 0.2, h - 0.1, front + 0.14], [0, r + 0.06, front + 0.14], 0.055, s + 7), beam([w + 0.2, h - 0.1, front + 0.14], [0, r + 0.06, front + 0.14], 0.055, s + 8), beam([0, h, front + 0.12], [0, r - 0.05, front + 0.12], 0.045, s + 9));
+  }
+  // chimney with a glowing throat
+  const cx = v % 2 ? w * 0.5 : -w * 0.55;
+  out.push(block(0.4, 0.9, 0.4, cx, h + 0.3, -0.5, s + 30, { clean: true }), block(0.5, 0.12, 0.5, cx, h + 1.2, -0.5, s + 31, { tone: RK.stoneDark, clean: true }), { shape: 'box', bone: B, size: [0.2, 0.02, 0.2], pos: [cx, h + 1.33, -0.5], color: 0xb8431c, emissive: 1 });
+  // doorstep, a pot of herbs, sometimes washing on the eave
+  out.push(block(0.7, 0.14, 0.4, door, -0.06, front + 0.4, s + 32, { clean: true }), ...at(crownParts({ seed: v + 3, c: [0, 0.34, 0], r: [0.16, 0.14, 0.16], leaves: 8, size: 0.18 }, 0x7c8a52, 0x39463a), [wx, 0, front + 0.34]), { shape: 'lathe', bone: B, profile: [[0.1, 0], [0.14, 0.2], [0.12, 0.2]], sides: 9, pos: [wx, 0, front + 0.34], color: 0xa3603f, mat: 'stone', gloss: 0.055 });
+  return out;
+};

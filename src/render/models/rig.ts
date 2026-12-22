@@ -8,7 +8,7 @@
  * Bone order is stable per archetype: base bones first (identical for every recipe of that archetype, so compiled
  * clips are shared), then recipe chains, then recipe spinners.
  */
-import type { Archetype, ChainDef, Proportions, SpinnerDef, Vec3Tuple } from './types';
+import type { Archetype, ChainDef, Proportions, RopeDef, SpinnerDef, Vec3Tuple } from './types';
 
 export const POSE_STRIDE = 10;
 export const WORLD_STRIDE = 12;
@@ -26,6 +26,11 @@ export interface RigChain {
   sway: number;
   /** Unit rest direction of the chain in model space. */
   dir: Vec3Tuple;
+  /** Bone the chain hangs from, gravity / lag response, free rope (see ChainDef). */
+  parent: number;
+  hang: number;
+  rope: RopeDef | null;
+  segLen: number;
   /** True for chains that are part of the archetype (tails) and may also be keyframed. */
   builtin: boolean;
 }
@@ -367,7 +372,7 @@ export function buildRig(archetype: Archetype, proportions?: Proportions, chains
       (world[last * 3 + 1] as number) - (world[first * 3 + 1] as number),
       (world[last * 3 + 2] as number) - (world[first * 3 + 2] as number),
     ]);
-    rigChains.push({ name: b.name, bones, stiffness: b.stiffness, damping: b.damping, drag: b.drag, sag: 0, sway: b.sway, dir: bones.length > 1 ? dir : [0, -1, 0], builtin: true });
+    rigChains.push({ name: b.name, bones, stiffness: b.stiffness, damping: b.damping, drag: b.drag, sag: 0, sway: b.sway, dir: bones.length > 1 ? dir : [0, -1, 0], parent: 0, hang: 0, rope: null, segLen: 0, builtin: true });
   }
   for (const c of chains ?? []) {
     const pi = index.get(c.bone) ?? 0;
@@ -395,6 +400,10 @@ export function buildRig(archetype: Archetype, proportions?: Proportions, chains
       sag: c.sag ?? 0,
       sway: c.sway ?? 2,
       dir,
+      parent: pi,
+      hang: c.hang ?? 0,
+      rope: c.rope ?? null,
+      segLen: c.segLen,
       builtin: false,
     });
   }

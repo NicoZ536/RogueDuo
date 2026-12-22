@@ -16,6 +16,9 @@ import type { LightRig } from '../lighting/rig';
 import { PROJECTILE_ARCHETYPES, VisualRegistry, ZONE_ARCHETYPES } from '../visualIds';
 import type { ParsedVisualId } from '../visualIds';
 import type { DecalBatch, GlowBatch, ShapeBatch } from './batches';
+import type { CombatFeel } from '../fx/feel';
+import type { FxKit } from '../fx/kit';
+import type { MotionTrails } from '../fx/trails';
 import type { RelicBatch } from './relics';
 
 /** Everything a visual may use while drawing a frame. Shared, never allocate per call. */
@@ -32,6 +35,12 @@ export interface VisualContext {
   shapes: ShapeBatch;
   /** Pickup objects (lit, inked, instanced per kind). */
   relics?: RelicBatch;
+  /** Effect toolbox: cards, ribbons, particles, marks (set by the VfxSystem before the first frame). */
+  fx?: FxKit;
+  /** Presentation clock: hit stop, slow motion, stagger bars. */
+  feel?: CombatFeel;
+  /** Weapon strokes and afterimages, fed by the actor visuals. */
+  trails?: MotionTrails;
   lights: LightRig;
   camera: CameraRig;
   quality: QualitySettings;

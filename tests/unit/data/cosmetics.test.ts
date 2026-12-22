@@ -20,7 +20,8 @@ describe('cosmetics', () => {
     expect(DB.cosmetics.all().length).toBeGreaterThan(20);
     for (const c of DB.cosmetics.all()) {
       expect(c.name && c.unlockDesc, c.id).toBeTruthy();
-      if (c.kind !== 'title') expect(c.value, c.id).toBeTruthy();
+      if (c.kind === 'title' || c.kind === 'banner') expect(c.value, c.id).toBeTruthy();
+      else expect(c.value, `${c.id}: the renderer draws colours`).toMatch(/^#[0-9a-f]{6}$/i);
     }
   });
 });

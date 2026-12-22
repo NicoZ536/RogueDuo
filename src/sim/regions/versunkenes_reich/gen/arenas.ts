@@ -199,7 +199,7 @@ const PLATS = [[7, 9], [7, 19], [15, 9], [15, 19], [23, 6], [23, 22]] as const;
 
 registerArena('arena_letzter_koenig', (req) => {
   const f = open(req, 36, 28, 'letzter_koenig', 'vr_thronhalle', 0, 'still_rain');
-  const { rect, prop, tag, light, l, s } = f;
+  const { rect, prop, tag, light, s } = f;
   rect(1, 1, 34, 26, SEA, 2);
   // chapels of the court between the wall piers
   for (const x of [4, 10, 22, 28]) {

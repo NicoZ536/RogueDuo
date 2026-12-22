@@ -1,6 +1,6 @@
 /**
  * Shared fight state of Malgrath's barracks yard: braziers, winches, the running pyre cast, logs on the pyre.
- * Written by the mechanics (./malgrath.ts) and the attack patterns (./malgrath_patterns.ts).
+ * Written by the mechanics (./malgrath.ts) and the attack patterns (./malgrath_patterns.ts, ./malgrath_pyre.ts).
  */
 import type { BossDef } from '../../../data/types';
 import type { Interactable } from '../../core/entities';

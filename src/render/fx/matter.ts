@@ -124,7 +124,7 @@ export function clouds(k: FxKit, b: Blast, n: number, color: number, glow: numbe
 }
 
 /** Bodies that stand on the ground and grow out of it: flames, crystals, thorns. */
-export function sprout(k: FxKit, b: Blast, cell: number, frames: number, n: number, size: number, wide: number, color: number, glow: number, life: number, lean: number): void {
+export function sprout(k: FxKit, b: Blast, cell: number, frames: number, n: number, size: number, wide: number, color: number, glow: number, life: number, lean: number, dark = 0): void {
   const P = k.particles;
   const off = P.rand() * TAU;
   for (let i = 0; i < n; i++) {
@@ -140,6 +140,7 @@ export function sprout(k: FxKit, b: Blast, cell: number, frames: number, n: numb
     p.delay = b.delay + (d / Math.max(0.3, b.r)) * 0.1;
     p.pop = 0.07;
     p.bias = 0.5 + b.r * 0.45;
+    p.dark = dark;
     if (frames > 1) p.s1 = s * 1.2;
   }
 }
@@ -245,8 +246,10 @@ const RECIPES: Record<ElementId, Recipe> = {
     }
   },
   shadow(k, b) {
+    // black fire: tongues of ink with violet hearts, thin smoke, torn petals
     const s = body(b.r);
-    clouds(k, b, count(k, b, 2, 1.6), b.color, 1.2, 0.92, s * 0.95, 0.9, 0.62, 0.95);
+    sprout(k, b, Cell.Flame, 4, count(k, b, 4, 2.4), s * 1.1, 0.75, b.color, 1.5, 0.46, 0.7, 0.8);
+    clouds(k, { ...b, delay: b.delay + 0.1 }, count(k, b, 1, 0.8), 0x4a3270, 0.9, 0, s, 1.2, 0.6, 0.85);
     fling(k, b, Cell.Petal, count(k, b, 2, 1.2), 0.11, b.color, 1.4, 1.6 + b.r, 2.6, 1.5, 0.75);
     sparks(k, b, count(k, b, 2, 1), 3 + b.r, b.hot, 1.6);
   },
@@ -429,7 +432,7 @@ const RECIPES: Record<ElementId, Recipe> = {
   },
   physical(k, b) {
     const s = body(b.r);
-    clouds(k, b, count(k, b, 1, 1.3), 0xb5a68c, 0.85, 0, s * 0.72, 0.5, 0.5, 0.85);
+    clouds(k, b, count(k, b, 2, 1.8), 0xc2b194, 0.9, 0, s * 0.8, 0.5, 0.55, 0.9);
     const P = k.particles;
     const n = count(k, b, 3, 1.8);
     for (let i = 0; i < n; i++) {

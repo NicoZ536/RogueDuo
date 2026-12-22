@@ -121,6 +121,7 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
       moveParams.radius = a.radius;
       moveParams.flying = false;
       moveParams.inverted = false;
+      moveParams.slip = p.slip;
       stepMovement(a, speed > 0 ? inp.mx : 0, speed > 0 ? inp.my : 0, moveParams, w.layout, dt, w.propRadius, w.deadProps);
       p.interactPressed = false;
       return;
@@ -211,6 +212,7 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
     moveParams.radius = a.radius;
     moveParams.flying = a.flying;
     moveParams.inverted = (a.cc & CC.Confuse) !== 0;
+    moveParams.slip = p.slip;
     stepMovement(a, speed > 0 ? mx : 0, speed > 0 ? my : 0, moveParams, w.layout, dt, w.propRadius, w.deadProps);
     if (p.cast.state === CAST_IDLE && speed > 0 && (a.cc & CC_NO_ACT) === 0) {
       const v2 = a.vx * a.vx + a.vy * a.vy;

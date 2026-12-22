@@ -93,6 +93,9 @@ export class PlayerState {
   dashLeap = false;
   /** Slot of the ability that started the forced movement: a dash cuts any other one short. */
   dashSlot = -1;
+  /** Ground under the feet, set by region hazards every tick and reset per room: grip (see MoveParams.slip) and dash reach. */
+  slip = 0;
+  dashDistMul = 1;
   comboStep = 0;
   /** Seconds left to continue the basic attack chain. */
   comboT = 0;
@@ -307,6 +310,14 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   a.kx = a.ky = a.vx = a.vy = 0;
   a.anim = 0;
   a.animT = 0;
+  // the clock restarts with the scene: stamps of the last run would lie in the future and block what they gate
+  if (a.ixReady) a.ixReady.fill(0);
+  a.lastDamagedT = -100;
+  a.syncBy = -1;
+  a.syncT = -100;
+  a.syncReadyAt = 0;
+  a.tetherRootAt = 0;
+  a.zoneHealAt0 = a.zoneHealAt1 = -100;
   p.dead = false;
   p.downedT = -1;
   p.autoReviveT = -1;

@@ -18,7 +18,8 @@ import type { Blast } from './matter';
 import { Orient } from './particles';
 import { resolveFx } from './resolve';
 import type { FxMatch, FxRecipe } from './resolve';
-import { clampRange } from './util';
+import { column, lowDust, rays, rising, shock, star } from './strokes';
+import { clampRange, mixHex } from './util';
 
 export type VfxEvent = Extract<SimEvent, { t: 'vfx' }>;
 
@@ -44,28 +45,6 @@ const DEFAULT_R: Partial<Record<FxRecipe, number>> = {
   hit: 1, explosion: 1.8, nova: 2.4, burst: 1.1, shatter: 1.4, slash: 2.2, ground_crack: 1.6, slam: 2, thrust: 2.6, breath: 3, wave: 2.6, implode: 2, cast: 1, aura: 1.3, spawn: 1, death: 1, heal: 1, shield: 1, levelup: 1.6, pickup: 0.6, teleport: 1, pillar: 1, sign: 1.2, meteor: 1.8, motes: 1.4, bash: 0.8,
 };
 
-function shock(k: FxKit, c: Ctx, r: number, dur: number, glow = 1.6, delay = 0): void {
-  const m = k.mark(S.Shock, c.e.x, c.e.y, r * 0.3, r, dur, c.main, glow, 0.7);
-  m.mode = FillMode.Age;
-  m.delay = delay;
-  m.hold = 0.5;
-  m.grow = 0.85;
-}
-function rays(k: FxKit, x: number, y: number, r: number, dur: number, color: number, glow: number): void {
-  const m = k.mark(S.Rays, x, y, r * 0.8, r, dur, color, glow, 0.5);
-  m.mode = FillMode.Age;
-  m.p1 = 0.2;
-  m.hold = 0.6;
-}
-/** The hard white star of a blow, facing the camera. */
-function star(k: FxKit, x: number, y: number, z: number, size: number, color: number, glow: number, dur: number, thin: boolean, bias = -0.4): void {
-  const P = k.particles;
-  const p = P.spawn(thin ? Cell.StarThin : Cell.Star, x, y, z, dur, size, color, glow);
-  p.rot = P.range(-0.6, 0.6);
-  p.s1 = size * 0.55;
-  p.pop = 0.035;
-  p.bias = bias;
-}
 /** The matter a free name asks for on top of its element. */
 function extra(k: FxKit, c: Ctx): void {
   const n = k.particles.amount(4 + c.r * 1.6);
@@ -101,7 +80,7 @@ const DRAW: Record<FxRecipe, Draw> = {
     const dir = c.e.dir;
     const heavy = f >= 1.4;
     const z = 0.95;
-    star(k, x, y, z, 0.34 * f + 0.1, c.hot, 2, heavy ? 0.15 : 0.11, !heavy);
+    star(k, x, y, z, 0.36 * f + 0.16, c.el === 'physical' ? 0xffb040 : c.main, 1.8, heavy ? 0.15 : 0.11, !heavy);
     const b: Blast = { ...c.b, z: z - 0.1, r: 0.8 * f, dir: dir ?? 0, half: dir === undefined ? PI : 0.61, rich: 1 };
     sparks(k, b, k.particles.amount(4 + 4 * f, 2), 7 + 3.5 * f, c.el === 'physical' ? 0xffd58a : c.hot, 1.9, 0.15 + 0.06 * f);
     const P = k.particles;
@@ -119,7 +98,6 @@ const DRAW: Record<FxRecipe, Draw> = {
       case 'sand': fling(k, b, Cell.RockB, n + 2, 0.05 * f, c.main, 1, 4, 2.2, 9, 0.45); break;
       default: fling(k, b, Cell.RockB, n, 0.05 * f, 0xb8a68c, 1, 3.6, 2.4, 10, 0.45);
     }
-    if (heavy) rays(k, x, y, 1.05 * f, 0.16, c.hot, 1.4);
   },
 
   explosion(k, c) {
@@ -127,7 +105,7 @@ const DRAW: Record<FxRecipe, Draw> = {
     rays(k, c.e.x, c.e.y, c.r * 1.12, 0.2, c.hot, 1.7);
     shock(k, c, c.r, 0.42, 1.8);
     scatter(k, c.el, c.b);
-    star(k, c.e.x, c.e.y, 0.7, 0.45 + 0.24 * c.r, c.hot, 2.2, 0.15, false, 0.5);
+    star(k, c.e.x, c.e.y, 0.7, 0.4 + 0.2 * c.r, c.el === 'physical' ? c.hot : c.main, 2, 0.14, false, 0.5);
     sparks(k, c.b, k.particles.amount(4 + c.r * 2), 5 + c.r * 2, c.hot, 2);
     k.light(c.e.x, c.e.y, 1.1, c.light, 2.4, 3 + c.r * 2, 0.4);
   },
@@ -143,7 +121,7 @@ const DRAW: Record<FxRecipe, Draw> = {
   burst(k, c) {
     shock(k, c, c.r, 0.32, 1.5);
     scatter(k, c.el, { ...c.b, rich: c.b.rich * 0.75 });
-    star(k, c.e.x, c.e.y, 0.6, 0.28 + 0.16 * c.r, c.hot, 1.9, 0.13, c.r < 1.4, 0.3);
+    star(k, c.e.x, c.e.y, 0.6, 0.26 + 0.15 * c.r, c.main, 1.8, 0.12, c.r < 1.4, 0.3);
     if (c.r > 1.5) k.light(c.e.x, c.e.y, 1, c.light, 1.3, 2.5 + c.r * 1.5, 0.3);
   },
 
@@ -164,7 +142,7 @@ const DRAW: Record<FxRecipe, Draw> = {
     const dir = c.e.dir ?? 0;
     const sign = k.particles.rand() > 0.5 ? 1 : -1;
     const big = c.r > 3;
-    k.marks.arc(c.e.x, c.e.y, 0.85, dir, big ? 1.35 : 1.12, c.r, Math.min(1.15, c.r * 0.36), c.el === 'physical' ? 0xffe4b0 : c.main, 1.6, 0.26, sign, sign * 0.3);
+    k.marks.arc(c.e.x, c.e.y, 0.85, dir, big ? 1.35 : 1.12, c.r, Math.min(1.15, c.r * 0.36), c.el === 'physical' ? 0xffb850 : c.main, 1.6, 0.26, sign, sign * 0.3);
     if (c.m.hasElement && c.el !== 'physical') {
       const P = k.particles;
       const n = P.amount(3 + c.r);
@@ -182,7 +160,7 @@ const DRAW: Record<FxRecipe, Draw> = {
     const len = c.e.x2 !== undefined ? Math.hypot(c.e.x2 - c.e.x, (c.e.y2 ?? c.e.y) - c.e.y) : c.r;
     const ex = c.e.x + Math.cos(dir) * len;
     const ey = c.e.y + Math.sin(dir) * len;
-    k.marks.link(LinkKind.Thrust, c.e.x, c.e.y, 0.9, ex, ey, 0.8, 0.26 + 0.05 * Math.min(3, len), c.el === 'physical' ? 0xffe4b0 : c.main, 1.8, 0.24);
+    k.marks.link(LinkKind.Thrust, c.e.x, c.e.y, 0.9, ex, ey, 0.8, 0.26 + 0.05 * Math.min(3, len), c.el === 'physical' ? 0xffb850 : c.main, 1.8, 0.24);
     const b: Blast = { ...c.b, x: ex, y: ey, z: 0.75, dir, half: 0.45, r: 0.7, rich: 0.6 };
     sparks(k, b, k.particles.amount(4), 8, c.hot, 1.9);
     if (c.el !== 'physical') scatter(k, c.el, { ...b, z: 0.3, delay: 0.05 });
@@ -209,7 +187,7 @@ const DRAW: Record<FxRecipe, Draw> = {
       p.drag = 1.2;
       p.delay = (i / n) * 0.16;
       p.alpha = 0.85;
-      p.dark = c.el === 'shadow' || c.el === 'void' ? 0.9 : 0;
+      p.dark = c.el === 'shadow' || c.el === 'void' ? 0.6 : 0;
       p.bias = 0.6;
     }
     scatter(k, c.el, { ...c.b, x: c.e.x + Math.cos(dir) * c.r * 0.6, y: c.e.y + Math.sin(dir) * c.r * 0.6, r: c.r * 0.45, rich: 0.5, dir, half: 0.5, delay: 0.1 });
@@ -228,27 +206,14 @@ const DRAW: Record<FxRecipe, Draw> = {
 
   slam(k, c) {
     // weight: the floor breaks, dust rolls away low, stones jump
-    const m = k.mark(S.Crack, c.e.x, c.e.y, c.r * 0.75, c.r * 1.02, 1.2, c.m.hasElement && c.el !== 'physical' ? c.main : 0xffb45a, c.el === 'physical' ? 0.7 : 1.3, 0.9);
+    const m = k.mark(S.Crack, c.e.x, c.e.y, c.r * 0.75, c.r * 1.02, 1.2, c.m.hasElement && c.el !== 'physical' ? c.main : 0xffb45a, c.el === 'physical' ? 0.22 : 1.3, 0.92);
     m.mode = FillMode.Cool;
     m.grow = 0.12;
     m.hold = 0.6;
     rays(k, c.e.x, c.e.y, c.r * 1.1, 0.16, c.hot, 1.5);
     shock(k, { ...c, main: c.el === 'physical' ? 0xe8d8b8 : c.main }, c.r * 1.05, 0.36, 1.2);
     const P = k.particles;
-    const n = P.amount(5 + c.r * 2);
-    const off = P.rand() * TAU;
-    for (let i = 0; i < n; i++) {
-      const a = off + (i / n) * TAU;
-      const p = P.spawn(Cell.Skid, c.e.x + Math.cos(a) * c.r * 0.55, c.e.y + Math.sin(a) * c.r * 0.55, 0.22, P.range(0.3, 0.48), 0.26 + 0.07 * c.r, 0xb9aa90, 0.9);
-      p.vx = Math.cos(a) * c.r * 2.4;
-      p.vy = Math.sin(a) * c.r * 2.4;
-      p.vz = 0.4;
-      p.drag = 4;
-      p.mirror = Math.cos(a) >= 0 ? 1 : -1;
-      p.s1 = p.s0 * 1.35;
-      p.alpha = 0.9;
-      p.bias = 0.7;
-    }
+    lowDust(k, c.e.x, c.e.y, c.r * 0.5, P.amount(6 + c.r * 2.4), c.r * 2.2, 0.19 + 0.05 * c.r, 0, PI);
     fling(k, c.b, Cell.Rock, P.amount(4 + c.r * 1.6), 0.13, 0x9a8c78, 0.95, 1.6 + c.r, 4.6, 13, 0.75);
     if (c.el !== 'physical') scatter(k, c.el, { ...c.b, rich: 0.6 });
     k.light(c.e.x, c.e.y, 0.8, c.light, 1.2, 3 + c.r, 0.25);
@@ -399,33 +364,35 @@ const DRAW: Record<FxRecipe, Draw> = {
     const v = k.mark(S.Vortex, c.e.x, c.e.y, c.r * 0.5, c.r * 1.2, c.dur || 0.7, c.main, 1.4, 0.9);
     v.p1 = 0.7;
     v.grow = 0.4;
-    clouds(k, { ...c.b, r: c.r * 0.9 }, k.particles.amount(3 + c.r), c.el === 'physical' ? 0x6a5f78 : c.main, 1.1, 0.85, 0.34, 1.2, 0.55);
+    clouds(k, { ...c.b, r: c.r * 0.9 }, k.particles.amount(2 + c.r), mixHex(c.main, 0x3a3048, c.el === 'physical' ? 0.7 : 0.45), 1, 0, 0.4, 1.2, 0.6);
     scatter(k, c.el, { ...c.b, rich: 0.6, delay: 0.08 });
     extra(k, c);
   },
 
   death(k, c) {
-    // the body gives up its ink and one soul
-    const m = k.mark(S.Splat, c.e.x, c.e.y, c.r * 0.5, c.r * 1.05, 1, 0x140c20, 0.4, 0.9);
+    // the body gives up its ink and one soul; (x2, y2) = where the thrown body comes to rest
+    const m = k.mark(S.Splat, c.e.x, c.e.y, c.r * 0.5, c.r * 1.05, 0.9, 0x140c20, 0.4, 0.85);
     m.grow = 0.25;
     m.mode = FillMode.Age;
-    clouds(k, { ...c.b, r: c.r * 0.7 }, k.particles.amount(2 + c.r), c.el === 'physical' ? 0x6a5f78 : c.main, 1.1, 0.8, 0.3, 1.1, 0.5);
-    if (c.el !== 'physical') scatter(k, c.el, { ...c.b, rich: 0.7 });
+    if (c.el !== 'physical') {
+      clouds(k, { ...c.b, r: c.r * 0.7 }, k.particles.amount(1 + c.r), mixHex(c.main, 0x3a3048, 0.45), 1, 0, 0.36, 1.1, 0.55);
+      scatter(k, c.el, { ...c.b, rich: 0.7 });
+    }
     extra(k, c);
     const P = k.particles;
     const n = Math.max(1, P.amount(c.r));
     for (let i = 0; i < n; i++) {
-      const p = P.spawn(Cell.Wisp, c.e.x + P.range(-0.3, 0.3), c.e.y, 0.6, P.range(0.7, 1), 0.2, 0x3fe0ca, 1.4);
+      const p = P.spawn(Cell.Wisp, (c.e.x2 ?? c.e.x) + P.range(-0.2, 0.2), c.e.y2 ?? c.e.y, 0.5, P.range(0.8, 1.1), 0.22, 0x3fe0ca, 1.4);
       p.orient = Orient.Fly;
       p.wide = -0.5;
       p.frames = 3;
       p.fps = 12;
-      p.vz = 1.3;
+      p.vz = 1.1;
       p.vx = P.range(-0.5, 0.5);
       p.vy = -0.6;
       p.grav = -2.4;
       p.curl = P.range(-2, 2);
-      p.delay = 0.12 + i * 0.07;
+      p.delay = 0.32 + i * 0.07;
     }
   },
 
@@ -475,6 +442,10 @@ const DRAW: Record<FxRecipe, Draw> = {
     p.vz = -8.3 / t;
     p.delay = fall - t;
     p.pop = 0;
+    // its shadow draws together on the ground: allies see where it lands
+    const g = k.mark(S.Corona, c.e.x, c.e.y, Math.min(2.4, c.r), Math.min(2.4, c.r) * 0.45, fall, c.main, 1.1, 0.5);
+    g.grow = 0.9;
+    g.hold = 0.9;
     for (let i = 0; i < P.amount(4); i++) {
       const q = P.spawn(Cell.Flame, c.e.x - 3.2 * (1 - i / 5), c.e.y - 2.2 * (1 - i / 5), 8.3 * (1 - i / 5), 0.3, 0.3, c.main, 1.4);
       q.frames = 4;
@@ -531,55 +502,6 @@ const DRAW: Record<FxRecipe, Draw> = {
   },
 };
 
-/** Upright shaft of light between two ink lines. */
-function column(k: FxKit, c: Ctx, half: number, height: number, dur: number): void {
-  const P = k.particles;
-  const p = P.spawn(Cell.Needle, c.e.x, c.e.y, 0, dur, height * 0.5, c.main, 1.5);
-  p.orient = Orient.Stand;
-  p.wide = half / (height * 0.5);
-  p.s1 = height * 0.62;
-  p.pop = 0.08;
-  p.cover = 0.55;
-  p.alpha = 0.9;
-  p.bias = 0.5;
-}
-/** Bits of the element carried upwards around a figure. */
-function rising(k: FxKit, c: Ctx, n: number): void {
-  const P = k.particles;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * TAU + P.range(-0.3, 0.3);
-    const d = c.r * P.range(0.45, 0.95);
-    let cell: number = Cell.Glint;
-    let size = 0.11;
-    switch (c.el) {
-      case 'fire': case 'lava': cell = Cell.Ember; size = 0.06; break;
-      case 'frost': cell = Cell.IceChip; size = 0.09; break;
-      case 'soul': cell = Cell.Wisp; size = 0.18; break;
-      case 'nature': cell = Cell.Leaf; break;
-      case 'arcane': cell = Cell.Glyph + (i % 4); size = 0.14; break;
-      case 'blood': case 'poison': cell = Cell.Bubble; size = 0.08; break;
-      case 'shadow': case 'void': cell = Cell.Petal; break;
-      case 'physical': case 'holy': cell = i % 2 ? Cell.LeafGold : Cell.LeafGoldB; size = 0.08; break;
-      default: break;
-    }
-    const p = P.spawn(cell, c.e.x + Math.cos(a) * d, c.e.y + Math.sin(a) * d, P.range(0, 0.5), P.range(0.45, 0.85), size * P.range(0.75, 1.25), i % 2 ? c.main : c.hot, 1.6);
-    p.vz = P.range(1.6, 3.4);
-    p.vx = -Math.sin(a) * 1.2;
-    p.vy = Math.cos(a) * 1.2;
-    p.curl = 2;
-    p.drag = 0.8;
-    p.delay = P.rand() * 0.15;
-    p.bias = Math.sin(a) < 0 ? 0.4 : 0;
-    p.dark = c.el === 'shadow' ? 0.8 : 0;
-    if (cell === Cell.Wisp) {
-      p.orient = Orient.Fly;
-      p.wide = -0.5;
-      p.frames = 3;
-      p.fps = 12;
-    } else p.spin = P.range(-4, 4);
-  }
-}
-
 /** Play one 'vfx' event. */
 export function playFx(k: FxKit, e: VfxEvent): void {
   const m = resolveFx(typeof e.fx === 'string' ? e.fx : '');
@@ -590,96 +512,4 @@ export function playFx(k: FxKit, e: VfxEvent): void {
   const hot = e.color !== undefined ? color : tone.hot;
   const b: Blast = { x: e.x, y: e.y, z: 0, r, rich: m.size > 1.2 ? 1.35 : m.size < 0.8 ? 0.7 : 1, color, hot, dir: e.dir ?? 0, half: PI, delay: 0 };
   DRAW[m.recipe](k, { e, m, el: m.element, r, main: color, hot, light: e.color ?? tone.light, dur: e.dur && e.dur > 0 ? e.dur : 0, b });
-}
-
-// ── events that are not 'vfx' ───────────────────────────────────────────────────────────────────────────────
-
-/** A heavy blow connected: the ground answers under the contact point. */
-export function impactDust(k: FxKit, x: number, y: number, dir: number, hits: number): void {
-  const m = k.mark(S.Crack, x, y, 0.55, 0.85 + 0.12 * Math.min(4, hits), 0.9, 0xffb45a, 0.55, 0.85);
-  m.mode = FillMode.Cool;
-  m.grow = 0.12;
-  m.dir = dir;
-  const P = k.particles;
-  const n = P.amount(4);
-  for (let i = 0; i < n; i++) {
-    const a = dir + P.range(-1, 1);
-    const p = P.spawn(Cell.Skid, x + Math.cos(a) * 0.3, y + Math.sin(a) * 0.3, 0.18, P.range(0.26, 0.4), 0.24, 0xb9aa90, 0.9);
-    p.vx = Math.cos(a) * 4;
-    p.vy = Math.sin(a) * 4;
-    p.vz = 0.4;
-    p.drag = 5;
-    p.mirror = Math.cos(a) >= 0 ? 1 : -1;
-    p.s1 = 0.36;
-    p.bias = 0.4;
-  }
-}
-
-/** Stagger bar broken: a flash and stars that circle the head. */
-export function staggerBreak(k: FxKit, x: number, y: number, height: number): void {
-  star(k, x, y, height * 0.6, 0.8, 0xfff0c0, 2.3, 0.18, false);
-  rays(k, x, y, 2, 0.22, 0xffd58a, 1.8);
-  const P = k.particles;
-  for (let i = 0; i < 7; i++) {
-    const a = (i / 7) * TAU;
-    const p = P.spawn(Cell.StarThin, x, y, height * 0.8, P.range(0.5, 0.75), 0.17, 0xffd58a, 1.9);
-    p.vx = Math.cos(a) * 4;
-    p.vy = Math.sin(a) * 4;
-    p.vz = 2.4;
-    p.drag = 2.6;
-    p.grav = 6;
-    p.spin = 6;
-  }
-  k.light(x, y, height, 0xffe0a0, 2.2, 6, 0.3);
-}
-
-/** End of a wave / warden: the light stands still for a moment. */
-export function lastLight(k: FxKit, x: number, y: number, big: boolean): void {
-  const r = big ? 5 : 3;
-  rays(k, x, y, r, 0.3, 0xffe6b0, 2);
-  const m = k.mark(S.Sun, x, y, r * 0.3, r * 0.62, big ? 1.2 : 0.8, 0xffcf70, 1.4, 0.8);
-  m.mode = FillMode.Sweep;
-  m.grow = 0.4;
-  star(k, x, y, 0.8, big ? 1.5 : 0.9, 0xfff2cc, 2.4, 0.2, false, 0.3);
-  k.light(x, y, 1.4, 0xffe0a0, big ? 3 : 2.2, big ? 12 : 8, 0.5);
-}
-
-export function pingMark(k: FxKit, x: number, y: number): void {
-  const m = k.mark(S.Corona, x, y, 1.7, 0.75, 1.5, 0xffd58a, 1.6, 0.8);
-  m.grow = 0.16;
-  m.hold = 0.8;
-  const P = k.particles;
-  const p = P.spawn(Cell.Droplet, x, y, 1.1, 1.4, 0.32, 0xffcf70, 1.5);
-  p.rot = PI;
-  p.mirror = 1;
-  p.wide = 0.75;
-  p.pop = 0.12;
-  const q = P.spawn(Cell.Sun, x, y, 1.75, 1.4, 0.24, 0xffd58a, 1.6);
-  q.spin = 0.8;
-  q.pop = 0.12;
-}
-
-/** Two players did something together: gold and turquoise meet. */
-export function togetherFx(k: FxKit, x: number, y: number, el: ElementId, big: boolean): void {
-  const r = big ? 4 : 2.6;
-  const s = k.mark(S.Sun, x, y, r * 0.3, r * 0.75, 0.9, 0x44e6cf, 1.7, 0.85);
-  s.mode = FillMode.Sweep;
-  s.grow = 0.35;
-  const g = k.mark(S.Shock, x, y, r * 0.3, r, 0.5, 0xffd58a, 1.9, 0.6);
-  g.mode = FillMode.Age;
-  const h = k.mark(S.Shock, x, y, r * 0.2, r * 0.82, 0.5, 0x44e6cf, 1.6, 0.5);
-  h.mode = FillMode.Age;
-  h.delay = 0.07;
-  const b: Blast = { x, y, z: 0, r: r * 0.6, rich: 1.1, color: TONES.soul.main, hot: TONES.soul.hot, dir: 0, half: PI, delay: 0 };
-  scatter(k, 'soul', b);
-  fling(k, b, Cell.LeafGold, k.particles.amount(8), 0.09, 0xffcf70, 1.8, 3.4, 4, 2, 0.9);
-  if (el !== 'soul') scatter(k, el, { ...b, color: TONES[el].main, hot: TONES[el].hot, rich: 0.8 });
-  star(k, x, y, 0.9, big ? 1.1 : 0.7, 0xeafff6, 2.2, 0.17, false, 0.3);
-  k.light(x, y, 1.3, 0x44e6cf, 2.4, 9, 0.6);
-}
-
-/** A hero stands up again. */
-export function reviveFx(k: FxKit, x: number, y: number): void {
-  playFx(k, { t: 'vfx', fx: 'levelup', x, y, scale: 1.5 });
-  scatter(k, 'soul', { x, y, z: 0, r: 1.4, rich: 1.2, color: TONES.soul.main, hot: TONES.soul.hot, dir: 0, half: PI, delay: 0.05 });
 }

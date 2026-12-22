@@ -88,6 +88,8 @@ export function buildGroundPlate(layout: RoomLayout, map: Texture): Built {
   const mat = createGroundMaterial({ map, w: W, h: H });
   const mesh = new Mesh(g, mat);
   mesh.receiveShadow = true;
+  // last of the opaque surfaces: the expensive floor is only shaded where nothing stands on it
+  mesh.renderOrder = 10;
   mesh.matrixAutoUpdate = false;
   mesh.name = 'env.ground';
   return { mesh, disposables: [g, mat] };

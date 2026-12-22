@@ -188,7 +188,7 @@ export class GameSimImpl implements GameSim, SceneHost {
         if (!w.run.paused) useSoulAct(w, p);
         break;
       case 'interact':
-        p.interactPressed = true;
+        if (!w.run.paused) p.interactPressed = true;
         break;
       case 'emote':
         w.emit({ t: 'emote', player, id: cmd.id });

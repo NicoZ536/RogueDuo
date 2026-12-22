@@ -6,6 +6,7 @@ import '../anim';
 import './weapons';
 import './recipes/classes';
 import './recipes/fluesterwald';
+import './recipes/npcs';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';

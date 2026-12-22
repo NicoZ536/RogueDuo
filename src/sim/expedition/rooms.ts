@@ -64,7 +64,7 @@ function combatDone(s: ExpeditionScene): void {
 }
 const COMBAT: RoomLogic = {
   start(s) {
-    s.startFight('combat', { waves: s.layer >= 4 ? 3 : 2 }, combatDone);
+    s.startFight('combat', { waves: s.layer >= 4 ? 4 : 3 }, combatDone);
   },
 };
 
@@ -83,7 +83,7 @@ const ELITE: RoomLogic = {
     const order = s.diff ? s.diff.order : 0;
     const elites = 1 + (order >= 3 ? 1 : 0) + modSum(s.w, 'mod_elite_rate', 'extraElites', 0);
     s.w.emit({ t: 'announce', text: 'Elitegegner', style: 'warning' });
-    s.startFight('elite', { waves: 2, elites, music: s.region ? s.region.music.elite : undefined }, eliteDone);
+    s.startFight('elite', { waves: 3, elites, music: s.region ? s.region.music.elite : undefined }, eliteDone);
   },
   interact(s, it) {
     if (it.tag === 'chest') openChest(s, it, 'loot_chest');
@@ -122,7 +122,7 @@ const TREASURE: RoomLogic = {
       it.usable = false;
       it.highlight = false;
       w.emit({ t: 'announce', text: 'Verfluchte Truhe', sub: 'Ein Hinterhalt', style: 'warning' });
-      s.startFight('ambush', { waves: 1, elites: s.layer >= 5 ? 1 : 0 }, ambushDone);
+      s.startFight('ambush', { waves: 2, elites: s.layer >= 5 ? 1 : 0 }, ambushDone);
       return;
     }
     if (s.rt.variant === 'rich') {

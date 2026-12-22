@@ -87,6 +87,13 @@ interface PartCommon {
    * part is reflected across the YZ plane.
    */
   mirror?: boolean;
+  /**
+   * 0..1: skirts, robes and hems follow the thighs (vertices blend from their own bone to thigh_L / thigh_R towards the
+   * hem and the sides), so a lunge moves the cloth instead of poking through it.
+   */
+  legs?: number;
+  /** Cloth that takes the colour of the cosmetic dye (PlayerAppearance.tint). */
+  dye?: boolean;
   /** Part only exists in these weapon variants (class recipes). */
   onlyWeapons?: readonly WeaponFamilyId[];
 }
@@ -192,6 +199,29 @@ export interface ChainDef {
   sag?: number;
   /** Idle wind sway in degrees (default 2). */
   sway?: number;
+  /**
+   * 0..1: how strongly the chain keeps hanging towards the ground when its parent bends or turns, and lags behind the
+   * parent's rotation (default 0 = rides rigidly with the parent, as before).
+   */
+  hang?: number;
+  /** Free rope instead of springs around the rest shape (scarves, flails), see anim/cloth.ts. */
+  rope?: RopeDef;
+}
+
+export interface RopeDef {
+  /** m/s². Real cloth falls slowly (4–7), iron fast (16–20). */
+  gravity: number;
+  /** Air drag per second: scarf 3–5, iron ball 0.4. */
+  air: number;
+  /** Pull towards the rest direction per second (0 = none). */
+  shape: number;
+  /** Inertia of the last link, 0..1 (0.5 = like the others, 0.9 = a heavy ball drags the chain along). */
+  weight: number;
+  /** Wind flutter in m/s². */
+  flutter: number;
+  /** Radius of the body cylinder it cannot enter (m, 0 = off) and lowest height of the end. */
+  body: number;
+  floor: number;
 }
 
 /** Extra bone with continuous procedural motion — orbiting runes, soul lights, halo rings, floating shards. */
@@ -220,6 +250,8 @@ export interface HeldSet {
    * idle / walk / run already hold the item, so the grip overlay is skipped.
    */
   set?: string;
+  /** Extra spring chains that belong to the item (flail). Appended after the recipe's own chains. */
+  chains?: ChainDef[];
 }
 
 /** Per-archetype proportion knobs (metres). Unknown keys are ignored; see models/rig.ts for the defaults. */

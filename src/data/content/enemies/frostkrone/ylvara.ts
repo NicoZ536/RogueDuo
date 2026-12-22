@@ -62,6 +62,7 @@ const ATTACKS: EnemyAttackDef[] = [
     dmg: 1.1,
     dtype: 'frost',
     params: {
+      needsLos: 0,
       outerRadius: 17, // the contracting ring starts here, the expanding ring ends here
       ringWidth: 1.5,
       speedOut: 8,
@@ -91,6 +92,7 @@ const ATTACKS: EnemyAttackDef[] = [
       duration: 5,
       turnRate: 28, // degrees per second — slower than a walking player at ≥ 6 m
       tickInterval: 0.25,
+      needsLos: 0,
       freezeAfter: 2, // seconds of accumulated exposure until 'freeze'
       freezeDuration: 2,
       exposureDecay: 1, // exposure seconds lost per second outside the beam
@@ -122,7 +124,7 @@ const ATTACKS: EnemyAttackDef[] = [
       betweenPlayers: 1,
       minPlayerGap: 3,
       segmentSpacing: 2,
-      pushOut: 1,
+      needsLos: 0,
     },
     anim: 'cast_ground',
     telegraph: 'rect',
@@ -140,8 +142,8 @@ const ATTACKS: EnemyAttackDef[] = [
     recover: 0.5,
     dmg: 1,
     dtype: 'physical',
-    // split: impacts alternate between both players; each leaves a fk_zone_glatteis.
-    params: { count: 6, radius: 2.2, delay: 1.1, interval: 0.35, scatter: 4, split: 1 },
+    // three icicles per player, alternating; each leaves a fk_zone_glatteis.
+    params: { count: 6, perTarget: 3, radius: 2.2, delay: 1.1, interval: 0.35, scatter: 4, tickMul: 0, needsLos: 0 },
     anim: 'cast_ground',
     proj: 'fk_proj_fallzapfen',
     zone: 'fk_zone_glatteis',
@@ -182,6 +184,7 @@ const ATTACKS: EnemyAttackDef[] = [
     status: { id: 'freeze', chance: 1, duration: 2 },
     anim: 'channel',
     telegraph: 'none',
+    weight: 0, // started by the mechanic, never picked
     vfx: 'fk_song_wave',
     audio: 'sfx_fk_ylvara_lullaby',
   },
@@ -195,7 +198,7 @@ const ATTACKS: EnemyAttackDef[] = [
     recover: 0.5,
     dmg: 0.5,
     dtype: 'frost',
-    params: { radius: 5, lead: 0.2, tickMul: 0 },
+    params: { radius: 5, lead: 0.2, tickMul: 0, needsLos: 0 },
     status: { id: 'silence', chance: 1, duration: 4 },
     anim: 'cast_ground',
     zone: 'fk_zone_stille',
@@ -220,7 +223,7 @@ const ATTACKS: EnemyAttackDef[] = [
       countHard: 3,
       hardFromDifficulty: 2,
       maxAlive: 3,
-      requireFigure: 1,
+      needsLos: 0,
       fromPillars: 1, // also takes figures still enclosed in fk_ice_pillar_cracked (the pillar stays, empty)
       xpMul: 0,
     },
@@ -242,6 +245,7 @@ const ATTACKS: EnemyAttackDef[] = [
     dmg: 2.4,
     dtype: 'frost',
     params: {
+      needsLos: 0,
       radius: 1.6,
       trackUntil: 0.35,
       prisonDuration: 6,
@@ -270,6 +274,7 @@ const ATTACKS: EnemyAttackDef[] = [
     dmg: 2.4,
     dtype: 'frost',
     params: {
+      needsLos: 0,
       radius: 1.6,
       trackUntil: 0.35,
       prisonDuration: 6,
@@ -311,6 +316,7 @@ const ATTACKS: EnemyAttackDef[] = [
     anim: 'special3',
     proj: 'fk_proj_eissplitter',
     telegraph: 'ring',
+    weight: 0,
     vfx: 'fk_ring_collapse',
     audio: 'sfx_fk_glacier_break',
   },
@@ -337,14 +343,14 @@ const ATTACKS: EnemyAttackDef[] = [
     // Phase III: wind from the coffin outwards, towards the broken rings. Pillars and ice walls give lee.
     id: 'ylvara_eissturm',
     name: 'Eissturm',
-    pattern: 'push',
+    pattern: 'fk_storm_push',
     cooldown: 20,
     range: [0, 99],
     windup: 1.4,
     recover: 0.6,
     dmg: 0.3, // per tick
     dtype: 'frost',
-    params: { radius: 18, force: 7, duration: 3, tickInterval: 0.5, losBlocked: 1, originTag: 1 },
+    params: { radius: 18, push: 7, duration: 3, tickInterval: 0.5, needsLos: 0 },
     status: { id: 'chill', chance: 0.5 },
     anim: 'special2',
     telegraph: 'circle',
@@ -374,6 +380,7 @@ const ATTACKS: EnemyAttackDef[] = [
       exposureDecay: 1,
       coldPerSec: 8,
       blockedByTall: 1,
+      needsLos: 0,
       wallFirst: 1, // prepends an fk_ice_wall (wall* params) between the players
       wallThickness: 1.4,
       wallDuration: 8,
@@ -399,7 +406,7 @@ const ATTACKS: EnemyAttackDef[] = [
     recover: 0.6,
     dmg: 0.5,
     dtype: 'frost',
-    params: { arms: 2, duration: 3, interval: 0.14, rotSpeed: 90 },
+    params: { arms: 2, duration: 3, interval: 0.14, rotSpeed: 90, needsLos: 0 },
     status: { id: 'chill', chance: 0.5 },
     anim: 'spin',
     proj: 'fk_proj_kronensplitter',
@@ -413,14 +420,14 @@ const ATTACKS: EnemyAttackDef[] = [
     // Ewige Finsternis: four ice walls wander through the arena one after another, each with one gap.
     id: 'ylvara_letzter_winter',
     name: 'Letzter Winter',
-    pattern: 'wave',
+    pattern: 'fk_ice_wave',
     cooldown: 32,
     range: [0, 99],
     windup: 1.4,
     recover: 0.8,
     dmg: 1.4,
     dtype: 'frost',
-    params: { count: 4, interval: 1.6, width: 0, thickness: 2.2, speed: 6, travel: 36, gap: 3.5, rotateEach: 45 },
+    params: { count: 4, interval: 1.6, width: 0, speed: 6, travel: 36, gap: 3.5, rotateEach: 45, needsLos: 0 },
     status: { id: 'freeze', chance: 1, duration: 1.5 },
     anim: 'special4',
     telegraph: 'rect',
@@ -441,6 +448,7 @@ const ATTACKS: EnemyAttackDef[] = [
     dtype: 'frost',
     // coldMul: the cold meter of hz_frost_aura rises this much faster for the rest of the fight.
     params: { dmgMul: 1.5, speedMul: 1.2, cooldownMul: 0.6, coldMul: 2 },
+    weight: 0,
     status: { id: 'enrage', chance: 1 },
     anim: 'roar',
     telegraph: 'none',
@@ -478,14 +486,14 @@ export const BOSS_YLVARA: BossDef = {
   ai: {
     archetype: 'boss',
     params: {
-      preferredRange: 10,
-      globalCooldown: 1.3, // sparse, exact: long pauses between attacks in phase I
-      globalCooldownP3: 0.8, // phase III: the pauses collapse
-      turnRate: 3,
+      min: 7,
+      max: 12,
+      comboGap: 1.3, // sparse, exact: long pauses between attacks in phase I
+      comboGapP3: 0.8, // phase III: the pauses collapse
+      turnRate: 172, // °/s
       coffinGuardRadius: 9, // phases I–II: she never drifts farther than this from the coffin
       anchorPhase: 3, // from this phase (1-based) she anchors …
       anchorRadius: 4, // … within this distance of the coffin, between it and the nearest player
-      aimScatterP3: 6, // degrees of random aim error on shot / spread in phase III
     },
   },
   arena: 'arena_ylvara',
@@ -510,7 +518,7 @@ export const BOSS_YLVARA: BossDef = {
         'ylvara_letzter_winter',
         'ylvara_ewige_stille',
       ],
-      mechanics: ['fk_stille_halle'],
+      mechanics: ['fk_stille_halle', 'fk_arena_state'],
       onEnter: { announce: '„Leiser, bitte. Sie schläft.“', duration: 1.5 },
       music: 'music_boss_ylvara_p1',
       arenaState: 'halle_still',
@@ -535,7 +543,7 @@ export const BOSS_YLVARA: BossDef = {
         'ylvara_letzter_winter',
         'ylvara_ewige_stille',
       ],
-      mechanics: ['fk_stille_halle', 'fk_twin_braziers', 'fk_ice_prison'],
+      mechanics: ['fk_stille_halle', 'fk_twin_braziers', 'fk_ice_prison', 'fk_arena_state'],
       onEnter: {
         announce: 'Sie summt. Die Flammen neigen sich von ihr weg.',
         effects: [
@@ -567,7 +575,7 @@ export const BOSS_YLVARA: BossDef = {
         'ylvara_letzter_winter',
         'ylvara_ewige_stille',
       ],
-      mechanics: ['fk_stille_halle', 'fk_ice_prison', 'fk_ring_collapse', 'arena_hazard_cycle'],
+      mechanics: ['fk_stille_halle', 'fk_ice_prison', 'fk_ring_collapse', 'fk_arena_state'],
       onEnter: {
         announce: '„Was gefroren ist, vergeht nicht. Es vergeht … nicht.“',
         effects: [

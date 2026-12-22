@@ -1,10 +1,9 @@
 /**
  * Die vergessene Wüste (vw) — parameters of the boss mechanics referenced by `BossPhaseDef.mechanics`.
  *
- * `BossPhaseDef.mechanics` only carries script ids, so the numbers a mechanic script needs live in this side
- * table (not registered in DB — the contract has no category for it). The wiring engineers read it through the
- * export below; the rules for every entry are specified in docs/regions/vergessene_wueste.md
- * ("Engine-Anforderungen", part c). `phases` are 1-based indices into `BossDef.phases`.
+ * One table for all numbers of the region's boss mechanics; `vwMechanicParams` turns it into the
+ * `BossPhaseDef.mechanicParams` of one phase, which the scripts in src/sim/regions/vergessene_wueste read. The rules
+ * are specified in docs/regions/vergessene_wueste.md ("Engine-Anforderungen", part c). `phases` are 1-based.
  */
 export interface VwMechanicSpec {
   /** Mechanic script id as used in BossPhaseDef.mechanics. */
@@ -22,34 +21,34 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
   // ── Der Grabwächter ────────────────────────────────────────────────────────
   {
     // "Zwei Schlüssel": both key plates loaded at the same time jam the spring.
-    mechanic: 'rune_channel',
+    mechanic: 'vw_key_plates',
     boss: 'vw_mb_grabwaechter',
     phases: [2],
-    params: { anchors: 2, hold: 2, firstDelay: 8, rearm: 26, stun: 8, damageTaken: 0.5, soloEcho: 20, failReset: 1 },
+    params: { hold: 2, firstDelay: 8, rearm: 26, stun: 8, damageTaken: 0.5, soloEcho: 20 },
     refs: { anchorTag: 'key', interactable: 'plate', stunAnim: 'stunned', vfx: 'burst_arcane_jam' },
   },
   {
     // Walls of the antechamber wander.
-    mechanic: 'arena_hazard_cycle',
+    mechanic: 'vw_shifting_walls',
     boss: 'vw_mb_grabwaechter',
     phases: [2],
-    params: { interval: 20, announce: 3, firstDelay: 6 },
+    params: { interval: 20, firstDelay: 6 },
     refs: { hazard: 'hz_shifting_room', anchorTag: 'rail' },
   },
   // ── Die Skarabäenmutter ────────────────────────────────────────────────────
   {
     // Egg sacs hatch one after the other.
-    mechanic: 'add_waves',
+    mechanic: 'vw_egg_sacs',
     boss: 'vw_mb_skarabaeenmutter',
     phases: [1],
-    params: { anchors: 6, interval: 14, firstDelay: 6, hatchTime: 4, count: 3, cap: 12, respawn: 0 },
+    params: { interval: 14, firstDelay: 6, hatchTime: 4, count: 3, cap: 12, respawn: 0 },
     refs: { anchorTag: 'egg', prop: 'vw_egg_sac', enemy: 'vw_buchkaefer' },
   },
   {
-    mechanic: 'add_waves',
+    mechanic: 'vw_egg_sacs',
     boss: 'vw_mb_skarabaeenmutter',
     phases: [2],
-    params: { anchors: 6, interval: 24, firstDelay: 10, hatchTime: 4, count: 2, cap: 10, respawn: 1, respawnDelay: 30 },
+    params: { interval: 24, firstDelay: 10, hatchTime: 4, count: 2, cap: 10, respawn: 1, respawnDelay: 30 },
     refs: { anchorTag: 'egg', prop: 'vw_egg_sac', enemy: 'vw_buchkaefer' },
   },
   {
@@ -62,7 +61,6 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
       rampPerSecond: 0.15,
       hitsToClear: 6,
       fireHitWeight: 3,
-      partnerDamageToMarked: 0,
       soloDashes: 3,
       soloLaneWindow: 8,
       clearStagger: 2.5,
@@ -73,10 +71,10 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
   // ── Der Sandverschlinger ───────────────────────────────────────────────────
   {
     // Floor segments of the rotunda rotate (syllable plates and shelves ride along from Veteran on).
-    mechanic: 'arena_hazard_cycle',
+    mechanic: 'vw_turning_ring',
     boss: 'boss_sandverschlinger',
     phases: [1, 2, 3],
-    params: { interval: 20, announce: 3, firstDelay: 12, segments: 6, stepDeg: 60, platesRideMinDifficulty: 1 },
+    params: { interval: 20, announce: 3, firstDelay: 12, moveTime: 3, stepDeg: 60, platesRideMinDifficulty: 1 },
     refs: { hazard: 'hz_shifting_room', anchorTag: 'segment' },
   },
   {
@@ -103,8 +101,6 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
     boss: 'boss_sandverschlinger',
     phases: [2, 3],
     params: {
-      plates: 6,
-      pairs: 2,
       interval: 40,
       firstDelay: 15,
       glow: 14,
@@ -113,7 +109,6 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
       damageTaken: 0.5,
       wrongLock: 8,
       soloEcho: 20,
-      wanderMinDifficulty: 1,
       ngBlurred: 1,
     },
     refs: {
@@ -133,15 +128,21 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
     phases: [3],
     params: {
       pull: 2.2,
-      anchors: 6,
       activeIslands: 3,
       islandRadius: 3.5,
       swapInterval: 20,
       swapAnnounce: 3,
-      coreRadius: 4.5,
+      coreRadius: 3.6,
       coreDmgPctMaxHp: 0.08,
       sandedEvery: 2,
     },
     refs: { anchorTag: 'island', coreTag: 'center', vfx: 'aura_sand_maelstrom' },
   },
 ];
+
+/** BossPhaseDef.mechanicParams of a phase (1-based): mechanic id → numbers. */
+export function vwMechanicParams(boss: string, phase: number): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  for (const m of VW_BOSS_MECHANICS) if (m.boss === boss && m.phases.includes(phase)) out[m.mechanic] = m.params;
+  return out;
+}

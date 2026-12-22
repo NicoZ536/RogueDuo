@@ -125,7 +125,7 @@ export const BOSS_WALDHUETER: BossDef = {
   model: BOSS,
   scale: 2.6,
   radius: 1.5,
-  hp: 9000,
+  hp: 6800,
   damage: 26,
   speed: 2.6,
   armor: 35,

@@ -127,6 +127,8 @@ export class AiState {
    */
   guardHalf = 0;
   guardMul = 1;
+  /** Additional critical hit chance of everybody who hits this enemy (helpless poses; set by patterns). */
+  critTaken = 0;
   /**
    * Weak arc: direct hits whose source lies within `weakHalf` radians of (facing + `weakDir`) are multiplied by
    * `weakMul` (0 = off). Set by enemy scripts / boss mechanics; see combat/damage.ts.
@@ -168,6 +170,7 @@ export class AiState {
     this.turnMul = 1;
     this.guardHalf = 0;
     this.guardMul = 1;
+    this.critTaken = 0;
     this.weakHalf = 0;
     this.weakDir = 0;
     this.weakMul = 1;

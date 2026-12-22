@@ -103,8 +103,10 @@ export class CombatFeel {
       const s = this.staggers[i] as Stagger;
       if (s.ent !== 0) {
         s.flash = Math.max(0, s.flash - dt * 5);
-        if (s.open > 0) {
+        if (s.open !== 0) {
           s.open -= dt;
+          if (s.open === 0) s.open = -1e-6;
+          if (s.open < 0) s.value = 0;
           // the 'end' event normally clears it; a lost event must not leave a bar behind
           if (s.open < -0.5) s.ent = 0;
         }
@@ -160,6 +162,7 @@ export class CombatFeel {
       slot.flash = 1;
     } else if (slot.open <= 0) {
       if (value > slot.value) slot.flash = 0.7;
+      slot.open = 0;
       slot.value = Math.min(1, value);
     }
   }

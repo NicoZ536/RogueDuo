@@ -11,7 +11,7 @@ import { registerPropVisual } from '../../props';
 import { Bank } from '../../ink/terrain';
 import { hash } from '../fluesterwald/growth';
 import { rampart, RAMPART_VARIANTS, rubblePile, tower } from './keep';
-import { bench, catByFire, hayCart, herbBed, laundry, ravens, stores, toddlerToys, well, woodpile } from './life';
+import { bench, catByFire, hayCart, hearthFire, herbBed, hovel, laundry, ravens, stores, toddlerToys, well, woodpile } from './life';
 
 /** Facing of a piece whose front (+Z) should look along the sim direction (dx, dy). */
 const face = (dx: number, dy: number): number => Math.atan2(dy, dx);
@@ -19,12 +19,20 @@ const FRONT = Math.PI / 2;
 
 /** Copy of the layout with the dressing added (the original stays untouched: the simulation uses it). */
 export function dressRefuge(layout: RoomLayout): RoomLayout {
-  const props: PropInst[] = layout.props.slice();
+  const centre = layout.tags.center ?? { x: layout.w / 2, y: layout.h / 2 };
+  const stage = /bastion/.test(layout.theme) ? 2 : /hof/.test(layout.theme) ? 1 : 0;
+  const props: PropInst[] = [];
+  for (const p of layout.props) {
+    const d = Math.hypot(p.x - centre.x, p.y - centre.y);
+    if (p.def === 'banner' && d < 5.4) continue; // flags (no collision) must not stand in the way of the fire
+    if (p.def === 'bones' && (stage > 0 || hash(p.x * 3.1 + p.y) > 0.3)) continue; // people live here: the dead are buried
+    if (p.def === 'campfire') props.push({ ...p, def: 'hubk_campfire' });
+    else if (p.def === 'fw_rock' && p.scale > 0.9) props.push({ ...p, scale: 0.9 });
+    else props.push(p);
+  }
   const out: RoomLayout = { ...layout, props };
   const add = (def: string, x: number, y: number, rot = FRONT, scale = 1, variant = 0): void => void props.push({ def, x, y, rot, scale, variant, ent: 0 });
-  const stage = /bastion/.test(layout.theme) ? 2 : /hof/.test(layout.theme) ? 1 : 0;
   const bank = new Bank(layout);
-  const centre = layout.tags.center ?? { x: layout.w / 2, y: layout.h / 2 };
 
   // ── light and contact of the workshops ──────────────────────────────────────────────────────────────────
   for (const b of HUB_BUILDING_IDS) {
@@ -102,13 +110,31 @@ export function dressRefuge(layout: RoomLayout): RoomLayout {
     last = p;
   }
 
+  // ── the people: cottages leaning on the inside of the wall ─────────────────────────────────────────────
+  const homes = 5 + stage * 3;
+  const placed: { x: number; y: number }[] = [];
+  for (let i = 0; i < 900 && placed.length < homes; i++) {
+    const x = 1.5 + hash(i * 5 + 71) * (layout.w - 3);
+    const y = 1.2 + hash(i * 5 + 72) * (layout.h - 3);
+    const e = bank.inside(x, y);
+    if (e < 0.86 || bank.lowness(x, y) > 0.2 || y > centre.y + layout.h * 0.2) continue;
+    if (bank.inside(x, y + 2.6) > 0.5 && bank.inside(x + (x < centre.x ? 2.6 : -2.6), y) > 0.5) continue;
+    if (placed.some((p) => Math.hypot(p.x - x, p.y - y) < 4.2)) continue;
+    if (props.some((p) => (/^hub_|tower|rampart|pillar|statue/.test(p.def) ? Math.hypot(p.x - x, p.y - y) < 2.0 : false))) continue;
+    if (HUB_BUILDING_IDS.some((b) => layout.tags['hub_' + b] && Math.hypot(layout.tags['hub_' + b]!.x - x, layout.tags['hub_' + b]!.y - y) < 3.5)) continue;
+    const side = bank.inside(x, y + 2.6) > 0.5 ? (x < centre.x ? 0 : Math.PI) : FRONT + (x < centre.x ? -0.25 : 0.25);
+    placed.push({ x, y });
+    add('hubk_hovel', x, y, side, 1, i % 4);
+  }
+  for (let i = props.length - 1; i >= 0; i--) if (/^fw_(rock|ruin|bush|tree)/.test(props[i]!.def) && bank.inside(props[i]!.x, props[i]!.y) > 0.7 && placed.some((p) => Math.hypot(p.x - props[i]!.x, p.y - props[i]!.y) < 1.7)) props.splice(i, 1);
+
   // ── household along the edges ───────────────────────────────────────────────────────────────────────────
   const blocked = (x: number, y: number, r: number): boolean => {
     for (const id of Object.keys(layout.tags)) {
       const t = layout.tags[id]!;
       if (Math.hypot(t.x - x, t.y - y) < (id.startsWith('hub_') ? 3 : 1.5) + r) return true;
     }
-    for (const p of props) if (!/^hubk_(lit|warm|hearth|cool|base|rampart|tower|ravens)/.test(p.def) && Math.hypot(p.x - x, p.y - y) < 0.9 + r) return true;
+    for (const p of props) if (!/^hubk_(lit|warm|hearth|cool|base|rampart|tower|ravens|hovel)/.test(p.def) && Math.hypot(p.x - x, p.y - y) < 0.9 + r) return true;
     return false;
   };
   const kinds: [string, number][] = [['hubk_woodpile', 1], ['hubk_stores', 0.9], ['hubk_laundry', 1.6], ['hubk_herbbed', 1], ['hubk_bench', 0.9], ['hubk_well', 1.1], ['hubk_haycart', 1.4], ['hubk_stores', 0.9], ['hubk_toys', 0.6]];
@@ -142,6 +168,8 @@ export function registerHubProps(): void {
   for (const id of ['hubk_base', 'hubk_lit', 'hubk_warm', 'hubk_hearth', 'hubk_cool']) registerPropVisual(id, { hidden: true });
   registerPropVisual('hubk_rampart', { parts: rampart, variants: RAMPART_VARIANTS, height: 3, ...st });
   registerPropVisual('hubk_tower', { parts: tower, variants: 3, height: 6, ...st });
+  registerPropVisual('hubk_hovel', { parts: hovel, variants: 4, height: 3, ...st });
+  registerPropVisual('hubk_campfire', { parts: hearthFire, height: 1.4, light: { color: 0xff8a3c, intensity: 1.6, radius: 10, z: 1.1, flicker: 0.3 }, ...st });
   registerPropVisual('hubk_rubble', { parts: rubblePile, variants: 4, height: 0.7, ...st });
   registerPropVisual('hubk_woodpile', { parts: woodpile, variants: 2, height: 1, ...st });
   registerPropVisual('hubk_stores', { parts: stores, variants: 3, height: 1.1, ...st });

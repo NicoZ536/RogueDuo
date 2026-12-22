@@ -22,9 +22,10 @@ export const shroom = (v: number): PartDef[] => {
     const k = (i === 0 ? 1.25 : 0.75) + hash(v + i) * 0.4;
     const tilt: [number, number, number] = [(hash(v + i * 2) - 0.5) * 30, 0, (hash(v + i * 3) - 0.5) * 30];
     out.push({ shape: 'loft', bone: B, path: [[x, 0, z, 0.035 * k], [x, h, z, 0.028 * k]], sides: 4, capStart: 'none', capEnd: 'none', color: FW.bone, shade: 0.8, mat: 'bone' });
-    out.push({ shape: 'lathe', bone: B, profile: [[0.12, -0.025], [0.13, 0.0], [0.1, 0.045], [0.04, 0.078], [0, 0.085]], sides: 9, subdiv: 0, pos: [x, h, z], rot: tilt, scale: k, color: 0x3a5f66, mat: 'skin' });
-    out.push({ shape: 'torus', bone: B, r: 0.122 * k, tube: 0.012 * k, segs: 9, sides: 3, pos: [x, h - 0.012 * k, z], rot: tilt, color: FW.cyan, emissive: 1 });
-    out.push({ shape: 'sphere', bone: B, r: 0.022 * k, detail: 0, pos: [x + 0.04 * k, h + 0.06 * k, z + 0.02 * k], color: FW.cyan, emissive: 1 });
+    out.push({ shape: 'lathe', bone: B, profile: [[0.133, 0.0], [0.105, 0.048], [0, 0.088]], sides: 9, subdiv: 0, pos: [x, h, z], rot: tilt, scale: k, color: 0x3a5f66, mat: 'skin' });
+    // burning rim and the gills under it
+    out.push({ shape: 'lathe', bone: B, profile: [[0.03, -0.012], [0.118, -0.026], [0.135, 0.002]], sides: 9, pos: [x, h, z], rot: tilt, scale: k, color: FW.cyan, emissive: 0.9 });
+    out.push({ shape: 'crystal', bone: B, r: 0.024 * k, h: 0.03 * k, sides: 4, pos: [x + 0.04 * k, h + 0.06 * k, z + 0.02 * k], color: FW.cyan, emissive: 1 });
   }
   return out;
 };

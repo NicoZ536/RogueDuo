@@ -539,6 +539,8 @@ export class World {
       // once-per-room talents (cheat_death_per_room, coop_last_stand)
       pl.cheatDeathUsed = false;
       pl.lastStandUsed = false;
+      pl.slip = 0;
+      pl.dashDistMul = 1;
     }
     this.hash.resize(layout.w, layout.h);
     this.rebuildShotGrid();

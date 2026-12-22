@@ -7,16 +7,22 @@ Vorgaben: `docs/REGION_BRIEFS.md` §3, `docs/STORY_BIBLE.md` §3.3, §3.8, §5 (
 |---|---|
 | Gegner, Wächter, Boss, Projektile, Zonen | `src/data/content/enemies/versunkenes_reich/` (`enemies_stage1.ts`, `enemies_stage2.ts`, `wardens.ts`, `boss.ts`, `projectiles.ts`, `index.ts`) |
 | Gebiet, Expeditionen, Gefahren, Props, Segen, Modifikatoren | `src/data/content/world/versunkenes_reich/` (`region.ts`, `hazards.ts`, `props.ts`, `boons.ts`, `index.ts`) |
-| Selbsttest | `tests/unit/data/regions/versunkenes_reich.test.ts` |
+| Simulation (Muster, Mechaniken, Gefahren, KI, Generator, Arenen) | `src/sim/regions/versunkenes_reich/` (Import in `src/sim/index.ts`) |
+| Selbsttest der Daten | `tests/unit/data/regions/versunkenes_reich.test.ts` |
+| Tests der Simulation | `tests/unit/sim/regions/versunkenes_reich/` (`patterns`, `hazards`, `enemies`, `mechanics`, `puzzle`, `bosses`, `generator`, `expeditions`) |
 
 Registrierung: Der Lead trägt `import './versunkenes_reich';` in `src/data/content/enemies/index.ts` und
 `src/data/content/world/index.ts` ein. Ein Import registriert alles über `DB`.
 
 Umfang: 9 reguläre Gegner, 2 Siegelwächter, 1 Hauptboss, 58 Angriffe (21 reguläre, 10 + 10 der Wächter, 17 des
-Königs) aus 20 Bibliotheksmustern und 6 eigenen Mustern, 8 Boss-Mechaniken (6 eigene, 2 wiederverwendete),
+Königs) aus 17 Bibliotheksmustern und 12 eigenen Mustern, 8 eigene Boss-Mechaniken,
 5 Phasenskripte, 5 Gefahren, 21 Props, 8 Segen, 2 Modifikatoren, 10 Projektile, 5 Zonen.
 
 Jede Anforderung trägt eine Kennung (`E-…` Engine, `A-…` Art), damit die Verdrahtung sie einzeln abhaken kann.
+
+**Stand der Umsetzung (Engine):** alle `E-…` sind umgesetzt. „**Umgesetzt**“ nennt die Datei (relativ zu
+`src/sim/regions/versunkenes_reich/`), „**Abweichung**“ alles, was anders gelöst ist als hier ursprünglich
+gefordert. Wo Beschreibung und Daten sich widersprachen, sind die Zahlen in diesem Dokument nachgezogen.
 
 ---
 
@@ -54,6 +60,11 @@ Jede Anforderung trägt eine Kennung (`E-…` Engine, `A-…` Art), damit die Ve
   `aoeSelf` trifft **Spieler und Gegner** im Radius um das Prop; Schaden über `pctTargetMaxHp`; ein `zone`-Op
   nutzt `coeff` × Gefahren-Schadenseinheit (siehe d).
 
+**Umgesetzt (E-K1 … E-K10):** `water.ts` (Wasserbegriff E-K8, Sturzregel E-K9), `hazards.ts` (`hazardUnit` =
+Gefahren-Einheit), `util.ts`, Effekte der Props über die gemeinsame Prop-Logik (E-K10).
+**Abweichung:** `knockback` und `push` stehen in den Daten in Krafteinheiten der Engine (9 = 1 m, siehe
+`docs/ENEMY_GUIDE.md`), nicht in Metern.
+
 ### (a) Eigene Angriffsmuster
 
 #### E-A1 `vr_open_currents` – Gezeitenwächter `stroemung_oeffnen`
@@ -71,6 +82,9 @@ Kontrolle – die Bahnen liegen in der Arena fest), `warn` (= `windup`).
 4. Nicht unterbrechbar. In Phase 2 dürfen Bahnen in Becken schieben, die gerade vorwarnen – nie in ein Becken,
    das in weniger als 0,5 s zuschlägt (sonst Bahn 0,5 s später öffnen).
 
+**Umgesetzt:** `patterns_wardens.ts`. **Abweichung:** Jede Bahn besteht aus mehreren Streifen (`hz_current`), damit
+sie Stege und Becken nicht überdeckt; das Muster öffnet immer alle Streifen einer Bahn zugleich.
+
 #### E-A2 `vr_hold_under` – Dame Irmeline `unter_wasser`
 
 Params: `length`, `width` (Ausfall-Rechteck), `speed` (m/s des Ausfalls), `holdTime`, `tick`, `ramp`
@@ -84,6 +98,10 @@ Params: `length`, `width` (Ausfall-Rechteck), `speed` (m/s des Ausfalls), `holdT
 4. Alle `tick` s für `holdTime`: Frostschaden `dmg × (1 + ramp × n)` (n = 0, 1, 2 …) und `wet` auf das Opfer.
 5. Freigabe: Regeln der Mechanik `vr_unter_wasser` (E-C4).
 6. Läuft `holdTime` ohne Befreiung ab: Schlusstreffer `finalDmg`, 4 m Rückstoß, Freigabe, danach `recover`.
+
+**Umgesetzt:** `patterns_wardens.ts`. **Abweichung:** Der Griff ist kein eigener Status, sondern `root` + `silence`
+als reine Bewegungs-/Handlungssperre; die Befreiungsanzeige läuft über den Spezialbalken des Bosses
+(„Unter Wasser“) und eine Ansage mit Anweisung (Partner schlägt / allein ausweichen).
 
 #### E-A3 `vr_decree` – Der letzte König `erlass`
 
@@ -104,6 +122,8 @@ Params: `count` (Felder), `countHard` + `hardFrom` (ab dieser Schwierigkeits-`or
 5. Der König ist nur für `recover` gebunden und greift weiter an, während die Felder liegen. Nie zwei Erlasse
    gleichzeitig (auch nicht mit `vr_eternal_audience`).
 
+**Umgesetzt:** `patterns_boss.ts`. Keine Abweichung.
+
 #### E-A4 `vr_maelstrom` – Der letzte König `strudel`
 
 Params: `radius`, `pullSpeed` (m/s), `pullTime`, `slamRadius`, `slamDelay`, `knockback`. Zone: `vr_whirlpool`.
@@ -116,11 +136,13 @@ Params: `radius`, `pullSpeed` (m/s), `pullTime`, `slamRadius`, `slamDelay`, `kno
    `cast_ground`: Zepter im Boden) setzt in die Mitte um und schlägt bei Sogende mit `attack_heavy` zu:
    `dmg` × Schaden (physisch), Rückstoß `knockback` nach außen.
 
+**Umgesetzt:** `patterns_boss.ts`. Keine Abweichung.
+
 #### E-A5 `vr_arena_lightning` – Der letzte König `blitzleitung`
 
 Params: `duration`, `tick`, `wetBonus`. Nur im Arena-Zustand `lk_flut` wählbar.
 
-1. Windup 1,5 s: Die vier Leitungen (`conduit1…4`) funken, **alle Wasserflächen** flackern (Telegraph im Stil
+1. Windup 2,2 s: Die vier Leitungen (`conduit1…4`) funken, **alle Wasserflächen** flackern (Telegraph im Stil
    `hazard` auf jeder Wasserzelle; Plattformen, Podest und Radstege bleiben unmarkiert). König `channel`.
    Mit Beginn des Windups sind die Schleusenräder scharf (E-C6).
 2. `duration` s lang alle `tick` s: jeder Spieler auf einer Wasserzelle erleidet `dmg` × Schaden (Blitz),
@@ -128,6 +150,10 @@ Params: `duration`, `tick`, `wetBonus`. Nur im Arena-Zustand `lk_flut` wählbar.
    Hälfte. Die Quelle trägt das Tag `hazard`: Die Status-Interaktion `wet_lightning` zündet dafür **nicht**
    zusätzlich und verbraucht `wet` nicht.
 3. Erfolg der Räder beendet das Muster sofort.
+
+**Umgesetzt:** `patterns_boss.ts`. **Abweichung:** Vorwarnung 2,2 s statt 1,5 s und `dmg` 0,4 statt 0,5: Aus der Mitte
+der Halle ist bei −30 % Tempo keine Plattform in 1,5 s erreichbar. In Phase III hat der Angriff Vorrang, sobald er
+bereit ist; der erste kommt spätestens `raeder_firstStorm` (9 s) nach dem Schleusenbruch.
 
 #### E-A6 `vr_eternal_audience` – Der letzte König `ewige_audienz` (nur NG+)
 
@@ -142,7 +168,32 @@ Params: `corridorWidth`, `duration`, `driftSpeed` (m/s), `tick`, `courtiers`, `t
 3. Der König greift währenddessen weiter an, aber ohne `erlass` und ohne Beschwörungen.
 4. Ende: Die Hohlen verneigen sich und sinken ins Wasser.
 
+**Umgesetzt:** `patterns_boss.ts` (`stepAudience` läuft über den Tick des Königs). **Abweichung:** Die Höflinge sind keine
+Einheiten, sondern VFX-Ereignisse `court_row` an den Rändern der Gasse; die Gasse öffnet sich dort, wo die Spieler
+stehen, und wandert höchstens bis 3 m vor den Stuhl.
+
+#### E-A7 Weitere eigene Muster (`patterns.ts`, `patterns_boss.ts`)
+
+Beim Verdrahten zeigte sich, dass sechs „Bibliotheksmuster“ Regeln dieses Gebiets brauchen. Um das gemeinsame
+Verhalten nicht zu ändern, sind sie eigene Muster:
+
+| Muster | Statt | Zusätzliche Parameter und Regeln |
+|---|---|---|
+| `vr_harpoon` | `pull` (E-B15) | `length`, `width`, `lockTime` s vor dem Schuss rastet die Linie ein, `reelDelay`, `reelTime`, `pull` m, `pullTo` Mindestabstand, `cuttable`, `cutStagger`. Über Tiefwasser gezogen → Sturzregel |
+| `vr_discharge` | `ring` (E-B10) | `radius`, `speed`, `zoneDuration`, `zoneRadius`, `zoneDmg`, `submergeAfter`; expandierender Ring aus Strom |
+| `vr_rise` | `teleport_strike` (E-B16) | `radius`, `behind`, `offset`, `trackTime`, `targetLowestHp`, `targetHighestHp`, `needsWater`, `repeats`, `repeatDelay`, `alternateTargets`; hält die Stuhl-Sperrzone frei |
+| `vr_summon` | `summon` (E-B17) | `count`, `max`, `countSolo`/`maxSolo` (nur ein handlungsfähiger Spieler), `needsWater`, `waterRange`, `fromAnchors`, `spawnDelay`, `hpMul`, `dmgMul` |
+| `vr_crown_ring` | `spread` 360° (E-B8) | `count`, `randomOffset`; jede Bahn wird einzeln markiert |
+| `vr_tide_wave` | `wave` mit `fromEdge` (E-B14) | `length`, `width`, `speed`, `knockback`; startet an der dem Ziel abgewandten Längswand, lässt den Stuhl aus |
+
 ### (b) Verwendete Bibliotheksmuster und ihre Parameter
+
+**Umgesetzt:** Die Daten nutzen jetzt die Parameternamen der Bibliothek (`docs/ENEMY_GUIDE.md` §3); die Tabelle
+beschreibt weiter die Absicht. Umbenannt bzw. ergänzt: `ground_aoe`/`mortar` `perPlayer` = Marker je Spieler,
+`perPlayerCoop` = dasselbe zu zweit, Zonen über `zoneDuration`/`zoneDmg`; `ring` `rings`, `gaps`, `gapAngle`,
+`rotateEach` (statt `gapShift`); `sweep` `arc`, `sweepTime`, `direction`; `heal_allies` `threshold` (Heilgrenze) und
+`range`; `charge` `breaksProps`; `melee_arc` `dryOnly` wird von der KI des Aals ausgewertet. E-B8 (Ring), E-B10
+(Entladung), E-B14 (Flutwelle), E-B15, E-B16 und E-B17 sind eigene Muster (E-A7).
 
 | Kennung | Muster | Parameter, auf die sich die Daten verlassen |
 |---|---|---|
@@ -169,23 +220,28 @@ Params: `corridorWidth`, `duration`, `driftSpeed` (m/s), `tick`, `courtiers`, `t
 
 ### (c) Boss-Mechaniken, Phasenskripte, Arena-Zustände
 
-#### E-C1 `weak_point` (wiederverwendbar) – Gezeitenwächter, beide Phasen
+#### E-C1 `vr_rueckenventile` (früher `weak_point`) – Gezeitenwächter, beide Phasen
 
 Params `weak_arc` (100°), `weak_dir` (180° = Rücken), `weak_mul` (1,35). Treffer, deren Angreifer im Bogen
 `weak_arc` um (Blickrichtung + `weak_dir`) steht, werden mit `weak_mul` multipliziert (Anzeige „Schwachstelle“,
 VFX `hit_fire_steam`). Solo identisch: `turnRate` 110°/s lässt Umlaufen in den Recover-Fenstern zu. Kein
 Arena-Wechsel.
 
-#### E-C2 `arena_hazard_cycle` (wiederverwendbar) – Gezeitenwächter, Phase 2
+**Umgesetzt:** `mechanics.ts`; die Trefferzone selbst ist ein kleiner additiver Haken im gemeinsamen Schadenscode
+(`AiState.weakHalf/weakDir/weakMul`), den auch der Korallenkoloss nutzt. VFX `weak_hit` statt `hit_fire_steam`.
+
+#### E-C2 `vr_becken_zyklus` (früher `arena_hazard_cycle`) – Gezeitenwächter, Phase 2
 
 Params `hazardCycle_period` (7 s), `hazardCycle_warn` (1,5 s), `hazardCycle_active` (1 s), `hazardCycle_coeff`
 (0,9; ersetzt `coeff` der HazardDef). Alle `period` s wird **eines** der drei Becken (`basin1…3`,
 HazardInst `hz_electrified_water`) nach den Regeln von `electrified_water` ausgelöst: reihum, jedes zweite Mal
 das Becken mit den meisten Spielern. Im Zustand `gw_abgelassen` ruht der Zyklus. Solo identisch.
 
+**Umgesetzt:** `mechanics.ts`. Keine Abweichung (eigene id, damit das gemeinsame Skript unverändert bleibt).
+
 #### E-C3 `vr_zwei_raeder` – Gezeitenwächter, Phase 2 (Koop-Pflichtmechanik)
 
-Params `raeder_window` (3 s), `raeder_vulnerable` (6 s), `raeder_damageTaken` (+50 %), `raeder_cooldown` (14 s),
+Params `raeder_window` (3 s), `raeder_vulnerable` (6 s), `raeder_damageTaken` (+60 %), `raeder_cooled` (−30 % bei Hochwasser), `raeder_cooldown` (14 s),
 `raeder_echoTime` (20 s).
 
 - Zwei `lever` an `wheel1`/`wheel2` (diagonal gegenüber auf den trockenen Stegen, Darstellung `vr_sluice_wheel`).
@@ -196,6 +252,10 @@ Params `raeder_window` (3 s), `raeder_vulnerable` (6 s), `raeder_damageTaken` (+
 - Fehlversuch: Das Rad springt zurück, keine Strafe.
 - **Solo-Ersatz (Seelenecho):** Ist nur ein Spieler am Leben oder im Spiel, hinterlässt das Drehen ein Echo,
   das dieses Rad `raeder_echoTime` s gedreht hält; das zweite Rad in dieser Zeit = Erfolg.
+
+**Umgesetzt:** `mechanics.ts`. **Abweichung:** Solange das Hochwasser steht, kühlt es ihn (`raeder_cooled`: Buff „Vom
+Wasser gekühlt“, 30 % weniger Schaden). Ohne diesen Zusatz lohnte sich der Weg zu den Rädern in Messungen nicht.
+Der Kampf bleibt ohne Räder gewinnbar, dauert aber länger.
 
 #### E-C4 `vr_unter_wasser` – Dame Irmeline, Phase 2 (Koop-Pflichtmechanik)
 
@@ -212,10 +272,12 @@ Params `unterWasser_freeHits` (5), `unterWasser_freeDamagePct` (1,2 % ihrer max.
   `unterWasser_soloCostPct` der max. LP (nicht tödlich, mindestens 1 LP bleibt). Benommenheit dann 60 %.
 - Kein Arena-Wechsel (bleibt `hd_schlaflied`).
 
+**Umgesetzt:** `mechanics.ts` (Taktung), `patterns_wardens.ts` und `boss_ai.ts` (Befreiung). Keine Abweichung.
+
 #### E-C5 `vr_bittstellermarken` – Der letzte König, Phase I (Koop-Pflichtmechanik)
 
 Params `siegel_holdTime` (3 s), `siegel_openTime` (12 s), `siegel_relockWarn` (2 s), `siegel_echoTime` (20 s),
-`seatedPhases` (1).
+`siegel_damageTaken` (+60 % im offenen Fenster), `seatedPhases` (1).
 
 - Der König sitzt (`seatedPhases`: in Phase 1 bewegt er sich nicht) und ist durch das **Thronsiegel**
   unverwundbar (Status `invulnerable`, Kuppel-VFX `shield_holy_seal`).
@@ -227,6 +289,9 @@ Params `siegel_holdTime` (3 s), `siegel_openTime` (12 s), `siegel_relockWarn` (2
 - Nur Spieler zählen auf den Platten. `erlass` deckt nie beide Platten (E-A3).
 - **Solo-Ersatz (Seelenecho):** Wer 1 s auf einer Platte steht, hinterlässt ein Echo, das sie
   `siegel_echoTime` s hält; danach 3 s auf der anderen stehen.
+
+**Umgesetzt:** `mechanics.ts`. **Abweichung:** Im offenen Fenster nimmt er `siegel_damageTaken` mehr Schaden (sonst
+zog sich Phase I in den Messungen zu lange hin). Allein erklärt nach 5 s eine Ansage das Seelenecho.
 
 #### E-C6 `vr_schleusenraeder` – Der letzte König, Phase III (Koop-Pflichtmechanik)
 
@@ -243,6 +308,8 @@ Params `raeder_window` (3 s), `raeder_drainTime` (10 s), `raeder_groundedDamageT
 - **Solo-Ersatz (Seelenecho):** Ein Rad kann in Phase III jederzeit vorgedreht werden; das Echo hält
   `raeder_echoTime` s. Das zweite Rad während `blitzleitung` = Erfolg.
 
+**Umgesetzt:** `mechanics.ts`, Angriffsauswahl in `boss_ai.ts`. Keine Abweichung.
+
 #### E-C7 `vr_plattformen` – Der letzte König, Phase III
 
 Params `plattform_count` (6), `plattform_leaving` (2), `plattform_leaveFromDifficulty` (2 = Albtraum),
@@ -254,6 +321,9 @@ Params `plattform_count` (6), `plattform_leaving` (2), `plattform_leaveFromDiffi
   (`hz_moving_platform`): alle 12 s fahren sie mit `plattform_speed` zwischen zwei Haltepunkten (1 s Vorwarnung),
   auch während `blitzleitung`. Das Wasser der Halle ist kein Tiefwasser – wer herunterfällt, steht im Wasser.
 - Solo unverändert.
+
+**Umgesetzt:** `mechanics.ts`, `gen/arenas.ts`. **Abweichung:** Die Flöße pendeln 3 m nach Westen und 4 m nach Osten um
+ihren Platz (Takt 12 s).
 
 #### E-C8 `vr_kleiner_stuhl` – Der letzte König, Phase IV (nur NG+, optional laut Brief §9.3)
 
@@ -268,6 +338,10 @@ Params `stuhl_radius` (3,5 m), `stuhl_holdTime` (10 s). Außerhalb der Ewigen Fi
   `chair_avoidRadius` m entfernt, Strahl- und Laufrichtungen halten `chair_avoidArc` Grad Abstand zur Richtung
   des Stuhls (sonst anderes Ziel oder anderer Angriff).
 
+**Umgesetzt:** `mechanics.ts` (alternatives Ende, Umgebungsereignis `lk_stuhl_ende`), Sperrregel in `util.ts`
+(`clearOfChair`), `patterns*.ts` und `boss_ai.ts`. **Abweichung:** `kronenregen` streut mit dem gemeinsamen Muster
+`mortar` und kennt die Sperrzone nicht; der Stuhl ist unverwundbar, es bleibt eine rein optische Lücke.
+
 #### Phasenskripte (`BossPhaseDef.onEnter.script`)
 
 | Kennung | Skript | Ablauf (Boss währenddessen unverwundbar, Dauer = `onEnter.duration`) |
@@ -277,6 +351,8 @@ Params `stuhl_radius` (3,5 m), `stuhl_holdTime` (10 s). Außerhalb der Ewigen Fi
 | E-C11 | `vr_koenig_erhebt_sich` | Thronsiegel zerspringt, Platten versinken, der König steht auf (ab jetzt beweglich), Wasser steigt auf Kniehöhe (`lk_knietief`) |
 | E-C12 | `vr_schleusenbruch` | Die Schleusentore an beiden Längsseiten brechen; Hochwasser (`lk_flut`) in 4 s; alle Beschworenen werden fortgespült (ohne Beute); Plattformen werden hervorgehoben |
 | E-C13 | `vr_krone_ablegen` | Er nimmt die Krone ab und legt sie auf den Thron (Modellvariante ohne Krone); Wasser sinkt auf Knöchelhöhe (`lk_vater`); Licht bis auf das Sonnenglas am kleinen Stuhl gedimmt |
+
+**Umgesetzt:** `mechanics.ts` (E-C9 … E-C13).
 
 #### E-C14 Arena-Zustände
 
@@ -293,6 +369,9 @@ Params `stuhl_radius` (3,5 m), `stuhl_holdTime` (10 s). Außerhalb der Ewigen Fi
 | `lk_abgelassen` | 〃 | 10 s: alle Wasserzellen verhalten sich wie `Floor` (kein `wet`, kein Tempoverlust, kein Strom) |
 | `lk_vater` | 〃 | wie `lk_audienz`, gedimmt, Krone liegt auf dem Thron, Plattformen bündig |
 
+**Umgesetzt:** `arena_water.ts` (Flächen, Pegel, Tempo, Dunkelheit; Umgebungsereignis `env` mit der Zustands-id).
+Das Wasser breitet sich ringweise aus, statt auf einmal umzuspringen.
+
 ### (d) Gefahren-, Effekt- und Modifikator-Skripte
 
 Gefahren-Schadenseinheit: der stufenskalierte Basiswert der Sim für Umgebungsschaden (Vorschlag: `damage` eines
@@ -300,10 +379,10 @@ Standard-Nahkämpfers der Raumstufe). `coeff` multipliziert diese Einheit; `*Pct
 
 | Kennung | HazardDef | Skript | Regeln und Parameter |
 |---|---|---|---|
-| E-D1 | `hz_current` | `current` (generisch) | HazardInst = Rechteck (`r`/`h`/`rot`), `dir` = Fließrichtung. Alle Einheiten am Boden, deren Mittelpunkt in der Bahn liegt, erhalten `speed` m/s in `dir` zusätzlich. `flyingImmune` 1: Fliegende ausgenommen. `dashImmune` 1: während des Dashs kein Schub. Geschosse unberührt. `flipWithSluice` 1: Dreht jemand das `lever` des Raums (Schleusenrad), kehren alle Bahnen nach `flipWarn` s Vorwarnung (Pfeile blinken) die Richtung um. Schub in Pit → Sturzregel. Trifft Gegner |
+| E-D1 | `hz_current` | `vr_current` | HazardInst = Rechteck (`r`/`h`/`rot`), `dir` = Fließrichtung. Alle Einheiten am Boden, deren Mittelpunkt in der Bahn liegt, erhalten `speed` m/s in `dir` zusätzlich. `flyingImmune` 1: Fliegende ausgenommen. `dashImmune` 1: während des Dashs kein Schub. Geschosse unberührt. `flipWithSluice` 1: Dreht jemand das `lever` des Raums (Schleusenrad), kehren alle Bahnen nach `flipWarn` s Vorwarnung (Pfeile blinken) die Richtung um. Schub in Pit → Sturzregel. Trifft Gegner |
 | E-D2 | `hz_flood` | `vr_flood` | Eine Instanz je Raum; ihr Rechteck ist der flutbare Bereich. Zyklus `period` s, davon `highTime` s Hochwasser; `warn` s vor jedem Wechsel Pegelglocken (`sfx_vr_flood_bell`) und Wasserlinien-Telegraph (Stil `hazard`); `startHigh` 1 = beginnt mit Hochwasser. Bei Hochwasser gilt im Bereich: `FloorAlt` (= Tiefgrund) wirkt wie Wasser mit `slow` (−30 % Tempo) und `wet` (`wetDuration`); `Bridge` (= Furt) ist überspült und unpassierbar – wer darauf steht, wird beim Wechsel ohne Schaden auf die nächste trockene Zelle geschoben. Gegner werden nicht gebremst (`affectsEnemies: false`), nutzen das Hochwasser aber als Wasser (E-K8). Der Renderer erhält den Pegel als Umgebungsereignis |
 | E-D3 | `hz_moving_platform` | `vr_moving_platform` | HazardInst: `x`/`y` = erster Haltepunkt, `r` = halbe Kantenlänge (sonst `halfSize`), `dir` = Schienenrichtung, `h` = Schienenlänge, `phase` = Versatz. Ablauf: `dockTime` s halten → mit `speed` fahren → `dockTime` s halten → zurück; `departWarn` s vor Abfahrt blinken die Schienenlampen. Die Plattform ist begehbar (wie `Bridge`) und trägt Einheiten mit. Wer über Pit ohne Plattform gerät: Sturzregel mit `fallDamagePct`, `resetInvuln`. Bodengegner betreten Plattformen nicht |
-| E-D4 | `hz_electrified_water` | `electrified_water` (generisch) | HazardInst deckt ein Becken aus Wasserzellen. Zyklus `period` s (Versatz `phase`): Ruhe → `warn` s Vorwarnung (Telegraph `hazard` auf den Wasserzellen, `vr_pipe_conduit` funkt) → `active` s aktiv: alle `tick` s Blitzschaden `coeff` × Einheit auf alle im Becken stehenden Einheiten, × (1 + `wetBonus`) bei `wet`; `shock` mit `shockChance` für `shockDuration` s. Quelle trägt Tag `hazard` (keine zusätzliche `wet_lightning`-Interaktion). Trifft Gegner. Nie sind alle Becken eines Raums gleichzeitig aktiv (Generator versetzt `phase`) |
+| E-D4 | `hz_electrified_water` | `vr_electrified_water` | HazardInst deckt ein Becken aus Wasserzellen. Zyklus `period` s (Versatz `phase`): Ruhe → `warn` s Vorwarnung (Telegraph `hazard` auf den Wasserzellen, `vr_pipe_conduit` funkt) → `active` s aktiv: alle `tick` s Blitzschaden `coeff` × Einheit auf alle im Becken stehenden Einheiten, × (1 + `wetBonus`) bei `wet`; `shock` mit `shockChance` für `shockDuration` s. Quelle trägt Tag `hazard` (keine zusätzliche `wet_lightning`-Interaktion). Trifft Gegner. Nie sind alle Becken eines Raums gleichzeitig aktiv (Generator versetzt `phase`) |
 | E-D5 | `hz_deep_water` | `vr_deep_water` | Eine Instanz je Raum mit Pit-Zellen; legt die **Sturzregel** fest: Eine nicht fliegende Einheit über Pit ohne Plattform verschwindet `resetDelay` s (Platscher), verliert `fallDamagePct` der max. LP (Spieler; nicht tödlich, mindestens 1 LP) bzw. `enemyDamagePct` (Gegner; Wächter/Boss immun und nicht hineinschiebbar), erscheint auf der nächsten begehbaren Zelle mit mindestens 1,5 m Randabstand und ist `resetInvuln` s unverwundbar. Fliegende ignorieren Pit |
 
 | Kennung | Skript | Art | Regeln |
@@ -311,11 +390,21 @@ Standard-Nahkämpfers der Raumstufe). `coeff` multipliziert diese Einheit; `*Pct
 | E-D6 | `vr_discharge_if_water` | Effekt (`onDeath` der Laternenqualle) | Args `zone`, `radius`, `duration`, `delay`, `coeff`. Stirbt die Qualle über Wasser (E-K8), erscheint `delay` s lang ein Kreis-Telegraph (`radius`), danach die Zone `zone` (`duration` s, Tick mit `coeff`) – einmalig. Über trockenem Boden passiert nichts |
 | E-D7 | Zonen-Tag `water_only` | Zonenregel (`vr_charged_water`) | Die Zone wirkt nur auf Einheiten, die auf Wasser stehen (E-K8); ihre Darstellung wird auf Wasserzellen beschnitten. Sie trifft **beide Seiten** (Spieler und Gegner), wenn sie von einem Prop oder einer Gefahr stammt, sonst nur die Gegner des Besitzers |
 | E-D8 | `vr_mod_spring_tide` | Modifikator `mod_vr_springflut` | `forceFlood` 1: jeder Kampf-/Eliteraum erhält eine `hz_flood`-Instanz; `floodPeriodMul` × `period`; `highTimeMul` × `highTime`; `extraCurrentLanes` zusätzliche `hz_current`-Bahnen je Raum mit Wasser. Dazu `enemySpeedMul` 1,1 aus den Daten |
+| E-D7b | `vr_charged_tick` | Effekt (Zonen-Tick von `vr_charged_water`) | Setzt E-D7 um: `side` `foe` trifft die Gegner des Besitzers, `own` die eigene Seite, solange die Zone keinen Besitzer hat; beide nur auf Wasser. `shockChance` |
 | E-D9 | `vr_mod_live_wires` | Modifikator `mod_vr_blanke_leitungen` | `pulsePeriodMul` × `period` aller `hz_electrified_water`; `extraBasins` zusätzliche elektrisierte Becken je Raum mit Wasser; jeder Gegner entlädt sich beim Tod mit Wahrscheinlichkeit `deathDischargeChance`: Kreis-Telegraph `deathDischargeDelay` s, Radius `deathDischargeRadius`, Blitzschaden `deathDischargeCoeff` × Gegnerschaden. Dazu `res_lightning +0,25` für Gegner aus den Daten |
+
+**Umgesetzt:** `hazards.ts` + `water.ts` (E-D1 … E-D5), `effects.ts` (E-D6 … E-D9). **Abweichungen:**
+Strömung und Strom sind eigene Skripte, weil die gemeinsamen weder Schleusenrad, Sturzregel noch Beckentakt kennen.
+Das Schleusenrad ist nur im Kampf bedienbar. Bodengegner laufen auf Flöße, wenn sie anlegen, und werden mitgetragen.
+Reguläre Gegner verlieren durch Strom mindestens 8 % ihrer max. LP (die Einheit ist auf Spieler geeicht). Hochwasser
+bremst **insgesamt** 30 % (Engine-Wasser 18 % eingerechnet).
 
 ### (e) KI-Bedarf je Gegner (über den Archetyp hinaus)
 
-Gemeinsame `ai.params`: `aggroRange` (m), `preferredRange`/`fleeRange` (Distanzhalter), `turnRate` (Grad/s).
+Gemeinsame `ai.params` (Namen der Archetypen): `aggro` (m), `min`/`max` (Distanzhalter), `turnRate` (Grad/s).
+In der Tabelle stehen teils noch die ursprünglichen Namen; umgesetzt sind sie als `protectRadius`, `blockArc`,
+`blockReduce` (Muschelritter), `min`/`max` (Harpunier, Qualle, Weberin, Läuter, Koloss), `threshold` am Heilstrahl und
+`max` an den Läuten-Angriffen (`maxMinions`).
 
 | Kennung | Gegner | Archetyp | Zusätzlicher Bedarf |
 |---|---|---|---|
@@ -331,6 +420,15 @@ Gemeinsame `ai.params`: `aggroRange` (m), `preferredRange`/`fleeRange` (Distanzh
 | E-E10 | `vr_mb_gezeitenwaechter` | `boss` | bleibt im Kammerboden (betritt die Stege nicht); Angriffe mit Reichweite erreichen die Stege. Während `gw_abgelassen` handlungsunfähig |
 | E-E11 | `vr_mb_ertrunkene_hofdame` | `boss` | schwebt (rein optisch, `flying` ist aus); `preferredRange` 6: hält mittlere Distanz, kommt für `schleierpeitsche` heran. Rückkehrende Fächerklingen fliegen zu ihrer **aktuellen** Position |
 | E-E12 | `boss_letzter_koenig` | `boss` | `seatedPhases` 1; Stuhl-Sperrregel (E-C8, `chair_*`); `gnadenstoss` wählt den Spieler mit **mehr** LP; in Phase IV keine Beschwörungen, Zielwechsel alle 2 Angriffe („erratisch“); geerdet/abgelassen: nur die in E-C6 genannten Angriffe |
+
+**Umgesetzt:** `enemies.ts` (E-E1 … E-E9), `boss_ai.ts` (E-E10 … E-E12), gebunden über
+`src/sim/enemies/scripts.ts`. **Abweichungen:**
+
+- E-E3: `lightningArmorPierce` entfällt – Blitz ignoriert Rüstung in der Engine ohnehin.
+- E-E4: Stellungswechsel macht der Archetyp `kiter`; „jenseits von Wasser“ gilt für den Eintrittspunkt (E-F7).
+- E-E6: Die Stille ist eine Angriffssperre (`gcd`), kein sichtbarer Status `silence`; Text „Kugel gefroren!“.
+- E-E7: Beschworene geben **keine** XP statt der halben (gemeinsame Regel für alle Beschwörer).
+- E-E11: „hält 6 m Distanz“ über `min`/`max` der Boss-KI.
 
 ### (f) Raumgenerator `gen_versunkenes_reich`
 
@@ -353,10 +451,18 @@ Freie Expeditionen: alle fünf gleich gewichtet.
 | E-F5 | `vr_kanalwerk` | rechtwinklig, 28–40 × 20–28: Laufstege (`Floor`), 2–4 Becken (`Water`, 6 × 6 bis 10 × 8), Verbindungskanäle (`Pit`) mit `Bridge`. In `vr_exp1/2` verbindet ein beckenfreier Weg alle Ausgänge; in `vr_exp3` darf ein Becken auf dem Weg liegen | jedes Becken eine `hz_electrified_water`-Instanz mit versetzter `phase`; `hz_current` in Verbindungskanälen (seichte Variante); optional ein Hubboden (`hz_moving_platform`) | `vr_pipe_conduit` an jeder Beckenecke (markiert elektrisierbare Becken), `vr_sunglass_capacitor` 2–4 an Beckenrändern, `vr_sluice_wheel`, `vr_sunglass_lamp`, `vr_bridge_rail` | kein Regen, `caustics`; Dunkelheit 0,3 (Sichtradius 11 m) |
 | E-F6 | `vr_thronhalle` | symmetrische Palastsäle 36–48 × 24–30: Mittelachse mit Läufer (`FloorAlt`), Seitenschiffe hinter Säulenreihen, 30–50 % des Bodens knöcheltief (`Water`). Nur in `vr_exp3` | `hz_flood` in 60 % (Läufer und Mittelschiff = Tiefgrund); Seitenbecken als `hz_electrified_water` in 30 % | `vr_column_verdigris` alle 6 m in zwei Reihen (davon 20 % `vr_column_broken`), `vr_hollow_courtier` 10–20 in Reihen an den Wänden, `vr_chandelier_fallen` 1–2 in der Achse, `vr_bench_court`, `vr_banner_elar`, `vr_bell`, `vr_treasure_coffer` selten | `still_rain` (Tropfen von der Decke) oder `caustics`; Dunkelheit 0,15 |
 
-**E-F7 Spawn-Regeln.** `vr_aalschatten` nur in Räumen mit ≥ 25 % Wasserzellen (oder `hz_flood`).
+**E-F7 Spawn-Regeln.** `vr_aalschatten` nur in Räumen mit ≥ 15 % Wasserzellen (flutbarer Tiefgrund zählt mit).
 `vr_glockenlaeuter` startet höchstens 6 m von Wasser entfernt. `vr_korallenkoloss` nur in Räumen ≥ 32 × 24 und
 nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein (mindestens zwei andere Gegner).
 `vr_harpunier` bevorzugt Positionen jenseits eines Kanals. `minStage` aus den Daten beachten.
+
+**Umgesetzt (E-F1 … E-F7):** `gen/build.ts` (Generator, Themenwahl), `gen/themes.ts` (Quoten, Licht, Wetter),
+`gen/kronschleusen.ts`, `gen/gassen.ts`, `gen/hofgaerten.ts`, `gen/kanalwerk.ts`, `gen/thronhalle.ts` (Grundrisse),
+`gen/site.ts` (Ränder, Zusammenhang), `gen/dress.ts` (Ausstattung), `gen/hazards.ts`, Spawn-Regeln in `enemies.ts`.
+**Abweichungen:** Räume sind größer als in der Tabelle (bis etwa 52 × 36), weil die Vorgabe „keine leeren
+Rechtecke“ Nebenräume, Nischen und Flankenwege verlangt; deshalb gilt für den Aal 15 % statt 25 % Wasser. Die
+Ebenen 1 und 2 jeder Expedition haben keine Gefahren außer Tiefwasser. Jeder Kampfraum hat einen Blickpunkt, eine
+unregelmäßige Außenkante, zerstörbare Gruppen und meist einen Fund.
 
 **E-F8 Staging nach Raumtyp.**
 
@@ -376,6 +482,12 @@ nie in `vr_kanalwerk`-Räumen unter 34 m Länge. `vr_laternenqualle` nie allein 
 | `story` | Stagings des Story-Pakets: `flooded_plaza` (Platz mit Pegelglocken, Heroldspodest), `nursery_ruin` (halb geflutetes Zimmer 24 × 16, Wandzeichnung an der Nordwand, kein Kampf), `throne_antechamber` (Säulensaal, Hofstaat als `vr_hollow_courtier`), `archive_flooded` (Regalreihen als `Wall`, Lesepult trocken), `throne_hall` (= `arena_letzter_koenig` ohne Kampf, Tag `chair`), `vision` (leere, helle Variante der Thronhalle ohne Wasser) |
 | `miniboss` | `arena_gezeitenwaechter` bzw. `arena_ertrunkene_hofdame` |
 | `boss` | `arena_letzter_koenig` |
+
+**Umgesetzt (E-F8):** `gen/calm.ts` (Start, Schatz, Händler, Schrein, Herausforderung, Rast, Rätsel), `gen/story.ts`
+(Ereignis- und Story-Stagings), Rätsellogik `puzzle.ts` (Variante `sluice`). **Abweichung:** Beim Rätsel steht die
+Truhe hinter einem Tor, das sich mit den Rädern öffnet; das Floß führt zu einer Insel mit Kronkassetten. So
+bleibt die Belohnung ohne Floßfahrt erreichbar. Zu zweit wächst das Zeitfenster mit jedem Fehlversuch um 3 s
+(höchstens 15 s), damit sich niemand festspielt.
 
 **Kamera-Tags für die Zwischensequenzen des Story-Pakets** (in jeder Arena und jedem Story-Raum zu setzen):
 `boss`, `center`, `exit` (Ausgang bzw. Blick in die Tiefe des Raums), `npc` (Standplatz von Emmerich bzw. dem
@@ -427,6 +539,11 @@ Laternenkind, 3 m neben `center`, in `arena_letzter_koenig` 2 m vor `chair`), `p
   Längswänden) für `summon` mit `fromAnchors` und für E-A6.
 - Eingang/`door` (1 | 14), `exit` = `door`, `npc` (29 | 21), `seal` (26 | 14). Spawns/`p1`, `p2` (4 | 12), (4 | 16).
 - Wetter `still_rain`; Dunkelheit je Phase 0 / 0 / 0,2 / 0,4.
+
+**Umgesetzt (E-F9 … E-F11):** `gen/arenas.ts`. **Abweichungen:** Alle Arenen sind um je 4 Zellen gewachsen (34 × 28,
+32 × 26, 40 × 32) und um (+2 | +2) verschoben: Ringsum liegen Nischen, Pfeiler und Kapellen, damit keine Wand eine
+gerade Linie ist. In den Koordinaten dieses Abschnitts: `plate1`/`plate2` (21,5 | 11) und (21,5 | 17), `wheel1`
+(3,5 | 3,2), `wheel2` (26,5 | 20,8), `wheelN` (18 | 2,2), `wheelS` (18 | 25,8), `boss` des Königs (31 | 14).
 
 ---
 
@@ -558,6 +675,24 @@ sind eigene Varianten für:
 Spawn-Budget (Richtwert je Kampfraum, `threat`): `vr_exp1` 10–16, `vr_exp2` 14–22, `vr_exp3` 18–28; Elite + 40 %.
 Die ersten zwei Räume jeder Expedition bleiben ohne Gefahrenskript.
 
+### Bosskämpfe – gemessen
+
+Bots im echten Raum unter echten Regeln (`bosses.test.ts`): Stufe des Kampfes, Waffe und Rüstung nach
+`docs/BALANCE.md` §3.2, keine Talente, keine Segen, drei zusätzliche Tränke. Sie treffen fast ohne
+Pause; angenommen (nicht gemessen) ist, dass Menschen etwa 60 % dieser Wirkzeit erreichen.
+
+| Kampf | Vernichter allein | Arkanistin allein | zu zweit | Zusammenbrüche |
+|---|---|---|---|---|
+| Der Gezeitenwächter (Stufe 18) | 208–219 s | 107–113 s | 84–91 s | 0 |
+| Dame Irmeline (Stufe 22) | 119–124 s | 82–96 s | 79–125 s | 0–1 |
+| Der letzte König (Stufe 26) | 343–357 s | 230–312 s | 209–276 s | 0–1 |
+
+Vom König verloren die Bots 2 von 15 Kämpfen, beide allein. Mit dieser Annahme liegen die Wächter für Menschen bei
+etwa 2,5–6 Minuten und der König bei 6–10 Minuten, also um die Ziele unten herum. Dafür angepasst: Wächter 4500 LP
+(statt 3000/3200), König 10000 LP (statt 8500) bei 26 Schaden (statt 32) und 20 Rüstung (statt 50), Gezeitenwächter
+40 Rüstung (statt 60), Irmeline 25 Schaden (statt 28). `docs/BALANCE.md` §1 nennt kürzere Richtwerte (Wächter
+60–90 s, Boss 2,5–4 min); hier gilt das Begegnungsdesign dieses Dokuments.
+
 ### Kombinationen, die Koop-Probleme stellen
 
 1. **Muschelritter + Harpunier.** Der Ritter deckt den Schützen frontal; die Harpune zieht einen Spieler vor
@@ -613,7 +748,7 @@ Die ersten zwei Räume jeder Expedition bleiben ohne Gefahrenskript.
   durch die Halle, Strudel mit Schlag in die Mitte, Gnadenstoß auf den Gesünderen. Der Hof kämpft noch mit.
   Tempo mittel, viel Raum; die Plattformen ragen schon aus dem Wasser und bieten trockenen Stand.
 - **Phase III „Flut“ (4:30–7:00, 45 → 15 %).** Schleusenbruch: Hochwasser, nur sechs Plattformen sind trocken,
-  der Hof ist fortgespült. Alle 24 s Blitzleitung: 1,5 s Vorwarnung, dann 5 s Strom in allem Wasser. Entweder
+  der Hof ist fortgespült. Alle 24 s Blitzleitung: 2,2 s Vorwarnung, dann 5 s Strom in allem Wasser. Entweder
   beide retten sich auf Plattformen – oder beide laufen zu den Rädern und drehen sie innerhalb von 3 s:
   10 s Ebbe, der König ist geerdet (+40 % Schaden). Das ist das Herz des Kampfes: Sicherheit oder Risiko,
   gemeinsam entschieden. Ab Albtraum fahren zwei Plattformen ab.
@@ -642,11 +777,14 @@ Die ersten zwei Räume jeder Expedition bleiben ohne Gefahrenskript.
 5. **Per-Schwierigkeit-Varianten** (`erlass` mit drei Feldern ab Veteran, abfahrende Plattformen ab Albtraum)
    stecken in Parametern (`countHard`/`hardFrom`, `plattform_leaveFromDifficulty`), weil `minDifficulty` nur
    Angriffe hinzufügen, nicht ersetzen kann.
-6. **Zustand „Unter Wasser“** (E-A2) ist ein per-Spieler-Zustand ohne StatusId; ersatzweise `root` + `silence`
-   mit eigener HUD-Anzeige.
+6. **Zustand „Unter Wasser“** (E-A2) ist ohne StatusId umgesetzt (Sperren `root` + `silence`, Anzeige über den
+   Spezialbalken des Bosses). Ein eigenes HUD-Element am Opfer wäre deutlicher.
 7. **Musik-ids:** je Phase `music_boss_<kurz>_p<n>` (auch `_p1`); der Brief nennt für Phase 1 die id ohne Suffix.
 8. **Prop-LP** (`destructible.hp`) sind als Stufe-1-Werte gedacht; ob die Sim sie skaliert, ist offen.
-9. **Alternativer Abschluss** `vr_kleiner_stuhl` ist laut Brief §9.3 optional; ohne ihn bleibt nur die
-   Sperrregel für den Stuhl (E-C8, zweiter Absatz) verbindlich.
+9. **Alternativer Abschluss** `vr_kleiner_stuhl` (Brief §9.3, optional) ist umgesetzt.
 10. **Neue ids** für `CONTENT_IDS.md`: `arena_gezeitenwaechter`, `arena_ertrunkene_hofdame`, die fünf `hz_*`,
     21 Props, Themen, `boon_vr_*`, `mod_vr_*`, Arena-Zustände `gw_*`, `hd_*`, `lk_*`.
+11. **Darstellung.** Der Renderer muss die neuen Ereignisse noch zeigen: `env` (Pegel und Arena-Zustände), `hazard` mit
+    `dir` (Fließrichtung), VFX `court_row`, `weak_hit`, `chain_break`, `soul_echo`, `shield_holy_seal`. Ohne sie bleibt
+    alles spielbar, weil Telegraphen, Kacheln und Ansagen aus der Simulation kommen.
+12. **Bewährung durch Menschen.** Alle Kampfzeiten stammen von Bots; ein Spieltest auf dem Gerät steht aus.

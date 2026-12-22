@@ -18,6 +18,9 @@ import type { PlayerAppearance } from '../entities/layer';
 import '../env/defaultKit';
 import '../env/kits/fluesterwald';
 import '../env/kits/generic';
+import '../env/kits/shared';
+import '../env/kits/hub';
+import '../env/kits/training';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
@@ -26,7 +29,7 @@ import '../models';
 import { getCharacterDepthMaterial, getPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
 import { PortraitStudio } from '../portrait/studio';
 import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange, sanitizeQuality } from '../quality';
-import { PulseKind, VfxSystem } from '../vfx/system';
+import { VfxSystem } from '../vfx/system';
 import { ART, elementColor } from '../visualIds';
 import { DynamicResolution } from './dynres';
 import { PostPipeline } from './post';
@@ -160,7 +163,9 @@ export class Renderer implements GameRendererInternals {
     const variantChanged = variant !== this.litVariant;
     this.litVariant = variant;
     this.lights.applyQuality(q);
-    this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa', outline: q.preset === 'low' ? 'lite' : 'full' });
+    // 'ao' = the drawn stand-in for ambient occlusion: crease lines and diagonal contours
+    const postChanged = this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa', outline: q.ao ? 'full' : 'lite' });
+    sharedCharacterUniforms.uDetail.value.x = q.liquids === 'full' ? 1 : 0;
     const range = dynamicScaleRange(q);
     this.dynres.configure(range.min, range.max);
     this.entities.setQuality(q);
@@ -170,7 +175,7 @@ export class Renderer implements GameRendererInternals {
       getTallPropMaterial().needsUpdate = true;
       getCharacterDepthMaterial().needsUpdate = true;
     }
-    return variantChanged;
+    return variantChanged || postChanged;
   }
   private litVariant = '';
 
@@ -216,7 +221,7 @@ export class Renderer implements GameRendererInternals {
 
   setOptions(o: { damageNumbers: boolean; screenShake: number; reducedEffects: boolean; showHealthBars: boolean }): void {
     this.options = { ...o };
-    this.rig.shakeScale = Math.max(0, Math.min(2, o.screenShake)) * (o.reducedEffects ? 0.5 : 1);
+    this.rig.shakeScale = Math.max(0, Math.min(2, o.screenShake)) * (o.reducedEffects ? 0.3 : 1);
     this.entities.setOptions(o.showHealthBars, o.reducedEffects);
   }
 
@@ -350,6 +355,7 @@ export class Renderer implements GameRendererInternals {
       if (!def) continue;
       this.entities.prewarm(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
       yield;
+      yield* this.entities.lods.build();
     }
   }
 
@@ -408,16 +414,16 @@ export class Renderer implements GameRendererInternals {
           if (onPlayer) color = 0xff5a52;
           else if (e.shielded) color = ART.soulCyan;
           else if (e.crit) color = 0xffd66a;
-          const size = e.crit ? 0.72 : e.dot ? 0.36 : 0.5;
-          this.entities.numbers.spawn(e.amount, e.x, e.y, 1.7, color, size, 0, e.crit);
+          const size = e.crit ? 0.56 : e.dot ? 0.3 : 0.4;
+          this.entities.numbers.spawn(e.amount, e.x, e.y, 2.55, color, size, 0, e.crit, e.dir);
         }
         break;
       }
       case 'heal':
-        if (this.options.damageNumbers && e.amount >= 1) this.entities.numbers.spawn(e.amount, e.x, e.y, 1.7, 0x8fe36a, 0.5, 1, false);
+        if (this.options.damageNumbers && e.amount >= 1) this.entities.numbers.spawn(e.amount, e.x, e.y, 2, 0xa6ec6a, 0.4, 1, false);
         break;
       case 'death':
-        this.entities.onDeath(e.ent);
+        this.entities.onDeath(e.ent, e.dir, e.force);
         break;
       case 'spawn':
         this.entities.onSpawn(e.ent, e.how);
@@ -426,10 +432,15 @@ export class Renderer implements GameRendererInternals {
         this.entities.onRevived(e.player, this.lastFrame);
         break;
       case 'shake':
-        this.rig.shake(e.amount, e.dur);
+        this.feelShake(e);
         break;
-      case 'hitstop':
-        if (!this.options.reducedEffects) this.entities.hitstop = Math.min(0.16, Math.max(0, e.ms) / 1000);
+      case 'cast':
+        this.entities.onCast(e.ent, e.windup);
+        // the camera leans in when somebody unleashes an ultimate
+        if (DB.abilities.find(e.ability)?.slot === 'ultimate') this.rig.punch(e.ent === this.lastFrame?.localEnt ? 0.06 : 0.03, 0.45);
+        break;
+      case 'slowmo':
+        if (!this.options.reducedEffects) this.rig.punch(e.reason === 'boss' ? 0.09 : 0.05, e.dur + 0.35);
         break;
       case 'tile':
         this.env?.setTile(e.index, e.tile);
@@ -448,21 +459,24 @@ export class Renderer implements GameRendererInternals {
         }
         break;
       }
-      case 'ping':
-        this.vfx.pulse(PulseKind.Pillar, e.x, e.y, 0, ART.coronaGold, 1.4, 0.4, 0.8, 2);
-        this.vfx.pulse(PulseKind.Rune, e.x, e.y, 0, ART.coronaGold, 1.4, 0.9, 1.3, 1.6);
-        break;
-      case 'synergy':
-      case 'soulAct':
-        this.vfx.pulse(PulseKind.Ring, e.x, e.y, 0.4, ART.soulCyan, 0.6, 0.5, 4, 2.4);
-        this.vfx.light(e.x, e.y, 1.2, ART.soulCyan, 2, 9, 0.5);
-        break;
-      case 'pickup':
-        this.vfx.pulse(PulseKind.Ring, e.x, e.y, 0.6, ART.coronaGold, 0.25, 0.1, 0.7, 1.6);
-        break;
       default:
         break;
     }
+  }
+
+  /** Camera answer to a blow: kick along its direction, then the shake. Foreign players' hits are ignored. */
+  private feelShake(e: Extract<SimEvent, { t: 'shake' }>): void {
+    const own = this.vfx.localPlayer;
+    if (e.player !== undefined && own >= 0 && e.player !== own) return;
+    let amount = e.amount;
+    if (e.x !== undefined && e.y !== undefined && e.player === undefined) {
+      const dx = e.x - this.rig.focusX;
+      const dy = e.y - this.rig.focusY;
+      amount *= Math.max(0.15, Math.min(1, 1.35 - Math.sqrt(dx * dx + dy * dy) / 16));
+    }
+    if (e.dir !== undefined) this.rig.kick(Math.cos(e.dir), Math.sin(e.dir), 0.05 + 0.05 * Math.min(1, amount / 0.35));
+    this.rig.shake(amount, e.dur);
+    if (e.hurt === true && this.lastFrame) this.entities.onHurt(this.lastFrame.localEnt);
   }
 
   /** The corona's light travels with the two heroes (see ink/glsl.ts, uHero). */
@@ -511,12 +525,14 @@ export class Renderer implements GameRendererInternals {
       else if (e.id === frame.partnerEnt && frame.partnerEnt !== 0) partner = e;
     }
     const rig = this.rig;
-    rig.update(step, local !== null, local ? local.x : 0, local ? local.y : 0, local ? local.vx : 0, local ? local.vy : 0, partner !== null, partner ? partner.x : 0, partner ? partner.y : 0);
+    // slow motion scales what is only presentation; positions keep following the simulation
+    const shown = this.vfx.beginFrame(step, frame);
+    rig.update(shown, local !== null, local ? local.x : 0, local ? local.y : 0, local ? local.vx : 0, local ? local.vy : 0, partner !== null, partner ? partner.x : 0, partner ? partner.y : 0);
 
     const shadowRange = rig.viewRadius;
     this.lights.shadowExtent = Math.min(34, Math.max(12, Math.ceil(shadowRange)));
     this.entities.update(frame, step, rig.focusX, rig.focusY, this.lights.shadowExtent);
-    this.vfx.update(step, frame);
+    this.vfx.update(shown, frame, step);
     this.entities.finish();
     this.env?.update(step, this.time, rig.focusX, rig.focusY);
     this.lights.update(step, rig.focusX, rig.focusY);
@@ -551,7 +567,7 @@ export class Renderer implements GameRendererInternals {
     s.programs = info.programs ? info.programs.length : 0;
     s.visibleEnts = es.visible;
     s.totalEnts = es.total;
-    s.particles = this.entities.glows.used + this.entities.shapes.used + this.entities.decals.used;
+    s.particles = this.vfx.kit.particles.used + this.vfx.kit.cards.used + this.entities.glows.used + this.entities.decals.used;
     s.lights = this.lights.lightCount;
     s.width = this.post.sceneWidth;
     s.height = this.post.sceneHeight;

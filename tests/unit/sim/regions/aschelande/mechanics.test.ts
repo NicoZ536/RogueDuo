@@ -5,6 +5,7 @@ import { Btn, Tile } from '../../../../../src/sim/api';
 import { S } from '../../../../../src/sim/core/stats';
 import type { Actor } from '../../../../../src/sim/core/entities';
 import type { GameSimImpl } from '../../../../../src/sim';
+import { enrageBoss } from '../../../../../src/sim/bosses/framework';
 import { killActor } from '../../../../../src/sim/combat/damage';
 import { cellsNamed } from '../../../../../src/sim/regions/aschelande/util';
 import { BRAZIER_TAGS, WINCH_TAGS, shelterOf, yardOf } from '../../../../../src/sim/regions/aschelande/yard';
@@ -300,6 +301,48 @@ describe('Malgrath: the yard', () => {
     expect(s.boss.alive).toBe(false);
     expect(lava(s, 'rim') + lava(s, 'channel') + lava(s, 'side')).toBe(0);
   }, 20000);
+  it('enrage: the side channels open as well, after a warning', () => {
+    const s = stage('boss_malgrath', 1);
+    s.boss.immortal = true;
+    s.boss.hp = s.boss.maxHp * 0.6;
+    s.rec.run(6, () => s.force(null));
+    expect(lava(s, 'side')).toBe(0);
+    enrageBoss(s.sim.world, s.boss, s.def);
+    s.rec.run(1, () => s.force(null));
+    expect(lava(s, 'side')).toBe(0);
+    s.rec.run(4, () => s.force(null));
+    expect(lava(s, 'side')).toBe(cellsNamed(s.sim.world.layout, 'side').length);
+    expect(s.rec.events.some((e) => e.t === 'env' && e.change === 'channels_all')).toBe(true);
+  });
+  it('New Game Plus: soldiers march into the pyre without fighting, every log shortens the next cast', () => {
+    const s = stage('boss_malgrath', 1);
+    s.sim.world.ngPlus = true;
+    s.boss.immortal = true;
+    s.boss.hp = s.boss.maxHp * 0.25;
+    s.rec.run(5, () => s.force(null));
+    const y = yardOf(s.boss);
+    const first = s.def.attacks.find((a) => a.id === 'boss_malgrath_scheiterhaufen')!.windup;
+    let seen = 0;
+    for (let t = 0; t < 60 * 14 && y.logs < 4; t++) s.rec.run(1 / 60, () => {
+      s.force(seen > 0 ? null : 'appell_ef');
+      put(s.sim, 0, s.at('gate2').x + 2, s.at('gate2').y); // out of their way
+      seen = Math.max(seen, s.sim.world.actors.filter((a) => a.alive && a.spawnedBy === s.boss.id).length);
+    });
+    expect(seen).toBe(4);
+    expect(y.logs).toBe(4);
+    expect(s.sim.world.actors.filter((a) => a.alive && a.spawnedBy === s.boss.id).length).toBe(0);
+    // cast time now: from the start of the wind-up to the end of the cast
+    let from = -1;
+    let took = -1;
+    for (let t = 0; t < 60 * 16 && took < 0; t++) {
+      s.rec.run(1 / 60, () => s.force(from < 0 ? 'scheiterhaufen' : null));
+      if (y.casting && from < 0) from = s.sim.time;
+      if (!y.casting && from >= 0) took = s.sim.time - from;
+    }
+    expect(took).toBeGreaterThan(2.5);
+    expect(took).toBeLessThan(first - 1.5);
+    expect(y.logs).toBe(0);
+  });
   it('Brandmal: burns the partner who stays close, the trail lies behind the runner', () => {
     const s = stage('boss_malgrath', 2);
     s.boss.immortal = true;

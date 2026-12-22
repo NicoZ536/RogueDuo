@@ -1,9 +1,10 @@
 /**
  * Seal warden 2 of Die vergessene Wüste: vw_mb_skarabaeenmutter — Die Skarabäenmutter (finale of vw_exp2).
- * Wagon-sized scarab grown fat on eaten books. Two phases; egg sacs (add_waves) and the co-op mechanic
+ * Wagon-sized scarab grown fat on eaten books. Two phases; egg sacs (vw_egg_sacs) and the co-op mechanic
  * "Beschrieben" (vw_inscribed, solo fallback: three dashes through the torch lane). Mechanic numbers: ./mechanics.ts.
  */
 import type { BossDef, EnemyAttackDef } from '../../../types';
+import { vwMechanicParams } from './mechanics';
 
 /** One "read glyph" volley per element; the three share a cooldown group so only one element is cast at a time. */
 function readGlyph(id: string, name: string, dtype: 'fire' | 'frost' | 'lightning', zone: string, status: EnemyAttackDef['status']): EnemyAttackDef {
@@ -54,7 +55,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
   statusImmune: ['fear', 'freeze', 'confuse', 'stun', 'root', 'silence'],
   xp: 240,
   threat: 20,
-  ai: { archetype: 'boss', params: { turnRate: 120, idleGap: 0.8, meleeBias: 0.45 } },
+  ai: { archetype: 'boss', params: { turnRate: 120, comboGap: 0.8, meleeBias: 0.45 } },
   loot: 'loot_miniboss',
   tags: ['insect', 'beast', 'paper', 'seal_warden'],
   audio: { aggro: 'sfx_vw_skarabaeenmutter_aggro', hit: 'sfx_vw_skarabaeenmutter_hit', death: 'sfx_vw_skarabaeenmutter_death' },
@@ -69,7 +70,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       recover: 1,
       dmg: 1.6,
       dtype: 'physical',
-      params: { length: 16, width: 3.2, speed: 17, knockback: 6, wallStun: 1.5, destroysProps: 1, cdGroup: 1 },
+      params: { length: 16, width: 3.2, speed: 17, knockback: 54, wallStun: 1.5, destroysProps: 1, cdGroup: 1 },
       anim: 'special2',
       weight: 3,
       telegraph: 'line',
@@ -86,9 +87,29 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       recover: 1.2,
       dmg: 1.5,
       dtype: 'physical',
-      params: { length: 16, width: 3.2, speed: 18, knockback: 6, wallStun: 1.5, destroysProps: 1, repeats: 2, retarget: 0.7, cdGroup: 1 },
+      params: { length: 16, width: 3.2, speed: 18, knockback: 54, wallStun: 1.5, destroysProps: 1, cdGroup: 1, supersedes: 1 },
+      chain: 'nachsturm',
       anim: 'special2',
       weight: 2,
+      telegraph: 'line',
+      vfx: 'burst_sand_charge',
+      audio: 'sfx_vw_skarabaeenmutter_sturmlauf',
+      minDifficulty: 2,
+    },
+    {
+      // Second leg of `doppelsturm` (never selected on its own): she turns on the spot and charges again.
+      id: 'nachsturm',
+      name: 'Zweiter Sturmlauf',
+      pattern: 'charge',
+      cooldown: 0,
+      range: [0, 40],
+      windup: 0.9,
+      recover: 1.2,
+      dmg: 1.5,
+      dtype: 'physical',
+      params: { length: 16, width: 3.2, speed: 18, knockback: 54, wallStun: 1.5, destroysProps: 1, followUp: 1 },
+      anim: 'special2',
+      weight: 0,
       telegraph: 'line',
       vfx: 'burst_sand_charge',
       audio: 'sfx_vw_skarabaeenmutter_sturmlauf',
@@ -122,7 +143,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       recover: 0.6,
       dmg: 1.2,
       dtype: 'physical',
-      params: { reach: 3.8, angle: 120, knockback: 2 },
+      params: { reach: 3.8, angle: 120, knockback: 18 },
       anim: 'attack1',
       weight: 4,
       telegraph: 'cone',
@@ -132,7 +153,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
     {
       id: 'brutruf',
       name: 'Brutruf',
-      pattern: 'summon',
+      pattern: 'vw_brood_call',
       cooldown: 22,
       range: [0, 40],
       windup: 1,
@@ -157,7 +178,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       recover: 1.4,
       dmg: 1.5,
       dtype: 'physical',
-      params: { radius: 3.5, burrowTime: 1.6, trackUntil: 0.5, knockback: 4, zoneDuration: 6, zoneRadius: 2.5, exposed: 1.4 },
+      params: { radius: 3.5, burrowTime: 1.6, trackUntil: 0.5, knockback: 36, zoneDuration: 6, zoneRadius: 2.5, exposed: 1.4 },
       anim: 'burrow',
       weight: 2,
       zone: 'vw_zone_quicksand',
@@ -171,15 +192,14 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
     {
       id: 'beschrieben',
       name: 'Beschrieben',
-      pattern: 'mark_target',
+      pattern: 'vw_inscribe',
       cooldown: 32,
       range: [0, 40],
       windup: 1,
       recover: 0.6,
       dmg: 0,
       dtype: 'nature',
-      params: { duration: 14, radius: 2.5, trackUntil: 0.6, preferFarther: 1 },
-      status: { id: 'mark', chance: 1, duration: 14 },
+      params: { radius: 2.5, trackUntil: 0.6, preferFarther: 1 },
       anim: 'cast2',
       weight: 2,
       zone: 'vw_zone_inscribed_swarm',
@@ -197,7 +217,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       recover: 0.8,
       dmg: 0.7,
       dtype: 'physical',
-      params: { count: 16, rings: 2, ringInterval: 0.6, offsetDeg: 11.25 },
+      params: { count: 16, rings: 2, ringInterval: 0.6, rotateEach: 11.25 },
       status: { id: 'bleed', chance: 0.3, duration: 4 },
       anim: 'special3',
       weight: 2,
@@ -229,8 +249,9 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
     {
       name: 'Brut',
       hpBelow: 1,
-      attacks: ['sturmlauf', 'doppelsturm', 'seitensturm', 'zangenbiss', 'brutruf', 'papiersturm'],
-      mechanics: ['add_waves'],
+      attacks: ['sturmlauf', 'doppelsturm', 'nachsturm', 'seitensturm', 'zangenbiss', 'brutruf', 'papiersturm'],
+      mechanics: ['vw_egg_sacs'],
+      mechanicParams: vwMechanicParams('vw_mb_skarabaeenmutter', 1),
       onEnter: { announce: 'Im Schutt des Lesesaals regt sich etwas. Seiten rascheln, wo keine mehr sind.', duration: 1.5 },
       music: 'music_boss_skarabaeenmutter_p1',
       arenaState: 'vw_sm_p1_brood',
@@ -241,6 +262,7 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
       attacks: [
         'sturmlauf',
         'doppelsturm',
+        'nachsturm',
         'seitensturm',
         'zangenbiss',
         'eingraben',
@@ -250,7 +272,8 @@ export const VW_MB_SKARABAEENMUTTER: BossDef = {
         'beschrieben',
         'papiersturm',
       ],
-      mechanics: ['add_waves', 'vw_inscribed'],
+      mechanics: ['vw_egg_sacs', 'vw_inscribed'],
+      mechanicParams: vwMechanicParams('vw_mb_skarabaeenmutter', 2),
       onEnter: {
         announce: 'Die Flügeldecken klappen auf. Darunter steht Schrift – und sie beginnt zu lesen.',
         script: 'vw_sm_open_wings',

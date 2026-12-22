@@ -36,14 +36,13 @@ export const FK_MB_EISGARDIST: BossDef = {
   ai: {
     archetype: 'boss',
     params: {
-      preferredRange: 3,
-      globalCooldown: 1,
-      turnRate: 2.6, // rad/s; while winding up he does not turn → flank window
-      weakPointArc: 120, // rear arc in degrees ('weak_point')
+      stop: 1,
+      comboGap: 1,
+      turnRate: 149, // °/s; while winding up he does not turn → flank window
+      weakPointArc: 120, // rear arc in degrees (mechanic fk_shield_front)
       weakPointMul: 1.5, // damage multiplier from behind
       frontArc: 120, // shield arc
-      frontDamageMul: 0.5, // damage through the shield while he is not attacking
-      blocksProjectiles: 1, // frontal projectiles shatter on the shield while he is not attacking
+      frontDamageMul: 0.5, // damage through the shield while he is not attacking; piercing shots end there
       salute: 1.2, // seconds of salute before his first attack (cannot be damaged during it, does not attack)
     },
   },
@@ -108,7 +107,7 @@ export const FK_MB_EISGARDIST: BossDef = {
         distance: 14,
         speed: 17,
         width: 2.4,
-        knockback: 5,
+        knockback: 16,
         wallStun: 2, // hitting a wall or a pillar stuns him — the reward for baiting
         breaksProps: 1, // shatters fk_ice_pillar_cracked on the path
       },
@@ -141,12 +140,13 @@ export const FK_MB_EISGARDIST: BossDef = {
       name: 'Eisgefängnis',
       pattern: 'fk_ice_prison_cast',
       cooldown: 20,
-      range: [0, 20],
+      range: [0, 40],
       windup: 1,
       recover: 0.6,
       dmg: 2.2, // burst when the prison runs out unbroken
       dtype: 'frost',
       params: {
+        needsLos: 0,
         radius: 1.6,
         trackUntil: 0.35, // the circle follows the target until 0.35 s before it closes — dash out late
         prisonDuration: 6,
@@ -172,7 +172,7 @@ export const FK_MB_EISGARDIST: BossDef = {
       recover: 0.8,
       dmg: 0,
       dtype: 'frost',
-      params: { searchRadius: 40, count: 2, maxAlive: 2, requireFigure: 1, xpMul: 0, nearestToCaster: 1 },
+      params: { searchRadius: 40, count: 2, maxAlive: 2, xpMul: 0, nearestToCaster: 1, needsLos: 0 },
       anim: 'summon',
       summon: 'fk_reifklinge',
       telegraph: 'circle',
@@ -183,14 +183,14 @@ export const FK_MB_EISGARDIST: BossDef = {
       // Albtraum+: drags the halberd across the floor — a travelling ridge of ice spikes.
       id: 'fk_eisgardist_frostschneise',
       name: 'Frostschneise',
-      pattern: 'wave',
+      pattern: 'fk_ice_wave',
       cooldown: 12,
       range: [4, 16],
       windup: 0.9,
       recover: 0.7,
       dmg: 1.1,
       dtype: 'frost',
-      params: { count: 1, width: 3, thickness: 1.5, speed: 11, travel: 16, iceDuration: 6 },
+      params: { count: 1, width: 3, speed: 11, travel: 16, iceSpacing: 4, iceDuration: 6 },
       status: { id: 'chill', chance: 1, stacks: 2 },
       anim: 'attack_heavy',
       zone: 'fk_zone_glatteis',
@@ -231,6 +231,7 @@ export const FK_MB_EISGARDIST: BossDef = {
       dmg: 0,
       dtype: 'frost',
       params: { dmgMul: 1.5, speedMul: 1.2, cooldownMul: 0.6 },
+      weight: 0,
       status: { id: 'enrage', chance: 1 },
       anim: 'roar',
       telegraph: 'none',
@@ -250,7 +251,7 @@ export const FK_MB_EISGARDIST: BossDef = {
         'fk_eisgardist_frostschneise',
         'fk_eisgardist_letzte_wache',
       ],
-      mechanics: ['weak_point'],
+      mechanics: ['fk_shield_front', 'fk_arena_state'],
       onEnter: { announce: 'Er salutiert. Dann senkt er die Hellebarde.', duration: 1.2 },
       music: 'music_boss_eisgardist_p1',
       arenaState: 'galerie_wache',
@@ -269,7 +270,7 @@ export const FK_MB_EISGARDIST: BossDef = {
         'fk_eisgardist_appell',
         'fk_eisgardist_letzte_wache',
       ],
-      mechanics: ['weak_point', 'fk_ice_prison'],
+      mechanics: ['fk_shield_front', 'fk_ice_prison', 'fk_arena_state'],
       onEnter: {
         announce: '„Die Königin wünscht Ruhe.“ Das Eis greift nach euch.',
         effects: [

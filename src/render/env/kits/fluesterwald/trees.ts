@@ -27,7 +27,7 @@ function shelves(r: number, a0: number, y0: number, n: number): PartDef[] {
     const k = 1 - i * 0.12;
     const p: V3 = [Math.sin(a) * (r - i * 0.05), y, Math.cos(a) * (r - i * 0.05)];
     out.push({ shape: 'shell', bone: B, r: [0.24 * k, 0.07, 0.2 * k], az: [0, 360], pol: [0, 100], thickness: 0, segs: [9, 2], pos: p, color: 0x4c7c7c, mat: 'skin' });
-    out.push({ shape: 'torus', bone: B, r: 0.215 * k, tube: 0.014, segs: 11, sides: 3, pos: [p[0], y - 0.008, p[2]], scale: [1, 1, 0.84], color: FW.cyan, emissive: 1 });
+    out.push({ shape: 'lathe', bone: B, profile: [[0.2 * k, -0.02], [0.236 * k, 0.004]], sides: 11, squash: [1, 0.84], pos: [p[0], y - 0.004, p[2]], color: FW.cyan, emissive: 1 });
   }
   return out;
 }
@@ -63,7 +63,7 @@ export const tree = (tones: Tones, habit: Habit = 'round') => (v: number): PartD
     const flat = habit === 'tiered' ? 0.42 : habit === 'willow' ? 0.8 : 0.66;
     parts.push(
       ...crownParts(
-        { seed: v * 17 + i, c: [lean[0] + Math.cos(a) * ring, h + (top ? 0.5 : tier), lean[1] + Math.sin(a) * ring], r: [r, r * flat, r], leaves: top ? 60 : 36, size: habit === 'willow' ? 0.5 : 0.42, droop: habit === 'willow' ? 0.8 : 0 },
+        { seed: v * 17 + i, c: [lean[0] + Math.cos(a) * ring, h + (top ? 0.5 : tier), lean[1] + Math.sin(a) * ring], r: [r, r * flat, r], leaves: top ? 72 : 39, size: habit === 'willow' ? 0.44 : 0.46, droop: habit === 'willow' ? 0.8 : 0 },
         tones.leaf[i % 3] as number,
         tones.core,
       ),
@@ -118,22 +118,22 @@ export function beard(p: V3, az: number, w: number, len: number, color: number, 
 }
 
 export const bush = (tones: Tones) => (v: number): PartDef[] => [
-  ...crownParts({ seed: v + 401, c: [0, 0.3, 0], r: [0.56, 0.42, 0.5], leaves: 22, size: 0.34 }, tones.leaf[1], tones.core),
-  ...crownParts({ seed: v + 431, c: [0.42, 0.2, 0.2], r: [0.36, 0.28, 0.34], leaves: 11, size: 0.3 }, tones.leaf[v % 2 === 0 ? 0 : 2], tones.core),
-  ...crownParts({ seed: v + 461, c: [-0.36, 0.18, 0.12], r: [0.32, 0.25, 0.3], leaves: 9, size: 0.3 }, tones.leaf[2], tones.core),
+  ...crownParts({ seed: v + 401, c: [0, 0.3, 0], r: [0.56, 0.42, 0.5], leaves: 34, size: 0.27 }, tones.leaf[1], tones.core),
+  ...crownParts({ seed: v + 431, c: [0.42, 0.2, 0.2], r: [0.36, 0.28, 0.34], leaves: 18, size: 0.22 }, tones.leaf[v % 2 === 0 ? 0 : 2], tones.core),
+  ...crownParts({ seed: v + 461, c: [-0.36, 0.18, 0.12], r: [0.32, 0.25, 0.3], leaves: 15, size: 0.21 }, tones.leaf[2], tones.core),
 ];
 
 /** Crown without a trunk: the roof of the wood behind the first row, and dark leaves close to the camera. */
 export const canopy = (tones: Tones) => (v: number): PartDef[] => [
-  ...crownParts({ seed: v * 9 + 1, c: [0, 0.4, 0], r: [1.5, 0.85, 1.4], leaves: 72, size: 0.44 }, tones.leaf[v % 3] as number, tones.core),
-  ...crownParts({ seed: v * 9 + 5, c: [1.15, 0.1, 0.5], r: [0.9, 0.55, 0.85], leaves: 32, size: 0.42 }, tones.leaf[(v + 1) % 3] as number, tones.core),
+  ...crownParts({ seed: v * 9 + 1, c: [0, 0.4, 0], r: [1.5, 0.85, 1.4], leaves: 122, size: 0.5 }, tones.leaf[v % 3] as number, tones.core),
+  ...crownParts({ seed: v * 9 + 5, c: [1.15, 0.1, 0.5], r: [0.9, 0.55, 0.85], leaves: 46, size: 0.44 }, tones.leaf[(v + 1) % 3] as number, tones.core),
 ];
 
 /** A felled ancient: buttressed foot, splintered rim, growth rings as shallow steps, a rotten heart. */
 export const stump = (v: number): PartDef[] => {
-  const t: TrunkSpec = { seed: 71 + v * 5, r: 0.4, h: 0.55, lobes: 5 + (v % 2), sides: 26, rings: 6, rootLen: 2.0, lean: [0, 0] };
+  const t: TrunkSpec = { seed: 71 + v * 5, r: 0.4, h: 0.55, lobes: 5 + (v % 2), sides: 20, rings: 4, rootLen: 2.0, lean: [0, 0] };
   const surf = trunkSurface(t);
-  const n = 26;
+  const n = 20;
   const rim = Array.from({ length: n }, (_, i) => surf.point((i / n) * 6.283, 0.55));
   // the break: one side is torn high, the saw cut lies lower
   const high = (i: number): number => {
@@ -172,9 +172,9 @@ export const stump = (v: number): PartDef[] => {
     tint.push(0.62, 0.6);
   }
   return [
-    ...trunkParts(t, FW.bark),
+    ...trunkParts(t, FW.bark).map((p): PartDef => ({ ...p, mat: 'wood' })),
     { shape: 'tris', bone: B, tris, tint, color: 0xa88e68, mat: 'wood', smooth: 24 },
-    { shape: 'shell', bone: B, r: [0.3, 0.09, 0.2], az: [0, 360], pol: [0, 90], thickness: 0, segs: [9, 2], pos: [Math.cos(v) * 0.24, 0.55, Math.sin(v) * 0.24], noise: [0.05, 6, v], color: FW.moss, mat: 'foliage' },
+    ...shelves(0.47, 2.2 + v, 0.16, 3).map((p): PartDef => ({ ...p, scale: 0.6 })),
     ...grassParts(12 + v, [FW.leaf], 8, 0.7, 0.3),
   ];
 };
@@ -201,7 +201,7 @@ export const log = (v: number): PartDef[] => {
 export function rootBow(a: V3, b: V3, h: number, r: number, color: number, seed: number): PartDef {
   const rnd = seq(seed + 2100);
   const path: [number, number, number, number, number?][] = [];
-  const n = 10;
+  const n = 7;
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const l = Math.hypot(dx, dz) || 1;
@@ -212,7 +212,7 @@ export function rootBow(a: V3, b: V3, h: number, r: number, color: number, seed:
     const off = Math.sin(u * 7 + w1) * 0.16 * k + (rnd() - 0.5) * 0.14 * k;
     path.push([a[0] + dx * u - (dz / l) * off, a[1] + (b[1] - a[1]) * u + Math.pow(k, 0.72) * h + (rnd() - 0.5) * 0.1 * h * k - 0.15, a[2] + dz * u + (dx / l) * off, r * (1.1 - 0.42 * k + (i === 0 || i === n ? 0.35 : 0)), r * (0.92 - 0.3 * k + (i === 0 || i === n ? 0.3 : 0))]);
   }
-  return { shape: 'loft', bone: B, path, sides: 8, subdiv: 1, capStart: 'none', capEnd: 'none', color, mat: 'bark', noise: [0.05 * r * 4, 1.6, seed % 40] };
+  return { shape: 'loft', bone: B, path, sides: 7, subdiv: 1, capStart: 'none', capEnd: 'none', color, mat: 'bark', noise: [0.05 * r * 4, 1.6, seed % 40] };
 }
 
 /** Two old roots leaning over a path like a gate (span 6 m along X, walkable below). */
@@ -273,4 +273,24 @@ export const heartTree = (): PartDef[] => {
     parts.push(...beard([0.5 + Math.sin(a) * 3.1, 7.6 + (i % 3) * 0.7, Math.cos(a) * 3.1 - 0.8], a, 1.8, 2.6, i % 2 === 0 ? FW.moss : TONES.clearing.leaf[2], 900 + i));
   }
   return parts;
+};
+
+/** Living frame of a way out: two trunks that grew towards each other, moss hanging from the knot. */
+export const livingGate = (tones: Tones) => (v: number): PartDef[] => {
+  const out: PartDef[] = [
+    rootBow([-2.5, 0, 0.1], [2.45, 0, -0.1], 4.3, 0.42, tones.bark, v + 61),
+    rootBow([-2.0, 0, -0.45], [2.9, 0, -0.3], 3.7, 0.26, tones.bark, v + 62),
+    rootBow([-3.0, 0, 0.3], [2.0, 0, 0.35], 4.0, 0.17, tones.bark, v + 63),
+  ];
+  // buttress roots at the feet
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = s * (0.5 + i * 0.75);
+    out.push(rootBow([s * 2.4, 0.5, 0], [s * 2.4 + Math.sin(a) * 1.5, 0, Math.cos(a) * 1.3], 0.12, 0.17, tones.bark, v + 70 + i + s * 4));
+  }
+  for (let i = 0; i < 6; i++) {
+    const x = -1.7 + i * 0.68;
+    const y = 4.05 * Math.pow(Math.sin(((x + 2.5) / 5) * Math.PI), 0.72) - 0.1;
+    out.push(...beard([x, y, 0.1 + (i % 2) * 0.2], 1.57, 0.6, 0.35 + hash(v + i * 7) * 0.5, i % 2 === 0 ? tones.moss : tones.leaf[1], v * 7 + i));
+  }
+  return out;
 };

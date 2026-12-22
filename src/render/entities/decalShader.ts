@@ -116,14 +116,16 @@ void main() {
     }
     float w = ew * max(R, 0.6);
     float in0 = inside(d);
-    float outline = lineAt(d + w * 0.5, w * 0.5);
-    float second = lineAt(d + w * 1.9, w * 0.16);
+    float rim = lineAt(d + 0.016, 0.017);                  // the burin's ink contour: keeps the edge on bright stone
+    float outline = lineAt(d + 0.03 + w * 0.5, w * 0.5);
+    float second = lineAt(d + 0.03 + w * 1.9, w * 0.16);
     float fill = vShape.z > 0.0 ? inside((prog - vShape.z) * R) * in0 : 0.0;
     float front = vShape.z > 0.02 ? smoothstep(vShape.z - 0.16, vShape.z, prog) * fill : 0.0;
     float tone = hatch(0.16 + 0.16 * smoothstep(-1.2, 0.0, d)) * in0;
-    a = outline * 1.25 + second * 0.55 + ticks * 0.7 + tone * 0.2 + fill * (0.2 + hatch(0.45) * 0.12) + front * 0.4;
-    hot = outline * 0.26 + front * 0.1;
-    cov = max(in0 * (0.42 + 0.3 * fill), max(outline, second)) ;
+    a = outline * 0.98 + second * 0.5 + ticks * 0.6 + tone * 0.2 + fill * (0.2 + hatch(0.45) * 0.12) + front * 0.4;
+    a *= 1.0 - rim;
+    hot = outline * 0.1 + front * 0.1;
+    cov = max(in0 * (0.42 + 0.3 * fill), max(max(outline, second), rim)) ;
   } else if (shape < 5.5) {
     // rune circle: ring, corona ticks, turning dashes and cut glyph strokes
     float ang = atan(vUv.x, vUv.y);
@@ -192,19 +194,32 @@ void main() {
     float ang = atan(vUv.x, vUv.y) / 6.28318 + 0.5;       // 0..1 around
     float age = vShape.z;
     if (shape < 10.5) {
-      // shock front: a stroke that breaks into bristles as it runs out, dragging radial cuts behind it
-      float brk = ringNoise(ang * 37.0, 37.0, vEdge.y);
-      float thick = (0.13 * (1.0 - age) + 0.02) * (0.55 + 0.9 * ringNoise(ang * 9.0, 9.0, vEdge.y + 1.0));
-      float d = r - 0.94;
-      float front = inside(abs(d + thick * 0.5) - thick * 0.5) * step(age * 0.95, brk + 0.12);
-      float lip = lineAt((d - 0.012) * R, 0.022) * step(age * 0.8, brk + 0.2);
-      float n = floor(R * 16.0) + 8.0;
+      // shock front: whip strokes of a pen, each swelling and running out, chased by short radial cuts
+      float w0 = (0.075 * (1.0 - age) + 0.012);
+      float sA = 0.0;
+      float lipA = 0.0;
+      for (int L = 0; L < 2; L++) {
+        float fl = float(L);
+        float n = L == 0 ? 5.0 : 8.0;
+        float t = ang * n + hash1(vEdge.y + fl * 5.0);
+        float cell = mod(floor(t), n);
+        float f = fract(t);
+        float h1 = hash1(cell + fl * 31.0 + vEdge.y);
+        float span = 0.62 + 0.5 * h1;
+        float g = f / span;
+        float rad = 0.96 - 0.07 * fl - 0.09 * (1.0 - g) * h1 - 0.03 * hash1(cell + 9.0 + fl);
+        float w = w0 * (1.0 - 0.45 * fl) * step(g, 1.0) * pow(max(0.0, sin(3.14159 * min(1.0, g))), 0.8) * (0.45 + 0.8 * h1) * step(age * 0.9, hash1(cell + 3.0 + fl) + 0.25);
+        float d = (r - rad) * R;
+        sA = max(sA, inside(abs(d) - w * max(1.0, R * 0.55)));
+        lipA = max(lipA, inside(abs(d - w * 0.4) - w * 0.3 * max(1.0, R * 0.55)));
+      }
+      float n = floor(R * 15.0) + 8.0;
       float cell = floor(ang * n);
-      float reach = 0.94 - (0.1 + 0.34 * hash1(cell + vEdge.y)) * (1.0 - age * 0.6);
-      float cut = inside(abs(fract(ang * n) - 0.5) * 6.28318 * r * R / n - 0.017 * smoothstep(reach, 0.94, r)) * step(reach, r) * step(r, 0.94) * step(hash1(cell + 5.0), 0.72 - age * 0.5);
-      a = front * 0.75 + lip * 1.2 + cut * 0.6;
-      hot = lip * 0.6 + front * 0.15;
-      cov = max(max(front, lip), max(cut, lineAt((d - 0.045) * R, 0.02) * step(age, brk))) * 0.85;
+      float reach = 0.88 - (0.06 + 0.36 * hash1(cell + vEdge.y)) * (1.0 - age * 0.6);
+      float cut = inside(abs(fract(ang * n) - 0.5) * 6.28318 * r * R / n - 0.016 * smoothstep(reach, 0.88, r)) * step(reach, r) * step(r, 0.88) * step(hash1(cell + 5.0), 0.6 - age * 0.5);
+      a = sA * 0.7 + lipA * 0.8 + cut * 0.55;
+      hot = lipA * 0.45;
+      cov = max(sA, cut) * 0.85;
     } else if (shape < 11.5) {
       // puddle of something: drawn shore, a thin light line inside, engraved ripples that travel
       float boil = vShape.y;

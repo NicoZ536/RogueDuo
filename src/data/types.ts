@@ -1432,7 +1432,7 @@ export interface CosmeticDef {
   name: string;
   desc: string;
   kind: 'aura' | 'trail' | 'tint' | 'title' | 'banner' | 'weapon_glow';
-  /** Renderer parameter, e.g. colour hex or effect id. */
+  /** Aura, trail, tint and weapon_glow: colour '#rrggbb'; title: the text; banner: image id. */
   value: string;
   unlockDesc: string;
 }

@@ -293,6 +293,8 @@ export class Interactable {
   blocked = '';
   /** Prompt override. */
   prompt = '';
+  /** Player who cannot use it (-1 = everybody can): rescues are the partner's job. */
+  exceptPlayer = -1;
   onUse: InteractFn | null = null;
   /** Free tag for scenes (door index, building id …). */
   tag = '';
@@ -307,6 +309,7 @@ export class Interactable {
     this.x = this.y = 0;
     this.facing = 0;
     this.usable = true;
+    this.exceptPlayer = -1;
     this.on = false;
     this.highlight = false;
     this.hidden = false;
@@ -320,6 +323,8 @@ export class Interactable {
     this.n0 = 0;
   }
 }
+
+export type PropDamageFn = (w: World, prop: PropEnt, amount: number, src: Actor | null, dtype: DamageType | undefined) => number;
 
 /** Destructible prop. */
 export class PropEnt {
@@ -336,6 +341,10 @@ export class PropEnt {
   propIndex = -1;
   /** Orientation in the snapshot (0 = default; set by scripts that move props). */
   facing = 0;
+  /** Solid but not a target: hits and projectiles pass over it (props that only scripts may remove). */
+  passive = false;
+  /** Replaces the damage of a hit (returned value is subtracted from hp): hit counters, element rules. */
+  onDamage: PropDamageFn | null = null;
 
   reset(): void {
     this.id = 0;
@@ -345,6 +354,8 @@ export class PropEnt {
     this.hp = this.maxHp = 1;
     this.propIndex = -1;
     this.facing = 0;
+    this.passive = false;
+    this.onDamage = null;
   }
 }
 

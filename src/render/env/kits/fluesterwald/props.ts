@@ -1,7 +1,7 @@
 /**
  * Flüsterwald kit pieces in the "Kupferstich" look, registered as prop visuals so layouts place them by id and the
  * kit merges them into a handful of draw calls. This file composes the generators (growth, trees, flora, ruins,
- * gates, camp) into the ids of docs/CONTENT_IDS.md.
+ * camp) into the ids of docs/CONTENT_IDS.md.
  *
  * Material language: bark = wood (grain strokes along the trunk), canopy / moss = foliage (stippled tone, sways in
  * the wind), masonry = stone (hatch + stipple, worn edges catch the light), glow = soul cyan / corona gold.
@@ -9,15 +9,14 @@
 import { tine } from '../../../models/anatomy';
 import { radial } from '../../../models/compose';
 import type { PartDef } from '../../../models/types';
-import { registerInteractableVisual, registerPropVisual } from '../../props';
+import { registerPropVisual } from '../../props';
 import type { StaticVisualDef } from '../../props';
-import { bannerParts, bonesParts, bridgeRailParts, cairnParts, campfireParts, cartParts, charmParts, chasmLipParts, tentParts } from './camp';
+import { bridgeRailParts, cairnParts, cartParts, charmParts, chasmLipParts } from './camp';
 import { giantShroom, lily, meadow, reeds, roseBramble, shroom, thornWall, verge } from './flora';
-import { exitDoorParts, livingGate } from './gates';
 import { brambleParts, fernParts, flowerParts, grassParts, hash, rootParts } from './growth';
 import { FW, TONES } from './palette';
-import { archParts, chestParts, columnParts, crateParts, lanternParts, portalParts, ruinWallParts, runeStoneParts, shrineParts, statueParts, urnParts } from './ruins';
-import { bush, canopy, deadTree, giant, heartTree, log, rootArch, rootBow, stump, tree } from './trees';
+import { archParts, columnParts, lanternParts, ruinWallParts, statueParts } from './ruins';
+import { bush, canopy, deadTree, giant, heartTree, livingGate, log, rootArch, rootBow, stump, tree } from './trees';
 import type { Habit } from './trees';
 
 export { FW } from './palette';
@@ -58,20 +57,20 @@ export function registerFluesterwaldProps(): void {
   const prop = (id: string, parts: StaticVisualDef['parts'], height: number, variants = 1, more: Partial<StaticVisualDef> = {}): void => registerPropVisual(id, { parts, variants, height, castShadow: false, ...more });
 
   // woods: one habit and leaf colour per theme
-  const woods: [string, keyof typeof TONES, Habit, number][] = [['', 'clearing', 'round', 11], ['_dark', 'dark', 'tiered', 23], ['_silver', 'silver', 'round', 35], ['_copper', 'copper', 'tiered', 47], ['_marsh', 'marsh', 'willow', 59]];
+  const woods: [string, keyof typeof TONES, Habit, number][] = [['', 'clearing', 'round', 11], ['_dark', 'dark', 'tiered', 23], ['_silver', 'silver', 'round', 35], ['_copper', 'copper', 'tiered', 47], ['_marsh', 'marsh', 'willow', 59], ['_wine', 'wine', 'round', 71]];
   for (const [suffix, tones, habit, seed] of woods) {
     const t = TONES[tones];
     prop('fw_tree_giant' + suffix, giant(t), 6, 3);
     prop('fw_tree' + suffix, (v) => tree(t, habit)(v + seed), 5, 4);
     prop('fw_bush' + suffix, bush(t), 0.8, 3);
     prop('fw_canopy' + suffix, canopy(t), 2, 3);
+    prop('fw_root_arch' + suffix, rootArch(t), 4, 3);
+    prop('fw_gate_living' + suffix, livingGate(t), 4.4, 3);
     prop('fw_verge' + suffix, verge(t.moss, FW.stoneDark), 0.2, 5);
   }
   prop('fw_tree_dead', deadTree(FW.barkDark), 4, 3);
   prop('fw_tree_dead_marsh', deadTree(0x5a5446, TONES.marsh.moss), 4, 3);
   prop('fw_heart_tree', heartTree, 12);
-  prop('fw_root_arch', rootArch(TONES.copper), 4, 3);
-  prop('fw_gate_living', livingGate(TONES.clearing), 4.4, 3);
   prop('fw_root_bow', rootBowParts, 0.9, 4);
   prop('fw_stump', stump, 0.6, 3);
   prop('fw_log', log, 0.5, 3);
@@ -103,22 +102,9 @@ export function registerFluesterwaldProps(): void {
   prop('fw_lantern', lanternParts, 2.1, 1, { light: { color: FW.gold, intensity: 1.1, radius: 7, z: 1.4, flicker: 0.18 } });
 
   // traces of people
-  prop('tent', tentParts, 1.7);
-  prop('campfire', campfireParts, 0.7, 1, { light: { color: 0xff8a3c, intensity: 1.3, radius: 8, z: 0.8, flicker: 0.35 } });
-  prop('bones', bonesParts, 0.25, 2);
-  prop('banner', bannerParts, 3.4);
-  prop('crate', crateParts, 0.9, 1, { castShadow: true });
-  prop('urn', urnParts, 1.05, 1, { castShadow: true });
   prop('fw_cart', cartParts, 1);
   prop('fw_charm', charmParts, 2.8, 3);
   prop('fw_cairn', cairnParts, 1.3, 3);
   prop('fw_bridge_rail', bridgeRailParts, 0.7, 4);
   prop('fw_chasm_lip', chasmLipParts, 0.2, 6);
-
-  // interactables that carry the leitmotif: every gate, portal, shrine and rune stone is a small eclipse
-  registerInteractableVisual('exit_door', { parts: exitDoorParts, castShadow: true, height: 3.6, glow: FW.gold, light: { color: FW.gold, intensity: 1.0, radius: 6, z: 1.2 } });
-  registerInteractableVisual('exit_portal', { parts: portalParts, castShadow: true, height: 3.2, glow: FW.cyan, light: { color: FW.cyan, intensity: 1.1, radius: 7, z: 1.6 } });
-  registerInteractableVisual('shrine', { parts: shrineParts, castShadow: true, height: 2.1, glow: FW.gold, light: { color: FW.gold, intensity: 0.9, radius: 6, z: 1.3 } });
-  registerInteractableVisual('rune_stone', { parts: runeStoneParts, castShadow: true, height: 1.8, glow: FW.cyan });
-  registerInteractableVisual('chest', { parts: chestParts, castShadow: true, height: 0.95, glow: FW.gold });
 }

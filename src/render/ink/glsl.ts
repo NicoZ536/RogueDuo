@@ -40,6 +40,7 @@ void main() {
 	#endif
 	#ifdef USE_SKINNING
 		mat4 boneMatX = getBoneMatrix( skinIndex.x );
+		if ( skinIndex.z > 0.5 ) boneMatX += ( getBoneMatrix( skinIndex.y ) - boneMatX ) * ( skinIndex.z / 255.0 );
 		transformed = ( boneMatX * vec4( transformed, 1.0 ) ).xyz;
 		objectNormal = mat3( boneMatX ) * objectNormal;
 	#endif
@@ -95,11 +96,14 @@ uniform vec4 uFxA;
 uniform vec4 uFxB;
 uniform vec4 uFxC;
 uniform vec4 uFxD;
+uniform vec4 uFxE;
+uniform vec4 uFxF;
 #endif
 #ifdef INK_GROUND
 uniform sampler2D tGround;
 uniform vec4 uGroundXf;
 uniform vec4 uWater;
+uniform vec4 uDetail;
 #endif
 
 varying vec3 vViewPosition;
@@ -173,10 +177,21 @@ void main() {
 	float ridge = max( vFx.w - 1.0, 0.0 );
 
 	#ifdef INK_CHARACTER
+		// mask: 2 + e = glow of the held item, -1 = cloth that takes the dye
+		float held = step( 1.5, emissive );
+		emissive -= 2.0 * held;
+		if ( emissive < -0.5 ) {
+			emissive = 0.0;
+			float clothLum = dot( albedo, vec3( 0.3333 ) );
+			albedo = mix( albedo, uFxF.rgb * clamp( 0.45 + clothLum * 3.2, 0.5, 1.5 ), uFxF.a );
+		}
 		// dithered opacity (stealth, spawn fade) and noise dissolve (death) — stays in the opaque pass
 		if ( uFxB.z < 0.995 && inkIgn( gl_FragCoord.xy ) > uFxB.z ) discard;
 		float dissolveN = inkHash3( floor( vObjPos * 11.0 ) ) * 0.75 + inkHash3( floor( vObjPos * 23.0 ) ) * 0.25;
-		if ( uFxB.y > 0.0 && dissolveN < uFxB.y ) discard;
+		if ( uFxC.a > 1.5 ) {
+			// afterimage: a hatched silhouette whose lines dry out with the dissolve value
+			if ( abs( fract( ( vObjPos.y + vObjPos.x * 0.35 ) * 9.0 ) - 0.5 ) * 2.0 < uFxB.y ) discard;
+		} else if ( uFxB.y > 0.0 && dissolveN < uFxB.y ) discard;
 		{
 			float lum0 = dot( albedo, vec3( 0.3333 ) );
 			albedo = mix( albedo, uFxC.rgb * ( 0.18 + lum0 * 1.9 ), uFxC.a * 0.7 );
@@ -228,8 +243,27 @@ void main() {
 	#ifdef INK_GROUND
 		vec4 gtex = texture2D( tGround, vWorldPos.xz * uGroundXf.xy + uGroundXf.zw );
 		albedo *= gtex.rgb;
-		float shore = lm.a + ( texture2D( tInkNoise, vWorldPos.xz * 0.23 ).b - 0.5 ) * 0.3;
+		// (dry ground needs no ragged shore; the margin keeps the derivatives of the drawn shoreline intact)
+		float shore = lm.a > 0.12 ? lm.a + ( texture2D( tInkNoise, vWorldPos.xz * 0.23 ).b - 0.5 ) * 0.3 : lm.a;
 		wet = smoothstep( 0.44, 0.52, shore );
+	#endif
+
+	// ── who gets the eclipse at all: canopy cookie + the corona that travels with the heroes ─────────────────
+	float cookie = mix( smoothstep( 0.41, 0.53, lm.r ), 1.0, smoothstep( 1.6, 3.2, vWorldPos.y ) );
+	// the corona never leaves the two heroes: a soft, ragged pool of light travels with each of them
+	float nearHero = 0.0;
+	{
+		vec2 hd = vec2( length( vWorldPos.xz - uHero[ 0 ].xy ), length( vWorldPos.xz - uHero[ 1 ].xy ) );
+		vec2 hr = vec2( uHero[ 0 ].z, uHero[ 1 ].z );
+		if ( any( lessThan( hd, hr ) ) ) {
+			hd += texture2D( tInkNoise, vWorldPos.xz * 0.13 ).b * 0.9;
+			vec2 pool = ( 1.0 - smoothstep( hr * 0.45, hr, hd ) ) * vec2( uHero[ 0 ].w, uHero[ 1 ].w );
+			nearHero = max( pool.x, pool.y );
+		}
+	}
+	cookie = max( cookie, nearHero );
+	#ifdef INK_CHARACTER
+		cookie = max( cookie, 0.62 ); // actors always catch some of the corona: they must read in the deepest shade
 	#endif
 
 	// ── eclipse (key) light: two crisp bands, cut by the shadow map and the baked canopy cookie ──────────────
@@ -242,24 +276,11 @@ void main() {
 		keyCol = directionalLights[ 0 ].color * RECIPROCAL_PI;
 		ndl = dot( N, L );
 		#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-			if ( receiveShadow ) sh = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+			// the shadow filter is the most expensive read: skip it where the canopy swallows the light anyway
+			if ( receiveShadow && cookie > 0.0 ) sh = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowIntensity, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
 		#endif
 	#endif
 	float wrap = ndl * 0.5 + 0.5;
-	float cookie = mix( smoothstep( 0.41, 0.53, lm.r ), 1.0, smoothstep( 1.6, 3.2, vWorldPos.y ) );
-	// the corona never leaves the two heroes: a soft, ragged pool of light travels with each of them
-	float nearHero = 0.0;
-	{
-		float rag = texture2D( tInkNoise, vWorldPos.xz * 0.13 ).b * 0.9;
-		for ( int i = 0; i < 2; i ++ ) {
-			float hd = length( vWorldPos.xz - uHero[ i ].xy ) + rag;
-			nearHero = max( nearHero, ( 1.0 - smoothstep( uHero[ i ].z * 0.45, uHero[ i ].z, hd ) ) * uHero[ i ].w );
-		}
-	}
-	cookie = max( cookie, nearHero );
-	#ifdef INK_CHARACTER
-		cookie = max( cookie, 0.62 ); // actors always catch some of the corona: they must read in the deepest shade
-	#endif
 	float keyVis = inkBand( sh, 0.5 ) * cookie;
 	float skinLike = step( 3.5, matId ) * step( matId, 4.5 );
 	float lightBand = inkBand( wrap, 0.66 ) * keyVis;
@@ -382,8 +403,9 @@ void main() {
 		// the floor stays quiet: one set of open lines in the half shade, flat wash in the deep dark
 		// — lines gather where light turns into shade (pool rims, cast shadows) and thin out into loose patches beyond
 		float rimw = smoothstep( 0.31, 0.42, lm.r );
-		float loose = smoothstep( 0.5, 0.72, texture2D( tInkNoise, vWorldPos.xz * 0.034 ).a );
-		float w1 = smoothstep( 0.34, 0.6, dark ) * ( 1.0 - 0.6 * smoothstep( 0.66, 0.95, dark ) ) * mix( 0.62 * loose, 1.0, rimw ) * 0.4 * hatchAmt;
+		float shade = smoothstep( 0.34, 0.6, dark );
+		float loose = shade > 0.0 && rimw < 1.0 ? smoothstep( 0.5, 0.72, texture2D( tInkNoise, vWorldPos.xz * 0.034 ).a ) : 0.0;
+		float w1 = shade * ( 1.0 - 0.6 * smoothstep( 0.66, 0.95, dark ) ) * mix( 0.62 * loose, 1.0, rimw ) * 0.4 * hatchAmt;
 		float w2 = 0.0;
 		col *= 1.0 - 0.28 * smoothstep( 0.6, 1.0, dark ) * ( 1.0 - wet );
 	#else
@@ -391,7 +413,7 @@ void main() {
 		float w2 = smoothstep( 0.82, 1.0, dark ) * 0.3 * hatchAmt;
 	#endif
 	float hatch = max( inkHatch( hp, ax1, al1, w1, fp ), inkHatch( hp, ax2, al2, w2, fp ) );
-	if ( stippleAmt > 0.0 ) {
+	if ( dark * stippleAmt > 0.02 ) {
 		vec3 an = abs( Nw );
 		vec2 sq = an.y > 0.6 ? vWorldPos.xz : ( an.x > an.z ? hp.zy : hp.xy );
 		hatch = max( hatch, inkStipple( sq, dark * stippleAmt, fp ) * uHatch.w );
@@ -419,8 +441,15 @@ void main() {
 			float ang = atan( dot( R, er ), dot( R, eu ) );
 			float rad = uWater.x;
 			float disc = 1.0 - smoothstep( rad * 0.97, rad * 1.03, ad );
-			float ray = texture2D( tInkNoise, vec2( ang * 0.955, 0.37 ) ).r;
-			float ray2 = texture2D( tInkNoise, vec2( ang * 2.387, 0.81 ) ).r;
+			// 'simple' liquids: an even ring instead of drawn rays, straight ripples
+			float ray = 0.5;
+			float ray2 = 0.5;
+			float bend = 0.5;
+			if ( uDetail.x > 0.5 ) {
+				ray = texture2D( tInkNoise, vec2( ang * 0.955, 0.37 ) ).r;
+				ray2 = texture2D( tInkNoise, vec2( ang * 2.387, 0.81 ) ).r;
+				bend = texture2D( tInkNoise, vWorldPos.xz * 0.05 + uTime * 0.006 ).b;
+			}
 			float reach = rad * ( 1.25 + 2.6 * ray * ray + 0.5 * ray2 );
 			float streamer = ( 1.0 - smoothstep( rad, reach, ad ) );
 			float halo = 1.0 - smoothstep( rad, uWater.y, ad );
@@ -429,16 +458,15 @@ void main() {
 			water += uCorona.rgb * ( halo * halo * halo * 0.1 + streamer * streamer * 0.7 + ring * 2.6 ) * uWater.z * ( 1.0 - disc );
 			water = mix( water, uInk * 0.35, disc );
 			// engraved ripples: open horizontal lines that bend with the swell
-			float wl = ( vWorldPos.z + ( texture2D( tInkNoise, vWorldPos.xz * 0.05 + uTime * 0.006 ).b - 0.5 ) * 1.6 ) * 3.2;
+			float wl = ( vWorldPos.z + ( bend - 0.5 ) * 1.6 ) * 3.2;
 			float wlf = abs( fract( wl ) - 0.5 ) * 2.0;
 			float wbreak = texture2D( tInkNoise, vec2( vWorldPos.x * 0.07 + floor( wl ) * 0.31 + uTime * 0.008, floor( wl ) * 0.17 ) ).r;
 			float wline = inkCover( wlf, 0.11, fwidth( wl ) * 2.0 + 1e-4 ) * smoothstep( 0.5, 0.66, wbreak ) * ( 1.0 - disc );
 			water += ( amb * 0.35 + uCorona.rgb * ( halo * 0.5 ) ) * wline;
 			water += glow * 0.35 * ( 1.0 - disc );
 			col = mix( col, water, wet );
-			// drawn shoreline: ink contour outside, a thin light line inside
 		}
-		{
+		if ( lm.a > 0.25 ) {
 			// drawn shoreline: ink contour outside, a thin light line inside
 			float sw = max( fwidth( shore ) * 1.5, 0.004 );
 			col = mix( col, uInk, ( 1.0 - smoothstep( sw * 0.4, sw * 1.4, abs( shore - 0.44 ) ) ) * 0.9 );
@@ -462,7 +490,8 @@ void main() {
 	#ifdef INK_CHARACTER
 		{
 			// a saturated body with a white-hot heart where the surface looks at us: glowing ink, not a lit plane
-			vec3 hot = uFxA.rgb * ( uFxA.a * 0.62 ) + vec3( uFxA.a * 0.1 ) * pow( ndv, 6.0 );
+			vec4 src = held > 0.5 && uFxE.a > 0.0 ? uFxE : uFxA;
+			vec3 hot = src.rgb * ( src.a * 0.62 ) + vec3( uFxA.a * 0.1 ) * pow( ndv, 6.0 );
 			col = mix( col, hot, saturate( emissive ) );
 		}
 		// figures never sink into the dark ground
@@ -475,6 +504,8 @@ void main() {
 		col += uFxC.rgb * ( uFxC.a * 0.08 );
 		// hit flash: the figure turns to bare paper for a moment
 		col = mix( col, vec3( 1.9, 1.75, 1.45 ), uFxB.x * 0.9 );
+		// afterimage (tint amount 1..2): a flat silhouette cut out of coloured paper
+		col = mix( col, uFxC.rgb * ( 0.62 + 0.8 * inkBand( fres, 0.5 ) ), saturate( uFxC.a - 1.0 ) );
 	#else
 		col = mix( col, vInkColor * 2.4 * ( 0.6 + 0.4 * ndv ), saturate( emissive ) );
 	#endif

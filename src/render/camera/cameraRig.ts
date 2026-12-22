@@ -67,6 +67,12 @@ export class CameraRig implements CameraControl {
   private trauma = 0;
   private traumaDecay = 1;
   private shakeTime = 0;
+  // directional kick (metres on the ground) and zoom impulse, both spring back
+  private kickX = 0;
+  private kickY = 0;
+  private punchAmount = 0;
+  private punchT = 0;
+  private punchDur = 1;
   // scratch
   private readonly v = new Vector3();
   private readonly v2 = new Vector3();
@@ -149,6 +155,36 @@ export class CameraRig implements CameraControl {
     if (!(amount > 0)) return;
     this.trauma = Math.min(1, this.trauma + amount);
     this.traumaDecay = this.trauma / Math.max(0.05, dur);
+  }
+
+  /** Short push along a blow: `metres` (0.06-0.1 is plenty), springs back in about 0.12 s. Uses the shake option. */
+  kick(dirX: number, dirY: number, metres: number): void {
+    const l = Math.sqrt(dirX * dirX + dirY * dirY);
+    if (!(l > 1e-6) || !(metres > 0)) return;
+    this.kickX += (dirX / l) * metres;
+    this.kickY += (dirY / l) * metres;
+    const m = Math.sqrt(this.kickX * this.kickX + this.kickY * this.kickY);
+    if (m > 0.16) {
+      this.kickX *= 0.16 / m;
+      this.kickY *= 0.16 / m;
+    }
+  }
+
+  /** Zoom impulse: moves in by `amount` (0.05 = 5 %), holds for a breath and eases back within `dur`. */
+  punch(amount: number, dur: number): void {
+    if (!(amount > 0) || amount < this.punchNow()) return;
+    this.punchAmount = Math.min(0.12, amount);
+    this.punchT = 0;
+    this.punchDur = Math.max(0.1, dur);
+  }
+
+  private punchNow(): number {
+    if (this.punchAmount <= 0) return 0;
+    const u = this.punchT / this.punchDur;
+    if (u >= 1) return 0;
+    const inn = Math.min(1, u / 0.16);
+    const out = u < 0.3 ? 1 : 1 - (u - 0.3) / 0.7;
+    return this.punchAmount * inn * (2 - inn) * out * out * (3 - 2 * out);
   }
 
   /** Jump to a position without smoothing (room change, first frame). */
@@ -246,18 +282,29 @@ export class CameraRig implements CameraControl {
       fy += (this.cutY - fy) * b;
       dist += (cutDist - dist) * b;
     }
+    if (this.punchAmount > 0) {
+      this.punchT += dt;
+      dist *= 1 - this.punchNow() * Math.min(1, this.shakeScale);
+      if (this.punchT >= this.punchDur) this.punchAmount = 0;
+    }
     this.distance = dist;
 
-    // shake (trauma²), scaled by the user option
-    let sx = 0;
-    let sy = 0;
+    // directional kick first, then shake (trauma²), both scaled by the user option
+    let sx = this.kickX * this.shakeScale;
+    let sy = this.kickY * this.shakeScale;
+    if (this.kickX !== 0 || this.kickY !== 0) {
+      const k = Math.exp(-dt / 0.045);
+      this.kickX *= k;
+      this.kickY *= k;
+      if (Math.abs(this.kickX) + Math.abs(this.kickY) < 1e-4) this.kickX = this.kickY = 0;
+    }
     let roll = 0;
     if (this.trauma > 0) {
       this.shakeTime += dt;
       const t = this.shakeTime;
       const a = this.trauma * this.trauma * this.shakeScale;
-      sx = (Math.sin(t * 61.3 + 1.7) + Math.sin(t * 37.1) * 0.6) * 0.22 * a;
-      sy = (Math.sin(t * 53.9 + 4.1) + Math.sin(t * 29.3 + 2.2) * 0.6) * 0.22 * a;
+      sx += (Math.sin(t * 61.3 + 1.7) + Math.sin(t * 37.1) * 0.6) * 0.22 * a;
+      sy += (Math.sin(t * 53.9 + 4.1) + Math.sin(t * 29.3 + 2.2) * 0.6) * 0.22 * a;
       roll = Math.sin(t * 43.7 + 0.5) * 0.012 * a;
       this.trauma = Math.max(0, this.trauma - this.traumaDecay * dt);
     }

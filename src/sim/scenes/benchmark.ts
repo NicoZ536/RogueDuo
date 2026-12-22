@@ -12,7 +12,7 @@ import { S } from '../core/stats';
 import type { World } from '../core/world';
 import { spawnEnemy } from '../enemies/spawn';
 import { simpleRoom } from '../world/grid';
-import { beginScene, loadRoom } from './common';
+import { beginScene, loadRoom, resetPlayersForRun } from './common';
 import { registerScene, type Scene, type SceneHost } from './scene';
 
 export const BENCH_ENEMIES = ['core_husk', 'core_spitter'] as const;
@@ -39,6 +39,7 @@ export class BenchmarkScene implements Scene {
     beginScene(w, { downed: 'auto', aiEnabled: true, combat: true, godmode: true, loadoutChange: false });
     const layout = simpleRoom(44, 30, 'benchmark', 'combat', { theme: 'benchmark' });
     loadRoom(w, layout, false);
+    resetPlayersForRun(w, true);
     this.bait.length = 0;
     for (let i = 0; i < BAIT_COUNT; i++) {
       const b = spawnEnemy(w, 'core_dummy', 22, 15, { passive: true, noAi: true, spawnDelay: 0, how: 'instant' });

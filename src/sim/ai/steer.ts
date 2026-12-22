@@ -152,8 +152,9 @@ export function steerOrbit(c: AiCtx, radius: number, speedMul = 0.7): void {
     ai.moveX = ai.moveY = 0;
     return;
   }
-  if (c.dist > radius + 1.5 || (!c.los && c.dist > radius)) {
-    // still far away: walk there first (line of sight across a pit is not a way)
+  if (c.dist > radius + 1.5 || !c.los) {
+    // still far away, or behind cover: walk towards the target until it is in sight. Circling without line of sight
+    // could go on forever just inside the radius, where nobody can attack
     steerTo(c, t.x, t.y, speedMul < 1 ? Math.min(1, speedMul + 0.2) : speedMul);
     return;
   }

@@ -84,6 +84,8 @@ export class ModelInstance {
     this.fx.uFxB.value.set(0, 0, 1, 0);
     this.fx.uFxC.value.set(1, 1, 1, 0);
     this.fx.uFxD.value.set(1, 1, 1, 0);
+    this.fx.uFxE.value.set(1, 1, 1, 0);
+    this.fx.uFxF.value.set(1, 1, 1, 0);
   }
 
   setAccent(color: Color, intensity: number): void {
@@ -118,6 +120,27 @@ export class ModelInstance {
     e[14] = z;
     e[15] = 1;
     this.mesh.matrixWorldNeedsUpdate = true;
+  }
+
+  /**
+   * Lean the placed figure over its feet towards the ground direction (dirX, dirZ) by `angle` radians. Call after
+   * setTransform.
+   */
+  tilt(dirX: number, dirZ: number, angle: number): void {
+    const e = this.mesh.matrix.elements;
+    // rotation about the horizontal axis (dirZ, 0, -dirX)
+    const s = Math.sin(angle);
+    const k = 1 - Math.cos(angle);
+    const c = 1 - k;
+    for (let i = 0; i < 12; i += 4) {
+      const x = e[i] as number;
+      const y = e[i + 1] as number;
+      const z = e[i + 2] as number;
+      const along = x * dirX + z * dirZ;
+      e[i] = x - dirX * along * k + dirX * y * s;
+      e[i + 2] = z - dirZ * along * k + dirZ * y * s;
+      e[i + 1] = y * c - along * s;
+    }
   }
 
   dispose(): void {

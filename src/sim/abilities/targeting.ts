@@ -43,6 +43,7 @@ export function pickEnemy(w: World, a: Actor, range: number, prefDir: number, ne
     const ang = d > 0.01 ? Math.abs(angleDiff(prefDir, Math.atan2(dy, dx))) : 0;
     let score = d * (1 + (ang / Math.PI) * 1.2) + ang * 0.5;
     if (needLos && !hasLos(w, a.x, a.y, e.x, e.y)) score += 8;
+    if (e.taunt > 0) score /= 1 + e.taunt; // things that want to be hit first (the ice block around a partner)
     if (score < bs || (score === bs && best !== null && e.id < best.id)) {
       bs = score;
       best = e;

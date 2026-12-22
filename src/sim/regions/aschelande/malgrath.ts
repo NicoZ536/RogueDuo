@@ -19,7 +19,8 @@ import { DTYPE_INDEX, S } from '../../core/stats';
 import type { World } from '../../core/world';
 import { findBoss, registerBossMechanic } from '../../enemies/boss';
 import type { StatMod } from '../../../data/types';
-import { burnMarchers, showShelters } from './malgrath_patterns';
+import { burnMarchers } from './malgrath_patterns';
+import { showShelters } from './malgrath_pyre';
 import { cellsNamed, dist2, floodCells, reel, soloNow, tagOf } from './util';
 import { BRAZIERS, BRAZIER_TAGS, WINCH_TAGS, Yard, carrierParam, yardOf, yardPiece } from './yard';
 

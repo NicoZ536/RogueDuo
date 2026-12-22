@@ -26,7 +26,7 @@ export const FK_FROSTLING: EnemyDef = {
   statusImmune: ['chill', 'freeze', 'bleed', 'poison'],
   xp: 12,
   threat: 1,
-  ai: { archetype: 'chaser', params: { stop: 0.25, packSpread: 1.2, flankChance: 0.4 } },
+  ai: { archetype: 'chaser', params: { stop: 0.25, surround: 1 } },
   attacks: [
     {
       id: 'fk_frostling_kratzen',
@@ -97,7 +97,7 @@ export const FK_REIFKLINGE: EnemyDef = {
   resist: { frost: 0.1, lightning: -0.15 },
   xp: 24,
   threat: 2,
-  ai: { archetype: 'chaser', params: { stop: 0.4, circle: 0.3 } },
+  ai: { archetype: 'chaser', params: { stop: 0.4, circle: 1 } },
   attacks: [
     {
       id: 'fk_reifklinge_hieb',
@@ -126,8 +126,8 @@ export const FK_REIFKLINGE: EnemyDef = {
       recover: 0.7,
       dmg: 1.3,
       dtype: 'physical',
-      // iceOvershoot: on Ice tiles / slippery zones he slides 2.5 m further and recovers 0.6 s longer.
-      params: { distance: 6, speed: 16, width: 1.2, knockback: 2, iceOvershoot: 2.5, iceRecover: 0.6 },
+      // On ice he glides about 2.5 m further (hz_ice_floor) and needs iceRecover seconds longer to get a grip.
+      params: { distance: 6, speed: 16, width: 1.2, knockback: 6, iceRecover: 0.6 },
       anim: 'dash',
       telegraph: 'line',
       weight: 0.8,
@@ -182,11 +182,10 @@ export const FK_GLETSCHERSCHILD: EnemyDef = {
   ai: {
     archetype: 'guardian',
     params: {
-      frontArc: 140, // degrees covered by the shield
-      frontDamageMul: 0.15, // damage taken through the shield
-      blocksProjectiles: 1, // frontal projectiles shatter on the shield
-      turnRate: 2.2, // rad/s — slow enough to be flanked by two players
-      guardRange: 6, // stays within this distance of the ally it protects
+      blockArc: 140, // degrees covered by the shield; piercing projectiles stop there too
+      blockReduce: 0.85, // share of the damage the shield swallows
+      turnRate: 126, // °/s — slow enough to be flanked by two players
+      protectRadius: 6, // steps in front of fragile allies within this distance
       shieldMeltHits: 3, // fire hits needed to melt the shield
       shieldMeltWindow: 10, // seconds until the fire-hit counter decays
       meltedArmorMul: 0.5, // armor multiplier once the shield is gone
@@ -204,7 +203,7 @@ export const FK_GLETSCHERSCHILD: EnemyDef = {
       recover: 0.5,
       dmg: 0.9,
       dtype: 'physical',
-      params: { length: 2.4, width: 2, lunge: 0.4, knockback: 3 },
+      params: { length: 2.4, width: 2, lunge: 0.4, knockback: 9 },
       anim: 'block',
       telegraph: 'rect',
       vfx: 'hit_frost',
@@ -220,7 +219,7 @@ export const FK_GLETSCHERSCHILD: EnemyDef = {
       recover: 0.8,
       dmg: 1.2,
       dtype: 'physical',
-      params: { distance: 5, speed: 12, width: 1.8, knockback: 4, wallStun: 1 },
+      params: { distance: 5, speed: 12, width: 1.8, knockback: 10, wallStun: 1 },
       anim: 'attack_heavy',
       telegraph: 'line',
       weight: 0.8,
@@ -237,7 +236,7 @@ export const FK_GLETSCHERSCHILD: EnemyDef = {
       recover: 0.7,
       dmg: 1.1,
       dtype: 'physical',
-      params: { ring: 0, radius: 3, knockback: 1.5, icicles: 3, icicleRadius: 1.3, icicleDelay: 1, icicleScatter: 6, icicleDmgMul: 0.8 },
+      params: { ring: 0, radius: 3, knockback: 6, icicles: 3, icicleRadius: 1.3, icicleDelay: 1, icicleScatter: 6, icicleDmgMul: 0.8 },
       anim: 'special1',
       telegraph: 'circle',
       weight: 0.7,
@@ -267,7 +266,7 @@ export const FK_ZAPFENSCHUETZE: EnemyDef = {
   resist: { frost: 0.1, lightning: -0.15 },
   xp: 24,
   threat: 2,
-  ai: { archetype: 'kiter', params: { min: 6, max: 10, fleeBelow: 3.5, strafe: 0.5, needsLos: 1 } },
+  ai: { archetype: 'kiter', params: { min: 6, max: 10 } },
   attacks: [
     {
       id: 'fk_zapfenschuetze_schuss',

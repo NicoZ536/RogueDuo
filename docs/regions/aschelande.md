@@ -20,6 +20,124 @@ Kapitel II · Reihenfolge 2 · Gegnerstufen 10 / 14 / 18 (Etappe 1 / 2 / 3) · L
 
 ---
 
+## Umsetzungsstand
+
+Alles unter `src/sim/regions/aschelande/` (Kurzform: `datei.ts`), Tests unter `tests/unit/sim/regions/aschelande/`.
+**erledigt** = umgesetzt wie unten beschrieben; **abweichend** = umgesetzt, aber anders (Begründung in der Zeile).
+Wo diese Tabelle und die Spezifikation weiter unten sich widersprechen, gilt die Tabelle.
+
+### (a) Muster und Effekt-Skript
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| `al_asche_wecken` | erledigt | `patterns.ts` | |
+| `al_sprengfass` | erledigt | `patterns.ts` | `stun` hält die Lunte an, danach bleiben mindestens 0,6 s |
+| `al_fass_explosion` | erledigt | `patterns.ts` | |
+| `al_salve` | erledigt | `malgrath_patterns.ts` | |
+| `al_brandmal` | abweichend | `malgrath_patterns.ts` | Spur 1,6 m Abstand, 1,1 s bis scharf (Fairness) |
+| `al_scheiterhaufen` | abweichend | `malgrath_pyre.ts` | sichere Stellen als Kreise im Stil `soul` statt als Kegel gezeichnet |
+| `al_becken_loeschen` | erledigt | `malgrath_pyre.ts` | |
+| `al_appell_scheiterhaufen` | erledigt | `malgrath_patterns.ts` | nur NG+ |
+| `al_mod_glutregen`, `al_mod_nachruecken` | erledigt | `modifiers.ts` | |
+
+Zusätzlich eigene Fassungen, wo das Bibliotheksmuster die Parameter nicht kannte (nichts Gemeinsames geändert):
+`al_feuersaeule` (statt `ground_aoe`), `al_streuwurf` (statt `spread`), `al_letzte_oelung` (statt `beam`) in
+`patterns.ts`; `al_marschallsturm` (statt `charge` + `endRing`), `al_kettenzug` (statt `pull`), `al_appell` (statt
+`summon`) in `malgrath_patterns.ts`; `al_zehntausend` (statt `wave`) in `malgrath_pyre.ts`.
+
+### (b) Bibliotheksmuster
+
+**erledigt.** Benutzt werden `breath`, `charge`, `enrage`, `leap`, `melee_arc`, `mine`, `mortar`, `pull`, `ring`,
+`shield_allies`, `shot`, `slam`, `spiral`, `sweep`, `teleport_strike`, `thrust`, `trail`, `wave`. Folgeangriffe laufen über
+`EnemyAttackDef.chain` statt über Indizes (Konvention 8 entfällt). `enrage` öffnet die Nebenrinnen nicht selbst, das tut
+`al_kasernenhof`.
+
+### (c) Bossmechaniken
+
+| id | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| `arena_hazard_cycle` (Bestie) | abweichend | `wardens.ts` | eigene Mechanik `al_geysir_zyklus`: die gemeinsame taktet keine Geysir-Instanzen |
+| `al_geysir_panzerbruch` | erledigt | `wardens.ts` | |
+| `split_soak` | erledigt | gemeinsame Mechanik + `wardens.ts` | Solo-Ersatz an den Haufen ist die Begleitmechanik `al_mal_anker`; allein ohne Haufen kostet das Mal die Hälfte (`soloMul` 0,5) |
+| `al_loeschketten` | erledigt | `malgrath.ts` | zu zweit und solo (Seelenecho) getestet |
+| `al_glutbecken` | abweichend | `malgrath.ts`, `yard.ts` | sicher ab r 10,4 statt 11,5 (kleinerer Hof) |
+| `rune_channel` | abweichend | `malgrath.ts` | entfällt als eigene Mechanik; das Becken ist ein Interaktionsobjekt (`al_glutbecken`), das man hält |
+| `al_schrumpfender_hof` | abweichend | `malgrath.ts` | Ringe aus Lavafeldern, 1 m breit, von r 18 bis r 13 |
+| `arena_hazard_cycle` (Malgrath III) | erledigt | gemeinsame Mechanik | |
+| Arenazustände | erledigt | `malgrath.ts` (`al_kasernenhof`), `wardens.ts` (`al_halde_aufbruch`, `al_kapelle_ueberlauf`) | nach Malgraths Tod erkaltet der Hof |
+
+### (d) Gefahren
+
+| Gefahr | Stand | Datei | Anmerkung |
+|---|---|---|---|
+| `hz_lava` | abweichend | `hazards.ts` (`al_lava`) | eigenes Skript statt `periodic_zone`: Betreten + Takt, `fireproof`, brechende Kruste (`Cracked`) |
+| `hz_geyser` | abweichend | `hazards.ts` (`al_geysir`) | eigenes Skript statt `eruption`, damit die Bestie ihn takten kann |
+| `hz_collapsing_bridge` | abweichend | `hazards.ts` (`al_brechende_bruecke`) | eigenes Skript statt `collapse`: Segmente, Rücksetzen, `heavy` |
+| `hz_fire_field` | abweichend | `hazards.ts` (`al_fire_spread`) | wächst in Flecken statt Feld für Feld |
+| `hz_ember_rain` | erledigt | gemeinsames `random_strike` | |
+
+### (e) KI
+
+| Gegner | Stand | Anmerkung (alles in `enemies.ts`) |
+|---|---|---|
+| `al_aschling`, `al_schlackenschild`, `al_zundertraeger`, `al_aschenseherin`, `al_glutrufer`, `al_mb_schlackenbestie` | erledigt | |
+| `al_glutsoldat` | abweichend | ab drei Soldaten Linie im Marsch, unter 3,2 m löst sie sich auf; kein eigener Versatz der Angriffe, dafür gelten die Angriffsregeln der gemeinsamen KI |
+| `al_funkenschleuderer` | erledigt | steht in `al_scheiterfeste` bevorzugt in den Schützennischen (`generator.ts`, Spawn-Regel) |
+| `al_russklinge` | abweichend | unsichtbar über das gemeinsame `stealth`; das automatische Zielen erfasst sie weiterhin |
+| `al_magmakoloss` | abweichend | „höchstens einer je Raum“ wird nicht erzwungen |
+| `al_mb_aschepriester` | abweichend | hält 4,5–7,5 m Abstand über `style: 1` statt `keepRange` |
+| `boss_malgrath` | abweichend | `comboGap` wirkt; `walkOnly` wertet die Sim nicht aus (sein Tempo kommt aus `speed`) |
+
+### (f) Raumgenerator und Arenen
+
+**erledigt**, abweichend in den unten genannten Maßen. `generator.ts` (Themen, Gefahren, Spawn-Regeln), `plans.ts`
+(Grundrisse), `features.ts` (Kampfräume), `calm.ts` (ruhige Räume, Story-Inszenierungen), `kit.ts` (Brücken, Reihen,
+Kruste), `arenas.ts`. Eigene räumliche Grammatik je Thema:
+
+| Thema | Grundrisse |
+|---|---|
+| `al_aschefeld` | Gassen aus Schwertreihen · Krater mit Schluchten im Stern · zwei gebrochene Grate mit S-Weg |
+| `al_lavastrom` | Gabelung mit drei Ufern · Zwillingsflüsse mit Mittelbank · Mäander mit Halbinseln · Insel (Herausforderung) |
+| `al_glutwerke` | Werkstraße mit Ofenbuchten und Dienstgang · Ofenhof (vier Hallen um einen Block) · versetzte Stufenhallen |
+| `al_kettenschmiede` | drei ineinandergreifende Ringe um Gussgruben (der Raum ist eine Kette) · Gießhalle mit Seitenschiffen |
+| `al_scheiterfeste` | Sternfeste mit Eckbastionen · Zwinger um den inneren Hof · Appellplatz mit Kasernen |
+
+Abweichende Maße: Die Engine begrenzt Räume auf 52×40. `arena_malgrath` ist deshalb ein Kreis r 18 statt 20 auf 46×40;
+Becken r 9,5, Winden r 11,7 (rund 23 m auseinander), Hauptrinnen ab r 4,6 mit Platten bei r 7,2–8,8 und 13–14,6,
+Nebenrinnen r 11,2–16,6. In der Kapelle des Aschepriesters liegen Apsis, Strebepfeiler und Zählsteine außerhalb des
+Rechtecks aus dem Entwurf, damit sie nicht als Rechteck wirkt. Fest erreichbar bleibt jeder Raumteil ohne Brücke.
+
+### (g) Tests und Messwerte
+
+| Datei | Prüft |
+|---|---|
+| `patterns.test.ts` | jeder Schadensangriff wird ≥ 0,3 s vorher angekündigt und trifft nur in der Ankündigung (42 Angriffe) |
+| `mechanics.test.ts` | Mechaniken zu zweit und solo, Arenazustände, NG+-Appell, Wutanfall |
+| `roster.test.ts` | KI-Besonderheiten und Gefahren |
+| `rooms.test.ts` | 60 Seeds × 5 Themen × 12 Raumtypen, alle Varianten und Inszenierungen, Arenen |
+| `modifiers.test.ts` | beide Expeditions-Modifikatoren |
+| `bosses.test.ts`, `malgrath.test.ts` | Wächter- und Bosskämpfe durch Bots |
+| `expeditions.test.ts` | alle drei Expeditionen bis zum Ende, solo und zu zweit. Die Bots sind hier verstärkt (`tk_bot_boost`): Das prüft Sackgassen, nicht die Schwierigkeit |
+
+Bosskämpfe, Bots auf Gebietsstufe (10 / 14 / 18), echte Regeln (allein ein „Letzter Funke“), Ausrüstung nach
+`docs/BALANCE.md`, **ohne** Talente, Resistenzen und Segen, Seeds 101–106:
+
+| Boss | Vernichter solo | Arkanistin solo | zu zweit | erlittener Schaden (× max. LP) |
+|---|---|---|---|---|
+| Schlackenbestie | 6/6 · 100–115 s | 6/6 · 58–63 s | 6/6 · 53–61 s | 0,1–1,9 |
+| Aschepriester | 6/6 · 77–111 s | 6/6 · 72–81 s | 6/6 · 56–71 s | 0,2–2,2 |
+| Malgrath | 6/6 · 263–285 s | 5/6 · 196–210 s | 5/6 · 176–194 s | 0,7–4,0 |
+
+Die zwei Niederlagen gegen Malgrath endeten bei 9 % und 22 % seiner LP. In einer früheren Messung mit denselben Seeds,
+vor einer Änderung am Marsch der Soldaten, waren es allein 4/6 (Arkanistin) und zu zweit 6/6; die Quote schwankt also.
+Kein Treffer kam ohne Ankündigung. Größter Einzeltreffer: 23 % der LP, außer ein Geteiltes Mal, das zu zweit niemand
+teilt (50 %). Der Vernichter liegt solo mit bis zu 115 s (Wächter) und 285 s (Malgrath) über den Fenstern aus
+`docs/BALANCE.md` (60–90 s, 2,5–4 min).
+
+Werte dafür angepasst: Malgrath LP 8000, Schaden 20, Rüstung 40; Zonenschaden und Brandchance der Feuerzonen gesenkt.
+
+---
+
 ## Engine-Anforderungen
 
 ### Gemeinsame Konventionen (gelten für alle Listen unten)
@@ -40,7 +158,7 @@ Kapitel II · Reihenfolge 2 · Gegnerstufen 10 / 14 / 18 (Etappe 1 / 2 / 3) · L
 7. **Zeitgesteuerte Angriffe:** `params.priority: 1` = der Angriff wird gewählt, sobald seine Abklingzeit bereit ist
    (vor allen gewichteten Angriffen). `params.firstDelay` = früheste Nutzung nach Phasenbeginn.
    `weight: 0` ohne `priority` = wird nie zufällig gewählt (nur `enrage` über `BossDef.enrageAfter`).
-8. **Folgeangriffe:** `params.chainAttack` / `chainAttack2` sind **Indizes in `EnemyDef.attacks`** (Parameter sind
+8. **Folgeangriffe** (überholt, jetzt `EnemyAttackDef.chain`): `params.chainAttack` / `chainAttack2` sind **Indizes in `EnemyDef.attacks`** (Parameter sind
    numerisch). Der Folgeangriff startet `chainDelay` s nach dem auslösenden, ignoriert seine Abklingzeit und
    Reichweite; `chainOnHitOnly: 1` = nur wenn der auslösende Angriff getroffen hat; `chain2MinDifficulty` = ab
    dieser Schwierigkeit folgt zusätzlich `chainAttack2` nach dem ersten Folgeangriff.
@@ -110,15 +228,16 @@ Benutzt von `boss_malgrath_befehl_feuer`. Parameter: `lanes` (`lanes_p3`), `lane
 
 #### `al_brandmal` – Markierung mit Feuerspur
 Benutzt von `boss_malgrath_brandmal`. Parameter: `marks`, `marksHard`, `marksHardMinDifficulty`, `burstRadius`,
-`duration`, `dropInterval`, `zoneRadius`, `zoneDuration`, `zoneDmg`.
+`duration`, `dropInterval`, `spacing`, `armTime`, `zoneRadius`, `zoneDuration`, `zoneDmg`.
 
 - **begin:** Ziel(e): `marks` zufällige Spieler; ab Schwierigkeit `marksHardMinDifficulty` und bei zwei lebenden
   Spielern `marksHard`. Kreis (r = `burstRadius`) folgt jedem Ziel für `windup`.
 - **fire:** Andere Spieler im Kreis eines Markierten erleiden `dmg` + `status` (der Markierte selbst nicht).
   Danach trägt der Markierte `duration` s das Mal (VFX `al_brandmal_mark`, HUD-Hinweis) und lässt alle
   `dropInterval` s eine Zone `zone` (r `zoneRadius`, Dauer `zoneDuration`, Tick `zoneDmg`) fallen, sofern er sich
-  seit der letzten ≥ 0,6 m bewegt hat.
-- Jede Spurzone wird erst 0,6 s nach dem Ablegen scharf und trifft dann **alle** Spieler.
+  seit der letzten ≥ `spacing` bewegt hat.
+- Die Spurzonen liegen mindestens `spacing` (1,6 m) auseinander und werden erst `armTime` (1,1 s) nach dem Ablegen
+  scharf; dann treffen sie **alle** Spieler. (Mit 1 m / 0,6 s verbrannte der Läufer in seiner eigenen Spur.)
 - Spurzonen tragen das Tag `fire_field` und werden wie `hz_fire_field` von Wasserzonen und Frost gelöscht.
 
 #### `al_scheiterhaufen` – Arenazauber
@@ -139,7 +258,7 @@ Benutzt von `boss_malgrath_scheiterhaufen`. Parameter: `priority`, `firstDelay`,
 #### `al_becken_loeschen` – „Becken löschen!“ (ab Verdammnis)
 Benutzt von `boss_malgrath_becken_loeschen`. Parameter: `count`, `minLit`, `relight`.
 Wählt `count` zufällige brennende Becken, sodass mindestens `minLit` brennen bleiben. Das Becken zeigt 1 s eine
-Warnung (Rauchstoß, `windup`), erlischt dann für `relight` s oder bis Spieler es neu entzünden (`rune_channel`).
+Warnung (Rauchstoß, `windup`), erlischt dann für `relight` s oder bis Spieler es neu entzünden (Halten am Becken, siehe `al_glutbecken`).
 Nicht wählbar, während `al_scheiterhaufen` wirkt oder in weniger als 5 s bereit wird.
 
 #### `al_appell_scheiterhaufen` – Appell der Letzten (nur NG+)
@@ -525,7 +644,8 @@ Gegner mit Bedrohung ≥ 2. Magmakoloss höchstens einer pro Raum (Etappe 3: zwe
 
 ### Bosskämpfe im Minutenverlauf
 
-**Die Schlackenbestie (Ziel 3–4 Minuten).**
+**Die Schlackenbestie (gemessen 1–2 Minuten; Fenster für Wächter laut `docs/BALANCE.md`: 60–90 s).** Die Zeitmarken
+unten stammen aus dem Entwurf und sind entsprechend gestaucht.
 - *0:00–0:30* Sie steht, bis man sie angreift; fast kein Schaden kommt durch (Rüstung 150). Die Geysire brechen im
   Uhrzeigersinn aus – das ist der Hinweis.
 - *0:30–1:45* Lernphase: Sturmlauf-Linie lesen, sich so stellen, dass die Linie über den vorglühenden Geysir führt.
@@ -536,7 +656,7 @@ Gegner mit Bedrohung ≥ 2. Magmakoloss höchstens einer pro Raum (Etappe 3: zwe
   hinterherlaufen), zwei Geysire gleichzeitig. Geysire bleiben nützlich (1 s Betäubung). Gefühl: ein Erdrutsch, den
   man zuerst aufbrechen und dann überleben muss.
 
-**Aschepriester Vorn (Ziel 4 Minuten).**
+**Aschepriester Vorn (gemessen 1–2 Minuten; Zeitmarken unten aus dem Entwurf, gestaucht).**
 - *0:00–0:20* `dlg_mb_aschepriester`, dann Litanei: gleichmäßiger, fast ruhiger Takt – Feuersäule unter jedem
   Spieler, Weihrauch, dazwischen Fassschwung, wenn man zu nah steht.
 - *0:20–2:00* Entscheidung: Aschehaufen zerschlagen (weniger Aschlinge) oder Schaden auf Vorn. Weihrauchschwaden
@@ -546,7 +666,8 @@ Gegner mit Bedrohung ≥ 2. Magmakoloss höchstens einer pro Raum (Etappe 3: zwe
   Geteilte Mal: der Markierte ruft, der Partner kommt in den Kreis – während der Strahl weiterdreht. Gefühl: ein
   Gottesdienst, dessen Takt man mitgehen muss; der Höhepunkt ist das erste gemeinsam getragene Mal.
 
-**Malgrath, der Flammenfürst (Ziel 6–7 Minuten; Wutanfall nach 8).**
+**Malgrath, der Flammenfürst (gemessen 3–5 Minuten; Wutanfall nach 8).** `docs/BALANCE.md` gibt 2,5–4 Minuten vor, das
+geht den Zeitmarken des Entwurfs unten vor.
 - *0:00–0:30* `cs_boss_malgrath_intro`, `dlg_boss_malgrath_pre`. „Stillgestanden.“ Er geht im Schritt auf das Paar zu.
 - *0:30–2:15 – I „Der Marschall“:* ein Duell. Marschallshieb in zwei Schlägen (der zweite kommt 0,7 s später –
   nicht nach dem ersten zurück in den Kegel), Zählstab-Stoß gegen Fernkämpfer, Glutwelle zum Durchdashen,
@@ -576,25 +697,38 @@ Gegner mit Bedrohung ≥ 2. Magmakoloss höchstens einer pro Raum (Etappe 3: zwe
 2. **Musik Phase 1:** `REGION_BRIEFS` nennt `music_boss_<kurz>` (+ `_p2`, `_p3`), der Auftrag `music_boss_<kurz>_p<n>`.
    Umgesetzt: `_p1` … `_p3`; für die Wächter `music_boss_schlackenbestie_p1/2`, `music_boss_aschepriester_p1/2`.
 3. **Mechanik-Parameter:** `BossPhaseDef.mechanics` hat keine Parameter. Lösung hier: Parameterträger-Angriffe
-   (Konvention 6). Ein additives `BossPhaseDef.mechanicParams?: Record<string, Record<string, number>>` wäre sauberer.
-4. **Folgeangriffe** sind als Index kodiert (Konvention 8), weil `params` nur Zahlen hält. Ein additives
-   `EnemyAttackDef.chain?: string` wäre robuster gegen Umsortieren (der Test prüft die Indizes).
-5. **Wächter-Dialog:** `BossDef` hat nur `introCutscene`. `dlg_mb_aschepriester` braucht einen Auslöser vor dem Kampf
-   (Raumgenerator oder additives `introDialog?`). Die Schlackenbestie hat laut Bibel keinen Dialog.
+   (Konvention 6). **Geklärt:** Das Boss-Framework liest die Träger so.
+4. **Folgeangriffe:** **geklärt** – der Vertrag kennt inzwischen `EnemyAttackDef.chain`, die Daten benutzen es.
+5. **Wächter-Dialog:** `BossDef` hat nur `introCutscene`. `dlg_mb_aschepriester` wird von der Zwischensequenz
+   `cs_al_mb_aschepriester_intro` ausgelöst (**geklärt**). Die Schlackenbestie hat laut Bibel keinen Dialog.
 6. **Trophäen der Wächter:** `trophy` ist Pflichtfeld; gesetzt `trophy_schlackenbestie`, `trophy_aschepriester`.
 7. **`smoke_wall` / `heat_haze`** sind hier reine Darstellung. Soll `smoke_wall` die Sichtweite auch in der Sim
    begrenzen, braucht es eine sechste Gefahr (`cloud`-Skript) – das Brief sieht nur fünf vor.
 8. **`blind` auf Spielern** (Aschewand, Weihrauch, Rußwolke): erwartet wird ein verkleinerter Sichtradius /
-   Vignette und kein automatisches Zielen über 4 m; `StatusDef` beschreibt bisher nur die Wirkung auf Gegner.
+   Vignette und kein automatisches Zielen über 4 m; `StatusDef` beschreibt bisher nur die Wirkung auf Gegner. **Offen:** Auf Spielern wirkt `blind` in der Sim
+   derzeit nur als 50 % Fehlschläge; Vignette und kürzeres Zielen fehlen.
+
 9. **Neutrale Besitzer:** Explodierende Props (`explodes: true`) und Prop-Zonen müssen `aoeSelf`, `enemyTick` und
-   `allyTick` auf **alle** Akteure im Radius anwenden (Spieler und Gegner).
+   `allyTick` auf **alle** Akteure im Radius anwenden (Spieler und Gegner). **Geklärt:** `damageProp` löst sie ohne Besitzer aus;
+   für das Pulverfass getestet (`roster.test.ts`).
 10. **`BossDef.lore`** ist als kurzer Akten-Text gefüllt; die ausführlichen Akten `lore_boss_malgrath`,
     `lore_akte_schlackenbestie`, `lore_akte_aschepriester` gehören dem Story-Paket.
 11. **Interaktionsobjekt `lever`** wird für die Winden mit eigener Aufforderung („Kette ziehen“) gebraucht; falls
-    `InteractableDef` keinen Text je Instanz erlaubt, wäre ein eigenes Objekt `al_winch` nötig.
+    `InteractableDef` keinen Text je Instanz erlaubt, wäre ein eigenes Objekt `al_winch` nötig. **Geklärt:** eigenes Objekt `al_winde`
+    („Kette ziehen“), dazu `al_glutbecken`.
+
 12. **Generische Props** (`urn`, `crate`, `banner`, `bones`, `tent`, `campfire`) werden vom Generator benutzt, aber
     nicht hier registriert.
 13. **Prop-Lebenspunkte** (`destructible.hp`: Fass 12, Trog 40, Haufen 60) sind Werte auf Stufe 1 und sollten wie
-    Gegner-LP mit der Gegnerstufe der Expedition skalieren (Fass: ein Treffer, Haufen: drei bis vier).
+    Gegner-LP mit der Gegnerstufe der Expedition skalieren (Fass: ein Treffer, Haufen: drei bis vier). **Offen:** Die gemeinsame
+    Engine skaliert Prop-LP nicht; auf Stufe 10–18 zerbricht alles nach einem Treffer oder wenigen.
+
 14. **Loot/XP beschworener Gegner:** `al_asche_wecken`, `summon` und `al_appell_scheiterhaufen` erwarten, dass
-    beschworene Gegner weder Loot noch XP geben (sonst lassen sich Rufer und Appell ausnutzen).
+    beschworene Gegner weder Loot noch XP geben (sonst lassen sich Rufer und Appell ausnutzen). **Geklärt:** `noSpoils` in
+    `enemies.ts`, `xp = 0` beim Beschwören.
+15. **Berührende Körper (Engine, nicht geändert):** Überlappen sich Gegner und Spieler, ist der Abstand negativ und
+    Angriffe mit Mindestreichweite 0 gelten als „zu nah“ (`src/sim/ai/select.ts`, `src/sim/enemies/ai.ts`). Die Daten
+    dieses Gebiets umgehen das mit einer Mindestreichweite von −5 (`T()` in `enemies/aschelande/shared.ts`).
+16. **Darstellung:** Eigene Modelle für die Props des Gebiets fehlen noch. Im echten Renderer erscheinen Schwertreihen,
+    Ambosse, Säulen und Gussformen fast alle als derselbe dunkle Felsen. Gefahren aus dem Raumlayout zeichnet der
+    Renderer nicht eigens.

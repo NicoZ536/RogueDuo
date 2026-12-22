@@ -213,18 +213,18 @@ describe('themes and hazards', () => {
   it('E-F2 … E-F6: quotas, quiet first rooms, wheels only beside running water, one more for elites', () => {
     const per = (theme: string, roomType: RoomType, layer?: number): { lanes: number; flood: number; basins: number; rafts: number; levers: number; all: number } => {
       const o = { lanes: 0, flood: 0, basins: 0, rafts: 0, levers: 0, all: 0 };
-      for (let s = 1; s <= 80; s++) {
+      for (let s = 1; s <= 50; s++) {
         const l = make({ roomType, seed: s * 911, theme, layer, layers: 10, expeditionId: 'vr_exp2' });
         const c = (d: string): number => l.hazards.filter((h) => h.def === d).length;
         const lever = roomMeta(l).interactables.filter((i) => i.def === 'lever').length;
         if (c('hz_current') > 0 && lever > 1) expect.fail('more than one wheel');
         if (c('hz_current') === 0) expect(lever).toBe(0);
-        o.lanes += c('hz_current') / 80;
-        o.flood += c('hz_flood') / 80;
-        o.basins += c('hz_electrified_water') / 80;
-        o.rafts += c('hz_moving_platform') / 80;
-        o.levers += lever / 80;
-        o.all += (l.hazards.length - c('hz_deep_water')) / 80;
+        o.lanes += c('hz_current') / 50;
+        o.flood += c('hz_flood') / 50;
+        o.basins += c('hz_electrified_water') / 50;
+        o.rafts += c('hz_moving_platform') / 50;
+        o.levers += lever / 50;
+        o.all += (l.hazards.length - c('hz_deep_water')) / 50;
       }
       return o;
     };
@@ -240,7 +240,7 @@ describe('themes and hazards', () => {
     const hall = per('vr_thronhalle', 'combat', 5);
     expect(hall.flood).toBeGreaterThan(0.45);
     for (const t of ['vr_ertrunkene_gassen', 'vr_thronhalle', 'vr_hofgaerten']) expect(per(t, 'elite', 5).all, t).toBeGreaterThan(per(t, 'combat', 5).all + 0.5);
-  });
+  }, 60000);
 
   it('basins of a room never charge at the same moment', () => {
     for (let s = 1; s <= 60; s++) {

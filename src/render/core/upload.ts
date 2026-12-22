@@ -4,26 +4,21 @@
  * step it disappears behind the transition.
  */
 import { BufferGeometry, Box2, DataTexture, GLSL3, Mesh, NoBlending, OrthographicCamera, RawShaderMaterial, RGBAFormat, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
-import type { Texture, WebGLRenderer } from 'three';
+import type { WebGLRenderer } from 'three';
 import type { Steps } from './steps';
 
-type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-
-/** Pixels per band: ~1 MB, well under a millisecond to read and hand over. */
+/** Pixels per band: ~1 MB, well under a millisecond to hand over. */
 const BAND_PIXELS = 220_000;
 
 /**
- * Fill the pixel rectangle x, y, w, h of `tex` from the canvas behind `ctx` (which must be the texture's image).
- * Storage is allocated on the first call; mipmaps follow the last band. A later context restore re-uploads the
- * whole canvas the normal way.
+ * Fill the pixel rectangle x, y, w, h of `tex` from an RGBA8 image `stride` pixels wide (the texture's own data).
+ * Storage is allocated on the first call; mipmaps follow the last band.
  */
-export function* uploadCanvasSteps(renderer: WebGLRenderer, tex: Texture, ctx: Ctx2D, x: number, y: number, w: number, h: number): Steps {
-  const mips = tex.generateMipmaps;
+export function* uploadPixelsSteps(renderer: WebGLRenderer, tex: DataTexture, pixels: Uint8ClampedArray<ArrayBuffer>, stride: number, x: number, y: number, w: number, h: number): Steps {
   const at = new Vector2();
   const box = new Box2();
   if (tex.version === 0) {
     tex.source.dataReady = false; // allocate only
-    tex.generateMipmaps = mips;
     tex.mipmapsAutoUpdate = false;
     tex.needsUpdate = true;
     try {
@@ -36,12 +31,12 @@ export function* uploadCanvasSteps(renderer: WebGLRenderer, tex: Texture, ctx: C
   const rows = Math.max(1, Math.floor(BAND_PIXELS / Math.max(1, w)));
   for (let y0 = 0; y0 < h; y0 += rows) {
     const n = Math.min(rows, h - y0);
-    const img = ctx.getImageData(x, y + y0, w, n);
-    const band = new DataTexture(img.data, w, n, RGBAFormat, UnsignedByteType);
+    const from = (y + y0) * stride * 4;
+    const band = new DataTexture(pixels.subarray(from, from + n * stride * 4), stride, n, RGBAFormat, UnsignedByteType);
     band.colorSpace = tex.colorSpace;
-    tex.mipmapsAutoUpdate = mips && y0 + n >= h;
-    box.min.set(0, 0);
-    box.max.set(w, n);
+    tex.mipmapsAutoUpdate = y0 + n >= h;
+    box.min.set(x, 0);
+    box.max.set(x + w, n);
     renderer.copyTextureToTexture(band, tex, box, at.set(x, y + y0));
     yield;
   }

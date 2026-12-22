@@ -21,7 +21,7 @@
  */
 import { DB } from '../../data/registry';
 import { isBossDef } from '../../data/registry';
-import { DAMAGE_TYPES, STATUS_IDS } from '../../shared/ids';
+import { DAMAGE_TYPES, STATUS_IDS, type DamageType } from '../../shared/ids';
 import { EntKind } from '../api';
 import { ANIM_IDS } from '../../data/types';
 import { CC, TEAM_ENEMY, type Actor, type PropEnt } from '../core/entities';
@@ -91,7 +91,7 @@ function chargeUltimate(w: World, sp: PlayerState, weight: number, bonus: number
   sp.ultCharge = Math.min(100, sp.ultCharge + g * (1 + bonus));
 }
 /** Result details of the most recent dealDamage call. */
-export const lastHit = { crit: false, killed: false, amount: 0, avoided: false };
+export const lastHit = { crit: false, killed: false, amount: 0, avoided: false, dt: 0 };
 /** Result details of the most recent healActor call: scaled heal before clamping, hp actually restored, the excess. */
 export const lastHeal = { raw: 0, amount: 0, overheal: 0 };
 /** Context of the hit that is killing an actor right now (read by killActor for onKill conditions). */
@@ -243,7 +243,7 @@ export function dealDamage(
     // DoT ticks only crit for players with PlayerState.dotCrit (bundle flag `ne_dot_crit`)
     if ((hf & (HF.NoCrit | HF.Dot)) === 0 || ((hf & HF.Dot) !== 0 && src.player !== null && src.player.dotCrit)) {
       const stealth = direct && !keepStealth && (src.cc & CC.Stealth) !== 0 && stealthHitter !== src;
-      if (forceCrit || stealth || rng.next() < src.stats[S.critChance] + critBonus) {
+      if (forceCrit || stealth || rng.next() < src.stats[S.critChance] + critBonus + (tgt.ai !== null ? tgt.ai.critTaken : 0)) {
         crit = true;
         amount *= 1.5 + src.stats[S.critDamage] + critDmgBonus;
       }
@@ -302,6 +302,14 @@ export function dealDamage(
     ga = Math.abs(ga) % (Math.PI * 2);
     if (ga > Math.PI) ga = Math.PI * 2 - ga;
     if (ga <= guard.guardHalf) {
+      if (guard.guardMul <= 0) {
+        // closed plates (guardMul 0): the hit does not land at all, neither damage nor status
+        miss(w, tgt, 'block');
+        w.vfx('guard_block', tgt.x, tgt.y, tgt.facing, tgt.radius, tgt.id);
+        lastHit.avoided = true;
+        ixStack.length = ixBase;
+        return 0;
+      }
       amount *= guard.guardMul;
       if (!w.eventsSaturated) w.vfx('guard_block', tgt.x, tgt.y, tgt.facing, tgt.radius, tgt.id);
     }
@@ -466,6 +474,7 @@ export function dealDamage(
     if (keyedBroke) reportBrokenShields(w, tgt);
     if (!kill) fireTriggers(w, tp, TE.onLowHp, src, null, null, -1, -1, null, prevFrac);
   }
+  lastHit.dt = dt; // damage type for the hooks below (shields that melt …)
   if (tgt.affixes.length > 0) for (let i = 0; i < tgt.affixes.length; i++) tgt.affixes[i].onDamaged?.(w, tgt, src, amount, hf);
   if (tgt.ai && tgt.ai.arch && tgt.ai.arch.onDamaged) aiOnDamaged(w, tgt, src, amount);
   if (src && direct && (hf & (HF.Melee | HF.Thorns)) === HF.Melee && src.alive) {
@@ -724,8 +733,10 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
 }
 
 /** Damage a destructible prop. Returns true if it was destroyed. */
-export function damageProp(w: World, prop: PropEnt, amount: number, src: Actor | null): boolean {
-  if (!prop.active || amount <= 0) return false;
+export function damageProp(w: World, prop: PropEnt, amount: number, src: Actor | null, dtype?: DamageType): boolean {
+  if (!prop.active || prop.passive || amount <= 0) return false;
+  if (prop.onDamage) amount = prop.onDamage(w, prop, amount, src, dtype);
+  if (amount <= 0) return false;
   prop.hp -= amount;
   if (prop.hp > 0) return false;
   prop.active = false;

@@ -8,6 +8,7 @@ import { Tile } from '../../../../sim/api';
 import type { PropInst, RoomLayout } from '../../../../sim/api';
 import { TileField, isFloor, isMass } from '../../ground/field';
 import { Rand } from '../../ground/strokes';
+import { ritualDitch } from './ditch';
 import { fwTheme } from './look';
 import type { FwTheme } from './look';
 
@@ -22,9 +23,19 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   const add = (def: string, x: number, y: number, rot = FRONT, scale = 1, variant = Math.floor(rng.n() * 97)): void => {
     props.push({ def, x, y, rot, scale, variant, ent: 0 } as PropInst);
   };
-  const l: RoomLayout = { ...src, props };
+  // the sim's lamps are gameplay colours; here they only tint: half as strong, closer to the mood of the room
+  const lights = src.lights.map((li) => ({ ...li, color: calm(li.color), intensity: li.intensity * 0.6 }));
+  const l: RoomLayout = { ...src, props, lights };
   const f: Fields = { l, theme, rng, add, wall: new TileField(src.tiles, src.w, src.h, isMass, 1), at: (x, y) => (x < 0 || y < 0 || x >= src.w || y >= src.h ? Tile.Void : (src.tiles[Math.floor(y) * src.w + Math.floor(x)] as number)), exits: exitsOf(src) };
-  if (theme === 'heart') heartOfTheWood(f);
+  // old trees never stand in the light of a door
+  for (let i = 0; i < props.length; i++) {
+    const p = props[i]!;
+    if (/tree|bramble/.test(p.def) && p.scale <= 2.2 && f.exits.some((e) => d2(e, p.x, p.y) < (/giant/.test(p.def) ? 34 : 14))) props[i] = { ...p, def: 'fw_bush', scale: 1 };
+  }
+  if (theme === 'heart') {
+    heartOfTheWood(f);
+    ditchBanks(f);
+  }
   gates(f);
   chasms(f);
   bridges(f);
@@ -33,6 +44,14 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   if (theme !== 'temple' && theme !== 'roses') ancients(f);
   finds(f);
   return l;
+}
+
+/** A colour pulled a third of the way towards its own grey. */
+function calm(c: number): number {
+  const ch = [(c >> 16) & 255, (c >> 8) & 255, c & 255] as const;
+  const g = ch[0] * 0.3 + ch[1] * 0.55 + ch[2] * 0.15;
+  const m = ch.map((x) => Math.round(x + (g - x) * 0.35));
+  return ((m[0] as number) << 16) | ((m[1] as number) << 8) | (m[2] as number);
 }
 
 interface Fields {
@@ -55,16 +74,25 @@ function exitsOf(l: RoomLayout): XY[] {
 function heartOfTheWood(f: Fields): void {
   const { l } = f;
   let best = -1;
-  for (let i = 0; i < l.props.length; i++) if (l.props[i]!.def === 'fw_tree_giant' && l.props[i]!.scale > 2) best = i;
+  for (let i = 0; i < l.props.length; i++) if (l.props[i]!.def === 'fw_tree_giant' && l.props[i]!.scale > 2 && (best < 0 || l.props[i]!.scale > l.props[best]!.scale)) best = i;
   if (best < 0) return;
   const p = l.props[best]!;
-  l.props[best] = { ...p, def: 'fw_heart_tree', y: p.y - 2.4, scale: 1, rot: FRONT, variant: 0 };
+  l.props[best] = { ...p, def: 'fw_heart_tree', y: p.y - 4.6, scale: 1, rot: FRONT, variant: 0 };
   // roots as thick as trunks run along the rim of the arena
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
     const x = p.x + s * (5.2 + i * 3.1);
     const y = p.y - 1.2 + i * i * 0.35;
     if (f.wall.at(x, y) > 0.35) f.add('fw_root_bow', x, y, FRONT + s * (0.2 + i * 0.12), 2.4 - i * 0.25);
   }
+}
+
+/** Reeds, lilies and stones along the ditch, so the water sits in the ground instead of lying on it. */
+function ditchBanks(f: Fields): void {
+  const { rng } = f;
+  ritualDitch(f.l).forEach((p, i) => {
+    if (p.r > 0.75 && i % 4 === 1) f.add('fw_lily', p.x + rng.r(-0.2, 0.2), p.y + rng.r(-0.2, 0.2), rng.r(0, 6.28), rng.r(0.6, 0.85));
+    if (i % 2 === 0 && rng.n() < 0.7) f.add(rng.n() < 0.65 ? 'fw_reeds' : 'fw_fern', p.x + rng.r(-0.3, 0.3), p.y - p.r * 1.25 - 0.15, rng.r(0, 6.28), rng.r(0.55, 0.8));
+  });
 }
 
 function gates(f: Fields): void {
@@ -116,10 +144,11 @@ function waters(f: Fields): void {
   }
 }
 
-/** Roots that grew over the way: only where the wood stands close on both sides, so their feet are never in the way. */
+/** Roots that grew over the way: only where the wood stands close on both sides, so their feet are never in the way,
+ * and only across the view — seen from the side a bow is just a bent pole. */
 function arches(f: Fields): void {
   const { l, rng } = f;
-  const spots: { x: number; y: number; gap: number; rot: number }[] = [];
+  const spots: { x: number; y: number; gap: number }[] = [];
   for (let y = 3; y < l.h - 3; y++) {
     let start = -1;
     for (let x = 0; x <= l.w; x++) {
@@ -127,19 +156,7 @@ function arches(f: Fields): void {
       if (open && start < 0) start = x;
       if (!open && start >= 0) {
         const gap = x - start;
-        if (gap >= 3 && gap <= 8) spots.push({ x: start + gap / 2, y: y + 0.5, gap, rot: FRONT });
-        start = -1;
-      }
-    }
-  }
-  for (let x = 3; x < l.w - 3; x++) {
-    let start = -1;
-    for (let y = 0; y <= l.h; y++) {
-      const open = y < l.h && !isMass(f.at(x, y));
-      if (open && start < 0) start = y;
-      if (!open && start >= 0) {
-        const gap = y - start;
-        if (gap >= 3 && gap <= 6) spots.push({ x: x + 0.5, y: start + gap / 2, gap, rot: 0 });
+        if (gap >= 3 && gap <= 8) spots.push({ x: start + gap / 2, y: y + 0.5, gap });
         start = -1;
       }
     }
@@ -151,7 +168,7 @@ function arches(f: Fields): void {
     if (placed.some((p) => d2(p, s.x, s.y) < 49)) continue;
     placed.push(s);
     n++;
-    f.add('fw_root_arch', s.x, s.y, s.rot + rng.r(-0.12, 0.12), Math.max(0.8, (s.gap + 1.5) / 6));
+    f.add('fw_root_arch', s.x, s.y, FRONT + rng.r(-0.12, 0.12), Math.max(0.8, (s.gap + 1.5) / 6));
   }
 }
 
@@ -180,7 +197,7 @@ function ancients(f: Fields): void {
       // nothing walkable right behind it (north), or the trunk would hide the fight
       let blocks = false;
       for (let n = 1; n <= 8 && !blocks; n++) for (let o = -1; o <= 1; o++) if (isFloor(f.at(x + o, y - n))) blocks = true;
-      if (blocks || taken.some((p) => d2(p, x, y) < 20)) continue;
+      if (blocks || taken.some((p) => d2(p, x, y) < 34)) continue;
       const s = d2(w, x, y) + (e > 0.97 ? 14 : 0);
       if (s < score) {
         score = s;

@@ -63,6 +63,9 @@ export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: r
     if (/tree|pillar|arch|statue|wall|lantern/.test(p.def)) tallAt.push([p.x, p.y, /giant|arch/.test(p.def) ? 2.0 : 1.0]);
     else taken.push([p.x, p.y]);
   }
+  // the ways out stay readable: no trunk, branch or thicket in front of a door
+  const doors: { x: number; y: number }[] = [];
+  for (const k of Object.keys(layout.tags)) if (/^exit\d/.test(k)) doors.push(layout.tags[k] as { x: number; y: number });
   const PAD = 5;
   for (const sp of list) {
     const placed: [number, number][] = [];
@@ -78,6 +81,7 @@ export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: r
       if (e < sp.from || e > sp.to) continue;
       const low = bank.lowness(x, y);
       if (low > 0.25 && !sp.low) continue;
+      if (!sp.detail && doors.some((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (sp.tall ? 12 + (sp.clear ?? 0) * 12 : 4.5))) continue;
       if (sp.veil && !closedNorth(bank, x, y, sp.veil * size)) continue;
       if (!sp.tall && taken.some((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < 0.36)) continue;
       if (placed.some((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < sp.spacing ** 2)) continue;

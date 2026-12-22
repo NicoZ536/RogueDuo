@@ -11,7 +11,7 @@ import type { Point } from '../../world/grid';
 import { Noise } from '../../world/noise';
 import { RoomBuilder, registerArena, type RoomRequest } from '../../world/roomgen';
 import { hitsAny, isWalkable } from '../../world/toolkit';
-import { F, addHazard, addLight, addProp, lavaRule, lit, part } from './kit';
+import { F, addHazard, addLight, addProp, clearEntries, lavaRule, lit, part } from './kit';
 import { EMBER, defineCells, dist2 } from './util';
 import { BRAZIER_TAGS, WINCH_TAGS } from './yard';
 
@@ -71,6 +71,7 @@ function rim(f: Frame, tall: readonly string[], low: readonly string[], chance: 
 }
 function done(f: Frame, tags: Record<string, Point>): RoomLayout {
   lavaRule(f.l);
+  clearEntries(f.b);
   const l = f.b.finish();
   for (const k of Object.keys(tags)) l.tags[k] = { x: tags[k].x, y: tags[k].y };
   l.tags.center = { ...f.c };
@@ -152,11 +153,11 @@ registerArena('arena_aschepriester', (req) => {
     const dx = Math.abs(x - c.x);
     const dy = Math.abs(y - c.y);
     if (dx > halfW || dy > halfH) return false;
-    if (dx > 11.5 && dy > halfH - (dx - 11.5) * 0.9) return false;
+    if (dx > 10.5 && dy > halfH - (dx - 10.5) * 0.95) return false;
     return true;
   });
   // buttresses: short walls that break the long sides into chapels
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let k = 0; k < 2; k++) l.tiles[Math.floor(c.y + sy * (halfH - k - 0.5)) * l.w + Math.floor(c.x + sx * 6.2)] = Tile.Wall;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (let k = 0; k < 3; k++) for (const o of [6.2, 7.2]) l.tiles[Math.floor(c.y + sy * (halfH - k - 0.5)) * l.w + Math.floor(c.x + sx * o)] = Tile.Wall;
   // the nave runs from the west door to the lectern in the east
   const spawn = { x: c.x - 12.5, y: c.y };
   const exit = { x: c.x + 14, y: c.y };
@@ -191,7 +192,7 @@ registerArena('arena_aschepriester', (req) => {
       set(f, 'al_ember_brazier', c.x + sx * 12.4, c.y + sy * 7.6, { r: 1.6 });
       addLight(l, c.x + sx * 12.4, c.y + sy * 7.6, EMBER, 1.1, 8, 1.6, 0.25);
       addProp(l, 'al_war_banner', c.x + sx * 4.4, c.y + sy * (halfH - 0.4), { rot: F });
-      addProp(l, 'al_tally_stone', c.x + sx * 6.2, c.y + sy * (halfH - 3.1), { rot: F, scale: 0.7 });
+      addProp(l, 'al_tally_stone', c.x + sx * 6.7, c.y + sy * (halfH - 3.6), { rot: F, scale: 0.7 });
     }
   }
   // the lectern with its burning book: scenery behind the boss

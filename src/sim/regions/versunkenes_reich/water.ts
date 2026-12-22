@@ -329,7 +329,8 @@ function inProp(w: World, x: number, y: number, r: number): boolean {
 
 /** Would moving the centre `dist` metres from (x, y) along (dx, dy) end over deep water? Returns the distance or -1. */
 export function deepAhead(w: World, x: number, y: number, dx: number, dy: number, dist: number): number {
-  for (let s = 0.25; s <= dist + 1e-6; s += 0.25) {
+  for (let k = 0.25; k < dist + 0.25; k += 0.25) {
+    const s = k < dist ? k : dist; // the far end counts, too
     const t = w.tile(x + dx * s, y + dy * s);
     if (t === Tile.Pit) return s;
     if (t === Tile.Wall || t === Tile.Void) return -1;

@@ -338,7 +338,8 @@ registerEnemyScript('vr_korallenkoloss', {
 });
 
 // ── spawn rules (E-F7) ───────────────────────────────────────────────────────────────────────────────────────
-const EEL_WATER = 0.25;
+/** 15 % of the larger rooms of the generator is as much water as the 25 % of the design (≈ 90 cells and more). */
+export const EEL_WATER = 0.15;
 registerSpawnRule('vr_aalschatten', { allowed: (w) => waterShare(w) >= EEL_WATER, place: (w, at) => wetSpot(w, at, 7) });
 registerSpawnRule('vr_glockenlaeuter', { place: (w, at, points) => nearWaterPoint(w, at, points, 6) });
 registerSpawnRule('vr_korallenkoloss', { allowed: (w) => w.layout.w >= 32 && w.layout.h >= 24 && (w.layout.theme !== 'vr_kanalwerk' || w.layout.w >= 34) });

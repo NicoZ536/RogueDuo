@@ -285,6 +285,7 @@ export class Recorder {
       if (!tl.hostile || tl.t > d.t - lead || d.t > tl.t + tl.dur + grace) continue;
       if (shapeContains(tl.shape, tl.x, tl.y, tl.dir, d.x, d.y, pad)) return true;
       if (tl.follow) {
+        if (tl.follow === d.target) return true; // a mark the victim itself carried
         const f = w.getActor(tl.follow);
         if (f && shapeContains(tl.shape, f.x, f.y, tl.dir, d.x, d.y, pad)) return true;
       }

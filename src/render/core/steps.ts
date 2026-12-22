@@ -5,10 +5,13 @@
  * tools), so there is exactly one implementation of every job.
  */
 
-/** A job in pieces. `yield` = "a good place to stop"; keep the work between two yields well under a millisecond. */
-export type Steps<T = void> = Generator<void, T, void>;
+/**
+ * A job in pieces. `yield` = "a good place to stop"; keep the work between two yields well under a millisecond.
+ * `yield 'wait'` = nothing to do before something else (a worker) answers: the rest of the frame is given back.
+ */
+export type Steps<T = void> = Generator<void | 'wait', T, void>;
 
-/** Run a job to its end right now. */
+/** Run a job to its end right now (jobs that wait for a worker cannot be drained). */
 export function drainSteps<T>(job: Steps<T>): T {
   for (;;) {
     const r = job.next();
@@ -140,6 +143,9 @@ export class StepRunner {
         if (r.done) {
           this.queue.shift();
           job.resolve(r.value);
+        } else if (r.value === 'wait') {
+          spent = this.now() - start;
+          break;
         }
       } catch (e) {
         this.queue.shift();

@@ -9,7 +9,7 @@
  * Handles isNew / removed (plus a stale-stamp sweep in case a removal was missed), death ghosts, room changes.
  * No allocations in update() once the pools are warm.
  */
-import { Group } from 'three';
+import { Color, Group } from 'three';
 import type { Object3D } from 'three';
 import { DB, isBossDef } from '../../data/registry';
 import { CLASS_IDS } from '../../shared/ids';
@@ -28,6 +28,7 @@ import { DecalBatch, GlowBatch, ShapeBatch } from './batches';
 import './defaults';
 import { drawPickup } from './defaults';
 import { HealthBarBatch, NumberBatch } from './overlays';
+import { ActorLods, drawShadowRange } from './lod';
 import { projectileVisuals, zoneVisuals } from './registries';
 import { RelicBatch } from './relics';
 import type { EntityVisual, VisualContext } from './registries';
@@ -37,6 +38,10 @@ export interface PlayerAppearance {
   weapon?: WeaponFamilyId | null;
   /** Accent / glow colour override (cosmetic tint or weapon glow), '#rrggbb'. */
   tint?: string | null;
+  /** CosmeticDef.value of aura, trail and weapon glow: only '#rrggbb' values are drawn by the figure itself. */
+  aura?: string | null;
+  trail?: string | null;
+  glow?: string | null;
 }
 
 interface ModelResolution {
@@ -55,6 +60,14 @@ interface SimpleEntry {
 }
 
 const MAX_POOLED_PER_KEY = 40;
+/** Time per frame for crowd geometry of enemies nobody announced (normally built on the loading screen). */
+const LOD_BUDGET_MS = 0.7;
+const dyeColor = new Color();
+/** '#rrggbb' → number, anything else → -1. */
+function hexColor(v: string | null | undefined): number {
+  return v && /^#[0-9a-f]{6}$/i.test(v) ? parseInt(v.slice(1), 16) : -1;
+}
+
 
 export class EntityLayer {
   readonly root = new Group();
@@ -65,11 +78,10 @@ export class EntityLayer {
   readonly relics = new RelicBatch(this.root);
   readonly bars = new HealthBarBatch(96, 20);
   readonly numbers = new NumberBatch(21);
-  /** Animation / effect time scale (hit stop). */
-  hitstop = 0;
-
   private readonly ctx: VisualContext;
   private readonly info: ActorFrameInfo;
+  /** Crowd geometries of the enemies (see lod.ts). */
+  readonly lods = new ActorLods();
   // actors
   private readonly actorById = new Map<number, ActorVisual>();
   private readonly actors: ActorVisual[] = [];
@@ -115,6 +127,7 @@ export class EntityLayer {
       shadowsOff: false,
       animLod: true,
       lowPreset: false,
+      lods: this.lods,
     };
   }
 
@@ -128,6 +141,7 @@ export class EntityLayer {
     this.info.shadowsOff = q.shadows === 'off';
     this.info.animLod = q.animLod;
     this.info.lowPreset = q.preset === 'low';
+    this.lods.always = q.preset === 'low';
   }
 
   setOptions(showHealthBars: boolean, reducedEffects: boolean): void {
@@ -211,6 +225,10 @@ export class EntityLayer {
     if (pooled && pooled.template === template) return pooled;
     pooled?.dispose(); // template was rebuilt (recipe re-registered)
     const inst = new ModelInstance(template);
+    if (hint.kind === 'enemy') {
+      this.lods.want(template);
+      drawShadowRange(inst.mesh);
+    }
     this.root.add(inst.mesh);
     return inst;
   }
@@ -247,8 +265,17 @@ export class EntityLayer {
     if (!a) return;
     a.hit(fromX, fromY, crit ? 1.6 : Math.min(1.4, 0.6 + amount * 0.002), crit);
   }
-  onDeath(ent: number): void {
-    this.actorById.get(ent)?.markDying();
+  /** `dir` / `force`: throw of the body (radians, metres), absent = it collapses on the spot. */
+  onDeath(ent: number, dir?: number, force?: number): void {
+    this.actorById.get(ent)?.markDying(dir, force);
+  }
+  /** An action started ('cast' event): its wind-up tells the animation when the contact is due. */
+  onCast(ent: number, windup: number): void {
+    this.actorById.get(ent)?.castStarted(windup);
+  }
+  /** The local player was hurt: the figure blinks. */
+  onHurt(ent: number): void {
+    this.actorById.get(ent)?.blink();
   }
   onSpawn(ent: number, how: string): void {
     const a = this.actorById.get(ent);
@@ -278,11 +305,6 @@ export class EntityLayer {
       this.roomId = frame.roomId;
     }
     const ctx = this.ctx;
-    let animDt = dt;
-    if (this.hitstop > 0) {
-      this.hitstop -= dt;
-      animDt = dt * 0.05;
-    }
     ctx.time = frame.time;
     ctx.dt = dt;
     const info = this.info;
@@ -303,6 +325,7 @@ export class EntityLayer {
     this.bars.begin();
 
     let visible = 0;
+    let enemies = 0;
     for (let i = 0; i < frame.count; i++) {
       const e = frame.ents[i] as ViewEntity;
       switch (e.kind) {
@@ -312,8 +335,11 @@ export class EntityLayer {
         case EntKind.Npc: {
           const a = this.actorFor(e);
           a.stamp = stamp;
-          a.update(e, ctx, info, animDt);
-          if (a.wasVisible) visible++;
+          a.update(e, ctx, info, dt);
+          if (a.wasVisible) {
+            visible++;
+            if (e.kind === EntKind.Enemy) enemies++;
+          }
           break;
         }
         case EntKind.Projectile:
@@ -335,6 +361,8 @@ export class EntityLayer {
       }
     }
     this.visibleActors = visible;
+    this.lods.count(enemies);
+    this.lods.tick(LOD_BUDGET_MS);
 
     // removals announced by the interpolator
     for (let i = 0; i < frame.removed.length; i++) this.removeEntity(frame.removed[i] as number);
@@ -352,7 +380,7 @@ export class EntityLayer {
     // ghosts (death + dissolve after removal) and outros
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i] as ActorVisual;
-      if (!g.updateGhost(ctx, info, animDt)) {
+      if (!g.updateGhost(ctx, info, dt)) {
         this.releaseInstance(g.end());
         this.freeActors.push(g);
         this.ghosts[i] = this.ghosts[this.ghosts.length - 1] as ActorVisual;
@@ -436,11 +464,22 @@ export class EntityLayer {
 
   private applyAppearance(a: ActorVisual, e: ViewEntity, app: PlayerAppearance | undefined): void {
     if (e.kind !== EntKind.Player) return;
-    const tint = app?.tint;
-    if (tint && /^#[0-9a-f]{6}$/i.test(tint)) {
-      a.accent.set(tint);
-      a.accentOverride = true;
-    } else a.accentOverride = false;
+    a.accentOverride = false;
+    // dye: very dark colours are lifted, the drawing on the cloth has to stay readable
+    const dye = hexColor(app?.tint);
+    if (dye >= 0) {
+      dyeColor.setHex(dye);
+      const top = Math.max(dyeColor.r, dyeColor.g, dyeColor.b, 1e-3);
+      if (top < 0.09) dyeColor.multiplyScalar(0.09 / top);
+      a.dye.set(dyeColor.r, dyeColor.g, dyeColor.b, 0.92);
+    } else a.dye.w = 0;
+    const glow = hexColor(app?.glow);
+    if (glow >= 0) {
+      dyeColor.setHex(glow);
+      a.weaponGlow.set(dyeColor.r, dyeColor.g, dyeColor.b, 2.1);
+    } else a.weaponGlow.w = 0;
+    a.strokeColor = hexColor(app?.trail);
+    a.auraColor = hexColor(app?.aura);
   }
 
   // ── projectiles / zones ─────────────────────────────────────────────────────────────────────────────
@@ -560,6 +599,7 @@ export class EntityLayer {
       }
     }
     this.instancePool.clear();
+    this.lods.dispose();
     for (const list of this.visualPool.values()) for (const v of list) v.dispose?.();
     this.visualPool.clear();
     this.decals.dispose();

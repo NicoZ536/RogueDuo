@@ -58,6 +58,8 @@ export interface GroundStyle {
   paving?: 'crazy' | 'ashlar';
   /** Leaf shadows that fray the rim of every light pool into dappled light (0 / omitted = smooth pools, 1 = dense crown). */
   gobo?: number;
+  /** 0..1: share of a light pool's strength that open earth takes; paving always takes all of it (omitted = 1). */
+  softEarth?: number;
   /** Deliberate standing water (metres): shallow mirrors placed by the kit in addition to the random `puddles`. */
   wet?: readonly { x: number; y: number; r: number }[];
 }
@@ -105,6 +107,8 @@ export interface PaintOptions {
   pools: readonly LightPool[];
   /** Paint only this window of the room (whole metres); the colour canvas has its size. Used for tile changes. */
   region?: { x: number; y: number; w: number; h: number };
+  /** Rasterise the recorded strokes at every n-th pause (default 12; 0 = never, for workers). */
+  flushEvery?: number;
 }
 
 /** True when the medallion fits: walkable ground all around the centre. */
@@ -125,8 +129,8 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
 
 /**
  * The painter in resumable pieces: same picture, same random numbers, but it can be stopped after every stone. The
- * canvas lives in main memory (`willReadFrequently`) and every pause flushes the recorded strokes, so the raster work
- * is paid inside the slice that caused it instead of in one lump at the first read or texture upload.
+ * canvas lives in main memory (`willReadFrequently`) and the recorded strokes are flushed every few pauses, so the
+ * raster work is paid along the way instead of in one lump at the first read.
  */
 export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: readonly GroundProp[], opts: PaintOptions): Steps<GroundArt | null> {
   const W = layout.w;
@@ -152,10 +156,12 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
   const onSigil = (x: number, y: number): boolean => sigil && (x - centre.x) ** 2 + (y - centre.y) ** 2 < MEDALLION_RADIUS ** 2;
   const light: [number, number] = [-opts.shadowDir[0], -opts.shadowDir[1]];
   const area = W * H;
+  const flushEvery = opts.flushEvery ?? 12;
+  let pauses = 0;
   let calls = 0;
   function* pause(every = 1): Steps {
     if (++calls % every !== 0) return;
-    ctx!.getImageData(0, 0, 1, 1);
+    if (flushEvery > 0 && ++pauses % flushEvery === 0) ctx!.getImageData(0, 0, 1, 1);
     yield;
   }
   /** `fn` at random places; a pause after every `every` of them. */
@@ -311,32 +317,32 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
   return { color: canvas, ppm: S, ...baked };
 }
 
-/** Light through a crown: leaf-shaped holes eat into the rim of a pool, loose flecks of light lie beyond it. */
+/** Light through a crown: the shadows of leafy boughs reach into every pool and fray its rim. */
 function leafShadows(c: Ctx, pools: readonly LightPool[], rng: Rand, L: number, amount: number): void {
-  const mark = (x: number, y: number, len: number, a: number, w: number): void => {
-    c.beginPath();
-    c.ellipse(x * L, y * L, len * L, len * w * L, a, 0, 6.283);
-    c.fill();
-  };
+  c.fillStyle = '#383838';
+  c.globalCompositeOperation = 'source-over';
   for (const p of pools) {
-    const n = Math.round(p.r * p.r * 7 * amount);
+    const n = Math.round((3 + p.r * 2.4) * amount);
+    let a = rng.r(0, 6.283);
     for (let i = 0; i < n; i++) {
-      const a = rng.r(0, 6.283);
-      const u = Math.sqrt(rng.n()) * 1.12;
-      const x = p.x + Math.cos(a) * p.r * u;
-      const y = p.y + Math.sin(a) * p.r * u * 0.92;
-      const b = rng.r(0, 6.283);
-      if (rng.n() < (u - 0.3) * 1.5) {
-        c.globalCompositeOperation = 'source-over';
-        c.globalAlpha = 0.85;
-        c.fillStyle = '#3a3a3a';
-        for (let k = 0; k < 3; k++) mark(x + Math.cos(b + k * 1.9) * 0.16, y + Math.sin(b + k * 1.9) * 0.16, rng.r(0.13, 0.26), b + k * 1.9, 0.42);
-      }
-      if (u > 0.72 && rng.n() < 0.4) {
-        c.globalCompositeOperation = 'lighter';
-        c.globalAlpha = Math.min(1, p.strength);
-        c.fillStyle = '#8c8c8c';
-        mark(p.x + Math.cos(a) * p.r * (u + 0.12), p.y + Math.sin(a) * p.r * (u + 0.12) * 0.92, rng.r(0.09, 0.2), b, 0.6);
+      a += (6.283 / n) * rng.r(0.6, 1.4);
+      const reach = Math.min(1.9, p.r * rng.r(0.25, 0.6));
+      const turn = rng.r(-0.7, 0.7);
+      let x = p.x + Math.cos(a) * p.r * 1.02;
+      let y = p.y + Math.sin(a) * p.r * 0.94;
+      const steps = Math.max(3, Math.round(reach / 0.17));
+      for (let k = 0; k < steps; k++) {
+        const dir = a + Math.PI + turn * (k / steps);
+        x += Math.cos(dir) * 0.17;
+        y += Math.sin(dir) * 0.17;
+        const len = 0.24 * (1 - (k / steps) * 0.55);
+        c.globalAlpha = 0.9;
+        for (const s of [-1, 1]) {
+          const la = dir + s * 0.95;
+          c.beginPath();
+          c.ellipse((x + Math.cos(la) * len * 0.8) * L, (y + Math.sin(la) * len * 0.8) * L, len * L, len * 0.4 * L, la, 0, 6.283);
+          c.fill();
+        }
       }
     }
   }
@@ -370,7 +376,7 @@ function* bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: rea
   let calls = 0;
   function* pause(c: Ctx, every = 1): Steps {
     if (++calls % every !== 0) return;
-    c.getImageData(0, 0, 1, 1);
+    if (opts.flushEvery !== 0) c.getImageData(0, 0, 1, 1);
     yield;
   }
   const centre = layout.tags.center ?? { x: W / 2, y: H / 2 };
@@ -482,10 +488,16 @@ function* bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: rea
     for (let k = 0; k < 3; k++) add(ca, x + rng.r(-1, 1) * rad * 0.7, y + rng.r(-1, 1) * rad * 0.4, rad * rng.r(0.6, 1), 0.75);
     blob(ground, x * opts.ppm, y * opts.ppm, rad * 1.6 * opts.ppm, st.waterBed, 0.7);
   }
+  for (const p of st.wet ?? []) {
+    for (let k = 0; k < 6; k++) add(ca, p.x + rng.r(-1, 1) * p.r * 0.6, p.y + rng.r(-1, 1) * p.r * 0.42, p.r * rng.r(0.6, 0.95), 0.75);
+    blob(ground, p.x * opts.ppm, p.y * opts.ppm, p.r * 1.35 * opts.ppm, st.waterBed, 0.3);
+  }
   yield* pause(ca);
   yield* pause(cg);
   yield* pause(cb);
   const water = new TileField(layout.tiles, W, H, (t) => t === Tile.Water, 1, 0);
+  const soft = st.softEarth ?? 1;
+  const paved = soft < 1 ? new TileField(layout.tiles, W, H, (t) => t === Tile.FloorAlt || t === Tile.Bridge, 1, 0) : null;
   // read back in bands: a full plane would be the longest piece of the whole build
   const BAND = 48;
   for (let y0 = 0; y0 < lh; y0 += BAND) {
@@ -498,7 +510,8 @@ function* bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: rea
       for (let x = 0; x < lw; x++) {
         const i = (y * lw + x) * 4;
         const o = ((y0 + y) * lw + x) * 4;
-        light[o] = dr[i] as number;
+        const lit = dr[i] as number;
+        light[o] = paved && lit > 106 ? 106 + (lit - 106) * (soft + (1 - soft) * Math.max(0, Math.min(1, paved.at((x + 0.5) / L, (y0 + y + 0.5) / L) * 2.2 - 0.35))) : lit;
         light[o + 1] = dg[i] as number;
         light[o + 2] = db[i] as number;
         light[o + 3] = Math.max(da[i] as number, Math.min(255, water.at((x + 0.5) / L, (y0 + y + 0.5) / L) * 255));

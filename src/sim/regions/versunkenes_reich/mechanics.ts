@@ -28,7 +28,8 @@ import { hazardContains } from '../../world/hazards';
 import { arenaState, setArena } from './arena_water';
 import { addRuntimeHazard } from './effects';
 import { basinIdle, chargeBasin, hazardsOf, resetBasin, tuneRaft } from './hazards';
-import { difficultyOrder, holdRecord, lightningState } from './patterns_boss';
+import { difficultyOrder, lightningState } from './patterns_boss';
+import { holdRecord } from './patterns_wardens';
 import { ablePlayers, arm, bossParam, echoTime, piece, playerOn, stunBoss } from './util';
 
 const DEG = Math.PI / 180;
@@ -134,12 +135,19 @@ function wheels(w: World, tags: readonly string[], out: Interactable[]): boolean
 }
 const pair: Interactable[] = [];
 
+/** The high water cools the boiler: he takes less damage until the chamber runs dry. */
+function cooled(c: BossMechanicCtx, on: boolean): void {
+  const v = bp(c, 'raeder_cooled', 0.3);
+  if (on && v > 0) addBuff(c.boss, 'vr_gekuehlt', 'Vom Wasser gekühlt', 'drop:frost', vulnerable(-v), 3600, 1, 1, true);
+  else removeBuff(c.boss, 'vr_gekuehlt');
+}
 /** step 0 = locked (cooldown t), 1 = ready, 2 = drained (t left), 3 = the water returns */
 registerBossMechanic(WHEELS, {
   onEnter(c) {
     const s = mechState(c.boss, WHEELS);
     s.reset(c.boss);
     s.t = 4;
+    cooled(c, true);
     if (wheels(c.w, WHEEL_TAGS, pair)) for (const it of pair) arm(it, false, turnWheel, 'Schleusenrad drehen');
   },
   tick(c) {
@@ -175,7 +183,8 @@ registerBossMechanic(WHEELS, {
       const n = hazardsOf(w, 'hz_electrified_water', basins);
       for (let i = 0; i < n; i++) resetBasin(w, basins[i]);
       stunBoss(w, boss, time);
-      addBuff(boss, 'vr_ueberhitzt', 'Überhitzt', 'fire:fire', vulnerable(bp(c, 'raeder_damageTaken', 0.5)), time, 1, 1, true);
+      cooled(c, false);
+      addBuff(boss, 'vr_ueberhitzt', 'Überhitzt', 'flame:fire', vulnerable(bp(c, 'raeder_damageTaken', 0.5)), time, 1, 1, true);
       w.emit({ t: 'announce', text: 'Das Wasser läuft ab', sub: 'Er überhitzt – schlagt zu!', style: 'success' });
       w.vfx('aura_fire_steam', boss.x, boss.y, 0, boss.radius * 2, boss.id);
       w.gainSoulEnergy(10);
@@ -193,6 +202,7 @@ registerBossMechanic(WHEELS, {
     }
     if (s.t > 0) return;
     setArena(w, 'gw_hochwasser');
+    cooled(c, true);
     s.step = 0;
     s.t = bp(c, 'raeder_cooldown', 14);
     for (const it of pair) {
@@ -201,6 +211,7 @@ registerBossMechanic(WHEELS, {
     }
   },
   onLeave(c) {
+    cooled(c, false);
     if (wheels(c.w, WHEEL_TAGS, pair)) for (const it of pair) arm(it, false, null);
     setBossSpecial(c.w, -1);
   },

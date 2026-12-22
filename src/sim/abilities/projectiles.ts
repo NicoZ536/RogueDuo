@@ -120,7 +120,7 @@ export function explodeProjectile(w: World, p: Projectile, except: Actor | null)
     if (!pr.active) continue;
     const dx = pr.x - p.x;
     const dy = pr.y - p.y;
-    if (dx * dx + dy * dy <= (r + pr.radius) * (r + pr.radius)) damageProp(w, pr, p.amount * p.explodeMul, w.getAlive(p.ownerId));
+    if (dx * dx + dy * dy <= (r + pr.radius) * (r + pr.radius)) damageProp(w, pr, p.amount * p.explodeMul, w.getAlive(p.ownerId), p.dtype);
   }
 }
 
@@ -240,12 +240,12 @@ export function stepProjectiles(w: World, dt: number): void {
       let stopped = false;
       for (let k = 0; k < w.props.length; k++) {
         const pr = w.props[k];
-        if (!pr.active) continue;
+        if (!pr.active || pr.passive) continue;
         const dx = pr.x - p.x;
         const dy = pr.y - p.y;
         const rr = pr.radius + p.radius;
         if (dx * dx + dy * dy > rr * rr) continue;
-        damageProp(w, pr, p.amount, w.getAlive(p.ownerId));
+        damageProp(w, pr, p.amount, w.getAlive(p.ownerId), p.dtype);
         if (p.pierce === 0) {
           endProjectile(w, p, null, true);
           stopped = true;

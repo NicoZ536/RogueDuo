@@ -409,7 +409,7 @@ export interface PlayerHud {
   moveSpeed: number;
   radius: number;
   /** Movement modifiers the predictor must mirror. */
-  moveFlags: { inverted: boolean; flying: boolean };
+  moveFlags: { inverted: boolean; flying: boolean; /** Optional, additive: grip override, see MoveParams.slip. */ slip?: number };
   slots: SlotHud[]; // length SLOT_COUNT
   /** Optional, additive: what the dash slot does right now, so the joining device can predict it. `dur` 0 = teleport. */
   dash?: { dist: number; dur: number };

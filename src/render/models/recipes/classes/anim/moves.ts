@@ -209,3 +209,92 @@ export function thrust(st: Stance, o: ThrustOpts): PoseClip {
     ],
   };
 }
+
+/** The same blow with the other hand. First and last key (chain start, idle) are not mirrored but replaced. */
+export function mirrored(st: Stance, c: PoseClip, from: PoseKey | null): PoseClip {
+  const v = (a: V3 | undefined, s: readonly [number, number, number]): V3 | undefined => (a ? [a[0] * s[0], a[1] * s[1], a[2] * s[2]] : undefined);
+  const az = (a: [number, number] | undefined): [number, number] | undefined => (a ? [-a[0], a[1]] : undefined);
+  const n = c.keys.length;
+  const keys = c.keys.slice().sort((a, b) => a.t - b.t);
+  const out: PoseKey[] = keys.map((k, i) => {
+    if (i === 0) return { ...(from ?? rest(st, 0)), t: 0 };
+    if (i === n - 1) return { ...rest(st, k.t), rt: v(k.rt, [1, -1, -1]) };
+    const q: Record<string, unknown> = { ...k, hp: v(k.hp, [-1, 1, 1]), hr: v(k.hr, [1, -1, -1]), tb: v(k.tb, [1, -1, -1]), lk: k.lk ? [k.lk[0], -k.lk[1]] : undefined, R: v(k.L, [-1, 1, 1]), L: v(k.R, [-1, 1, 1]), Rd: az(k.Ld), Ld: az(k.Rd), Rr: k.Lr === undefined ? undefined : -k.Lr, Lr: k.Rr === undefined ? undefined : -k.Rr, eR: k.eL, eL: k.eR, FL: k.FR, FR: k.FL, fl: k.fr, fr: k.fl, rt: v(k.rt, [1, -1, -1]), rp: v(k.rp, [-1, 1, 1]) };
+    for (const name of Object.keys(q)) if (q[name] === undefined) delete q[name];
+    return q as unknown as PoseKey;
+  });
+  return { ...c, keys: out };
+}
+
+export interface CrossOpts {
+  w: number;
+  r: number;
+  from?: PoseKey | null;
+  power?: number;
+  hop?: number;
+  step?: number;
+}
+
+/** Both blades from above, crossing in front of the figure. */
+export function crossCut(st: Stance, o: CrossOpts): PoseClip {
+  const pw = o.power ?? 0.6;
+  const tA = o.w * 0.56;
+  const tI = o.w;
+  const tF = tI + 0.06;
+  const tH = tI + o.r;
+  const end = tH + 0.26;
+  const f1 = feet('R', o.step ?? 0.4, 0.17);
+  const keys: PoseKey[] = [
+    { ...(o.from ?? rest(st, 0)), t: 0 },
+    { t: tA, e: 'out', hp: [0, 0, -0.07], hr: [-6, 0, 0], tb: [-18 - 6 * pw, 0, 0], lk: [4, 0], R: [-66, 44, 0.92], Rd: [-70, 104], Rr: 0, L: [66, 44, 0.92], Ld: [70, 104], Lr: 0, on: 0, ...feet('N'), fl: [0.02, 12], fr: [0.02, 12], rp: [0, 0, 0] },
+    { t: tI, e: 'in', hp: [0, -0.16 - 0.08 * pw, 0.14], hr: [14, 0, 0], tb: [24 + 10 * pw, 0, 0], lk: [10, 0], R: [8, -22, 1], Rd: [26, -16], Rr: 30, L: [-8, -26, 0.96], Ld: [-26, -20], Lr: -30, ...f1, rp: [0, 0, 0] },
+    { t: tF, e: 'out', hp: [0, -0.18 - 0.08 * pw, 0.16], hr: [16, 0, 0], tb: [30 + 10 * pw, 0, 0], R: [52, -44, 0.94], Rd: [104, -26], L: [-52, -48, 0.92], Ld: [-104, -30], ...f1 },
+    { t: tH, e: 'io', hp: [0, -0.16, 0.12], hr: [12, 0, 0], tb: [26, 0, 0], lk: [6, 0], R: [48, -48, 0.9], Rd: [110, -30], L: [-48, -50, 0.9], Ld: [-110, -34], ...f1 },
+    rest(st, end),
+  ];
+  if (o.hop) keys.push({ t: (tA + tI) / 2, e: 'out', rp: [0, o.hop, 0] });
+  return { dur: end, impact: tI, keys };
+}
+
+export interface WhirlOpts {
+  w: number;
+  r: number;
+  from?: PoseKey | null;
+  /** Degrees of the whole turn (negative = to the right). */
+  spin?: number;
+  el?: number;
+  hop?: number;
+  /** Left hand holds something else than a blade (shield, book). */
+  L?: V3;
+  Ld?: [number, number];
+}
+
+/** Coil, then a full turn with the arms stretched: the blades draw a circle around the figure. */
+export function whirl(st: Stance, o: WhirlOpts): PoseClip {
+  const s = o.spin ?? 360;
+  const dir = Math.sign(s);
+  const el = o.el ?? -6;
+  const tA = o.w * 0.55;
+  const tI = o.w;
+  const tE = tI + 0.16;
+  const tH = Math.max(tE + 0.03, tI + o.r);
+  const end = tH + 0.26;
+  const wide = feet('N', 0.2, 0.22);
+  // the blades trail the turn
+  const R: V3 = dir > 0 ? [-84, el, 1] : [-70, el, 1];
+  const Rd: [number, number] = dir > 0 ? [-116, el] : [-40, el];
+  const L: V3 = o.L ?? (dir > 0 ? [70, el, 1] : [84, el, 1]);
+  const Ld: [number, number] = o.Ld ?? (dir > 0 ? [40, el] : [116, el]);
+  const turning = (t: number, a: number, e: PoseKey['e']): PoseKey => ({ t, e, hp: [0, -0.16, 0.02], hr: [6, 0, 0], tb: [8, dir * 14, 0], lk: [4, dir * 20], R, Rd, Rr: 0, L, Ld, Lr: 0, on: 0, eR: [0.4, -0.8, -0.4], eL: [0.4, -0.8, -0.4], ...wide, rt: [0, a, 0] });
+  const keys: PoseKey[] = [
+    { ...(o.from ?? rest(st, 0)), t: 0 },
+    { t: tA, e: 'out', hp: [0, -0.22, -0.02], hr: [10, -dir * 30, 0], tb: [14, -dir * 46, 0], lk: [6, 0], R: dir > 0 ? [-120, -20, 0.8] : [40, -16, 0.8], Rd: dir > 0 ? [-170, 0] : [100, 0], L: o.L ?? (dir > 0 ? [-40, -20, 0.8] : [120, -20, 0.8]), Ld: o.Ld ?? (dir > 0 ? [-100, 0] : [170, 0]), on: 0, ...wide, rt: [0, -s * 0.05, 0] },
+    turning(tI, s * 0.5, 'in'),
+    turning(tI + 0.07, s * 0.82, 'lin'),
+    turning(tE, s, 'out'),
+    { ...turning(tH, s, 'io'), hp: [0, -0.2, 0.03], tb: [12, dir * 24, 0] },
+    { ...rest(st, end), rt: [0, s, 0] },
+  ];
+  if (o.hop) keys.push({ t: tI + 0.02, e: 'out', rp: [0, o.hop, 0] }, { t: tE, e: 'in', rp: [0, 0, 0] });
+  return { dur: end, impact: tI, rate: 50, keys };
+}

@@ -14,6 +14,7 @@
  */
 import { Color, Group } from 'three';
 import { DB } from '../../../data/registry';
+import { Tile } from '../../../sim/api';
 import type { RoomLayout } from '../../../sim/api';
 import type { QualitySettings } from '../../api';
 import { StepsCancelled, drainSteps } from '../../core/steps';
@@ -30,6 +31,8 @@ import { propVisuals } from '../props';
 import { ChunkedMesh } from './chunks';
 import { plantWallSteps } from './planting';
 import type { Species } from './planting';
+import { requestGround } from './groundWorker';
+import type { GroundTicket } from './groundWorker';
 import { RoomGround } from './roomGround';
 import { Bank, buildBankSteps } from './terrain';
 import type { BankStyle } from './terrain';
@@ -46,7 +49,9 @@ export interface RegionLook {
   /** Moss / snow / ash that settles on old stone and bark: colour and amount 0..1. */
   growth: { color: number; amount: number };
   /** Main light pool at the room centre and the smaller ones (count per 100 m², strength). */
-  pools: { radius: number; strength: number; per100: number; small: number };
+  pools: { radius: number; strength: number; per100: number; small: number;
+    /** 0..1: how strongly the small pools keep to the paved way, so that light leads through the room (default 0). */
+    onPath?: number };
   atmosphere: { mist: number; mistColor: number; shafts: number; shaftStrength: number; motes: number; moteColor: number; blink: number; leaves: number; leafColor: number };
   /** Visuals a hero can stand behind (they get the see-through window of getTallPropMaterial). */
   tall: RegExp;
@@ -139,16 +144,22 @@ export class InkEnvironment implements EnvironmentInstance {
 
   private *buildAll(): Steps {
     const layout = this.snapshot();
-    const ground = yield* this.makeGround(layout);
+    // the worker paints while this thread plants
+    const ticket = this.orderGround(layout);
     let growth: Growth | null = null;
+    let ground: RoomGround | null = null;
     try {
       growth = yield* this.makeGrowth(layout);
+      ground = yield* this.makeGround(layout, ticket);
+      this.installGround(ground);
+      this.installGrowth(growth);
+      this.installAtmosphere();
     } finally {
-      if (!growth) ground.dispose();
+      if (!ground) {
+        ticket.abandon();
+        growth?.chunks.dispose();
+      }
     }
-    this.installGround(ground);
-    this.installGrowth(growth);
-    this.installAtmosphere();
   }
 
   // ── painted ground + light cookie ───────────────────────────────────────────────────────────────────────
@@ -166,8 +177,12 @@ export class InkEnvironment implements EnvironmentInstance {
     };
   }
 
-  private *makeGround(layout: RoomLayout): Steps<RoomGround> {
-    return yield* RoomGround.create(layout, this.look.ground, this.groundProps(layout), this.paintOptions(), this.quality.preset === 'low', this.ctx.gpu);
+  private orderGround(layout: RoomLayout): GroundTicket {
+    return requestGround(layout, this.look.ground, this.groundProps(layout), this.paintOptions(), this.ctx.steps !== undefined);
+  }
+
+  private *makeGround(layout: RoomLayout, ticket: GroundTicket): Steps<RoomGround> {
+    return yield* RoomGround.create(layout, this.look.ground, this.paintOptions(), ticket, this.quality.preset === 'low', this.ctx.gpu);
   }
 
   private installGround(next: RoomGround): void {
@@ -273,6 +288,7 @@ export class InkEnvironment implements EnvironmentInstance {
       const x = 1.5 + rnd.n() * (W - 3);
       const y = 1.5 + rnd.n() * (H - 3);
       if (wall.at(x, y) > 0.2) continue;
+      if (this.look.pools.onPath && layout.tiles[Math.floor(y) * W + Math.floor(x)] !== Tile.FloorAlt && rnd.n() < this.look.pools.onPath) continue;
       const r = 1.5 + rnd.n() * 1.6;
       // pools never merge into one flat lit floor
       if (pools.some((p) => Math.hypot(p.x - x, p.y - y) < (p.r + r) * 0.85)) continue;
@@ -372,9 +388,18 @@ export class InkEnvironment implements EnvironmentInstance {
   private *refresh(d: Dirty): Steps {
     const layout = this.snapshot();
     if (d.growth) this.installGrowth(yield* this.makeGrowth(layout));
-    if (d.ground) this.installGround(yield* this.makeGround(layout));
+    if (d.ground) {
+      const ticket = this.orderGround(layout);
+      let next: RoomGround | null = null;
+      try {
+        next = yield* this.makeGround(layout, ticket);
+      } finally {
+        if (!next) ticket.abandon();
+      }
+      this.installGround(next);
+    }
     else if (d.tiles.length > 0 && this.ground) {
-      yield* this.ground.patch(layout, this.look.ground, this.groundProps(layout), d.tiles, this.ctx.gpu);
+      yield* this.ground.patch(layout, this.look.ground, this.groundProps(layout), d.tiles, this.ctx.gpu, this.ctx.steps !== undefined);
     }
   }
 

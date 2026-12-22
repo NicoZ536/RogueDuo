@@ -13,7 +13,7 @@ export const FK_HAZARDS: HazardDef[] = [
     id: 'hz_ice_floor',
     name: 'Glatteis',
     desc: 'Blankes Eis: Ihr beschleunigt und bremst träge, Ausweichschritte tragen weiter. Wer nicht aufpasst, rutscht in die nächste Gefahr.',
-    script: 'slippery',
+    script: 'fk_ice_floor',
     params: {
       tile: 4, // Tile.Ice; zones tagged 'slippery' apply the same rules
       accelMul: 0.3, // acceleration −70 %
@@ -28,7 +28,7 @@ export const FK_HAZARDS: HazardDef[] = [
     id: 'hz_frost_aura',
     name: 'Kälte',
     desc: 'In offenen Räumen steigt die Kälte. Feuerschalen und Rastfeuer senken sie; wer nah beim Partner bleibt, friert nur halb so schnell. Ist das Maß voll, erstarrt ihr.',
-    script: 'freezing',
+    script: 'fk_frost_aura',
     params: {
       max: 100,
       risePerSec: 3, // alone: full after ~33 s of combat
@@ -56,7 +56,7 @@ export const FK_HAZARDS: HazardDef[] = [
     id: 'hz_freeze_zone',
     name: 'Gefrierfeld',
     desc: 'Der Boden atmet aus, und was darauf steht, erstarrt. Das Feld kündigt sich anderthalb Sekunden lang an – auch den Hohlen.',
-    script: 'periodic_zone',
+    script: 'fk_freeze_zone',
     params: {
       shape: 0, // 0 = circle (radius), 1 = rect (halfWidth × halfLength); set per instance by the generator
       radius: 2.5,

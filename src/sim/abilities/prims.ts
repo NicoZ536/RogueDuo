@@ -80,7 +80,7 @@ export function hitProps(c: CastCtx, x: number, y: number, r: number, coeff: num
     const dx = pr.x - x;
     const dy = pr.y - y;
     const rr = r + pr.radius;
-    if (dx * dx + dy * dy <= rr * rr) damageProp(w, pr, c.wd * coeff, c.actor);
+    if (dx * dx + dy * dy <= rr * rr) damageProp(w, pr, c.wd * coeff, c.actor, c.ab.dtype);
   }
 }
 
@@ -286,7 +286,7 @@ export function blastNow(w: World, d: Delayed): void {
     if (!pr.active) continue;
     const dx = pr.x - d.x;
     const dy = pr.y - d.y;
-    if (dx * dx + dy * dy <= (d.radius + pr.radius) * (d.radius + pr.radius)) damageProp(w, pr, d.amount, src);
+    if (dx * dx + dy * dy <= (d.radius + pr.radius) * (d.radius + pr.radius)) damageProp(w, pr, d.amount, src, d.dtype);
   }
   if (d.vfx) w.vfx(d.vfx, d.x, d.y, d.dir, d.radius);
   if (d.ownerPlayer >= 0 && d.tags) synergyOnAbilityAt(w, d.ownerPlayer, src, d.tags, d.x, d.y, d.radius, null, d.abilityId);

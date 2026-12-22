@@ -17,6 +17,8 @@ import type { Rig, RigChain } from '../models/rig';
 import { addEuler, blendPoses, postRotate, sampleClip } from './clip';
 import type { CompiledClip } from './clip';
 import { clipSetFor, getCompiledClip, getGripClip } from './clipsets';
+import { HANG_STATE, ROPE_STATE, hang, hangTargets, thighSwing, updateRope } from './cloth';
+import type { FrameMotion } from './cloth';
 
 const A_IDLE = 0;
 const A_WALK = 1;
@@ -52,6 +54,8 @@ export interface AnimInput {
   anim: number;
   animSeq: number;
   animDur: number;
+  /** Seconds from the start of the action to its contact; negative = unknown, animDur is used (see entities/impact.ts). */
+  windup?: number;
   animTime: number;
   /** Velocity in the model's local frame, already divided by the visual scale (m/s): forward (+Z), left (+X). */
   forward: number;
@@ -64,7 +68,7 @@ export interface AnimInput {
 }
 
 export function createAnimInput(): AnimInput {
-  return { anim: 0, animSeq: 0, animDur: 0, animTime: 0, forward: 0, side: 0, turnRate: 0, mode: 0, stunned: false, frozen: false };
+  return { anim: 0, animSeq: 0, animDur: 0, windup: -1, animTime: 0, forward: 0, side: 0, turnRate: 0, mode: 0, stunned: false, frozen: false };
 }
 
 export const AnimMode = { Normal: MODE_NORMAL, Downed: MODE_DOWNED, Dead: MODE_DEAD } as const;
@@ -102,6 +106,13 @@ export class Animator {
   private readonly idleScale: number;
   private readonly tempo: number;
   private readonly chainState: Float32Array;
+  /** Hanging cloth (one block per chain) followed by the ropes (one block per bone); null = rig has neither. */
+  private readonly clothState: Float32Array | null;
+  private readonly motion: FrameMotion = { forward: 0, side: 0, turn: 0 };
+  private readonly thighL: number;
+  private readonly thighR: number;
+  private clothFresh = true;
+  private lastTau = 0;
   private seed = 0;
   private started = false;
   private idleT = 0;
@@ -151,6 +162,9 @@ export class Animator {
     let chainBones = 0;
     for (const c of rig.chains) chainBones += c.bones.length;
     this.chainState = new Float32Array(chainBones * 4);
+    this.clothState = rig.chains.some((c) => c.hang > 0 || c.rope) ? new Float32Array(rig.chains.length * HANG_STATE + chainBones * ROPE_STATE) : null;
+    this.thighL = rig.index.get('thigh_L') ?? -1;
+    this.thighR = rig.index.get('thigh_R') ?? -1;
     const death = getCompiledClip(this.set, A_DEATH, rig);
     this.deathLength = death.dur / this.tempo;
     resetPose(this.pose, rig.count);
@@ -180,6 +194,8 @@ export class Animator {
     this.deadTime = 0;
     this.timeScale = 1;
     this.chainState.fill(0);
+    this.clothState?.fill(0);
+    this.clothFresh = true;
   }
 
   /** Play a one-shot clip that is not driven by the sim (spawn, local hit reaction). Sim actions override it. */
@@ -239,7 +255,13 @@ export class Animator {
     }
     if (input.anim !== this.curAnim || input.animSeq !== this.curSeq) {
       const loco = input.anim <= A_RUN;
-      if (this.curAnim !== -1 && !(loco && this.action === null)) this.beginTransition(loco ? 0.16 : 0.07);
+      const done = this.action;
+      // the sim is through with the action: let the blow run out instead of dropping the pose
+      if (loco && done && !done.loop && !done.hold && done.loopFrom < 0 && this.lastTau > Math.max(0.02, done.impact) && this.lastTau < done.dur - 0.03 && !input.stunned) {
+        this.localClip = done;
+        this.localAnim = this.curAnim;
+        this.localT = this.lastTau;
+      } else if (this.curAnim !== -1 && !(loco && this.action === null)) this.beginTransition(loco ? 0.16 : 0.07);
       this.curAnim = input.anim;
       this.curSeq = input.animSeq;
       if (loco) this.action = null;
@@ -288,7 +310,9 @@ export class Animator {
       // action from the sim
       const action = this.action;
       if (action) {
-        let tau = Animator.warp(action, Math.max(0, input.animTime), input.animDur, this.tempo);
+        const contact = input.windup !== undefined && input.windup >= 0 ? Math.max(0.045, input.windup) : input.animDur;
+        let tau = Animator.warp(action, Math.max(0, input.animTime), contact, this.tempo);
+        this.lastTau = tau;
         let w = 1;
         if (action.loopFrom >= 0) {
           if (tau > action.dur) tau = action.loopFrom + ((tau - action.loopFrom) % (action.dur - action.loopFrom));
@@ -306,7 +330,7 @@ export class Animator {
         if (this.localT >= c.dur) {
           this.localClip = null;
           this.localAnim = -1;
-        } else sampleClip(c, this.localT, pose, w);
+        } else sampleClip(c, this.localT, pose, w, 1 - Math.max(this.walkW * 0.9, this.runW));
       }
     }
 
@@ -363,6 +387,7 @@ export class Animator {
       const settle = this.mode === MODE_DEAD ? Math.max(0, 1 - this.deadTime * 2.5) : 1;
       pose[o + 5] = (pose[o + 5] as number) + (this.hover + Math.sin(t * 2.1) * this.bob) * settle;
     }
+    if (this.clothState) computeWorld(rig, pose, this.world);
     this.updateChains(dt, t, fwd, side, input.turnRate);
     this.updateSpinners(t);
 
@@ -379,12 +404,30 @@ export class Animator {
     const h = Math.min(0.05, dt) / steps;
     const f = Math.max(-7, Math.min(7, fwd));
     const sd = Math.max(-7, Math.min(7, side));
-    const tr = Math.max(-10, Math.min(10, turnRate));
+    const cloth = this.clothState;
+    const motion = this.motion;
+    motion.forward = fwd * dt;
+    motion.side = side * dt;
+    motion.turn = turnRate * dt;
+    let ro = chains.length * HANG_STATE;
     let so = 0;
     for (let ci = 0; ci < chains.length; ci++) {
       const c = chains[ci] as RigChain;
       const n = c.bones.length;
+      const rope = ro;
+      ro += n * ROPE_STATE;
+      if (c.rope && cloth) {
+        updateRope(this.rig, c, pose, this.world, cloth, rope, this.clothFresh, dt, motion, t);
+        so += n * 4;
+        continue;
+      }
       const vertical = Math.abs(c.dir[1]) > 0.7;
+      const hangs = vertical && c.hang > 0 && cloth !== null && c.dir[1] < 0;
+      let tr = Math.max(-10, Math.min(10, turnRate));
+      if (hangs) {
+        hangTargets(c, this.world, cloth, ci * HANG_STATE, dt);
+        tr = Math.max(-14, Math.min(14, tr + hang.yawRate));
+      }
       let t1: number;
       let t2: number;
       if (vertical) {
@@ -399,15 +442,46 @@ export class Animator {
       t1 = Math.max(-1.1, Math.min(1.1, t1));
       t2 = Math.max(-1.1, Math.min(1.1, t2));
       const sway = c.sway * DEG;
+      // hanging: share of the swing per bone; into the body only the free end below the hips may follow
+      let h1 = 0;
+      let h2 = 0;
+      let into = false;
+      let push = 0;
+      if (hangs) {
+        const back = c.dir[2] < 0;
+        h1 = hang.a1 * c.hang;
+        h2 = hang.a2 * c.hang;
+        into = back ? h1 < 0 : h1 > 0;
+        // a fast turn throws the cloth outwards
+        t1 += (back ? 1 : -1) * Math.min(0.7, Math.abs(tr) * 0.045);
+        if (c.parent === this.rig.sem.body && this.thighL >= 0) {
+          const l = thighSwing(pose, this.thighL);
+          const r = thighSwing(pose, this.thighR);
+          push = back ? Math.max(0, -Math.min(l, r)) * 0.9 : -Math.max(0, l, r) * 0.95;
+        }
+      }
       for (let i = 0; i < n; i++, so += 4) {
         const share = (0.7 + (n > 1 ? (0.6 * i) / (n - 1) : 0)) / n;
-        const g1 = t1 * share + sway * Math.sin(t * 1.3 + i * 0.9 + ci * 2.1);
-        const g2 = t2 * share + sway * 0.7 * Math.sin(t * 0.9 + i * 1.3 + ci * 1.3 + 1.7);
+        let g1 = t1 * share + sway * Math.sin(t * 1.3 + i * 0.9 + ci * 2.1);
+        let g2 = t2 * share + sway * 0.7 * Math.sin(t * 0.9 + i * 1.3 + ci * 1.3 + 1.7);
         const stiff = c.stiffness * (1 - 0.14 * i);
         let a1 = st[so] as number;
         let a2 = st[so + 1] as number;
         let v1 = st[so + 2] as number;
         let v2 = st[so + 3] as number;
+        if (hangs) {
+          const k1 = n === 1 ? 1 : into ? (i === 0 ? 0.12 : i === 1 ? 0.18 : 0.7 / (n - 2 || 1)) : i === 0 ? 0.6 : 0.4 / (n - 1);
+          const k2 = n === 1 ? 1 : i === 0 ? 0.6 : 0.4 / (n - 1);
+          g1 += h1 * k1;
+          g2 += h2 * k2;
+          // the cloth stays where it is while the body turns under it, then swings after
+          a1 += hang.d1 * k1 * c.hang;
+          a2 += hang.d2 * k2 * c.hang;
+          if (push !== 0 && i === 0) {
+            if (push < 0 ? g1 > push : g1 < push) g1 = push;
+            if (push < 0 ? a1 > push * 0.85 : a1 < push * 0.85) a1 = push * 0.85;
+          }
+        }
         for (let s = 0; s < steps; s++) {
           v1 += (stiff * (g1 - a1) - c.damping * v1) * h;
           v2 += (stiff * (g2 - a2) - c.damping * v2) * h;
@@ -428,6 +502,7 @@ export class Animator {
         else postRotate(pose, bone, s1 * c2, c1 * s2, s1 * s2, c1 * c2);
       }
     }
+    this.clothFresh = false;
   }
 
   private updateSpinners(t: number): void {

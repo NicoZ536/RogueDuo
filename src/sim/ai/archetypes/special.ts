@@ -8,7 +8,7 @@
  *             the 'stealth' status (first hit out of stealth is a guaranteed critical hit) · stealthTime (6)
  *   burrower  surface (5 s above ground) · dive (0.6 s) · under (4 s max below) · tunnelSpeed (1.8) ·
  *             emergeDist (1.4) · startBurrowed (0). Attacks with `emerge: 1` are used when it surfaces.
- *   support   min (7) / max (12) · lastStand (1) 1 = without allies it fights like a chaser
+ *   support   min (7) / max (12) · lastStand (1) 1 = without allies (other than supporters) it fights like a chaser
  *   boss      style (0 melee | 1 ranged band | 2 stationary) · stop · orbit (0) · min / max · turnRate (240 °/s) ·
  *             comboGap (0.5 s between two attacks) · walk (1) speed factor
  */
@@ -16,7 +16,7 @@ import { ANIM_IDS } from '../../../data/types';
 import { STATUS_IDS } from '../../../shared/ids';
 import { EntFlag } from '../../api';
 import { applyStatus } from '../../combat/status';
-import { CC, type Actor } from '../../core/entities';
+import { CC, TEAM_ENEMY, type Actor } from '../../core/entities';
 import { AI_IDLE, registerAiArchetype } from '../../enemies/ai';
 import type { AiCtx } from '../../enemies/types';
 import { Brain, PICK_ASSASSIN, aiBegin, commit, initBrain, replan, setMode, threatPick } from '../brain';
@@ -194,12 +194,31 @@ registerAiArchetype('burrower', {
 
 // ── support ──────────────────────────────────────────────────────────────────────────────────────────────────
 
+const pack: Actor[] = [];
+/**
+ * Is anybody left who fights for this supporter? Other supporters do not count: two healers hiding behind each other
+ * would drag the end of a wave out forever. Checked twice a second (b.n[4] = next check, b.n[5] = result).
+ */
+function hasFighters(c: AiCtx, b: Brain): boolean {
+  if (c.w.time < b.n[4]) return b.n[5] > 0;
+  b.n[4] = c.w.time + 0.5;
+  b.n[5] = 0;
+  const n = c.w.hash.query(c.e.x, c.e.y, 15, TEAM_ENEMY, pack);
+  for (let i = 0; i < n; i++) {
+    const a = pack[i];
+    if (a === c.e || !a.enemyDef || !a.targetable || a.passive || a.enemyDef.ai.archetype === 'support') continue;
+    b.n[5] = 1;
+    break;
+  }
+  return b.n[5] > 0;
+}
+
 registerAiArchetype('support', {
   ...BASE,
   think(c) {
     const b = aiBegin(c);
     if (!b || !replan(c, b)) return;
-    const alone = packCentroid(c, 15) === 0;
+    const alone = packCentroid(c, 15) === 0 || !hasFighters(c, b);
     if (alone && c.p('lastStand', 1) > 0) {
       if (pickAttack(c, isNotSupportAttack)) return hold(c, b);
       meleeMove(c);

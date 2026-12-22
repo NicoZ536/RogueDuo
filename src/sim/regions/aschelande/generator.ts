@@ -119,26 +119,6 @@ function freeWays(b: RoomBuilder): void {
     }
   }
 }
-/**
- * Entry points of the enemies must stand free of props (the shared picker only keeps two metres from the centre of
- * large ones, and the repair pass would then clear the prop away — landmarks included). Blocked points are replaced.
- */
-function clearEntries(b: RoomBuilder): void {
-  const list = b.meta.enemySpawns;
-  if (list.length === 0) return;
-  const l = b.l;
-  const want = list.length;
-  const free = reach(l, walkMask(l), l.spawns[0]);
-  for (let i = list.length - 1; i >= 0; i--) if (!free[cellOf(l, list[i])]) list.splice(i, 1);
-  for (let t = 0; t < 400 && list.length < want; t++) {
-    const x = b.rng.range(3, l.w - 3);
-    const y = b.rng.range(4, l.h - 6);
-    const c = Math.floor(y) * l.w + Math.floor(x);
-    if (!free[c] || dist2(x, y, l.spawns[0].x, l.spawns[0].y) < 81 || list.some((p) => dist2(p.x, p.y, x, y) < (t < 200 ? 9 : 3))) continue;
-    list.push({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
-  }
-}
-
 interface HazardPlan {
   nests: readonly [number, number];
   geysers: readonly [number, number];
@@ -156,7 +136,7 @@ function hazards(b: RoomBuilder, calm: boolean, h: HazardPlan): void {
     if (l.weather === 'ember_rain') addHazard(l, 'hz_ember_rain', 'circle', l.tags.center.x, l.tags.center.y, 0, { phase: b.rng.range(0, 2) });
   }
   freeWays(b);
-  clearEntries(b);
+  kit.clearEntries(b);
   kit.floes(b, 0.12);
   kit.lavaGlow(b, 5);
   kit.lavaRule(l);

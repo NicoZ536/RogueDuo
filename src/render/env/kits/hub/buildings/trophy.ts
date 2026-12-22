@@ -33,13 +33,13 @@ export function trophy(l: number): P[] {
   const xs = l >= 4 ? [-1.8, -0.62, 0.62, 1.8] : [-1.75, 1.75];
   for (const x of xs) out.push(...column(h - 0.35, 0.2, x, z, 0.06, false, clean));
   if (l === 2) {
-    out.push(beam([-2.0, h + 0.14, z], [2.0, h + 0.14, z], 0.1, 6), ...roof(4.3, 1.3, 0.42, [0, h + 0.75, -2.05], 0, { seed: 3250, rows: 3, color: 0x7a5f48, mat: 'wood', holes: 0.1 }), ...scaffold(1.95, 0.1, 1.7, 0.8));
+    out.push(beam([-2.0, h + 0.14, z], [2.0, h + 0.14, z], 0.1, 6), ...roof(4.3, 1.3, 0.42, [0, h + 0.75, -2.05], 0, { seed: 3250, rows: 3, color: 0x5c4638, mat: 'wood', holes: 0.1 }), ...scaffold(1.95, 0.1, 1.7, 0.8));
   } else {
     out.push(...wall(-2.1, 2.1, z, h + 0.02, [1, 1], { seed: 3260, course: 0.3, thick: 0.56, bond: 0.84, clean }));
     // pediment: stepped stones between two raking cornices
     for (let c = 0; c < 3; c++) out.push(...wall(-1.6 + c * 0.5, 1.6 - c * 0.5, z, h + 0.32 + c * 0.3, [1, 1], { seed: 3270 + c * 7, course: 0.3, thick: 0.34, bond: 0.7, clean }));
     out.push(...pair(beam([2.3, h + 0.3, z + 0.03], [0, h + 1.5, z + 0.03], 0.11, 4, { color: RK.stoneLight, mat: 'stone' })), ...sun(0.29, [0, h + 0.72, z + 0.24], [90, 0, 0], RK.corona, 1), ...rays(11, 0.38, 0.62, 0.045, [0, h + 0.72, z + 0.2], { a0: -90, arc: 180 }));
-    for (const s of [-1, 1]) out.push(...roof(1.2, 2.3, 1.22, [0, h + 1.52, -1.42], s * 90, { seed: 3280 + s, rows: 5, color: 0x6d4450, w: 0.4 }));
+    for (const s of [-1, 1]) out.push(...roof(1.2, 2.3, 1.22, [0, h + 1.52, -1.42], s * 90, { seed: 3280 + s, rows: 5, color: 0x5e323c, w: 0.4 }));
   }
   // trophies on the wall
   out.push(...skull([0, 1.95, -1.4], [10, 0, 0], l >= 4 ? 1.35 : 1.15, 1.2), ...arms('shield', [-1.1, 1.55, -1.5], [0, 0, 0], 0.9), ...arms('sword', [1.32, 1.2, -1.5], [0, 0, 24], 0.95), ...arms('axe', [0.88, 1.2, -1.5], [0, 0, -24], 0.95));

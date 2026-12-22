@@ -42,7 +42,7 @@ export { registerPropVisual, registerInteractableVisual, propVisuals, interactab
 export type { StaticVisualDef, StaticLight } from './env/props';
 
 // VFX
-export { registerVfx, registerVfxLayer, vfxHandlers, PulseKind } from './vfx/system';
+export { registerVfx, registerVfxLayer, vfxHandlers } from './vfx/system';
 export type { VfxHandler, VfxLayer, VfxLayerFactory, VfxEvent, VfxSystem } from './vfx/system';
 
 // environment + lighting

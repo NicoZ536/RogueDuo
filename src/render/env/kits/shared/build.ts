@@ -39,7 +39,7 @@ export const RK = {
   cyan: 0x44e6cf,
   ember: 0xff6a2c,
   violet: 0x9b6cff,
-  red: 0x8e3632,
+  red: 0x7f423c,
   blue: 0x43517e,
   green: 0x4f6b52,
   plum: 0x5f4069,
@@ -175,6 +175,7 @@ export function sun(r: number, pos: V3, rot: V3 = [90, 0, 0], color: number = RK
   return [
     { shape: 'cyl', bone: B, r, h: Math.max(0.03, r * 0.2), sides: 20, pos, rot, color: RK.disc, mat: 'metal', gloss: 0.4 },
     { shape: 'torus', bone: B, r: r * 1.12, tube: Math.max(0.012, r * 0.09), segs: 22, sides: 5, pos, rot, color, emissive: glow },
+    ...(r < 0.1 ? [] : place(rays(12, r * 1.24, r * 1.66, r * 0.1, [0, 0, 0], { color: glow ? color : undefined, emissive: glow || undefined, depth: Math.max(0.02, r * 0.1) }), { bone: B, pos, rot: [rot[0] - 90, rot[1], rot[2]] })),
   ];
 }
 /** Corona rays as gilt wedges in the XY plane around `pos`. */
@@ -226,7 +227,7 @@ export function roof(width: number, run: number, drop: number, pos: V3, yaw: num
   const seed = o.seed ?? 0;
   const len = Math.hypot(run, drop);
   const pitch = (Math.atan2(drop, run) * 180) / Math.PI;
-  const w = o.w ?? 0.36;
+  const w = o.w ?? 0.3;
   const n = Math.max(1, Math.round(width / w));
   const local: P[] = [{ shape: 'box', bone: B, size: [width * 0.97, 0.05, len * 0.98], pos: [0, -drop / 2 - 0.05, run / 2], rot: [pitch, 0, 0], color: o.under ?? RK.woodDark, shade: 0.8, mat: 'wood' }];
   for (let r = 0; r < rows; r++) {
@@ -314,12 +315,25 @@ export function hanging(w: number, h: number, color: number, pos: V3, o: { yaw?:
 // ── light ──────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Engraved flame: twisted tongues, ember outside, corona gold inside. */
-export function flame(x: number, y: number, z: number, h: number, seed = 0, color: number = RK.ember, core: number = RK.corona): P[] {
-  const r = h * 0.24;
-  return [
-    { shape: 'lathe', bone: B, profile: [[r * 0.2, 0], [r, h * 0.2], [r * 0.66, h * 0.52], [r * 0.12, h]], sides: 7, lobes: 3, lobeDepth: 0.24, lobeTwist: 70 + hash(seed) * 40, pos: [x, y, z], rot: [0, hash(seed + 1) * 120, (hash(seed + 2) - 0.5) * 8], color, emissive: 1 },
-    { shape: 'lathe', bone: B, profile: [[r * 0.1, 0.01], [r * 0.56, h * 0.2], [r * 0.34, h * 0.45], [0.004, h * 0.74]], sides: 6, lobes: 3, lobeDepth: 0.2, lobeTwist: -60, pos: [x, y, z + r * 0.25], color: core, emissive: 1 },
-  ];
+export function flame(x: number, y: number, z: number, h: number, seed = 0, color: number = 0xd64812, core: number = 0xffae3c): P[] {
+  // tongues as curling blades: a broad outer sheaf, a pale heart in front. 'foliage' lets them lean in the wind.
+  const out: P[] = [];
+  const tongue = (dx: number, dz: number, hh: number, r: number, bend: number, c: number): P => ({
+    shape: 'loft',
+    bone: B,
+    path: [[dx, 0, dz, r * 0.55, r * 0.45], [dx * 1.25 - bend * 0.3, hh * 0.24, dz, r, r * 0.72], [dx * 0.9 + bend * 0.35, hh * 0.55, dz, r * 0.62, r * 0.5], [dx * 0.6 - bend * 0.25, hh * 0.82, dz * 0.7, r * 0.26, r * 0.22], [dx * 0.5 + bend * 0.45, hh, dz * 0.6, 0.004]],
+    side: [1, 0, 0],
+    sides: 6,
+    subdiv: 1,
+    capStart: 'none',
+    color: c,
+    emissive: 1,
+    mat: 'foliage',
+  });
+  const s = hash(seed) > 0.5 ? 1 : -1;
+  out.push(tongue(0, 0, h, h * 0.2, s * h * 0.12, color), tongue(-h * 0.17 * s, h * 0.03, h * 0.62, h * 0.12, -s * h * 0.1, color), tongue(h * 0.18 * s, h * 0.02, h * (0.42 + hash(seed + 1) * 0.16), h * 0.11, s * h * 0.09, color));
+  out.push(tongue(0, h * 0.14, h * 0.58, h * 0.11, -s * h * 0.07, core));
+  return place(out, { bone: B, pos: [x, y, z], rot: [0, (hash(seed + 2) - 0.5) * 40, 0] });
 }
 /** A candle with a small gold flame. */
 export function candle(x: number, y: number, z: number, h: number, lit = true): P[] {

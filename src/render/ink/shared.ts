@@ -101,6 +101,8 @@ export interface InkSharedUniforms {
   uHero: { value: [Vector4, Vector4] };
   /** Moss that settles on old stone and bark: rgb, a = amount 0..1 (0 = none; set by the environment kit). */
   uMoss: { value: Vector4 };
+  /** Shading detail from the quality settings: x = liquids (1 full, 0 simple). */
+  uDetail: { value: Vector4 };
   tInkNoise: { value: Texture };
   tLightMap: { value: Texture };
   /** Legacy (pre-ink) names kept so the portrait studio / renderer wiring stays source compatible. */
@@ -120,6 +122,7 @@ export const inkShared: InkSharedUniforms = {
   uTime: { value: 0 },
   uHero: { value: [new Vector4(0, 0, 1, 0), new Vector4(0, 0, 1, 0)] },
   uMoss: { value: new Vector4(0.13, 0.17, 0.07, 0) },
+  uDetail: { value: new Vector4(1, 0, 0, 0) },
   tInkNoise: { value: inkNoiseTexture },
   tLightMap: { value: neutralLightMap },
   uRimColor: { value: new Color(0x8f86ff) },
