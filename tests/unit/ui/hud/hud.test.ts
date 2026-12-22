@@ -273,7 +273,8 @@ describe('HUD patching', () => {
 
   it('reconnect overlay: countdown, "Allein fortsetzen" only for the host', () => {
     boot('reconnect', 'host');
-    for (let i = 0; i < 20; i++) hud.update(0.05, game, game.update(0.05));
+    // the stand-in reports its link after 0.8 s; the countdown starts with the lost link
+    for (let i = 0; i < 40; i++) hud.update(0.05, game, game.update(0.05));
     const overlay = root.querySelector('.rdh-reconnect') as HTMLElement;
     expect(overlay.hidden).toBe(false);
     expect(hud.blocking).toBe(true);

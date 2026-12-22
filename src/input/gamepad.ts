@@ -20,6 +20,18 @@ export interface GamepadOptions {
   activity(): void;
 }
 
+/** Pads the browser reports as connected, without the one at index `lost`. */
+function countPads(lost: number): number {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return 0;
+  try {
+    let n = 0;
+    for (const p of navigator.getGamepads()) if (p && p.connected && p.index !== lost) n++;
+    return n;
+  } catch {
+    return 0; // blocked by a permissions policy
+  }
+}
+
 export class GamepadInput {
   /** Movement / aim in screen axes. */
   x = 0;
@@ -35,15 +47,18 @@ export class GamepadInput {
 
   constructor(private readonly o: GamepadOptions) {
     if (typeof window === 'undefined') return;
+    // the browser announces a pad once per page: one that is already in use must be found here
+    this.connected = countPads(-1);
     window.addEventListener('gamepadconnected', this.onConnect);
     window.addEventListener('gamepaddisconnected', this.onDisconnect);
   }
 
   private onConnect = (): void => {
-    this.connected++;
+    this.connected = Math.max(1, countPads(-1));
   };
-  private onDisconnect = (): void => {
-    this.connected = Math.max(0, this.connected - 1);
+  private onDisconnect = (e: Event): void => {
+    // some browsers still list the lost pad while this event runs
+    this.connected = countPads((e as GamepadEvent).gamepad?.index ?? -1);
     if (this.connected === 0) this.reset();
   };
 
@@ -59,7 +74,10 @@ export class GamepadInput {
         break;
       }
     }
-    if (!pad) return;
+    if (!pad) {
+      if (this.prev !== 0 || this.x !== 0 || this.y !== 0) this.reset();
+      return;
+    }
     this.apply(pad.axes, pad.buttons);
   }
 
@@ -105,7 +123,12 @@ export class GamepadInput {
     }
   }
 
+  /** Neutral again: buttons that were held are let go without casting. */
   reset(): void {
+    for (let i = 0; i < PAD_BUTTONS.length; i++) {
+      const id = PAD_BUTTONS[i];
+      if (id && (this.prev & (1 << i)) !== 0) this.o.core.release(id, true);
+    }
     this.x = this.y = 0;
     this.aimActive = false;
     this.prev = 0;

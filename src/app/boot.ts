@@ -15,10 +15,15 @@ import type { NetConfig, NetSession } from '../net/api';
 import { createProfileStore } from '../save';
 import type { Settings } from '../save/schema';
 import { refreshQuests, setActiveClass } from '../meta';
+import { attachJoinAssist, type JoinAssist } from '../ui/screens/lobby/joinAssist';
+import { handshakeOf } from '../ui/screens/lobby/common';
+import { forgetRejoin, touchRejoin } from '../ui/screens/rejoin';
+import { setAppReload } from '../ui/screens/reload';
+import { ReconnectQr } from '../ui/game/reconnectQr';
 import { AppearanceSync } from './session/appearance';
 import { setCutsceneReplayHook } from '../ui/panels/codex';
 import { replayCutscene } from '../ui/game/replay';
-import { createUi, getLobbySession, hasPanel, setClassSelector, type UiRoot } from '../ui';
+import { createUi, getLobbySession, hasPanel, openWorldPanel, setClassSelector, type UiRoot } from '../ui';
 import { installGameUi, type GameUi } from '../ui/game';
 import { initPwa } from '../pwa';
 import { createDynamicQuality, createPerfMonitor, presetFromReport, runBenchmark, type DynamicQuality, type PerfMonitor } from '../perf';
@@ -56,6 +61,7 @@ class App {
   loop!: GameLoop;
   director!: AudioDirector;
   game: SessionGame | null = null;
+  ctx!: AppContext;
   private netConfig!: NetConfig;
   private lastFrame: FrameView | null = null;
   private sessionUnsubs: (() => void)[] = [];
@@ -132,6 +138,39 @@ class App {
     this.monitor.reset();
     this.loop.notifySession(game);
     ui.show('game', { reconnectWindow: this.netConfig.reconnectWindowMs / 1000 });
+    if (game.session) this.attachRejoin(game, game.session);
+  }
+
+  /** The way back into the running session for a partner who had to restart the app. */
+  private attachRejoin(game: SessionGame, session: NetSession): void {
+    const { ui } = this;
+    if (session.role === 'client') {
+      // this device may be the one that gets restarted: keep the ticket for the main menu
+      this.sessionUnsubs.push(session.on('state', (s) => s.link === 'connected' && touchRejoin(s.ticket)));
+      return;
+    }
+    // host: confirm typed codes inside the game; show the code over the reconnect overlay and the pause menu
+    const handshake = handshakeOf(session);
+    let codes: ReconnectQr | null = null;
+    const assist: JoinAssist = attachJoinAssist(ui, session, {
+      // over a running fight the button would sit on the controls; offline the overlay has its own button
+      offer: (s) => codes === null && (ui.topPanel === 'pause' || (!handshake && s.link === 'reconnecting' && game.run.paused)),
+      exchange: handshake
+        ? () => {
+            codes = new ReconnectQr(this.ctx, session, handshake, 'host', () => {
+              codes = null;
+              assist.refresh();
+            });
+            ui.root.appendChild(codes.el);
+          }
+        : undefined,
+    });
+    this.sessionUnsubs.push(
+      ui.on('panel', () => assist.refresh()),
+      game.on('run', () => assist.refresh()),
+      () => codes?.close(),
+      () => assist.dispose(),
+    );
   }
 
   private onLayout(layout: RoomLayout): void {
@@ -180,13 +219,15 @@ class App {
       if (v.id !== ent) continue;
       const def = DB.interactables.byIndex(v.def);
       const panel = def ? HUB_PANELS[def.id] : undefined;
-      if (panel && hasPanel(panel)) this.ui.openPanel(panel);
+      if (panel && hasPanel(panel)) openWorldPanel(this.ui, panel);
       return;
     }
   }
 
   private onClosed(game: SessionGame, reason: string): void {
     if (this.game !== game) return;
+    // left on purpose (by either side): there is nothing to return to
+    if (game.role === 'client' && (reason === 'menu' || reason === 'left' || reason === 'bye')) forgetRejoin();
     this.detach();
     this.ui.closeAllPanels();
     this.ui.show('main');
@@ -337,6 +378,7 @@ export async function boot(): Promise<void> {
     version: `${__APP_VERSION__} (${__BUILD_ID__})`,
   };
 
+  app.ctx = ctx;
   setClassSelector((p, def) => {
     setActiveClass(p, def.id);
   });
@@ -400,7 +442,12 @@ export async function boot(): Promise<void> {
     void profile.flush();
   });
 
-  initPwa(app.ui, { beforeReload: () => profile.flush() });
+  const pwa = initPwa(app.ui, { beforeReload: () => profile.flush() });
+  // "App neu laden" after a version mismatch: look for the new version first, otherwise the old one starts again
+  setAppReload(async () => {
+    await Promise.race([pwa.checkForUpdate(), new Promise((r) => setTimeout(r, 3000))]);
+    await pwa.applyUpdate();
+  });
   app.director.setScene('main_menu');
   app.loop.start();
   app.ui.show('title');

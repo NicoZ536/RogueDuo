@@ -171,8 +171,23 @@ export type NetMessage =
   | { m: 'campaign'; campaign: CampaignState }
   | { m: 'campaignMerged'; campaign: CampaignState }
   // game flow (host -> client)
-  | { m: 'scene'; scene: string; setup?: ExpeditionSetup }
-  | { m: 'layout'; layout: WireRoomLayout; /** Room number while the host waits for both screens (answer: 'roomShown'). */ room?: number }
+  | {
+      m: 'scene';
+      scene: string;
+      setup?: ExpeditionSetup;
+      /** Number of the expedition that `setup` belongs to: the guest pays its supplies once per run, also when it joins or comes back later. */
+      run?: number;
+      /** The host does not have this partner in the game (any more): introduce yourself again (campaign, loadout). */
+      needHello?: boolean;
+    }
+  | {
+      m: 'layout';
+      layout: WireRoomLayout;
+      /** Room number while the host waits for both screens (answer: 'roomShown'). */
+      room?: number;
+      /** Entity ids of props that are already destroyed (partner joins or comes back in the middle of a room). */
+      dead?: number[];
+    }
   | { m: 'roomGo'; room: number } // both screens show the room: the simulation runs
   | { m: 'run'; run: RunState }
   | { m: 'hud'; hud: PlayerHud; partner?: PartnerHud | null }

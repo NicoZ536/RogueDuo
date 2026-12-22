@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { DB } from '@/data/registry';
 import type { CutsceneDef, DialogDef } from '@/data/types';
 import { Btn, Slot, type PlayerCommand, type PlayerHud, type PlayerInput, type RunState, type SimEvent } from '@/sim/api';
 import { createUi } from '@/ui';
 import type { UiRoot } from '@/ui/core/types';
-import { hasPanel } from '@/ui/core/registry';
+import { hasPanel, registerPanel } from '@/ui/core/registry';
+import { Panel } from '@/ui/core/view';
 import { installGameUi, type GameUi } from '@/ui/game';
 import { CutsceneController, SKIP_HOLD, type CutsceneDeps } from '@/ui/game/cutscene';
 import { AUTO_DELAY, DialogController, TYPE_SPEED, lineSeconds, type DialogDeps } from '@/ui/game/dialog';
@@ -15,6 +18,10 @@ import { ensureHudContent, type HudContent } from '@/ui/harness/hud/mockContent'
 import { HudMockGame, type HudScenario } from '@/ui/harness/hud/mockGame';
 import { createMockWorldRenderer, type MockWorldRenderer } from '@/ui/harness/hud/mockWorld';
 import type { GameRole } from '@/app/api';
+
+class BlankPanel extends Panel {
+  mount(): void {}
+}
 
 const DIALOG: DialogDef = {
   id: 'd1',
@@ -749,6 +756,92 @@ describe('game screen', () => {
     game.run.rev++;
     frames(1);
     expect(Array.from(host.querySelectorAll('.rd-toast')).map((t) => t.textContent)).toEqual(['Gespeichert.']);
+  });
+
+  it('lost connection: the dialog lies above every other overlay', () => {
+    for (const scenario of ['boon', 'event', 'results', 'cutscene'] as const) {
+      start(scenario, 'client');
+      game.setLink(false, true);
+      frames(1);
+      const dialog = q('.rdh-reconnect');
+      expect(dialog.hidden, scenario).toBe(false);
+      // a sibling layer after the overlays (game.css gives it the higher z-index), not a part of the HUD below them
+      const layer = dialog.parentElement!;
+      expect(layer.className).toBe('rdg-linklayer');
+      expect(layer.previousElementSibling!.className).toBe('rdg-overlays');
+    }
+    const css = readFileSync('src/ui/game/game.css', 'utf8');
+    const z = (sel: string): number => Number(new RegExp(`\\n\\.${sel} \\{[^}]*z-index: (\\d+)`).exec(css)![1]);
+    expect(z('rdg-linklayer')).toBeGreaterThan(z('rdg-overlays'));
+    expect(z('rdg-requr')).toBeGreaterThan(z('rdg-linklayer'));
+  });
+
+  it('a panel does not hide what the partner starts: a banner leads to the dialog and to its vote', () => {
+    registerPanel('t_smith', (c, p) => new BlankPanel(c, p));
+    start('hub', 'client');
+    ui.openPanel('t_smith');
+    frames(2);
+    const banner = (): string[] => Array.from(host.querySelectorAll('.rd-toast__text')).map((e) => e.textContent!);
+    expect(banner()).toEqual([]);
+    const dialog = DB.dialogs.all().find((d) => (d.choices?.length ?? 0) > 1)!;
+    const say = (d: RunState['dialog']): void => {
+      game.run.dialog = d;
+      game.run.phase = d ? 'dialog' : 'idle';
+      game.run.rev++;
+      frames(1);
+    };
+    say({ id: dialog.id, line: 0, choosing: false });
+    expect(banner()).toEqual(['Ein Gespräch hat begonnen.']);
+    say({ id: dialog.id, line: dialog.lines.length - 1, choosing: true });
+    expect(banner()).toEqual(['Eine Entscheidung steht an. Stimme mit ab!']);
+    expect(ui.topPanel).toBe('t_smith');
+    q('.rd-toast__action').click();
+    expect(ui.topPanel).toBeNull();
+    frames(1);
+    expect(banner()).toEqual([]);
+    expect(q('.rdg-dialog').hidden).toBe(false);
+    // gone again before the player looked
+    ui.openPanel('t_smith');
+    frames(1);
+    expect(banner()).toHaveLength(1);
+    say(null);
+    expect(banner()).toEqual([]);
+  });
+
+  it('merchant: the discount talent counts for label, affordability and the button', () => {
+    start('shop');
+    const node = DB.talentTrees.all().flatMap((t) => t.nodes).find((n) => n.perRank?.flags?.includes('merchant_discount_+5'));
+    // the harness has no permanent tree: add one with the real flag
+    if (!node) DB.talentTrees.add({ id: 't_perm', name: 'T', desc: '', pool: 'permanent', nodes: [{ id: 't_disc', name: 'Feilscher', desc: '', icon: 'coins:gold', x: 0, y: 0, maxRank: 3, cost: 1, requires: [], perRank: { flags: ['merchant_discount_+5'] } }] } as never);
+    ctx.profile.profile.characterTalents[node?.id ?? 't_disc'] = 3;
+    const offer = game.run.shop!.offers[0]!;
+    offer.price = 160; // the purse holds 142: 160 − 15 % = 136
+    ui.openPanel('shop');
+    const buy = q('.rdg-offer button') as HTMLButtonElement;
+    expect(buy.textContent).toBe('136');
+    expect(buy.getAttribute('aria-label')).toContain('für 136 Seelenscherben');
+    expect(buy.disabled).toBe(false);
+    expect(q('.rdg-offer').classList.contains('is-poor')).toBe(false);
+  });
+
+  it('results on a guest: a new but equal summary keeps the list and its scroll position', () => {
+    start('results', 'client');
+    const body = q('.rdg-res__body');
+    const row = q('.rdg-lootrow');
+    body.scrollTop = 120;
+    game.run.summary = JSON.parse(JSON.stringify(game.run.summary)) as RunState['summary'];
+    game.run.ready[0] = true;
+    game.run.rev++;
+    frames(1);
+    expect(q('.rdg-lootrow')).toBe(row);
+    expect(body.scrollTop).toBe(120);
+    expect(q('.rdg-res__partner').textContent).toContain('ist bereit');
+    // other content is built anew
+    game.run.summary = { ...game.run.summary!, kills: 999 };
+    game.run.rev++;
+    frames(1);
+    expect(q('.rdg-lootrow')).not.toBe(row);
+    expect(q('.rdg-res').textContent).toContain('999');
   });
 
   it('publishes the global HUD scale and applies the "HUD-Größe" live', () => {

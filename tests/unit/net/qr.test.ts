@@ -172,9 +172,18 @@ describe('QrScanner error mapping (stubbed getUserMedia)', () => {
       const errors: string[] = [];
       const opts = { onResult: (t: string) => results.push(t), onError: (e: string) => errors.push(e) };
 
-      void new QrScanner(video(), opts).start();
+      const first = new QrScanner(video(), opts);
+      void first.start();
       await vi.advanceTimersByTimeAsync(2500);
-      expect(results).toEqual(['ABC-DEF']);
+      // a result does not end the scan: the first code in view may be a foreign one
+      expect(results[0]).toBe('ABC-DEF');
+      expect(results.length).toBeGreaterThan(1);
+      expect(first.active).toBe(true);
+      expect(stopped).toBe(0);
+      const seen = results.length;
+      first.stop();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(results.length).toBe(seen);
       expect(stopped).toBe(1);
 
       frames = 0;

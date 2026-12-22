@@ -28,27 +28,37 @@ export function registerExpeditionPanels(): void {
 }
 registerExpeditionPanels();
 
+const PROPOSAL_TOAST = 'portal-proposal';
+
 /**
  * Co-op: tell the local player when the partner proposes an expedition while the portal panel is closed
- * (a sticky toast with "Ansehen" that opens the portal at the confirmation step). The app / HUD calls this once
- * per session; the returned function stops watching.
+ * (a sticky toast with "Ansehen" that opens the portal at the confirmation step). It stands while an answer is
+ * missing and steps aside while the portal is open. The app / HUD calls this once per session; the returned
+ * function stops watching.
  */
 export function watchExpeditionProposals(game: GameClient, ui: UiRoot): Unsubscribe {
-  let lastKey = '';
+  let shownKey = '';
   const check = (): void => {
     const p = pendingProposal(game);
-    const key = p && p.by !== game.localPlayer ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}` : '';
-    if (key === lastKey) return;
-    lastKey = key;
-    if (!key || ui.topPanel === 'portal') return;
+    const open = p !== null && p.by !== game.localPlayer && p.ready[game.localPlayer as 0 | 1] !== true && ui.topPanel !== 'portal';
+    const key = open ? `${p.by}:${p.setup.seed}:${p.setup.expeditionId}` : '';
+    if (key === shownKey) return;
+    shownKey = key;
+    if (!key) {
+      ui.dismissToast(PROPOSAL_TOAST);
+      return;
+    }
     const name = game.run.players[1 - game.localPlayer]?.name ?? 'Dein Partner';
-    ui.toast(`${name} schlägt eine Expedition vor.`, 'info', { key: 'portal-proposal', sticky: true, action: { label: 'Ansehen', run: () => void ui.openPanel('portal') } });
+    ui.toast(`${name} schlägt eine Expedition vor.`, 'info', { key: PROPOSAL_TOAST, sticky: true, keep: true, action: { label: 'Ansehen', run: () => void ui.openPanel('portal') } });
   };
   const offRun = game.on('run', check);
   const offProposal = game.on('proposal', check);
+  const offPanel = ui.on('panel', check);
   return () => {
     offRun();
     offProposal();
+    offPanel();
+    if (shownKey) ui.dismissToast(PROPOSAL_TOAST);
   };
 }
 

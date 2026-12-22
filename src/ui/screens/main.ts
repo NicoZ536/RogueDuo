@@ -7,6 +7,7 @@ import { fmtInt } from '../core/format';
 import { icon } from '../core/icon';
 import { Screen } from '../core/view';
 import { hasJoinLink, takeJoinLink } from './joinLink';
+import { rejoinText } from './rejoin';
 import { classDef, classIcon, localName } from './shared';
 
 export class MainScreen extends Screen {
@@ -31,11 +32,15 @@ export class MainScreen extends Screen {
       this.profileEl,
     );
 
+    // a session this device dropped out of (app closed by the system) may still be waiting for it
+    const rejoin = rejoinText();
     const menu = h(
       'nav.rd-main__menu',
       button({ label: 'Allein aufbrechen', sub: 'Solo-Expedition – der Seelenfunke begleitet dich', icon: 'user', variant: 'primary', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('class_select', { mode: 'solo' }) }),
       button({ label: 'Lobby erstellen', sub: 'Lade deinen Partner per QR-Code oder Code ein', icon: 'qr:gold', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_host') }),
-      button({ label: 'Lobby beitreten', sub: 'Scanne den Code deines Partners', icon: 'camera:soul', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_join') }),
+      rejoin
+        ? button({ label: 'Zurück zu deinem Partner', sub: 'Eure letzte Sitzung wartet vielleicht noch auf dich', icon: 'link:soul', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_join', { ticketText: rejoin }) })
+        : button({ label: 'Lobby beitreten', sub: 'Scanne den Code deines Partners', icon: 'camera:soul', left: true, block: true, class: 'rd-main__entry', onClick: () => ctx.navigate('lobby_join') }),
       h(
         'div.rd-main__row',
         button({ label: 'Einstellungen', icon: 'gear', size: 'sm', onClick: () => ctx.navigate('settings') }),

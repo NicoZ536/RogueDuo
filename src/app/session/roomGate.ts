@@ -1,7 +1,8 @@
 /**
  * Holds the simulation while a new room is being built on the screens: nobody gets hit in the dark. The host waits
  * for its own renderer and for the partner's ('roomShown'), at most MAX_HOLD_S so that a stuck device never blocks
- * the run. Rooms are counted, so a late answer for the previous room is ignored.
+ * the run. Rooms are counted, so a late answer for the previous room is ignored. A partner who comes (back) in the
+ * middle of a room gets the same grace.
  */
 export const MAX_HOLD_S = 12;
 
@@ -21,6 +22,13 @@ export class RoomGate {
     this.room++;
     this.waitLocal = local;
     this.waitRemote = remote;
+    this.held = 0;
+  }
+
+  /** The partner has to build the running room (joined or came back): the count goes on, an own wait stays. */
+  joinRemote(): void {
+    this.room++;
+    this.waitRemote = true;
     this.held = 0;
   }
 

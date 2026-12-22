@@ -225,6 +225,7 @@ export class ClientSession extends SessionBase {
       // partner: the old session is over, a new one starts.
       this.log('Der Host hat eine neue Sitzung gestartet.');
       this.fire('disconnected', { final: true, reason: 'session_reset' });
+      if (this.isClosed()) return; // the app left the session: do not revive it
       this.sessionId = msg.session;
       this.resumeToken = msg.resumeToken;
       this.reliable.reset();
@@ -248,6 +249,15 @@ export class ClientSession extends SessionBase {
 
   protected handshakeFailed(code: LobbyError, detail: string): void {
     this.fail(code, detail);
+  }
+
+  /**
+   * Serverless mode: this side only learns that the players are exchanging codes once it has scanned the new code
+   * of the host. Walking over, opening the camera and aiming easily outlasts the normal window, and without a
+   * signaling service there is no other way back into the running session – so leave the time for one exchange.
+   */
+  protected override reconnectLimitMs(): number {
+    return this.cfg.reconnectWindowMs + (this.signaling ? 0 : this.deps.tuning.manualAnswerWaitMs);
   }
 
   protected beginReconnect(): void {

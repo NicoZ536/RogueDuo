@@ -1,0 +1,74 @@
+/* Join requests and the way back for the partner, above any screen of the host. */
+.rd-joinassist {
+  position: absolute;
+  inset: 0;
+  z-index: var(--rd-z-toast);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--rd-pad-t) var(--rd-pad-r) var(--rd-pad-b) var(--rd-pad-l);
+}
+.rd-joinassist > [hidden] {
+  display: none;
+}
+.rd-joinassist__request {
+  position: relative;
+  z-index: 2;
+  width: min(420px, 100%);
+  pointer-events: auto;
+}
+.rd-joinassist__request .rd-panel {
+  background-color: rgb(16, 13, 22);
+}
+/* the session waits for the partner: nothing else to look at */
+.rd-joinassist__request.is-center {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 3, 8, 0.82);
+}
+.rd-joinassist__request.is-center > * {
+  width: min(420px, 90%);
+}
+.rd-joinassist__offer {
+  position: absolute;
+  right: var(--rd-pad-r);
+  bottom: var(--rd-pad-b);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--rd-s2);
+  padding: 0 var(--rd-s3);
+  border: 1px solid var(--rd-gold);
+  background: rgba(16, 13, 22, 0.94);
+  color: var(--rd-bone);
+  font: inherit;
+  font-size: var(--rd-fs-sm);
+  pointer-events: auto;
+}
+.rd-joinassist__offer b {
+  color: var(--rd-gold-hi);
+  letter-spacing: 0.08em;
+}
+.rd-joinassist__invite {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--rd-s5);
+  padding: var(--rd-pad-t) var(--rd-pad-r) var(--rd-pad-b) var(--rd-pad-l);
+  background: rgb(10, 8, 14);
+  pointer-events: auto;
+}
+.rd-joinassist__side {
+  flex: 0 1 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--rd-s3);
+}

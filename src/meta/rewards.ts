@@ -43,6 +43,8 @@ export interface RewardOptions {
   loot?: LootService;
   /** Item level for rolled reward items (default: level of the receiving character). */
   ilvl?: number;
+  /** Leave out what belongs to the shared pact (co-op points, pact xp): the merged campaign already contains it. */
+  skipShared?: boolean;
 }
 
 function mergeCounts(into: Record<string, number>, from: Record<string, number> | undefined): void {
@@ -85,7 +87,7 @@ export function applyReward(profile: Profile, reward: RewardDef, rng: Rng, opts:
     into.soulShards += reward.soulShards;
   }
   if (reward.xp) {
-    const xp = addXp(profile, reward.xp, { classId, coop: opts.coop });
+    const xp = addXp(profile, reward.xp, { classId, coop: opts.coop, skipPact: opts.skipShared });
     into.xp = into.xp ? combineXp(into.xp, xp) : xp;
   }
   if (reward.materials) {
@@ -120,7 +122,7 @@ export function applyReward(profile: Profile, reward: RewardDef, rng: Rng, opts:
     profile.bonusCharacterPoints += reward.characterPoints;
     into.characterPoints += reward.characterPoints;
   }
-  if (reward.coopPoints) {
+  if (reward.coopPoints && !opts.skipShared) {
     profile.campaign.pact.bonusPoints += reward.coopPoints;
     into.coopPoints += reward.coopPoints;
   }

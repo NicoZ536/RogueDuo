@@ -20,6 +20,7 @@ import type { PlayerCommand, PlayerInput, RunState, SimEvent } from '@/sim/api';
 import { button } from '../core/components';
 import { h } from '../core/dom';
 import { hasPanel } from '../core/registry';
+import { openWorldPanel } from '../core/ui';
 import { handshakeOf } from '../screens/lobby/common';
 import { Screen } from '../core/view';
 import { Hud } from '../hud/hud';
@@ -35,6 +36,18 @@ import { ReconnectQr } from './reconnectQr';
 const SHOP_KINDS = new Set(['merchant', 'shop']);
 /** Toasts that only make sense in the hub (portal panel / app). */
 const HUB_TOASTS = ['portal-proposal', 'portal-ready'] as const;
+const ATTENTION_TOAST = 'game-attention';
+/** Something under an open panel wants the player: message and button of the banner above the panel. */
+const ATTENTION = {
+  link: ['Dein Partner ist gerade nicht erreichbar.', 'Ansehen'],
+  vote: ['Eine Entscheidung steht an. Stimme mit ab!', 'Abstimmen'],
+  event: ['Ein Ereignis braucht deine Aufmerksamkeit.', 'Ansehen'],
+  boon: ['Ein Segen wartet auf deine Wahl.', 'Wählen'],
+  talk: ['Ein Gespräch hat begonnen.', 'Ansehen'],
+  scene: ['Eine Szene hat begonnen.', 'Ansehen'],
+  results: ['Die Expedition ist beendet.', 'Ansehen'],
+} as const satisfies Record<string, readonly [string, string]>;
+type Attention = keyof typeof ATTENTION;
 /** Seconds after a hit during which coach marks and ability names stay away. */
 const PRESSURE_SECONDS = 3;
 /** Seconds the net layer keeps a session open while the players exchange codes (tuning.manualAnswerWaitMs). */
@@ -86,6 +99,7 @@ export class GameScreen extends Screen {
   private readonly situation: HintSituation;
   private mounted = false;
   private panelDepth = 0;
+  private attention: Attention | null = null;
   private inputOn = true;
   private cinematic = false;
   private boonRev = -1;
@@ -184,7 +198,7 @@ export class GameScreen extends Screen {
     this.shopBtn.classList.add('rdg-shopbtn');
     this.shopBtn.hidden = true;
 
-    this.stage.append(this.hud.worldEl, this.hud.el, h('div.rdg-overlays', this.shopBtn, this.hints.el, this.boons.el, this.eventRoom.el, this.cutscene.el, this.dialog.el, this.results.el));
+    this.stage.append(this.hud.worldEl, this.hud.el, h('div.rdg-overlays', this.shopBtn, this.hints.el, this.boons.el, this.eventRoom.el, this.cutscene.el, this.dialog.el, this.results.el), h('div.rdg-linklayer', this.hud.reconnect.el));
 
     this.sub(
       this.input.onCommand((cmd) => {
@@ -227,6 +241,7 @@ export class GameScreen extends Screen {
 
   override unmount(): void {
     this.mounted = false;
+    if (this.attention) this.ui.dismissToast(ATTENTION_TOAST);
     this.codeView?.close();
     for (const t of this.settle) clearTimeout(t);
     this.unbind?.();
@@ -319,6 +334,32 @@ export class GameScreen extends Screen {
     return this.dialog.visible || this.cutscene.active || this.boons.visible || this.eventRoom.visible || this.results.visible;
   }
 
+  /** What the open panel hides from the player right now (null = no panel open or nothing underneath). */
+  private hidden(): Attention | null {
+    if (this.panelDepth === 0) return null;
+    if (this.hud.blocking) return 'link';
+    if (this.dialog.visible) return this.dialog.ctl.mode === 'choice' ? 'vote' : 'talk';
+    if (this.cutscene.active) return 'scene';
+    if (this.boons.visible) return 'boon';
+    if (this.eventRoom.visible) return 'event';
+    return this.results.visible ? 'results' : null;
+  }
+
+  /**
+   * The partner talks to somebody or a scene starts while this player is in a panel. The panel stays (it may be in
+   * the middle of something), a banner above it leads to what is going on underneath.
+   */
+  private setAttention(a: Attention | null): void {
+    this.attention = a;
+    if (a === null) {
+      this.ui.dismissToast(ATTENTION_TOAST);
+      return;
+    }
+    const [text, label] = ATTENTION[a];
+    this.ui.toast(text, a === 'link' ? 'bad' : 'info', { key: ATTENTION_TOAST, sticky: true, keep: true, action: { label, run: () => this.ui.closeAllPanels() } });
+    this.input.haptic(24);
+  }
+
   /** Everything that only changes with RunState.rev. */
   private slow(client: GameClient, run: RunState): void {
     const local = client.localPlayer;
@@ -385,6 +426,8 @@ export class GameScreen extends Screen {
     actions.labelsOn = !blocked && !pressure && this.hints.machine.current === null && this.hints.machine.isSeen('move') && this.ctx.profile.profile.settings.gameplay.hintsOff !== true;
 
     this.hud.update(dt, client, frame);
+    const attention = this.hidden();
+    if (attention !== this.attention) this.setAttention(attention);
     this.voteAge = run.dialog !== null && run.dialog.choosing ? this.voteAge + dt : 0;
     this.dialog.ctl.voteAge = this.voteAge;
     this.dialog.update(dt);
@@ -421,7 +464,7 @@ export class GameScreen extends Screen {
   }
 
   private openShop(): void {
-    if (this.client?.run.shop && this.ui.topPanel === null) this.ui.openPanel('shop');
+    if (this.client?.run.shop) openWorldPanel(this.ui, 'shop');
   }
 
   private openPause(): void {
@@ -447,7 +490,7 @@ export class GameScreen extends Screen {
 
   /** Keyboard shortcuts for the overlays (the gameplay keys are handled by the input system). */
   private onKey(e: KeyboardEvent): void {
-    if (this.panelDepth > 0 || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.panelDepth > 0 || this.hud.blocking || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const confirm = e.code === 'Space' || e.code === 'Enter';
     const digit = e.code.startsWith('Digit') ? Number(e.code.slice(5)) - 1 : -1;
     if (this.dialog.visible) {

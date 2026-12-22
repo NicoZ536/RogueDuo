@@ -37,6 +37,9 @@ const FLAG_FORCED = 4;
 const FLAG_FORCED_END = 8;
 /** The forced movement was a teleport (one tick): no speed is left afterwards. */
 const FLAG_TELEPORT = 16;
+/** Grip override of the ground (MoveParams.slip). */
+const FLAG_SLICK = 32;
+const FLAG_SURE = 64;
 /** Share of the dash velocity that is left when it ends (same as the host, players/control.ts). */
 const FORCE_EXIT = 0.25;
 
@@ -149,7 +152,8 @@ export class MovePredictor {
     mx = (mx < -127 ? -127 : mx > 127 ? 127 : mx) / 127;
     my = (my < -127 ? -127 : my > 127 ? 127 : my) / 127;
 
-    let flags = (hud.moveFlags.inverted ? FLAG_INVERTED : 0) | (hud.moveFlags.flying ? FLAG_FLYING : 0);
+    const slip = hud.moveFlags.slip ?? 0;
+    let flags = (hud.moveFlags.inverted ? FLAG_INVERTED : 0) | (hud.moveFlags.flying ? FLAG_FLYING : 0) | (slip > 0 ? FLAG_SLICK : slip < 0 ? FLAG_SURE : 0);
     let speed = hud.moveSpeed;
     if (this.forceTicks > 0) {
       this.forceTicks--;
@@ -194,6 +198,7 @@ export class MovePredictor {
     }
     p.speed = speed;
     p.inverted = (flags & FLAG_INVERTED) !== 0;
+    p.slip = flags & FLAG_SLICK ? 1 : flags & FLAG_SURE ? -1 : 0;
     stepMovement(s, mx, my, p, layout, this.dt, this.propRadius, this.deadProps);
   }
 

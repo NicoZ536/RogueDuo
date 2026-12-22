@@ -76,6 +76,10 @@ export class TouchControls {
   private lastPrompt: string | null | undefined = undefined;
   private lastDowned = false;
   private disposed = false;
+  /** Fingers that were on the glass when the controls were switched off (-1 = none); see suspend(). */
+  private readonly resting = { stick: -1, cx: 0, cy: 0, x: 0, y: 0, attack: -1 };
+  /** The stick was taken up by resume(), not by a touch: a new touch in the zone may replace it. */
+  private resumed = false;
   private readonly unlisten: (() => void)[] = [];
 
   constructor(private readonly o: TouchOptions) {
@@ -224,8 +228,8 @@ export class TouchControls {
   private onStickDown = (ev: Event): void => {
     const e = ev as PointerEvent;
     const s = this.stick;
-    if (s.active || !this.o.core.enabled) return;
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!this.o.core.enabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (s.active && !this.resumed) return;
     this.measureOrigin();
     const x = e.clientX - this.ox;
     const y = e.clientY - this.oy;
@@ -247,6 +251,7 @@ export class TouchControls {
       if (this.height > home.size) by = Math.max(half, Math.min(this.height - half, by));
     }
     e.preventDefault();
+    this.dropStick(); // a resumed one gives way
     try {
       this.zone.setPointerCapture(e.pointerId);
     } catch {
@@ -278,6 +283,7 @@ export class TouchControls {
     if (!s.active) return;
     const id = s.pointerId;
     stickEnd(s);
+    this.resumed = false;
     try {
       this.zone.releasePointerCapture(id);
     } catch {
@@ -323,8 +329,8 @@ export class TouchControls {
     const id = b.pointerId;
     b.pointerId = -1;
     const core = this.o.core;
-    const aim = core.aim;
-    if (aim.active) screenToWorld(aim.sx, aim.sy, this.o.yaw(), this.world);
+    const drag = core.dragOf(b.id);
+    if (drag.active) screenToWorld(drag.sx, drag.sy, this.o.yaw(), this.world);
     else this.world.x = this.world.y = 0;
     core.release(b.id, cancelled, this.world.x, this.world.y);
     try {
@@ -384,8 +390,83 @@ export class TouchControls {
     this.mouseAim.active = false;
   }
 
-  /** Release everything (blur, visibility change, disable). Nothing is cast. */
+  // ── fingers that stay on the glass while the controls are off ──────────────
+  /**
+   * Switched off (pause, dialog, panel): release everything like reset(), but remember a thumb on the stick and a
+   * finger on the attack button. While the controls are off their pointers are followed on the window; whoever is
+   * still down when they come back continues without lifting the finger.
+   */
+  suspend(): void {
+    const s = this.stick;
+    const stick = s.active ? s.pointerId : -1;
+    const { cx, cy, kx, ky } = s;
+    const attack = this.buttons.attack.pointerId;
+    this.reset();
+    if (stick === -1 && attack === -1) return;
+    const r = this.resting;
+    r.stick = stick;
+    r.cx = cx;
+    r.cy = cy;
+    r.x = cx + kx;
+    r.y = cy + ky;
+    r.attack = attack;
+    window.addEventListener('pointermove', this.onRestingMove, true);
+    window.addEventListener('pointerup', this.onRestingUp, true);
+    window.addEventListener('pointercancel', this.onRestingUp, true);
+  }
+
+  /** The controls are on again. */
+  resume(): void {
+    const { stick, cx, cy, x, y, attack } = this.resting;
+    this.forgetResting();
+    if (stick !== -1 && !this.stick.active && this.capture(this.zone, stick)) {
+      stickStart(this.stick, this.stickCfg, stick, cx, cy, x, y);
+      this.resumed = true;
+      this.stickEl.classList.add('is-active');
+      this.placeStick(this.stick.cx, this.stick.cy, this.stick.kx, this.stick.ky);
+    }
+    const b = this.buttons.attack;
+    if (attack !== -1 && b.pointerId === -1 && this.capture(b.el, attack)) {
+      if (this.o.core.press('attack', this.o.now(), false) === 'ignored') return;
+      b.pointerId = attack;
+      b.el.classList.add('is-down');
+    }
+  }
+
+  /** Capture a pointer again; false when the browser no longer knows it (the finger is gone after all). */
+  private capture(el: HTMLElement, pointerId: number): boolean {
+    try {
+      el.setPointerCapture(pointerId);
+    } catch (err) {
+      return (err as Error | null)?.name !== 'NotFoundError';
+    }
+    return true;
+  }
+
+  private onRestingMove = (e: PointerEvent): void => {
+    const r = this.resting;
+    if (e.pointerId !== r.stick) return;
+    r.x = e.clientX - this.ox;
+    r.y = e.clientY - this.oy;
+  };
+
+  private onRestingUp = (e: PointerEvent): void => {
+    const r = this.resting;
+    if (e.pointerId === r.stick) r.stick = -1;
+    if (e.pointerId === r.attack) r.attack = -1;
+    if (r.stick === -1 && r.attack === -1) this.forgetResting();
+  };
+
+  private forgetResting(): void {
+    this.resting.stick = this.resting.attack = -1;
+    window.removeEventListener('pointermove', this.onRestingMove, true);
+    window.removeEventListener('pointerup', this.onRestingUp, true);
+    window.removeEventListener('pointercancel', this.onRestingUp, true);
+  }
+
+  /** Release everything (blur, visibility change). Nothing is cast, no finger is remembered. */
   reset(): void {
+    this.forgetResting();
     this.dropStick();
     for (const id of BUTTON_IDS) {
       const b = this.buttons[id];

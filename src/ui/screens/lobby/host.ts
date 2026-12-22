@@ -8,8 +8,8 @@ import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
 import { errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
+import { joinFailedText, joinRequestCard } from './joinAssist';
 import { ScannerView } from './scanner';
-
 
 type Mode = 'creating' | 'online' | 'error' | 'offline_offer' | 'offline_scan' | 'offline_wait';
 
@@ -28,7 +28,7 @@ export class LobbyHostScreen extends Screen {
   private offer = '';
   // online view parts updated in place
   private ttlTotal = 0;
-  private parts: { code: HTMLElement; qr: HTMLElement; countdown: HTMLElement; bar: ReturnType<typeof progressBar>; line: HTMLElement; log: HTMLElement; pending: HTMLElement; qrText: string } | null = null;
+  private parts: { code: HTMLElement; qr: HTMLElement; countdown: HTMLElement; bar: ReturnType<typeof progressBar>; line: HTMLElement; log: HTMLElement; pending: HTMLElement; failed: HTMLElement; qrText: string } | null = null;
 
   mount(): void {
     this.el.append(topBar({ title: 'Lobby erstellen', onBack: () => this.cancel(), backLabel: 'Abbrechen' }), this.body);
@@ -123,7 +123,10 @@ export class LobbyHostScreen extends Screen {
       this.ctx.navigate('lobby_room', { session: this.session });
       return;
     }
-    if (state.error) {
+    // A guest who cancelled or could not connect leaves the lobby open: code and QR stay valid for the next attempt.
+    // Without a signaling service there is no lobby to return to – the code exchange has to start over.
+    const open = state.link === 'signaling' && state.signaling !== 'manual';
+    if (state.error && !open) {
       this.showError(state.error, state.errorDetail);
       return;
     }
@@ -143,7 +146,8 @@ export class LobbyHostScreen extends Screen {
     const line = h('span');
     const log = h('ul.rd-lobby__log');
     const pending = h('div.rd-lobby__pending');
-    this.parts = { code, qr, countdown, bar, line, log, pending, qrText: '' };
+    const failed = h('p.rd-text-sm.rd-bad', { hidden: true, role: 'status' });
+    this.parts = { code, qr, countdown, bar, line, log, pending, failed, qrText: '' };
     const share = button({ label: 'Link teilen', icon: 'link', size: 'sm', onClick: () => void this.share() });
     v.add(() => undefined);
     this.body.append(
@@ -154,6 +158,7 @@ export class LobbyHostScreen extends Screen {
         code,
         h('div.rd-lobby__ttl', h('div.rd-row', icon('hourglass', 16), h('span.rd-text-sm.rd-dim', 'Gültig noch '), countdown), bar.el),
         h('div.rd-lobby__status', spinner(), line),
+        failed,
         log,
         pending,
         h('div.rd-grow'),
@@ -173,21 +178,13 @@ export class LobbyHostScreen extends Screen {
       p.qr.appendChild(qrCard(state.joinUrl, 'Mit der Kamera oder in „Lobby beitreten“ scannen'));
     }
     setText(p.line, linkText(state));
+    p.failed.hidden = !state.error;
+    if (state.error) setText(p.failed, joinFailedText(state));
     clear(p.log);
     for (const entry of state.log.slice(-3)) p.log.appendChild(h('li', entry));
     clear(p.pending);
     if (state.pendingJoin) {
-      p.pending.appendChild(
-        panelFrame(
-          { variant: 'gold', tight: true, class: 'rd-lobby__pendingcard' },
-          h('div.rd-row.rd-gap-3', icon('user:gold', 32, { frame: 'round' }), h('div.rd-grow', h('div.rd-text', h('b', state.pendingJoin.name), ' möchte beitreten'), h('div.rd-note', 'Per Code ohne QR – nur bestätigen, wenn ihr euch kennt.'))),
-          h(
-            'div.rd-row.rd-lobby__confirm',
-            button({ label: 'Ablehnen', variant: 'ghost', size: 'sm', onClick: () => this.session?.confirmJoin(false) }),
-            button({ label: 'Annehmen', variant: 'primary', size: 'sm', onClick: () => this.session?.confirmJoin(true) }),
-          ),
-        ),
-      );
+      p.pending.appendChild(joinRequestCard(state.pendingJoin.name, (accept) => this.session?.confirmJoin(accept)));
     }
     p.pending.parentElement?.classList.toggle('has-pending', !!state.pendingJoin);
     this.tick();

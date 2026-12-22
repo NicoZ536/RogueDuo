@@ -1,44 +1,9 @@
-import '../../../src/data/content';
 import { describe, expect, it } from 'vitest';
 import { MAX_HOLD_S, RoomGate } from '../../../src/app/session/roomGate';
 import { HostGame } from '../../../src/app/session/hostGame';
 import { ClientGame } from '../../../src/app/session/clientGame';
-import type { ProfileStore } from '../../../src/app/api';
-import type { NetMessage, NetSession } from '../../../src/net/api';
-import { finalizeRegistry } from '../../../src/data/registry';
-import { buildLoadout, createProfile } from '../../../src/meta';
 import type { GameSimImpl } from '../../../src/sim';
-
-finalizeRegistry();
-
-function store(name: string): ProfileStore {
-  const profile = createProfile(name);
-  return { profile, on: () => () => {}, update: (_w: string, fn: (p: typeof profile) => void) => fn(profile), flush: async () => {}, buildLoadout: (c: 'vernichter') => buildLoadout(profile, c) } as unknown as ProfileStore;
-}
-
-/** Two ends of a perfect in-memory link; messages pass through JSON like on the wire. */
-function link(): [NetSession, NetSession] {
-  const ends = [0, 1].map(() => ({ fns: new Map<string, ((p: unknown) => void)[]>() }));
-  const mk = (me: number): NetSession =>
-    ({
-      state: { link: 'connected' },
-      on: (ev: string, fn: (p: unknown) => void) => {
-        const l = ends[me]!.fns.get(ev) ?? [];
-        l.push(fn);
-        ends[me]!.fns.set(ev, l);
-        return () => {};
-      },
-      send: (m: NetMessage) => {
-        for (const fn of ends[1 - me]!.fns.get('message') ?? []) fn(JSON.parse(JSON.stringify(m)));
-      },
-      sendBinary: (b: Uint8Array) => {
-        for (const fn of ends[1 - me]!.fns.get('binary') ?? []) fn(b.slice());
-      },
-      canSendBinary: () => true,
-      close: () => {},
-    }) as unknown as NetSession;
-  return [mk(0), mk(1)];
-}
+import { memoryStore as store, TestLink } from './helpers/duo';
 
 const run = (g: { update(dt: number): unknown }, seconds: number): void => {
   for (let i = 0; i < seconds * 60; i++) g.update(1 / 60);
@@ -77,7 +42,7 @@ describe('session', () => {
     expect(time(g)).toBeGreaterThan(t + 0.9);
   });
   it('co-op: a new room waits for both devices, then both continue', () => {
-    const [a, b] = link();
+    const { host: a, guest: b } = new TestLink();
     const host = new HostGame({ profile: store('A'), classId: 'vernichter', session: a, sessionId: 's', seed: 3, roomGate: true });
     const client = new ClientGame({ profile: store('B'), classId: 'arkanistin', session: b, sessionId: 's2' });
     run(host, 0.1);

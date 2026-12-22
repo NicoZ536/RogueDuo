@@ -1,6 +1,7 @@
 /**
  * In-app QR scanner view: <video> driven by QrScanner (src/net/qr.ts) with a framing overlay and clear states
- * for "no permission" / "no camera" / "not supported". The camera stops when the owning scope is disposed.
+ * for "no permission" / "no camera" / "not supported". The camera keeps running after a result (the owner decides
+ * whether it was the right code) and stops with stop() or when the owning scope is disposed.
  */
 import { LOBBY_ERROR_TEXT, type LobbyError } from '@/net/api';
 import { QrScanner } from '@/net/qr';
@@ -60,9 +61,10 @@ export class ScannerView {
   pause(): void {
     this.paused = true;
   }
+  /** Look for the next code. The one just refused is usually still in the picture: it counts again a moment later. */
   resume(): void {
     this.paused = false;
-    this.lastText = '';
+    this.lastAt = Date.now();
   }
 
   async start(): Promise<void> {

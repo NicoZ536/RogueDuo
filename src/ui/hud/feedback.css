@@ -321,6 +321,34 @@
   }
 }
 
+/* ── co-op pause ────────────────────────────────────────────────────────── */
+.rdh-paused {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: 38%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  text-align: center;
+}
+.rdh-paused[hidden] {
+  display: none;
+}
+.rdh-paused__title {
+  font-family: var(--rd-font-display);
+  font-size: calc(20 * var(--u));
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rd-gold);
+}
+.rdh-paused__text {
+  font-size: var(--rdh-sm);
+  color: var(--rd-bone);
+}
+
 /* ── downed + reconnect overlays ────────────────────────────────────────── */
 .rdh-downed {
   position: absolute;

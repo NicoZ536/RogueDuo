@@ -432,6 +432,7 @@ export function claimQuest(profile: Profile, questId: string, rng: Rng, opts: Re
   if (!q || !st) return fail('Diese Quest ist nicht aktiv.');
   if (!profile.questClaims) profile.questClaims = {};
   const notices: QuestNotice[] = [];
+  let catchUp = false;
   if (st.state === 'ready') {
     st.times = completions(st) + 1;
     st.state = 'done';
@@ -443,14 +444,16 @@ export function claimQuest(profile: Profile, questId: string, rng: Rng, opts: Re
     profile.questClaims[questId] = q.repeatable ? st.times : localClaims(profile, questId) + 1;
     notices.push({ kind: 'done', id: q.id, name: q.name });
   } else if (completions(st) > localClaims(profile, questId)) {
-    // completed on the partner's device and merged: one catch-up reward
+    // completed on the partner's device and merged: one catch-up reward. What the quest gives to the shared pact
+    // was booked there and arrived with the merge.
+    catchUp = true;
     profile.questClaims[questId] = completions(st);
   } else if (st.state === 'done') {
     return fail('Die Belohnung dieser Quest wurde bereits abgeholt.');
   } else {
     return fail('Diese Quest ist noch nicht abgeschlossen.');
   }
-  const reward = applyReward(profile, q.rewards, rng, opts, emptyRewardResult());
+  const reward = applyReward(profile, q.rewards, rng, catchUp ? { ...opts, skipShared: true } : opts, emptyRewardResult());
   for (const n of refreshQuests(profile)) notices.push(n);
   return ok({ reward, notices });
 }

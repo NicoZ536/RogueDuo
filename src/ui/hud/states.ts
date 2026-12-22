@@ -1,4 +1,4 @@
-/** Player state feedback: low-hp vignette, interact / revive prompt, downed overlay, reconnect overlay. */
+/** Player state feedback: low-hp vignette, interact / revive prompt, downed overlay, pause note, reconnect overlay. */
 import type { PlayerHud } from '@/sim/api';
 import { button, spinner } from '../core/components';
 import { h } from '../core/dom';
@@ -166,6 +166,22 @@ export class DownedOverlay {
   }
 }
 
+/**
+ * Co-op: somebody has the pause menu open. The game only goes on when neither has, so whoever closes theirs first
+ * has to know what the world is waiting for.
+ */
+export class PauseNote {
+  readonly el = h('div.rdh-paused', { hidden: true, role: 'status' }, h('span.rdh-paused__title', 'Pausiert'), h('span.rdh-paused__text', 'Es geht weiter, sobald niemand mehr im Menü ist.'));
+  private readonly cShow = new ShowCell(this.el);
+
+  set(on: boolean): void {
+    this.cShow.set(on);
+  }
+}
+
+/** Why the game waits for the partner: link lost, or their app is in the background while the link is up. */
+export type Absence = 'lost' | 'away' | null;
+
 export interface ReconnectActions {
   /** Host only: continue without the partner. */
   continueAlone(): void;
@@ -175,7 +191,10 @@ export interface ReconnectActions {
   canRejoinByCode?(): boolean;
 }
 
-/** 'Verbindung verloren – warte auf Partner …' with the remaining reconnect window. Blocks the HUD underneath. */
+/**
+ * 'Verbindung verloren – warte auf Partner …' with the remaining reconnect window, or the partner is away for a moment.
+ * Blocks the HUD underneath.
+ */
 export class ReconnectOverlay {
   readonly el: HTMLElement;
   private readonly titleEl = h('h2.rdh-reconnect__title');
@@ -192,13 +211,14 @@ export class ReconnectOverlay {
   private readonly cAlone: ShowCell;
   private readonly cCode: ShowCell;
   private remaining = 0;
+  private state: Absence = null;
 
   constructor(private readonly actions: ReconnectActions) {
     this.codeBtn = button({ label: 'Per QR neu verbinden', icon: 'qr', variant: 'primary', onClick: () => actions.rejoinByCode?.() });
     this.aloneBtn = button({ label: 'Allein fortsetzen', variant: 'primary', onClick: () => actions.continueAlone() });
     this.el = h(
       'div.rdh-reconnect',
-      { hidden: true, role: 'alertdialog', aria: { label: 'Verbindung verloren' } },
+      { hidden: true, role: 'alertdialog', aria: { label: 'Warten auf den Partner' } },
       h(
         'div.rd-panel.rd-panel--ornate.rdh-reconnect__box',
         h('div.rdh-reconnect__head', spinner(true), this.titleEl),
@@ -220,18 +240,21 @@ export class ReconnectOverlay {
     return this.cShow.visible;
   }
 
-  /** Start / stop. `windowSeconds` = how long the partner may still come back (0 = unknown, no countdown). */
-  set(active: boolean, role: 'solo' | 'host' | 'client', windowSeconds: number): void {
-    if (active === this.cShow.visible) return;
-    this.cShow.set(active);
-    if (!active) return;
-    this.remaining = windowSeconds;
-    this.cCountShow.set(windowSeconds > 0);
+  /** `windowSeconds` = how long a lost partner may still come back (0 = unknown, no countdown). */
+  set(state: Absence, role: 'solo' | 'host' | 'client', windowSeconds: number): void {
+    if (state === this.state) return;
+    this.state = state;
+    this.cShow.set(state !== null);
+    if (state === null) return;
+    const lost = state === 'lost';
+    this.remaining = lost ? windowSeconds : 0;
+    this.cCountShow.set(this.remaining > 0);
     this.cAlone.set(role === 'host');
-    this.cTitle.set('Verbindung verloren');
-    const byCode = this.actions.canRejoinByCode?.() === true;
+    this.cTitle.set(lost ? 'Verbindung verloren' : 'Pausiert');
+    const byCode = lost && this.actions.canRejoinByCode?.() === true;
     this.cCode.set(byCode);
-    if (byCode) this.cText.set('Ihr seid ohne Internetdienst verbunden. Bleibt die Verbindung weg, zeigt euch noch einmal zwei Codes.');
+    if (!lost) this.cText.set('Dein Partner hat die App verlassen. Es geht weiter, sobald er zurück ist.');
+    else if (byCode) this.cText.set('Ihr seid ohne Internetdienst verbunden. Bleibt die Verbindung weg, zeigt euch noch einmal zwei Codes.');
     else this.cText.set(role === 'host' ? 'Warte auf Partner … Das Spiel ist pausiert, bis dein Partner zurück ist.' : 'Die Verbindung zum Host ist abgerissen. Wiederverbindung läuft …');
   }
 

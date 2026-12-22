@@ -2,11 +2,14 @@
  * HostGame — GameClient for the device that runs the simulation (solo or co-op host).
  *
  * Per frame: fixed-step the sim, feed its snapshots into the same interpolator the client uses, hand events to
- * the presentation layer and (in co-op) replicate everything to the partner:
- *   unreliable: snapshots at SNAPSHOT_HZ          reliable: events (≤ 20 Hz batches), run state, layout, hud
+ * the presentation layer and (in co-op) replicate everything to the partner (partnerStream.ts).
+ *
+ * The partner is either part of the game (`joined`: a player in the sim) or not. Joining always starts with their
+ * hello (campaign, loadout); a lost link keeps them in the game, paused, until they are back, the session gives up
+ * or the host plays on alone.
  */
 import { Emitter, type Unsubscribe } from '../../shared/emitter';
-import { SIM_DT, SIM_HZ, SNAPSHOT_HZ, type ClassId, type HubBuildingId } from '../../shared/ids';
+import { SIM_DT, type ClassId, type HubBuildingId } from '../../shared/ids';
 import {
   createSnapshot,
   type ExpeditionSetup,
@@ -24,18 +27,16 @@ import {
 import { createGameSim } from '../../sim';
 import type { FrameView } from '../../render/api';
 import type { NetMessage, NetSession, PartnerHud } from '../../net/api';
-import { InputDecoder, SnapshotEncoder, SnapshotInterpolator, createFrameView, encodeLayout } from '../../net/replication';
+import { InputDecoder, SnapshotInterpolator, createFrameView, encodeLayout } from '../../net/replication';
 import { consumeExpeditionSupplies, createLootService, mergeCampaigns, toCampaignView } from '../../meta';
 import type { CampaignState } from '../../save/schema';
 import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, ProfileStore } from '../api';
 import { MetaApplier } from './meta';
+import { PartnerStream } from './partnerStream';
+import { PauseState } from './pause';
 import { RoomGate } from './roomGate';
+import { RoomProps } from './roomProps';
 
-const SNAP_EVERY = Math.round(SIM_HZ / SNAPSHOT_HZ);
-const EVENT_FLUSH_S = 0.05;
-const RUN_SEND_S = 0.1;
-const HUD_SEND_S = 0.1;
-const CAMPAIGN_SYNC_S = 2;
 const MAX_STEPS_PER_FRAME = 6;
 
 export interface HostGameOptions {
@@ -70,12 +71,9 @@ export class HostGame implements GameClient {
   private readonly eventBuf: SimEvent[] = [];
   private readonly localInput = emptyInput();
   private readonly remoteInput = emptyInput();
-  private readonly encoder = new SnapshotEncoder();
+  private readonly stream: PartnerStream;
   private readonly inputDecoder = new InputDecoder();
   private readonly unsubs: Unsubscribe[] = [];
-  private readonly sendDatagram = (d: Uint8Array): void => {
-    this.session?.sendBinary(d);
-  };
   private readonly onRemoteInput = (input: PlayerInput): void => {
     const r = this.remoteInput;
     r.seq = input.seq;
@@ -89,27 +87,18 @@ export class HostGame implements GameClient {
   /** Waits for the screens after a room change (only when the app has a renderer that reports back). */
   private readonly gate = new RoomGate();
   private readonly gateOn: boolean;
+  private readonly pause = new PauseState();
+  private readonly props = new RoomProps();
   private clock = 0;
   private acc = 0;
-  private tick = 0;
   private closed = false;
-  /** Partner present in the sim and link up: replicate to them. */
-  private streaming = false;
   private partnerJoined = false;
   private linkUp = false;
-  private outEvents: SimEvent[] = [];
-  private lastEventFlush = 0;
   private lastRunRev = -1;
-  private runDirty = false;
-  private lastRunSend = 0;
-  private lastHudSend = 0;
   private lastLayout: RoomLayout | null = null;
-  private campaignDirty = false;
-  private lastCampaignSync = 0;
-  private lastCampaignJson = '';
+  /** Counts the expeditions of this session (see NetMessage 'scene'). */
+  private runNo = 0;
   private applyingRemoteCampaign = false;
-  private userPaused = false;
-  private backgroundPaused = false;
   private partnerPartnerHud: PartnerHud = { hp: 0, maxHp: 1, shield: 0, downedT: -1, reviveProgress: 0, ultCharge: 0 };
 
   constructor(opts: HostGameOptions) {
@@ -135,13 +124,13 @@ export class HostGame implements GameClient {
       onCampaignChanged: () => this.pushCampaignToSim(),
     });
     this.meta.refresh();
-    this.lastCampaignJson = JSON.stringify(opts.profile.profile.campaign);
+    this.stream = new PartnerStream(opts.session, this.sim, () => opts.profile.profile.campaign);
 
     this.unsubs.push(
       opts.profile.on('change', (c) => {
         if (c.what !== 'campaign' && c.what !== 'all') return;
         this.pushCampaignToSim();
-        if (!this.applyingRemoteCampaign) this.campaignDirty = true;
+        if (!this.applyingRemoteCampaign) this.stream.campaignChanged();
       }),
     );
 
@@ -156,7 +145,7 @@ export class HostGame implements GameClient {
         s.on('state', (st) => this.emitter.emit('link', { connected: st.link === 'connected', reconnecting: st.link === 'reconnecting', stats: st.stats })),
       );
       // tell the partner (still in the lobby screen) that the game starts
-      s.send({ m: 'scene', scene: this.sim.run.scene });
+      this.askHello();
     }
   }
 
@@ -222,19 +211,18 @@ export class HostGame implements GameClient {
       sim.setInput(0, this.localInput);
       if (this.partnerJoined && this.linkUp) sim.setInput(1, this.remoteInput);
       sim.step();
-      this.tick++;
+      this.stream.tick++;
       this.checkLayout();
       sim.writeSnapshot(this.snap);
       this.interp.push(this.snap);
-      if (this.streaming && this.tick % SNAP_EVERY === 0 && this.session!.canSendBinary()) {
-        this.encoder.encode(this.snap, this.sendDatagram);
-      }
+      this.stream.snapshot(this.snap);
       this.drainEvents();
       if (this.gate.closed) this.acc = 0; // a new room began in this step
     }
 
     this.checkProposal();
-    this.replicateSlowState();
+    this.checkRun();
+    this.stream.update(this.clock);
     this.interp.sample(this.clock, this.frame);
     return this.frame;
   }
@@ -251,6 +239,7 @@ export class HostGame implements GameClient {
     const cur = this.sim.run.scene;
     if (cur !== 'hub' && cur !== 'training') return; // never yank players out of an expedition
     this.setProposal(null);
+    this.sim.setLoadout(0, this.profile.buildLoadout(this.classId)); // level and supplies may have changed in the last run
     if (scene === 'training') this.sim.enterTraining();
     else this.sim.enterHub();
     this.announceScene();
@@ -262,25 +251,25 @@ export class HostGame implements GameClient {
 
   reportProgress(ev: ProgressEvent): void {
     this.meta.handle({ t: 'progress', ev });
-    if (this.streaming) this.session!.send({ m: 'metaEvent', ev });
+    this.stream.send({ m: 'metaEvent', ev });
   }
 
   reportHubUpgrade(building: HubBuildingId, level: number): void {
     // the panel already upgraded the local campaign through the meta layer
     this.pushCampaignToSim();
-    if (this.streaming) this.session!.send({ m: 'hubUpgrade', building, level });
+    this.stream.send({ m: 'hubUpgrade', building, level });
   }
 
   setPaused(on: boolean): void {
-    this.userPaused = on;
+    this.pause.localMenu = on;
     this.applyPause();
-    if (this.streaming) this.session!.send({ m: 'pause', on, reason: 'menu' });
   }
 
   /** App goes to the background / returns (host device). */
   setBackground(hidden: boolean): void {
-    this.backgroundPaused = hidden;
+    this.pause.localHidden = hidden;
     this.applyPause();
+    this.stream.sendRun(); // the frame loop stands still: nobody else would tell the partner
     if (hidden) void this.profile.flush();
   }
 
@@ -289,9 +278,16 @@ export class HostGame implements GameClient {
     if (this.gateOn && !this.gate.closed) this.openGate();
   }
 
+  continueSolo(): void {
+    // the reconnect window is still open: they may come back
+    if (!this.partnerJoined || (this.linkUp && !this.pause.partnerHidden)) return;
+    this.removePartner();
+  }
+
   leave(reason = 'left'): void {
     if (this.closed) return;
     this.closed = true;
+    this.stream.end();
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
     this.session?.close(reason);
@@ -308,14 +304,18 @@ export class HostGame implements GameClient {
   // ── internals ──────────────────────────────────────────────────────────────
 
   private applyPause(): void {
-    const partnerLost = this.partnerJoined && !this.linkUp;
-    if (this.backgroundPaused) this.sim.setPaused(true, 'background');
-    else if (partnerLost) this.sim.setPaused(true, 'partner_disconnected');
-    else if (this.userPaused) this.sim.setPaused(true, 'menu');
-    else this.sim.setPaused(false, '');
+    this.pause.partnerLost = this.partnerJoined && !this.linkUp;
+    const why = this.pause.reason;
+    this.sim.setPaused(why !== '', why);
   }
 
   private handleCommand(player: number, cmd: PlayerCommand): void {
+    if (cmd.c === 'pause') {
+      if (player === 0) this.pause.localMenu = cmd.on;
+      else this.pause.partnerMenu = cmd.on;
+      this.applyPause();
+      return;
+    }
     if (cmd.c === 'ready' && this.proposal) {
       this.proposal.ready[player as 0 | 1] = cmd.ready;
       this.broadcastProposal();
@@ -327,7 +327,7 @@ export class HostGame implements GameClient {
   private propose(setup: ExpeditionSetup, by: number): void {
     const scene = this.sim.run.scene;
     if (scene !== 'hub' && scene !== 'training') return;
-    if (!this.partnerJoined || !this.linkUp) {
+    if (!this.partnerJoined) {
       this.startExpedition(setup);
       return;
     }
@@ -344,21 +344,16 @@ export class HostGame implements GameClient {
   private broadcastProposal(): void {
     const p = this.proposal;
     this.emitter.emit('proposal', p);
-    if (this.streaming) {
-      this.session!.send(p ? { m: 'proposal', setup: p.setup, by: p.by, ready: [p.ready[0], p.ready[1]] } : { m: 'proposal', setup: null, by: 0 });
-    }
+    this.stream.send(p ? { m: 'proposal', setup: p.setup, by: p.by, ready: [p.ready[0], p.ready[1]] } : { m: 'proposal', setup: null, by: 0 });
   }
 
   private checkProposal(): void {
     const p = this.proposal;
-    if (!p) return;
-    const partnerActive = this.partnerJoined && this.linkUp;
-    if (p.ready[0] && (!partnerActive || p.ready[1])) {
-      this.proposal = null;
-      this.emitter.emit('proposal', null);
-      if (this.streaming) this.session!.send({ m: 'proposal', setup: null, by: 0 });
-      this.startExpedition(p.setup);
-    }
+    if (!p || !p.ready[0]) return;
+    // a partner who is only disconnected still has to agree: the proposal waits until they are back or gone for good
+    if (this.partnerJoined && !(p.ready[1] && this.linkUp)) return;
+    this.setProposal(null);
+    this.startExpedition(p.setup);
   }
 
   private startExpedition(setup: ExpeditionSetup): void {
@@ -368,11 +363,20 @@ export class HostGame implements GameClient {
       consumeExpeditionSupplies(p, this.classId);
     });
     this.sim.startExpedition(setup);
-    this.announceScene(setup);
+    this.runNo++;
+    this.announceScene();
   }
 
-  private announceScene(setup?: ExpeditionSetup): void {
-    if (this.streaming) this.session!.send(setup ? { m: 'scene', scene: this.sim.run.scene, setup } : { m: 'scene', scene: this.sim.run.scene });
+  /** Also when the partner comes (back) in the middle of a run: they fight with their supplies, so they pay them. */
+  private announceScene(): void {
+    const run = this.sim.run;
+    const ex = run.phase !== 'results' && run.phase !== 'failed' ? run.expedition : null;
+    this.stream.send(ex ? { m: 'scene', scene: run.scene, setup: ex.setup, run: this.runNo } : { m: 'scene', scene: run.scene });
+  }
+
+  /** Whoever is at the other end is not in the game yet: the answer is their campaign and loadout. */
+  private askHello(): void {
+    this.session!.send({ m: 'scene', scene: this.sim.run.scene, needHello: true });
   }
 
   private checkLayout(): void {
@@ -380,14 +384,25 @@ export class HostGame implements GameClient {
     if (layout === this.lastLayout) return;
     this.lastLayout = layout;
     this.interp.reset();
-    this.encoder.reset();
-    if (this.gateOn) this.gate.close(true, this.streaming); // before 'layout': a renderer may answer at once
+    this.props.setLayout(layout);
+    this.stream.roomChanged();
+    if (this.gateOn) this.gate.close(true, this.stream.active); // before 'layout': a renderer may answer at once
     this.emitter.emit('layout', layout);
-    if (this.streaming) this.session!.send({ m: 'layout', layout: encodeLayout(layout), room: this.gateOn ? this.gate.room : undefined });
+    this.sendLayout();
+  }
+
+  private sendLayout(): void {
+    const dead = this.props.dead;
+    this.stream.send({
+      m: 'layout',
+      layout: encodeLayout(this.sim.layout),
+      room: this.gateOn ? this.gate.room : undefined,
+      dead: dead.size > 0 ? Array.from(dead) : undefined,
+    });
   }
 
   private openGate(): void {
-    if (this.streaming) this.session!.send({ m: 'roomGo', room: this.gate.room });
+    this.stream.send({ m: 'roomGo', room: this.gate.room });
   }
 
   private drainEvents(): void {
@@ -396,54 +411,19 @@ export class HostGame implements GameClient {
     for (let i = 0; i < buf.length; i++) {
       const e = buf[i]!;
       this.meta.handle(e);
+      this.props.handle(e);
       this.emitter.emit('event', e);
-      if (this.streaming) this.outEvents.push(e);
+      this.stream.event(e);
     }
     buf.length = 0;
   }
 
-  private replicateSlowState(): void {
-    const sim = this.sim;
-    const run = sim.run;
-    if (run.rev !== this.lastRunRev) {
-      this.lastRunRev = run.rev;
-      this.runDirty = true;
-      this.emitter.emit('run', run);
-    }
-    if (!this.streaming) {
-      this.outEvents.length = 0;
-      return;
-    }
-    const s = this.session!;
-    const now = this.clock;
-    if (this.outEvents.length > 0 && now - this.lastEventFlush >= EVENT_FLUSH_S) {
-      this.lastEventFlush = now;
-      s.send({ m: 'events', tick: this.tick, events: this.outEvents });
-      this.outEvents = []; // the reliable layer may keep a reference while queued
-    }
-    if (this.runDirty && now - this.lastRunSend >= RUN_SEND_S) {
-      this.runDirty = false;
-      this.lastRunSend = now;
-      s.send({ m: 'run', run });
-    }
-    if (now - this.lastHudSend >= HUD_SEND_S) {
-      this.lastHudSend = now;
-      const own = sim.hud(0);
-      s.send({
-        m: 'hud',
-        hud: sim.hud(1),
-        partner: { hp: own.hp, maxHp: own.maxHp, shield: own.shield, downedT: own.downedT, reviveProgress: own.reviveProgress, ultCharge: own.ultCharge },
-      });
-    }
-    if (this.campaignDirty && now - this.lastCampaignSync >= CAMPAIGN_SYNC_S) {
-      this.campaignDirty = false;
-      this.lastCampaignSync = now;
-      const json = JSON.stringify(this.profile.profile.campaign);
-      if (json !== this.lastCampaignJson) {
-        this.lastCampaignJson = json;
-        s.send({ m: 'campaignMerged', campaign: JSON.parse(json) as CampaignState });
-      }
-    }
+  private checkRun(): void {
+    const run = this.sim.run;
+    if (run.rev === this.lastRunRev) return;
+    this.lastRunRev = run.rev;
+    this.stream.runChanged();
+    this.emitter.emit('run', run);
   }
 
   private pushCampaignToSim(): void {
@@ -462,19 +442,37 @@ export class HostGame implements GameClient {
       this.applyingRemoteCampaign = false;
       this.meta.refresh();
     }
-    this.lastCampaignJson = JSON.stringify(this.profile.profile.campaign);
-    this.session?.send({ m: 'campaignMerged', campaign: JSON.parse(this.lastCampaignJson) as CampaignState });
+    this.stream.sendCampaign();
   }
 
+  /** The partner is in the game and reachable: bring them up to date. */
   private beginStreaming(): void {
-    const s = this.session!;
-    this.streaming = true;
-    this.encoder.reset();
+    this.stream.begin();
     this.inputDecoder.reset();
-    s.send({ m: 'layout', layout: encodeLayout(this.sim.layout) });
-    s.send({ m: 'run', run: this.sim.run });
-    s.send({ m: 'hud', hud: this.sim.hud(1) });
-    if (this.proposal) this.broadcastProposal();
+    if (this.gateOn) this.gate.joinRemote(); // they have to build the room first, like after every room change
+    this.announceScene();
+    this.sendLayout();
+    this.stream.sendRun();
+    this.session!.send({ m: 'hud', hud: this.sim.hud(1) });
+    this.broadcastProposal();
+  }
+
+  private stopPartnerInput(): void {
+    this.remoteInput.mx = 0;
+    this.remoteInput.my = 0;
+    this.remoteInput.buttons = 0;
+  }
+
+  /** Take the partner out of the game: everything that waits for them goes on without them. */
+  private removePartner(): void {
+    this.stream.end();
+    this.gate.dropRemote();
+    this.stopPartnerInput();
+    this.pause.clearPartner();
+    if (this.partnerJoined) this.sim.setPlayer(1, null);
+    this.partnerJoined = false;
+    if (this.proposal) this.setProposal(null);
+    this.applyPause();
   }
 
   private onMessage(m: NetMessage): void {
@@ -490,7 +488,6 @@ export class HostGame implements GameClient {
       case 'loadout':
         if (!this.partnerJoined) {
           this.sim.setPlayer(1, m.loadout);
-          this.sim.setConnected(1, true);
           this.partnerJoined = true;
           this.linkUp = true;
           this.beginStreaming();
@@ -503,13 +500,13 @@ export class HostGame implements GameClient {
         if (this.partnerJoined) this.handleCommand(1, m.cmd);
         break;
       case 'startExpedition':
-        this.propose(m.setup, 1);
+        if (this.partnerJoined) this.propose(m.setup, 1);
         break;
       case 'proposalCancel':
-        this.setProposal(null);
+        if (this.partnerJoined) this.setProposal(null);
         break;
       case 'sceneRequest':
-        this.requestScene(m.scene);
+        if (this.partnerJoined) this.requestScene(m.scene);
         break;
       case 'metaEvent':
         this.meta.handle({ t: 'progress', ev: m.ev });
@@ -519,14 +516,17 @@ export class HostGame implements GameClient {
         this.pushCampaignToSim();
         break;
       case 'pause':
+        if (!this.partnerJoined) {
+          // we went on without them while their app was away
+          if (m.reason === 'background' && !m.on) this.askHello();
+          break;
+        }
         if (m.reason === 'background') {
           // partner's phone went to the background: hold the world for them
-          this.sim.setPaused(m.on, 'partner_disconnected');
-          if (!m.on) this.applyPause();
-        } else {
-          this.userPaused = m.on;
-          this.applyPause();
-        }
+          this.pause.partnerHidden = m.on;
+          this.stopPartnerInput();
+        } else this.pause.partnerMenu = m.on;
+        this.applyPause();
         break;
       default:
         break;
@@ -540,17 +540,14 @@ export class HostGame implements GameClient {
 
   private onConnected(resumed: boolean): void {
     this.linkUp = true;
+    this.pause.partnerHidden = false;
     if (resumed && this.partnerJoined) {
       this.sim.setConnected(1, true);
       this.beginStreaming();
     } else {
-      // a fresh partner (first join after the lobby, or a reloaded page): they must send their loadout again
-      if (this.partnerJoined) {
-        this.sim.setPlayer(1, null);
-        this.partnerJoined = false;
-        this.streaming = false;
-      }
-      this.session!.send({ m: 'scene', scene: this.sim.run.scene });
+      // a fresh partner (first join after the lobby, or a reloaded page), or one we went on without
+      if (this.partnerJoined) this.removePartner();
+      this.askHello();
     }
     this.applyPause();
     this.emitter.emit('link', { connected: true, reconnecting: false, stats: this.session!.state.stats });
@@ -558,28 +555,16 @@ export class HostGame implements GameClient {
 
   private onDisconnected(final: boolean, reason: string): void {
     this.linkUp = false;
-    this.streaming = false;
-    this.gate.dropRemote();
-    this.remoteInput.mx = 0;
-    this.remoteInput.my = 0;
-    this.remoteInput.buttons = 0;
-    if (this.partnerJoined) this.sim.setConnected(1, false);
     if (final) {
-      // partner is gone for good: continue solo
-      if (this.partnerJoined) this.sim.setPlayer(1, null);
-      this.partnerJoined = false;
-      if (this.proposal) this.setProposal(null);
+      this.removePartner();
       this.emitter.emit('notice', { kind: 'info', text: reason === 'bye' ? 'Dein Partner hat die Sitzung verlassen.' : 'Die Verbindung zum Partner ist verloren. Du spielst allein weiter.' });
+    } else {
+      this.stream.end();
+      this.gate.dropRemote();
+      this.stopPartnerInput();
+      if (this.partnerJoined) this.sim.setConnected(1, false);
+      this.applyPause();
     }
-    this.applyPause();
     this.emitter.emit('link', { connected: false, reconnecting: !final, stats: null });
-  }
-
-  /** Host chose "Allein fortsetzen" while the partner is reconnecting. */
-  continueSolo(): void {
-    if (!this.partnerJoined || this.linkUp) return;
-    this.sim.setPlayer(1, null);
-    this.partnerJoined = false;
-    this.applyPause();
   }
 }

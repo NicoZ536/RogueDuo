@@ -22,7 +22,7 @@ import { PartnerFrame, PlayerFrame } from './frames';
 import { ConnectionIndicator, RunChips, TopInfo } from './info';
 import { BossBar, SoulMeter } from './meters';
 import { ClassCell } from './patch';
-import { DownedOverlay, Prompt, ReconnectOverlay, Vignette } from './states';
+import { DownedOverlay, PauseNote, Prompt, ReconnectOverlay, Vignette, type Absence } from './states';
 import { AimIndicator, DoorLabels, PartnerArrow } from './world';
 
 export interface HudOptions {
@@ -66,6 +66,7 @@ export class Hud {
   readonly prompt = new Prompt();
   readonly downed = new DownedOverlay();
   readonly reconnect: ReconnectOverlay;
+  readonly pauseNote = new PauseNote();
   readonly arrow = new PartnerArrow();
   readonly doors = new DoorLabels();
   readonly aim = new AimIndicator();
@@ -90,7 +91,6 @@ export class Hud {
   private vh = 0;
   private scale = 1;
   private linkAcc = 1;
-  private alone = false;
   private phaseFlip = false;
   private wasDowned = false;
 
@@ -102,8 +102,9 @@ export class Hud {
 
     this.reconnect = new ReconnectOverlay({
       continueAlone: () => {
-        this.alone = true;
-        this.client?.setPaused(false);
+        const c = this.client;
+        if (c?.continueSolo) c.continueSolo();
+        else c?.setPaused(false);
       },
       leave: () => o.onLeave(),
       canRejoinByCode: () => o.canRejoinByCode?.() === true,
@@ -122,6 +123,7 @@ export class Hud {
       this.announcer.el,
       this.callouts.el,
       this.downed.el,
+      this.pauseNote.el,
       this.reconnect.el,
     );
     this.worldEl = h('div.rdh-world', this.vignette.el, this.arrow.el, this.aim.el);
@@ -157,7 +159,6 @@ export class Hud {
     this.client = client;
     this.rev = -1;
     this.runRef = null;
-    this.alone = false;
     const session = client.session;
     this.link.connected = session ? session.state.link === 'connected' : true;
     this.link.reconnecting = session ? session.state.link === 'reconnecting' : false;
@@ -167,7 +168,6 @@ export class Hud {
       this.link.connected = l.connected;
       this.link.reconnecting = l.reconnecting;
       this.link.stats = l.stats;
-      if (l.connected) this.alone = false;
       this.linkAcc = 1; // refresh the indicator on the next frame
     });
   }
@@ -262,9 +262,16 @@ export class Hud {
       this.conn.set(coop, this.link.connected, stats);
       this.partner.setQuality(!coop ? -1 : !this.link.connected ? 0 : stats ? Math.max(0, Math.min(4, Math.round(stats.quality))) : -1);
     }
-    const lost = client.role !== 'solo' && !this.alone && (this.link.reconnecting || run.pauseReason === 'partner_disconnected');
-    this.reconnect.set(lost, client.role, this.o.reconnectWindow ?? 60);
+    this.reconnect.set(this.absence(client, run), client.role, this.o.reconnectWindow ?? 60);
     this.reconnect.update(dt);
+    this.pauseNote.set(client.role !== 'solo' && run.paused && run.pauseReason === 'menu');
+  }
+
+  /** Is the game waiting for the partner? The host knows it from its own pause; the guest also sees its link. */
+  private absence(client: GameClient, run: RunState): Absence {
+    if (client.role === 'host') return run.pauseReason !== 'partner_disconnected' ? null : this.link.connected ? 'away' : 'lost';
+    if (client.role === 'client') return this.link.reconnecting ? 'lost' : run.pauseReason === 'background' ? 'away' : null;
+    return null;
   }
 
   /** True while an overlay of the HUD itself must block gameplay input. */

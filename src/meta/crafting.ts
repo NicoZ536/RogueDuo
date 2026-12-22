@@ -73,16 +73,17 @@ export interface CraftResult {
   stored?: 'inventory' | 'mailbox';
   consumable?: { id: string; count: number };
   material?: { id: string; count: number };
-  /** Forward to GameClient.reportProgress so the partner's quests follow. */
+  /** For GameClient.reportProgress, which books it locally and for the partner (see `bookProgress`). */
   progress: ProgressEvent;
   notices: QuestNotice[];
 }
 
 /**
  * Craft a recipe. Equipment is rolled for the active class (or `opts.classId`) at that character's level.
- * A full inventory sends the item to the mailbox.
+ * A full inventory sends the item to the mailbox. With `bookProgress: false` the quest progress is left to the
+ * caller: a running session books the reported event itself and would count it a second time.
  */
-export function craft(profile: Profile, recipeId: string, rng: Rng, opts: { classId?: ClassId } = {}): Result<CraftResult> {
+export function craft(profile: Profile, recipeId: string, rng: Rng, opts: { classId?: ClassId; bookProgress?: boolean } = {}): Result<CraftResult> {
   const check = canCraft(profile, recipeId);
   if (!check.ok) return check;
   const recipe = check.recipe;
@@ -105,7 +106,7 @@ export function craft(profile: Profile, recipeId: string, rng: Rng, opts: { clas
     addMaterials(profile, { [out.id]: out.count });
     result.material = { id: out.id, count: out.count };
   }
-  result.notices = applyProgress(profile, result.progress);
+  if (opts.bookProgress !== false) result.notices = applyProgress(profile, result.progress);
   return ok(result);
 }
 

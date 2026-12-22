@@ -121,6 +121,7 @@ export abstract class SessionBase extends SessionCore {
     if (this.phase !== 'up') return; // 'down': a reconnect attempt failed, the reconnect loop continues
     this.phase = 'down';
     this.lossAt = monoNow();
+    this.exchangeUntil = 0; // left over from the exchange that ended the previous loss
     this.state.link = 'reconnecting';
     this.setPartnerConnected(false);
     const stats = this.ensureStats();
@@ -203,6 +204,11 @@ export abstract class SessionBase extends SessionCore {
     // nothing by default
   }
 
+  /** How long the session waits for the partner after a loss (a running code exchange extends it further). */
+  protected reconnectLimitMs(): number {
+    return this.cfg.reconnectWindowMs;
+  }
+
   /** Role specific periodic work (called once per heartbeat while the session is not closed). */
   protected onTick(): void {
     // nothing by default
@@ -252,7 +258,7 @@ export abstract class SessionBase extends SessionCore {
     } else if (this.phase === 'down') {
       // keep probing: if the old path comes back by itself the pongs flip us back to 'up'
       if (this.link && this.linkOpen) this.sendPings();
-      if (now - this.lossAt > this.cfg.reconnectWindowMs && now > this.exchangeUntil) {
+      if (now - this.lossAt > this.reconnectLimitMs() && now > this.exchangeUntil) {
         this.log('Wiederverbindung fehlgeschlagen – Zeitfenster abgelaufen.');
         this.endSession('timeout', 'Der Partner war zu lange nicht erreichbar.', 'timeout');
       }

@@ -373,6 +373,13 @@ function need(): UiRoot {
 export function openPanel(id: PanelId | string, params?: Record<string, unknown>): Panel | null {
   return need().openPanel(id, params);
 }
+/**
+ * Open the panel of something the player used in the world, unless a panel is up already: a guest who taps twice
+ * within one round trip gets two answers from the host.
+ */
+export function openWorldPanel(ui: UiRoot, id: PanelId | string): Panel | null {
+  return ui.topPanel === null ? ui.openPanel(id) : null;
+}
 export function closePanel(panel?: Panel): void {
   activeUi?.closePanel(panel);
 }

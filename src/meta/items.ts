@@ -196,9 +196,13 @@ export function sellValue(item: ItemInstance): number {
   return Math.max(1, Math.round(base * (1 + item.ilvl / 20) * (1 + 0.1 * (item.upgrade || 0))));
 }
 
+/** Share of the materials spent on smith upgrades that salvaging returns (before the smith bonus). */
+export const SALVAGE_UPGRADE_SHARE = 0.4;
+
 /**
  * Materials gained by salvaging (deterministic, so the UI can preview it exactly). The first material scales
- * with item level and smith upgrades; `bonus` is the multiplier from the 'smith.salvage.bonus' feature.
+ * with item level; smith upgrades return a rounded-down share of the very materials they cost, so an upgrade
+ * never turns cheap materials into rare ones. `bonus` is the multiplier from the 'smith.salvage.bonus' feature.
  */
 export function salvageYield(item: ItemInstance, bonus = 1): Record<string, number> {
   const out: Record<string, number> = {};
@@ -210,8 +214,14 @@ export function salvageYield(item: ItemInstance, bonus = 1): Record<string, numb
   const table = ECONOMY.salvage[item.rarity] ?? ECONOMY.salvage.common;
   table.forEach((entry, i) => {
     const mid = (entry.count[0] + entry.count[1]) / 2;
-    const amount = i === 0 ? mid * (1 + item.ilvl / ECONOMY.salvageIlvlDivisor) + (item.upgrade || 0) : mid;
+    const amount = i === 0 ? mid * (1 + item.ilvl / ECONOMY.salvageIlvlDivisor) : mid;
     out[entry.id] = (out[entry.id] ?? 0) + Math.max(1, Math.round(amount * bonus));
   });
+  const spent: Record<string, number> = {};
+  for (const step of ECONOMY.upgrade.slice(0, item.upgrade || 0)) for (const m of step.materials) spent[m.id] = (spent[m.id] ?? 0) + m.count;
+  for (const id of Object.keys(spent)) {
+    const back = Math.floor((spent[id] as number) * SALVAGE_UPGRADE_SHARE * bonus);
+    if (back > 0) out[id] = (out[id] ?? 0) + back;
+  }
   return out;
 }

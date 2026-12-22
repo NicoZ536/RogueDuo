@@ -33,6 +33,7 @@ import { TEAM_ENEMY, type Actor } from '@/sim/core/entities';
 import { hasLos as segmentClear } from '@/sim/core/collision';
 import { circleBlocked } from '@/sim/movement';
 import { shapeContains } from '../unit/sim/ai/shapes';
+import { guardFaces } from '../../src/sim/combat/impact';
 import { Bots } from '../unit/sim/expedition/kit';
 import type { SimEvent, TelegraphShape } from '@/sim/api';
 
@@ -58,6 +59,8 @@ export interface RoomStat {
   type: string;
   theme: string;
   seconds: number;
+  /** Seconds of it spent fighting (without cutscenes, dialogs, loot and doors). */
+  fight: number;
   /** Damage taken as a fraction of max hp, summed over the players. */
   taken: number;
   downs: number;
@@ -90,10 +93,13 @@ export class PlayerBots extends Bots {
       this.done.length = 0;
       const ex = this.sim.run.expedition;
       // the serial also changes when gates and secret walls open
-      if (ex && this.room?.index !== ex.roomIndex) this.rooms.push((this.room = { index: ex.roomIndex, type: ex.roomType, theme: w.layout.theme, seconds: 0, taken: 0, downs: 0, kills: 0 }));
+      if (ex && this.room?.index !== ex.roomIndex) this.rooms.push((this.room = { index: ex.roomIndex, type: ex.roomType, theme: w.layout.theme, seconds: 0, fight: 0, taken: 0, downs: 0, kills: 0 }));
     }
     super.step();
-    if (this.room) this.room.seconds += 1 / 60;
+    if (this.room) {
+      this.room.seconds += 1 / 60;
+      if (this.sim.run.phase === 'combat' && !this.sim.run.cutscene && !this.sim.run.dialog) this.room.fight += 1 / 60;
+    }
     const now = this.sim.time;
     for (const e of this.events) {
       this.onEvent?.(e);
@@ -132,7 +138,7 @@ export class PlayerBots extends Bots {
       if (now < t.end && now < t.t + t.dur + 0.1) continue;
       this.live.splice(i, 1);
       this.done.push(t);
-      if (this.done.length > 80) this.done.shift();
+      if (this.done.length > 300) this.done.shift();
     }
   }
 
@@ -152,7 +158,10 @@ export class PlayerBots extends Bots {
       return shapeContains(t.shape, f ? f.x : t.x, f ? f.y : t.y, t.dir, e.x, e.y, 1.2) || shapeContains(t.shape, t.x, t.y, t.dir, e.x, e.y, 1.2);
     };
     if (this.live.some(near) || this.done.some((t) => this.sim.time - t.t < 6 && near(t))) return;
-    if (w.zones.some((z) => z.active && z.team === TEAM_ENEMY && Math.hypot(z.x - e.x, z.y - e.y) <= z.radius + 1)) return;
+    // zones: also one that ended with this very tick
+    if (w.zones.some((z) => (z.active || (z.life <= 0 && z.life > -0.05)) && z.team === TEAM_ENEMY && Math.hypot(z.x - e.x, z.y - e.y) <= z.radius + 1)) return;
+    // a rune shield that ran out: the runes and the HUD bar counted down to it
+    if (this.live.some((t) => t.soul && !t.hostile && t.end === this.sim.time && t.dur > 10)) return;
     if (!src || !src.enemyDef) return; // hazards: covered by tests/unit/sim/world/hazards.test.ts
     this.unannounced.set(key, (this.unannounced.get(key) ?? 0) + 1);
   }
@@ -314,9 +323,23 @@ export class PlayerBots extends Bots {
         return;
       }
     }
+    // a raised shield swallows most of the damage: circle to its back
+    if (melee && see && fd < 3 && guardFaces(foe, a)) {
+      let off = Math.atan2(a.y - foe.y, a.x - foe.x) - foe.facing;
+      off = Math.atan2(Math.sin(off), Math.cos(off));
+      const t = foe.facing + off + (off >= 0 ? 1 : -1) * 0.8;
+      const r = foe.radius + 1.2;
+      const gx = foe.x + Math.cos(t) * r;
+      const gy = foe.y + Math.sin(t) * r;
+      if (segmentClear(w, a.x, a.y, gx, gy)) {
+        const l = Math.hypot(gx - a.x, gy - a.y) || 1;
+        this.input(i, (gx - a.x) / l, (gy - a.y) / l, buttons);
+        return;
+      }
+    }
     const want = melee ? 1.2 : 6.5;
     if (fd > want || !see) {
-      this.moveTo(i, foe.x, foe.y, buttons, Math.max(0.5, want + foe.radius));
+      this.moveTo(i, foe.x, foe.y, buttons, see ? Math.max(0.5, want + foe.radius) : 0.5);
       return;
     }
     if (!melee && fd < 4.5) {

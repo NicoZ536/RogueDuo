@@ -79,8 +79,10 @@ export function applyGrant(profile: Profile, ev: GrantEvent, sessionId: string, 
     for (const it of ev.items) storeItem(profile, JSON.parse(JSON.stringify(it)) as ItemInstance, result);
   }
   if (ev.gold) {
-    profile.gold += ev.gold;
-    result.gold += ev.gold;
+    // event costs hit both players: one who cannot pay in full pays what is there, never into debt
+    const before = profile.gold;
+    profile.gold = Math.max(0, before + ev.gold);
+    result.gold += profile.gold - before;
   }
   if (ev.soulShards) {
     // run shards converted at the end of an expedition profit from the 'shard_conversion' unlocks

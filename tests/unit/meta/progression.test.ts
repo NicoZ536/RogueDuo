@@ -179,6 +179,20 @@ describe('applyGrant', () => {
   });
 });
 
+describe('costs from event rooms', () => {
+  it('never push the gold below zero and report what was really paid', () => {
+    const p = makeProfile(1, 100);
+    const poor = applyGrant(p, grant(1, { player: -1, gold: -600, source: 'event' }), 's1', { localPlayer: 1 });
+    expect(p.gold).toBe(0);
+    expect(poor.gold).toBe(-100);
+    applyGrant(p, grant(2, { gold: 50 }), 's1');
+    expect(p.gold).toBe(50); // no hidden debt
+    const rich = makeProfile(1, 700);
+    expect(applyGrant(rich, grant(1, { player: -1, gold: -600, source: 'event' }), 's1').gold).toBe(-600);
+    expect(rich.gold).toBe(100);
+  });
+});
+
 describe('applyReward', () => {
   it('grants every reward field and reports only what was new', () => {
     const p = makeProfile(10, 0);

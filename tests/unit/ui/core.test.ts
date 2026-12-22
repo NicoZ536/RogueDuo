@@ -5,7 +5,7 @@ import { Scope } from '@/ui/core/lifecycle';
 import { fmtBytes, fmtClock, fmtCompact, fmtDesc, fmtDuration, fmtInt, fmtLobbyCode, fmtMs, fmtNum, fmtPercent, fmtSeconds, fmtSigned, fmtSignedPercent } from '@/ui/core/format';
 import { longPress } from '@/ui/core/gestures';
 import { hasPanel, registerPanel, registerScreen } from '@/ui/core/registry';
-import { createUi, getUi, openPanel } from '@/ui/core/ui';
+import { createUi, getUi, openPanel, openWorldPanel } from '@/ui/core/ui';
 import type { UiRoot } from '@/ui/core/types';
 import { Panel, Screen } from '@/ui/core/view';
 import { Emitter } from '@/shared/emitter';
@@ -342,6 +342,48 @@ describe('UiRoot', () => {
     ui.toast('Mit Aktion', 'good', { action: { label: 'Los', run } });
     root.querySelector<HTMLButtonElement>('.rd-toast__action')!.click();
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('a sticky toast that asks for an answer outlives other messages and taps on its text', () => {
+    ui.show('main');
+    const run = vi.fn();
+    ui.toast('Tharok schlägt eine Expedition vor.', 'info', { key: 'ask', sticky: true, keep: true, action: { label: 'Ansehen', run } });
+    for (let i = 0; i < 5; i++) ui.toast(`Meldung ${i}`);
+    const texts = (): (string | null)[] => Array.from(root.querySelectorAll('.rd-toast__text')).map((e) => e.textContent);
+    expect(texts()).toEqual(['Tharok schlägt eine Expedition vor.', 'Meldung 3', 'Meldung 4']);
+    for (const t of Array.from(root.querySelectorAll<HTMLElement>('.rd-toast__text'))) t.click();
+    expect(texts()).toEqual(['Tharok schlägt eine Expedition vor.']);
+    root.querySelector<HTMLButtonElement>('.rd-toast__action')!.click();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(texts()).toEqual([]);
+    // only sticky ones: the oldest still makes room, and without a button a tap takes them away
+    for (let i = 0; i < 4; i++) ui.toast(`Fest ${i}`, 'info', { sticky: true });
+    expect(texts()).toEqual(['Fest 1', 'Fest 2', 'Fest 3']);
+    // a passing message neither pushes a sticky one out nor piles up
+    ui.toast('Meldung a');
+    ui.toast('Meldung b');
+    expect(texts()).toEqual(['Fest 1', 'Fest 2', 'Fest 3', 'Meldung b']);
+    root.querySelector<HTMLElement>('.rd-toast__text')!.click();
+    expect(texts()).toEqual(['Fest 2', 'Fest 3', 'Meldung b']);
+  });
+
+  it('a sticky offer that needs no answer (app update) can still be tapped away', () => {
+    ui.show('main');
+    const run = vi.fn();
+    ui.toast('Neue Version verfügbar – jetzt laden', 'good', { key: 'pwa-update', sticky: true, action: { label: 'Laden', run } });
+    root.querySelector<HTMLElement>('.rd-toast__text')!.click();
+    expect(root.querySelectorAll('.rd-toast')).toHaveLength(0);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('something used twice in the world opens one panel', () => {
+    ui.show('main');
+    expect(openWorldPanel(ui, 't_a')).not.toBeNull();
+    expect(openWorldPanel(ui, 't_a')).toBeNull();
+    expect(openWorldPanel(ui, 't_b')).toBeNull();
+    expect(root.querySelectorAll('.rd-panelhost')).toHaveLength(1);
+    ui.closePanel();
+    expect(ui.topPanel).toBeNull();
   });
 
   it('plays a UI sound for every button tap and removes everything on dispose', () => {

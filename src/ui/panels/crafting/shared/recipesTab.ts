@@ -37,9 +37,11 @@ export interface RecipesTabOptions {
 
 /** Craft a recipe through the meta layer, report it to the session and show the result. Returns true on success. */
 export function craftRecipe(ctx: AppContext, ui: UiRoot, v: RecipeView, revealTitle: string): boolean {
-  const res = runMeta(ctx, 'inventory', (p) => craft(p, v.recipe.id, newRng()));
+  const { game } = ctx;
+  // a running session books the progress for both players (and shows its notices)
+  const res = runMeta(ctx, 'inventory', (p) => craft(p, v.recipe.id, newRng(), { bookProgress: !game }));
   if (!res.ok) return false;
-  ctx.game?.reportProgress(res.progress);
+  game?.reportProgress(res.progress);
   if (res.item) {
     ctx.toast(`${revealTitle}: ${itemName(res.item)}`, 'loot');
     revealItem(ui, ctx.profile.profile, res.item, { title: revealTitle, stored: res.stored ?? 'inventory' });

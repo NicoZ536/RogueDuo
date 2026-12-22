@@ -28,6 +28,14 @@ export const BUTTON_SLOT: Partial<Record<ButtonId, number>> = {
 
 export type PressResult = 'fired' | 'held' | 'aiming' | 'ignored';
 
+/** Manual aim of one pressed skill button (screen space, unit direction). */
+export interface DragState {
+  active: boolean;
+  sx: number;
+  sy: number;
+  power: number;
+}
+
 export interface CoreOptions {
   emit(cmd: PlayerCommand): void;
   /** Feedback hook: 'press' on every accepted press, 'denied' when the slot is not usable right now. */
@@ -47,6 +55,8 @@ export class ActionCore {
   private readonly holds: Record<ButtonId, number>;
   /** Buttons whose cast is deferred to the release (manual aim candidates). */
   private readonly pending: Record<ButtonId, boolean>;
+  /** Every button keeps its own drag: two skills can be aimed at once. `aim` only shows the one moved last. */
+  private readonly drags: Record<ButtonId, DragState>;
   private attackLatchUntil = 0;
   private attackHoldFrom = 0;
   private slots: SlotHud[] = NO_SLOTS;
@@ -60,9 +70,11 @@ export class ActionCore {
   constructor(private readonly o: CoreOptions) {
     this.holds = {} as Record<ButtonId, number>;
     this.pending = {} as Record<ButtonId, boolean>;
+    this.drags = {} as Record<ButtonId, DragState>;
     for (const id of BUTTON_IDS) {
       this.holds[id] = 0;
       this.pending[id] = false;
+      this.drags[id] = { active: false, sx: 0, sy: 0, power: 0 };
     }
   }
 
@@ -137,24 +149,50 @@ export class ActionCore {
     }
   }
 
+  /** The drag of a pressed button (the caller rotates its direction into world axes for release()). */
+  dragOf(id: ButtonId): Readonly<DragState> {
+    return this.drags[id];
+  }
+
   /** Update the manual aim of a pending skill press from the drag offset (px, screen space). */
   drag(id: ButtonId, dx: number, dy: number): void {
     if (!this.pending[id]) return;
     const spec = this.aimSpec(id);
     const len = Math.sqrt(dx * dx + dy * dy);
-    const a = this.aim;
+    const d = this.drags[id];
     if (!spec || len < AIM_THRESHOLD_PX) {
-      if (this.aimButton === id) this.clearAim();
+      this.endDrag(id);
       return;
     }
+    d.active = true;
+    d.sx = dx / len;
+    d.sy = dy / len;
+    d.power = Math.min(1, (len - AIM_THRESHOLD_PX) / (AIM_FULL_PX - AIM_THRESHOLD_PX));
+    this.showAim(id);
+  }
+
+  /** Point the shared aim state (indicator, PlayerInput aim) at the drag of one button. */
+  private showAim(id: ButtonId): void {
+    const spec = this.aimSpec(id);
+    if (!spec) return;
+    const a = this.aim;
+    const d = this.drags[id];
     this.aimButton = id;
     a.active = true;
     a.slot = BUTTON_SLOT[id] as number;
-    a.sx = dx / len;
-    a.sy = dy / len;
-    a.power = Math.min(1, (len - AIM_THRESHOLD_PX) / (AIM_FULL_PX - AIM_THRESHOLD_PX));
+    a.sx = d.sx;
+    a.sy = d.sy;
+    a.power = d.power;
     a.ground = spec.ground;
     a.range = spec.range;
+  }
+
+  /** The drag of a button is over; another finger that is still aiming gets the indicator back. */
+  private endDrag(id: ButtonId): void {
+    this.drags[id].active = false;
+    if (this.aimButton !== id) return;
+    this.clearAim();
+    for (const other of BUTTON_IDS) if (this.drags[other].active) this.showAim(other);
   }
 
   /**
@@ -167,17 +205,17 @@ export class ActionCore {
     if (this.holds[id] > 0) return;
     if (this.pending[id]) {
       this.pending[id] = false;
-      const aimed = this.aimButton === id && this.aim.active;
+      const d = this.drags[id];
       if (!cancelled && this.enabled) {
-        if (aimed) {
-          const a = this.aim;
-          if (a.ground) this.cast(id, wx * a.power * a.range, wy * a.power * a.range, true);
+        const spec = d.active ? this.aimSpec(id) : null;
+        if (spec) {
+          if (spec.ground) this.cast(id, wx * d.power * spec.range, wy * d.power * spec.range, true);
           else this.cast(id, wx, wy, false);
         } else {
           this.cast(id, 0, 0, false);
         }
       }
-      if (this.aimButton === id) this.clearAim();
+      this.endDrag(id);
     }
   }
 
@@ -228,6 +266,7 @@ export class ActionCore {
     for (const id of BUTTON_IDS) {
       this.holds[id] = 0;
       this.pending[id] = false;
+      this.drags[id].active = false;
     }
     this.attackLatchUntil = 0;
     this.overrideActive = false;

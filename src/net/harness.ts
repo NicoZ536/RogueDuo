@@ -370,6 +370,7 @@ const api = {
       }, timeoutMs);
       scanner = new QrScanner($('video') as HTMLVideoElement, {
         onResult: (text) => {
+          scanner?.stop();
           clearTimeout(timer);
           $('scanOut').textContent = text;
           resolve({ text });

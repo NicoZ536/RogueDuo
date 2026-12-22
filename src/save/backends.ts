@@ -3,15 +3,23 @@
  * Values are JSON strings (SaveEnvelope).
  */
 import { KvDatabase } from './idb';
+import type { CasResult } from './idb';
+
+export type { CasResult } from './idb';
 
 export type BackendKind = 'indexeddb' | 'localstorage' | 'memory';
 
 export interface KvBackend {
   readonly kind: BackendKind;
+  /** undefined = the key does not exist. A value that could not be READ must reject, never resolve to undefined. */
   get(key: string): Promise<string | undefined>;
   /** Write all entries; atomic where the backend supports it (IndexedDB). */
   setMany(entries: readonly (readonly [string, string])[]): Promise<void>;
+  /** Write the entries only if `key` still holds `expected` (guards against another tab's newer save). */
+  compareAndSet(key: string, expected: string | undefined, entries: readonly (readonly [string, string])[]): Promise<CasResult>;
   remove(keys: readonly string[]): Promise<void>;
+  /** Replace a lost connection; rejects when the storage stays unreachable. */
+  reopen?(timeouts?: readonly number[]): Promise<void>;
   close(): void;
 }
 
@@ -23,6 +31,12 @@ export class MemoryBackend implements KvBackend {
   }
   async setMany(entries: readonly (readonly [string, string])[]): Promise<void> {
     for (const [k, v] of entries) this.data.set(k, v);
+  }
+  async compareAndSet(key: string, expected: string | undefined, entries: readonly (readonly [string, string])[]): Promise<CasResult> {
+    const current = this.data.get(key);
+    if (current !== expected) return { ok: false, current };
+    await this.setMany(entries);
+    return { ok: true };
   }
   async remove(keys: readonly string[]): Promise<void> {
     for (const k of keys) this.data.delete(k);
@@ -59,6 +73,12 @@ export class LocalStorageBackend implements KvBackend {
   async setMany(entries: readonly (readonly [string, string])[]): Promise<void> {
     for (const [k, v] of entries) this.storage.setItem(this.prefix + k, v);
   }
+  async compareAndSet(key: string, expected: string | undefined, entries: readonly (readonly [string, string])[]): Promise<CasResult> {
+    const current = this.storage.getItem(this.prefix + key) ?? undefined;
+    if (current !== expected) return { ok: false, current };
+    await this.setMany(entries);
+    return { ok: true };
+  }
   async remove(keys: readonly string[]): Promise<void> {
     for (const k of keys) this.storage.removeItem(this.prefix + k);
   }
@@ -67,26 +87,57 @@ export class LocalStorageBackend implements KvBackend {
   }
 }
 
+/**
+ * Time limits of the attempts to open IndexedDB, one per attempt. A single failed or slow open is common (iOS
+ * after a cold start, another tab closing) and must not send the player to the fallback storage.
+ */
+export const OPEN_TIMEOUTS_MS: readonly number[] = [3000, 5000];
+const RETRY_PAUSE_MS = 150;
+
+async function openWithRetry(factory: IDBFactory, dbName: string, timeouts: readonly number[]): Promise<KvDatabase> {
+  let failure: unknown = new Error('IndexedDB: no attempt made');
+  for (let i = 0; i < timeouts.length; i++) {
+    if (i > 0) await new Promise<void>((r) => setTimeout(r, RETRY_PAUSE_MS));
+    try {
+      const db = await KvDatabase.open(factory, dbName, timeouts[i]);
+      try {
+        await db.get('__probe');
+        return db;
+      } catch (err) {
+        db.close();
+        throw err;
+      }
+    } catch (err) {
+      failure = err;
+    }
+  }
+  throw failure;
+}
+
 export class IndexedDbBackend implements KvBackend {
   readonly kind = 'indexeddb' as const;
-  private constructor(private readonly db: KvDatabase) {}
+  private constructor(
+    private db: KvDatabase,
+    private readonly factory: IDBFactory,
+    private readonly dbName: string,
+  ) {}
 
-  /** Opens the database and performs a test read; rejects when IndexedDB is unusable. */
-  static async open(factory: IDBFactory, dbName: string): Promise<IndexedDbBackend> {
-    const db = await KvDatabase.open(factory, dbName);
-    try {
-      await db.get('__probe');
-    } catch (err) {
-      db.close();
-      throw err;
-    }
-    return new IndexedDbBackend(db);
+  /** Opens the database and performs a test read; rejects when IndexedDB stays unusable after the last attempt. */
+  static async open(factory: IDBFactory, dbName: string, timeouts: readonly number[] = OPEN_TIMEOUTS_MS): Promise<IndexedDbBackend> {
+    return new IndexedDbBackend(await openWithRetry(factory, dbName, timeouts), factory, dbName);
+  }
+  async reopen(timeouts: readonly number[] = OPEN_TIMEOUTS_MS): Promise<void> {
+    this.db.close();
+    this.db = await openWithRetry(this.factory, this.dbName, timeouts);
   }
   get(key: string): Promise<string | undefined> {
     return this.db.get(key);
   }
   setMany(entries: readonly (readonly [string, string])[]): Promise<void> {
     return this.db.setMany(entries);
+  }
+  compareAndSet(key: string, expected: string | undefined, entries: readonly (readonly [string, string])[]): Promise<CasResult> {
+    return this.db.compareAndSet(key, expected, entries);
   }
   remove(keys: readonly string[]): Promise<void> {
     return this.db.remove(keys);
@@ -105,10 +156,12 @@ export interface BackendChainOptions {
 }
 
 export interface BackendChainResult {
-  backend: KvBackend;
-  /** A usable localStorage backend when the primary is IndexedDB (to pick up saves written during a fallback session). */
-  secondary: LocalStorageBackend | null;
-  /** Why earlier links of the chain were skipped (technical text for logs). */
+  /** The storages that answered (null = not available or not answering). */
+  indexedDb: IndexedDbBackend | null;
+  local: LocalStorageBackend | null;
+  /** Tries IndexedDB again; null when this browser offers none. */
+  retryIndexedDb: ((timeouts?: readonly number[]) => Promise<IndexedDbBackend>) | null;
+  /** Why links of the chain were skipped (technical text for logs). */
   failures: string[];
 }
 
@@ -142,22 +195,34 @@ function openLocalStorage(storage: StorageLike | null, dbName: string, failures:
   }
 }
 
-/** Try IndexedDB, then localStorage, then fall back to memory. Never rejects. */
+/** Open IndexedDB and localStorage. Never rejects; the profile store decides which one holds the save. */
 export async function openBackendChain(opts: BackendChainOptions): Promise<BackendChainResult> {
   const failures: string[] = [];
-  const idbFactory = opts.indexedDB === undefined ? globalIndexedDb() : opts.indexedDB;
+  const factory = opts.indexedDB === undefined ? globalIndexedDb() : opts.indexedDB;
   const storage = opts.localStorage === undefined ? globalLocalStorage() : opts.localStorage;
-  if (idbFactory) {
+  let indexedDb: IndexedDbBackend | null = null;
+  if (factory) {
     try {
-      const backend = await IndexedDbBackend.open(idbFactory, opts.dbName);
-      return { backend, secondary: openLocalStorage(storage, opts.dbName, []), failures };
+      indexedDb = await IndexedDbBackend.open(factory, opts.dbName);
     } catch (err) {
       failures.push('IndexedDB: ' + (err instanceof Error ? err.message : String(err)));
     }
   } else {
     failures.push('IndexedDB: not available');
   }
-  const ls = openLocalStorage(storage, opts.dbName, failures);
-  if (ls) return { backend: ls, secondary: null, failures };
-  return { backend: new MemoryBackend(), secondary: null, failures };
+  const local = openLocalStorage(storage, opts.dbName, failures);
+  return { indexedDb, local, retryIndexedDb: factory ? (timeouts) => IndexedDbBackend.open(factory, opts.dbName, timeouts) : null, failures };
+}
+
+/** Ask the browser not to evict our data; reports true / false, or null when it does not say. */
+export function requestPersistentStorage(done: (granted: boolean | null) => void): void {
+  try {
+    const nav = (globalThis as { navigator?: { storage?: { persist?: () => Promise<boolean> } } }).navigator;
+    void nav?.storage?.persist?.call(nav.storage).then(
+      (granted) => done(!!granted),
+      () => done(null),
+    );
+  } catch {
+    /* not supported */
+  }
 }

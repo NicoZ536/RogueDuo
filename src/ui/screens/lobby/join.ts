@@ -6,12 +6,19 @@ import { fmtLobbyCode } from '../../core/format';
 import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
+import { dropJoinLink, keepJoinLink } from '../joinLink';
+import { reloadApp } from '../reload';
+import { forgetRejoin, rememberRejoin, ticketText } from '../rejoin';
 import { errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
 import { ScannerView } from './scanner';
 
 type Mode = 'scan' | 'connecting' | 'error' | 'offline_scan' | 'offline_answer';
 
+const CODE_HINT = 'Sechs Zeichen, wie auf dem Gerät des Hosts angezeigt. Der Host bestätigt deinen Beitritt.';
 const OFFLINE_STEPS = ['Angebot scannen', 'Antwort zeigen', 'Verbinden'];
+
+/** This lobby does not exist (for us) any more: trying the same ticket again is pointless. */
+const GONE: ReadonlySet<LobbyError> = new Set(['invalid_code', 'expired', 'rejected', 'closed_by_host']);
 
 export class LobbyJoinScreen extends Screen {
   private body = h('div.rd-screen__body.rd-lobby');
@@ -25,6 +32,10 @@ export class LobbyJoinScreen extends Screen {
   private mode: Mode = 'scan';
   private lastHint = 0;
   private code = '';
+  /** Ticket of the online join that is running or just failed. */
+  private ticket: LobbyTicket | null = null;
+  /** The next version of the app is needed for this ticket: a reload continues the join. */
+  private keepTicket = false;
 
   mount(): void {
     this.el.append(topBar({ title: 'Lobby beitreten', onBack: () => this.onBack(), backLabel: 'Zurück' }), this.body);
@@ -46,12 +57,18 @@ export class LobbyJoinScreen extends Screen {
 
   override unmount(): void {
     if (!this.handedOver) this.dropSession('cancelled');
+    if (!this.keepTicket) dropJoinLink();
   }
 
   override onBack(): boolean {
     if (this.mode === 'scan') {
       this.ctx.navigate('main');
     } else {
+      // given up on purpose: neither a reload nor the main menu brings this lobby up again
+      if (this.mode === 'connecting') {
+        dropJoinLink();
+        forgetRejoin();
+      }
       this.dropSession('cancelled');
       this.showScan();
     }
@@ -93,7 +110,6 @@ export class LobbyJoinScreen extends Screen {
     const input = h('input.rd-input.rd-codeinput', {
       type: 'text',
       inputMode: 'text',
-      maxLength: 7,
       placeholder: 'ABC-DEF',
       autocomplete: 'off',
       autocapitalize: 'characters',
@@ -103,7 +119,7 @@ export class LobbyJoinScreen extends Screen {
       aria: { label: 'Lobbycode mit sechs Zeichen' },
     });
     input.setAttribute('autocorrect', 'off');
-    const hint = h('p.rd-note', 'Sechs Zeichen, wie auf dem Gerät des Hosts angezeigt. Der Host bestätigt deinen Beitritt.');
+    const hint = h('p.rd-note', CODE_HINT);
     const go = button({ label: 'Beitreten', icon: 'check', variant: 'primary', block: true, disabled: true, onClick: () => submit() });
     const refresh = (): void => {
       go.disabled = this.code.length !== 6;
@@ -121,18 +137,23 @@ export class LobbyJoinScreen extends Screen {
     };
     input.addEventListener('input', () => {
       const raw = input.value;
-      // a pasted link or "code.secret" goes straight to the ticket parser
-      if (raw.length > 8) {
-        const ticket = this.ctx.net.parseTicket(raw.trim());
-        if (ticket) {
-          input.blur();
-          void this.join(ticket);
-          return;
-        }
-      }
-      this.code = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
-      input.value = fmtLobbyCode(this.code);
       hint.classList.remove('rd-bad');
+      setText(hint, CODE_HINT);
+      // longer than "ABC-DEF" = pasted: a link or "code.secret" joins at once, a bare code only fills the field
+      const pasted = raw.length > 7 ? this.ctx.net.parseTicket(raw.trim()) : null;
+      if (pasted?.secret) {
+        input.blur();
+        void this.join(pasted);
+        return;
+      }
+      if (!pasted && raw.includes('://')) {
+        this.code = '';
+        setText(hint, 'Das ist kein gültiger Beitrittslink. Bitte kopiere den Link des Hosts vollständig.');
+        hint.classList.add('rd-bad');
+      } else {
+        this.code = pasted ? pasted.code : raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      }
+      input.value = fmtLobbyCode(this.code);
       refresh();
     });
     input.addEventListener('keydown', (e) => {
@@ -199,6 +220,8 @@ export class LobbyJoinScreen extends Screen {
   private async join(ticket: LobbyTicket): Promise<void> {
     this.dropSession('restart');
     const attempt = this.attempt;
+    this.ticket = ticket;
+    this.keepTicket = false;
     this.freshView('connecting');
     const title = h('div.rd-h2', 'Suche die Lobby …');
     const sub = h('p.rd-text-sm.rd-dim', ticket.secret ? 'Verbinde über den Vermittlungsdienst.' : 'Ohne QR-Code muss der Host deinen Beitritt bestätigen.');
@@ -228,7 +251,7 @@ export class LobbyJoinScreen extends Screen {
         session.close('cancelled');
         return;
       }
-      this.adopt(session, paint);
+      this.adopt(session, paint, () => void this.join(ticket));
     } catch (err) {
       if (this.scope.disposed || attempt !== this.attempt) return;
       const e = toLobbyError(err);
@@ -242,6 +265,8 @@ export class LobbyJoinScreen extends Screen {
     const onState = (state: LobbyState): void => {
       if (state.link === 'connected') {
         this.handedOver = true;
+        // offline sessions have no ticket: they come back through the two-way code exchange
+        if (state.signaling !== 'manual') rememberRejoin(this.ticket);
         this.ctx.audio.play('ui_confirm');
         this.ctx.navigate('lobby_room', { session });
         return;
@@ -260,6 +285,15 @@ export class LobbyJoinScreen extends Screen {
     const offline = this.mode.startsWith('offline');
     this.dropSession('error');
     this.freshView('error');
+    if (!offline && this.ticket && code === 'version_mismatch') {
+      // the ticket is still good – this app is only too old for it
+      this.keepTicket = true;
+      keepJoinLink(ticketText(this.ticket));
+    }
+    if (!offline && GONE.has(code)) {
+      dropJoinLink();
+      forgetRejoin();
+    }
     // codes that cannot succeed on a retry go back to scanning instead
     const retryable = retry && code !== 'invalid_code' && code !== 'expired' && code !== 'lobby_full' && code !== 'rejected' && code !== 'closed_by_host' && code !== 'version_mismatch';
     this.body.append(
@@ -270,7 +304,7 @@ export class LobbyJoinScreen extends Screen {
           detail,
           retryable ? retryButton(retry) : null,
           button({ label: offline ? 'Neu scannen' : 'Anderen Code scannen', icon: 'camera', variant: retryable ? 'secondary' : 'primary', onClick: () => (offline ? this.showOfflineScan() : this.showScan()) }),
-          code === 'version_mismatch' ? button({ label: 'App neu laden', icon: 'swap', onClick: () => location.reload() }) : null,
+          code === 'version_mismatch' ? button({ label: 'App neu laden', icon: 'swap', onClick: () => reloadApp() }) : null,
           offline ? null : button({ label: 'Offline-Modus (ohne Internetdienst)', icon: 'qr', onClick: () => this.showOfflineScan() }),
         ),
       ),

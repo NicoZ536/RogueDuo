@@ -6,12 +6,13 @@
  *                └─► after 5 s (then every 12 s, or immediately when the client says its connection is gone):
  *                    brand-new RTCPeerConnection, hello{resume} → welcome → 'connected' {resumed:true}
  *                └─► reconnect window elapsed: 'disconnected' {final:true}, the lobby is open again
+ *                    (serverless mode: the session is only parked, a later code exchange still resumes it)
  *
  * While the partner is known to be in the background nothing is torn down: its page is frozen and cannot answer
  * an offer, but the existing connection often survives and is usable the moment the page runs again.
  */
 import type { LinkLike } from './peerLink';
-import type { LobbyError, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
+import type { LobbyError, LobbyPlayer, LobbyTicket, NetConfig, NetMessage, SignalMsg, SignalingKind } from './api';
 import { LOBBY_ERROR_TEXT } from './api';
 import { NET_PROTO, SessionBase, type SessionDeps } from './session';
 import { makePeer, peerBase, peerGen, resumeGen, resumeToken, type SignalMeta, type SignalingEx } from './signaling/types';
@@ -45,6 +46,11 @@ export class HostSession extends SessionBase {
   private answerSeen = false;
   /** Wall clock (ms) at which the unused lobby was found expired; 0 = not expired. */
   private expiredAt = 0;
+  /**
+   * Serverless mode after the reconnect window: the app was told that the partner is gone, but nobody could join in
+   * the meantime anyway, so the session waits (phase 'down') for the next code exchange. Holds the lobby seat.
+   */
+  private parked: LobbyPlayer | null = null;
 
   constructor(cfg: NetConfig, deps: SessionDeps, signalingKind: SignalingKind, name: string) {
     super(cfg, deps, 'host', signalingKind, name);
@@ -122,7 +128,7 @@ export class HostSession extends SessionBase {
           this.log('Der Partner hat die Sitzung verlassen.');
           this.endSession('unknown', 'bye', 'bye');
         } else if (this.phase === 'handshake') {
-          this.handshakeFailed('rejected', 'Der Partner hat den Beitritt abgebrochen.');
+          this.handshakeFailed('unknown', 'Der Partner hat den Beitritt abgebrochen.', false, false);
         }
         return;
       default:
@@ -297,6 +303,13 @@ export class HostSession extends SessionBase {
       else this.linkReady = true;
       return;
     }
+    if (this.phase === 'down' && !this.signaling) {
+      // Serverless mode: the partner had to restart its app and has no resume token any more. The host scanned its
+      // answer by hand, which is all the consent there is – it takes the seat of the partner we were waiting for.
+      this.releasePartner('replaced', true, true);
+      if (this.isClosed()) return; // the app ended the session because of that
+      this.phase = 'handshake';
+    }
     if (this.phase !== 'handshake') {
       this.sendControl({ m: 'reject', reason: 'lobby_full' });
       return;
@@ -329,10 +342,11 @@ export class HostSession extends SessionBase {
     super.handleMessage(msg);
   }
 
-  protected handshakeFailed(code: LobbyError, detail: string, keepLinkBriefly = false): void {
+  /** `tellPartner`: the partner does not know yet (it neither left itself nor got a 'reject' over the link). */
+  protected handshakeFailed(code: LobbyError, detail: string, keepLinkBriefly = false, tellPartner = code !== 'version_mismatch'): void {
     if (this.phase !== 'handshake') return;
     this.log(`Verbindungsaufbau mit „${this.pendingName || 'Partner'}“ fehlgeschlagen: ${detail}`);
-    if (code !== 'version_mismatch' && code !== 'rejected') this.signaling?.send({ s: 'reject', peer: this.signalPeer(), reason: code });
+    if (tellPartner) this.signaling?.send({ s: 'reject', peer: this.signalPeer(), reason: code });
     this.state.error = code;
     this.state.errorDetail = detail;
     this.phase = 'lobby';
@@ -365,6 +379,13 @@ export class HostSession extends SessionBase {
       this.state.pendingJoin = null;
       this.log(`Die Beitrittsanfrage von „${pending.name}“ ist verfallen (keine Rückmeldung mehr).`);
       this.emitState();
+    }
+    // The code has to work the moment the partner needs it: an app that was killed and restarted looks the lobby up
+    // before this side has noticed the loss (beginReconnect extends the ticket only then).
+    if (this.phase === 'up') {
+      const until = this.state.ticket?.expires;
+      if (until && until - Date.now() < this.cfg.lobbyTtl * 500) this.extendTicket(this.cfg.lobbyTtl * 1000);
+      return;
     }
     // An unused lobby does not live forever: once the code expired nobody can join any more, so the host is
     // told (link 'failed', error 'expired') instead of showing a dead QR code indefinitely.
@@ -439,11 +460,33 @@ export class HostSession extends SessionBase {
     }
   }
 
-  /** Forget the partner and return to an open lobby. */
-  private releasePartner(reason: string, notify: boolean): void {
-    const had = this.phase === 'up' || this.phase === 'down';
-    this.stopReconnect();
+  protected override reconnectLimitMs(): number {
+    return this.parked ? Infinity : super.reconnectLimitMs();
+  }
+
+  protected override restored(): void {
+    if (this.parked) this.state.players[1] = this.parked;
+    this.parked = null;
+    super.restored();
+  }
+
+  /** Serverless mode, window elapsed: the app goes on alone, the session stays resumable (see `parked`). */
+  private park(reason: string): void {
     this.dropLink();
+    this.parked = this.state.players[1] ?? { name: 'Spieler 2', classId: null, level: 1, ready: false, connected: false, isHost: false };
+    this.state.players[1] = null;
+    this.state.link = 'idle';
+    this.emitState();
+    this.fire('disconnected', { final: true, reason });
+  }
+
+  /** Forget the partner and return to an open lobby. */
+  private releasePartner(reason: string, notify: boolean, keepLink = false): void {
+    // a parked partner was already reported as gone
+    const had = (this.phase === 'up' || this.phase === 'down') && !this.parked;
+    this.parked = null;
+    this.stopReconnect();
+    if (!keepLink) this.dropLink();
     this.reliable.reset();
     this.state.players[1] = null;
     this.partnerPeer = '';
@@ -460,6 +503,10 @@ export class HostSession extends SessionBase {
     if (reason === 'queue_overflow') {
       // tell the partner (if it still listens) that this session is over
       if (this.partnerPeer) this.signaling?.send({ s: 'bye', peer: this.signalPeer() });
+    }
+    if (reason === 'timeout' && this.phase === 'down' && !this.signaling) {
+      this.park(reason);
+      return;
     }
     this.releasePartner(reason, true);
     this.extendTicket(this.cfg.lobbyTtl * 1000);

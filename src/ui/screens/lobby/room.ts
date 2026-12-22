@@ -1,5 +1,5 @@
 /** Lobby room: both players, class / ready state, connection quality, start of the session. */
-import type { LinkStats, LobbyPlayer, LobbyState, NetSession } from '@/net/api';
+import type { LinkStats, LobbyPlayer, LobbyState, NetMessage, NetSession } from '@/net/api';
 import { LOBBY_ERROR_TEXT } from '@/net/api';
 import type { ClassId } from '@/shared/ids';
 import { badge, button, panelFrame, setButtonLabel, signalBars, spinner, topBar } from '../../core/components';
@@ -10,7 +10,9 @@ import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { selectClass } from '../classes/character';
 import { ROUTE_TEXT, classDef, classIcon, linkText, localName } from '../shared';
+import { forgetRejoin, touchRejoin } from '../rejoin';
 import { getLobbySession, lobbyStartHooks, setLobbySession } from './common';
+import { attachJoinAssist, type JoinAssist } from './joinAssist';
 
 export class LobbyRoomScreen extends Screen {
   private session: NetSession | null = null;
@@ -21,6 +23,9 @@ export class LobbyRoomScreen extends Screen {
   private partnerGone: string | null = null;
   private testing = false;
   private lastTest: LinkStats | null = null;
+  /** The host's start signal arrived before this device had a class (it is sent only once). */
+  private pendingStart: NetMessage | null = null;
+  private assist: JoinAssist | null = null;
 
   private cards: [HTMLElement, HTMLElement] = [h('div.rd-pcard'), h('div.rd-pcard')];
   private cardScopes: [Scope, Scope] = [new Scope(), new Scope()];
@@ -30,6 +35,7 @@ export class LobbyRoomScreen extends Screen {
   private linkLine = h('div.rd-link__line');
   private linkStats = h('div.rd-link__stats.rd-note');
   private banner = h('div.rd-room__banner');
+  private bannerKey = '';
   private readyBtn!: HTMLButtonElement;
   private startBtn: HTMLButtonElement | null = null;
   private testBtn!: HTMLButtonElement;
@@ -80,9 +86,17 @@ export class LobbyRoomScreen extends Screen {
       this.portraits[1]?.update(dt);
     });
 
-    this.sub(session.on('state', (s) => this.render(s)));
+    this.sub(
+      session.on('state', (s) => {
+        if (s.role === 'client' && s.link === 'connected') touchRejoin(s.ticket);
+        this.render(s);
+      }),
+    );
+    // a partner who had to restart the app comes back while this screen is open: by code (to be confirmed) or QR
+    if (isHost) this.assist = this.sub(attachJoinAssist(this.ui, session));
     this.sub(
       session.on('disconnected', (e) => {
+        this.pendingStart = null;
         if (e.final) {
           this.partnerGone = e.reason || 'left';
           this.ready = false;
@@ -101,19 +115,12 @@ export class LobbyRoomScreen extends Screen {
     this.sub(
       session.on('message', (msg) => {
         if (session.role !== 'client' || this.starting || !lobbyStartHooks().isHostStart(msg)) return;
-        if (!this.classId) return;
-        this.starting = true;
-        this.handedOver = true;
+        if (this.classId) {
+          this.startClient(session, this.classId, msg);
+          return;
+        }
+        this.pendingStart = msg;
         this.render(session.state);
-        lobbyStartHooks()
-          .clientStart(ctx, session, this.classId, msg)
-          .catch((err) => {
-            console.error('[lobby] client start failed', err);
-            this.starting = false;
-            this.handedOver = false;
-            ctx.toast('Der Start ist fehlgeschlagen. Bitte versucht es erneut.', 'bad');
-            if (!this.scope.disposed) this.render(session.state);
-          });
       }),
     );
     this.sub(ctx.profile.on('change', (e) => (e.what === 'settings' || e.what === 'character' || e.what === 'all') && this.announce()));
@@ -122,8 +129,26 @@ export class LobbyRoomScreen extends Screen {
     this.render(session.state);
   }
 
+  private startClient(session: NetSession, classId: ClassId, trigger: NetMessage): void {
+    this.pendingStart = null;
+    this.starting = true;
+    this.handedOver = true;
+    this.render(session.state);
+    lobbyStartHooks()
+      .clientStart(this.ctx, session, classId, trigger)
+      .catch((err) => {
+        console.error('[lobby] client start failed', err);
+        this.starting = false;
+        this.handedOver = false;
+        this.ctx.toast('Der Start ist fehlgeschlagen. Bitte versucht es erneut.', 'bad');
+        if (!this.scope.disposed) this.render(session.state);
+      });
+  }
+
   override unmount(): void {
     if (!this.handedOver && this.session) {
+      // left on purpose or the host is gone; after a mere timeout the way back stays open (main menu)
+      if (this.session.role === 'client' && this.partnerGone !== 'timeout') forgetRejoin();
       setLobbySession(null);
       try {
         this.session.close('left');
@@ -164,8 +189,17 @@ export class LobbyRoomScreen extends Screen {
       classId: this.classId,
       onPick: (id: ClassId) => {
         this.classId = id;
+        const { session, pendingStart } = this;
+        const def = classDef(id);
+        if (session && pendingStart && def && !this.starting) {
+          // the host is already playing and waits for nothing but this choice
+          selectClass(this.ctx, def);
+          this.announce();
+          this.startClient(session, id, pendingStart);
+          return;
+        }
         this.announce();
-        if (this.session) this.render(this.session.state);
+        if (session) this.render(session.state);
       },
     });
   }
@@ -238,16 +272,7 @@ export class LobbyRoomScreen extends Screen {
     setText(this.linkStats, connected && stats ? `${fmtMs(stats.rtt)} Ping · ${fmtMs(stats.jitter)} Jitter · ${fmtPercent(stats.loss)} Verlust` : '');
     this.testBtn.disabled = !connected || this.testing;
 
-    // banner
-    clear(this.banner);
-    if (this.partnerGone || state.link === 'closed' || state.link === 'failed') {
-      const text = state.error ? LOBBY_ERROR_TEXT[state.error] : state.role === 'client' ? LOBBY_ERROR_TEXT.closed_by_host : 'Dein Partner hat die Lobby verlassen.';
-      this.banner.append(
-        h('div.rd-room__notice.rd-room__notice--bad', icon('warning:blood', 22), h('span.rd-grow', text), button({ label: state.role === 'host' ? 'Neue Lobby' : 'Zum Hauptmenü', size: 'sm', onClick: () => this.ctx.navigate(state.role === 'host' ? 'lobby_host' : 'main') })),
-      );
-    } else if (state.link === 'reconnecting') {
-      this.banner.append(h('div.rd-room__notice', spinner(), h('span.rd-grow', 'Verbindung unterbrochen – versuche, deinen Partner wieder zu erreichen …')));
-    }
+    this.renderBanner(state);
 
     // actions
     const bothReady = connected && this.ready && !!partner && partner.ready && partner.connected && !!partner.classId;
@@ -261,11 +286,42 @@ export class LobbyRoomScreen extends Screen {
     let hint = '';
     if (this.starting) hint = 'Die Letzte Zuflucht wird vorbereitet …';
     else if (!connected) hint = '';
+    else if (this.pendingStart) hint = 'Dein Partner spielt schon. Nach der Klassenwahl geht es sofort los.';
     else if (!this.classId) hint = 'Wähle eine Klasse, um dich bereit zu melden.';
     else if (!this.ready) hint = 'Melde dich bereit, sobald deine Klasse passt.';
     else if (!bothReady) hint = 'Warte auf deinen Partner …';
     else hint = state.role === 'host' ? 'Beide sind bereit – ihr könnt aufbrechen.' : 'Beide sind bereit – der Host startet den Aufbruch.';
     setText(this.hint, hint);
+  }
+
+  private renderBanner(state: LobbyState): void {
+    const gone = this.partnerGone || state.link === 'closed' || state.link === 'failed';
+    const kind = gone ? 'gone' : state.link === 'reconnecting' ? 'reconnecting' : this.pendingStart ? 'running' : '';
+    const invite = this.canInvite(state);
+    // link statistics arrive all the time: a rebuilt button would vanish under the finger
+    const key = `${kind}|${invite}|${state.error}`;
+    if (key === this.bannerKey) return;
+    this.bannerKey = key;
+    clear(this.banner);
+    if (kind === 'gone') {
+      const text = invite ? 'Dein Partner ist nicht mehr da. Mit demselben Code kommt er wieder herein.' : state.error ? LOBBY_ERROR_TEXT[state.error] : state.role === 'client' ? LOBBY_ERROR_TEXT.closed_by_host : 'Dein Partner hat die Lobby verlassen.';
+      this.banner.append(
+        h('div.rd-room__notice.rd-room__notice--bad', icon('warning:blood', 22), h('span.rd-grow', text), invite ? this.inviteButton() : null, button({ label: state.role === 'host' ? 'Neue Lobby' : 'Zum Hauptmenü', size: 'sm', onClick: () => this.ctx.navigate(state.role === 'host' ? 'lobby_host' : 'main') })),
+      );
+    } else if (kind === 'reconnecting') {
+      this.banner.append(h('div.rd-room__notice', spinner(), h('span.rd-grow', 'Verbindung unterbrochen – versuche, deinen Partner wieder zu erreichen …'), invite ? this.inviteButton() : null));
+    } else if (kind === 'running') {
+      this.banner.append(h('div.rd-room__notice', icon('gate', 22), h('span.rd-grow', 'Das Spiel läuft bereits – wähle eine Klasse, um einzusteigen.'), button({ label: 'Klasse wählen', size: 'sm', variant: 'primary', onClick: () => this.pickClass() })));
+    }
+  }
+
+  /** The host's lobby is open for a partner who had to restart the app. */
+  private canInvite(state: LobbyState): boolean {
+    return state.role === 'host' && state.signaling !== 'manual' && !!state.joinUrl && (state.link === 'signaling' || state.link === 'reconnecting');
+  }
+
+  private inviteButton(): HTMLElement {
+    return button({ label: 'Code zeigen', icon: 'qr', size: 'sm', onClick: () => this.assist?.invite() });
   }
 
   private disposePortraits(): void {

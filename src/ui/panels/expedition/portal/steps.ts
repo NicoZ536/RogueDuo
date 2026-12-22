@@ -132,7 +132,8 @@ function expeditionSide(host: StepHost, opt: ExpeditionOption): void {
   const kvs = h('div.rdx-kvs');
   const lvl = opt.enemyLevel === opt.enemyLevelMax ? fmtInt(opt.enemyLevel) : `${fmtInt(opt.enemyLevel)}–${fmtInt(opt.enemyLevelMax)}`;
   kvs.appendChild(h('div.rd-kv', h('span', 'Gegnerstufe'), h('span', lvl)));
-  if (opt.layers) kvs.appendChild(h('div.rd-kv', h('span', 'Kartenebenen'), h('span', fmtInt(opt.layers))));
+  // `layers` counts the layers between start and finale
+  if (opt.layers) kvs.appendChild(h('div.rd-kv', h('span', 'Räume bis zum Ziel'), h('span', fmtInt(opt.layers + 2))));
   if (opt.finaleKind) kvs.appendChild(h('div.rd-kv', h('span', opt.finaleKind === 'boss' ? 'Finale: Boss' : 'Finale: Siegelwächter'), h('span', opt.finale ?? 'Unbekannt')));
   if (opt.questName) kvs.appendChild(h('div.rd-kv', h('span', 'Hauptquest'), h('span', `„${opt.questName}“`)));
   side.append(

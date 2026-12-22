@@ -78,16 +78,17 @@ export interface XpResult {
 
 /**
  * Distribute an xp grant: the full amount goes to the class character (default: active class) and to the soul
- * rank; the pact receives 100 % in co-op and SOLO_PACT_SHARE when playing alone.
+ * rank; the pact receives 100 % in co-op and SOLO_PACT_SHARE when playing alone (nothing with `skipPact`: the
+ * shared pact was already credited on the partner's device).
  */
-export function addXp(profile: Profile, amount: number, opts: { classId?: ClassId | null; coop?: boolean } = {}): XpResult {
+export function addXp(profile: Profile, amount: number, opts: { classId?: ClassId | null; coop?: boolean; skipPact?: boolean } = {}): XpResult {
   const classId = opts.classId ?? profile.activeClass;
   const character = classId ? profile.characters[classId] : undefined;
   return {
     amount,
     class: character ? addClassXp(character, amount) : null,
     soul: addSoulXp(profile, amount),
-    pact: addPactXp(profile.campaign, opts.coop ? amount : amount * SOLO_PACT_SHARE),
+    pact: addPactXp(profile.campaign, opts.skipPact ? 0 : opts.coop ? amount : amount * SOLO_PACT_SHARE),
   };
 }
 

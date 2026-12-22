@@ -7,6 +7,7 @@ import { Emitter, type Unsubscribe } from '../../shared/emitter';
 import { SIM_DT, type ClassId, type HubBuildingId } from '../../shared/ids';
 import {
   SLOT_COUNT,
+  Slot,
   createSnapshot,
   type ExpeditionSetup,
   type PlayerCommand,
@@ -20,8 +21,8 @@ import {
   type Snapshot,
 } from '../../sim/api';
 import type { FrameView } from '../../render/api';
-import type { NetMessage, NetSession, PartnerHud } from '../../net/api';
-import { InputEncoder, MovePredictor, SnapshotDecoder, SnapshotInterpolator, createFrameView, decodeLayout } from '../../net/replication';
+import type { NetMessage, NetSession, PartnerHud, WireRoomLayout } from '../../net/api';
+import { InputEncoder, MovePredictor, SnapshotDecoder, SnapshotInterpolator, createFrameView, decodeLayout, encodeLayout } from '../../net/replication';
 import { DB } from '../../data/registry';
 import { consumeExpeditionSupplies, mergeCampaigns } from '../../meta';
 import type { CampaignState } from '../../save/schema';
@@ -29,6 +30,7 @@ import type { ExpeditionProposal, GameClient, GameClientEvents, GameRole, Profil
 import { MAX_HOLD_S } from './roomGate';
 import { DashPrediction } from './dashPrediction';
 import { MetaApplier } from './meta';
+import { RoomProps } from './roomProps';
 
 const INPUT_EVERY = 2; // 30 Hz input packets (each carries the last three inputs)
 const CAMPAIGN_SYNC_S = 2;
@@ -123,6 +125,9 @@ export class ClientGame implements GameClient {
   private readonly interp: SnapshotInterpolator;
   private readonly predictor = new MovePredictor({ propRadius });
   private readonly dash = new DashPrediction(this.predictor);
+  /** A dash that leaves together with the input of the tick in which its prediction starts. */
+  private dashCmd: PlayerCommand | null = null;
+  private readonly props = new RoomProps();
   /** Last known direction of the own character (from the host's snapshots). */
   private ownFacing = 0;
   private readonly decoder = new SnapshotDecoder();
@@ -136,6 +141,17 @@ export class ClientGame implements GameClient {
   private room = 0;
   private waitRoom = 0;
   private waitT = 0;
+  /** The renderer has finished the current layout. */
+  private screenReady = false;
+  private menuOpen = false;
+  /** This app is in the background. */
+  private hidden = false;
+  /** The host was told so by us (after a reconnect; otherwise the net layer does it). */
+  private awaySent = false;
+  /** The host asked for our hello while the app was in the background. */
+  private helloDue = false;
+  /** Number of the expedition whose supplies are paid (see NetMessage 'scene'). */
+  private paidRun = 0;
   private clock = 0;
   private acc = 0;
   private seq = 0;
@@ -197,6 +213,14 @@ export class ClientGame implements GameClient {
 
   command(cmd: PlayerCommand): void {
     if (this.closed) return;
+    this.sendDash(); // keeps the order of the button presses
+    if (cmd.c === 'cast' && cmd.slot === Slot.Dash && this.predicting) {
+      this.dash.press(cmd.ax ?? 0, cmd.ay ?? 0);
+      this.dashCmd = cmd;
+      return;
+    }
+    // the host starts with what it knows: level, gear and queued elixirs have to be there first
+    if (cmd.c === 'ready' && cmd.ready && this.proposal) this.sendLoadout();
     this.session.send({ m: 'cmd', cmd });
   }
 
@@ -207,16 +231,22 @@ export class ClientGame implements GameClient {
     if (this.acc > MAX_STEPS_PER_FRAME * SIM_DT) this.acc = MAX_STEPS_PER_FRAME * SIM_DT;
 
     if (this.waitRoom > 0 && (this.waitT += dt) > MAX_HOLD_S + 1) this.waitRoom = 0;
-    const paused = this.run.paused || !this.linkUp || this.waitRoom > 0;
+    const predicting = this.predicting;
+    if (!predicting) {
+      this.dash.dropPress();
+      this.sendDash();
+    }
     while (this.acc >= SIM_DT) {
       this.acc -= SIM_DT;
       this.tick++;
       this.input.seq = ++this.seq;
-      if (!paused && this.predictor.ready) {
+      if (predicting) {
         this.dash.tick(this.input, this.hud, this.layout, this.ownFacing);
         this.predictor.tick(this.input, this.hud);
       }
-      if (this.linkUp && this.tick % INPUT_EVERY === 0) this.session.sendBinary(this.inputEncoder.encode(this.input));
+      const dashes = this.dashCmd !== null;
+      if (this.linkUp && (dashes || this.tick % INPUT_EVERY === 0)) this.session.sendBinary(this.inputEncoder.encode(this.input));
+      if (dashes) this.sendDash();
     }
 
     if (this.predictor.ready && this.predictorPlaced && this.hud.downedT < 0) {
@@ -231,6 +261,7 @@ export class ClientGame implements GameClient {
   }
 
   requestExpedition(setup: ExpeditionSetup): void {
+    this.sendLoadout();
     this.session.send({ m: 'startExpedition', setup });
   }
 
@@ -256,15 +287,24 @@ export class ClientGame implements GameClient {
   }
 
   setPaused(on: boolean): void {
+    this.menuOpen = on;
     this.session.send({ m: 'pause', on, reason: 'menu' });
   }
 
   setBackground(hidden: boolean): void {
-    if (hidden) void this.profile.flush();
-    // the net layer already tells the host about visibility; nothing else to do
+    // the net layer already tells the host about visibility; the host's pause comes back with its run state
+    this.hidden = hidden;
+    if (hidden) {
+      void this.profile.flush();
+      return;
+    }
+    if (this.awaySent) this.session.send({ m: 'pause', on: false, reason: 'background' });
+    this.awaySent = false;
+    if (this.helloDue) this.sendHello();
   }
 
   roomShown(): void {
+    this.screenReady = true;
     if (this.room > 0 && this.linkUp && !this.closed) this.session.send({ m: 'roomShown', room: this.room });
   }
 
@@ -281,11 +321,27 @@ export class ClientGame implements GameClient {
 
   // ── internals ──────────────────────────────────────────────────────────────
 
+  /** The own movement runs ahead of the host. */
+  private get predicting(): boolean {
+    return !this.run.paused && this.linkUp && this.waitRoom === 0 && this.predictor.ready;
+  }
+
   /** Introduce ourselves to the host's game: campaign for the merge, then the loadout. */
   private sendHello(): void {
-    const campaign = JSON.parse(JSON.stringify(this.profile.profile.campaign)) as CampaignState;
-    this.session.send({ m: 'campaign', campaign });
-    this.session.send({ m: 'loadout', loadout: this.profile.buildLoadout(this.classId) });
+    this.helloDue = false;
+    this.session.send({ m: 'campaign', campaign: this.profile.profile.campaign });
+    this.sendLoadout();
+    if (this.menuOpen) this.session.send({ m: 'pause', on: true, reason: 'menu' });
+  }
+
+  private sendLoadout(): void {
+    this.updateLoadout(this.profile.buildLoadout(this.classId));
+  }
+
+  private sendDash(): void {
+    const cmd = this.dashCmd;
+    this.dashCmd = null;
+    if (cmd) this.session.send({ m: 'cmd', cmd });
   }
 
   private syncCampaign(): void {
@@ -313,12 +369,22 @@ export class ClientGame implements GameClient {
     this.lastCampaignJson = JSON.stringify(this.profile.profile.campaign);
   }
 
-  private setLayout(layout: RoomLayout): void {
+  private setLayout(wire: WireRoomLayout, dead: readonly number[] | undefined): void {
+    const cur = this.layout;
+    // back in the same, unchanged room: what the renderer shows (or is building) stays
+    const same = cur !== null && cur.seed === wire.seed && JSON.stringify(encodeLayout(cur)) === JSON.stringify(wire);
+    const layout = same ? cur : decodeLayout(wire);
     this.layout = layout;
     this.interp.reset();
     this.decoder.reset();
-    this.predictor.setLayout(layout);
+    this.props.setLayout(layout, dead);
+    this.predictor.setLayout(layout, this.props.dead);
     this.predictorPlaced = false;
+    if (same) {
+      if (this.screenReady) this.roomShown();
+      return;
+    }
+    this.screenReady = false;
     this.emitter.emit('layout', layout);
   }
 
@@ -331,8 +397,9 @@ export class ClientGame implements GameClient {
       if (p) {
         p.x = e.x;
         p.y = e.y;
+        p.rot = e.rot;
       }
-    }
+    } else this.props.handle(e);
     this.meta.handle(e);
     this.emitter.emit('event', e);
   }
@@ -344,7 +411,7 @@ export class ClientGame implements GameClient {
         this.waitRoom = m.room ?? 0;
         this.waitT = 0;
         this.room = m.room ?? 0;
-        this.setLayout(decodeLayout(m.layout));
+        this.setLayout(m.layout, m.dead);
         break;
       case 'roomGo':
         if (m.room === this.waitRoom) this.waitRoom = 0;
@@ -352,7 +419,11 @@ export class ClientGame implements GameClient {
       case 'run': {
         const prevScene = this.run.scene;
         this.run = m.run;
-        if (prevScene !== m.run.scene) this.proposal = null;
+        if (prevScene !== m.run.scene) {
+          this.proposal = null;
+          // back from a run: new level, used-up supplies
+          if (m.run.scene === 'hub' || m.run.scene === 'training') this.sendLoadout();
+        }
         this.emitter.emit('run', m.run);
         break;
       }
@@ -377,14 +448,15 @@ export class ClientGame implements GameClient {
         this.emitter.emit('proposal', this.proposal);
         break;
       case 'scene':
-        if (m.setup) {
-          // an expedition starts: spend queued elixirs / potion stock on this device as well
+        // nobody is looking at the screen: joining now would only hold up a host who went on alone
+        if (m.needHello && this.hidden) this.helloDue = true;
+        else if (m.needHello) this.sendHello();
+        if (m.setup && (m.run === undefined || m.run !== this.paidRun)) {
+          // an expedition starts (or we join a running one): spend queued elixirs / potion stock on this device as well
+          this.paidRun = m.run ?? 0;
           this.profile.update('resources', (p) => {
             consumeExpeditionSupplies(p, this.classId);
           });
-        } else if (m.scene === 'hub' && this.layout === null) {
-          // host (re)announced the session before we introduced ourselves
-          this.sendHello();
         }
         break;
       case 'metaEvent':
@@ -406,6 +478,7 @@ export class ClientGame implements GameClient {
     // datagrams may overtake the reliable layout message at a room change: drop until the layout is here
     if (!this.layout || snap.roomId !== this.layout.roomId) return;
     this.interp.push(snap, part);
+    this.props.adopt(snap);
     if (!this.predictorPlaced) this.placePredictor(snap);
     else this.predictor.reconcile(snap, 1);
     const own = snap.playerEnt[1];
@@ -432,11 +505,17 @@ export class ClientGame implements GameClient {
     this.inputEncoder.reset();
     this.interp.reset();
     this.predictorPlaced = false;
+    if (this.hidden) {
+      // the connection came back by itself: for the host a new connection means that we are there again
+      this.awaySent = true;
+      this.session.send({ m: 'pause', on: true, reason: 'background' });
+    }
     this.emitter.emit('link', { connected: true, reconnecting: false, stats: this.session.state.stats });
   }
 
   private onDisconnected(final: boolean, reason: string): void {
     this.linkUp = false;
+    this.dashCmd = null;
     this.emitter.emit('link', { connected: false, reconnecting: !final, stats: null });
     if (final) {
       const text = reason === 'bye' ? 'Der Host hat die Sitzung beendet.' : 'Die Verbindung zum Host ist verloren.';

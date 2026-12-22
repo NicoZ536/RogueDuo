@@ -202,9 +202,13 @@ class InputImpl implements InputSystem {
   setEnabled(on: boolean): void {
     if (on === this._enabled) return;
     this._enabled = on;
-    if (!on) this.reset();
+    if (!on) {
+      this.touch.suspend();
+      this.neutral();
+    }
     this.core.enabled = on;
     this.touch.el.classList.toggle('is-off', !on);
+    if (on) this.touch.resume();
   }
 
   setContext(c: InputContext): void {
@@ -240,6 +244,10 @@ class InputImpl implements InputSystem {
   /** Everything neutral: stick centred, nothing held, no aim. */
   private reset(): void {
     this.touch.reset();
+    this.neutral();
+  }
+
+  private neutral(): void {
     this.keys.reset();
     this.pad.reset();
     this.core.releaseAll();

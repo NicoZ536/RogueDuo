@@ -82,7 +82,13 @@ export interface GameClient {
   /** Report hub-side progress (crafting, talking, hub upgrades) so both campaigns stay in sync. */
   reportProgress(ev: ProgressEvent): void;
   reportHubUpgrade(building: HubBuildingId, level: number): void;
+  /** Pause menu of this device. Every device has its own flag: the game runs when neither has the menu open. */
   setPaused(on: boolean): void;
+  /**
+   * Host: stop waiting for a partner who lost the link or left the app and play on alone. The partner is taken out of
+   * the game and joins again when they come back in time.
+   */
+  continueSolo?(): void;
   /** The renderer finished the current layout; the simulation waits for this when the game was created with `roomGate`. */
   roomShown?(): void;
   leave(reason?: string): void;

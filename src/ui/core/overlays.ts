@@ -27,7 +27,7 @@ function leave(el: HTMLElement, animate: boolean, ms = 180): void {
 // ─────────────────────────────────────────────────────────────────────────────
 export class ToastStack {
   private readonly el = h('div.rd-toaststack', { aria: { live: 'polite' } });
-  private items: { el: HTMLElement; key?: string; timer: ReturnType<typeof setTimeout> | null }[] = [];
+  private items: { el: HTMLElement; key?: string; sticky: boolean; timer: ReturnType<typeof setTimeout> | null }[] = [];
 
   constructor(
     layer: HTMLElement,
@@ -41,10 +41,16 @@ export class ToastStack {
       const same = this.items.find((i) => i.key === opts.key);
       if (same) this.remove(same, false);
     }
-    while (this.items.length >= MAX_TOASTS) this.remove(this.items[0]!, false);
+    // passing messages make room first: a sticky one waits for an answer and is not shown again. Among sticky ones
+    // only another sticky one takes the place of the oldest; a passing message then stands beside them.
+    while (this.items.length >= MAX_TOASTS) {
+      const out = this.items.find((i) => !i.sticky) ?? (opts.sticky ? this.items[0] : undefined);
+      if (!out) break;
+      this.remove(out, false);
+    }
 
     const el = h('div.rd-toast', { class: `rd-toast--${style}`, role: style === 'bad' ? 'alert' : 'status', data: { toast: style } }, h('span.rd-toast__text', text));
-    const item: (typeof this.items)[number] = { el, key: opts.key, timer: null };
+    const item: (typeof this.items)[number] = { el, key: opts.key, sticky: opts.sticky === true, timer: null };
     if (opts.action) {
       const action = opts.action;
       el.appendChild(
@@ -62,7 +68,8 @@ export class ToastStack {
         ),
       );
     }
-    el.addEventListener('click', () => this.remove(item, true));
+    // a message that waits for an answer is not lost by touching its text
+    if (!opts.keep || !opts.action) el.addEventListener('click', () => this.remove(item, true));
     this.items.push(item);
     this.el.appendChild(el);
     enter(el, this.animate());

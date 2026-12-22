@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { DB } from '@/data/registry';
 import type { ItemInstance } from '@/data/types';
 import { AFFIX_COUNT, affixPool, createLootService, generateItem, itemKind, itemName, itemPower, itemStatsLines, rollRarity, salvageYield, sellValue, shiftRarityWeights, uniqueCandidates } from '@/meta/loot';
+import { ECONOMY } from '@/data/content/items/economy';
 import { declinePrefix } from '@/meta/items';
 import type { LootRollOptions } from '@/sim/api';
 import { CLASS_IDS, CLASS_WEAPONS, RARITIES } from '@/shared/ids';
@@ -324,6 +325,29 @@ describe('display helpers and values', () => {
     expect(salvageYield(epic, 1.25).mat_seelenessenz).toBeGreaterThanOrEqual(salvageYield(epic).mat_seelenessenz as number);
     const art = loot.rollArtifact(rng, { rarityWeights: {}, magicFind: 0, ilvl: 10, id: 'art_zeitlinse' });
     expect(salvageYield(art)).toEqual({ mat_reliktsplitter: 8 });
+  });
+
+  it('returns a share of the materials an upgrade cost, never rarer ones', () => {
+    const rng = new Rng(8);
+    for (const [rarity, best] of [['legendary', 'mat_schattenkristall'], ['mythic', 'mat_sonnenfunke']] as const) {
+      const item = generateItem(rng, { classId: 'paladin', ilvl: 30, rarity, kind: 'armor', difficulty: Infinity });
+      const plain = salvageYield(item, 1.25);
+      // +4 costs 18 Eisenschrott and 6 Runenstaub: half of it comes back with the smith bonus (40 % × 1.25)
+      const four = salvageYield({ ...item, upgrade: 4 }, 1.25);
+      expect(four).toEqual({ ...plain, mat_eisenschrott: 9, mat_runenstaub: 3 });
+      expect(four[best]).toBe(plain[best]);
+    }
+    // whatever the item: an upgrade never returns more of a material than was spent on it
+    for (const rarity of RARITIES) {
+      const item = generateItem(rng, { classId: 'paladin', ilvl: 60, rarity, kind: 'helm', difficulty: Infinity });
+      const plain = salvageYield(item, 1.25);
+      const spent: Record<string, number> = {};
+      ECONOMY.upgrade.forEach((step, i) => {
+        for (const m of step.materials) spent[m.id] = (spent[m.id] ?? 0) + m.count;
+        const y = salvageYield({ ...item, upgrade: i + 1 }, 1.25);
+        for (const id of Object.keys(y)) expect((y[id] as number) - (plain[id] ?? 0), `${rarity} +${i + 1} ${id}`).toBeLessThanOrEqual((spent[id] ?? 0) / 2);
+      });
+    }
   });
 
   it('exposes an affix pool that respects kinds, classes and minRarity', () => {

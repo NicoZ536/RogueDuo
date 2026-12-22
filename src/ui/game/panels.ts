@@ -14,6 +14,7 @@ import { icon } from '../core/icon';
 import { hasPanel } from '../core/registry';
 import { Panel } from '../core/view';
 import { itemIcon, itemLines, itemName, rarityColor } from '../hud/content';
+import { shopDiscounts, shopPrice } from './shopPrice';
 
 function other(p: number): number {
   return p === 0 ? 1 : 0;
@@ -21,7 +22,7 @@ function other(p: number): number {
 
 /**
  * Pause menu. Opening it pauses the session (`GameClient.setPaused(true)`; in co-op the game is paused for both
- * players), closing it resumes. Panels opened from here (settings, inventory …) stack on top, so the pause holds.
+ * players), closing it resumes once the partner's menu is closed, too. Panels opened from here (settings, inventory …) stack on top, so the pause holds.
  */
 export class PausePanel extends Panel {
   override title = 'Pause';
@@ -83,8 +84,10 @@ export class PausePanel extends Panel {
       return;
     }
     const a = run.abandon;
-    const me = a ? a[client.localPlayer] === true : false;
-    const partner = client.role !== 'solo' && a ? a[other(client.localPlayer)] === true : false;
+    // a partner who left can no longer agree: the button works again and ends the run at once
+    const duo = client.role !== 'solo' && run.players[other(client.localPlayer)] !== null;
+    const me = duo && a ? a[client.localPlayer] === true : false;
+    const partner = duo && a ? a[other(client.localPlayer)] === true : false;
     const key = `${me}|${partner}`;
     if (key === this.abandonKey) return;
     this.abandonKey = key;
@@ -96,7 +99,7 @@ export class PausePanel extends Panel {
   private async abandon(): Promise<void> {
     const client = this.client;
     if (!client) return;
-    const coop = client.role !== 'solo';
+    const coop = client.role !== 'solo' && client.run.players[other(client.localPlayer)] !== null;
     const ok = await this.ctx.confirm({
       title: 'Expedition aufgeben?',
       text: coop ? 'Ihr kehrt ins Lager zurück, sobald auch dein Partner zustimmt. Bereits erhaltene Beute bleibt euch erhalten.' : 'Du kehrst ins Lager zurück. Bereits erhaltene Beute bleibt dir erhalten.',
@@ -153,7 +156,7 @@ export class HudOptionsPanel extends Panel {
   }
 }
 
-/** Merchant: offers priced in run shards; item offers show the piece rolled for the local player. */
+/** Merchant: offers at the local player's own price in run shards; item offers show the piece rolled for them. */
 export class ShopPanel extends Panel {
   override title = 'Händler';
   override layout = 'full' as const;
@@ -185,23 +188,24 @@ export class ShopPanel extends Panel {
     }
     const local = client.localPlayer;
     const shards = run.expedition?.shards ?? 0;
-    const key = `${shards}|${shop.offers.map((o) => `${o.name}:${o.price}:${o.sold}`).join(',')}`;
+    const discounts = shopDiscounts(this.ctx.profile.profile);
+    const key = `${shards}|${discounts}|${shop.offers.map((o) => `${o.name}:${o.price}:${o.sold}`).join(',')}`;
     if (key === this.key) return;
     this.key = key;
     this.purse.replaceChildren(icon('shard:soul', 20), h('b.rd-num', fmtInt(shards)), h('span', 'Seelenscherben'));
     const top = this.list.scrollTop;
-    this.list.replaceChildren(...shop.offers.map((o, i) => this.offer(o, i, local, shards, client)));
+    this.list.replaceChildren(...shop.offers.map((o, i) => this.offer(o, i, local, shards, shopPrice(o.price, discounts), client)));
     this.list.scrollTop = top;
   }
 
-  private offer(o: ShopOffer, index: number, local: number, shards: number, client: GameClient): HTMLElement {
+  private offer(o: ShopOffer, index: number, local: number, shards: number, price: number, client: GameClient): HTMLElement {
     const sold = (o.sold & (1 << local)) !== 0;
     const item = o.items ? (o.items[local] ?? null) : null;
-    const poor = shards < o.price;
+    const poor = shards < price;
     const rarity = item?.rarity;
     const lines = item ? itemLines(item).slice(0, 4) : [];
-    const buy = button({ label: sold ? 'Gekauft' : fmtInt(o.price), icon: sold ? 'check' : 'shard:soul', variant: sold || poor ? 'secondary' : 'primary', size: 'sm', disabled: sold || poor, onClick: () => client.command({ c: 'shopBuy', offer: index }) });
-    buy.setAttribute('aria-label', sold ? `${o.name}: gekauft` : `${o.name} für ${o.price} Seelenscherben kaufen`);
+    const buy = button({ label: sold ? 'Gekauft' : fmtInt(price), icon: sold ? 'check' : 'shard:soul', variant: sold || poor ? 'secondary' : 'primary', size: 'sm', disabled: sold || poor, onClick: () => client.command({ c: 'shopBuy', offer: index }) });
+    buy.setAttribute('aria-label', sold ? `${o.name}: gekauft` : `${o.name} für ${price} Seelenscherben kaufen`);
     return h(
       'article.rdg-offer',
       { class: [sold && 'is-sold', poor && !sold && 'is-poor'], style: rarity ? { '--rdg-rarity': rarityColor(rarity) } : undefined },

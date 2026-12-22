@@ -1,7 +1,7 @@
 /*
  * Game screen, coach marks, pause menu, display options and merchant; dialog.css and results.css hold the other
  * overlays. Layer order inside .rdg-game: canvas → .rdh-world (1) → touch controls (2) → .rdh (3) →
- * .rdg-overlays (4).
+ * .rdg-overlays (4) → .rdg-linklayer (5, lost connection) → .rdg-requr (60).
  */
 .rdg-screen {
   padding: 0;
@@ -49,6 +49,13 @@
 }
 .rdg-overlays > * {
   pointer-events: auto;
+}
+/* a lost connection concerns every view: its dialog lies above choices, events, results and cutscenes */
+.rdg-linklayer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
 }
 .rdg-overlay {
   position: absolute;

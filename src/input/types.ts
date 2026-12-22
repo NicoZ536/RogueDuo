@@ -83,7 +83,10 @@ export interface InputSystem {
   onCommand(fn: (cmd: PlayerCommand) => void): Unsubscribe;
   /** Keyboard / gamepad shortcuts that open UI (Tab = map, I = inventory, C = character, P / Start = pause). */
   onAction(fn: (action: UiAction) => void): Unsubscribe;
-  /** Disabled: controls fade out, everything held is released, no commands are emitted. */
+  /**
+   * Disabled: controls fade out, everything held is released, no commands are emitted. A thumb on the stick or the
+   * attack button that is still down when the controls come back carries on where it is.
+   */
   setEnabled(on: boolean): void;
   readonly enabled: boolean;
   setContext(c: InputContext): void;

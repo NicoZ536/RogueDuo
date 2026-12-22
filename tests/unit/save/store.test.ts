@@ -439,7 +439,7 @@ describe('fallback chain', () => {
     const hanging = { open: () => ({}) } as unknown as IDBFactory; // never fires an event -> open times out
     vi.useFakeTimers();
     const pending = makeStore({ indexedDB: hanging, localStorage: storage });
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(9000); // two attempts
     vi.useRealTimers();
     expect((await pending).storage.kind).toBe('localstorage');
   });

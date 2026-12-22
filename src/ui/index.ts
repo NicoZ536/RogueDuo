@@ -22,7 +22,7 @@ export { h, append, clear, setChildren, setText, toggleClass, fromHtml, esc, typ
 export { Scope, type Disposable } from './core/lifecycle';
 export { View, Screen, Panel, type PanelLayout } from './core/view';
 export { registerScreen, registerPanel, hasScreen, hasPanel, registeredPanels } from './core/registry';
-export { getUi, openPanel, closePanel, toast, confirmDialog, showSheet } from './core/ui';
+export { getUi, openPanel, openWorldPanel, closePanel, toast, confirmDialog, showSheet } from './core/ui';
 export type { UiRoot, UiOptions, UiEvents, ToastStyle, ToastOptions, ConfirmOptions, ModalOptions, ModalAction, ModalHandle, SheetOptions, ScreenFactory, PanelFactory } from './core/types';
 export { longPress, dragScroll, watchScrollEdges, type LongPressOptions } from './core/gestures';
 export * from './core/format';

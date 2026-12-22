@@ -313,6 +313,38 @@ describe('claiming', () => {
     expect(b.gold).toBe(10);
   });
 
+  it('books shared pact rewards once, no matter how the claims and the campaign sync interleave', () => {
+    DB.quests.add(quest('q_pact', [{ t: 'talk', npc: 'npc_pakt' }], { rewards: { gold: 10, xp: 200, coopPoints: 1 } }));
+    const opts = { coop: true };
+    const run = (syncBetween: boolean): { a: Profile; b: Profile } => {
+      const rng = new Rng(1);
+      const a = fresh();
+      const b = fresh();
+      const sync = (): void => {
+        const merged = mergeCampaigns(a.campaign, b.campaign);
+        a.campaign = merged;
+        b.campaign = mergeCampaigns(merged, merged);
+      };
+      for (const p of [a, b]) fire(p, { p: 'talk', npc: 'npc_pakt' });
+      const first = claimQuest(a, 'q_pact', rng, opts);
+      expect(first.ok && first.reward.coopPoints).toBe(1);
+      if (syncBetween) sync();
+      const second = claimQuest(b, 'q_pact', rng, opts);
+      expect(second.ok && second.reward.coopPoints).toBe(syncBetween ? 0 : 1);
+      sync();
+      return { a, b };
+    };
+    for (const between of [true, false]) {
+      const { a, b } = run(between);
+      for (const p of [a, b]) {
+        expect(p.campaign.pact).toMatchObject({ bonusPoints: 1, level: 1, xp: 200 });
+        // personal rewards are still granted to both
+        expect(p.gold).toBe(10);
+        expect(p.soulXp).toBe(200);
+      }
+    }
+  });
+
   it('builds a journal view', () => {
     const p = fresh();
     fire(p, KILL, 1);

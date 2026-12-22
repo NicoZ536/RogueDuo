@@ -8,8 +8,13 @@ export type ToastStyle = 'info' | 'good' | 'bad' | 'loot';
 export interface ToastOptions {
   /** Visible time in ms (default 3200, 'bad' 5000). */
   duration?: number;
-  /** Stays until tapped / replaced. */
+  /** Stays until tapped / replaced / dismissed by key. */
   sticky?: boolean;
+  /**
+   * Sticky message that waits for an answer: touching its text does not take it away, only the button does (or the
+   * caller, by key, as soon as its subject is gone). Never use it without such a caller.
+   */
+  keep?: boolean;
   /** Optional action button inside the toast. */
   action?: { label: string; run(): void };
   /** Toasts with the same key replace each other (progress / status messages). */

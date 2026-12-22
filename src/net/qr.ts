@@ -281,10 +281,9 @@ export class QrScanner {
       } else if (this.jsqr) {
         text = this.scanCanvas(video, this.jsqr, (this.pass++ & 1) === 1);
       }
-      if (text && epoch === this.epoch && this.running) {
-        this.stop();
-        this.opts.onResult(text);
-      }
+      // Keeps scanning: only the caller knows whether this was the code it wants. A foreign code (Wi-Fi sticker,
+      // poster) must not end the scan, and a restart would ask for the camera again on iOS. stop() ends it.
+      if (text && epoch === this.epoch && this.running) this.opts.onResult(text);
     } finally {
       this.busy = false;
     }

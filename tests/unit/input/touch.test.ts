@@ -188,6 +188,120 @@ describe('touch controls (DOM)', () => {
     expect(cmds).toHaveLength(1);
   });
 
+  describe('fingers that stay down while the controls are off (partner pause, dialog)', () => {
+    const hold = (): void => {
+      pointer(q('.rdi-zone'), 'pointerdown', 1, 100, 200);
+      pointer(q('.rdi-zone'), 'pointermove', 1, 200, 200);
+      pointer(btn('attack'), 'pointerdown', 2, 700, 300);
+    };
+    const sample = (): PlayerInput => {
+      now += 500;
+      input.sample(pi);
+      return pi;
+    };
+
+    it('carry on when the controls come back', () => {
+      hold();
+      input.setEnabled(false);
+      expect(sample()).toMatchObject({ mx: 0, my: 0, buttons: 0 });
+      input.setEnabled(true);
+      expect(sample().mx).toBeCloseTo(1, 5);
+      expect(pi.buttons & Btn.Attack).toBe(Btn.Attack);
+      expect(btn('attack').classList.contains('is-down')).toBe(true);
+      // and they end like any other touch
+      pointer(q('.rdi-zone'), 'pointerup', 1, 200, 200);
+      pointer(btn('attack'), 'pointerup', 2, 700, 300);
+      expect(sample()).toMatchObject({ mx: 0, my: 0, buttons: 0 });
+      expect(cmds).toEqual([]);
+    });
+
+    it('the stick points to where the thumb is by then', () => {
+      hold();
+      input.setEnabled(false);
+      const base = 200 - 42; // roughly: the floating base followed the thumb
+      pointer(document.body, 'pointermove', 1, base, 60);
+      input.setEnabled(true);
+      expect(sample().my).toBeLessThan(-0.9);
+    });
+
+    it('are forgotten when they were lifted, or when the page lost the focus meanwhile', () => {
+      hold();
+      input.setEnabled(false);
+      pointer(document.body, 'pointerup', 1, 200, 200);
+      pointer(document.body, 'pointercancel', 2, 700, 300);
+      input.setEnabled(true);
+      expect(sample()).toMatchObject({ mx: 0, my: 0, buttons: 0 });
+
+      hold();
+      input.setEnabled(false);
+      window.dispatchEvent(new Event('blur'));
+      input.setEnabled(true);
+      expect(sample()).toMatchObject({ mx: 0, my: 0, buttons: 0 });
+    });
+
+    it('never stick: an unknown pointer is not taken up, a new touch replaces a resumed one', () => {
+      hold();
+      input.setEnabled(false);
+      const zone = q('.rdi-zone');
+      const real = zone.setPointerCapture.bind(zone);
+      zone.setPointerCapture = () => {
+        throw Object.assign(new Error('gone'), { name: 'NotFoundError' });
+      };
+      input.setEnabled(true);
+      expect(sample().mx).toBe(0);
+      zone.setPointerCapture = real;
+
+      pointer(zone, 'pointerdown', 3, 100, 200);
+      pointer(zone, 'pointermove', 3, 200, 200);
+      input.setEnabled(false);
+      input.setEnabled(true);
+      expect(sample().mx).toBeCloseTo(1, 5);
+      pointer(zone, 'pointerdown', 4, 100, 200); // pointer 3 went up unnoticed
+      expect(sample().mx).toBe(0);
+      pointer(zone, 'pointermove', 4, 0, 200);
+      expect(sample().mx).toBeCloseTo(-1, 5);
+    });
+
+    it('a touch beside a fixed joystick does not take a resumed stick away', () => {
+      const layer = q('.rdi-root');
+      Object.defineProperty(layer, 'clientWidth', { value: 852 });
+      Object.defineProperty(layer, 'clientHeight', { value: 393 });
+      ctx.profile.updateSettings((s) => void (s.controls.joystickMode = 'fixed'));
+      const [, x, y] = /translate3d\(([\d.]+)px, ?([\d.]+)px/.exec(q('.rdi-stick').style.transform)!.map(Number) as [number, number, number];
+      const zone = q('.rdi-zone');
+      pointer(zone, 'pointerdown', 1, x, y);
+      pointer(zone, 'pointermove', 1, x + 60, y);
+      input.setEnabled(false);
+      input.setEnabled(true);
+      expect(sample().mx).toBeCloseTo(1, 5);
+      pointer(zone, 'pointerdown', 4, x + 300, y);
+      expect(sample().mx).toBeCloseTo(1, 5);
+      pointer(zone, 'pointerdown', 5, x, y);
+      expect(sample().mx).toBe(0);
+    });
+  });
+
+  it('two skills aimed at once: each is cast in its own direction, in either order', () => {
+    input.setContext({ interactPrompt: null, slots: slots(), aim: [null, { range: 8, ground: false }, { range: 10, ground: true }, null, null, null] });
+    pointer(btn('skill1'), 'pointerdown', 1, 600, 200);
+    pointer(btn('skill1'), 'pointermove', 1, 600, 120); // up
+    pointer(btn('skill2'), 'pointerdown', 2, 500, 200);
+    pointer(btn('skill2'), 'pointermove', 2, 700, 200); // right, full range
+    expect(input.aim.slot).toBe(Slot.Skill2);
+    pointer(btn('skill1'), 'pointerup', 1, 600, 120);
+    expect(cmds).toEqual([{ c: 'cast', slot: Slot.Skill1, ax: 0, ay: -1 }]);
+    expect(input.aim).toMatchObject({ active: true, slot: Slot.Skill2 });
+    // the other way round the indicator goes back to the skill that is still aimed
+    pointer(btn('skill1'), 'pointerdown', 3, 600, 200);
+    pointer(btn('skill1'), 'pointermove', 3, 600, 280); // down
+    pointer(btn('skill2'), 'pointerup', 2, 700, 200);
+    expect(cmds[1]).toEqual({ c: 'cast', slot: Slot.Skill2, ax: 10, ay: 0, ground: true });
+    expect(input.aim).toMatchObject({ active: true, slot: Slot.Skill1, sy: 1 });
+    pointer(btn('skill1'), 'pointerup', 3, 600, 280);
+    expect(cmds[2]).toEqual({ c: 'cast', slot: Slot.Skill1, ax: 0, ay: 1 });
+    expect(input.aim.active).toBe(false);
+  });
+
   it('keyboard: WASD moves (normalised diagonals), keys press buttons, Tab asks for the map', () => {
     const actions: string[] = [];
     input.onAction((a) => actions.push(a));

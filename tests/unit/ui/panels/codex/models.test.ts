@@ -254,7 +254,8 @@ describe('trophy model', () => {
     expect(s.fastest.length).toBeGreaterThan(0);
     expect(s.fastest[0]!.seconds).toBeLessThanOrEqual(s.fastest.at(-1)!.seconds);
     expect(s.ngPlus.known).toBe(true);
-    expect(s.ngPlus.level).toBe(1);
+    expect(s.ngPlus.level).toBe(p.campaign.ngPlusLevel);
+    expect(s.ngPlus.level).toBeGreaterThan(0);
     expect(s.ngPlus.beaten).not.toBeNull();
   });
 });

@@ -236,6 +236,8 @@ export class ResultsOverlay {
   private readonly readyBtn: HTMLButtonElement;
   private readonly partnerEl = h('span.rdg-res__partner');
   private summary: RunSummary | null = null;
+  /** Content of the built summary: on a guest every 'run' message brings a new but equal object. */
+  private summaryKey = '';
   private shown = false;
   private readyKey = '';
 
@@ -267,12 +269,17 @@ export class ResultsOverlay {
     }
     if (!show || !run.summary) {
       this.summary = null;
+      this.summaryKey = '';
       return;
     }
     if (run.summary !== this.summary) {
       this.summary = run.summary;
-      this.build(run.summary, run, local);
-      this.readyKey = '';
+      const content = JSON.stringify(run.summary);
+      if (content !== this.summaryKey) {
+        this.summaryKey = content;
+        this.build(run.summary, run, local);
+        this.readyKey = '';
+      }
     }
     const me = run.ready[local] === true;
     const partner = coop && run.players[other(local)] ? (run.ready[other(local)] === true ? 1 : 0) : -1;
