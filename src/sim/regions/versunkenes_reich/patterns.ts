@@ -267,14 +267,14 @@ registerAttackPattern('vr_rise', {
 });
 
 // ── vr_summon ────────────────────────────────────────────────────────────────────────────────────────────────
-// params: count, max, spawnDelay, spawnRadius, fromAnchors, needsWater, waterRange, hpMul, dmgMul
+// params: count, max, countSolo, maxSolo (one player on his feet; default count / max), spawnDelay, spawnRadius, fromAnchors, needsWater, waterRange, hpMul, dmgMul
 
 const ANCHORS = ['court1', 'court2', 'court3', 'court4', 'court5', 'court6', 'court7', 'court8', 'guard1', 'guard2'];
 const ADD_CLEAR = 3.5;
 
 registerPatternCondition('vr_summon', (c: AiCtx, atk: EnemyAttackDef) => {
   const p = atk.params;
-  if (!DB.enemies.has(atk.summon ?? '') || countAdds(c.w, c.e.id) >= (p.max ?? 4)) return false;
+  if (!DB.enemies.has(atk.summon ?? '') || countAdds(c.w, c.e.id) >= (ablePlayers(c.w) < 2 ? (p.maxSolo ?? p.max ?? 4) : (p.max ?? 4))) return false;
   return !(p.needsWater > 0) || nearestWater(c.w, c.e.x, c.e.y, p.waterRange ?? 6, ADD_CLEAR) !== null;
 });
 
@@ -324,13 +324,15 @@ registerAttackPattern('vr_summon', {
     const e = c.e;
     const id = c.atk.summon;
     if (!id) return;
-    const cap = P(c, 'max', 4);
+    const solo = ablePlayers(w) < 2;
+    const cap = solo ? P(c, 'maxSolo', P(c, 'max', 4)) : P(c, 'max', 4);
+    const count = Math.round(solo ? P(c, 'countSolo', P(c, 'count', 2)) : P(c, 'count', 2));
     const delay = P(c, 'spawnDelay', 0.8);
     const diff = DB.difficulties.find(w.difficultyId);
     const level = Math.max(1, e.level - (diff ? diff.enemyLevelBonus : 0));
     const base = w.rng.ai.int(0, 9);
     let alive = countAdds(w, e.id);
-    for (let i = 0; i < Math.round(P(c, 'count', 2)) && alive < cap; i++) {
+    for (let i = 0; i < count && alive < cap; i++) {
       if (!entryPoint(c, i, base)) break;
       const add = spawnEnemy(w, id, spot.x, spot.y, { level, spawnedBy: e.id, spawnDelay: delay, how: 'summon', hpMul: P(c, 'hpMul', 1), dmgMul: P(c, 'dmgMul', 1) });
       if (!add) break;

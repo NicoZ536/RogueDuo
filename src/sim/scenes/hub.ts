@@ -6,6 +6,7 @@
  * Using one emits an 'interact' event whose `kind` is the interactable id (buildings, portal) or the NPC id
  * (NPC spots) — the UI turns it into a panel. NPC spots additionally start the NPC's dialog (first matching
  * entry of NpcDef.dialogs) as shared RunState.dialog and report 'talk' progress.
+ * Guests (HUB_VISITORS) join them in the gate yard once their campaign flag is set.
  *
  * Portal: RunState.ready mirrors the 'ready' commands; a player who walks away from the portal is no longer
  * ready. Starting the expedition is the app's job (GameSim.startExpedition) — the scene only exposes state.
@@ -14,13 +15,13 @@
  */
 import { DB } from '../../data/registry';
 import type { RewardDef } from '../../data/types';
-import type { PlayerCommand } from '../api';
+import type { PlayerCommand, RoomLayout } from '../api';
 import type { Interactable } from '../core/entities';
 import type { World } from '../core/world';
 import { grantReward } from '../expedition/loot';
 import { StoryRunner, pickNpcDialog, type StoryHost } from '../expedition/story';
 import { spawnInteractable } from '../interact';
-import { HUB_BUILDINGS, buildHubLayout } from '../world/hub_layout';
+import { HUB_BUILDINGS, HUB_VISITORS, buildHubLayout } from '../world/hub_layout';
 import { beginScene, loadRoom, resetPlayersForRun } from './common';
 import { registerScene, type Scene, type SceneHost } from './scene';
 
@@ -78,20 +79,24 @@ export class HubScene implements Scene, StoryHost {
         it.highlight = b.building === 'portal';
         it.state = Math.min(255, Math.max(0, Math.floor(w.campaign.hubLevels[b.building] ?? 0)));
       }
-      const spot = layout.tags[b.npc];
-      const npc = spawnInteractable(w, 'npc_spot', spot.x, spot.y, null, b.npc);
-      if (npc) {
-        const def = DB.npcs.find(b.npc);
-        npc.eventKind = b.npc;
-        if (def) npc.prompt = `${def.name} ansprechen`;
-        npc.facing = Math.atan2(layout.tags.center.y - spot.y, layout.tags.center.x - spot.x);
-      }
+      this.placeNpc(layout, b.npc);
     }
+    for (const v of HUB_VISITORS) if (this.hasFlag(v.flag)) this.placeNpc(layout, v.npc);
     this.portalX = layout.tags.portal.x;
     this.portalY = layout.tags.portal.y;
     w.setObjective('Die Letzte Zuflucht');
     w.touchRun();
     if (w.hubStory) this.playHubStory();
+  }
+
+  private placeNpc(layout: RoomLayout, id: string): void {
+    const spot = layout.tags[id];
+    const npc = spawnInteractable(this.w, 'npc_spot', spot.x, spot.y, null, id);
+    if (!npc) return;
+    const def = DB.npcs.find(id);
+    npc.eventKind = id;
+    if (def) npc.prompt = `${def.name} ansprechen`;
+    npc.facing = Math.atan2(layout.tags.center.y - spot.y, layout.tags.center.x - spot.x);
   }
 
   private playHubStory(): void {

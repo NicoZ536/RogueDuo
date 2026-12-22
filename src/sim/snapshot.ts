@@ -172,7 +172,7 @@ export function writeSnapshot(w: World, out: Snapshot): void {
     e.x = p.x;
     e.y = p.y;
     e.z = 0;
-    e.facing = 0;
+    e.facing = p.facing;
     e.hp = p.hp;
     e.maxHp = p.maxHp;
     e.shield = 0;

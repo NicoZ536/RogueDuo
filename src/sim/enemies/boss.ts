@@ -133,6 +133,8 @@ export function stepBosses(w: World, dt: number): void {
   let phase = 0;
   for (let i = 0; i < def.phases.length; i++) if (frac <= def.phases[i].hpBelow) phase = i;
   if (phase < ai.phase) phase = ai.phase; // phases never go back (heals)
+  // one phase after the other: the next one starts when the entrance of the current one is over
+  if (ai.phase >= 0 && phase > ai.phase) phase = boss.invulnT > 0 ? ai.phase : ai.phase + 1;
   const prevPhase = ai.phase;
   if (phase !== ai.phase) {
     const prev = ai.phase;
@@ -166,6 +168,8 @@ export function stepBosses(w: World, dt: number): void {
     }
     runMechanics(w, boss, def, phase, 'onEnter', dt);
   } else if (!w.run.boss) setBossBar(w, boss, def, phase);
+  const next = def.phases[phase + 1];
+  boss.hpFloor = next && next.hpBelow > 0 ? next.hpBelow * boss.maxHp * 0.9999 : 0;
   const entered = phase !== prevPhase;
   runMechanics(w, boss, def, phase, 'tick', dt);
   for (let i = 0; i < stepHooks.length; i++) stepHooks[i](w, boss, def, phase, entered, dt);

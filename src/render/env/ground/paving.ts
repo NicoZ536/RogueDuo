@@ -2,6 +2,8 @@
  * Paving of the "Kupferstich" ground: fitted, irregular flagstones (a clipped Voronoi pattern in running bond, so
  * seams interlock like real crazy paving) and the eclipse medallion with rings of cut voussoir slabs.
  */
+import { drainSteps } from '../../core/steps';
+import type { Steps } from '../../core/steps';
 import type { GroundStyle } from '../inkGround';
 import { blob, cut, roundedPath, stroke, wander } from './strokes';
 import type { Ctx, Rand } from './strokes';
@@ -104,7 +106,11 @@ export function slab(ctx: Ctx, rng: Rand, p: number[], st: GroundStyle, ppm: num
  * Lay flagstones where `cover(x, y)` (metres, 0..1) says so; stones go missing and sink into moss where the cover
  * fades. `skip` (optional) keeps an area free (the medallion).
  */
-export function layFlagstones(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: number, h: number, cover: (x: number, y: number) => number, light: [number, number], skip?: (x: number, y: number) => boolean): void {
+export function layFlagstones(...a: Parameters<typeof layFlagstonesSteps>): void {
+  drainSteps(layFlagstonesSteps(...a));
+}
+/** The same in resumable pieces (one stone at a time). */
+export function* layFlagstonesSteps(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: number, h: number, cover: (x: number, y: number) => number, light: [number, number], skip?: (x: number, y: number) => boolean): Steps {
   const s = 0.68;
   const nx = Math.ceil(w / s) + 2;
   const ny = Math.ceil(h / (s * 0.86)) + 2;
@@ -115,6 +121,7 @@ export function layFlagstones(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number,
     sy[j * nx + i] = (j - 0.5 + rng.r(-0.2, 0.2)) * s * 0.86;
   }
   for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) {
+    if (i % 24 === 0) yield;
     const px = sx[j * nx + i] as number;
     const py = sy[j * nx + i] as number;
     const c = cover(px, py);
@@ -137,11 +144,16 @@ export function layFlagstones(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number,
     }
     if (poly.length < 6) continue;
     slab(ctx, rng, poly.map((v) => v * ppm), st, ppm, Math.max(0, 0.85 - c) * rng.r(0.4, 1.4), light);
+    yield;
   }
 }
 
 /** Laid slabs of a temple hall: courses of near rectangular stones of uneven length, sunk and broken towards the edge. */
-export function layAshlar(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: number, h: number, cover: (x: number, y: number) => number, light: [number, number], skip?: (x: number, y: number) => boolean): void {
+export function layAshlar(...a: Parameters<typeof layAshlarSteps>): void {
+  drainSteps(layAshlarSteps(...a));
+}
+/** The same in resumable pieces (one slab at a time). */
+export function* layAshlarSteps(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: number, h: number, cover: (x: number, y: number) => number, light: [number, number], skip?: (x: number, y: number) => boolean): Steps {
   let y = -0.2;
   while (y < h) {
     const rowH = rng.r(0.66, 0.92);
@@ -158,6 +170,7 @@ export function layAshlar(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: 
         slab(ctx, rng, p.map((v) => v * ppm), st, ppm, Math.max(0, 0.85 - c) * rng.r(0.4, 1.4) + (rng.n() < 0.12 ? 0.4 : 0), light);
       }
       x += len;
+      yield;
     }
     y += rowH;
   }
@@ -167,7 +180,11 @@ export function layAshlar(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, w: 
 export const MEDALLION_RADIUS = 3.55;
 
 /** The eclipse medallion: black inlaid disc, burning ring, engraved rays, three rings of voussoir slabs. */
-export function layMedallion(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, mx: number, my: number, light: [number, number]): void {
+export function layMedallion(...a: Parameters<typeof layMedallionSteps>): void {
+  drainSteps(layMedallionSteps(...a));
+}
+/** The same in resumable pieces. */
+export function* layMedallionSteps(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, mx: number, my: number, light: [number, number]): Steps {
   const cx = mx * ppm;
   const cy = my * ppm;
   blob(ctx, cx, cy, MEDALLION_RADIUS * 1.15 * ppm, st.earthDark, 0.7);
@@ -185,8 +202,10 @@ export function layMedallion(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, 
       if (rng.n() < gone) continue;
       const pad = 0.028 / r1;
       arcSlab(r0, r1, ((i + off) / n) * Math.PI * 2 + pad, ((i + 1 + off) / n) * Math.PI * 2 - pad, rng.n() < 0.3 ? rng.r(0.2, 0.7) : 0);
+      yield;
     }
   }
+  yield;
   // inlay bed with rays
   ctx.fillStyle = st.stoneDark;
   ctx.beginPath();
@@ -210,6 +229,7 @@ export function layMedallion(ctx: Ctx, rng: Rand, st: GroundStyle, ppm: number, 
     ctx.lineWidth = Math.max(0.7, ppm * 0.01);
     ctx.stroke();
   }
+  yield;
   // the disc: polished black stone with turned rings
   const g = ctx.createRadialGradient(cx - 0.35 * ppm, cy - 0.45 * ppm, 0.1 * ppm, cx, cy, 0.95 * ppm);
   g.addColorStop(0, '#473f58');

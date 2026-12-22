@@ -42,6 +42,8 @@ export interface ModelTemplate {
   glow: number;
   grip: GripStyle;
   weapon: WeaponFamilyId | null;
+  /** Clip set of the held item (HeldSet.set), if it brings its own. */
+  clipSet?: string;
 }
 
 interface Sink {
@@ -583,6 +585,7 @@ export function buildTemplate(id: string, recipe: ModelRecipe, weapon: WeaponFam
     glow: recipe.glow ?? 1.6,
     grip: held ? held.grip : 'none',
     weapon: usedWeapon,
+    clipSet: held?.set,
   };
   return template;
 }

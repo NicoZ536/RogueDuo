@@ -44,7 +44,7 @@ describe('full expedition (solo)', () => {
 
   it('runs from the start room through every layer to the seal warden, the results and the hub', () => {
     const exp = DB.regions.get('fluesterwald').expeditions[0];
-    expect(r.rooms.length).toBe(exp.layers);
+    expect(r.rooms.length).toBe(exp.layers + 2);
     expect(r.rooms[0]).toBe('start');
     expect(r.rooms[r.rooms.length - 1]).toBe('miniboss');
     expect(['merchant', 'rest']).toContain(r.rooms[r.rooms.length - 2]);
@@ -55,7 +55,7 @@ describe('full expedition (solo)', () => {
     const end = of(r.ev, 'runEnd');
     expect(end.length).toBe(1);
     const s = end[0].summary;
-    expect(s).toMatchObject({ success: true, regionId: 'fluesterwald', expeditionId: 'fw_exp1', rooms: exp.layers });
+    expect(s).toMatchObject({ success: true, regionId: 'fluesterwald', expeditionId: 'fw_exp1', rooms: exp.layers + 2 });
     expect(s.kills).toBeGreaterThan(10);
     expect(s.xp).toBeGreaterThan(0);
     expect(s.players.length).toBe(1);
@@ -132,7 +132,7 @@ describe('full expedition (two players, boss finale)', () => {
 
   it('reaches the boss in its arena, kills it, plays the death scene and returns to the hub', () => {
     const exp = DB.regions.get('fluesterwald').expeditions[2];
-    expect(r.rooms.length).toBe(exp.layers);
+    expect(r.rooms.length).toBe(exp.layers + 2);
     expect(r.rooms[r.rooms.length - 1]).toBe('boss');
     const summary = of(r.ev, 'runEnd')[0].summary;
     expect(summary.success).toBe(true);

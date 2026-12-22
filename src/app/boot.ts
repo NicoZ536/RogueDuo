@@ -15,6 +15,7 @@ import type { NetConfig, NetSession } from '../net/api';
 import { createProfileStore } from '../save';
 import type { Settings } from '../save/schema';
 import { refreshQuests, setActiveClass } from '../meta';
+import { AppearanceSync } from './session/appearance';
 import { setCutsceneReplayHook } from '../ui/panels/codex';
 import { replayCutscene } from '../ui/game/replay';
 import { createUi, getLobbySession, hasPanel, setClassSelector, type UiRoot } from '../ui';
@@ -107,16 +108,21 @@ class App {
   private attach(game: SessionGame): void {
     this.game = game;
     const { renderer, director, ui } = this;
+    const looks = new AppearanceSync(renderer);
     director.setLocalPlayer(game.localPlayer);
     this.sessionUnsubs.push(
       game.on('event', (e) => this.onSimEvent(e, game)),
       game.on('layout', (layout) => this.onLayout(layout)),
-      game.on('run', (run) => director.handleRun(run)),
+      game.on('run', (run) => {
+        director.handleRun(run);
+        looks.sync(run);
+      }),
       game.on('notice', (n) => ui.toast(n.text, n.kind === 'info' ? 'info' : 'good')),
       game.on('closed', (c) => this.onClosed(game, c.reason)),
     );
     if (game.layout) this.onLayout(game.layout);
     director.handleRun(game.run);
+    looks.sync(game.run);
     // optional: proposal toasts from the expedition panel package
     for (const mod of Object.values(panelModules)) {
       const watch = mod['watchExpeditionProposals'];

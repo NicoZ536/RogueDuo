@@ -6,7 +6,7 @@
 import { tine } from '../../../models/anatomy';
 import { place } from '../../../models/compose';
 import type { PartDef, SurfaceKind } from '../../../models/types';
-import { hash } from '../fw/growth';
+import { hash } from '../fluesterwald/growth';
 
 export type P = PartDef;
 export type V3 = [number, number, number];

@@ -162,6 +162,15 @@ const KING: AiArchetypeImpl = {
   think(c) {
     const b = ready(c);
     if (!b) return;
+    // phase III lives on the arena lightning: it comes as soon as it is ready
+    if (c.ai.phase === 2 && c.ai.gcd <= 0) {
+      const a = c.def.attacks;
+      for (let i = 0; i < a.length; i++) {
+        if (a[i].pattern !== 'vr_arena_lightning' || !aiAttackAllowed(c.w, c.def, c.ai, a[i]) || !kingMay(a[i], c) || !attackUsable(c, i)) continue;
+        startAttack(c, i);
+        return hold(c, b);
+      }
+    }
     if (pickAttack(c, kingMay)) return hold(c, b);
     const seated = c.ai.phase < bossParam(c.def, 'seatedPhases', 0);
     if (seated || c.e.s0 > c.w.time) {

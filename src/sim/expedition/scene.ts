@@ -38,6 +38,8 @@ export const CLEAR_DELAY = 0.8;
 export const DOOR_RADIUS = 1.7;
 export const DOOR_HOLD = 1;
 export const DEAD_REVIVE_HP = 0.4;
+/** A run is split into this many equal stretches; enemies gain one level with each (+2 at the finale). */
+export const RUN_LEVEL_STEPS = 3;
 
 const REGION_SHORT: Record<string, string> = { fluesterwald: 'fw', aschelande: 'al', versunkenes_reich: 'vr', frostkrone: 'fk', vergessene_wueste: 'vw', abgrund: 'ab', finsternis: 'fi' };
 const REGIONAL_MOD = /^mod_(fw|al|vr|fk|vw|ab|fi)_/;
@@ -194,7 +196,8 @@ export class ExpeditionScene implements Scene, StoryHost {
     const order = this.diff ? this.diff.order : 0;
     this.gen = generateExpeditionMap({
       seed: setup.seed,
-      layers: exp ? exp.layers : FREE_EXPEDITION_LAYERS,
+      // StoryExpeditionDef.layers counts the layers BETWEEN start and finale
+      layers: exp ? exp.layers + 2 : FREE_EXPEDITION_LAYERS,
       finale: exp ? exp.finale : 'miniboss',
       elites: 1 + order,
       storyBeats: beats,
@@ -292,7 +295,7 @@ export class ExpeditionScene implements Scene, StoryHost {
     const meta = roomMeta(layout);
     for (const m of meta.warnings) if (m.startsWith('unreachable')) this.warn(`room ${ex.roomIndex} (${node.type}): ${m}`);
     this.layer = node.layer;
-    this.level = w.enemyLevel = this.baseLevel + Math.floor(node.layer / 3);
+    this.level = w.enemyLevel = this.baseLevel + Math.floor((node.layer * RUN_LEVEL_STEPS) / this.gen.layers.length);
     loadRoom(w, layout);
     for (let i = 0; i < 2; i++) {
       const p = w.players[i];

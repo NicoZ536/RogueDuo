@@ -316,6 +316,12 @@ export class ClientGame implements GameClient {
     if (e.t === 'tile' && this.layout) {
       // keep the predicted collision world in sync with dynamic tile changes
       this.layout.tiles[e.index] = e.tile;
+    } else if (e.t === 'propMove' && this.layout) {
+      const p = this.layout.props[e.index];
+      if (p) {
+        p.x = e.x;
+        p.y = e.y;
+      }
     }
     this.meta.handle(e);
     this.emitter.emit('event', e);

@@ -2,9 +2,11 @@
  * Shader of the instanced ground decals (telegraphs, zones, runes, sword strokes, bursts, cracks). One quad per
  * decal, one draw call per batch; DecalShape selects the drawing inside the fragment shader.
  *
- * param1 per shape: Ring = inner radius (0..1) · Cone / Slash = half angle (rad) · Rect = aspect (set by the batch).
+ * param1 per shape: Ring = inner radius (0..1) · Cone / Slash = half angle (rad) · Rect = aspect (set by the batch) ·
+ * Pool = how strongly it boils (0 still .. 1) · Vortex = turns per second (sign = direction) · Rays = inner radius.
+ * fill per shape: Splat / Crack / Slash = progress · Shock / Rays / Scorch = age 0..1 (lines break up and dry out).
  */
-export const DecalShape = { Blob: 0, Circle: 1, Ring: 2, Cone: 3, Rect: 4, Rune: 5, Corona: 6, Slash: 7, Splat: 8, Crack: 9 } as const;
+export const DecalShape = { Blob: 0, Circle: 1, Ring: 2, Cone: 3, Rect: 4, Rune: 5, Corona: 6, Slash: 7, Splat: 8, Crack: 9, Shock: 10, Pool: 11, Vortex: 12, Scorch: 13, Sun: 14, Rays: 15 } as const;
 
 export const DECAL_VERT = /* glsl */ `
 attribute vec4 aXform;   // x, z, rotation (radians, around Y), y offset
@@ -54,6 +56,13 @@ float noise1(float x, float seed) {
   float f = fract(x);
   f = f * f * (3.0 - 2.0 * f);
   return mix(hash1(i + seed * 17.0), hash1(i + 1.0 + seed * 17.0), f);
+}
+/** Value noise around a circle: x in 0..n, seamless. */
+float ringNoise(float x, float n, float seed) {
+  float i = floor(x);
+  float f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(hash1(mod(i, n) + seed * 17.0), hash1(mod(i + 1.0, n) + seed * 17.0), f);
 }
 /** Anti-aliased line of half width w at distance d (both in the unit of d). */
 float lineAt(float d, float w) {
@@ -168,8 +177,8 @@ void main() {
   } else if (shape < 8.5) {
     // burst: an ink splash with torn rays; fill 0..1 opens its hollow centre
     float ang = atan(vUv.x, vUv.y);
-    float n1 = noise1((ang / 6.28318 + 0.5) * 15.0, vEdge.y);
-    float n2 = noise1((ang / 6.28318 + 0.5) * 41.0, vEdge.y + 3.0);
+    float n1 = ringNoise((ang / 6.28318 + 0.5) * 15.0, 15.0, vEdge.y);
+    float n2 = ringNoise((ang / 6.28318 + 0.5) * 41.0, 41.0, vEdge.y + 3.0);
     float spike = 0.5 + 0.38 * pow(n1, 1.6) + 0.14 * n2;
     float hole = vShape.z * (0.75 + 0.25 * n2);
     float d = (r - spike) * R;
@@ -179,6 +188,102 @@ void main() {
     a = m * (0.7 + 0.5 * rim);
     hot = m * (1.0 - smoothstep(0.1, 0.55, r)) * 0.6;
     cov = m;
+  } else if (shape > 9.5) {
+    float ang = atan(vUv.x, vUv.y) / 6.28318 + 0.5;       // 0..1 around
+    float age = vShape.z;
+    if (shape < 10.5) {
+      // shock front: a stroke that breaks into bristles as it runs out, dragging radial cuts behind it
+      float brk = ringNoise(ang * 37.0, 37.0, vEdge.y);
+      float thick = (0.13 * (1.0 - age) + 0.02) * (0.55 + 0.9 * ringNoise(ang * 9.0, 9.0, vEdge.y + 1.0));
+      float d = r - 0.94;
+      float front = inside(abs(d + thick * 0.5) - thick * 0.5) * step(age * 0.95, brk + 0.12);
+      float lip = lineAt((d - 0.012) * R, 0.022) * step(age * 0.8, brk + 0.2);
+      float n = floor(R * 16.0) + 8.0;
+      float cell = floor(ang * n);
+      float reach = 0.94 - (0.1 + 0.34 * hash1(cell + vEdge.y)) * (1.0 - age * 0.6);
+      float cut = inside(abs(fract(ang * n) - 0.5) * 6.28318 * r * R / n - 0.017 * smoothstep(reach, 0.94, r)) * step(reach, r) * step(r, 0.94) * step(hash1(cell + 5.0), 0.72 - age * 0.5);
+      a = front * 0.75 + lip * 1.2 + cut * 0.6;
+      hot = lip * 0.6 + front * 0.15;
+      cov = max(max(front, lip), max(cut, lineAt((d - 0.045) * R, 0.02) * step(age, brk))) * 0.85;
+    } else if (shape < 11.5) {
+      // puddle of something: drawn shore, a thin light line inside, engraved ripples that travel
+      float boil = vShape.y;
+      float edge = 0.93 - 0.13 * ringNoise(ang * 9.0, 9.0, vEdge.y) - 0.05 * ringNoise(ang * 23.0 , 23.0, vEdge.y + 2.0) + 0.012 * sin(uTime * 2.0 + ang * 25.0);
+      float d = (r - edge) * R;
+      float in0 = inside(d);
+      float shore = lineAt(d + 0.02, 0.032);
+      float inner = lineAt(d + 0.12, 0.014);
+      float wob = noise1(vGround.x * 1.7 + vEdge.y, 3.0) * 0.5 + noise1(vGround.y * 1.3, 5.0) * 0.5;
+      float rip = (r * R - uTime * (0.12 + boil * 0.3)) * 2.4 + wob * (1.2 + boil * 1.6);
+      float broken = step(0.42 + 0.2 * boil, noise1(ang * 19.0 + floor(rip) * 3.7, vEdge.y + floor(rip)));
+      float line = lineAt((fract(rip) - 0.5) / 2.4, 0.016) * broken * step(d, -0.2);
+      a = in0 * 0.17 + shore * 0.35 + inner * 0.9 + line * 0.7 + smoothstep(-0.5, 0.0, d) * in0 * 0.16;
+      hot = inner * 0.35 + line * 0.2;
+      cov = max(in0 * 0.72, shore);
+      a *= 1.0 - shore * 0.7;
+    } else if (shape < 12.5) {
+      // maelstrom: spiral cuts winding into a dark eye
+      float tw = ang * 6.28318 + log(max(r, 0.03)) * 2.6 + uTime * vShape.y * 6.28318;
+      float n = 7.0;
+      float cell = floor(tw / 6.28318 * n);
+      float f = (fract(tw / 6.28318 * n) - 0.5) * 6.28318 * r * R / n;
+      float id = hash1(mod(cell, n) + vEdge.y);
+      float w = 0.055 * smoothstep(0.0, 0.5, r) * (1.0 - smoothstep(0.72 + 0.22 * id, 0.98, r)) * (0.45 + id);
+      float l = inside(abs(f) - w);
+      float l2 = inside(abs(f - 0.16 * r * R * (0.5 + id)) - w * 0.4);
+      float eye = 1.0 - smoothstep(0.0, 0.5, r);
+      float rim = lineAt((r - 0.965) * R, 0.014) * step(0.35, ringNoise(ang * 31.0, 31.0, vEdge.y));
+      a = l * (0.55 + 0.6 * (1.0 - r)) + l2 * 0.5 + rim * 0.8;
+      hot = l * (1.0 - r) * 0.5;
+      cov = max(max(l, l2) * 0.8, max(eye * 0.85, step(r, 0.97) * 0.3));
+    } else if (shape < 13.5) {
+      // burn mark: short burin cuts radiating from the blast, bare in the middle
+      float n = floor(R * 20.0) + 12.0;
+      float cell = floor(ang * n);
+      float h1 = hash1(cell + vEdge.y);
+      float h2 = hash1(cell + 7.0 + vEdge.y);
+      float r0 = 0.2 + 0.25 * h1;
+      float r1 = 0.62 + 0.36 * h2 * h2;
+      float w = 0.03 * smoothstep(r0, r0 + 0.12, r) * (1.0 - smoothstep(r1 - 0.3, r1, r));
+      float l = inside(abs(fract(ang * n) - 0.5) * 6.28318 * r * R / n - w) * step(age, h1 * 0.6 + 0.4);
+      float blot = inside((r - 0.42 - 0.16 * ringNoise(ang * 13.0, 13.0, vEdge.y + 4.0)) * R);
+      float glow = l * smoothstep(0.75, 0.25, r) * max(0.0, 1.0 - age * 2.2);
+      a = glow * 1.1;
+      hot = glow * 0.3;
+      cov = max(l * 0.8, blot * 0.62 * (1.0 - age * 0.5));
+    } else if (shape < 14.5) {
+      // the eclipse as a sign on the ground: black disc, burning ring, drawn streamers; fill = how far it has opened
+      float open = max(vShape.z, 0.02);
+      float disc = 0.4 * open;
+      float d = (r - disc) * R;
+      float n = 36.0;
+      float t = ang * n;
+      float cell = floor(t);
+      float long_ = mod(cell, 3.0) < 0.5 ? 1.0 : 0.45 + 0.3 * hash1(cell + vEdge.y);
+      float len = (0.96 - disc) * long_ * (0.93 + 0.07 * sin(uTime * 5.0 + cell * 2.1));
+      float k = (r - disc) / max(len, 1e-3);
+      float w = 6.28318 * disc * R / n * 0.42 * max(0.0, 1.0 - k);
+      float ray = inside(abs(fract(t) - 0.5) * 6.28318 * r * R / n - w) * step(0.0, d) * step(k, 1.0);
+      float ring = lineAt(d - 0.03, 0.045);
+      float outer = lineAt((r - 0.97) * R, 0.012) * step(0.3, fract(ang * 12.0));
+      a = ray * (1.0 - 0.45 * k) * 0.95 + ring * 1.4 + outer * 0.7;
+      hot = ring * 0.6 + ray * (1.0 - k) * 0.4;
+      cov = max(max(inside(d), ray * 0.8), max(ring, outer * 0.7));
+    } else {
+      // speed lines: wedges of light thrown out from the centre, the engraver's sign for a blow
+      float n = 26.0;
+      float cell = floor(ang * n);
+      float h1 = hash1(cell + vEdge.y);
+      float h2 = hash1(cell + 11.0 + vEdge.y);
+      float r0 = mix(max(vShape.y, 0.12), 0.9, age) * (0.8 + 0.4 * h1);
+      float r1 = 0.62 + 0.38 * h2;
+      float k = clamp((r - r0) / max(r1 - r0, 1e-3), 0.0, 1.0);
+      float w = 6.28318 * R / n * 0.16 * (0.3 + h1) * sin(3.14159 * pow(k, 0.6)) * (1.0 - age * 0.5);
+      float l = inside(abs(fract(ang * n) - 0.5) * 6.28318 * r * R / n - w) * step(r0, r) * step(r, r1) * step(h2 * h1, 0.6);
+      a = l * 1.2;
+      hot = l * 0.5;
+      cov = l * 0.75;
+    }
   } else {
     // cracks: jagged glowing fissures running out from the centre
     float best = 9.0;

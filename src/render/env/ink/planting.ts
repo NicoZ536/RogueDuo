@@ -3,6 +3,8 @@
  * fringe, a first row of big silhouettes, darker layers behind. South of walkable ground only low species appear.
  * Region looks configure it with a species table (fw/look.ts is the reference).
  */
+import { drainSteps } from '../../core/steps';
+import type { Steps } from '../../core/steps';
 import type { RoomLayout } from '../../../sim/api';
 import { Rand } from '../ground/strokes';
 import { propVisuals } from '../props';
@@ -39,10 +41,17 @@ export interface Species {
   overhead?: boolean;
   /** Flattened on the camera side. */
   squash?: number;
+  /** Tall pieces: metres of closed wall that must lie north of it, so its crown never leans over walkable ground. */
+  veil?: number;
 }
 
 /** Plant the wall mass of a room with the look's species. */
 export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number): void {
+  drainSteps(plantWallSteps(chunks, layout, list, detail));
+}
+
+/** The same in resumable pieces (one plant at a time). */
+export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number): Steps {
   const rng = new Rand(layout.seed * 131 + 9);
   const bank = new Bank(layout);
   const W = layout.w;
@@ -59,6 +68,7 @@ export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonl
     const placed: [number, number][] = [];
     const n = Math.round((W + PAD * 2) * (H + PAD * 2) * sp.density * (sp.detail ? 0.35 + 0.65 * detail : 1));
     for (let i = 0; i < n; i++) {
+      if ((i & 31) === 31) yield;
       const x = rng.r(-PAD, W + PAD);
       const y = rng.r(-PAD, H + PAD);
       const variant = Math.floor(rng.n() * 97);
@@ -68,6 +78,7 @@ export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonl
       if (e < sp.from || e > sp.to) continue;
       const low = bank.lowness(x, y);
       if (low > 0.25 && !sp.low) continue;
+      if (sp.veil && !closedNorth(bank, x, y, sp.veil * size)) continue;
       if (!sp.tall && taken.some((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < 0.36)) continue;
       if (placed.some((p) => (p[0] - x) ** 2 + (p[1] - y) ** 2 < sp.spacing ** 2)) continue;
       const isCanopy = sp.overhead === true;
@@ -83,8 +94,15 @@ export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonl
       const squash = low > 0.5 ? (sp.squash ?? 1) : 1;
       const h = bank.height(x, y) - (sp.sink ?? 0) + (isCanopy ? variant * 0.012 : 0);
       chunks.add(geo, x, h, y, sp.faces ? rng.r(-0.5, 0.5) : yaw, size, size * squash, sp.tint, sp.tall === true);
+      yield;
     }
   }
+}
+
+/** True when nothing walkable lies within `reach` metres north of a point (three lanes, half a metre steps). */
+function closedNorth(bank: Bank, x: number, y: number, reach: number): boolean {
+  for (let d = 0.5; d <= reach; d += 0.5) for (let o = -1; o <= 1; o++) if (bank.inside(x + o * 1.2, y - d) < 0.5) return false;
+  return true;
 }
 
 /** Rough distance (m) to open ground, probed in rings. */

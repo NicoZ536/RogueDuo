@@ -244,7 +244,7 @@ describe('extension registries', () => {
     refreshStats(b);
     expect(b.stats[S.weaponDamage] * (1 + b.statAdd[S.power]) * b.statMul[S.power]).toBeCloseTo(dmg0 * 2);
     sim.writeSnapshot(snap);
-    expect(snap.bossHp).toBeCloseTo(0.4);
+    expect(snap.bossHp).toBeCloseTo(0.5); // a hit never reaches past the threshold of the next phase
     // phase 2 only uses the shot
     stepSec(sim, 4);
     expect(drain(sim).some((x) => x.t === 'damage' && x.dtype === 'shadow')).toBe(true);

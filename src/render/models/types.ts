@@ -215,6 +215,11 @@ export interface HeldSet {
   grip: GripStyle;
   /** Parts for the main hand (authored in hand space, see models/weapons.ts) and the off hand. */
   parts: PartDef[];
+  /**
+   * Clip set of this item (heroes: one move set per class and weapon). Replaces ModelAnimHints.set; the set's own
+   * idle / walk / run already hold the item, so the grip overlay is skipped.
+   */
+  set?: string;
 }
 
 /** Per-archetype proportion knobs (metres). Unknown keys are ignored; see models/rig.ts for the defaults. */

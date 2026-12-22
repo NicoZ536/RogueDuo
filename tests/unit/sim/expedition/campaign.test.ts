@@ -52,7 +52,7 @@ describe('expeditions with the real content', () => {
       it(`${exp.id} with ${players} player(s): every layer, the finale, results, hub`, () => {
         const r = play(players, 'fluesterwald', exp.id, 21);
         expect(r.success).toBe(true);
-        expect(r.rooms.length).toBe(exp.layers);
+        expect(r.rooms.length).toBe(exp.layers + 2);
         expect(r.rooms[r.rooms.length - 1]).toBe(exp.finale);
         expect(r.warnings.filter((w) => !w.startsWith('loot table'))).toEqual([]);
         expect(r.events.some((e) => e.t === 'progress' && e.ev.p === 'kill' && e.ev.enemy === exp.finaleEnemy)).toBe(true);

@@ -107,6 +107,41 @@ export function reach(l: RoomLayout, mask: Uint8Array, from: Point): Uint8Array 
   return out;
 }
 
+export interface Pocket extends Point {
+  /** Number of cells. */
+  size: number;
+}
+
+/** Smaller gaps are seams between props where nobody can stand comfortably anyway. */
+const POCKET_MIN_CELLS = 2;
+
+/**
+ * Pockets that only props cut off from the start: a player who gets in there (dash, push) could not walk out and an
+ * enemy could not come out. Destructible props do not count as a seal. Each pocket is given by one of its cells.
+ */
+export function sealedPockets(l: RoomLayout, open?: readonly number[]): Pocket[] {
+  const mask = walkMask(l, open, true);
+  const ground = new Uint8Array(mask.length);
+  for (let i = 0; i < ground.length; i++) ground[i] = safeGround(l.tiles[i]) ? 1 : 0;
+  if (open) for (const c of open) ground[c] = 1;
+  const seen = reach(l, mask, l.spawns[0]);
+  const possible = reach(l, ground, l.spawns[0]);
+  const out: Pocket[] = [];
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i] || seen[i] || !possible[i]) continue;
+    const at = { x: (i % l.w) + 0.5, y: ((i / l.w) | 0) + 0.5 };
+    const part = reach(l, mask, at);
+    let size = 0;
+    for (let k = 0; k < part.length; k++) {
+      if (!part[k]) continue;
+      seen[k] = 1;
+      size++;
+    }
+    if (size >= POCKET_MIN_CELLS) out.push({ ...at, size });
+  }
+  return out;
+}
+
 export function cellOf(l: RoomLayout, p: Point): number {
   return Math.floor(p.y) * l.w + Math.floor(p.x);
 }

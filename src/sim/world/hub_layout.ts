@@ -42,6 +42,19 @@ export const HUB_BUILDINGS: readonly HubSpot[] = [
   { id: 'hub_training', building: 'training', npc: 'npc_reva', fx: 0.17, fy: 0.7, nx: 2.8, ny: 0.6 },
   { id: 'hub_trophy', building: 'trophy', npc: 'npc_fenn', fx: 0.83, fy: 0.7, nx: -2.8, ny: 0.6 },
 ];
+/** Guests of the gate yard in the south: they only live here after a campaign decision (story bible §17.6). */
+export interface HubVisitor {
+  npc: string;
+  /** Campaign flag that brings the guest to the refuge. */
+  flag: string;
+  /** Offset from the middle of the gate yard in metres. */
+  dx: number;
+  dy: number;
+}
+export const HUB_VISITORS: readonly HubVisitor[] = [
+  { npc: 'npc_schoessling', flag: 'decision_wald_welken', dx: -2.1, dy: 0.7 },
+  { npc: 'npc_emmerich', flag: 'decision_herold_dienst', dx: 2.2, dy: 0.2 },
+];
 export const HUB_NPCS: readonly string[] = HUB_BUILDINGS.map((b) => b.npc);
 
 export const HUB_MAX_LEVEL = 5;
@@ -185,6 +198,7 @@ export function buildHubLayout(levels: Record<string, number> | undefined): Room
     plan.links.push({ a: p, b: { x: cx, y: cy + h * 0.16 }, width: 4 });
   }
   plan.areas.push({ role: 'entry', x: cx, y: h - 5, rx: 3.4, ry: 3 });
+  for (const v of HUB_VISITORS) setTag(l, v.npc, cx + v.dx, h - 5 + v.dy);
   carvePlan(l, plan, { seed: 7717, rough: 1.2 });
 
   // ── ground: trodden paths first, a paved plaza and paved yards later ───────
@@ -314,6 +328,7 @@ function clearSpots(l: RoomLayout): void {
     spots.push({ x: l.tags[b.id].x, y: l.tags[b.id].y + 2, r: 0.9 });
     spots.push({ ...l.tags[b.npc], r: 1.1 });
   }
+  for (const v of HUB_VISITORS) spots.push({ ...l.tags[v.npc], r: 1.1 });
   for (let i = l.props.length - 1; i >= 0; i--) {
     const p = l.props[i];
     const r = propRadius(p.def) * p.scale;

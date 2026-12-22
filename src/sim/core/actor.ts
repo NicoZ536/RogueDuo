@@ -304,6 +304,8 @@ export class Actor {
   noAi = false;
   /** Hp never drops below 1 (training dummies). */
   immortal = false;
+  /** Bosses: hits cannot push the hp below this value (threshold of the next phase), so no phase is skipped. */
+  hpFloor = 0;
   /** Enemy damage dealt / hp multipliers already folded into stats; kept for scripts. */
   spawnedBy = 0;
   /** Summons: multiplier on SummonDef.damageCoeff (ability param override), 1 = def value. */
@@ -429,6 +431,7 @@ export class Actor {
     this.passive = false;
     this.noAi = false;
     this.immortal = false;
+    this.hpFloor = 0;
     this.spawnedBy = 0;
     this.dmgCoeffMul = 1;
     this.syncBy = -1;

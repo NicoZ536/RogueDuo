@@ -593,7 +593,7 @@ export class PostPipeline {
     vig.x = grade.vignetteIntensity;
     vig.w = target ? target.width / Math.max(1, target.height) : this.outW / this.outH;
     (u.uVignetteColor!.value as Color).copy(grade.vignetteColor);
-    u.uFade!.value = this.fade;
+    u.uFade!.value = useOwn ? this.fade : 0; // portraits do not take part in room transitions
     u.uTime!.value = time % 64;
     u.tDepth!.value = useOwn ? this.sceneTarget.depthTexture : null;
     (u.uDepth!.value as Vector4).set(this.near, this.far, grade.outline, grade.outlineCrease);
@@ -616,6 +616,27 @@ export class PostPipeline {
       this.uSceneTexel.copy(this.savedTexel);
     }
   }
+
+  /** Compile the current pass programs without blocking (loading screen). */
+  async compile(): Promise<void> {
+    const mats = [this.composite, ...(this.opts.bloom ? [this.prefilter, this.down, this.up] : [])];
+    const group = new Scene();
+    for (const m of mats) group.add(new Mesh(this.fsMesh.geometry, m));
+    await this.renderer.compileAsync(group, this.fsCamera);
+  }
+
+  /** Nothing but the fade colour (room transitions): one clear, no passes. */
+  clearToFade(): void {
+    const r = this.renderer;
+    r.getClearColor(this.savedClear);
+    const alpha = r.getClearAlpha();
+    r.setRenderTarget(null);
+    r.setClearColor(this.fadeSrgb.copy(this.fadeColor).convertLinearToSRGB(), 1);
+    r.clear(true, false, false);
+    r.setClearColor(this.savedClear, alpha);
+  }
+  private readonly savedClear = new Color();
+  private readonly fadeSrgb = new Color();
 
   private readonly savedUv = new Vector4();
   private readonly savedTexel = new Vector2();

@@ -19,7 +19,7 @@ import '../env/defaultKit';
 import '../env/kits/fluesterwald';
 import '../env/kits/generic';
 import { resolveEnvironmentKit } from '../env/environment';
-import type { EnvironmentInstance } from '../env/environment';
+import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import '../models';
@@ -31,6 +31,15 @@ import { ART, elementColor } from '../visualIds';
 import { DynamicResolution } from './dynres';
 import { PostPipeline } from './post';
 import { FrameStats } from './stats';
+import { StepRunner, StepsCancelled } from './steps';
+import type { Steps } from './steps';
+import { GeometryUploader } from './upload';
+import { Warmup } from './warmup';
+
+/** Seconds in which a finished room fades in. */
+const FADE_IN = 0.35;
+/** Main thread time per frame that building a room may take (ms). */
+const BUILD_BUDGET_MS = 6;
 
 export interface RendererOptions {
   quality?: QualitySettings;
@@ -39,6 +48,10 @@ export interface RendererOptions {
 /** Extra, non-contract surface for tooling (perf module, harness). */
 export interface GameRendererInternals extends GameRenderer {
   setPlayerAppearance(player: number, appearance: PlayerAppearance): void;
+  /** True from setLayout() until the new room can be drawn; the canvas shows the fade colour meanwhile. */
+  readonly buildingRoom: boolean;
+  /** Longest main thread slice (ms) and number of slices of the last room build. */
+  readonly buildStats: { longestSlice: number; slices: number };
   /** Underlying objects for dev tools; do not use from game code. */
   readonly debug: { three: WebGLRenderer; scene: Scene; post: PostPipeline; lights: LightRig; cameraRig: CameraRig; entities: EntityLayer; vfx: VfxSystem };
 }
@@ -59,6 +72,17 @@ export class Renderer implements GameRendererInternals {
   private readonly frameStats = new FrameStats();
   private readonly background = new Color();
   private portraits: PortraitStudio | null = null;
+  private readonly uploader: GeometryUploader;
+  private warmup: Warmup | null = null;
+  /** Build queue of the current room (first build and later refreshes). */
+  private roomSteps: StepRunner | null = null;
+  private building = false;
+  /** Tile / hazard / mood events that arrive while the room is built; replayed when it stands. */
+  private readonly deferred: SimEvent[] = [];
+  private readonly warmed = new Set<string>();
+  /** Keep showing the last frame while new shader variants compile (quality change). */
+  private holdFrames = false;
+  readonly buildStats = { longestSlice: 0, slices: 0 };
   private env: EnvironmentInstance | null = null;
   private layout: RoomLayout | null = null;
   private layoutToken = 0;
@@ -98,6 +122,7 @@ export class Renderer implements GameRendererInternals {
     three.sortObjects = true;
 
     this.post = new PostPipeline(three);
+    this.uploader = new GeometryUploader(three);
     this.lights = new LightRig(this.scene, three);
     this.scene.background = this.background;
     this.scene.matrixWorldAutoUpdate = true;
@@ -121,6 +146,7 @@ export class Renderer implements GameRendererInternals {
       this.applyQuality();
       this.resize(this.cssW, this.cssH, this.dpr);
       this.frameStats.reset();
+      if (this.layout) void this.setLayout(this.layout);
     };
     canvas.addEventListener('webglcontextlost', this.onLost, false);
     canvas.addEventListener('webglcontextrestored', this.onRestored, false);
@@ -128,30 +154,55 @@ export class Renderer implements GameRendererInternals {
 
   // ── settings ────────────────────────────────────────────────────────────────────────────────────────
 
-  private applyQuality(): void {
+  private applyQuality(): boolean {
     const q = this.quality;
+    const variant = (q.shadows === 'low' || q.shadows === 'high' ? 's' : '-') + q.maxLights;
+    const variantChanged = variant !== this.litVariant;
+    this.litVariant = variant;
     this.lights.applyQuality(q);
     this.post.setOptions({ bloom: q.bloom, fxaa: q.antialias === 'fxaa', vignette: q.vignette, grading: q.colorGrading, msaa: q.antialias === 'msaa', outline: q.preset === 'low' ? 'lite' : 'full' });
     const range = dynamicScaleRange(q);
     this.dynres.configure(range.min, range.max);
     this.entities.setQuality(q);
-    // light counts / shadow toggles change the lit programs
-    getPropMaterial().needsUpdate = true;
-    getTallPropMaterial().needsUpdate = true;
-    getCharacterDepthMaterial().needsUpdate = true;
+    if (variantChanged) {
+      // light counts / shadow toggles select other variants of the lit programs
+      getPropMaterial().needsUpdate = true;
+      getTallPropMaterial().needsUpdate = true;
+      getCharacterDepthMaterial().needsUpdate = true;
+    }
+    return variantChanged;
   }
+  private litVariant = '';
 
   setQuality(q: QualitySettings): void {
     const prev = this.quality;
     this.quality = sanitizeQuality(cloneQuality(q));
-    this.applyQuality();
+    const variantChanged = this.applyQuality();
     this.resize(this.cssW, this.cssH, this.dpr);
+    if (this.building) return this.requeueRoom(prev);
+    if (variantChanged && this.env) this.holdForPrograms();
     if (this.env) {
       if (this.env.setQuality) this.env.setQuality(this.quality);
       else if (this.layout && (prev.envDetail !== this.quality.envDetail || prev.fog !== this.quality.fog || prev.liquids !== this.quality.liquids || prev.weather !== this.quality.weather)) {
         void this.setLayout(this.layout);
       }
     }
+  }
+
+  /** Settings changed while a room is being built: it was started with the old ones. */
+  private requeueRoom(prev: QualitySettings): void {
+    const q = this.quality;
+    const same = prev.preset === q.preset && prev.envDetail === q.envDetail && prev.fog === q.fog && prev.liquids === q.liquids && prev.weather === q.weather && prev.particles === q.particles;
+    if (!same) this.lateQuality = true;
+  }
+  private lateQuality = false;
+
+  /** New program variants are compiled off the main thread; the last picture stays on screen until they are ready. */
+  private holdForPrograms(): void {
+    this.holdFrames = true;
+    void this.compile().then(() => {
+      this.holdFrames = false;
+    });
   }
 
   getQuality(): QualitySettings {
@@ -188,29 +239,54 @@ export class Renderer implements GameRendererInternals {
 
   // ── content ─────────────────────────────────────────────────────────────────────────────────────────
 
+  get buildingRoom(): boolean {
+    return this.building;
+  }
+
+  /**
+   * Leave the current room and build the next one behind the fade. The work is spread over frames (≤ 6 ms each); the
+   * promise resolves when the room, its actors and all shader programs are ready to be drawn. render() may be called
+   * meanwhile, it shows the fade colour. A newer setLayout() supersedes an unfinished one, whose promise resolves
+   * without effect.
+   */
   async setLayout(layout: RoomLayout): Promise<void> {
     const token = ++this.layoutToken;
     this.layout = layout;
+    this.building = true;
+    this.post.fade = 1;
     // everything that referenced the old room goes first
+    this.roomSteps?.cancel();
+    this.deferred.length = 0;
     this.entities.clear();
     this.vfx.clear();
-    if (this.env) {
-      this.scene.remove(this.env.group);
-      this.env.dispose();
-      this.env = null;
-    }
+    this.dropRoom();
     this.lights.clearLights();
     this.entities.setNpcSpots(layout.tags);
-    let env: EnvironmentInstance;
-    const ctx = { quality: this.quality, lights: this.lights, camera: this.rig, reducedEffects: this.options.reducedEffects };
+    const steps = new StepRunner({ budgetMs: BUILD_BUDGET_MS });
+    this.roomSteps = steps;
+    const alive = (): boolean => token === this.layoutToken && !this.disposed;
+    const ctx: EnvContext = {
+      quality: cloneQuality(this.quality),
+      lights: this.lights,
+      camera: this.rig,
+      reducedEffects: this.options.reducedEffects,
+      steps,
+      gpu: this.contextLost ? undefined : { renderer: this.three, uploadGeometry: (g) => this.uploader.upload(g) },
+    };
+    this.lateQuality = false;
+    let env: EnvironmentInstance | null = null;
     try {
       env = await resolveEnvironmentKit(layout.scene, layout.theme)(layout, ctx);
+      await steps.idle();
     } catch (err) {
+      env?.dispose();
+      env = null;
+      if (!alive() || err instanceof StepsCancelled) return;
       console.warn(`[render] environment kit for "${layout.scene}/${layout.theme}" failed, using the default kit`, err);
       this.lights.clearLights();
       env = await resolveEnvironmentKit('', '')(layout, ctx);
     }
-    if (token !== this.layoutToken || this.disposed) {
+    if (!alive()) {
       env.dispose(); // superseded by a newer layout
       return;
     }
@@ -222,32 +298,81 @@ export class Renderer implements GameRendererInternals {
     const spawn = layout.spawns[0];
     if (spawn) this.rig.snapTo(spawn.x, spawn.y);
     else this.rig.snapTo(layout.w / 2, layout.h / 2);
+    try {
+      await steps.run(this.warmActors(layout.scene));
+    } catch (err) {
+      if (!(err instanceof StepsCancelled)) console.warn('[render] preparing actors failed', err);
+    }
+    if (!alive()) return;
     await this.compile();
+    if (!alive()) return;
+    this.buildStats.longestSlice = steps.longestSlice;
+    this.buildStats.slices = steps.slices;
+    this.building = false;
+    this.lastRenderAt = 0;
+    if (this.lateQuality) {
+      this.lateQuality = false;
+      if (env.setQuality) env.setQuality(this.quality);
+      else return this.setLayout(layout);
+    }
+    const late = this.deferred.splice(0);
+    for (const e of late) this.handleEvent(e);
+  }
+
+  private dropRoom(): void {
+    if (!this.env) return;
+    this.scene.remove(this.env.group);
+    this.env.dispose();
+    this.env = null;
   }
 
   async preload(scene: SceneId): Promise<void> {
-    // warm the instance pools with the scene's enemies and compile the shared programs
-    const region = DB.regions.find(scene);
-    if (region) {
-      const ids = [...region.enemies.map((e) => e.id), ...region.minibosses, region.boss];
-      for (const id of ids) {
-        const def = DB.enemies.find(id);
-        if (!def) continue;
-        this.entities.prewarm(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
+    const steps = new StepRunner({ budgetMs: BUILD_BUDGET_MS });
+    await steps.run(this.warmActors(scene));
+    await this.compile();
+  }
+
+  /** Fill the instance pools with the heroes and the scene's enemies, one model per step (first visit only). */
+  private *warmActors(scene: SceneId): Steps {
+    if (!this.warmed.has('classes')) {
+      this.warmed.add('classes');
+      for (const c of DB.classes.all()) {
+        this.entities.prewarm(c.model, 1, null, { kind: 'class', color: c.color });
+        yield;
       }
     }
-    for (const c of DB.classes.all()) this.entities.prewarm(c.model, 1, null, { kind: 'class', color: c.color });
-    await this.compile();
+    const region = DB.regions.find(scene);
+    if (!region || this.warmed.has(scene)) return;
+    this.warmed.add(scene);
+    const ids = [...region.enemies.map((e) => e.id), ...region.minibosses, region.boss];
+    for (const id of ids) {
+      const def = DB.enemies.find(id);
+      if (!def) continue;
+      this.entities.prewarm(def.model ?? id, def.category === 'swarmer' ? 6 : 2, null, { kind: 'enemy', category: def.category, flying: def.flying });
+      yield;
+    }
   }
 
   private async compile(): Promise<void> {
     if (this.contextLost || this.disposed) return;
     try {
+      this.warmup ??= new Warmup();
+      this.scene.add(this.warmup.group);
       this.three.setRenderTarget(this.post.sceneTarget);
-      await this.three.compileAsync(this.scene, this.rig.camera);
+      const ready = this.three.compileAsync(this.scene, this.rig.camera);
+      this.three.setRenderTarget(null);
+      const post = this.post.compile();
+      this.scene.remove(this.warmup.group);
+      await Promise.all([ready, post]);
+      if (this.disposed || this.contextLost) return;
+      // draw every specimen once: drivers finish pipelines (and the shadow pass programs) only at the first draw
+      this.scene.add(this.warmup.group);
+      this.three.setRenderTarget(this.post.sceneTarget);
+      this.three.render(this.scene, this.rig.camera);
     } catch {
       /* compilation happens lazily on first use instead */
     } finally {
+      if (this.warmup) this.scene.remove(this.warmup.group);
       if (!this.disposed) this.three.setRenderTarget(null);
     }
   }
@@ -266,6 +391,11 @@ export class Renderer implements GameRendererInternals {
 
   handleEvent(e: SimEvent): void {
     if (this.disposed) return;
+    if (this.building) {
+      // nothing to play an effect on yet, but the room must not miss a change (events are pooled: copy)
+      if (e.t === 'tile' || e.t === 'hazard' || e.t === 'env') this.deferred.push({ ...e });
+      return;
+    }
     this.vfx.handleEvent(e);
     switch (e.t) {
       case 'damage': {
@@ -354,13 +484,19 @@ export class Renderer implements GameRendererInternals {
   // ── frame ───────────────────────────────────────────────────────────────────────────────────────────
 
   render(frame: FrameView, dt: number): void {
-    if (!this.active || this.contextLost || this.disposed) return;
+    if (!this.active || this.contextLost || this.disposed || this.holdFrames) return;
+    if (this.building) {
+      this.lastFrame = frame;
+      this.post.clearToFade();
+      return;
+    }
     const now = performance.now();
     const interval = this.lastRenderAt > 0 ? now - this.lastRenderAt : 0;
     this.lastRenderAt = now;
     const step = dt > 0 && dt < 0.25 ? dt : dt > 0 ? 0.25 : 0;
     this.time += step;
     this.lastFrame = frame;
+    if (this.post.fade > 0) this.post.fade = Math.max(0, this.post.fade - step / FADE_IN);
 
     // dynamic resolution (viewport only, no reallocation)
     const scale = this.dynres.update(interval, step);
@@ -445,14 +581,13 @@ export class Renderer implements GameRendererInternals {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.roomSteps?.cancel();
     this.canvas.removeEventListener('webglcontextlost', this.onLost, false);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored, false);
     this.portraits?.dispose();
-    if (this.env) {
-      this.scene.remove(this.env.group);
-      this.env.dispose();
-      this.env = null;
-    }
+    this.dropRoom();
+    this.warmup?.dispose();
+    this.uploader.dispose();
     this.vfx.dispose();
     this.entities.dispose();
     this.lights.dispose();

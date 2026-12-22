@@ -62,8 +62,10 @@ const compiledGrips = new Map<string, CompiledClip | null>();
 /** Register (or extend) a clip set. `base` names the set to inherit from; `alias` maps animations to others. */
 export function registerClipSet(name: string, clips: ClipSet, opts?: { base?: string | null; alias?: Partial<Record<AnimId, AnimId>> }): void {
   const prev = sets.get(name);
+  // copy property descriptors, not values: hero sets bake their clips lazily through getters
+  const merged: ClipSet = Object.defineProperties({}, { ...(prev ? Object.getOwnPropertyDescriptors(prev.clips) : {}), ...Object.getOwnPropertyDescriptors(clips) });
   sets.set(name, {
-    clips: { ...(prev?.clips ?? {}), ...clips },
+    clips: merged,
     base: opts?.base !== undefined ? opts.base : (prev?.base ?? null),
     alias: { ...(prev?.alias ?? {}), ...(opts?.alias ?? {}) },
   });

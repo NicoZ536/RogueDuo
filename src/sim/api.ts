@@ -12,7 +12,7 @@
  * Host and client use the *same* presentation path: the host feeds its own snapshots into the same
  * interpolator the client feeds with decoded network snapshots.
  */
-import type { ClassId, DamageType, ItemKind, Rarity, RegionId, RoomType, SceneId, StatusId } from '../shared/ids';
+import type { ClassId, DamageType, ItemKind, Rarity, RegionId, RoomType, SceneId, StatusId, WeaponFamilyId } from '../shared/ids';
 import type { AnimId, ItemInstance, RewardDef } from '../data/types';
 import type { Rng } from '../shared/rng';
 
@@ -240,6 +240,7 @@ export const EntFlag = {
   Spawning: 8192,
   Miniboss: 16384,
   Hidden: 32768, // not rendered (secret walls before discovery …)
+  Illusion: 65536, // enemies: mirage without substance (same model as the real one; casts no shadow in a sandstorm)
 } as const;
 
 /**
@@ -370,6 +371,17 @@ export interface SlotHud {
   usable: boolean;
   /** True while the ability is being cast / channeled. */
   active: boolean;
+  /** Optional, additive: seconds an enemy still keeps this ability from the player ("vergessen"); undefined = free. */
+  locked?: number;
+}
+
+/** Visible equipment of a player: weapon family of the equipped weapon and the worn CosmeticDef ids. */
+export interface PlayerLook {
+  weapon?: WeaponFamilyId;
+  tint?: string;
+  aura?: string;
+  trail?: string;
+  glow?: string;
 }
 
 export interface BuffHud {
@@ -408,6 +420,9 @@ export interface PlayerHud {
   potionCd: number;
   soulActCd: number;
   soulActUsable: boolean;
+  /** Optional, additive: seconds the soul act is still taken away; BoonDef id of a boon struck out of the build. */
+  soulActLock?: number;
+  boonStruck?: string;
   /** Remaining revive tokens (Seelenfunken). */
   reviveTokens: number;
   /** >= 0 while downed: seconds until death. */
@@ -610,7 +625,7 @@ export interface RunState {
   challenge: { text: string; timeLeft: number; progress: number; goal: number } | null;
   summary: RunSummary | null;
   /** Connected players' display info (index = player index). */
-  players: ({ name: string; classId: ClassId; level: number; connected: boolean; title?: string; /** Equipped SoulActDef id (optional, additive; shown in the co-op overview). */ soulAct?: string } | null)[];
+  players: ({ name: string; classId: ClassId; level: number; connected: boolean; title?: string; /** Equipped SoulActDef id (optional, additive; shown in the co-op overview). */ soulAct?: string; /** What the renderer shows on the figure (optional, additive). */ look?: PlayerLook } | null)[];
   /** Training hall: live DPS dummy stats etc. */
   training: { dps: number; total: number; time: number; ai: boolean; god: boolean } | null;
 }
@@ -708,6 +723,10 @@ export type SimEvent =
   | { t: 'emote'; player: number; id: number }
   // world
   | { t: 'tile'; index: number; tile: number } // dynamic tile change (collapsing floor, shifting walls)
+  /** A blocking prop moved (shelves on rails, turning floors): RoomLayout.props[index] is now at (x, y). */
+  | { t: 'propMove'; index: number; x: number; y: number; rot: number }
+  /** An enemy takes something from a player for `dur` seconds: an ability (`slot`), a run boon or the soul act. */
+  | { t: 'denied'; player: number; kind: 'skill' | 'boon' | 'soulAct'; id: string; slot?: number; dur: number }
   /** `dir`: new direction of a hazard that turned (currents); overrides HazardInst.dir from now on. */
   | { t: 'hazard'; id: number; state: 'warn' | 'on' | 'off'; dur?: number; dir?: number }
   | { t: 'room'; roomId: number; roomType: RoomType } // new layout is available via GameSim.layout

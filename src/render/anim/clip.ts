@@ -24,6 +24,8 @@ export interface ClipSrc {
   hold?: boolean;
   /** Impact marker in clip seconds: the moment the sim's wind-up ends (see time warp in animator.ts). */
   impact?: number;
+  /** One-shot clips only: once the end is reached, repeat from this time until the action ends (long channels). */
+  loopFrom?: number;
   /** Locomotion loops: ground distance in metres covered by one full cycle at scale 1. */
   stride?: number;
   /**
@@ -59,6 +61,8 @@ export interface CompiledClip {
   /** Impact marker (seconds); defaults to 40 % of the clip. */
   impact: number;
   stride: number;
+  /** Repeat section start for one-shot clips (−1 = none), see ClipSrc.loopFrom. */
+  loopFrom: number;
   tracks: CompiledTrack[];
 }
 
@@ -138,6 +142,7 @@ export function compileClip(src: ClipSrc, boneIndex: ReadonlyMap<string, number>
     hold: !!src.hold,
     impact: src.impact !== undefined ? src.impact : src.dur * 0.4,
     stride: src.stride ?? 0,
+    loopFrom: src.loopFrom !== undefined && src.loopFrom < src.dur ? src.loopFrom : -1,
     tracks,
   };
 }

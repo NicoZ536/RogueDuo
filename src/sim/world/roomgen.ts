@@ -22,7 +22,7 @@ import { carveLink, type RoomPlan } from './compose';
 import { addProp, createLayout, floodFill, type Point } from './grid';
 import { Noise } from './noise';
 import { clearOfWalls, clampRoomSize, hitsAny, isWalkable, nearestWalkable, pickPoints, walkableArea, type Circle } from './toolkit';
-import { cellOf, keyPoints, propRadius, reach, safeGround, validateRoom, walkMask } from './validate';
+import { cellOf, keyPoints, propRadius, reach, safeGround, sealedPockets, validateRoom, walkMask } from './validate';
 
 export type PuzzleVariant = 'plates' | 'barrier' | 'crystals';
 export type ChallengeVariant = 'timed' | 'survive' | 'nohit';
@@ -572,14 +572,20 @@ export class RoomBuilder {
       }
       if (bad === 0) break;
     }
+    // 5) no sealed pockets: open every place that only props cut off from the rest of the room
+    for (let pass = 0; pass < 3; pass++) {
+      let opened = 0;
+      for (const p of sealedPockets(l, open)) opened += this.clearWay(open, p, true);
+      if (opened === 0) break;
+    }
     const left = validateRoom(l, meta);
     for (const e of left) meta.warnings.push(e);
   }
-  /** Remove the props on the way from the spawn to `p` that crosses the fewest of them. Returns how many. */
-  private clearWay(open: readonly number[] | null, p: Point): number {
+  /** Remove the props on the way from the spawn to `p` that crosses the fewest of them (`smash`: destructible ones do not count). Returns how many. */
+  private clearWay(open: readonly number[] | null, p: Point, smash = false): number {
     const l = this.l;
     const w = l.w;
-    const free = walkMask(l, open ?? undefined);
+    const free = walkMask(l, open ?? undefined, smash);
     const n = free.length;
     const ground = new Uint8Array(n);
     for (let i = 0; i < n; i++) ground[i] = safeGround(l.tiles[i]) ? 1 : 0;

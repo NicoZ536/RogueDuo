@@ -172,8 +172,12 @@ export interface GameRenderer {
    * OPTIONAL (added by the render agent): per-player presentation data that is not part of snapshots — the
    * equipped weapon family (selects the held-item variant of the class model) and a cosmetic accent tint
    * ('#rrggbb'). Call when a loadout changes; unknown values fall back to the class defaults.
+   * `aura`, `trail` and `glow` are CosmeticDef.value strings (effect ids such as 'aura_kaltes_feuer', or a colour).
    */
-  setPlayerAppearance?(player: number, appearance: { weapon?: WeaponFamilyId | null; tint?: string | null }): void;
+  setPlayerAppearance?(
+    player: number,
+    appearance: { weapon?: WeaponFamilyId | null; tint?: string | null; aura?: string | null; trail?: string | null; glow?: string | null },
+  ): void;
 
   dispose(): void;
 }

@@ -276,7 +276,7 @@ function markPlates(c: BossMechanicCtx, on: boolean): void {
     if (on && pair[i]) s.ids[i] = c.w.telegraph({ k: 'circle', r: PLATE_R }, pair[i].x, pair[i].y, 0, 600, false, undefined, 'soul');
   }
 }
-/** step 0 = sealed, 1 = open · n[0] progress · n[1..2] echo ends · n[3..4] time on a plate (solo) · n[5] seals broken · n[6] warned */
+/** step 0 = sealed, 1 = open · n[0] progress · n[1..2] echo ends · n[3..4] time on a plate (solo) · n[5] seals broken · n[6] warned · n[7] solo hint given */
 registerBossMechanic(SEAL, {
   onEnter(c) {
     const s = mechState(c.boss, SEAL);
@@ -315,6 +315,13 @@ registerBossMechanic(SEAL, {
     // sealed: nothing gets through
     if (boss.invulnT < 0.25) boss.invulnT = 0.25;
     const solo = ablePlayers(w) < 2;
+    if (solo && s.n[7] === 0) {
+      s.t2 += c.dt;
+      if (s.t2 > 5) {
+        s.n[7] = 1;
+        w.emit({ t: 'announce', text: 'Die Marken warten auf zwei', sub: 'Bleibt eine Sekunde stehen – euer Seelenecho hält die erste', style: 'objective' });
+      }
+    }
     let held = 0;
     for (let i = 0; i < 2; i++) {
       const it = pair[i];
@@ -358,6 +365,7 @@ registerBossMechanic(SEAL, {
       it.state = 0;
     }
     stunBoss(w, boss, 1.5);
+    addBuff(boss, 'vr_entsiegelt', 'Siegel gebrochen', 'shield:holy', vulnerable(bp(c, 'siegel_damageTaken', 0.6)), s.t, 1, 1, true);
     w.emit({ t: 'announce', text: 'Das Thronsiegel bricht!', sub: 'Der König ist angreifbar', style: 'success' });
     w.emit({ t: 'shake', amount: 0.6, dur: 0.4 });
     w.vfx('burst_holy_big', boss.x, boss.y, 0, boss.radius * 3, boss.id);
@@ -373,6 +381,7 @@ registerBossMechanic(SEAL, {
       }
     }
     c.boss.flags &= ~EntFlag.Shielded;
+    removeBuff(c.boss, 'vr_entsiegelt');
     setBossSpecial(c.w, -1);
   },
 });
@@ -540,6 +549,9 @@ registerBossPhaseScript('vr_koenig_erhebt_sich', (c) => {
 registerBossPhaseScript('vr_schleusenbruch', (c) => {
   washAway(c.w, c.boss);
   setArena(c.w, 'lk_flut', false);
+  // the first arena lightning follows soon after the flood, whatever its cooldown says
+  const ai = c.boss.ai;
+  if (ai) for (let i = 0; i < c.def.attacks.length; i++) if (c.def.attacks[i].pattern === 'vr_arena_lightning') ai.cds[i] = Math.min(ai.cds[i], bp(c, 'raeder_firstStorm', 9));
   c.w.emit({ t: 'shake', amount: 0.7, dur: 0.8 });
 });
 registerBossPhaseScript('vr_krone_ablegen', (c) => {

@@ -64,39 +64,44 @@ export const Cell = {
 } as const;
 
 function flame(p: Pen, f: number): void {
-  // a tongue that leans, licks and tears off at the tip
-  const lean = [0.02, 0.16, 0.26, 0.1][f] as number;
-  const top = [0.55, 0.95, 0.72, 0.1][f] as number;
-  const belly = [0.42, 0.46, 0.4, 0.26][f] as number;
-  const body: Pt[] = [[0, -0.94], [belly * 0.8, -0.78], [belly, -0.42], [belly * 0.72, -0.05], [belly * 0.3 + lean, top * 0.42], [lean + 0.02, top], [lean * 0.4 - 0.14, top * 0.5], [-belly * 0.34, top * 0.16], [-belly * 0.86, top * 0.38], [-belly * 1.02, -0.16], [-belly * 0.92, -0.55], [-belly * 0.55, -0.84]];
-  const sharp = [5, 8];
+  // three tongues out of one root that lean, lick and tear off at the tips
+  const h = [0.5, 1.0, 0.86, 0.3][f] as number;
+  const w = [0.46, 0.6, 0.56, 0.34][f] as number;
+  const lean = [0.0, 0.12, 0.3, 0.14][f] as number;
+  const y = (k: number): number => -0.9 + k * 0.92 * h * 1.95;
+  const body: Pt[] = [
+    [0.05, -0.95], [w * 0.75, -0.82], [w, y(0.24)], [w * 0.86, y(0.42)], [w * 0.98 + lean * 0.6, y(0.72)], [w * 0.6 + lean * 0.3, y(0.5)],
+    [w * 0.42 + lean * 0.7, y(0.62)], [0.06 + lean * 1.2, y(1)], [-w * 0.1, y(0.66)], [-w * 0.22 + lean * 0.2, y(0.46)],
+    [-w * 0.72 + lean * 0.4, y(0.8)], [-w * 0.86, y(0.44)], [-w * 1.02, y(0.22)], [-w * 0.66, -0.84],
+  ];
+  const sharp = [4, 5, 7, 9, 10];
   const shape = (): void => p.curve(body, true, sharp);
   shape();
-  p.fill(0.34);
-  const inner = (k: number, dy: number): Pt[] => body.map(([x, y]): Pt => [x * k + lean * (1 - k) * 0.35, (y + 0.94) * k - 0.9 + dy]);
-  p.curve(inner(0.74, 0), true, sharp);
-  p.fill(0.62);
-  p.curve(inner(0.42, 0.04), true, sharp);
+  p.fill(0.3);
+  const inner = (k: number): Pt[] => body.map(([bx, by]): Pt => [bx * k + 0.02 + lean * (1 - k) * 0.4, (by + 0.95) * k - 0.92]);
+  p.curve(inner(0.78), true, sharp);
+  p.fill(0.6);
+  p.curve(inner(0.5), true, sharp);
+  p.fill(0.84);
+  p.curve(inner(0.3), true, sharp);
   p.fill(1);
-  // burin lines run with the draught
-  for (let i = 0; i < 5; i++) {
-    const x = -belly * 0.75 + i * belly * 0.38;
-    p.cut([[x * 0.7, -0.7], [x, -0.3 + i * 0.03], [x * 0.5 + lean * 0.5, top * (0.2 + 0.1 * (i % 2))]], 0.035);
+  // burin lines run with the draught, one bundle per tongue
+  for (let i = 0; i < 7; i++) {
+    const k = (i / 6) * 2 - 1;
+    const top = y(0.46 + 0.22 * (1 - Math.abs(k)) + 0.1 * (i % 2));
+    p.cut([[k * w * 0.6, -0.74], [k * w * 0.84, y(0.26)], [k * w * 0.66 + lean * 0.6, top]], 0.034);
   }
   shape();
-  p.stroke(0.075);
-  if (f >= 1) {
-    // torn-off flecks
-    const n = f === 1 ? 2 : f === 2 ? 4 : 5;
-    for (let i = 0; i < n; i++) {
-      const x = lean + (rnd(i * 3 + f) - 0.5) * 0.9;
-      const y = top * 0.6 + 0.16 + rnd(i * 5 + f * 2) * (0.85 - top * 0.6);
-      const s = 0.05 + 0.07 * rnd(i * 9 + f);
-      const d: Pt[] = [[x, y - s * 1.4], [x + s, y], [x + s * 0.4, y + s * 2], [x - s, y + s * 0.3]];
-      p.curve(d, true, [2]);
-      p.fill(0.8);
-      p.stroke(0.045);
-    }
+  p.stroke(0.062);
+  const n = [0, 2, 4, 6][f] as number;
+  for (let i = 0; i < n; i++) {
+    const fx = lean + (rnd(i * 3 + f) - 0.5) * 1.3;
+    const fy = Math.min(0.82, y(0.75) + rnd(i * 5 + f * 2) * 0.7);
+    const s = 0.05 + 0.06 * rnd(i * 9 + f);
+    const d: Pt[] = [[fx, fy - s * 1.4], [fx + s, fy], [fx + s * 0.4, fy + s * 2], [fx - s, fy + s * 0.3]];
+    p.curve(d, true, [2]);
+    p.fill(0.8);
+    p.stroke(0.045);
   }
 }
 
@@ -315,7 +320,7 @@ function sunEmblem(p: Pen): void {
 function drawAll(p: Pen): void {
   for (let f = 0; f < 4; f++) p.at(Cell.Flame + f, () => flame(p, f));
   for (let f = 0; f < 4; f++) p.at(Cell.Smoke + f, () => smoke(p, f));
-  for (let f = 0; f < 3; f++) p.at(Cell.Splash + f, () => splash(p, f));
+  for (let f = 0; f < 3; f++) p.at(Cell.Splash + f, () => splash(p, f), 0.78);
   for (let f = 0; f < 3; f++) p.at(Cell.Wisp + f, () => wisp(p, f));
   for (let v = 0; v < 4; v++) p.at(Cell.Bolt + v, () => boltPlate(p, v), 1);
   for (let v = 0; v < 4; v++) p.at(Cell.Glyph + v, () => glyph(p, v));
@@ -430,14 +435,20 @@ function drawAll(p: Pen): void {
     p.stroke(0.08);
   });
   p.at(Cell.Cross, () => {
-    // healing mark: a sprouting cross
-    const c: Pt[] = [[-0.2, -0.85], [0.2, -0.85], [0.24, -0.2], [0.85, -0.22], [0.85, 0.2], [0.24, 0.22], [0.2, 0.85], [-0.2, 0.85], [-0.24, 0.22], [-0.85, 0.2], [-0.85, -0.22], [-0.24, -0.2]];
-    p.poly(c);
-    p.fill(0.6);
-    p.poly(c.map(([x, y]): Pt => [x * 0.68, y * 0.68]));
+    // healing mark: a young shoot with two leaves and a light at its tip
+    p.cut([[0, -0.95], [0.04, -0.4], [0, 0.3]], 0.2);
+    p.cut([[0, -0.9], [0.04, -0.4], [0, 0.25]], 0.1, 0.7);
+    for (const s of [-1, 1]) {
+      const l: Pt[] = [[0, -0.42 + s * 0.06], [s * 0.4, -0.3], [s * 0.82, 0.14], [s * 0.42, 0.16], [s * 0.1, -0.12]];
+      p.curve(l, true, [0, 2]);
+      p.fill(s > 0 ? 0.74 : 0.5);
+      p.cut([[0, -0.36], [s * 0.4, -0.08], [s * 0.7, 0.1]], 0.05);
+      p.curve(l, true, [0, 2]);
+      p.stroke(0.075);
+    }
+    p.poly([[0, 0.98], [0.1, 0.62], [0.42, 0.52], [0.1, 0.42], [0, 0.06], [-0.1, 0.42], [-0.42, 0.52], [-0.1, 0.62]]);
     p.fill(1);
-    p.poly(c);
-    p.stroke(0.11);
+    p.stroke(0.05);
   });
   p.at(Cell.Bone, () => {
     for (const s of [1, -1]) {

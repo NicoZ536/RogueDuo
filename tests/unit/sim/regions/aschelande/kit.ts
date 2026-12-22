@@ -434,10 +434,13 @@ export interface FightOpts extends RoomOpts {
   pulls?: boolean;
   arenaSeed?: number;
 }
-/** A complete fight in the real arena. */
+/**
+ * A complete fight in the real arena under the real rules: alone there is one 'Letzter Funke' (the second down ends the
+ * fight), in co-op somebody has to revive.
+ */
 export function fight(bossId: string, team: PlayerLoadout[], o: FightOpts = {}): Fight {
   const layout = arenaOf(bossId, o.arenaSeed ?? 3);
-  const sim = mkRoom(team, layout, { downed: team.length > 1 ? 'coop' : 'auto', seed: 11, ...o });
+  const sim = mkRoom(team, layout, { downed: 'coop', seed: 11, ...o });
   const w = sim.world;
   const at = layout.tags.boss;
   const boss = spawn(w, bossId, at.x, at.y);
@@ -452,7 +455,7 @@ export function fight(bossId: string, team: PlayerLoadout[], o: FightOpts = {}):
   let last = -1;
   let checked = 0;
   let time = 0;
-  while (boss.alive && time < (o.limit ?? 600) && (team.length < 2 || w.players.some((q) => q && q.up))) {
+  while (boss.alive && time < (o.limit ?? 600) && w.players.some((q) => q && (q.up || q.autoReviveT > 0))) {
     rec.run(1 / 60, () => {
       for (const b of bots) b.tick(boss);
       const ai = boss.ai!;
@@ -483,7 +486,7 @@ export function fight(bossId: string, team: PlayerLoadout[], o: FightOpts = {}):
     time,
     phases: rec.events.flatMap((e) => (e.t === 'bossPhase' ? [e.phase] : [])),
     phaseAt,
-    downs: bots.reduce((n, b) => n + b.downs, 0),
+    downs: w.players.reduce((n, q) => n + (q ? q.downs : 0), 0),
     taken: bots.map((b, i) => b.taken / w.players[i]!.actor.maxHp),
     attacks,
     announces,

@@ -134,11 +134,12 @@ export class Animator {
     this.snap = new Float32Array(rig.count * POSE_STRIDE);
     this.world = new Float32Array(rig.count * WORLD_STRIDE);
     const hints = template.recipe.anim;
-    this.set = clipSetFor(rig.archetype, hints?.set);
+    this.set = clipSetFor(rig.archetype, template.clipSet ?? hints?.set);
     this.idle = getCompiledClip(this.set, A_IDLE, rig);
     this.walk = getCompiledClip(this.set, A_WALK, rig);
     this.run = getCompiledClip(this.set, A_RUN, rig);
-    this.grip = getGripClip(template.grip, rig);
+    // a move set made for the held item already carries it in its idle / walk / run
+    this.grip = template.clipSet !== undefined && this.set === template.clipSet ? null : getGripClip(template.grip, rig);
     const d = LOCO_DEFAULTS[rig.archetype] ?? { walk: 1.7, run: 4.4, lean: 8 };
     this.walkSpeed = hints?.walkSpeed ?? d.walk;
     this.runSpeed = Math.max(this.walkSpeed + 0.5, hints?.runSpeed ?? d.run);
@@ -287,9 +288,11 @@ export class Animator {
       // action from the sim
       const action = this.action;
       if (action) {
-        const tau = Animator.warp(action, Math.max(0, input.animTime), input.animDur, this.tempo);
+        let tau = Animator.warp(action, Math.max(0, input.animTime), input.animDur, this.tempo);
         let w = 1;
-        if (!action.loop && !action.hold) {
+        if (action.loopFrom >= 0) {
+          if (tau > action.dur) tau = action.loopFrom + ((tau - action.loopFrom) % (action.dur - action.loopFrom));
+        } else if (!action.loop && !action.hold) {
           const out = Math.min(0.2, action.dur * 0.3);
           w = 1 - smooth01(tau, action.dur - out, action.dur);
         }

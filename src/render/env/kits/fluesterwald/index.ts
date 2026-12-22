@@ -1,15 +1,21 @@
 /**
- * Flüsterwald environment kit: haunted ancient forest with temple ruins, mist and bioluminescent plants. The look
- * tables live in look.ts, moods in moods.ts, pieces in props.ts; the engine is ../../ink.
+ * Flüsterwald environment kit: haunted ancient forest with temple ruins, mist and bioluminescent plants.
+ *
+ *   look.ts    themes: species, bank, light pools, haze        stage.ts   framing pieces added to a layout
+ *   moods.ts   light profiles and ground plates                props.ts   registration of every kit piece
+ *   growth / trees / flora / ruins / gates / camp.ts           generators
+ *
+ * The engine is ../../ink (docs/lookdev/A/LOOK.md).
  */
 import { registerEnvironmentKit } from '../../environment';
 import { InkEnvironment } from '../../ink/inkEnvironment';
-import { registerFluesterwaldProps } from './props';
 import { fluesterwaldLook } from './look';
+import { registerFluesterwaldProps } from './props';
+import { stageLayout } from './stage';
 
 for (const scene of ['fluesterwald', 'benchmark']) {
   registerEnvironmentKit(scene, (layout, ctx) => {
     registerFluesterwaldProps();
-    return new InkEnvironment(layout, ctx, fluesterwaldLook(layout));
+    return new InkEnvironment(stageLayout(layout), ctx, fluesterwaldLook(layout));
   });
 }

@@ -65,7 +65,9 @@ export class TideBot {
   private shy = false;
   private wasDown = false;
   private lastHp = -1;
-  private leave = { x: 0, y: 0, until: 0 };
+  private stood = 0;
+  private boss: Actor | null = null;
+  private pressed = 0;
   downs = 0;
   taken = 0;
 
@@ -92,8 +94,27 @@ export class TideBot {
     }
     return false;
   }
+  /** A sweeping beam: the line itself and the ground it turns over next (visible to everybody in the room). */
+  private inBeam(x: number, y: number): boolean {
+    const b = this.boss;
+    const ai = b?.ai;
+    if (!b || !ai || ai.state !== 2 || ai.atkIdx < 0) return false;
+    const atk = b.enemyDef!.attacks[ai.atkIdx];
+    if (atk.pattern !== 'beam') return false;
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (d > (atk.params.length ?? 12) + 1) return false;
+    const half = Math.asin(Math.min(1, ((atk.params.width ?? 1.2) / 2 + 0.55) / Math.max(0.6, d)));
+    const rot = (atk.params.sweep ?? 0) !== 0 ? ai.n[4] : 0;
+    const beams = Math.max(1, atk.params.beams ?? 1);
+    for (let k = 0; k < beams; k++) {
+      let rel = Math.atan2(y - b.y, x - b.x) - ai.n[2] - (k * Math.PI * 2) / beams;
+      rel = ((((rel + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
+      if (rel > -half - (rot < 0 ? 0.35 : 0) && rel < half + (rot > 0 ? 0.35 : 0)) return true;
+    }
+    return false;
+  }
   private bad(x: number, y: number): boolean {
-    if (this.inField(x, y)) return true;
+    if (this.inField(x, y) || this.inBeam(x, y)) return true;
     for (const t of this.live) if (this.danger(t, x, y)) return true;
     return false;
   }
@@ -163,6 +184,7 @@ export class TideBot {
     const a = p.actor;
     const now = sim.time;
     this.n++;
+    this.boss = boss;
     for (; this.seen < this.rec.teles.length; this.seen++) this.live.push(this.rec.teles[this.seen]);
     this.live = this.live.filter((t) => now < t.end && now < t.t + t.dur + 0.1);
     if (a.downed && !this.wasDown) this.downs++;
@@ -175,6 +197,15 @@ export class TideBot {
     if ((a.cc & CC.Root) !== 0 && (a.cc & CC.Stun) !== 0) return void sim.setInput(this.player, { seq: ++this.seq, mx: 0, my: 0, buttons: this.n % 24 < 12 ? Btn.Dash : 0, ax: 0, ay: 0 });
     const mask = walkMask(l);
     const mate = w.players[1 - this.player];
+    // nobody walks across a forbidden field: around it
+    if (!this.inField(a.x, a.y)) {
+      for (const z of w.zones) {
+        if (!z.active || z.team !== TEAM_ENEMY || z.def.id === 'vr_whirlpool') continue;
+        const rx = z.radius + 0.4;
+        const ry = (z.def.shape === 'circle' ? z.radius : z.width) + 0.4;
+        for (let cy = Math.max(0, Math.floor(z.y - ry)); cy <= Math.min(l.h - 1, z.y + ry); cy++) for (let cx = Math.max(0, Math.floor(z.x - rx)); cx <= Math.min(l.w - 1, z.x + rx); cx++) if (this.inField(cx + 0.5, cy + 0.5)) mask[cy * l.w + cx] = 0;
+      }
+    }
     let mx = 0;
     let my = 0;
     let buttons = 0;
@@ -191,7 +222,7 @@ export class TideBot {
     const melee = p.slots[0]!.ab!.tags.includes('melee');
     let foe = boss;
     let fd = Math.hypot(boss.x - a.x, boss.y - a.y) - boss.radius;
-    const sealed = (boss.flags & 0) !== 0 || boss.invulnT > 0;
+    const sealed = boss.invulnT > 0;
     let near = sealed ? 12 : 3.5;
     for (const e of w.actors) {
       if (!e.alive || e.team !== TEAM_ENEMY || e === boss || !e.targetable || e.passive) continue;
@@ -236,12 +267,27 @@ export class TideBot {
         const two = [this.lever(ta), this.lever(tb)];
         if (!two[0] || !two[1]) continue;
         let mine: Interactable | null = null;
+        const storm = boss.enemyDef!.attacks.findIndex((k) => k.pattern === 'vr_arena_lightning');
+        // the storm comes like clockwork: wait for it on the dry quay of a wheel
+        const due = ta === 'wheelN' && boss.ai!.phase === 2 && boss.s0 < now && boss.ai!.cds[storm] < 4;
+        if (due && boss.ai!.atkIdx !== storm) {
+          const post = !alone ? two[this.player]! : two[0]!.on ? two[1]! : two[1]!.on ? two[0]! : null;
+          if (post) {
+            busy = true;
+            go(post.x, post.y, 1);
+            continue;
+          }
+        }
         if (!alone) mine = two[this.player]!.usable && two[this.player]!.highlight ? two[this.player] : null;
         else {
           const open = (two as Interactable[]).filter((i) => i.usable && (i.highlight || boss.ai!.cds[boss.enemyDef!.attacks.findIndex((k) => k.pattern === 'vr_arena_lightning')] < 9));
           mine = open.sort((i, k) => Math.hypot(i.x - a.x, i.y - a.y) - Math.hypot(k.x - a.x, k.y - a.y))[0] ?? null;
         }
         if (!mine) continue;
+        // through live water only for the last few steps
+        const charge = this.live.reduce((t, q) => (q.style === 'hazard' && q.shape.k === 'rect' ? Math.min(t, q.t + q.dur - now) : t), 99);
+        const way = Math.max(0, Math.hypot(mine.x - a.x, mine.y - a.y) - 1.4) / SPEED;
+        if (ta === 'wheelN' && charge < 99 && way > (charge > 2.3 ? 0.7 : charge + 0.7)) continue;
         busy = true;
         buttons &= ~Btn.Attack;
         if (go(mine.x, mine.y, 1.3)) {
@@ -258,14 +304,30 @@ export class TideBot {
       busy = true;
       const two = [p1, p2];
       let mine = two[this.player];
-      if (alone) mine = !p1.on ? p1 : !p2.on ? p2 : Math.hypot(p1.x - a.x, p1.y - a.y) < Math.hypot(p2.x - a.x, p2.y - a.y) ? p1 : p2;
+      if (alone) {
+        // a second on the first plate leaves the echo, then over to the other one
+        const d1 = Math.hypot(p1.x - a.x, p1.y - a.y);
+        const d2 = Math.hypot(p2.x - a.x, p2.y - a.y);
+        const near = d1 < d2 ? p1 : p2;
+        this.stood = Math.min(d1, d2) < 1.3 ? this.stood + 1 / 60 : 0;
+        const other = near === p1 ? p2 : p1;
+        mine = other.on || this.stood < 1.2 ? near : other;
+        if (near.on && !other.on && this.stood < 1.2 && Math.min(d1, d2) > 1.3) mine = other;
+      }
       go(mine.x, mine.y, 0.5);
     }
 
     // ── leave announced shapes and forbidden fields ──
     let hot = Infinity;
-    if (this.inField(a.x, a.y)) hot = 0;
+    if (this.inField(a.x, a.y) || this.inBeam(a.x, a.y)) hot = 0;
     for (const t of this.live) if (this.danger(t, a.x, a.y)) hot = Math.min(hot, Math.max(0, t.t + t.dur - now));
+    // charged water hurts now, not when the marking ends; whoever stands dry stays dry
+    const atk = boss.ai && boss.ai.atkIdx >= 0 ? boss.enemyDef!.attacks[boss.ai.atkIdx] : null;
+    const storming = atk?.pattern === 'vr_arena_lightning' && (boss.ai!.state === 1 || boss.ai!.state === 2);
+    if (storming && !busy) {
+      if (w.tile(a.x, a.y) === Tile.Water) hot = 0;
+      else if (w.tile(a.x + mx * 0.8, a.y + my * 0.8) === Tile.Water) mx = my = 0;
+    }
     if (hot < Infinity) {
       let best = Infinity;
       let ox = 0;
@@ -291,10 +353,27 @@ export class TideBot {
           my = oy;
           if (best > hot * SPEED && best > 1) buttons |= Btn.Dash;
         }
-        this.leave.until = now + 0.1;
       }
-    } else if ((mx !== 0 || my !== 0) && !busy && this.bad(a.x + mx * 0.7, a.y + my * 0.7)) mx = my = 0; // wait at the edge
-    if (a.hp < a.maxHp * 0.45) buttons |= Btn.Potion;
+    } else if ((mx !== 0 || my !== 0) && (!busy || this.inBeam(a.x + mx, a.y + my)) && this.bad(a.x + mx * 0.7, a.y + my * 0.7)) mx = my = 0; // wait at the edge
+    // ── through the shock rings ──
+    for (let i = Math.max(0, this.rec.teles.length - 20); i < this.rec.teles.length; i++) {
+      const t = this.rec.teles[i];
+      if (t.shape.k !== 'ring' || !t.hostile || t.shape.r < 9) continue;
+      const v = boss.enemyDef!.attacks.find((k) => k.pattern === 'ring' && k.params.radius === (t.shape as { r: number }).r)?.params.speed ?? 0;
+      const t0 = Math.min(t.end, t.t + t.dur);
+      if (v <= 0 || now < t0) continue;
+      const front = t.shape.inner + v * (now - t0);
+      const d = Math.hypot(a.x - t.x, a.y - t.y);
+      if (front > t.shape.r || front > d || d - front > v * 0.14 + 0.6) continue;
+      mx = (t.x - a.x) / (d || 1);
+      my = (t.y - a.y) / (d || 1);
+      buttons |= Btn.Dash;
+    }
+    if (a.hp < a.maxHp * 0.5) buttons |= Btn.Potion;
+    // dash and potion react to the press, not to the held button
+    const edge = buttons & (Btn.Dash | Btn.Potion);
+    buttons &= ~(edge & this.pressed);
+    this.pressed = buttons & (Btn.Dash | Btn.Potion);
     sim.setInput(this.player, { seq: ++this.seq, mx, my, buttons, ax: 0, ay: 0 });
   }
 }
@@ -312,13 +391,19 @@ export interface FightResult {
   boss: Actor;
   said: (text: string) => number;
   hpLeft: number;
+  /** Damage to players in percent of their health, by source (attack of the boss, add, hazard). */
+  by: Map<string, number>;
 }
 export type ClassKey = 'vernichter' | 'arkanistin';
 
+/**
+ * A complete fight in the real arena under the real rules: alone there is one 'Letzter Funke', in co-op somebody has to
+ * revive; when nobody is left standing the fight is lost.
+ */
 export function fight(bossId: string, team: ClassKey[], o: RoomOpts & { limit?: number; wheels?: boolean; each?: (sim: GameSimImpl, boss: Actor, bots: TideBot[]) => void } = {}): FightResult {
   const level = o.level ?? LEVEL[bossId];
   const layout = arenaOf(bossId, o.seed ?? 3);
-  const sim = mkRoom(team.map((t) => fighter(t, level)), layout, { downed: 'auto', seed: 11, ...o, level });
+  const sim = mkRoom(team.map((t) => fighter(t, level)), layout, { downed: 'coop', seed: 11, ...o, level });
   const w = sim.world;
   const boss = spawn(w, bossId, layout.tags.boss.x, layout.tags.boss.y);
   const id = boss.id;
@@ -326,9 +411,12 @@ export function fight(bossId: string, team: ClassKey[], o: RoomOpts & { limit?: 
   const rec = new Recorder(sim);
   const bots = team.map((_, i) => new TideBot(sim, rec, i, o.wheels ?? true));
   const attacks = new Set<string>();
+  const by = new Map<string, number>();
+  const mine = w.players.flatMap((p) => (p ? [p.actor] : []));
+  let seen = 0;
   const limit = o.limit ?? 700;
   let time = 0;
-  while (boss.alive && boss.id === id && time < limit) {
+  while (boss.alive && boss.id === id && time < limit && w.players.some((q) => q && (q.up || q.autoReviveT > 0))) {
     rec.run(1 / 60, () => {
       for (const b of bots) b.tick(boss);
       o.each?.(sim, boss, bots);
@@ -336,6 +424,15 @@ export function fight(bossId: string, team: ClassKey[], o: RoomOpts & { limit?: 
       if (ai.state === 1 && ai.atkIdx >= 0) attacks.add(def.attacks[ai.atkIdx].id);
     });
     time += 1 / 60;
+    for (; seen < rec.damage.length; seen++) {
+      const d = rec.damage[seen];
+      const t = mine.find((a) => a.id === d.target);
+      if (!t) continue;
+      const src = w.getActor(d.source);
+      const at = boss.ai ? boss.ai.atkIdx : -1;
+      const k = src === boss ? `${at >= 0 ? def.attacks[at].id : '-'}${d.dot ? '/dot' : ''}${d.inZone ? '/zone' : ''}` : (src?.enemyDef?.id ?? (d.source ? 'gone' : 'hazard'));
+      by.set(k, (by.get(k) ?? 0) + (d.amount / t.maxHp) * 100);
+    }
   }
   let taken = 0;
   bots.forEach((b, i) => (taken += (b.taken / w.players[i]!.actor.maxHp) * 100));
@@ -350,6 +447,7 @@ export function fight(bossId: string, team: ClassKey[], o: RoomOpts & { limit?: 
     sim,
     boss,
     said: (text) => rec.events.filter((e) => e.t === 'announce' && e.text === text).length,
+    by,
     hpLeft: boss.alive ? boss.hp / boss.maxHp : 0,
   };
 }

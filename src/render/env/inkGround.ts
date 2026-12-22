@@ -12,11 +12,13 @@
  * in the shade, dynamic shadows, the reflected eclipse. Region kits configure the painter through a GroundStyle.
  * Build-time code; deterministic for a layout seed.
  */
+import { drainSteps } from '../core/steps';
+import type { Steps } from '../core/steps';
 import { Tile } from '../../sim/api';
 import type { RoomLayout } from '../../sim/api';
 import { TileField, isFloor, isMass } from './ground/field';
-import { MEDALLION_RADIUS, layAshlar, layFlagstones, layMedallion } from './ground/paving';
-import { drawSpecialTiles } from './ground/special';
+import { MEDALLION_RADIUS, layAshlarSteps, layFlagstonesSteps, layMedallionSteps } from './ground/paving';
+import { drawSpecialTilesSteps } from './ground/special';
 import { Rand, blob, createCanvas, cut, leaf, stroke, wander } from './ground/strokes';
 import type { Canvas2D, Ctx } from './ground/strokes';
 
@@ -54,6 +56,10 @@ export interface GroundStyle {
   dapples: number;
   /** Paving: 'crazy' (default) = irregular fitted flagstones, 'ashlar' = laid courses of slabs (temple halls). */
   paving?: 'crazy' | 'ashlar';
+  /** Leaf shadows that fray the rim of every light pool into dappled light (0 / omitted = smooth pools, 1 = dense crown). */
+  gobo?: number;
+  /** Deliberate standing water (metres): shallow mirrors placed by the kit in addition to the random `puddles`. */
+  wet?: readonly { x: number; y: number; r: number }[];
 }
 
 /** What the kit tells the painter about a placed prop (positions in metres, sim coordinates). */
@@ -97,6 +103,8 @@ export interface PaintOptions {
   shadowDir: [number, number];
   shadowLen: number;
   pools: readonly LightPool[];
+  /** Paint only this window of the room (whole metres); the colour canvas has its size. Used for tile changes. */
+  region?: { x: number; y: number; w: number; h: number };
 }
 
 /** True when the medallion fits: walkable ground all around the centre. */
@@ -112,11 +120,21 @@ export function medallionFits(layout: RoomLayout, x: number, y: number): boolean
 
 /** Paint the room. Returns null when no 2D canvas is available (unit tests) — the kit then uses flat colours. */
 export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly GroundProp[], opts: PaintOptions): GroundArt | null {
+  return drainSteps(paintGroundSteps(layout, st, props, opts));
+}
+
+/**
+ * The painter in resumable pieces: same picture, same random numbers, but it can be stopped after every stone. The
+ * canvas lives in main memory (`willReadFrequently`) and every pause flushes the recorded strokes, so the raster work
+ * is paid inside the slice that caused it instead of in one lump at the first read or texture upload.
+ */
+export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: readonly GroundProp[], opts: PaintOptions): Steps<GroundArt | null> {
   const W = layout.w;
   const H = layout.h;
   const S = opts.ppm;
-  const canvas = createCanvas(Math.round(W * S), Math.round(H * S));
-  const ctx = canvas ? (canvas.getContext('2d') as Ctx | null) : null;
+  const win = opts.region ?? { x: 0, y: 0, w: W, h: H };
+  const canvas = createCanvas(Math.round(win.w * S), Math.round(win.h * S));
+  const ctx = canvas ? (canvas.getContext('2d', { willReadFrequently: true }) as Ctx | null) : null;
   if (!canvas || !ctx) return null;
   const rng = new Rand(layout.seed * 7919 + 13);
   const tiles = layout.tiles;
@@ -134,15 +152,31 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
   const onSigil = (x: number, y: number): boolean => sigil && (x - centre.x) ** 2 + (y - centre.y) ** 2 < MEDALLION_RADIUS ** 2;
   const light: [number, number] = [-opts.shadowDir[0], -opts.shadowDir[1]];
   const area = W * H;
-  const scatter = (perM2: number, fn: (x: number, y: number) => void): void => {
-    for (let i = 0; i < area * perM2; i++) fn(rng.r(0, W), rng.r(0, H));
-  };
+  let calls = 0;
+  function* pause(every = 1): Steps {
+    if (++calls % every !== 0) return;
+    ctx!.getImageData(0, 0, 1, 1);
+    yield;
+  }
+  /** `fn` at random places; a pause after every `every` of them. */
+  function* scatter(perM2: number, every: number, fn: (x: number, y: number) => void): Steps {
+    for (let i = 0; i < area * perM2; i++) {
+      fn(rng.r(0, W), rng.r(0, H));
+      if (i % every === every - 1) yield* pause();
+    }
+    yield* pause();
+  }
+  /** Forward a job of the paving module, flushing at every n-th of its stops. */
+  function* forward(job: Steps, every: number): Steps {
+    while (!job.next().done) yield* pause(every);
+  }
 
   // ── washes: broad, low contrast; moss and damp earth gather towards the edges ─────────────────────────────
   ctx.fillStyle = st.earth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  scatter(0.42, (x, y) => blob(ctx, x * S, y * S, rng.r(1.1, 3.0) * S, rng.n() < 0.5 ? st.earthLight : st.earthDark, rng.r(0.12, 0.3)));
-  scatter(1.5, (x, y) => {
+  ctx.translate(-win.x * S, -win.y * S);
+  yield* scatter(0.42, 16, (x, y) => blob(ctx, x * S, y * S, rng.r(1.1, 3.0) * S, rng.n() < 0.5 ? st.earthLight : st.earthDark, rng.r(0.12, 0.3)));
+  yield* scatter(1.5, 40, (x, y) => {
     const e = edge.at(x, y);
     if (rng.n() > st.mossiness * 0.5 + e * 1.8) return;
     blob(ctx, x * S, y * S, rng.r(0.5, 1.5) * S, rng.n() < 0.6 ? st.moss : st.mossDark, rng.r(0.22, 0.5));
@@ -151,8 +185,12 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
   // ── water: bed colour, a muddy bank, engraved ripples along the shore ─────────────────────────────────────
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y * W + x] === Tile.Water) {
     blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.9 * S, st.earthDark, 0.6);
+    yield* pause(12);
   }
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y * W + x] === Tile.Water) blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.2 * S, st.waterBed, 0.95);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y * W + x] === Tile.Water) {
+    blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.2 * S, st.waterBed, 0.95);
+    yield* pause(16);
+  }
 
   // ── paving ────────────────────────────────────────────────────────────────────────────────────────────────
   const cover = (x: number, y: number): number => {
@@ -166,9 +204,10 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
   for (let y = 0; y < H; y += 0.5) for (let x = 0; x < W; x += 0.5) {
     const c = cover(x, y);
     if (c > 0.35) blob(ctx, x * S, y * S, 0.8 * S, st.earthDark, 0.34 * Math.min(1, c));
+    yield* pause(48);
   }
   // the open earth is engraved too: short burin strokes that follow a slow flow, dark and light
-  scatter(1.5, (x, y) => {
+  yield* scatter(1.5, 40, (x, y) => {
     if (cover(x, y) > 0.35 || !isFloor(tileAt(x, y))) return;
     const a = 0.25 + Math.sin(x * 0.31 + layout.seed) * 0.5 + Math.cos(y * 0.37) * 0.45;
     const len = rng.r(0.18, 0.55) * S;
@@ -179,10 +218,10 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
       cut(ctx, ox, oy, ox + Math.cos(a) * len, oy + Math.sin(a) * len, len * 0.06, S * 0.011, dark ? st.ink : st.earthLight, dark ? 0.24 : 0.42);
     }
   });
-  (st.paving === 'ashlar' ? layAshlar : layFlagstones)(ctx, rng, st, S, W, H, cover, light, onSigil);
-  if (sigil) layMedallion(ctx, rng, st, S, centre.x, centre.y, light);
+  yield* forward((st.paving === 'ashlar' ? layAshlarSteps : layFlagstonesSteps)(ctx, rng, st, S, W, H, cover, light, onSigil), 5);
+  if (sigil) yield* forward(layMedallionSteps(ctx, rng, st, S, centre.x, centre.y, light), 2);
 
-  drawSpecialTiles(ctx, rng, tiles, W, H, S, st);
+  yield* forward(drawSpecialTilesSteps(ctx, rng, tiles, W, H, S, st), 1);
 
   // ── roots crawling out of trees and out of the forest wall ────────────────────────────────────────────────
   const drawRoot = (x: number, y: number, a: number, len: number, w: number): void => {
@@ -195,8 +234,9 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
   for (const p of props) for (let i = 0; i < p.roots; i++) {
     const a = (i / p.roots) * Math.PI * 2 + rng.r(-0.4, 0.4);
     drawRoot(p.x + Math.cos(a) * p.radius * 0.6, p.y + Math.sin(a) * p.radius * 0.6, a, rng.r(0.9, 1.8) * (0.6 + p.radius), rng.r(0.07, 0.12));
+    yield* pause(4);
   }
-  scatter(0.12, (x, y) => {
+  yield* scatter(0.12, 16, (x, y) => {
     const e = wall.at(x, y);
     if (e < 0.3 || e > 0.6 || cover(x, y) > 0.3) return;
     const g = wall.grad(x, y);
@@ -205,7 +245,7 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
 
   // ── small life, in groups at the edges: moss stipple, grass, leaf litter, pebbles ─────────────────────────
   const free = (x: number, y: number): boolean => isFloor(tileAt(x, y)) && water.at(x, y) < 0.3;
-  scatter(0.55, (x, y) => {
+  yield* scatter(0.55, 10, (x, y) => {
     if (!free(x, y) || rng.n() > edge.at(x, y) * 2.4 + 0.08) return;
     ctx.fillStyle = rng.n() < 0.7 ? st.mossDark : st.moss;
     ctx.globalAlpha = 0.75;
@@ -218,7 +258,7 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
     }
     ctx.globalAlpha = 1;
   });
-  scatter(st.tufts * 0.3, (x, y) => {
+  yield* scatter(st.tufts * 0.3, 24, (x, y) => {
     if (!free(x, y)) return;
     const e = edge.at(x, y);
     if (rng.n() > e * 2.6 + 0.05 || (cover(x, y) > 0.4 && rng.n() < 0.9)) return;
@@ -237,7 +277,7 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
       cut(ctx, bx, by, ex, ey, len * 0.1, S * 0.021, k % 3 === 0 ? st.earthLight : c0, 1);
     }
   });
-  scatter(st.pebbles * 0.5, (x, y) => {
+  yield* scatter(st.pebbles * 0.5, 40, (x, y) => {
     if (!free(x, y) || (cover(x, y) > 0.5 && rng.n() < 0.9) || rng.n() > 0.25 + edge.at(x, y) * 2) return;
     const r = rng.r(0.03, 0.09) * S;
     ctx.fillStyle = rng.n() < 0.5 ? st.stone : st.stoneDark;
@@ -251,7 +291,7 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
     ctx.globalAlpha = 1;
   });
   // leaves drift together in little heaps
-  scatter(st.leaves * 0.16, (x, y) => {
+  yield* scatter(st.leaves * 0.16, 16, (x, y) => {
     if (!free(x, y) || rng.n() > 0.18 + edge.at(x, y) * 1.6) return;
     const n = 2 + Math.floor(rng.n() * 7);
     for (let k = 0; k < n; k++) leaf(ctx, (x + rng.r(-0.45, 0.45)) * S, (y + rng.r(-0.35, 0.35)) * S, rng.r(0.1, 0.2) * S, rng.r(0, 6.28), rng.pick(st.leaf), st.ink);
@@ -264,10 +304,46 @@ export function paintGround(layout: RoomLayout, st: GroundStyle, props: readonly
     ctx.fillRect(x * S - 1, y * S - 1, S + 2, S + 2);
   }
 
-  return { color: canvas, ppm: S, ...bakeLight(ctx, layout, st, props, opts, rng, wall, sigil) };
+  yield* pause();
+  const baked = yield* bakeLight(ctx, layout, st, props, opts, rng, wall, sigil);
+  yield* pause();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return { color: canvas, ppm: S, ...baked };
 }
 
-function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: readonly GroundProp[], opts: PaintOptions, rng: Rand, wall: TileField, sigil: boolean): { light: Uint8Array; lightW: number; lightH: number } {
+/** Light through a crown: leaf-shaped holes eat into the rim of a pool, loose flecks of light lie beyond it. */
+function leafShadows(c: Ctx, pools: readonly LightPool[], rng: Rand, L: number, amount: number): void {
+  const mark = (x: number, y: number, len: number, a: number, w: number): void => {
+    c.beginPath();
+    c.ellipse(x * L, y * L, len * L, len * w * L, a, 0, 6.283);
+    c.fill();
+  };
+  for (const p of pools) {
+    const n = Math.round(p.r * p.r * 7 * amount);
+    for (let i = 0; i < n; i++) {
+      const a = rng.r(0, 6.283);
+      const u = Math.sqrt(rng.n()) * 1.12;
+      const x = p.x + Math.cos(a) * p.r * u;
+      const y = p.y + Math.sin(a) * p.r * u * 0.92;
+      const b = rng.r(0, 6.283);
+      if (rng.n() < (u - 0.3) * 1.5) {
+        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha = 0.85;
+        c.fillStyle = '#3a3a3a';
+        for (let k = 0; k < 3; k++) mark(x + Math.cos(b + k * 1.9) * 0.16, y + Math.sin(b + k * 1.9) * 0.16, rng.r(0.13, 0.26), b + k * 1.9, 0.42);
+      }
+      if (u > 0.72 && rng.n() < 0.4) {
+        c.globalCompositeOperation = 'lighter';
+        c.globalAlpha = Math.min(1, p.strength);
+        c.fillStyle = '#8c8c8c';
+        mark(p.x + Math.cos(a) * p.r * (u + 0.12), p.y + Math.sin(a) * p.r * (u + 0.12) * 0.92, rng.r(0.09, 0.2), b, 0.6);
+      }
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+function* bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: readonly GroundProp[], opts: PaintOptions, rng: Rand, wall: TileField, sigil: boolean): Steps<{ light: Uint8Array; lightW: number; lightH: number }> {
   const W = layout.w;
   const H = layout.h;
   const L = opts.lightPpm;
@@ -290,6 +366,12 @@ function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: read
   if (!cr || !cg || !cb || !ca) {
     for (let i = 0; i < lw * lh; i++) light[i * 4] = 200;
     return { light, lightW: lw, lightH: lh };
+  }
+  let calls = 0;
+  function* pause(c: Ctx, every = 1): Steps {
+    if (++calls % every !== 0) return;
+    c.getImageData(0, 0, 1, 1);
+    yield;
   }
   const centre = layout.tags.center ?? { x: W / 2, y: H / 2 };
   const grey = (v: number): string => {
@@ -315,8 +397,10 @@ function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: read
     add(cr, pool.x, pool.y, pool.r, pool.strength);
     const sat = pool.r > 3 ? 7 : 2;
     for (let i = 0; i < sat; i++) add(cr, pool.x + rng.r(-1, 1) * pool.r * 0.7, pool.y + rng.r(-1, 1) * pool.r * 0.55, pool.r * rng.r(0.35, 0.6), pool.strength * 0.55);
+    yield* pause(cr, 2);
   }
   for (const p of props) if (p.pool) add(cr, p.x, p.y, p.pool.radius, p.pool.strength);
+  if (st.gobo) leafShadows(cr, opts.pools, rng, L, st.gobo);
   // eclipse dapples: during an annular eclipse every gap in a canopy projects a small burning ring, not a spot
   cr.globalCompositeOperation = 'lighter';
   const ring = (x: number, y: number, r: number, v: number): void => {
@@ -346,18 +430,23 @@ function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: read
       const d = pool.r * rng.r(0.72, 1.12) + rng.r(0, 0.5);
       mote(pool.x + Math.cos(a) * d, pool.y + Math.sin(a) * d * 0.9, rng.r(0.11, 0.25));
     }
+    yield* pause(cr, 2);
   }
   for (let i = 0; i < (W * H) / 90; i++) {
     const x = rng.r(1, W - 1);
     const y = rng.r(1, H - 1);
     const n = 1 + Math.floor(rng.n() * 3);
     for (let k = 0; k < n; k++) mote(x + k * rng.r(0.4, 0.7), y + rng.r(-0.4, 0.4), rng.r(0.12, 0.24));
+    yield* pause(cr, 8);
   }
   cr.globalAlpha = 1;
   // the forest wall leans over the edge
   for (let y = -1; y <= H; y++) for (let x = -1; x <= W; x++) {
     const t = x < 0 || y < 0 || x >= W || y >= H ? Tile.Void : (layout.tiles[y * W + x] as number);
-    if (isMass(t)) dark(cr, x + 0.5, y + 0.5, 1.9, 0.2);
+    if (isMass(t)) {
+      dark(cr, x + 0.5, y + 0.5, 1.9, 0.2);
+      yield* pause(cr, 32);
+    }
   }
   // contact darkening + cast shadows of the props
   const [sdx, sdy] = opts.shadowDir;
@@ -371,8 +460,11 @@ function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: read
         dark(cr, p.x + sdx * len * t, p.y + sdy * len * t, Math.max(0.35, p.radius * 1.15 + (p.shadowWidth - p.radius) * t), 0.2 + 0.35 * t);
       }
     }
+    yield* pause(cr, 4);
   }
   for (const p of props) if (p.glow) add(p.glow.ch === 'a' ? cg : cb, p.x, p.y, p.glow.radius, p.glow.strength);
+  yield* pause(cg);
+  yield* pause(cb);
   if (sigil) for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     add(cb, centre.x + Math.cos(a) * 1.05, centre.y + Math.sin(a) * 1.05, 0.8, 0.16);
@@ -390,16 +482,30 @@ function bakeLight(ground: Ctx, layout: RoomLayout, st: GroundStyle, props: read
     for (let k = 0; k < 3; k++) add(ca, x + rng.r(-1, 1) * rad * 0.7, y + rng.r(-1, 1) * rad * 0.4, rad * rng.r(0.6, 1), 0.75);
     blob(ground, x * opts.ppm, y * opts.ppm, rad * 1.6 * opts.ppm, st.waterBed, 0.7);
   }
+  yield* pause(ca);
+  yield* pause(cg);
+  yield* pause(cb);
   const water = new TileField(layout.tiles, W, H, (t) => t === Tile.Water, 1, 0);
-  const dr = cr.getImageData(0, 0, lw, lh).data;
-  const dg = cg.getImageData(0, 0, lw, lh).data;
-  const db = cb.getImageData(0, 0, lw, lh).data;
-  const da = ca.getImageData(0, 0, lw, lh).data;
-  for (let i = 0; i < lw * lh; i++) {
-    light[i * 4] = dr[i * 4] as number;
-    light[i * 4 + 1] = dg[i * 4] as number;
-    light[i * 4 + 2] = db[i * 4] as number;
-    light[i * 4 + 3] = Math.max(da[i * 4] as number, Math.min(255, water.at(((i % lw) + 0.5) / L, (Math.floor(i / lw) + 0.5) / L) * 255));
+  // read back in bands: a full plane would be the longest piece of the whole build
+  const BAND = 48;
+  for (let y0 = 0; y0 < lh; y0 += BAND) {
+    const rows = Math.min(BAND, lh - y0);
+    const dr = cr.getImageData(0, y0, lw, rows).data;
+    const dg = cg.getImageData(0, y0, lw, rows).data;
+    const db = cb.getImageData(0, y0, lw, rows).data;
+    const da = ca.getImageData(0, y0, lw, rows).data;
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < lw; x++) {
+        const i = (y * lw + x) * 4;
+        const o = ((y0 + y) * lw + x) * 4;
+        light[o] = dr[i] as number;
+        light[o + 1] = dg[i] as number;
+        light[o + 2] = db[i] as number;
+        light[o + 3] = Math.max(da[i] as number, Math.min(255, water.at((x + 0.5) / L, (y0 + y + 0.5) / L) * 255));
+      }
+      if ((y & 7) === 7) yield;
+    }
+    yield;
   }
   return { light, lightW: lw, lightH: lh };
 }

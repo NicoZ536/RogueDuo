@@ -53,6 +53,7 @@ export function castBlockReason(w: World, p: PlayerState, slot: number): string 
   const kind = ab.def.slot;
   if ((a.cc & CC_NO_ACT) !== 0) return 'cc';
   if (p.guard && p.guard.blocks && p.guard.blocks(p, slot)) return 'state';
+  if (p.lockUntil[slot] > w.time) return 'locked';
   if ((a.cc & CC.Silence) !== 0 && (kind === 'skill' || kind === 'ultimate')) return 'silence';
   if ((a.cc & CC.Root) !== 0 && ab.tags.includes('movement')) return 'root';
   if (p.reviveTarget >= 0 && kind !== 'dash') return 'revive';

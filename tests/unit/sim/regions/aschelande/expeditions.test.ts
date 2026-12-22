@@ -71,7 +71,7 @@ describe('aschelande: story expeditions with bots', () => {
       it(`${exp.id}, ${players} player(s), seed ${seed}`, () => {
         const r = play(exp.id, players, seed);
         expect(r.success).toBe(true);
-        expect(r.rooms.length).toBe(exp.layers);
+        expect(r.rooms.length).toBe(exp.layers + 2);
         expect(r.rooms[r.rooms.length - 1]).toBe(exp.finale);
         expect(r.warnings.filter((w) => !w.startsWith('loot table'))).toEqual([]);
         expect(r.repairs.filter((w) => !w.startsWith('repair'))).toEqual([]);

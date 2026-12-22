@@ -12,6 +12,7 @@ import {
   type PlayerInput,
   type PlayerLoadout,
   type RoomLayout,
+  type PlayerLook,
   type RunState,
   type SimEvent,
   type Snapshot,
@@ -42,6 +43,23 @@ import { getSceneFactory, NULL_SCENE, type Scene, type SceneHost } from './scene
 import { writeSnapshot } from './snapshot';
 import { stepHazards } from './world/hazards';
 import { stepTiles } from './world/tiles';
+
+/** Display info of a player for RunState.players (shared with both devices). */
+function playerInfo(p: PlayerState, connected: boolean): NonNullable<RunState['players'][number]> {
+  const l = p.loadout;
+  const c = l.cosmetics;
+  let weapon: PlayerLook['weapon'];
+  for (const it of l.items) weapon = weapon ?? DB.itemBases.find(it.base)?.weaponFamily;
+  return {
+    name: l.name,
+    classId: l.classId,
+    level: l.level,
+    connected,
+    title: c?.title,
+    soulAct: p.soulAct?.id,
+    look: { weapon, tint: c?.tint, aura: c?.aura, trail: c?.trail, glow: c?.weaponGlow },
+  };
+}
 
 export class GameSimImpl implements GameSim, SceneHost {
   readonly w: World;
@@ -253,7 +271,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     const w = this.w;
     const p = createPlayer(w, index, loadout);
     w.players[index] = p;
-    w.run.players[index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: true, title: loadout.cosmetics?.title, soulAct: p.soulAct?.id };
+    w.run.players[index] = playerInfo(p, true);
     syncTeamState(w);
     w.touchRun();
     return p;
@@ -316,7 +334,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     recompilePlayer(w, p);
     if (classChanged) resetPlayerForRun(w, p);
     else if (p.up && p.actor.hp > p.actor.maxHp) p.actor.hp = p.actor.maxHp;
-    w.run.players[p.index] = { name: loadout.name, classId: loadout.classId, level: loadout.level, connected: p.connected, title: loadout.cosmetics?.title, soulAct: p.soulAct?.id };
+    w.run.players[p.index] = playerInfo(p, p.connected);
     w.touchRun();
   }
 

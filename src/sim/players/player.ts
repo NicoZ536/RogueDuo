@@ -65,6 +65,12 @@ export class PlayerState {
   potionDef: ConsumableDef | null = null;
   soulAct: SoulActDef | null = null;
   soulActCd = 0;
+  /** Sim time until which the soul act / each ability slot is taken away by an enemy (players/denials). */
+  soulActLock = 0;
+  readonly lockUntil = new Float64Array(SLOT_COUNT);
+  /** Run boon struck out of the build until `struckUntil` ('' = none). */
+  struckBoon = '';
+  struckUntil = 0;
   /** Sim time of the last soul act activation (resonance window). */
   lastSoulActT = -100;
 
@@ -255,7 +261,12 @@ export function applyBuild(w: World, p: PlayerState, build: CompiledBuild): void
 export function recompilePlayer(w: World, p: PlayerState): void {
   const mods: string[] = [];
   for (const m of w.modifiers) mods.push(m.def.id);
-  applyBuild(w, p, compileBuild(p.loadout, w.campaign, { boons: p.boons, modifiers: mods }));
+  let boons = p.boons;
+  if (p.struckBoon !== '') {
+    boons = { ...p.boons };
+    delete boons[p.struckBoon];
+  }
+  applyBuild(w, p, compileBuild(p.loadout, w.campaign, { boons, modifiers: mods }));
 }
 
 export function createPlayer(w: World, index: number, loadout: PlayerLoadout): PlayerState {
@@ -309,6 +320,9 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.potions = p.potionsMax;
   p.potionCd = 0;
   p.soulActCd = 0;
+  p.soulActLock = 0;
+  p.lockUntil.fill(0);
+  if (p.struckBoon !== '') p.struckUntil = 0; // stepPlayer hands it back
   p.lastSoulActT = -100;
   stopDash(p);
   p.comboStep = 0;

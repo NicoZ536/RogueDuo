@@ -5,8 +5,9 @@
  * Kits are registered per scene id or '<scene>/<theme>'; lookup: '<scene>/<theme>' → '<scene>' → default kit
  * (flat ground + rock walls from the tile grid, instanced generic props — see defaultKit.ts).
  */
-import type { Object3D } from 'three';
+import type { BufferGeometry, Object3D, WebGLRenderer } from 'three';
 import type { QualitySettings } from '../api';
+import type { StepRunner } from '../core/steps';
 import type { RoomLayout } from '../../sim/api';
 import type { CameraRig } from '../camera/cameraRig';
 import type { LightProfile } from '../lighting/profile';
@@ -18,6 +19,14 @@ export interface EnvContext {
   camera: CameraRig;
   /** Decoration density and friends are derived from the quality; kits must respect `quality.envDetail`. */
   reducedEffects: boolean;
+  /**
+   * Set when the room is built behind the transition fade: queue long work here (`steps.run(generator)`) instead of
+   * doing it in the kit. The room is shown once the queue is empty; it is cancelled when the room is left. Absent in
+   * tests and tools — then build synchronously. InkEnvironment already does both.
+   */
+  steps?: StepRunner;
+  /** GPU access for streaming uploads (absent without a WebGL context). */
+  gpu?: { renderer: WebGLRenderer; uploadGeometry(g: BufferGeometry): void };
 }
 
 export interface EnvironmentInstance {

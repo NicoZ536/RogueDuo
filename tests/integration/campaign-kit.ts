@@ -89,7 +89,8 @@ export class PlayerBots extends Bots {
       this.live.length = 0;
       this.done.length = 0;
       const ex = this.sim.run.expedition;
-      if (ex) this.rooms.push((this.room = { index: ex.roomIndex, type: ex.roomType, theme: w.layout.theme, seconds: 0, taken: 0, downs: 0, kills: 0 }));
+      // the serial also changes when gates and secret walls open
+      if (ex && this.room?.index !== ex.roomIndex) this.rooms.push((this.room = { index: ex.roomIndex, type: ex.roomType, theme: w.layout.theme, seconds: 0, taken: 0, downs: 0, kills: 0 }));
     }
     super.step();
     if (this.room) this.room.seconds += 1 / 60;
@@ -406,7 +407,7 @@ export function playExpedition(heroes: Hero[], expedition: string, attempt: numb
   const boot: SimEvent[] = [];
   sim.drainEvents(boot);
   sim.startExpedition({ regionId: 'fluesterwald', expeditionId: expedition, difficulty: 'wanderer', modifiers: [], seed, ngPlus: false, ...over });
-  const bots = new PlayerBots(sim, { door: (_s, choices) => (attempt + choices.length) % choices.length });
+  const bots = new PlayerBots(sim, { patient: true, door: (_s, choices) => (attempt + choices.length) % choices.length });
   let summary: Extract<SimEvent, { t: 'runEnd' }>['summary'] | null = null;
   bots.onEvent = (e) => {
     heroes.forEach((h, i) => h.handle(e, session, i, heroes.length > 1));

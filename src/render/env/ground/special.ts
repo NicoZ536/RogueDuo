@@ -3,17 +3,28 @@
  * ground plate; lava additionally feeds the warm glow channel of the light cookie (see inkGround.ts).
  */
 import { Tile } from '../../../sim/api';
+import { drainSteps } from '../../core/steps';
+import type { Steps } from '../../core/steps';
 import type { GroundStyle } from '../inkGround';
 import { blob, cut, roundedPath, stroke, wander } from './strokes';
 import type { Ctx, Rand } from './strokes';
 
-export function drawSpecialTiles(ctx: Ctx, rng: Rand, tiles: Uint8Array, W: number, H: number, S: number, st: GroundStyle): void {
-  const each = (t: number, fn: (x: number, y: number) => void): void => {
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y * W + x] === t) fn(x, y);
-  };
+export function drawSpecialTiles(...a: Parameters<typeof drawSpecialTilesSteps>): void {
+  drainSteps(drawSpecialTilesSteps(...a));
+}
+/** The same in resumable pieces (a few tiles at a time). */
+export function* drawSpecialTilesSteps(ctx: Ctx, rng: Rand, tiles: Uint8Array, W: number, H: number, S: number, st: GroundStyle): Steps {
+  function* each(t: number, fn: (x: number, y: number) => void): Steps {
+    let k = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (tiles[y * W + x] === t) {
+      fn(x, y);
+      if ((++k & 7) === 0) yield;
+    }
+    yield;
+  }
   // quicksand: a pale basin with rings that lead inwards
-  each(Tile.Sand, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.1 * S, '#b79c6c', 0.8));
-  each(Tile.Sand, (x, y) => {
+  yield* each(Tile.Sand, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.1 * S, '#b79c6c', 0.8));
+  yield* each(Tile.Sand, (x, y) => {
     for (let k = 0; k < 3; k++) {
       const px = (x + rng.n()) * S;
       const py = (y + rng.n()) * S;
@@ -21,14 +32,14 @@ export function drawSpecialTiles(ctx: Ctx, rng: Rand, tiles: Uint8Array, W: numb
     }
   });
   // ice: a cold sheet with long fractures
-  each(Tile.Ice, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.0 * S, '#b9d4e4', 0.85));
-  each(Tile.Ice, (x, y) => {
+  yield* each(Tile.Ice, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.0 * S, '#b9d4e4', 0.85));
+  yield* each(Tile.Ice, (x, y) => {
     if (rng.n() < 0.4) stroke(ctx, wander(rng, (x + rng.n()) * S, (y + rng.n()) * S, rng.r(0, 6.28), rng.r(0.7, 1.8) * S, 6, 0.5), S * 0.025, S * 0.006, '#f2fbff', 0.8);
     if (rng.n() < 0.3) stroke(ctx, wander(rng, (x + rng.n()) * S, (y + rng.n()) * S, rng.r(0, 6.28), rng.r(0.4, 1.0) * S, 5, 0.5), S * 0.018, S * 0.005, st.ink, 0.45);
   });
   // lava: a dark crust torn open by burning seams
-  each(Tile.Lava, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.0 * S, '#ff7a24', 1));
-  each(Tile.Lava, (x, y) => {
+  yield* each(Tile.Lava, (x, y) => blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 1.0 * S, '#ff7a24', 1));
+  yield* each(Tile.Lava, (x, y) => {
     for (let k = 0; k < 3; k++) {
       const cx = (x + rng.r(0.1, 0.9)) * S;
       const cy = (y + rng.r(0.1, 0.9)) * S;
@@ -46,12 +57,12 @@ export function drawSpecialTiles(ctx: Ctx, rng: Rand, tiles: Uint8Array, W: numb
     }
   });
   // cracked slabs: the warning is in the drawing
-  each(Tile.Cracked, (x, y) => {
+  yield* each(Tile.Cracked, (x, y) => {
     blob(ctx, (x + 0.5) * S, (y + 0.5) * S, 0.8 * S, st.ink, 0.35);
     for (let k = 0; k < 4; k++) stroke(ctx, wander(rng, (x + 0.5) * S, (y + 0.5) * S, (k / 4) * 6.28 + rng.r(-0.5, 0.5), rng.r(0.35, 0.6) * S, 5, 0.6), S * 0.05, S * 0.012, st.ink, 0.9);
   });
   // bridges: planks across the shorter span
-  each(Tile.Bridge, (x, y) => {
+  yield* each(Tile.Bridge, (x, y) => {
     const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < W && ty < H && tiles[ty * W + tx] === Tile.Bridge;
     const alongX = isB(x - 1, y) || isB(x + 1, y);
     ctx.fillStyle = '#241a18';

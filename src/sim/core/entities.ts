@@ -334,6 +334,8 @@ export class PropEnt {
   maxHp = 1;
   /** Index into layout.props. */
   propIndex = -1;
+  /** Orientation in the snapshot (0 = default; set by scripts that move props). */
+  facing = 0;
 
   reset(): void {
     this.id = 0;
@@ -342,6 +344,7 @@ export class PropEnt {
     this.radius = 0.5;
     this.hp = this.maxHp = 1;
     this.propIndex = -1;
+    this.facing = 0;
   }
 }
 

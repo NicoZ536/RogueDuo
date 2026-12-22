@@ -213,7 +213,7 @@ export function crownParts(s: CrownSpec, tone: number, core: number): PartDef[] 
   const droop = s.droop ?? 0;
   for (let i = 0; i < s.leaves; i++) {
     const v = (i + 0.5) / s.leaves;
-    const cy = 1 - v * 1.7; // skip the underside
+    const cy = 1 - v * 1.6; // skip the underside
     const sr = Math.sqrt(Math.max(0, 1 - cy * cy));
     const a = i * golden + rnd() * 0.5;
     const n: Vec3Tuple = [Math.cos(a) * sr, cy, Math.sin(a) * sr];
@@ -245,7 +245,7 @@ export function crownParts(s: CrownSpec, tone: number, core: number): PartDef[] 
     }
   }
   return [
-    { shape: 'sphere', bone: B, r: 1, detail: 1, squash: [s.r[0] * 0.86, s.r[1] * 0.78, s.r[2] * 0.86], pos: s.c, noise: [0.14, 2.4, s.seed % 50], color: core, mat: 'foliage', smooth: 90 },
+    { shape: 'sphere', bone: B, r: 1, detail: 1, squash: [s.r[0] * 0.8, s.r[1] * 0.72, s.r[2] * 0.8], pos: s.c, noise: [0.2, 2.6, s.seed % 50], color: core, mat: 'foliage', smooth: 90 },
     { shape: 'tris', bone: B, tris, normals, tint, color: tone, mat: 'foliage' },
   ];
 }

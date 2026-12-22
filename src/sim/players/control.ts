@@ -22,6 +22,7 @@ import { useSoulAct } from '../coop/soul';
 import { stepInteract } from '../interact';
 import { circleBlocked, moveCircle, pushOutOfTiles, stepMovement, type MoveParams } from '../movement';
 import { BASE_POTION_COOLDOWN, type PlayerState } from './player';
+import { restoreBoon } from './denials';
 
 export const CRAWL_FACTOR = 0.25;
 /** Crawl speed bonus per `downed_crawl_speed_+50` count. */
@@ -76,6 +77,7 @@ export function stepPlayer(w: World, p: PlayerState, dt: number): void {
   if (p.guard && p.guard.step) p.guard.step(w, p, dt);
   if (p.potionCd > 0) p.potionCd -= dt;
   if (p.soulActCd > 0) p.soulActCd -= dt;
+  if (p.struckBoon !== '' && w.time >= p.struckUntil) restoreBoon(w, p);
   p.dpsT += dt;
   if (p.dpsT >= 1) {
     p.dpsT -= 1;

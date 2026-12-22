@@ -345,6 +345,7 @@ export function dealDamage(
   const prevFrac = tgt.hp / tgt.maxHp;
   tgt.hp -= hpDmg;
   if (tgt.immortal && tgt.hp < 1) tgt.hp = 1;
+  if (tgt.hp < tgt.hpFloor) tgt.hp = tgt.hpFloor;
   // lethal hit on a player: cheat_death_per_room, then coop_life_pledge (both set the hp themselves)
   if (tp && tgt.hp <= 0 && !lethalSave(w, tp) && tp.guard && tp.guard.lethal) tp.guard.lethal(w, tp);
   tgt.lastDamagedT = w.time;

@@ -23,6 +23,7 @@ import type { Actor, Interactable } from '../../../../src/sim/core/entities';
 import { TEAM_ENEMY } from '../../../../src/sim/core/entities';
 import type { World } from '../../../../src/sim/core/world';
 import { ExpeditionScene } from '../../../../src/sim/expedition/scene';
+import { cutsceneLength } from '../../../../src/sim/expedition/story';
 import { tileBlocksMove } from '../../../../src/sim/movement';
 import { walkMask } from '../../../../src/sim/world/validate';
 
@@ -141,8 +142,9 @@ export function mkSim(players: PlayerLoadout[] = [loadout()], seed = 99, camp: C
 
 export function scene(sim: GameSimImpl): ExpeditionScene {
   const s = sim.scene;
-  if (!(s instanceof ExpeditionScene)) throw new Error(`scene is ${s.id}, not the ExpeditionScene`);
-  return s;
+  // by id, not instanceof: tests/e2e/play runs the bots against the shipped bundle, which has its own classes
+  if (s.id !== 'expedition') throw new Error(`scene is ${s.id}, not the ExpeditionScene`);
+  return s as ExpeditionScene;
 }
 
 export function stepN(sim: GameSimImpl, n: number): void {
@@ -233,6 +235,8 @@ export interface BotOptions {
   fight?: boolean;
   /** Start challenge rooms at the altar (default true). */
   challenges?: boolean;
+  /** Read dialogs and watch cutscenes at normal speed instead of skipping them (default false). */
+  patient?: boolean;
 }
 
 export class Bots {
@@ -240,6 +244,10 @@ export class Bots {
   tick = 0;
   private readonly fields = [new Field(), new Field()];
   private readonly sentCutscene = ['', ''];
+  private cutscene = '';
+  private cutsceneTick = 0;
+  private dialogLine = '';
+  private lineTick = 0;
   private readonly tried = new Map<number, number>();
   private serial = -1;
   private seq = 0;
@@ -414,20 +422,34 @@ export class Bots {
     }
     if (run.cutscene) {
       this.input(i, 0, 0, 0);
-      if (this.sentCutscene[i] !== run.cutscene && this.tick % 30 === 0) {
+      if (this.cutscene !== run.cutscene) {
+        this.cutscene = run.cutscene;
+        this.cutsceneTick = this.tick;
+      }
+      const def = DB.cutscenes.find(run.cutscene);
+      const watched = !opts.patient || !def || this.tick - this.cutsceneTick >= cutsceneLength(def) * 60;
+      if (watched && this.sentCutscene[i] !== run.cutscene && this.tick % 30 === 0) {
         this.sentCutscene[i] = run.cutscene;
         sim.command(i, { c: 'cutsceneDone', id: run.cutscene });
       }
       return;
     }
     this.sentCutscene[i] = '';
+    this.cutscene = '';
     if (run.dialog) {
+      const line = `${run.dialog.id}:${run.dialog.line}`;
+      if (this.dialogLine !== line) {
+        this.dialogLine = line;
+        this.lineTick = this.tick;
+      }
       this.input(i, 0, 0, 0);
       if (run.dialog.choosing) {
         if (run.votes[i] < 0 && this.tick % 5 === 0) sim.command(i, { c: 'vote', choice: this.voteTry[i]++ % 6 });
       } else {
         this.voteTry[i] = 0;
-        if (this.tick % 12 === 0) sim.command(i, { c: 'dialogNext' });
+        const text = DB.dialogs.find(run.dialog.id)?.lines[run.dialog.line]?.text ?? '';
+        const read = !opts.patient || this.tick - this.lineTick >= (text.length / 15 + 0.6) * 60;
+        if (read && this.tick % 12 === 0) sim.command(i, { c: 'dialogNext' });
       }
       return;
     }
@@ -469,6 +491,10 @@ export class Bots {
     for (const k of w.pickups) {
       if (!k.active || this.given.has(k.id)) continue;
       if (k.kind === 2 && a.hp >= a.maxHp) continue; // health orbs are only useful when hurt
+      if (k.id === this.goal[i].id) {
+        pk = k; // finish what was started (no dithering between two that are equally far away)
+        break;
+      }
       const d = (k.x - a.x) ** 2 + (k.y - a.y) ** 2;
       if (d < pd) {
         pd = d;

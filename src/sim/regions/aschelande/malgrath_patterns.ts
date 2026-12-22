@@ -260,17 +260,21 @@ registerAttackPattern('al_salve', {
 
 // ── al_brandmal ──────────────────────────────────────────────────────────────
 
-/** The mark burns: n0 = marked player, n1 = seconds left, n2 = drop interval, x/y = last drop, ref = attack. */
+/**
+ * The trail ignites `armTime` after the runner has passed: whoever keeps moving, even while attacking, has it behind him.
+ * n0 = marked player, n1 = seconds left, n2 = drop interval, x/y = last drop, ref = attack.
+ */
 function brandStep(w: World, d: Delayed): void {
   const src = w.getAlive(d.srcId);
   const t = w.getAlive(d.n0);
   if (!src || !t || t.downed) return;
   const atk = d.ref as EnemyAttackDef;
   const p = atk.params;
-  if (dist2(t.x, t.y, d.x, d.y) >= 1) {
+  const gap = p.spacing ?? 1.6;
+  if (dist2(t.x, t.y, d.x, d.y) >= gap * gap) {
     d.x = t.x;
     d.y = t.y;
-    hostileZone(w, atk.zone, src, t.x, t.y, p.zoneRadius ?? 0, p.zoneDuration ?? 0, src.stats[S.weaponDamage] * (p.zoneDmg ?? 0.35), atk.id, 0.6);
+    hostileZone(w, atk.zone, src, t.x, t.y, p.zoneRadius ?? 0, p.zoneDuration ?? 0, src.stats[S.weaponDamage] * (p.zoneDmg ?? 0.35), atk.id, p.armTime ?? 1.1);
   }
   d.n1 -= d.n2;
   if (d.n1 <= 0) return;

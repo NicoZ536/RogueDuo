@@ -88,6 +88,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
     h.maxCharges = s.maxCharges;
     const recast = canRecast(w, p, i);
     h.usable = recast || castBlockReason(w, p, i) === '';
+    h.locked = p.lockUntil[i] > w.time ? p.lockUntil[i] - w.time : undefined;
     h.active = recast || slotActive(p, i) || (p.guard !== null && p.guard.slotActive !== undefined && p.guard.slotActive(p, i));
   }
   const dash = p.slots[Slot.Dash].ab;
@@ -101,6 +102,8 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
   hud.potionCd = p.potionCd > 0 ? p.potionCd : 0;
   hud.soulActCd = p.soulActCd > 0 ? p.soulActCd : 0;
   hud.soulActUsable = soulActUsable(w, p);
+  hud.soulActLock = p.soulActLock > w.time ? p.soulActLock - w.time : undefined;
+  hud.boonStruck = p.struckBoon !== '' ? p.struckBoon : undefined;
   hud.reviveTokens = w.reviveTokens;
   hud.downedT = a.downed ? (p.autoReviveT >= 0 ? p.autoReviveT : p.downedT) : -1;
   hud.lastStand = a.downed && !p.lastStandUsed && lastStandActive(w, p);

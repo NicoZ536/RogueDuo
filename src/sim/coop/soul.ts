@@ -96,7 +96,7 @@ function isResonance(w: World, p: PlayerState): boolean {
 export function soulActUsable(w: World, p: PlayerState): boolean {
   const def = p.soulAct;
   if (!def || !p.up || !w.rules.combat) return false;
-  if (p.soulActCd > 0 || !soulActUnlocked(w, def) || !scripts.has(def.script)) return false;
+  if (p.soulActCd > 0 || p.soulActLock > w.time || !soulActUnlocked(w, def) || !scripts.has(def.script)) return false;
   return w.soulEnergy >= soulActCost(w, p, def);
 }
 

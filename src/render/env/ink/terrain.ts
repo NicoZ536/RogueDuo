@@ -4,6 +4,8 @@
  */
 import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
 import type { Texture } from 'three';
+import { drainSteps } from '../../core/steps';
+import type { Steps } from '../../core/steps';
 import { Tile } from '../../../sim/api';
 import type { RoomLayout } from '../../../sim/api';
 import { InkMat } from '../../ink/glsl';
@@ -177,6 +179,11 @@ export interface BankStyle {
 }
 
 export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): void {
+  drainSteps(buildBankSteps(chunks, layout, style));
+}
+
+/** The same in resumable pieces (part of a lattice row at a time). */
+export function* buildBankSteps(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): Steps {
   const { w: W, h: H } = layout;
   const bank = new Bank(layout);
   const S = 0.5;
@@ -184,7 +191,10 @@ export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankSt
   const ny = Math.round((H + MARGIN * 2) / S) + 1;
   const height = new Float32Array(nx * ny);
   const px = (i: number): number => -MARGIN + i * S;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) height[j * nx + i] = bank.height(px(i), px(j));
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) height[j * nx + i] = bank.height(px(i), px(j));
+    yield;
+  }
   const hAt = (i: number, j: number): number => height[Math.max(0, Math.min(ny - 1, j)) * nx + Math.max(0, Math.min(nx - 1, i))] as number;
   const normal = (i: number, j: number): [number, number, number] => {
     const dx = (hAt(i + 1, j) - hAt(i - 1, j)) / (2 * S);
@@ -197,6 +207,7 @@ export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankSt
   const rock = new Color(style.rock);
   const rockDark = new Color(style.rockDark);
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    if ((i & 31) === 31) yield;
     const h00 = hAt(i, j);
     const h10 = hAt(i + 1, j);
     const h11 = hAt(i + 1, j + 1);
