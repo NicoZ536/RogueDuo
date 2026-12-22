@@ -19,6 +19,8 @@ import { qrCard } from './common';
 export interface JoinAssistOptions {
   /** May the "bring the partner back" button be shown right now? Default: never. */
   offer?(state: LobbyState): boolean;
+  /** Does everything stand still for the partner, so that a request may cover the screen? Default: while reconnecting. */
+  waiting?(state: LobbyState): boolean;
   /** Sessions without a signaling service: start the two-way code exchange (no button without it). */
   exchange?(): void;
 }
@@ -26,7 +28,7 @@ export interface JoinAssistOptions {
 export interface JoinAssist {
   /** Show QR code and code of the open lobby (no-op without one). Closes itself when the partner is back. */
   invite(): void;
-  /** Conditions behind `offer` changed. */
+  /** Conditions behind `offer` or `waiting` changed. */
   refresh(): void;
   dispose(): void;
 }
@@ -101,7 +103,8 @@ export function attachJoinAssist(ui: UiRoot, session: NetSession, opts: JoinAssi
         ui.ctx.audio.play('ui_confirm');
       }
     }
-    requestEl.classList.toggle('is-center', state.link === 'reconnecting' || invite?.open === true);
+    const waiting = state.link === 'reconnecting' && (opts.waiting?.(state) ?? true);
+    requestEl.classList.toggle('is-center', waiting || invite?.open === true);
 
     // way back for the partner: only while the lobby can take somebody in
     const seatFree = state.link === 'reconnecting' || state.link === 'signaling' || state.link === 'idle';

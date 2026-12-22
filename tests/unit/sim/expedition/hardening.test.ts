@@ -5,6 +5,7 @@ import { PickupKind, Tile } from '../../../../src/sim/api';
 import { circleBlocked } from '../../../../src/sim/movement';
 import { dropPickup } from '../../../../src/sim/interact';
 import { playerDowned } from '../../../../src/sim/coop/revive';
+import { addBoon } from '../../../../src/sim/players/player';
 import { finishFinale } from '../../../../src/sim/expedition/finale';
 import { Bots, Btn, begin, campaign, drain, gotoRoom, loadout, mkSim, place, scene, stepN, stepSec, type ExpeditionScene } from './kit';
 
@@ -140,6 +141,61 @@ describe('joining partner', () => {
   });
 });
 
+describe('returning partner', () => {
+  const boon = () => DB.boons.all().find((b) => b.rarity === 'common')!.id;
+  const leaveHurt = () => {
+    const sim = duo();
+    begin(sim, {});
+    const p = sim.world.players[1]!;
+    addBoon(sim.world, p, boon());
+    p.actor.hp = p.actor.maxHp * 0.5;
+    p.potions = 0;
+    p.ultCharge = 40;
+    sim.setPlayer(1, null);
+    stepN(sim, 5);
+    return sim;
+  };
+
+  it('finds boons, wounds, potions and ultimate charge as they were left', () => {
+    const sim = leaveHurt();
+    sim.setPlayer(1, loadout('arkanistin'));
+    const p = sim.world.players[1]!;
+    expect(p.boons[boon()]).toBe(1);
+    expect(p.actor.hp / p.actor.maxHp).toBeCloseTo(0.5, 2);
+    expect(p.potions).toBe(0);
+    expect(p.ultCharge).toBe(40);
+  });
+
+  it('another player or class starts fresh', () => {
+    const other = leaveHurt();
+    other.setPlayer(1, { ...loadout('arkanistin'), name: 'Jemand anderes' });
+    expect(other.world.players[1]!.boons).toEqual({});
+    const cls = leaveHurt();
+    cls.setPlayer(1, loadout('vernichter'));
+    expect(cls.world.players[1]!.boons).toEqual({});
+  });
+
+  it('nothing is carried into the hub or the next expedition', () => {
+    const sim = leaveHurt();
+    sim.enterHub();
+    begin(sim, {});
+    sim.setPlayer(1, loadout('arkanistin'));
+    const p = sim.world.players[1]!;
+    expect(p.boons[boon()]).toBeUndefined();
+    expect(p.actor.hp).toBe(p.actor.maxHp);
+  });
+
+  it('who left while bleeding out comes back barely standing', () => {
+    const sim = duo();
+    begin(sim, {});
+    playerDowned(sim.world, sim.world.players[1]!);
+    sim.setPlayer(1, null);
+    sim.setPlayer(1, loadout('arkanistin'));
+    const p = sim.world.players[1]!;
+    expect(p.up).toBe(true);
+    expect(p.actor.hp / p.actor.maxHp).toBeCloseTo(0.3, 2);
+  });
+});
 
 describe('finale', () => {
   const end = (flags: string[]): string[] => {

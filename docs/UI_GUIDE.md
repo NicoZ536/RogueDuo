@@ -167,6 +167,8 @@ Freiere Dialoge: `ui.modal({ title, body, actions })`.
 
 **Toasts:** `ctx.toast('Gespeichert.', 'good')`; Stile `info` · `good` · `bad` · `loot`. Mit Aktion oder als
 ersetzbarer Status: `ui.toast(text, 'info', { key: 'sync', sticky: true, action: { label, run } })`. Höchstens drei sichtbar.
+`keep: true` hält eine Meldung auch über offenen Fenstern und beim Wechsel des Bildschirms sichtbar (Verbindung,
+Expeditionsvorschlag); nur für Dinge, die der Spieler nicht verpassen darf.
 Ist der Anlass vorbei, nimmt `ui.dismissToast('sync')` die Meldung zurück.
 
 **Listen:** `scrollArea` + `listRow`; lange Listen (Inventar) seitenweise oder virtualisiert rendern und bei

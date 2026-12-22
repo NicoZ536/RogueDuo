@@ -304,7 +304,7 @@ export class LobbyJoinScreen extends Screen {
           detail,
           retryable ? retryButton(retry) : null,
           button({ label: offline ? 'Neu scannen' : 'Anderen Code scannen', icon: 'camera', variant: retryable ? 'secondary' : 'primary', onClick: () => (offline ? this.showOfflineScan() : this.showScan()) }),
-          code === 'version_mismatch' ? button({ label: 'App neu laden', icon: 'swap', onClick: () => reloadApp() }) : null,
+          code === 'version_mismatch' ? button({ label: 'App neu laden', icon: 'swap', onClick: () => void reloadApp() }) : null,
           offline ? null : button({ label: 'Offline-Modus (ohne Internetdienst)', icon: 'qr', onClick: () => this.showOfflineScan() }),
         ),
       ),

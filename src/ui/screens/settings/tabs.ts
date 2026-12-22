@@ -118,8 +118,10 @@ export function graphicsTab(t: TabContext): Child[] {
         const name = PRESET_NAMES[r.preset as GraphicsPreset] ?? r.preset;
         ctx.toast(`Leistungstest: ${fmtInt(r.score)} Punkte – empfohlen: ${name}`, 'good');
       } catch (err) {
-        console.error('[settings] benchmark failed', err);
-        if (!scope.disposed) ctx.toast('Der Leistungstest konnte nicht abgeschlossen werden.', 'bad');
+        // the app explains expected endings itself (cancelled, app in the background, device too slow)
+        const notice = err instanceof Error && err.name === 'BenchmarkNotice' ? err.message : null;
+        if (!notice) console.error('[settings] benchmark failed', err);
+        if (!scope.disposed) ctx.toast(notice ?? 'Der Leistungstest konnte nicht abgeschlossen werden.', notice ? 'info' : 'bad');
       } finally {
         running = false;
         if (!scope.disposed) {

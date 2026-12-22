@@ -39,7 +39,7 @@ import { setLobbyStartHooks } from '@/ui/screens/lobby/common';
 import { attachJoinAssist, type JoinAssist } from '@/ui/screens/lobby/joinAssist';
 import { registerCoreScreens } from '@/ui/screens/register';
 import { forgetRejoin, rejoinText, rememberRejoin } from '@/ui/screens/rejoin';
-import { setAppReload } from '@/ui/screens/reload';
+import { setAppReload, updateInstalled } from '@/ui/screens/reload';
 import { ClassOverviewPanel } from '@/ui/screens/classes/screens';
 
 const SECRET = 'h4Jq0ZxW2mB7c9LkT1vN8A';
@@ -253,6 +253,29 @@ describe('join link across a reload', () => {
   });
 });
 
+describe('"App neu laden"', () => {
+  it('waits until a version that was just found is downloaded, but not forever', async () => {
+    const worker = Object.assign(new EventTarget(), { state: 'installing' });
+    let installing: unknown = worker;
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: async () => ({ installing }) } });
+    try {
+      let done = false;
+      const wait = updateInstalled().then(() => (done = true));
+      await flush();
+      expect(done).toBe(false);
+      worker.state = 'installed';
+      worker.dispatchEvent(new Event('statechange'));
+      await wait;
+      worker.state = 'installing';
+      await updateInstalled(5);
+      installing = null;
+      await updateInstalled();
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    }
+  });
+});
+
 describe('guest: back into the session after a restart of the app', () => {
   it('the main menu offers the last session until it is left on purpose', async () => {
     setup({ net: { scenario: 'partner' } });
@@ -322,6 +345,19 @@ describe('host: join assist on top of the running game', () => {
     s.patch({ pendingJoin: { name: 'Fremder' } });
     button(card, 'Ablehnen').click();
     expect(confirm).toHaveBeenLastCalledWith(false);
+  });
+
+  it('a request does not cover the screen of a host who already went on alone', () => {
+    setup();
+    const s = hostSession({ link: 'reconnecting', pendingJoin: { name: 'Mira' } });
+    let paused = true;
+    assist = attachJoinAssist(ui, s, { waiting: () => paused });
+    const card = root.querySelector<HTMLElement>('.rd-joinassist__request')!;
+    expect(card.classList.contains('is-center')).toBe(true);
+    paused = false; // 'Allein fortsetzen': the link is still 'reconnecting', the fight runs
+    assist.refresh();
+    expect(card.classList.contains('is-center')).toBe(false);
+    expect(button(card, 'Annehmen')).toBeTruthy();
   });
 
   it('offers code and QR while the seat is empty and closes them when the partner is back', () => {

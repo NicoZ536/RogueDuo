@@ -39,6 +39,7 @@ import { stepPickups } from './interact';
 import { pushOutOfTiles } from './movement';
 import { stepPlayer, usePotion } from './players/control';
 import { createPlayer, recompilePlayer, resetPlayerForRun, type PlayerState } from './players/player';
+import { restoreSeat, saveSeat, type SeatState } from './players/seat';
 import { getSceneFactory, NULL_SCENE, type Scene, type SceneHost } from './scenes/scene';
 import { writeSnapshot } from './snapshot';
 import { stepHazards } from './world/hazards';
@@ -64,6 +65,8 @@ function playerInfo(p: PlayerState, connected: boolean): NonNullable<RunState['p
 
 export class GameSimImpl implements GameSim, SceneHost {
   readonly w: World;
+  /** What players who left the running expedition get back when they return. */
+  private readonly seats: (SeatState | null)[] = [null, null];
   private readonly emptyHuds: (PlayerHud | undefined)[] = [undefined, undefined];
 
   constructor(opts: GameSimOptions) {
@@ -240,6 +243,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     const factory = getSceneFactory(kind);
     if (!factory) throw new Error(`[sim] no scene registered for "${kind}"`);
     if (w.scene.leave) w.scene.leave();
+    this.seats[0] = this.seats[1] = null; // an empty seat is kept only within one expedition
     // run-scoped shared-flag state (see coop/runflags, coop/pact)
     w.runInit = false;
     w.startShards = 0;
@@ -285,6 +289,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     const cur = w.players[player];
     if (!loadout) {
       if (!cur) return;
+      this.seats[player] = w.run.expedition ? saveSeat(cur) : null;
       // remove the player's summons and the actor itself
       for (let i = w.actors.length - 1; i >= 0; i--) {
         const a = w.actors[i];
@@ -309,6 +314,9 @@ export class GameSimImpl implements GameSim, SceneHost {
         p.actor.y = partner.actor.y;
         pushOutOfTiles(p.actor, p.actor.radius, w.layout, false);
       }
+      const seat = this.seats[player];
+      this.seats[player] = null;
+      if (seat && restoreSeat(w, p, seat)) w.run.players[player] = playerInfo(p, true);
       w.scene.onPlayerJoined?.(p);
     }
   }

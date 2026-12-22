@@ -254,10 +254,11 @@ export class ClientSession extends SessionBase {
   /**
    * Serverless mode: this side only learns that the players are exchanging codes once it has scanned the new code
    * of the host. Walking over, opening the camera and aiming easily outlasts the normal window, and without a
-   * signaling service there is no other way back into the running session – so leave the time for one exchange.
+   * signaling service there is no other way back into the running session – so leave the time to begin an exchange
+   * (which is what the app shows, see offlineGuestWindowMs) and to finish one that began at the last moment.
    */
   protected override reconnectLimitMs(): number {
-    return this.cfg.reconnectWindowMs + (this.signaling ? 0 : this.deps.tuning.manualAnswerWaitMs);
+    return this.cfg.reconnectWindowMs + (this.signaling ? 0 : 2 * this.deps.tuning.manualAnswerWaitMs);
   }
 
   protected beginReconnect(): void {

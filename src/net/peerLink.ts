@@ -76,6 +76,8 @@ const UNRELIABLE_HIGH_WATER = 64 * 1024;
 /** Upper bound for candidates held back until their remote description arrives (hostile / runaway peers). */
 const MAX_HELD_CANDIDATES = 32;
 const END_OF_CANDIDATES_DELAY_MS = 1500;
+/** Without any candidate `waitIceComplete` waits this many times its normal limit. */
+const FIRST_CANDIDATE_PATIENCE = 6;
 
 /** ICE username fragment of an SDP ('' when absent). */
 export function ufragOf(sdp: string | null | undefined): string {
@@ -390,7 +392,7 @@ export class PeerLink implements LinkLike {
   }
 
   /**
-   * Resolves when gathering is complete, after `timeoutMs`, or — because some browsers report 'complete' only
+   * Resolves when gathering is complete, after `timeoutMs` (later if there is no candidate at all yet), or — because some browsers report 'complete' only
    * after many seconds — once candidates stopped arriving for a moment and nothing better can be expected
    * (no ICE servers configured, or a server-reflexive / relay candidate is already there).
    */
@@ -407,8 +409,10 @@ export class PeerLink implements LinkLike {
       };
       const poll = setInterval(() => {
         const now = Date.now();
-        if (now - started >= timeoutMs) return finish();
+        const waited = now - started;
         const quiet = this.lastCandidateAt > 0 && now - this.lastCandidateAt >= 400;
+        // without any candidate the code leads nowhere: a slow device gets more time for the first one
+        if ((quiet && waited >= timeoutMs) || waited >= timeoutMs * FIRST_CANDIDATE_PATIENCE) return finish();
         const best = !this.hasIceServers || this.seenTypes.has('srflx') || this.seenTypes.has('relay');
         if (quiet && best) finish();
       }, 50);

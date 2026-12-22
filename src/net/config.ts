@@ -79,6 +79,11 @@ export const DEFAULT_TUNING: Readonly<NetTuning> = Object.freeze({
   pbkdf2Iterations: 100000,
 });
 
+/** Serverless mode: how long a guest that lost the host may begin a new code exchange (it then gets the time to finish it). */
+export function offlineGuestWindowMs(cfg: Pick<NetConfig, 'reconnectWindowMs'>): number {
+  return cfg.reconnectWindowMs + DEFAULT_TUNING.manualAnswerWaitMs;
+}
+
 function isStringArray(v: unknown): v is string[] {
   return Array.isArray(v) && v.every((x) => typeof x === 'string');
 }

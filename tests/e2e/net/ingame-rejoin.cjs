@@ -125,6 +125,7 @@ async function kill(page, host) {
     await tap(guest, /^Zurück zu deinem Partner/);
     await host.locator('.rd-joinassist__request').waitFor({ timeout: WAIT });
     await shot(host, '06-host-request-fighting');
+    if (await host.locator('.rd-joinassist__request.is-center').count()) throw new Error('the request covers a running fight');
     await tap(host, 'Annehmen');
     await together(host, guest, 'fluesterwald');
     console.log('ok    back through the main menu');

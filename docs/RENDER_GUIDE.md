@@ -26,7 +26,7 @@ src/render/
   env/                Umgebungs-Registry, Default-Kit, Prop-/Interactable-Visuals, Atmosphäre
   env/ink/            InkEnvironment (RegionLook), Böschung, Bepflanzung, räumliche Chunks
   env/ground/         Boden-Maler: Striche, Pflaster, Sonderkacheln; Einstieg env/inkGround.ts
-  env/kits/           fluesterwald (Referenz), generic (alle Szenen ohne eigenen Look)
+  env/kits/           ein Ordner je Gebiet (fluesterwald = Referenz), hub, training, shared; generic (Szenen ohne eigenen Look)
   vfx/                VFX-Registry, VFX-Layer, Telegraphs (system.ts), gezeichnete Pulse (inkPulses.ts)
   portrait/studio.ts  createPortrait (geteiltes Offscreen-Ziel, kein zweiter Kontext)
   harness/            Dev-Harness (render-harness.html)
@@ -233,7 +233,8 @@ handleHazard?, setQuality?, dispose() }`.
 **Gebietslook:** Neue Gebiete schreiben kein eigenes Kit, sondern einen `RegionLook` und registrieren
 `new InkEnvironment(layout, ctx, look)` (`env/ink/inkEnvironment.ts`). Der Look enthält Lichtprofil, `GroundStyle`,
 `BankStyle`, `species` (Bepflanzung der Wandmasse), `groundInfo` (Kontakt, Schatten und Leuchten je Requisite), `growth`,
-`pools`, `atmosphere`, `tall` (Regex für das Sichtfenster), `remap`, `lowStandIn`. Vorlage: `env/kits/fw/look.ts`. Szenen ohne
+`pools`, `atmosphere`, `tall` (Regex: was vor den Helden zurückweicht), `groundShade` (Mindestton des begehbaren Bodens), `bank.rise` (Höhe der
+Böschungen), `propTint`, `remap`, `lowStandIn`; Pflanzenarten mit `front: true` wachsen nur im Vordergrund unter dem Spielfeld. Vorlage: `env/kits/fw/look.ts`. Szenen ohne
 eigenen Look bekommen `genericLook()` (`env/kits/generic.ts`). Statische Requisiten werden in 8-m-Chunks verschmolzen und werfen
 keinen Echtzeitschatten: Ihr Schatten ist in die Lichtkarte des Raums gebacken.
 
@@ -258,7 +259,7 @@ nach Nähe/Stärke mit Ein-/Ausblenden. Die Anzahl der THREE-Lichter ändert sic
   Gemessen im Harness mit 30 Gegnern (`count=30`): 115 Draw Calls, 277 k Dreiecke, 4 Lichter, 22 Programme.
 - Keine Allokationen in `render()`: Visuals/Instanzen poolen, Batches benutzen, keine Closures/Arrays pro Frame.
 - Ein Programm für alle Figuren (`createCharacterMaterial`: pro Instanz nur Uniform-Träger; `customProgramCacheKey`
-  nicht verändern), eines für alle statischen Teile (`getPropMaterial`) plus die Variante mit Sichtfenster (`getTallPropMaterial`). Neue Materialien = neue Programme → begründen.
+  nicht verändern), eines für alle statischen Teile (`getPropMaterial`) plus die Varianten für Hohes (`getCutPropMaterial` weicht zurück, `getTallPropMaterial` rastert aus). Neue Materialien = neue Programme → begründen.
 - Keine Lichter zur Laufzeit hinzufügen/entfernen, `visible` von Lichtern nicht umschalten (Intensität 0 setzen).
 - Statisches mergen oder instanzieren; transparente Effekte nur additiv über die Batches (keine Sortierung nötig).
 - Schatten: nur das Key-Licht; Figuren werfen nur innerhalb des Schatten-Frustums; `low` nutzt Blob-Schatten.
@@ -287,7 +288,7 @@ der Harness selbst (`harness/fixtures.ts`), nicht `src/data/content`.
   sind unbestätigt; der RGBA8-Fallback ist implementiert, aber nicht separat getestet.
 - Umgebungen: Nur der Flüsterwald hat einen eigenen Look; Zuflucht, Training und Gebiete 2–7 laufen über `genericLook()`.
   `fog: 'volumetric'`, `liquids`, `ao`, `weather` wertet der Kern nicht aus. Nebel ist `FogExp2` plus Nebelflächen.
-- Der Raumaufbau (Boden malen, pflanzen, verschmelzen) läuft am Stück auf dem Hauptfaden, siehe LOOK.md §12.
+- Der Raumaufbau (Boden malen, pflanzen, verschmelzen) läuft in kleinen Schritten hinter der Blende, siehe PERFORMANCE.md §11.
 - VFX: nur Default-Pulse, kein Partikelsystem; `QualitySettings.particles` wird vom Kern nicht ausgewertet.
 - Elite: farbiger Fresnel-Rand + Bodenrune in Affixfarbe, zusätzlich zur Tuschekontur, die jede Figur hat.
 - Zweihandwaffen: die linke Hand folgt per Pose, nicht per IK.

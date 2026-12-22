@@ -1,6 +1,6 @@
 /** Public surface of the networking module (see ./api.ts for the contract and docs/NETWORKING.md). */
 export * from './api';
-export { DEFAULT_NET_CONFIG, DEFAULT_TUNING, applyUserNetwork, loadNetConfig, mergeNetConfig, normalizeTurnUrl } from './config';
+export { DEFAULT_NET_CONFIG, DEFAULT_TUNING, applyUserNetwork, loadNetConfig, mergeNetConfig, normalizeTurnUrl, offlineGuestWindowMs } from './config';
 export type { LoadNetConfigOptions, NetTuning } from './config';
 export { LobbyFailure, toLobbyFailure } from './errors';
 export { createNetFactory } from './factory';

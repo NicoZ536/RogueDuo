@@ -10,7 +10,7 @@ import { EntKind, type RoomLayout, type SimEvent } from '../sim/api';
 import { createGameRenderer, QUALITY_PRESETS, cloneQuality } from '../render';
 import type { FrameView, GameRenderer, QualitySettings } from '../render/api';
 import { createAudioBus, createAudioDirector, type AudioDirector } from '../audio';
-import { createNetFactory, loadNetConfig, type NetFactoryEx } from '../net';
+import { createNetFactory, loadNetConfig, offlineGuestWindowMs, type NetFactoryEx } from '../net';
 import type { NetConfig, NetSession } from '../net/api';
 import { createProfileStore } from '../save';
 import type { Settings } from '../save/schema';
@@ -18,8 +18,9 @@ import { refreshQuests, setActiveClass } from '../meta';
 import { attachJoinAssist, type JoinAssist } from '../ui/screens/lobby/joinAssist';
 import { handshakeOf } from '../ui/screens/lobby/common';
 import { forgetRejoin, touchRejoin } from '../ui/screens/rejoin';
-import { setAppReload } from '../ui/screens/reload';
+import { setAppReload, updateInstalled } from '../ui/screens/reload';
 import { ReconnectQr } from '../ui/game/reconnectQr';
+import { BenchmarkNotice, benchmarkNotice, openBenchScreen } from './benchScreen';
 import { AppearanceSync } from './session/appearance';
 import { setCutsceneReplayHook } from '../ui/panels/codex';
 import { replayCutscene } from '../ui/game/replay';
@@ -68,6 +69,7 @@ class App {
   private readonly monitor: PerfMonitor;
   private readonly quality: DynamicQuality;
   private lastGraphicsJson = '';
+  private benchmarking = false;
   /** Seconds until the hub is checked for a portal object (-1 = no check pending). */
   private portalCheck = -1;
 
@@ -137,7 +139,9 @@ class App {
     renderer.setActive(true);
     this.monitor.reset();
     this.loop.notifySession(game);
-    ui.show('game', { reconnectWindow: this.netConfig.reconnectWindowMs / 1000 });
+    // offline the guest waits longer than the host: only a new code exchange can bring it back
+    const offlineGuest = game.role === 'client' && handshakeOf(game.session) !== null;
+    ui.show('game', { reconnectWindow: (offlineGuest ? offlineGuestWindowMs(this.netConfig) : this.netConfig.reconnectWindowMs) / 1000 });
     if (game.session) this.attachRejoin(game, game.session);
   }
 
@@ -155,12 +159,15 @@ class App {
     const assist: JoinAssist = attachJoinAssist(ui, session, {
       // over a running fight the button would sit on the controls; offline the overlay has its own button
       offer: (s) => codes === null && (ui.topPanel === 'pause' || (!handshake && s.link === 'reconnecting' && game.run.paused)),
+      // a host who went on alone is fighting although the link still tries to come back
+      waiting: () => game.run.paused,
       exchange: handshake
         ? () => {
             codes = new ReconnectQr(this.ctx, session, handshake, 'host', () => {
               codes = null;
               assist.refresh();
             });
+            codes.el.style.zIndex = 'var(--rd-z-modal)'; // above the pause menu, below the messages about the exchange
             ui.root.appendChild(codes.el);
           }
         : undefined,
@@ -304,21 +311,28 @@ class App {
   }
 
   async runBenchmark(): Promise<{ score: number; preset: string }> {
-    if (this.game) throw new Error('Der Leistungstest kann nur außerhalb einer Sitzung gestartet werden.');
+    if (this.game) throw new BenchmarkNotice('Der Leistungstest geht nur im Hauptmenü, nicht während einer Sitzung.');
+    if (this.benchmarking) throw new BenchmarkNotice('Der Leistungstest läuft bereits.');
+    this.benchmarking = true;
     this.loop.stop();
     this.quality.setEnabled(false);
+    const abort = new AbortController();
+    const screen = openBenchScreen(this.canvasPark, () => abort.abort());
     try {
-      const report = await runBenchmark(this.renderer, {
-        onProgress: (fraction, label) => this.ui.toast(`Leistungstest: ${label} (${Math.round(fraction * 100)} %)`, 'info', { key: 'benchmark' }),
-      });
+      const report = await runBenchmark(this.renderer, { signal: abort.signal, onProgress: (fraction, label) => screen.progress(fraction, label) });
       const preset = presetFromReport(report);
-      if (!preset) throw new Error('Der Leistungstest wurde unterbrochen (App im Hintergrund?). Bitte erneut starten.');
+      if (!preset) throw benchmarkNotice(report.invalidReason);
       this.profile.updateSettings((s) => {
         s.graphics.autoPreset = preset;
         s.graphics.benchmarkScore = report.score;
       });
       return { score: report.score, preset };
+    } catch (err) {
+      if (abort.signal.aborted) throw new BenchmarkNotice('Leistungstest abgebrochen.');
+      throw err;
     } finally {
+      screen.close();
+      this.benchmarking = false;
       this.applySettings(true);
       this.loop.start();
     }
@@ -445,7 +459,9 @@ export async function boot(): Promise<void> {
   const pwa = initPwa(app.ui, { beforeReload: () => profile.flush() });
   // "App neu laden" after a version mismatch: look for the new version first, otherwise the old one starts again
   setAppReload(async () => {
+    app.ui.toast('Neue Version wird geladen …', 'info', { key: 'pwa-update' });
     await Promise.race([pwa.checkForUpdate(), new Promise((r) => setTimeout(r, 3000))]);
+    await updateInstalled();
     await pwa.applyUpdate();
   });
   app.director.setScene('main_menu');

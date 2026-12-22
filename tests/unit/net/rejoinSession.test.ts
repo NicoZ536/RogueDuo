@@ -82,6 +82,21 @@ describe('partner had to restart the app', () => {
     await waitFor(() => texts(w.host).includes('hin'), 1000);
   });
 
+  it('serverless: an exchange the guest begins late in its window still gets its full time', async () => {
+    const wait = 700;
+    const w = await connected({ cfg: { reconnectWindowMs: 200 }, tuning: { manualAnswerWaitMs: wait } });
+    serverless(w.host.session, w.client.session);
+    w.client.session.debugAbortLink();
+    await waitFor(() => w.client.session.state.link === 'reconnecting', 1500);
+    const offer = w.host.session.manualDriver().createOffer();
+    await sleep(200 + wait - 100); // the camera opens now, the display promises `wait` from here
+    await sleep(wait - 300);
+    expect(w.client.session.state.link).toBe('reconnecting');
+    await w.host.session.manualDriver().acceptAnswer(await w.client.session.manualDriver().acceptOffer(await offer));
+    await waitFor(() => w.client.session.state.link === 'connected', 2000);
+    expect(w.client.connected).toEqual([false, true]);
+  });
+
   it('serverless: the guest does not wait forever', async () => {
     const w = await connected({ cfg: { reconnectWindowMs: 200 }, tuning: { manualAnswerWaitMs: 400 } });
     serverless(w.host.session, w.client.session);

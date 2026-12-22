@@ -138,7 +138,7 @@ Eine einzelne Lücke über 1 s wird nicht als Bild gezählt und verdirbt den Lau
 ### Zustand danach
 
 Wiederhergestellt wird: die vorherige `QualitySettings` (immer); Layout und dynamische Auflösung nur, wenn sie in
-`opts.restore` übergeben werden — der Render-Vertrag kann beides nicht auslesen (siehe §11). Ohne `restore.layout`
+`opts.restore` übergeben werden — der Render-Vertrag kann beides nicht auslesen (siehe §12). Ohne `restore.layout`
 bleibt der Testraum im Renderer geladen, ohne `restore.dynamicResolution` bleibt die dynamische Auflösung aus.
 Der Test ruft `renderer.setActive(true)`.
 
@@ -378,7 +378,34 @@ im Bild), vollständiger Leistungstest mit plausiblem Bericht, Wiederherstellung
 Abbruch (`AbortError`), versteckter Tab (ungültiger Bericht), Qualitätsregler (Leiter bewegt sich, kein Raumaufbau im
 laufenden Raum, Overlay zeigt die Stufe, `dispose()` stellt die Basis her). Es prüft **keine** Bildraten.
 
-## 11. Bekannte Grenzen und fehlende Renderer-Hooks
+## 11. Raumaufbau und Last bei vielen Figuren
+
+**Aufbau in Schritten** (`src/render/core/steps.ts`): Lange Arbeiten sind Generatoren, die zwischen kleinen Stücken
+`yield` rufen; der `StepRunner` verteilt sie auf Bilder (Budget 6 ms, ein Abschnitt endet bei 70 %). `drainSteps` führt
+dieselbe Arbeit am Stück aus (Tests, Werkzeuge). Umgebungs-Kits bekommen den Runner über `EnvContext.steps`.
+
+- `renderer.setLayout()` liefert ein Promise; die App blendet erst danach auf. Ein überholter Aufbau bricht sauber ab.
+- Der Boden wird in einem Worker mit `OffscreenCanvas` gemalt (`env/ink/ground.worker.ts`). Fehlt `OffscreenCanvas`,
+  läuft derselbe Generator schrittweise im Haupt-Thread. Texturen werden in Streifen hochgeladen, Puffer einzeln.
+- `renderer.preload(scene)` baut Heldenmodelle, Gegner der Szene und Shader vorab. Der Titelbildschirm ruft es für `hub`.
+- Muster-Objekte (`core/warmup.ts`) halten Shader zwischen Räumen am Leben.
+
+**Mengen-Geometrie** (`entities/lod.ts`): Ab 12 sichtbaren Gegnern zeigen gewöhnliche Gegner eine vereinfachte Fassung,
+unter 9 wieder die volle. Helden, Elite und Bosse bleiben immer voll. Die Schattenkarte nutzt eine noch gröbere Fassung.
+
+**Konturen unter voller Auflösung:** Auf `low` und `medium` ist die Tuschekontur ein eigener, geglätteter Durchgang in
+Szenenauflösung. `ao` steuert Falten- und Diagonalkonturen, `liquids` die einfache oder volle Wasserfläche.
+
+| Messung (Software-Rendering, `high`) | vorher | jetzt |
+|---|---|---|
+| Raumwechsel, längster Block | 992–1342 ms | 20–98 ms (Maschine unter Last) |
+| 30 Gegner, Dreiecke | 261 k | 207 k (109 Draw Calls) |
+| Textur-Lesezugriffe je Pixel, Szene | 20,1 | 12,3 |
+| 40 Raumwechsel | – | Geometrien 101–103, Texturen 17, kein Zuwachs |
+
+Auf einem Gerät ist davon noch nichts gemessen.
+
+## 12. Bekannte Grenzen und fehlende Renderer-Hooks
 
 - **Kein Gerätewert vorhanden.** Budgets, Schwellen und Stufenwerte sind begründete Annahmen bis zum Gerätetest.
 - **GPU-Zeit:** nur über `RenderStats.gpuMs` (Timer-Query). In Safari/iOS nicht verfügbar → `gpuMs = −1`, der
@@ -392,12 +419,14 @@ laufenden Raum, Overlay zeigt die Stufe, `dispose()` stellt die Basis her). Es p
   vergleichbar.
 - **`frameCpuMs`** misst über den Loop-Adapter erst ab dem `frame`-Hook, also ohne `game.update()` (Sim). Für die
   volle JS-Zeit muss die Schleife `monitor.beginFrame()` am Anfang des Animation-Frames rufen.
-- **Umgebungs-Kits ohne `setQuality`:** wichtigster fehlender Hook. Solange kein Kit `EnvironmentInstance.setQuality`
-  umsetzt, kostet jede Änderung von Details / Nebel / Flüssigkeiten / Wetter einen Raumaufbau (siehe §4, Raumstufen).
+- **Raumstufen des Reglers:** `setQuality` wirkt inzwischen auf den stehenden Raum, ein Neuaufbau ist nicht mehr nötig.
+  Der Regler hält Zierwerk- und Nebelstufen trotzdem bis zum nächsten Raum zurück (`onRoomChange`), weil Pflanzen
+  sonst mitten im Kampf sichtbar kommen und gehen.
+- **Erster Besuch eines Gebiets:** einzelne Requisiten (Riesenbaum, Kronen) entstehen in einem Stück und überschreiten
+  das Schrittbudget von 6 ms. Das geschieht hinter der Blende.
 - **Fehlende Hooks im Render-Vertrag** (alle umgehbar, siehe `opts.restore`): kein Getter für das aktuelle Layout,
   für den Zustand der dynamischen Auflösung (an/aus, Ziel) und für `setOptions`/`setActive`; `RenderStats` nennt
   weder die Scale-Grenzen der dynamischen Auflösung noch, ob ein GPU-Timer existiert. Wünschenswert für genauere
   Messung auf iOS: eine GPU-Rückstau-Messung per `fenceSync` im Renderer (unabhängig von Timer-Queries).
-- **App-Anbindung offen** (`src/app`, nicht Teil dieses Bereichs): Qualitätsregler einhängen; beim Leistungstest
-  `onProgress` an den Benchmark-Screen reichen und den Canvas dort anzeigen; `GameLoop` hat keinen Hook vor
-  `game.update()`.
+- **App-Anbindung:** Monitor, Qualitätsregler und Leistungstest sind in `src/app/boot.ts` verdrahtet; der Test startet unter
+  Einstellungen → Grafik.
