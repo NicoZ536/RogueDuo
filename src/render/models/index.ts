@@ -9,6 +9,7 @@ import './recipes/fluesterwald';
 import './recipes/aschelande';
 import './recipes/npcs';
 import './recipes/versunkenes_reich';
+import './recipes/vergessene_wueste';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';
