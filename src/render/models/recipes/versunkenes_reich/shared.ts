@@ -6,32 +6,32 @@ import { tine } from '../../anatomy';
 import type { Palette, PartDef, Vec3Tuple } from '../../types';
 
 export const VM = {
-  verdi: 0x5c9080,
-  verdiLight: 0x8fbfa9,
-  verdiDark: 0x3d655c,
-  bronze: 0x75593a,
+  verdi: 0x73897a,
+  verdiLight: 0xa6b9a0,
+  verdiDark: 0x4b5e55,
+  bronze: 0x7a5c3c,
   bronzeLight: 0xa88652,
   bronzeDark: 0x463729,
-  rust: 0x92533a,
+  rust: 0x8f4f38,
   shell: 0xd8cfb9,
   shellMid: 0xb3a88f,
   shellDark: 0x8d8470,
   coral: 0xc56e5b,
   coralLight: 0xe2a792,
   coralDark: 0x8a4a45,
-  kelp: 0x3f6a4a,
-  kelpDark: 0x2c4a3b,
+  kelp: 0x56663f,
+  kelpDark: 0x3c4a35,
   silt: 0x3b4d46,
   siltDark: 0x26342f,
-  petrol: 0x2f5560,
-  petrolDark: 0x1f3a43,
+  petrol: 0x3c5058,
+  petrolDark: 0x2b3a42,
   cloth: 0xa59d89,
   clothDark: 0x6f6b5e,
   veil: 0xdfe6e4,
   ermine: 0xc9c5b4,
   crest: 0xc9a05a,
-  sea: 0x9fd6e6,
-  sunglass: 0xf0d48a,
+  sea: 0x5ccdf2,
+  sunglass: 0xffab36,
   void: 0x101519,
 } as const;
 
@@ -63,7 +63,7 @@ export function barnacles(bone: string, c: Vec3Tuple, r: Vec3Tuple, n: number, s
     // tilt +Y onto the outward direction: around Z, then around X
     const rz = -Math.asin(Math.max(-1, Math.min(1, d[0]))) * D;
     const rx = Math.atan2(d[2], d[1]) * D;
-    out.push({ shape: 'cyl', bone, r: s, r2: s * 0.48, h: s * 1.2, sides: 5, pos: [c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], rot: [rx, 0, rz], color: i % 3 === 0 ? VM.shellMid : VM.shell, mat: 'bone', smooth: 0 });
+    out.push({ shape: 'cyl', bone, r: s, r2: s * 0.48, h: s * 1.2, sides: 5, open: true, pos: [c[0] + d[0] * r[0], c[1] + d[1] * r[1], c[2] + d[2] * r[2]], rot: [rx, 0, rz], color: i % 3 === 0 ? VM.shellMid : VM.shell, mat: 'bone', smooth: 0 });
   }
   return out;
 }
@@ -90,7 +90,7 @@ export function coral(bone: string, at: Vec3Tuple, h: number, dir: [number, numb
 }
 
 /** One lame of a pauldron / tasset over the left limb, mirrored. */
-export const lame = (bone: string, pos: Vec3Tuple, r: Vec3Tuple, rot: Vec3Tuple, color: number = VM.verdi, mirror = true): PartDef => ({ shape: 'shell', bone, r, az: [-20, 200], pol: [8, 84], thickness: 0.022, segs: [7, 2], pos, rot, color, mat: 'metal', mirror });
+export const lame = (bone: string, pos: Vec3Tuple, r: Vec3Tuple, rot: Vec3Tuple, color: number = VM.verdi, mirror = true): PartDef => ({ shape: 'shell', bone, r, az: [-20, 200], pol: [8, 84], thickness: 0.022, segs: [6, 1], pos, rot, color, mat: 'metal', mirror });
 
 /** Spoked sluice wheel in the XZ plane of its bone (axis +Y). */
 export function wheel(bone: string, r: number, o: { spokes?: number; tube?: number; color?: number; hub?: number; knobs?: boolean; segs?: number; at?: Vec3Tuple } = {}): PartDef[] {
@@ -113,10 +113,10 @@ export function wheel(bone: string, r: number, o: { spokes?: number; tube?: numb
 }
 
 /** Ring of a pipe or limb. */
-export const ring = (bone: string, pos: Vec3Tuple, r: number, tube: number, rot: Vec3Tuple = [0, 0, 0], color: number = VM.bronze, segs = 12): PartDef => ({ shape: 'torus', bone, r, tube, segs, sides: 4, pos, rot, color, mat: 'metal' });
+export const ring = (bone: string, pos: Vec3Tuple, r: number, tube: number, rot: Vec3Tuple = [0, 0, 0], color: number = VM.bronze, segs = 12): PartDef => ({ shape: 'torus', bone, r, tube, segs, sides: 3, pos, rot, color, mat: 'metal' });
 
 /** Bent pipe. */
-export const pipe = (bone: string, pts: Vec3Tuple[], r: number, color: number = VM.bronze, sides = 6): PartDef => ({ shape: 'loft', bone, path: pts.map((p) => [p[0], p[1], p[2], r]), sides, subdiv: 1, capStart: 'flat', capEnd: 'flat', color, mat: 'metal' });
+export const pipe = (bone: string, pts: Vec3Tuple[], r: number, color: number = VM.bronze, sides = 5): PartDef => ({ shape: 'loft', bone, path: pts.map((p) => [p[0], p[1], p[2], r]), sides, subdiv: 1, capStart: 'flat', capEnd: 'flat', color, mat: 'metal' });
 
 /** The crest of Elar: a sun half sunk in waves, for cloth or metal, facing +Z. */
 export function elar(bone: string, pos: Vec3Tuple, s: number, rot: Vec3Tuple = [0, 0, 0], color: number = VM.crest): PartDef[] {
@@ -165,17 +165,21 @@ export function scallop(bone: string, w: number, h: number, depth: number, ribs:
     }
     quad(tris, pt(i, V, 0), pt(i + 1, V, 0), pt(i + 1, V, 0.05), pt(i, V, 0.05));
     tint.push(1.08, 1.08);
-    const lift = (p: Vec3Tuple): Vec3Tuple => [p[0] * 1.035, p[1] * 1.028, p[2]];
+    // the lit inner edge: a band that stands just behind and above the rim
+    const top = (p: Vec3Tuple): Vec3Tuple => [p[0] * 1.03, p[1] * 1.03, p[2]];
     if (i > 0 && i < U - 1) {
-      quad(rimT, lift(pt(i, V, 0.05)), lift(pt(i + 1, V, 0.05)), lift(pt(i + 1, V, 0.075)), lift(pt(i, V, 0.075)));
-      quad(rimT, pt(i + 1, V - 1, 0.052), pt(i, V - 1, 0.052), lift(pt(i, V, 0.075)), lift(pt(i + 1, V, 0.075)));
+      const [e, f] = [pt(i, V, 0.03), pt(i + 1, V, 0.03)];
+      const [g, k] = [pt(i, V, 0.07), pt(i + 1, V, 0.07)];
+      quad(rimT, e, f, top(f), top(e));
+      quad(rimT, top(e), top(f), top(k), top(g));
+      quad(rimT, k, g, top(g), top(k));
     }
   }
   const out: PartDef[] = [
     { shape: 'tris', bone, tris, tint, color: o.color ?? VM.shell, mat: 'bone' },
     { shape: 'tris', bone, tris: inner, color: o.inside ?? VM.coralLight, mat: 'bone', shade: 0.86 },
     // the ears of the hinge
-    { shape: 'extrude', bone, outline: [[-0.2 * w, -0.02 * h], [0.2 * w, -0.02 * h], [0.16 * w, 0.1 * h], [-0.16 * w, 0.1 * h]], depth: 0.09, bevel: 0.02, pos: [0, 0, depth * 0.34], color: VM.shellMid, mat: 'bone' },
+    { shape: 'extrude', bone, outline: [[-0.13 * w, 0.0], [-0.05 * w, -0.03 * h], [0.05 * w, -0.03 * h], [0.13 * w, 0.0], [0.09 * w, 0.075 * h], [-0.09 * w, 0.075 * h]], depth: 0.07, bevel: 0.02, pos: [0, 0, depth * 0.34], color: VM.shellMid, mat: 'bone' },
   ];
   if (o.rim !== false) out.push({ shape: 'tris', bone, tris: rimT, color: 'accent', emissive: 0.9 });
   return out;
@@ -183,3 +187,14 @@ export function scallop(bone: string, w: number, h: number, depth: number, ribs:
 
 /** Narrow lit eye, mirrored. */
 export const eye = (bone: string, x: number, y: number, z: number, len: number, tilt = 0.012): PartDef => ({ shape: 'loft', bone, path: [[x - len / 2, y, z, 0.006, 0.006], [x, y + tilt * 0.4, z + 0.004, len * 0.3, len * 0.2], [x + len / 2, y + tilt, z - len * 0.35, 0.005, 0.005]], sides: 4, subdiv: 0, color: 'accent', emissive: 1, mirror: true });
+
+/** Heraldic ermine tails: small dark drops lying on an ellipsoid of fur, hanging down. `at` = [azimuth, elevation]. */
+export function tails(bone: string, c: Vec3Tuple, r: Vec3Tuple, at: readonly [number, number][], len = 0.075): PartDef[] {
+  return at.map(([az, el]): PartDef => {
+    const p = (e: number, k: number): Vec3Tuple => [c[0] + Math.sin(az / D) * Math.cos(e / D) * r[0] * k, c[1] + Math.sin(e / D) * r[1] * k, c[2] + Math.cos(az / D) * Math.cos(e / D) * r[2] * k];
+    const span = (len / ((r[0] + r[2]) / 2)) * D;
+    const [a, b] = [p(el, 1.0), p(el - span, 1.02)];
+    const side: Vec3Tuple = [Math.cos(az / D), 0, -Math.sin(az / D)];
+    return { shape: 'loft', bone, path: [[a[0], a[1], a[2], 0.006, 0.006], [(a[0] * 2 + b[0]) / 3, (a[1] * 2 + b[1]) / 3, (a[2] * 2 + b[2]) / 3, 0.016, 0.01], [b[0], b[1], b[2], 0.003, 0.003]], side, sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: 0x2f2c33, mat: 'fur' };
+  });
+}

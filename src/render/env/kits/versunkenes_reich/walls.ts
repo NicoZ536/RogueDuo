@@ -8,6 +8,7 @@
  *   kanal      riveted plates behind bundles of pipes, glowing conduits
  *   thron      blind arcades between engaged columns, gold moulding
  */
+import { leanParts } from '../../../models/recipes/versunkenes_reich/lean';
 import { registerPropVisual } from '../../props';
 import type { PartDef } from '../../../models/types';
 import { pair } from '../shared/build';
@@ -162,9 +163,9 @@ function hedge(w: number, y0: number, y1: number, d: number, seed: number, tone:
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / n;
     const hh = y1 - y0;
-    out.push({ shape: 'sphere', bone: B, r: 1, detail: 2, squash: [w / n / 1.7, hh * 0.56, d * 0.66], pos: [x, y0 + hh * 0.5, 0.1 + (hash(seed + i) - 0.5) * 0.12], noise: [0.2, 3.2, seed % 40 + i], color: tone, shade: 0.82 + hash(seed + i * 3) * 0.26, mat: 'foliage', smooth: 26 });
-    out.push(...coral(x + (hash(seed + i * 5) - 0.5) * 0.3, y1 - 0.3, 0.14, 0.62, seed + i * 7, { arms: 4, fork: 1, r: 0.055, spread: 0.8, color: hash(seed + i) < 0.4 ? VR.coralLight : VR.coral, sides: 4 }));
-    if (i % 2 === 0) out.push(...coral(x + 0.3, y0 + hh * 0.3, 0.46, 0.44, seed + i * 11, { arms: 3, fork: 0, r: 0.05, spread: 1.2, color: VR.coral, sides: 4 }));
+    out.push({ shape: 'sphere', bone: B, r: 1, detail: 1, squash: [w / n / 1.62, hh * 0.58, d * 0.7], pos: [x, y0 + hh * 0.5, 0.1 + (hash(seed + i) - 0.5) * 0.12], noise: [0.2, 3.2, seed % 40 + i], color: tone, shade: 0.82 + hash(seed + i * 3) * 0.26, mat: 'foliage', smooth: 26 });
+    out.push(...coral(x + (hash(seed + i * 5) - 0.5) * 0.3, y1 - 0.3, 0.14, 0.62, seed + i * 7, { arms: 3, fork: 1, r: 0.055, spread: 0.8, color: hash(seed + i) < 0.4 ? VR.coralLight : VR.coral, sides: 4 }));
+    if (i % 2 === 0) out.push(...coral(x + 0.3, y0 + hh * 0.3, 0.46, 0.44, seed + i * 11, { arms: 2, fork: 0, r: 0.05, spread: 1.2, color: VR.coral, sides: 4 }));
   }
   return out;
 }
@@ -252,9 +253,9 @@ function hall(w: number, cls: WallClass, h: number, v: number): P[] {
   // frieze: blue ground, gold wave, cornice
   out.push(plane(w, h - 0.62, h - 0.3, 0.09, VR.cloth), coping(w, h - 0.68, 0.08, 0.1, 0.24, VR.limeLight), coping(w, h - 0.3, -0.02, 0.32, 0.76, VR.limeLight));
   const pts: [number, number, number, number][] = [];
-  const m = w * 6;
+  const m = w * 5 + (w % 2);
   for (let i = 0; i <= m; i++) pts.push([-w / 2 + (i / m) * w, h - 0.46 + (i % 2 === 0 ? 0.06 : -0.06), 0.11, 0.022]);
-  out.push({ shape: 'loft', bone: B, path: pts, sides: 4, subdiv: 1, capStart: 'none', capEnd: 'none', color: VR.crest, mat: 'metal' });
+  out.push({ shape: 'loft', bone: B, path: pts, sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: VR.crest, mat: 'metal' });
   if (v === 3) out.push(weed(0, h - 0.3, 0.3, 6, 1.2, seed, { spread: 0.4, hang: true }));
   return out;
 }
@@ -302,7 +303,9 @@ function corner(theme: VrTheme, cls: WallClass, v: number): P[] {
 export const HEDGE_TOP = 'vrw_hedgetop';
 function hedgeTop(v: number): P[] {
   const out: P[] = [];
-  for (let i = 0; i < 2; i++) out.push({ shape: 'sphere', bone: B, r: 1, detail: 1, squash: [0.42 + hash(v + i) * 0.14, 0.3, 0.42 + hash(v * 3 + i) * 0.14], pos: [(i - 0.5) * 0.44, -0.12 + hash(v * 5 + i) * 0.08, (hash(v * 7 + i) - 0.5) * 0.4], rot: [0, v * 50 + i * 80, 0], noise: [0.24, 2.6, v * 3 + i], color: v % 2 === 0 ? VR.kelp : 0x5b6a58, shade: 0.9 + hash(v + i * 3) * 0.3, mat: 'foliage', smooth: 20 });
+  // one broad cushion or two smaller ones
+  const n = v === 1 ? 2 : 1;
+  for (let i = 0; i < n; i++) out.push({ shape: 'sphere', bone: B, r: 1, detail: 1, squash: [(n === 1 ? 0.6 : 0.42) + hash(v + i) * 0.14, 0.3, 0.46 + hash(v * 3 + i) * 0.14], pos: [(i - (n - 1) / 2) * 0.44, -0.12 + hash(v * 5 + i) * 0.08, (hash(v * 7 + i) - 0.5) * 0.4], rot: [0, v * 50 + i * 80, 0], noise: [0.24, 2.6, v * 3 + i], color: v % 2 === 0 ? VR.kelp : 0x5b6a58, shade: 0.9 + hash(v + i * 3) * 0.3, mat: 'foliage', smooth: 20 });
   if (v === 2) out.push(...coral(0.1, 0.0, 0.1, 0.5, 31, { arms: 4, fork: 1, r: 0.05, sides: 4, spread: 0.8 }));
   return out;
 }
@@ -315,7 +318,7 @@ export function registerWalls(): void {
   const make: Record<VrTheme, (w: number, cls: WallClass, h: number, v: number) => PartDef[]> = { schleusen: lock, gassen: house, gaerten: garden, kanal: works, thron: hall };
   for (const theme of Object.keys(make) as VrTheme[]) for (const cls of ['low', 'mid', 'full'] as const) {
     const h = WALL_HEIGHT[theme][cls];
-    for (const w of [1, 2, 3]) registerPropVisual(wallId(theme, cls, w), { variants: WALL_VARIANTS, castShadow: false, height: h, parts: (v) => make[theme](w, cls, h, v) });
-    registerPropVisual(wallId(theme, cls, 0), { variants: 2, castShadow: false, height: h, parts: (v) => corner(theme, cls, v) });
+    for (const w of [1, 2, 3]) registerPropVisual(wallId(theme, cls, w), { variants: WALL_VARIANTS, castShadow: false, height: h, parts: (v) => leanParts(make[theme](w, cls, h, v)) });
+    registerPropVisual(wallId(theme, cls, 0), { variants: 2, castShadow: false, height: h, parts: (v) => leanParts(corner(theme, cls, v)) });
   }
 }

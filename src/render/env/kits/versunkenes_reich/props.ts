@@ -5,6 +5,7 @@
 import { tine, tufts } from '../../../models/anatomy';
 import { radial } from '../../../models/compose';
 import { at, pair } from '../shared/build';
+import { leanParts } from '../../../models/recipes/versunkenes_reich/lean';
 import { registerPropVisual } from '../../props';
 import type { StaticVisualDef } from '../../props';
 import type { GroundInfo } from '../../ink/inkEnvironment';
@@ -31,17 +32,46 @@ export function plinth(w: number, h: number, seed: number): P[] {
 function fluted(h: number, r: number, seed: number): P[] {
   return [
     stone([r * 3.1, 0.22, r * 3.1], [0, 0.11, 0], seed, { color: VR.limeDark, round: 0.25 }),
-    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.5, 0.3], [r * 1.28, 0.38], [r * 1.34, 0.46], [r * 1.04, 0.56]], sides: 16, color: VR.limeLight, mat: 'stone' },
-    { shape: 'lathe', bone: B, profile: [[r, 0.54], [r * 1.02, h * 0.35], [r * 0.95, h * 0.7], [r * 0.86, h]], sides: 28, lobes: 14, lobeDepth: -0.09, color: VR.limeLight, shade: 0.94, mat: 'stone', smooth: 34 },
+    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.5, 0.3], [r * 1.28, 0.38], [r * 1.02, 0.56]], sides: 13, color: VR.limeLight, mat: 'stone' },
+    { shape: 'lathe', bone: B, profile: [[r, 0.54], [r * 1.02, h * 0.35], [r * 0.95, h * 0.7], [r * 0.86, h]], sides: 24, lobes: 12, lobeDepth: -0.1, color: VR.limeLight, shade: 0.94, mat: 'stone', smooth: 34 },
   ];
 }
 /** Bronze capital: a basket of curled kelp leaves under a plate. */
 function capital(y: number, r: number, seed: number): P[] {
   const leaf: P = { shape: 'loft', bone: B, path: [[0, 0, 0, r * 0.3, 0.03], [0, 0.22, 0.05, r * 0.36, 0.03], [0, 0.4, 0.16, r * 0.24, 0.028], [0, 0.42, 0.26, r * 0.1, 0.02]], side: [1, 0, 0], sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: VR.verdi, mat: 'metal' };
   return [
-    { shape: 'lathe', bone: B, profile: [[r * 0.86, y], [r * 1.02, y + 0.05], [r * 0.84, y + 0.1], [r * 0.95, y + 0.4], [r * 1.36, y + 0.5]], sides: 14, color: VR.verdiDark, mat: 'metal' },
-    ...radial(leaf, 8, r * 0.82, { y: y + 0.08 }),
-    stone([r * 3, 0.2, r * 3], [0, y + 0.6, 0], seed, { color: VR.limeDark, round: 0.25 }),
+    { shape: 'lathe', bone: B, profile: [[r * 0.86, y], [r * 1.02, y + 0.05], [r * 0.86, y + 0.12], [r * 1.36, y + 0.5]], sides: 12, color: VR.verdiDark, mat: 'metal' },
+    ...radial(leaf, 7, r * 0.82, { y: y + 0.08 }),
+    ...abacus(y + 0.5, r, seed),
+  ];
+}
+/**
+ * The plate on a capital. From the pitched camera it is the largest face of a column, so it is a piece of its own: four
+ * hollow sides with cut horns, a bronze ring let into the stone, a stub of the vault it once carried, and the lake.
+ */
+function abacus(y: number, r: number, seed: number): P[] {
+  const R = r * 1.62;
+  const lost = seed % 4;
+  const o: [number, number][] = [];
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2 + Math.PI / 4;
+    const horn = k === lost ? 0.74 : 1.28;
+    const s = k === lost ? 0.34 : 0.1;
+    o.push([Math.cos(a - s) * R * horn, Math.sin(a - s) * R * horn], [Math.cos(a + s) * R * horn, Math.sin(a + s) * R * horn]);
+    const m = a + Math.PI / 4;
+    o.push([Math.cos(m) * R * 0.86, Math.sin(m) * R * 0.86]);
+  }
+  const rib = 40 + seed * 70;
+  const c = Math.cos((rib * Math.PI) / 180);
+  const s = Math.sin((rib * Math.PI) / 180);
+  return [
+    { shape: 'extrude', bone: B, outline: o, depth: 0.17, bevel: 0.035, pos: [0, y + 0.1, 0], rot: [-90, 0, 0], color: VR.limeDark, mat: 'stone', smooth: 20 },
+    { shape: 'torus', bone: B, r: r * 1.12, tube: 0.045, segs: 16, sides: 3, pos: [0, y + 0.19, 0], color: VR.verdi, mat: 'metal' },
+    // springer of the fallen vault: two courses, broken off at a slant
+    stone([r * 1.35, 0.24, r * 1.1], [s * 0.05, y + 0.3, c * 0.05], seed + 1, { color: VR.lime, round: 0.14, rot: [0, rib, 0], taper: [0.9, 0.96] }),
+    stone([r * 0.85, 0.26, r * 0.98], [s * 0.05 + c * 0.13, y + 0.52, c * 0.05 - s * 0.13], seed + 2, { color: VR.limeLight, round: 0.2, rot: [0, rib + 6, -9], taper: [0.62, 0.86] }),
+    weed(-c * r * 0.9, y + 0.2, s * r * 0.9 + 0.12, 5, 0.75, seed + 5, { spread: 0.2, hang: true, w: 0.07 }),
+    ...barnacles([-s * r * 0.95, y + 0.2, -c * r * 0.95], [0.34, 0.02, 0.34], 4, seed + 7, 0.06, [0, 0, 0]),
   ];
 }
 
@@ -49,7 +79,7 @@ function column(v: number): P[] {
   const out: P[] = [...fluted(4.3, 0.46, v * 5 + 2), ...capital(4.26, 0.46, v + 40)];
   // green runs under the bronze, weed at the foot
   out.push(weed(0.42, 0.36, 0.34, 5, 0.8, v * 3 + 7, { spread: 0.22 }));
-  if (v !== 1) out.push(...coral(-0.48, 0.3, 0.3, 0.7, v + 3, { arms: 4 }));
+  if (v !== 1) out.push(...coral(-0.48, 0.3, 0.3, 0.7, v + 3, { arms: 3 }));
   out.push(...barnacles([0.1, 1.1, 0.46], [0.5, 1.3, 0.06], 7, v + 11, 0.055));
   if (v === 2) out.push({ shape: 'torus', bone: B, r: 0.47, tube: 0.045, segs: 18, sides: 4, pos: [0, 2.5, 0], rot: [3, 0, 2], color: VR.bronzeLight, mat: 'metal' });
   return out;
@@ -57,10 +87,10 @@ function column(v: number): P[] {
 
 function columnBroken(v: number): P[] {
   const r = 0.46;
-  const drum = (x: number, z: number, yaw: number, len: number, s: number): P => ({ shape: 'lathe', bone: B, profile: [[r * 0.2, -len / 2 - 0.02], [r * 0.93, -len / 2], [r * 0.97, 0], [r * 0.93, len / 2], [r * 0.2, len / 2 + 0.03]], sides: 24, lobes: 12, lobeDepth: -0.09, pos: [x, r * 0.72, z], rot: [90, yaw, s * 7], color: VR.limeLight, shade: 0.9, mat: 'stone', smooth: 34 });
+  const drum = (x: number, z: number, yaw: number, len: number, s: number): P => ({ shape: 'lathe', bone: B, profile: [[r * 0.2, -len / 2 - 0.02], [r * 0.93, -len / 2], [r * 0.97, 0], [r * 0.93, len / 2], [r * 0.2, len / 2 + 0.03]], sides: 18, lobes: 9, lobeDepth: -0.1, pos: [x, r * 0.72, z], rot: [90, yaw, s * 7], color: VR.limeLight, shade: 0.9, mat: 'stone', smooth: 34 });
   return [
     stone([r * 3.1, 0.22, r * 3.1], [0, 0.11, 0], v + 1, { color: VR.limeDark, round: 0.25, rot: [2, 0, -2] }),
-    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.3, 0.36], [r * 1.04, 0.5], [r, 1.0], [r * 0.9, 1.08]], sides: 24, lobes: 12, lobeDepth: -0.08, lobeFade: 0, color: VR.limeLight, mat: 'stone', smooth: 34 },
+    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.3, 0.36], [r * 1.04, 0.5], [r, 1.0], [r * 0.9, 1.08]], sides: 18, lobes: 9, lobeDepth: -0.09, lobeFade: 0, color: VR.limeLight, mat: 'stone', smooth: 34 },
     { shape: 'sphere', bone: B, r: r * 0.92, detail: 1, squash: [1, 0.34, 1], pos: [0, 1.06, 0], rot: [16, 30 + v * 40, 12], noise: [0.07, 4, v + 2], color: VR.limeLight, mat: 'stone', smooth: 14 },
     drum(1.12, 0.24, 24 + v * 30, 0.8, 1),
     drum(v === 0 ? -1.0 : -0.75, 0.75, -50 + v * 45, 0.55, -1),
@@ -71,19 +101,30 @@ function columnBroken(v: number): P[] {
   ];
 }
 
+/**
+ * Bell on its frame. In the foreground it only sinks (INK_CUT): that needs a piece as wide below as above, so the lashing
+ * of the struts stands out about as far as the beam; an open arch would be drawn into its two feet and smear the bell.
+ */
 function bell(v: number): P[] {
   const post = (s: number): P[] => [
     { shape: 'loft', bone: B, path: [[s * 1.18, -0.05, 0, 0.17, 0.2], [s * 1.12, 1.4, 0, 0.13, 0.16], [s * 1.04, 2.7, 0, 0.12, 0.14]], sides: 6, power: 3, subdiv: 0, color: VR.woodDark, mat: 'wood' },
     { shape: 'loft', bone: B, path: [[s * 1.2, 0.0, 0.62, 0.09], [s * 1.1, 1.5, 0.08, 0.08]], sides: 5, subdiv: 0, color: VR.wood, mat: 'wood' },
-    stone([0.6, 0.26, 1.5], [s * 1.2, 0.1, 0.1], 7 + s, { color: VR.limeDark }),
+    { shape: 'torus', bone: B, r: 0.2, tube: 0.04, segs: 8, sides: 3, pos: [s * 1.14, 1.16, 0.04], color: VR.kelpDark, mat: 'cloth' },
+    // the foot: two dressed blocks and a small one, held by a bronze shoe
+    stone([0.56, 0.3, 0.62], [s * 1.2, 0.1, -0.16], 7 + s, { color: VR.lime, round: 0.22, rot: [0, s * 4, 0] }),
+    stone([0.5, 0.24, 0.5], [s * 1.22, 0.08, 0.46], 10 + s, { color: VR.limeDark, round: 0.26, rot: [0, -s * 7, 0] }),
+    { shape: 'rbox', bone: B, segs: 0, size: [0.44, 0.34, 0.46], pos: [s * 1.17, 0.28, 0], round: 0.2, color: VR.verdi, mat: 'metal' },
     { shape: 'torus', bone: B, r: 0.18, tube: 0.035, segs: 8, sides: 3, pos: [s * 1.08, 2.0, 0], color: VR.verdi, mat: 'metal' },
   ];
   return [
     ...post(1),
     ...post(-1),
-    { shape: 'loft', bone: B, path: [[-1.42, 2.72, 0, 0.16, 0.16], [0, 2.86, 0, 0.2, 0.2], [1.42, 2.72, 0, 0.16, 0.16]], sides: 6, power: 3, subdiv: 1, color: VR.woodDark, mat: 'wood' },
+    { shape: 'loft', bone: B, path: [[-1.62, 2.68, 0, 0.14, 0.14], [-0.8, 2.79, 0, 0.17, 0.17], [0, 2.86, 0, 0.2, 0.2], [0.8, 2.79, 0, 0.17, 0.17], [1.62, 2.68, 0, 0.14, 0.14]], sides: 6, power: 3, color: VR.woodDark, mat: 'wood' },
+    ...pair({ shape: 'torus', bone: B, r: 0.17, tube: 0.035, segs: 8, sides: 3, pos: [1.46, 2.7, 0], rot: [0, 0, 90], color: VR.verdi, mat: 'metal' }),
+    // the sill under the bell, hollowed by the drip
+    { shape: 'lathe', bone: B, profile: [[0.66, -0.04], [0.64, 0.1], [0.56, 0.15], [0.42, 0.13], [0.36, 0.07], [0, 0.05]], sides: 9, color: VR.limeDark, mat: 'stone', smooth: 20 },
     ...at([
-      { shape: 'lathe', bone: B, profile: [[0.74, 0], [0.82, 0.04], [0.76, 0.16], [0.58, 0.5], [0.5, 0.86], [0.42, 1.08], [0.2, 1.2], [0.0, 1.22]], sides: 22, subdiv: 1, color: VR.verdi, mat: 'metal' },
+      { shape: 'lathe', bone: B, profile: [[0.74, 0], [0.82, 0.04], [0.76, 0.16], [0.58, 0.5], [0.5, 0.86], [0.42, 1.08], [0.2, 1.2], [0.0, 1.22]], sides: 20, subdiv: 1, color: VR.verdi, mat: 'metal' },
       { shape: 'lathe', bone: B, profile: [[0.72, 0.0], [0.5, 0.3], [0.3, 0.8]], sides: 16, color: VR.black, mat: 'metal' },
       { shape: 'torus', bone: B, r: 0.63, tube: 0.035, segs: 22, sides: 4, pos: [0, 0.44, 0], color: VR.bronzeLight, mat: 'metal' },
       { shape: 'torus', bone: B, r: 0.47, tube: 0.03, segs: 20, sides: 4, pos: [0, 0.98, 0], color: VR.bronzeLight, mat: 'metal' },
@@ -92,8 +133,8 @@ function bell(v: number): P[] {
       ...barnacles([0.5, 0.22, 0.52], [0.4, 0.3, 0.2], 8, v + 3, 0.055, [70, 40, 0]),
     ], [0, 1.42, 0], v === 0 ? 8 : -12, 1.0),
     ...pair({ shape: 'torus', bone: B, r: 0.14, tube: 0.045, segs: 8, sides: 4, pos: [0.16, 2.66, 0], rot: [90, 0, 0], color: VR.bronze, mat: 'metal' }),
-    weed(0.7, 1.44, 0.3, 5, -0.7 * -1, v + 5, { spread: 0.24, hang: true }),
-    weed(-1.2, 0.1, 0.5, 6, 0.8, v + 8),
+    weed(0.62, 1.86, 0.56, 4, 0.5, v + 5, { spread: 0.2, hang: true }),
+    weed(-0.86, 0.06, 0.46, 6, 0.6, v + 8, { spread: 0.18 }),
   ];
 }
 
@@ -205,22 +246,22 @@ function shells(n: number, spread: number, seed: number): P[] {
     const a = r() * 6.283;
     const d = Math.sqrt(r()) * spread;
     const s = 0.12 + r() * 0.15;
-    if (i % 4 === 3) return { shape: 'lathe', bone: B, profile: [[0, -s * 1.3], [s * 0.34, -s * 0.5], [s * 0.6, 0.1 * s], [s * 0.4, s * 0.5], [0, s * 0.62]], sides: 8, lobes: 5, lobeTwist: 200, lobeDepth: 0.16, subdiv: 1, pos: [Math.sin(a) * d, s * 0.5, Math.cos(a) * d], rot: [80, r() * 360, 0], color: r() < 0.5 ? VR.coralLight : VR.limeLight, mat: 'bone' };
-    return shell(s, [Math.sin(a) * d, 0.02 + (1 - d / spread) * 0.16, Math.cos(a) * d], [-58 + r() * 40, r() * 360, 0], r() < 0.25 ? VR.coralLight : r() < 0.5 ? VR.lime : VR.limeLight, i + seed);
+    if (i % 4 === 3) return { shape: 'lathe', bone: B, profile: [[0, -s * 1.3], [s * 0.34, -s * 0.5], [s * 0.6, 0.1 * s], [s * 0.4, s * 0.5], [0, s * 0.62]], sides: 8, lobes: 5, lobeTwist: 200, lobeDepth: 0.16, subdiv: 0, pos: [Math.sin(a) * d, s * 0.5, Math.cos(a) * d], rot: [80, r() * 360, 0], color: r() < 0.5 ? VR.coralLight : VR.limeLight, mat: 'bone' };
+    return shell(s, [Math.sin(a) * d, 0.02 + (1 - d / spread) * 0.16, Math.cos(a) * d], [-66 + r() * 26, r() * 360, 0], r() < 0.25 ? VR.coralLight : r() < 0.5 ? VR.lime : VR.limeLight, i + seed, 8, false);
   });
 }
 const shellHeap = (v: number): P[] => [
-  { shape: 'sphere', bone: B, r: 0.5, detail: 1, squash: [1, 0.24, 0.8], noise: [0.08, 4, v + 1], color: VR.limeDark, mat: 'stone', smooth: 20 },
-  ...shells(9, 0.55, v + 2),
+  { shape: 'sphere', bone: B, r: 0.44, detail: 1, squash: [1, 0.22, 0.8], noise: [0.08, 4, v + 1], color: VR.limeDark, mat: 'stone', smooth: 20 },
+  ...shells(7, 0.52, v + 2),
   ...(v === 2 ? [{ shape: 'extrude', bone: B, outline: [[-0.02, 0], [0.02, 0], [0.02, 0.3], [0.09, 0.34], [0, 0.42], [-0.09, 0.34], [-0.02, 0.3]] as [number, number][], depth: 0.03, pos: [0.2, 0.1, 0.2] as [number, number, number], rot: [-40, 60, 20] as [number, number, number], color: VR.verdi, mat: 'metal' as const } as P] : []),
 ];
 
 const amphora = (v: number): P[] => at([
-  { shape: 'lathe', bone: B, profile: [[0.05, 0], [0.12, 0.04], [0.24, 0.26], [0.28, 0.46], [0.2, 0.66], [0.09, 0.74], [0.08, 0.84], [0.13, 0.9], [0.1, 0.92], [0.05, 0.86]], sides: 14, subdiv: 1, color: v === 1 ? VR.roofRose : VR.lime, mat: 'stone' },
-  { shape: 'torus', bone: B, r: 0.27, tube: 0.018, segs: 16, sides: 3, pos: [0, 0.5, 0], color: VR.cloth, mat: 'stone' },
-  { shape: 'torus', bone: B, r: 0.235, tube: 0.014, segs: 16, sides: 3, pos: [0, 0.6, 0], color: VR.crest, mat: 'stone' },
+  { shape: 'lathe', bone: B, profile: [[0.05, 0], [0.12, 0.04], [0.24, 0.26], [0.28, 0.46], [0.2, 0.66], [0.09, 0.74], [0.08, 0.84], [0.13, 0.9], [0.05, 0.87]], sides: 12, subdiv: 0, color: v === 1 ? VR.roofRose : VR.lime, mat: 'stone' },
+  { shape: 'torus', bone: B, r: 0.262, tube: 0.018, segs: 12, sides: 3, pos: [0, 0.5, 0], color: VR.cloth, mat: 'stone' },
+  { shape: 'torus', bone: B, r: 0.22, tube: 0.016, segs: 12, sides: 3, pos: [0, 0.6, 0], color: VR.crest, mat: 'stone' },
   ...pair(tine(B, [[0.08, 0.84, 0], [0.24, 0.86, 0], [0.26, 0.64, 0]], 0.026, { color: v === 1 ? VR.roofRose : VR.lime, mat: 'stone', sides: 5, tip: 0.02 })),
-  ...barnacles([-0.1, 0.3, 0.2], [0.24, 0.36, 0.1], 6, v + 2, 0.045),
+  ...barnacles([-0.1, 0.3, 0.2], [0.24, 0.36, 0.1], 4, v + 2, 0.05),
   weed(0.12, 0.02, 0.16, 3, 0.4, v + 3, { spread: 0.1 }),
 ], [0, v === 2 ? 0.1 : -0.03, 0], v * 60, 1).map((p) => ({ ...p, rot: [(p.rot?.[0] ?? 0) + (v === 2 ? 0 : 5), p.rot?.[1] ?? 0, (p.rot?.[2] ?? 0) + (v - 1) * 6] }) as P);
 
@@ -324,10 +365,10 @@ const statueCoral = (v: number): P[] => [
   ...plinth(1.0, 0.95, v + 11),
   ...at(bronzeKing(v + 1, false), [0, 0.95, 0], v === 0 ? 10 : -14, 1.0),
   // the reef has taken one side of the figure
-  ...coral(-0.42, 0.9, 0.2, 1.5, v + 2, { arms: 6, r: 0.09, fork: 3 }),
-  ...coral(0.36, 1.9, -0.05, 1.05, v + 21, { arms: 4, r: 0.07, color: VR.coralLight }),
-  ...coral(-0.3, 2.3, 0.1, 0.9, v + 31, { arms: 4, r: 0.06 }),
-  ...coral(-0.7, 0.0, 0.6, 0.8, v + 41, { arms: 4 }),
+  ...coral(-0.42, 0.9, 0.2, 1.5, v + 2, { arms: 5, r: 0.1, fork: 2 }),
+  ...coral(0.36, 1.9, -0.05, 1.05, v + 21, { arms: 3, r: 0.075, color: VR.coralLight }),
+  ...coral(-0.3, 2.3, 0.1, 0.9, v + 31, { arms: 3, r: 0.065, fork: 1 }),
+  ...coral(-0.7, 0.0, 0.6, 0.8, v + 41, { arms: 3, fork: 1 }),
   weed(0.5, 0.9, 0.4, 6, 0.8, v + 6, { spread: 0.24 }),
   ...barnacles([0.2, 0.7, 0.46], [0.6, 0.5, 0.05], 8, v + 5, 0.06),
 ];
@@ -335,7 +376,7 @@ const statueCoral = (v: number): P[] => [
 const kelp = (v: number): P[] => [weed(0, -0.02, 0, 5 + v, 0.95 + v * 0.18, v * 7 + 1, { spread: 0.2, w: 0.075, color: v === 2 ? VR.kelpLight : VR.kelp }), weed(0.1, -0.02, 0.1, 3, 0.55, v * 7 + 3, { spread: 0.25, w: 0.06, color: VR.kelpDark })];
 const cluster = (v: number): P[] => [
   { shape: 'sphere', bone: B, r: 0.42, detail: 1, squash: [1, 0.5, 0.9], noise: [0.1, 4, v + 1], color: VR.coralDark, mat: 'stone', smooth: 18 },
-  ...coral(0, 0.08, 0, 0.95 - v * 0.1, v * 3 + 1, { arms: 6 + v, fork: 3, r: 0.075, spread: 0.62, color: v === 1 ? VR.coralLight : VR.coral }),
+  ...coral(0, 0.08, 0, 0.95 - v * 0.1, v * 3 + 1, { arms: 5 + v, fork: 2, r: 0.085, spread: 0.62, color: v === 1 ? VR.coralLight : VR.coral }),
   tufts(B, [0.24, 0.12, 0.26], 0.12, 0.12, [{ y: 0, n: 9, len: 0.22, droop: -40, w: 0.24 }], { color: VR.kelpLight, mat: 'foliage', seed: v + 3 }),
 ];
 
@@ -376,6 +417,7 @@ export function registerVersunkenesReichProps(): void {
   for (const [id, { radius, info, ...def }] of Object.entries(PROPS)) {
     void radius;
     void info;
-    registerPropVisual(id, def);
+    const parts = def.parts ?? [];
+    registerPropVisual(id, { ...def, parts: (v) => leanParts(typeof parts === 'function' ? parts(v) : parts) });
   }
 }

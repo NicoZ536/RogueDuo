@@ -19,15 +19,17 @@ const smooth = (t: number): number => t * t * (3 - 2 * t);
 export const kingStance = {
   bind(t: StanceTarget): void {
     target = t;
-    t.blend(smooth(k));
+    // standing and crowned is how the clip set is compiled: nothing to do (and nothing to build) until an arena asks
+    if (k === 1 && crown) return;
     t.crown(crown);
+    t.blend(smooth(k));
   },
   /** At once: seated and crowned (the arena is built) or standing and crowned (everywhere else). */
   reset(seated: boolean): void {
     k = to = seated ? 0 : 1;
     crown = true;
-    target?.blend(k);
     target?.crown(true);
+    target?.blend(k);
   },
   seat(on: boolean): void {
     to = on ? 0 : 1;

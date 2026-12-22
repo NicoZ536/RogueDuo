@@ -50,7 +50,7 @@ export interface ArenaDressing {
 }
 export interface HazardLayer {
   readonly group: Group;
-  handle(id: number, state: 'warn' | 'on' | 'off', dur: number): void;
+  handle(id: number, state: 'warn' | 'on' | 'off', dur: number, dir?: number): void;
   setTile(index: number, tile: number): void;
   update(dt: number, level: number): void;
   dispose(): void;
@@ -82,7 +82,7 @@ function regionLook(l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena): Reg
       leaves: 0,
       leafColor: 0xffffff,
     },
-    tall: /^vr_(bronze_statue|statue_coral|column|banner|bell$)/,
+    tall: /^vr_(bronze_statue|statue_coral|column|banner|bell$|sluice_wheel)/,
   };
 }
 
@@ -247,8 +247,8 @@ export class VrEnvironment implements EnvironmentInstance {
     return false;
   }
 
-  handleHazard(id: number, state: 'warn' | 'on' | 'off', dur: number): void {
-    this.hazards?.handle(id, state, dur);
+  handleHazard(id: number, state: 'warn' | 'on' | 'off', dur: number, dir?: number): void {
+    this.hazards?.handle(id, state, dur, dir);
   }
 
   setQuality(q: QualitySettings): void {

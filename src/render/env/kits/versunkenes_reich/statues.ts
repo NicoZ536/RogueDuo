@@ -12,7 +12,7 @@ type Look = { color: number; mat: P['mat'] };
 /** Closed crown with `n` spikes, base at y = 0. */
 export function crown(r: number, h: number, n: number, look: Look, tip?: number): P[] {
   return [
-    { shape: 'lathe', bone: B, profile: [[r * 0.98, 0], [r * 1.04, 0.02], [r * 1.0, h * 0.34], [r * 0.9, h * 0.34], [r * 0.9, 0]], sides: 16, ...look },
+    { shape: 'lathe', bone: B, profile: [[r * 0.98, 0], [r * 1.04, 0.02], [r * 1.0, h * 0.34], [r * 0.9, h * 0.34], [r * 0.9, 0]], sides: 12, ...look },
     ...radial({ shape: 'extrude', bone: B, outline: [[-0.45 * r, 0], [0.45 * r, 0], [0.16 * r, h * 0.42], [0, h], [-0.16 * r, h * 0.42]], depth: 0.03, rot: [6, 0, 0], ...look }, n, r * 0.96, { y: h * 0.2 }),
     ...(tip === undefined ? [] : radial({ shape: 'crystal', bone: B, r: r * 0.16, h: h * 0.34, sides: 5, color: tip, emissive: 0.9, mat: 'crystal' } as P, n, r * 1.08, { y: h * 1.14 })),
   ];
@@ -26,20 +26,20 @@ export function bronzeKing(v: number, clean: boolean): P[] {
   const k = v % 3;
   const out: P[] = [
     // robe in deep folds, weight on the left leg
-    { shape: 'lathe', bone: B, profile: [[0.46, 0], [0.47, 0.05], [0.36, 0.5], [0.27, 1.0], [0.24, 1.18], [0.3, 1.5], [0.31, 1.66], [0.12, 1.86]], sides: 26, lobes: 13, lobeDepth: 0.13, lobeFade: 0.95, lobeTwist: 14, squash: [1, 0.8], subdiv: 1, ...look },
+    { shape: 'lathe', bone: B, profile: [[0.46, 0], [0.47, 0.05], [0.36, 0.5], [0.27, 1.0], [0.24, 1.18], [0.3, 1.5], [0.31, 1.66], [0.12, 1.86]], sides: 20, lobes: 10, lobeDepth: 0.14, lobeFade: 0.95, lobeTwist: 14, squash: [1, 0.8], subdiv: 0, ...look },
     { shape: 'loft', bone: B, path: [[0.12, 0.02, 0.3, 0.1, 0.08], [0.13, 0.5, 0.29, 0.09, 0.07], [0.1, 0.86, 0.2, 0.06, 0.05]], sides: 7, subdiv: 1, ...look },
     // mantle over the shoulders, falling behind
-    { shape: 'loft', bone: B, path: [[0, 0.06, -0.3, 0.52, 0.1], [0, 0.6, -0.27, 0.44, 0.12], [0, 1.2, -0.16, 0.38, 0.16], [0, 1.58, -0.04, 0.4, 0.2], [0, 1.72, 0.0, 0.26, 0.17]], sides: 14, power: 2.6, subdiv: 1, noise: [0.03, 5, v + 1], ...dark },
-    tufts(B, [0, 1.66, 0.01], 0.3, 0.24, [{ y: 0, n: 18, len: 0.2, droop: 38, w: 0.42 }, { y: 0.07, k: 0.7, n: 13, len: 0.16, droop: 24, w: 0.42 }], { color: VR.verdiLight, mat: 'metal', seed: v + 5 }),
+    { shape: 'loft', bone: B, path: [[0, 0.06, -0.3, 0.52, 0.1], [0, 0.6, -0.27, 0.44, 0.12], [0, 1.2, -0.16, 0.38, 0.16], [0, 1.58, -0.04, 0.4, 0.2], [0, 1.72, 0.0, 0.26, 0.17]], sides: 12, power: 2.6, subdiv: 0, noise: [0.03, 5, v + 1], ...dark },
+    tufts(B, [0, 1.66, 0.01], 0.3, 0.24, [{ y: 0, n: 15, len: 0.2, droop: 38, w: 0.5 }, { y: 0.07, k: 0.7, n: 10, len: 0.16, droop: 24, w: 0.42 }], { color: VR.verdiLight, mat: 'metal', seed: v + 5 }),
     { shape: 'torus', bone: B, r: 0.25, tube: 0.03, segs: 18, sides: 4, scale: [1, 1, 0.8], pos: [0, 1.16, 0], ...warm },
     // head, beard, crown
-    { shape: 'loft', bone: B, path: [[0, 1.82, 0.02, 0.08, 0.08], [0, 1.92, 0.05, 0.11, 0.12], [0, 2.06, 0.03, 0.12, 0.135], [0, 2.17, 0.01, 0.08, 0.1]], sides: 10, subdiv: 1, ...look },
+    { shape: 'loft', bone: B, path: [[0, 1.82, 0.02, 0.08, 0.08], [0, 1.92, 0.05, 0.11, 0.12], [0, 2.06, 0.03, 0.12, 0.135], [0, 2.17, 0.01, 0.08, 0.1]], sides: 9, subdiv: 0, ...look },
     { shape: 'loft', bone: B, path: [[0, 2.03, 0.14, 0.018, 0.02], [0, 1.97, 0.185, 0.026, 0.03], [0, 1.94, 0.16, 0.02, 0.02]], sides: 5, subdiv: 0, ...look },
     { shape: 'extrude', bone: B, outline: [[-0.1, 0.02], [0.1, 0.02], [0.1, 0.05], [-0.1, 0.05]], depth: 0.05, pos: [0, 1.98, 0.13], color: VR.black, mat: 'metal' },
-    { shape: 'loft', bone: B, path: [[0, 1.92, 0.12, 0.09, 0.06], [0.01, 1.78, 0.17, 0.1, 0.06], [0.0, 1.6, 0.2, 0.06, 0.05], [0.02, 1.46, 0.2, 0.015, 0.015]], sides: 8, subdiv: 1, lobes: 4, ...dark } as P,
+    { shape: 'loft', bone: B, path: [[0, 1.92, 0.12, 0.09, 0.06], [0.01, 1.78, 0.17, 0.1, 0.06], [0.0, 1.6, 0.2, 0.06, 0.05], [0.02, 1.46, 0.2, 0.015, 0.015]], sides: 8, subdiv: 0, lobes: 4, ...dark } as P,
     ...crown(0.13, 0.24, 7, warm).map((p) => ({ ...p, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) + 2.12, (p.pos?.[2] ?? 0) + 0.02] }) as P),
   ];
-  const sleeve = (pts: [number, number, number, number][]): P => ({ shape: 'loft', bone: B, path: pts, sides: 8, subdiv: 1, ...look });
+  const sleeve = (pts: [number, number, number, number][]): P => ({ shape: 'loft', bone: B, path: pts, sides: 7, subdiv: 1, ...look });
   const hand = (x: number, y: number, z: number): P => ({ shape: 'rbox', bone: B, size: [0.1, 0.12, 0.1], round: 0.7, segs: 0, pos: [x, y, z], ...look });
   if (k === 0) {
     out.push(sleeve([[-0.3, 1.6, 0, 0.1], [-0.44, 1.36, 0.06, 0.1], [-0.4, 1.28, 0.3, 0.11]]), hand(-0.38, 1.3, 0.38));
@@ -68,15 +68,15 @@ export function courtier(v: number): P[] {
   const out: P[] = [];
   if (k === 1) {
     // lady: wide skirt in a curtsy, fan of coral as collar
-    out.push({ shape: 'lathe', bone: B, profile: [[0.66, 0], [0.68, 0.04], [0.52, 0.34], [0.26, 0.72], [0.15, 0.92]], sides: 28, lobes: 11, lobeDepth: 0.13, lobeFade: 0.9, squash: [1.12, 0.86], subdiv: 1, ...cloth });
+    out.push({ shape: 'lathe', bone: B, profile: [[0.66, 0], [0.68, 0.04], [0.52, 0.34], [0.26, 0.72], [0.15, 0.92]], sides: 22, lobes: 11, lobeDepth: 0.13, lobeFade: 0.9, squash: [1.12, 0.86], subdiv: 0, ...cloth });
     out.push(...radial({ shape: 'extrude', bone: B, outline: [[-0.05, 0], [0.05, 0], [0.09, 0.26], [0, 0.4], [-0.09, 0.26]], depth: 0.02, rot: [-24, 0, 0], color: VR.coralLight, mat: 'bone' }, 7, 0.15, { startDeg: 105, arcDeg: 150 }).map((p) => ({ ...p, pos: [p.pos![0], p.pos![1] + 1.2, p.pos![2] + 0.06] }) as P));
   } else {
-    out.push({ shape: 'lathe', bone: B, profile: [[0.4, 0], [0.4, 0.05], [0.28, 0.44], [0.19, 0.86]], sides: 22, lobes: 9, lobeDepth: 0.12, lobeFade: 0.9, squash: [1, 0.84], subdiv: 1, ...cloth });
+    out.push({ shape: 'lathe', bone: B, profile: [[0.4, 0], [0.4, 0.05], [0.28, 0.44], [0.19, 0.86]], sides: 18, lobes: 9, lobeDepth: 0.12, lobeFade: 0.9, squash: [1, 0.84], subdiv: 0, ...cloth });
   }
-  out.push({ shape: 'loft', bone: B, path: [[0, 0.8, 0, 0.17, 0.13], [0, 1.0, bow * 0.3, 0.17, 0.13], [0, 1.2, bow * 0.75, 0.24, 0.15], [0, 1.3, bow, 0.12, 0.1]], sides: 10, subdiv: 1, power: 2.4, ...cloth });
+  out.push({ shape: 'loft', bone: B, path: [[0, 0.8, 0, 0.17, 0.13], [0, 1.0, bow * 0.3, 0.17, 0.13], [0, 1.2, bow * 0.75, 0.24, 0.15], [0, 1.3, bow, 0.12, 0.1]], sides: 9, subdiv: 0, power: 2.4, ...cloth });
   // head: a mask with nothing behind it
   out.push(
-    { shape: 'shell', bone: B, r: [0.115, 0.15, 0.13], az: [-150, 150], pol: [0, 150], thickness: 0.016, segs: [10, 5], pos: [0, hy, hz], rot: [k === 1 ? 24 : 42, 0, 0], color: VR.limeLight, mat: 'bone' },
+    { shape: 'shell', bone: B, r: [0.115, 0.15, 0.13], az: [-150, 150], pol: [0, 150], thickness: 0.016, segs: [8, 3], pos: [0, hy, hz], rot: [k === 1 ? 24 : 42, 0, 0], color: VR.limeLight, mat: 'bone' },
     { shape: 'sphere', bone: B, r: 0.095, detail: 1, pos: [0, hy, hz], color: VR.black, mat: 'cloth' },
     ...pair({ shape: 'extrude', bone: B, outline: [[-0.03, -0.012], [0.03, -0.004], [0.026, 0.016], [-0.02, 0.014]], depth: 0.05, pos: [0.045, hy - 0.02, hz + 0.11], rot: [k === 1 ? 24 : 42, 14, 0], color: VR.black, mat: 'cloth' }),
   );

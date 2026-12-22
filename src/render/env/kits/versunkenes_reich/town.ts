@@ -2,13 +2,14 @@
  * What lies beyond the walls: the crown lake and the roofs of the capital that still look out of it. Pieces are
  * authored with the waterline at y = 0; some windows are lit, and nobody knows by whom.
  */
+import { leanParts } from '../../../models/recipes/versunkenes_reich/lean';
 import { registerPropVisual } from '../../props';
 import { radial } from '../../../models/compose';
 import { pair } from '../shared/build';
 import { push } from '../fluesterwald/growth';
 import { VR } from './palette';
 import { crown } from './statues';
-import { B, archRing, barnacles, coping, coral, hash, lunette, panel, pilaster, pipe, quad, stone, weed } from './stone';
+import { B, archRing, barnacles, coping, coral, hash, lunette, panel, pipe, quad, stone, weed } from './stone';
 import type { P } from './stone';
 
 const at = (ps: P[], x: number, y: number, z: number): P[] => ps.map((p) => ({ ...p, pos: [(p.pos?.[0] ?? 0) + x, (p.pos?.[1] ?? 0) + y, (p.pos?.[2] ?? 0) + z] }) as P);
@@ -16,7 +17,7 @@ const at = (ps: P[], x: number, y: number, z: number): P[] => ps.map((p) => ({ .
 /** Gabled roof with drawn rows of tiles, holes where the rafters show; ridge along X. */
 function gable(w: number, d: number, y0: number, h: number, color: number, seed: number, gone = 0.1): P[] {
   const out: P[] = [];
-  const rows = 6;
+  const rows = 5;
   const cols = Math.round(w / 0.42);
   for (const s of [1, -1]) {
     const tris: number[] = [];
@@ -39,10 +40,10 @@ function gable(w: number, d: number, y0: number, h: number, color: number, seed:
         quad(tris, lo, lo1, b, a);
       } else {
         quad(tris, b, a, dd, cc);
-        quad(tris, lo1, lo, a, b);
       }
       const k = 0.78 + hash(seed + r * 3 + c * 11) * 0.38;
-      tint.push(k, k, k * 0.6, k * 0.6);
+      if (s > 0) tint.push(k, k, k * 0.6, k * 0.6);
+      else tint.push(k, k);
     }
     out.push({ shape: 'tris', bone: B, tris, tint, color, mat: 'stone', smooth: 0 });
   }
@@ -101,9 +102,9 @@ function tower(v: number): P[] {
   }
   // roof: broken spire, onion of bronze or open crown
   if (v === 0) out.push({ shape: 'lathe', bone: B, profile: [[r * 1.2, h - 0.24], [r * 1.1, h - 0.1], [r * 0.5, h + 1.3], [0.06, h + 2.7], [0, h + 2.8]], sides: 8, color: VR.roofBlue, mat: 'stone', smooth: 14 }, { shape: 'sphere', bone: B, r: 0.13, detail: 1, pos: [0, h + 2.8, 0], color: VR.bronzeLight, mat: 'metal' });
-  else if (v === 1) out.push({ shape: 'lathe', bone: B, profile: [[r * 1.15, h - 0.24], [r * 1.1, h - 0.06], [r * 0.9, h + 0.06], [r * 1.12, h + 0.6], [r * 0.9, h + 1.2], [r * 0.3, h + 1.7], [0.05, h + 2.3], [0, h + 2.4]], sides: 16, lobes: 8, lobeDepth: 0.06, subdiv: 1, color: VR.verdi, mat: 'metal' }, ...crown(0.3, 0.5, 6, { color: VR.bronzeLight, mat: 'metal' }).map((p) => ({ ...p, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) + h + 1.75, p.pos?.[2] ?? 0] }) as P));
+  else if (v === 1) out.push({ shape: 'lathe', bone: B, profile: [[r * 1.15, h - 0.24], [r * 1.1, h - 0.06], [r * 0.9, h + 0.06], [r * 1.12, h + 0.6], [r * 0.9, h + 1.2], [r * 0.3, h + 1.7], [0.05, h + 2.3], [0, h + 2.4]], sides: 16, lobes: 8, lobeDepth: 0.06, subdiv: 0, color: VR.verdi, mat: 'metal' }, ...crown(0.3, 0.5, 5, { color: VR.bronzeLight, mat: 'metal' }).map((p) => ({ ...p, pos: [p.pos?.[0] ?? 0, (p.pos?.[1] ?? 0) + h + 1.75, p.pos?.[2] ?? 0] }) as P));
   else out.push(...radial(stone([0.42, 0.7, 0.24], [0, h + 0.1, 0], v, { color: VR.lime }), 7, r * 0.86, { startDeg: 20, arcDeg: 270 }), ...coral(0.2, h - 0.2, 0, 1.4, v + 4, { arms: 5, r: 0.08 }));
-  out.push(weed(r * 0.8, 0, r * 0.7, 6, 1.0, v + 7, { spread: 0.4 }), ...barnacles([0, 0.5, r * 1.05], [r * 1.2, 0.6, 0.1], 6, v + 3, 0.09));
+  out.push(weed(r * 0.8, 0, r * 0.7, 4, 1.0, v + 7, { spread: 0.4 }));
   return out;
 }
 
@@ -114,12 +115,12 @@ function ribs(v: number): P[] {
     const z = (i - 1) * 1.7;
     const broken = i === (v % 3);
     const R = 2.3;
-    const pts = (a0: number, a1: number): [number, number, number, number, number][] => Array.from({ length: 6 }, (_, k): [number, number, number, number, number] => {
-      const a = ((a0 + ((a1 - a0) * k) / 5) * Math.PI) / 180;
+    const pts = (a0: number, a1: number): [number, number, number, number, number][] => Array.from({ length: 7 }, (_, k): [number, number, number, number, number] => {
+      const a = ((a0 + ((a1 - a0) * k) / 6) * Math.PI) / 180;
       return [Math.cos(a) * R, 1.0 + Math.sin(a) * R * 1.25, z, 0.19, 0.26];
     });
-    out.push({ shape: 'loft', bone: B, path: pts(0, broken ? 62 : 90), side: [0, 0, 1], sides: 6, power: 3, subdiv: 1, color: VR.lime, mat: 'stone', smooth: 30 }, { shape: 'loft', bone: B, path: pts(180, broken ? 128 : 90), side: [0, 0, 1], sides: 6, power: 3, subdiv: 1, color: VR.lime, shade: 0.94, mat: 'stone', smooth: 30 });
-    for (const s of [-1, 1]) out.push(...pilaster(s * R, z, -0.5, 1.6, 0.26));
+    out.push({ shape: 'loft', bone: B, path: pts(0, broken ? 62 : 90), side: [0, 0, 1], sides: 6, power: 3, subdiv: 0, color: VR.lime, mat: 'stone', smooth: 30 }, { shape: 'loft', bone: B, path: pts(180, broken ? 128 : 90), side: [0, 0, 1], sides: 6, power: 3, subdiv: 0, color: VR.lime, shade: 0.94, mat: 'stone', smooth: 30 });
+    for (const s of [-1, 1]) out.push(stone([0.62, 1.3, 0.62], [s * R, 0.05, z], i * 3 + s, { color: VR.limeDark, taper: 0.86 }), stone([0.74, 0.2, 0.74], [s * R, 0.78, z], i + s, { color: VR.verdi, mat: 'metal', round: 0.4 }));
     if (!broken) out.push(stone([0.6, 0.7, 0.62], [0, 1.0 + R * 1.27, z], i, { color: VR.limeLight, taper: 0.8 }));
     out.push(weed(-R + 0.4, 2.4, z + 0.1, 4, 0.9, i + v * 3, { spread: 0.2, hang: true }));
   }
@@ -162,10 +163,10 @@ function low(v: number): P[] {
 /** Lock tower: a square house for the gate chain with a wheel in its side (behind the dams). */
 function lockTower(v: number): P[] {
   const h = 5.4 + v;
-  const out: P[] = [panel({ w: 2.6, y0: -0.4, y1: h, z: 1.2, seed: v + 2, holes: [[-0.8, 2.6, 0.8, 4.4]], tide: 1.4 })];
-  for (const s of [90, -90]) out.push({ ...panel({ w: 2.4, y0: -0.4, y1: h, z: 1.3, seed: v + 4 + s }), rot: [0, s, 0] } as P);
+  const out: P[] = [panel({ w: 2.6, y0: -0.4, y1: h, z: 1.2, seed: v + 2, course: 0.56, bond: 0.9, holes: [[-0.8, 2.6, 0.8, 4.4]], tide: 1.4 })];
+  for (const s of [90, -90]) out.push({ ...panel({ w: 2.4, y0: -0.4, y1: h, z: 1.3, seed: v + 4 + s, course: 0.72, bond: 1.1 }), rot: [0, s, 0] } as P);
   out.push(lunette(0, 2.5, 3.5, 0.72, 1.12, VR.petrolDark), archRing(0, 3.5, 1.18, 0.72, 0.28, 0.16, 9, v));
-  out.push({ shape: 'torus', bone: B, r: 0.62, tube: 0.075, segs: 22, sides: 5, pos: [0, 3.3, 1.26], rot: [90, 0, 0], color: VR.bronze, mat: 'metal' });
+  out.push({ shape: 'torus', bone: B, r: 0.62, tube: 0.075, segs: 18, sides: 4, pos: [0, 3.3, 1.26], rot: [90, 0, 0], color: VR.bronze, mat: 'metal' });
   for (let i = 0; i < 5; i++) out.push({ shape: 'cyl', bone: B, r: 0.045, h: 1.2, sides: 5, pos: [0, 3.3, 1.26], rot: [0, 0, i * 36 + 12], color: VR.verdi, mat: 'metal' });
   out.push(coping(3.0, h, 0.0, 0.26, 3.0, VR.limeLight), ...gable(3.0, 3.0, h + 0.24, 1.5, VR.verdiDark, v + 6, 0.04), ...pipe([[1.0, -0.4, 1.5], [1.0, 2.0, 1.5], [1.0, 2.5, 1.2]], 0.14, { color: VR.verdi }));
   out.push(lunette(-0.85, 1.3, 1.7, 0.2, 1.34, VR.glass, 'crystal', 0.75, 5), weed(-0.9, 0.2, 1.5, 6, 1.1, v + 3, { spread: 0.3 }));
@@ -178,7 +179,7 @@ function boilers(v: number): P[] {
   for (const [i, x] of [-1.0, 1.0].entries()) {
     const h = 3.6 + ((i + v) % 2) * 1.2;
     out.push({ shape: 'lathe', bone: B, profile: [[0.98, -0.4], [0.98, 0.1], [0.86, 0.2], [0.86, h - 0.6], [0.7, h - 0.2], [0.34, h], [0.3, h + 0.9], [0.4, h + 1.0], [0.3, h + 1.02], [0, h + 0.7]], sides: 14, pos: [x, 0, 0], color: i === 0 ? VR.verdi : VR.bronze, mat: 'metal', smooth: 30 });
-    for (let k = 0; k < 4; k++) out.push({ shape: 'torus', bone: B, r: 0.88, tube: 0.045, segs: 16, sides: 4, pos: [x, 0.6 + k * ((h - 1.4) / 3), 0], color: VR.bronzeDark, mat: 'metal' });
+    for (let k = 0; k < 3; k++) out.push({ shape: 'torus', bone: B, r: 0.88, tube: 0.05, segs: 14, sides: 3, pos: [x, 0.7 + k * ((h - 1.5) / 2), 0], color: VR.bronzeDark, mat: 'metal' });
     out.push({ shape: 'cyl', bone: B, r: 0.26, h: 0.08, sides: 14, pos: [x, 1.5, 0.88], rot: [90, 0, 0], color: i === 0 ? VR.sea : VR.glass, emissive: 0.75, mat: 'crystal' }, { shape: 'torus', bone: B, r: 0.28, tube: 0.05, segs: 14, sides: 4, pos: [x, 1.5, 0.9], rot: [90, 0, 0], color: VR.bronzeLight, mat: 'metal' });
   }
   out.push(...pipe([[-1.0, 2.6, 0.7], [-1.0, 3.0, 1.0], [0, 3.1, 1.0], [1.0, 2.8, 0.8]], 0.15, { color: VR.verdiDark }), ...pipe([[1.9, -0.4, 0.4], [1.95, 2.2, 0.4], [1.6, 2.6, 0.2]], 0.18));
@@ -191,17 +192,17 @@ let done = false;
 export function registerTown(): void {
   if (done) return;
   done = true;
-  registerPropVisual(LAKE.house, { variants: 3, parts: roofHouse, castShadow: false, height: 3 });
-  registerPropVisual(LAKE.tower, { variants: 3, parts: tower, castShadow: false, height: 8 });
-  registerPropVisual(LAKE.ribs, { variants: 3, parts: ribs, castShadow: false, height: 4 });
+  registerPropVisual(LAKE.house, { variants: 3, parts: (v) => leanParts(roofHouse(v)), castShadow: false, height: 3 });
+  registerPropVisual(LAKE.tower, { variants: 3, parts: (v) => leanParts(tower(v)), castShadow: false, height: 8 });
+  registerPropVisual(LAKE.ribs, { variants: 3, parts: (v) => leanParts(ribs(v)), castShadow: false, height: 4 });
   registerPropVisual(LAKE.colossus, { parts: colossus, castShadow: false, height: 4 });
-  registerPropVisual(LAKE.low, { variants: 4, parts: low, castShadow: false, height: 1 });
-  registerPropVisual(LAKE.lock, { variants: 2, parts: lockTower, castShadow: false, height: 7 });
-  registerPropVisual(LAKE.boilers, { variants: 2, parts: boilers, castShadow: false, height: 5 });
-  registerPropVisual(LAKE.reef, { variants: 3, castShadow: false, height: 2.4, parts: (v) => [
+  registerPropVisual(LAKE.low, { variants: 4, parts: (v) => leanParts(low(v)), castShadow: false, height: 1 });
+  registerPropVisual(LAKE.lock, { variants: 2, parts: (v) => leanParts(lockTower(v)), castShadow: false, height: 7 });
+  registerPropVisual(LAKE.boilers, { variants: 2, parts: (v) => leanParts(boilers(v)), castShadow: false, height: 5 });
+  registerPropVisual(LAKE.reef, { variants: 3, castShadow: false, height: 2.4, parts: (v) => leanParts([
     { shape: 'sphere', bone: B, r: 1.1, detail: 1, squash: [1.2, 0.42, 1], noise: [0.24, 1.6, v + 2], color: VR.coralDark, mat: 'stone', smooth: 16 },
-    ...coral(0, 0.3, 0, 2.3 - v * 0.3, v * 5 + 3, { arms: 7, r: 0.13, fork: 3, spread: 0.6 }),
-    ...coral(0.8, 0.1, 0.5, 1.2, v + 13, { arms: 5, r: 0.08, color: VR.coralLight }),
-    weed(-0.9, 0, 0.5, 9, 1.6, v + 5, { spread: 0.5, w: 0.09 }),
-  ] });
+    ...coral(0, 0.3, 0, 2.3 - v * 0.3, v * 5 + 3, { arms: 6, r: 0.16, fork: 1, spread: 0.6 }),
+    ...coral(0.8, 0.1, 0.5, 1.2, v + 13, { arms: 3, r: 0.1, fork: 1, color: VR.coralLight }),
+    weed(-0.9, 0, 0.5, 6, 1.6, v + 5, { spread: 0.5, w: 0.09 }),
+  ]) });
 }

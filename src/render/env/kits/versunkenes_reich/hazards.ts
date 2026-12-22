@@ -74,9 +74,20 @@ void main() {
     col = mix( col, uInk, inkEdge * 0.6 );
     a = max( a, inkEdge * 0.45 * edge * amt );
   } else {
-    float idle = 0.10;
-    float edge = smoothstep( 0.0, 0.18, rim + ( n - 0.5 ) * 0.16 );
-    float frame = 1.0 - smoothstep( 0.02, 0.07, abs( rim - 0.12 ) );
+    // the basin has round corners and a drawn, slightly unsteady edge
+    vec2 cr = max( vec2( 0.7 ) - rim2, 0.0 );
+    float in2 = min( rim, 0.7 - length( cr ) ) + ( n - 0.5 ) * 0.07;
+    float edge = smoothstep( 0.0, 0.18, in2 + ( n - 0.5 ) * 0.1 );
+    float frame = 1.0 - smoothstep( 0.02, 0.065, abs( in2 - 0.12 ) );
+    // asleep: bronze contacts along the rim, a clasp in every corner
+    float run = rim2.x < rim2.y ? q.y : q.x;
+    float stud = 1.0 - smoothstep( 0.075, 0.1, max( abs( fract( run ) - 0.5 ) * 0.55, abs( in2 - 0.14 ) ) );
+    float studInk = 1.0 - smoothstep( 0.12, 0.145, max( abs( fract( run ) - 0.5 ) * 0.62, abs( in2 - 0.14 ) ) );
+    float far = max( rim2.x, rim2.y );
+    float clasp = ( 1.0 - smoothstep( 0.05, 0.075, abs( in2 - 0.14 ) ) ) * ( 1.0 - smoothstep( 1.0, 1.06, far ) );
+    float claspInk = ( 1.0 - smoothstep( 0.095, 0.12, abs( in2 - 0.14 ) ) ) * ( 1.0 - smoothstep( 1.05, 1.1, far ) );
+    stud *= step( 1.25, far );
+    studInk *= step( 1.25, far );
     float t = floor( uTime * 14.0 ) * 0.137;
     float web = 0.0;
     float glow = 0.0;
@@ -96,10 +107,17 @@ void main() {
     col = blue * ( 0.55 + 0.9 * glow * ( live + warn * 0.4 ) );
     col = mix( col, vec3( 0.86, 1.0, 1.08 ) * 1.5, line );
     a = max( fill * edge, line * edge );
-    // bronze-lit rim so that a basin is known before it wakes
-    float f = frame * ( idle * 2.4 + warn * ( 0.5 + 0.5 * beat ) + live );
+    float f = frame * clamp( warn * ( 0.5 + 0.5 * beat ) + live, 0.0, 1.0 );
     col = mix( col, mix( blue * 0.9, vec3( 1.0 ), live * 0.5 ), step( a, f ) );
     a = max( a, f );
+    // the contacts lie on top: a basin is known before it wakes, and they glow when it does
+    float metalInk = max( studInk, claspInk ) * 0.85;
+    float metal = max( stud, clasp );
+    vec3 bronze = mix( light * vec3( 0.95, 0.72, 0.46 ), blue * 1.5, max( warn * beat, live ) );
+    col = mix( col, uInk, step( a, metalInk ) );
+    a = max( a, metalInk );
+    col = mix( col, bronze, metal );
+    a = max( a, metal );
   }
   gl_FragColor = vec4( col, a );
   #include <fog_fragment>
@@ -113,6 +131,8 @@ interface Strip {
   warn: number;
   onTo: number;
   warnTo: number;
+  /** Direction the strip was drawn in (the layout entry turns with the water). */
+  dir0: number;
   /** Heading of a current: +1 as laid out, -1 reversed. */
   sign: number;
   signTo: number;
@@ -156,7 +176,7 @@ export class Hazards implements HazardLayer {
       if (hz.def === 'hz_moving_platform') this.addRaft(hz.id, hz.x, hz.y, hz.r, hz.h ?? 4, hz.dir ?? 0, false, 0);
       const kind = hz.def === 'hz_current' ? CURRENT : hz.def === 'hz_electrified_water' ? LIVE : -1;
       if (kind < 0 || this.list.length >= MAX) continue;
-      const st: Strip = { inst: hz, slot: this.list.length, kind, on: 0, warn: 0, onTo: kind === CURRENT && (hz.phase ?? 0) >= 0 ? 1 : 0, warnTo: 0, sign: 1, signTo: 1 };
+      const st: Strip = { inst: hz, slot: this.list.length, kind, on: 0, warn: 0, dir0: hz.dir ?? 0, onTo: kind === CURRENT && (hz.phase ?? 0) >= 0 ? 1 : 0, warnTo: 0, sign: 1, signTo: 1 };
       st.on = st.onTo;
       this.strips.set(hz.id, st);
       this.list.push(st);
@@ -234,12 +254,14 @@ export class Hazards implements HazardLayer {
     }
   }
 
-  handle(id: number, state: 'warn' | 'on' | 'off', dur: number): void {
+  handle(id: number, state: 'warn' | 'on' | 'off', dur: number, dir?: number): void {
     const st = this.strips.get(id);
     if (st) {
       if (st.kind === CURRENT) {
-        // announced while it runs = it is about to turn round
-        if (state === 'on' && st.warnTo > 0 && st.onTo > 0) st.signTo = -st.signTo;
+        // the simulation names the new heading when the water turns; without it, "announced while it runs" means a turn
+        if (dir !== undefined) {
+          if (state === 'on') st.signTo = Math.cos(dir - st.dir0) >= 0 ? 1 : -1;
+        } else if (state === 'on' && st.warnTo > 0 && st.onTo > 0) st.signTo = -st.signTo;
         if (state !== 'warn') st.onTo = state === 'on' ? 1 : 0;
       } else st.onTo = state === 'on' ? 1 : 0;
       st.warnTo = state === 'warn' ? 1 : 0;

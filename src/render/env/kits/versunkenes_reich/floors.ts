@@ -36,10 +36,10 @@ const FLOORS: Record<VrTheme, readonly [FloorPattern, FloorPattern, FloorPattern
     f('grate', 1, '#5c7a70', '#8fb0a2', '#4b4236', '#0c1216', '#7a5240', 0),
   ],
   thron: [
-    f('marble', 2, '#a7aaa2', '#c6c7ba', '#77868c', '#39444c', '#6d8081', 0.34),
-    f('inlay', 1, '#788894', '#9aa6ac', '#5f7080', '#3a4854', '#5c7478', 0),
-    f('inlay', 0, '#56686f', '#73878b', '#45585f', '#18242b', '#38525a', 0),
-    f('inlay', 1, '#788894', '#9aa6ac', '#5f7080', '#3a4854', '#5c7478', 0),
+    f('marble', 2, '#a2a69f', '#b9bcb0', '#869294', '#39444c', '#6d8081', 0.34),
+    f('inlay', 1, '#76868f', '#8b989d', '#687983', '#3a4854', '#5c7478', 0),
+    f('inlay', 0, '#546770', '#66797f', '#4b5e67', '#18242b', '#38525a', 0),
+    f('inlay', 1, '#76868f', '#8b989d', '#687983', '#3a4854', '#5c7478', 0),
   ],
 };
 
@@ -49,7 +49,7 @@ export function groundStyle(theme: VrTheme, plan: GroundPlan): GroundStyle {
     earth: '#4a5452', earthDark: '#2c383b', earthLight: '#6c7670', moss: '#566f5c', mossDark: '#3a5348', stone: '#8f9088', stoneLight: '#b7b3a4', stoneDark: '#6d726e',
     root: '#4a5148', leaf: ['#4d6652', '#5f7a5c', '#3c5548'], waterBed: '#22343a', ink: '#0f1620', gold: '#c9a35e',
     baseLight: theme === 'kanal' ? 0.2 : theme === 'thron' ? 0.27 : 0.33,
-    tufts: theme === 'gaerten' ? 3 : 0.8, leaves: theme === 'gaerten' ? 0.5 : 0.25, pebbles: 0.5, puddles: theme === 'kanal' ? 0.006 : 0.012,
+    tufts: theme === 'gaerten' ? 3 : 0.8, leaves: theme === 'gaerten' ? 0.5 : 0.25, pebbles: 0.5, puddles: theme === 'schleusen' ? 0 : 0.004,
     sigil: false, mossiness: 0.3, dapples: 0, plan, island: true,
   };
 }
@@ -59,8 +59,8 @@ export function floorPlan(l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena
   const [quay, low, bed, accent] = FLOORS[theme];
   const floors: FloorPattern[] = [quay, low, bed, accent];
   // the six islands of the throne hall stand above the water like the dais does
-  if (arena === 'koenig') floors[1] = { ...quay, stone: '#8f9a9d', stoneLight: '#b4bdb8', stoneDark: '#6a7a86', level: 1, edging: 0.34 };
-  if (arena === 'hofdame') floors[1] = { ...quay, stone: '#8b979b', stoneLight: '#aeb8b4', stoneDark: '#5f7180', level: 1, edging: 0.36 };
+  if (arena === 'koenig') floors[1] = { ...quay, stone: '#8d989b', stoneLight: '#a6b0ad', stoneDark: '#76858d', level: 1, edging: 0.34 };
+  if (arena === 'hofdame') floors[1] = { ...quay, stone: '#8a969a', stoneLight: '#a1acaa', stoneDark: '#6f8089', level: 1, edging: 0.36 };
   const cells = new Uint8Array(w * h);
   for (let i = 0; i < cells.length; i++) {
     const t = tiles[i] as number;

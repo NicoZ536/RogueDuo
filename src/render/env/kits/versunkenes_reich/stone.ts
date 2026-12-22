@@ -159,7 +159,6 @@ export function archRing(cx: number, y: number, z: number, r: number, t: number,
     quad(out, at(p0, R - s, f), at(p0, R, z), at(p1, R, z), at(p1, R - s, f));
     quad(out, at(p0, r, z - 0.2), at(p0, r + s, f), at(p1, r + s, f), at(p1, r, z - 0.2));
     quad(out, at(p0, r, z), at(p0, R, z), at(p0, R - s, f), at(p0, r + s, f));
-    quad(out, at(p1, r + s, f), at(p1, R - s, f), at(p1, R, z), at(p1, r, z));
     const tone = 0.86 + hash(seed + i * 3) * 0.24;
     for (let q = n0; q < out.length / 9; q++) tint.push(tone);
   }
@@ -181,9 +180,9 @@ export function lunette(cx: number, y0: number, y1: number, r: number, z: number
 /** Engaged column (half round) against a wall. */
 export function pilaster(x: number, z: number, y0: number, h: number, r: number, color: ColorRef = VR.limeLight, cap: ColorRef = VR.verdi): P[] {
   return [
-    { shape: 'cyl', bone: B, r: r * 1.5, r2: r * 1.3, h: 0.24, sides: 8, pos: [x, y0 + 0.12, z], color: VR.limeDark, mat: 'stone' },
+    { shape: 'box', bone: B, size: [r * 2.7, 0.24, r * 2.7], taper: 0.9, pos: [x, y0 + 0.12, z], color: VR.limeDark, mat: 'stone' },
     { shape: 'lathe', bone: B, profile: [[r * 1.04, y0 + 0.2], [r, y0 + h * 0.5], [r * 0.88, y0 + h - 0.2]], sides: 12, lobes: 6, lobeDepth: -0.1, pos: [x, 0, z], color, mat: 'stone', smooth: 40 },
-    { shape: 'lathe', bone: B, profile: [[r * 0.95, y0 + h - 0.24], [r * 1.12, y0 + h - 0.16], [r * 1.02, y0 + h - 0.12], [r * 1.6, y0 + h]], sides: 8, pos: [x, 0, z], color: cap, mat: 'metal', smooth: 30 },
+    { shape: 'lathe', bone: B, profile: [[r * 1.02, y0 + h - 0.24], [r * 1.06, y0 + h - 0.13], [r * 1.6, y0 + h]], sides: 8, pos: [x, 0, z], color: cap, mat: 'metal', smooth: 30 },
   ];
 }
 
@@ -219,6 +218,7 @@ export function weed(x: number, y: number, z: number, n: number, len: number, se
   const normals: number[] = [];
   const tint: number[] = [];
   const spread = o.spread ?? 0.25;
+  const seg = len < 0.7 ? 3 : 4;
   for (let i = 0; i < n; i++) {
     const bx = x + (r() - 0.5) * spread * 2;
     const bz = z + (o.hang ? 0 : (r() - 0.5) * spread * 1.4);
@@ -227,7 +227,6 @@ export function weed(x: number, y: number, z: number, n: number, len: number, se
     const a = r() * 6.283;
     const lean = 0.18 + r() * 0.5;
     const ph = r() * 6.283;
-    const seg = 5;
     const side: V = [Math.cos(a), 0, -Math.sin(a) * (o.hang ? 0.2 : 1)];
     const at = (t: number, s: number): V => {
       const sw = Math.sin(t * 5 + ph) * 0.09 * L * t;
@@ -236,13 +235,16 @@ export function weed(x: number, y: number, z: number, n: number, len: number, se
       return [bx + Math.sin(a) * (lean * L * t * t + sw) * (o.hang ? 0.3 : 1) + side[0] * s * wd, yy, bz + (o.hang ? 0.05 + 0.05 * Math.sin(t * 6 + ph) : Math.cos(a) * (lean * L * t * t + sw)) + side[2] * s * wd];
     };
     const tone = 0.74 + r() * 0.5;
+    // leaves are lit as a tuft, not as single blades
+    const long = Math.hypot(Math.sin(a) * 0.45, 0.72, Math.cos(a) * 0.3 + 0.3);
+    const up: V = [(Math.sin(a) * 0.45) / long, 0.72 / long, (Math.cos(a) * 0.3 + 0.3) / long];
     for (let k = 0; k < seg; k++) {
       const t0 = k / seg;
       const t1 = (k + 1) / seg;
       const p = [at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)] as const;
       for (const f of k === seg - 1 ? [[p[0], p[1], p[2]], [p[1], p[0], p[2]]] : [[p[0], p[1], p[2]], [p[0], p[2], p[3]], [p[1], p[0], p[2]], [p[2], p[0], p[3]]]) {
         push(tris, f[0] as V, f[1] as V, f[2] as V);
-        for (let v = 0; v < 3; v++) normals.push(Math.sin(a) * 0.45, 0.72, Math.cos(a) * 0.3 + 0.3);
+        for (let v = 0; v < 3; v++) normals.push(...up);
         tint.push(tone * (0.8 + t1 * 0.35));
       }
     }
@@ -265,20 +267,19 @@ export function coral(x: number, y: number, z: number, h: number, seed: number, 
     const r0 = (o.r ?? 0.07) * (0.85 + r() * 0.4) * (h / 0.9) ** 0.5;
     const tone = 0.84 + r() * 0.3;
     // thick rounded arms that swell at the tip, like the antlers of staghorn coral
-    out.push({ shape: 'loft', bone: B, path: [[...at(0), r0 * 1.25], [...at(0.35), r0 * 0.95], [...at(0.72), r0 * 0.82], [...at(1), r0 * 0.7]], sides: o.sides ?? 5, subdiv: 0, capStart: 'none', capEnd: 'round', color: col, shade: tone, mat: 'bone' });
+    out.push({ shape: 'loft', bone: B, path: [[...at(0), r0 * 1.25], [...at(0.35), r0 * 0.95], [...at(0.72), r0 * 0.82], [...at(1), r0 * 0.7]], sides: o.sides ?? (h < 0.9 ? 4 : 5), subdiv: 0, capStart: 'none', capEnd: 'round', color: col, shade: tone, mat: 'bone' });
     for (let k = 0; k < (o.fork ?? 2); k++) {
       const b = a + (k % 2 === 0 ? 1 : -1) * (0.8 + r() * 0.7);
       const s = at(0.3 + r() * 0.4);
       const q = l * (0.2 + r() * 0.16);
-      out.push({ shape: 'loft', bone: B, path: [[...s, r0 * 0.7], [s[0] + Math.sin(b) * q * 0.8, s[1] + q * 0.35, s[2] + Math.cos(b) * q * 0.8, r0 * 0.6], [s[0] + Math.sin(b) * q, s[1] + q * 1.2, s[2] + Math.cos(b) * q, r0 * 0.52]], sides: 4, subdiv: 0, capStart: 'none', capEnd: 'round', color: r() < 0.35 ? VR.coralLight : col, shade: tone, mat: 'bone' });
+      out.push({ shape: 'loft', bone: B, path: [[...s, r0 * 0.7], [s[0] + Math.sin(b) * q * 0.8, s[1] + q * 0.35, s[2] + Math.cos(b) * q * 0.8, r0 * 0.6], [s[0] + Math.sin(b) * q, s[1] + q * 1.2, s[2] + Math.cos(b) * q, r0 * 0.52]], sides: 4, subdiv: 0, capStart: 'none', capEnd: 'flat', color: r() < 0.35 ? VR.coralLight : col, shade: tone, mat: 'bone' });
     }
   }
   return out;
 }
 
-/** Scallop shell standing on its hinge (radius r), facing +Z. */
-export function shell(r: number, pos: Vec3Tuple, rot: Vec3Tuple, color: ColorRef = VR.limeLight, seed = 1): P {
-  const n = 12;
+/** Scallop shell standing on its hinge (radius r), facing +Z; `back` = also seen from behind. */
+export function shell(r: number, pos: Vec3Tuple, rot: Vec3Tuple, color: ColorRef = VR.limeLight, seed = 1, n = 12, back = true): P {
   const t: Tri = [];
   const tint: number[] = [];
   const at = (i: number, k: number): V => {
@@ -287,9 +288,9 @@ export function shell(r: number, pos: Vec3Tuple, rot: Vec3Tuple, color: ColorRef
     return [Math.sin(a) * rr, Math.cos(a) * rr * 1.05, (i % 2 === 0 ? 0.075 : 0) * r * k + Math.sin(k * 3.1416) * r * 0.26];
   };
   for (let i = 0; i < n; i++) for (const [k0, k1] of [[0.04, 0.55], [0.55, 1]] as const) {
-    quad(t, at(i + 1, k0), at(i, k0), at(i, k1), at(i + 1, k1));
     quad(t, at(i, k0), at(i + 1, k0), at(i + 1, k1), at(i, k1));
-    for (let q = 0; q < 4; q++) tint.push((i % 2 === 0 ? 1.05 : 0.86) * (0.94 + hash(seed + i) * 0.12));
+    if (back) quad(t, at(i + 1, k0), at(i, k0), at(i, k1), at(i + 1, k1));
+    for (let q = 0; q < (back ? 4 : 2); q++) tint.push((i % 2 === 0 ? 1.05 : 0.86) * (0.94 + hash(seed + i) * 0.12));
   }
   return { shape: 'tris', bone: B, tris: t, tint, pos, rot, color, mat: 'bone', smooth: 0 };
 }

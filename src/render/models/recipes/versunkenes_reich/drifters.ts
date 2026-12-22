@@ -26,7 +26,7 @@ export const gezeitenweberin: ModelRecipe = {
   spinners: [{ name: 'orb', bone: 'chest', pos: [0, -0.12, 0.5], spin: 46, bob: 0.025, bobHz: 0.5, tilt: [14, 8] }],
   parts: [
     // gown: a narrow bell in deep pleats that dissolves into kelp
-    { shape: 'lathe', bone: 'hips', profile: [[0.34, -0.42], [0.27, -0.2], [0.155, 0.04], [0.12, 0.18]], sides: 30, subdiv: 1, lobes: 10, lobeDepth: 0.14, lobeFade: 0.9, lobeTwist: 26, color: 'base' },
+    { shape: 'lathe', bone: 'hips', profile: [[0.34, -0.42], [0.27, -0.2], [0.155, 0.04], [0.12, 0.18]], sides: 30, subdiv: 0, lobes: 10, lobeDepth: 0.14, lobeFade: 0.9, lobeTwist: 26, color: 'base' },
     { shape: 'lathe', bone: 'tail_0', profile: [[0.3, -0.36], [0.33, -0.2], [0.3, -0.02]], sides: 24, lobes: 8, lobeDepth: 0.16, lobeTwist: -16, color: 'base', shade: 0.8 },
     tufts('tail_0', [0, -0.3, 0], 0.24, 0.24, [{ y: 0, n: 13, len: 0.46, droop: 82, w: 0.16 }], { color: VM.kelpDark, mat: 'foliage', seed: 5 }),
     tufts('tail_1', [0, -0.12, 0], 0.14, 0.14, [{ y: 0, n: 8, len: 0.5, droop: 84, w: 0.13 }], { color: VM.kelp, mat: 'foliage', seed: 8 }),
@@ -55,9 +55,9 @@ export const gezeitenweberin: ModelRecipe = {
     { shape: 'loft', bone: 'forearm_L', path: [[0, 0.02, 0, 0.045, 0.05], [0, -0.14, -0.02, 0.07, 0.085], [0, -0.27, -0.06, 0.085, 0.14], [0.0, -0.33, -0.12, 0.05, 0.16]], sides: 9, subdiv: 0, capEnd: 'none', color: 'base', mirror: true },
     ...[-0.022, 0.004, 0.028].map((x): PartDef => tine('hand_L', [[x * 0.6, 0.03, 0], [x * 1.4, -0.08, 0.02], [x * 1.7, -0.17, 0.0]], 0.018, { color: 'skin', mat: 'skin', sides: 4, subdiv: 0, mirror: true })),
     // the ball of water: a lit heart wrapped in two turning bands
-    { shape: 'sphere', bone: 'orb', r: 0.19, detail: 2, color: 'accent', emissive: 0.62 },
-    { shape: 'torus', bone: 'orb', r: 0.2, tube: 0.026, segs: 20, sides: 4, arc: 250, rot: [24, 0, 12], color: 0x6fa9bd, mat: 'crystal', gloss: 0.8 },
-    { shape: 'torus', bone: 'orb', r: 0.2, tube: 0.022, segs: 18, sides: 4, arc: 200, rot: [-52, 40, 0], color: VM.veil, mat: 'crystal', gloss: 0.8 },
+    { shape: 'sphere', bone: 'orb', r: 0.19, detail: 1, color: 'accent', emissive: 0.62 },
+    { shape: 'torus', bone: 'orb', r: 0.2, tube: 0.026, segs: 16, sides: 3, arc: 250, rot: [24, 0, 12], color: 0x6fa9bd, mat: 'crystal', gloss: 0.8 },
+    { shape: 'torus', bone: 'orb', r: 0.2, tube: 0.022, segs: 14, sides: 3, arc: 200, rot: [-52, 40, 0], color: VM.veil, mat: 'crystal', gloss: 0.8 },
     ...[0, 1, 2].map((i): PartDef => ({ shape: 'sphere', bone: 'orb', r: 0.03 + i * 0.008, detail: 0, pos: [Math.cos(i * 2.1) * 0.31, (i - 1) * 0.13, Math.sin(i * 2.1) * 0.31], color: 0x8cc4d6, mat: 'crystal' })),
   ],
   portrait: { yaw: -20, center: 0.62, zoom: 1.05 },
@@ -92,7 +92,7 @@ const PANES = 8;
 function panes(): number[] {
   const out: number[] = [];
   const prof: [number, number][] = [[0.09, 0.36], [0.26, 0.32], [0.4, 0.2], [0.45, 0.05], [0.44, -0.07]];
-  const w = (0.4 * Math.PI) / PANES * 2;
+  const w = (0.355 * Math.PI) / PANES * 2;
   for (let i = 0; i < PANES; i++) {
     const a0 = (i / PANES) * Math.PI * 2;
     const p = (u: number, j: number, off: number): [number, number, number] => {
@@ -123,7 +123,7 @@ function panes(): number[] {
 export const laternenqualle: ModelRecipe = {
   archetype: 'floater',
   proportions: { hipY: 1.52, chestY: 1.6, neckY: 1.7, headY: 1.75, shoulderW: 0.1, shoulderY: 1.6, upperArm: 0.1, foreArm: 0.1, tailSeg: 0.2 },
-  palette: { ...VR_PALETTE, base: 0xd3dcd6, accent: VM.sunglass },
+  palette: { ...VR_PALETTE, base: 0xc9c7a8, accent: VM.sunglass },
   scale: 1.05,
   glow: 1.25,
   height: 2.1,
@@ -144,7 +144,7 @@ export const laternenqualle: ModelRecipe = {
       const a = i * 1.57 + 0.6;
       return tine('hips', [[Math.sin(a) * 0.06, 0.0, Math.cos(a) * 0.06], [Math.sin(a) * 0.14, -0.22, Math.cos(a) * 0.14], [Math.sin(a + 0.6) * 0.1, -0.48, Math.cos(a + 0.6) * 0.1]], 0.06, { color: VM.coralLight, mat: 'skin', sides: 5 });
     }),
-    ...Array.from({ length: THREADS }, (_, i): PartDef => ({ shape: 'ribbon', bone: '', chain: `faden${i}`, width: 0.045, width2: 0.022, thickness: 0.022, cols: 2, folds: 0, jag: 0, rows: 1, across: i % 2 === 0 ? 'x' : 'z', color: VM.verdiLight, mat: 'skin' })),
+    ...Array.from({ length: THREADS }, (_, i): PartDef => ({ shape: 'ribbon', bone: '', chain: `faden${i}`, width: 0.062, width2: 0.03, thickness: 0.03, cols: 2, folds: 0, jag: 0, rows: 1, across: i % 2 === 0 ? 'x' : 'z', color: VM.verdiLight, mat: 'skin' })),
     ...Array.from({ length: THREADS }, (_, i): PartDef => ({ shape: 'crystal', bone: `faden${i}_4`, r: 0.03, h: 0.1, sides: 4, pos: [0, -0.24, 0], color: i % 2 === 0 ? 'accent' : VM.verdiLight, emissive: i % 2 === 0 ? 0.8 : 0 })),
     ...[1, 3, 5].map((i): PartDef => ({ shape: 'sphere', bone: `faden${i}_2`, r: 0.032, detail: 0, color: VM.verdi, mat: 'skin' })),
     ...barnacles('chest', [0, 0.05, 0], [0.45, 0.3, 0.45], 4, 6, [60, 160], [10, 40], 0.04),

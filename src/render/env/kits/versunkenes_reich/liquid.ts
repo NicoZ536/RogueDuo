@@ -428,7 +428,7 @@ export class Liquid {
     return this.target[i] === 1;
   }
 
-  /** Height of the film in metres: ankle 0.09, knee 0.34, high 0.62. */
+  /** Height of the film in metres: ankle 0.085, knee 0.2, high 0.3. */
   setLevel(y: number, now = false): void {
     this.levelTo = y;
     if (now) this.level.value = y;

@@ -69,7 +69,7 @@ export const hofdame: ModelRecipe = {
     tufts('tail_0', [0, -0.62, 0], 0.6, 0.44, [{ y: 0, n: 22, len: 0.15, droop: 76, w: 0.36 }], { color: VM.shellMid, mat: 'cloth', seed: 18, vary: 0.2 }),
     { shape: 'ribbon', bone: '', chain: 'train', width: 0.6, width2: 1.0, cols: 10, folds: 3.5, foldDepth: 0.07, bow: 0.12, rows: 1, jag: 0.8, color: 'base', shade: 0.88 },
     // stomacher with pearls, crest at the waist
-    { shape: 'loft', bone: 'chest', path: [[0, -0.42, 0.0, 0.12, 0.105], [0, -0.26, 0.01, 0.125, 0.11], [0, -0.04, 0.02, 0.175, 0.145], [0, 0.12, 0.02, 0.215, 0.155], [0, 0.23, 0.0, 0.18, 0.125], [0, 0.32, 0.0, 0.075, 0.075]], sides: 13, subdiv: 1, color: 'secondary' },
+    { shape: 'loft', bone: 'chest', path: [[0, -0.42, 0.0, 0.12, 0.105], [0, -0.26, 0.01, 0.125, 0.11], [0, -0.04, 0.02, 0.175, 0.145], [0, 0.12, 0.02, 0.215, 0.155], [0, 0.23, 0.0, 0.18, 0.125], [0, 0.32, 0.0, 0.075, 0.075]], sides: 11, subdiv: 1, color: 'secondary' },
     { shape: 'extrude', bone: 'chest', outline: [[0, -0.5], [0.07, -0.22], [0.12, 0.08], [-0.12, 0.08], [-0.07, -0.22]], depth: 0.025, pos: [0, 0.02, 0.145], rot: [-5, 0, 0], color: VM.shellMid, mat: 'cloth', smooth: 0 },
     ...[0.04, -0.07, -0.18, -0.29, -0.39].map((y, i): PartDef => ({ shape: 'sphere', bone: 'chest', r: 0.026 - i * 0.003, detail: 0, pos: [0, y, 0.176 - i * 0.012], color: VM.veil, mat: 'crystal' })),
     ...elar('hips', [0, 0.06, 0.24], 0.13, [-34, 0, 0]),
@@ -93,7 +93,7 @@ export const hofdame: ModelRecipe = {
     { shape: 'ribbon', bone: '', chain: 'veil_r', width: 0.16, width2: 0.36, cols: 7, folds: 2, foldDepth: 0.06, rows: 1, jag: 0.6, color: VM.veil, shade: 0.8 },
     ...hem('veil', 5, 0.62, 0.22), ...hem('veil_l', 4, 0.4, 0.21), ...hem('veil_r', 4, 0.36, 0.19),
     // arms: long gloves, puffed shoulders, lace falling from the elbow
-    { shape: 'loft', bone: 'upperarm_L', path: [[-0.02, 0.07, 0, 0.06, 0.07], [0.02, 0.0, 0, 0.12, 0.125], [0.02, -0.1, 0, 0.115, 0.12], [0.01, -0.17, 0, 0.055, 0.06]], sides: 10, subdiv: 1, color: 'base', mirror: true },
+    { shape: 'loft', bone: 'upperarm_L', path: [[-0.02, 0.07, 0, 0.06, 0.07], [0.02, 0.0, 0, 0.12, 0.125], [0.02, -0.1, 0, 0.115, 0.12], [0.01, -0.17, 0, 0.055, 0.06]], sides: 8, subdiv: 1, color: 'base', mirror: true },
     ring('upperarm_L', [0.01, -0.17, 0], 0.062, 0.018, [0, 0, 0], VM.crest, 10), ring('upperarm_R', [-0.01, -0.17, 0], 0.062, 0.018, [0, 0, 0], VM.crest, 10),
     arm(0.48, 0.47, [0.055, 0.058, 0.042, 0.045, 0.028], { color: VM.shellMid, sides: 8 }),
     { shape: 'ribbon', bone: '', chain: 'lace_L', width: 0.16, width2: 0.28, cols: 6, folds: 2, foldDepth: 0.04, jag: 0.8, color: VM.veil, shade: 0.8, mirror: true },

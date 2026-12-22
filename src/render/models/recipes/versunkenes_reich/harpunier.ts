@@ -4,7 +4,7 @@ import type { ModelRecipe, PartDef, Proportions } from '../../types';
 import { inHand } from '../../weapons';
 import { eye, pipe, ring, VM, VR_PALETTE, wheel } from './shared';
 
-const OIL = 0x4b5a4e;
+const OIL = 0x9a7f4e;
 /** Harpoon crossbow in weapon space: stock along +Y, bow in X, top side towards −Z (up when aimed). */
 const crossbow: PartDef[] = [
   { shape: 'loft', bone: '', path: [[0, -0.4, 0.06, 0.035, 0.07], [0, -0.14, 0.02, 0.034, 0.05], [0, 0.1, 0.0, 0.036, 0.048], [0, 0.46, 0.0, 0.03, 0.036]], side: [1, 0, 0], sides: 6, subdiv: 0, power: 3, color: VM.bronze, mat: 'wood' },
@@ -28,17 +28,17 @@ export const harpunier: ModelRecipe = {
   shadowRadius: 0.55,
   anim: { set: 'vr_harpunier', walkSpeed: 1.5, runSpeed: 3.8, lean: 6 },
   chains: [
-    { name: 'coat', bone: 'hips', pos: [0, 0.0, -0.13], dir: [0, -1, -0.2], segments: 3, segLen: 0.2, stiffness: 38, damping: 7, drag: 1.1, sway: 3 },
+    { name: 'coat', bone: 'hips', pos: [0, 0.0, -0.13], dir: [0, -1, -0.2], segments: 3, segLen: 0.2, stiffness: 38, damping: 7, drag: 1.1, sway: 3, hang: 0.7 },
     { name: 'end', bone: 'chest', pos: [0.36, -0.26, -0.3], dir: [0.1, -1, -0.1], segments: 4, segLen: 0.13, stiffness: 16, damping: 3.5, drag: 1.4, sway: 4, hang: 0.8 },
   ],
   parts: [
     torso([[0, -0.16, 0, 0.135, 0.125], [0, 0.0, 0, 0.14, 0.125], [0, 0.16, 0.0, 0.125, 0.115], [0, 0.34, 0, 0.17, 0.135], [0, 0.5, 0.02, 0.085, 0.085]], ['hips', 'hips', 'spine', 'chest', 'chest'], { color: 'base', mat: 'leather', sides: 9 }),
     // long oilskin: open in front, stiff with salt
-    { shape: 'lathe', bone: 'hips', profile: [[0.25, -0.46], [0.22, -0.24], [0.16, 0.0], [0.145, 0.09]], sides: 18, subdiv: 1, lobes: 6, lobeDepth: 0.09, lobeFade: 0.8, squash: [1, 0.92], color: 'base', mat: 'leather', gloss: 0.5 },
+    { shape: 'lathe', bone: 'hips', profile: [[0.25, -0.46], [0.22, -0.24], [0.16, 0.0], [0.145, 0.09]], sides: 18, subdiv: 0, lobes: 6, lobeDepth: 0.09, lobeFade: 0.8, squash: [1, 0.92], color: 'base', mat: 'leather', gloss: 0.5 },
     { shape: 'ribbon', bone: '', chain: 'coat', width: 0.28, width2: 0.44, cols: 7, folds: 2, foldDepth: 0.035, bow: 0.06, jag: 0.5, color: 'base', mat: 'leather', shade: 0.86 },
     { shape: 'loft', bone: 'hips', path: [[0.02, 0.1, 0.14, 0.02, 0.012], [0.03, -0.14, 0.19, 0.022, 0.012], [0.05, -0.44, 0.24, 0.026, 0.012]], sides: 5, subdiv: 0, color: VM.bronzeDark, mat: 'leather' },
     ...[0.16, 0.02, -0.12].map((y, i): PartDef => ({ shape: 'cyl', bone: i === 0 ? 'spine' : 'hips', r: 0.022, h: 0.02, sides: 6, pos: [-0.05, i === 0 ? 0.1 : y, 0.138 + i * 0.012], rot: [90, 0, 0], color: VM.bronzeLight, mat: 'metal' })),
-    { shape: 'shell', bone: 'chest', r: [0.24, 0.2, 0.19], az: [-180, 180], pol: [28, 84], thickness: 0.02, segs: [14, 2], flare: 0.12, pos: [0, 0.02, 0], color: 'base', mat: 'leather', gloss: 0.5, shade: 1.06 },
+    { shape: 'shell', bone: 'chest', r: [0.24, 0.2, 0.19], az: [-180, 180], pol: [28, 84], thickness: 0.02, segs: [12, 1], flare: 0.12, pos: [0, 0.02, 0], color: 'base', mat: 'leather', gloss: 0.5, shade: 1.06 },
     ring('hips', [0, 0.08, 0], 0.145, 0.024, [0, 0, 0], VM.bronzeDark, 12),
     // the drum: two rust-dark flanges, rope wound thick between them, crank on the right
     ...place90(),
@@ -55,14 +55,14 @@ export const harpunier: ModelRecipe = {
     tine('head', [[0, -0.02, 0.09], [0.01, -0.12, 0.13], [0.0, -0.26, 0.1]], 0.06, { color: VM.kelpDark, mat: 'foliage', sides: 6 }),
     tine('head', [[0.04, -0.03, 0.08], [0.06, -0.12, 0.1], [0.07, -0.2, 0.07]], 0.036, { color: VM.kelp, mat: 'foliage', sides: 5, mirror: true }),
     // sou'wester: narrow in front, a long tail behind
-    { shape: 'loft', bone: 'head', path: [[0, 0.1, -0.02, 0.125, 0.14], [0, 0.18, -0.03, 0.115, 0.13], [0, 0.255, -0.04, 0.07, 0.085]], sides: 10, subdiv: 1, color: 'base', mat: 'leather', gloss: 0.6, shade: 1.16 },
+    { shape: 'loft', bone: 'head', path: [[0, 0.1, -0.02, 0.125, 0.14], [0, 0.18, -0.03, 0.115, 0.13], [0, 0.255, -0.04, 0.07, 0.085]], sides: 9, subdiv: 1, color: 'base', mat: 'leather', gloss: 0.6, shade: 1.16 },
     { shape: 'tris', bone: 'head', tris: brim(), color: 'base', mat: 'leather', gloss: 0.6, shade: 1.16 },
     ring('head', [0, 0.12, -0.025], 0.13, 0.014, [-4, 0, 0], VM.bronzeDark, 12),
-    arm(0.31, 0.3, [0.07, 0.072, 0.056, 0.07, 0.06], { color: 'base', mat: 'leather', sides: 7 }),
+    arm(0.31, 0.3, [0.07, 0.072, 0.056, 0.07, 0.06], { color: 'base', mat: 'leather', sides: 6 }),
     ring('forearm_L', [0, -0.25, 0], 0.062, 0.018, [0, 0, 0], VM.bronzeDark, 9),
     ring('forearm_R', [0, -0.25, 0], 0.062, 0.018, [0, 0, 0], VM.bronzeDark, 9),
     { shape: 'rbox', bone: 'hand_L', size: [0.08, 0.11, 0.09], round: 0.7, segs: 0, pos: [0, -0.04, 0.012], color: 'skin', mat: 'skin', mirror: true },
-    leg(0.46, 0.41, [0.095, 0.092, 0.068, 0.088, 0.075], { color: VM.petrolDark, mat: 'cloth', sides: 7, fwd: 0.02 }),
+    leg(0.46, 0.41, [0.095, 0.092, 0.068, 0.088, 0.075], { color: VM.petrolDark, mat: 'cloth', sides: 6, fwd: 0.02 }),
     { shape: 'lathe', bone: 'shin_L', profile: [[0.068, -0.38], [0.082, -0.2], [0.1, -0.02], [0.112, 0.02]], sides: 9, color: VM.bronzeDark, mat: 'leather', gloss: 0.4, mirror: true },
     boot(0.33, 0.08, 0.12, { color: VM.bronzeDark, mat: 'leather', sides: 6 }),
   ],
@@ -74,12 +74,12 @@ function place90(): PartDef[] {
   const z = -0.32;
   const y = 0.02;
   const flange = (dz: number): PartDef[] => [
-    { shape: 'cyl', bone: 'chest', r: 0.41, r2: 0.41, h: 0.035, sides: 18, pos: [0, y, z + dz], rot: [90, 0, 0], color: VM.bronze, mat: 'wood', shade: 0.9 },
-    ring('chest', [0, y, z + dz], 0.41, 0.028, [90, 0, 0], VM.verdi, 20),
+    { shape: 'cyl', bone: 'chest', r: 0.41, r2: 0.41, h: 0.035, sides: 15, pos: [0, y, z + dz], rot: [90, 0, 0], color: VM.bronze, mat: 'wood', shade: 0.9 },
+    ring('chest', [0, y, z + dz], 0.41, 0.028, [90, 0, 0], VM.verdi, 16),
   ];
   return [
     ...flange(0.12), ...flange(-0.12),
-    ...[0, 1, 2].map((i): PartDef => ({ shape: 'torus', bone: 'chest', r: 0.315 + (i === 1 ? 0.02 : 0), tube: 0.042, segs: 18, sides: 5, pos: [0, y, z - 0.07 + i * 0.07], rot: [90, 0, 0], color: i === 1 ? VM.shellMid : VM.shellDark, mat: 'cloth' })),
+    ...[0, 1, 2].map((i): PartDef => ({ shape: 'torus', bone: 'chest', r: 0.315 + (i === 1 ? 0.02 : 0), tube: 0.044, segs: 15, sides: 4, pos: [0, y, z - 0.07 + i * 0.07], rot: [90, 0, 0], color: i === 1 ? VM.shellMid : VM.shellDark, mat: 'cloth' })),
     ...wheel('chest', 0.27, { spokes: 5, tube: 0.026, color: VM.verdi, hub: 0.075, segs: 14 }).map((p): PartDef => tip(p, y, z - 0.15)),
     pipe('chest', [[-0.0, y, z - 0.17], [-0.16, y + 0.14, z - 0.18], [-0.16, y + 0.14, z - 0.28]], 0.022, VM.bronzeLight, 5),
   ];

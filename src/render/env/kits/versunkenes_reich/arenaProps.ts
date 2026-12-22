@@ -5,7 +5,7 @@ import { registerPropVisual } from '../../props';
 import { pair } from '../shared/build';
 import { VR } from './palette';
 import { crown } from './statues';
-import { B, archRing, barnacles, coping, coral, hash, lunette, panel, pilaster, pipe, stone, weed } from './stone';
+import { B, archRing, barnacles, coping, coral, hash, lunette, panel, pilaster, pipe, shell, stone, weed } from './stone';
 import type { P } from './stone';
 
 const at = (ps: P[], x: number, y: number, z: number, k = 1): P[] => ps.map((p) => ({ ...p, pos: [(p.pos?.[0] ?? 0) * k + x, (p.pos?.[1] ?? 0) * k + y, (p.pos?.[2] ?? 0) * k + z], scale: k === 1 ? p.scale : k }) as P);
@@ -26,13 +26,24 @@ function badge(x: number, y: number, z: number, w: number, h: number): P {
 /** The throne of Elar: a shell of lime and bronze, six metres high, seat at 2 m. */
 function throne(): P[] {
   const out: P[] = [
-    // steps and block
-    stone([5.2, 0.3, 4.4], [0, 0.15, 0.2], 1, { color: VR.limeDark, round: 0.2 }),
-    stone([4.4, 0.32, 3.6], [0, 0.46, 0.05], 2, { color: VR.lime, round: 0.2 }),
-    stone([3.6, 1.3, 2.4], [0, 1.24, -0.25], 3, { color: VR.lime, round: 0.1, taper: 0.96 }),
+    // steps in laid slabs, their edges hollowed by two hundred years of kneeling
+    ...[-1.75, 0, 1.75].map((x, i) => stone([1.72, 0.3 - (i === 1 ? 0.04 : 0), 4.4], [x, 0.15, 0.2], 1 + i, { color: VR.limeDark, round: 0.2 })),
+    ...[-1.1, 1.1].map((x, i) => stone([2.17, 0.32, 3.6], [x, 0.46, 0.05], 5 + i, { color: VR.lime, round: 0.2 })),
+    stone([3.3, 1.3, 2.2], [0, 1.24, -0.3], 3, { color: VR.petrol, round: 0.1, taper: 0.97 }),
+    // front: two carved posts, a sill and a frieze field between them
+    ...pair(stone([0.46, 1.36, 2.5], [1.6, 1.26, -0.2], 8, { color: VR.lime, round: 0.16 })),
+    stone([2.8, 0.26, 0.3], [0, 0.76, 0.9], 9, { color: VR.limeLight, round: 0.3 }),
     stone([3.8, 0.24, 2.6], [0, 1.96, -0.2], 4, { color: VR.limeLight, round: 0.35 }),
-    // faded cushion
-    { shape: 'rbox', bone: B, segs: 0, size: [2.6, 0.26, 1.9], pos: [0, 2.16, -0.06], round: 0.7, color: VR.cloth, mat: 'cloth' },
+    coping(3.86, 1.88, 1.06, 0.13, 0.12, VR.crest, 'metal'),
+    // faded cushion, still pressed in where he sat, with its cord and tassels
+    { shape: 'loft', bone: B, path: [[-1.34, 2.2, -0.06, 0.1, 0.86], [-1.12, 2.26, -0.06, 0.24, 0.98], [-0.5, 2.18, -0.02, 0.17, 1.02], [0.1, 2.14, 0, 0.14, 1.03], [0.7, 2.2, -0.02, 0.19, 1.01], [1.16, 2.27, -0.06, 0.24, 0.97], [1.34, 2.2, -0.06, 0.1, 0.84]], side: [0, 1, 0], sides: 10, power: 2.6, subdiv: 1, color: VR.cloth, mat: 'cloth' },
+    { shape: 'loft', bone: B, path: [[-1.36, 2.2, 0.8, 0.045, 0.045], [-0.5, 2.13, 1.02, 0.045, 0.045], [0.3, 2.1, 1.04, 0.045, 0.045], [1.36, 2.2, 0.8, 0.045, 0.045]], sides: 5, subdiv: 2, ...metal(VR.crest) },
+    // embroidery: the running wave of the house along the front hem
+    { shape: 'loft', bone: B, path: Array.from({ length: 17 }, (_, i): [number, number, number, number, number] => {
+      const x = -1.12 + i * 0.14;
+      return [x, 2.31 + x * x * 0.17, 0.62 + (i % 2 ? 0.07 : -0.07), 0.035, 0.04];
+    }), sides: 4, subdiv: 1, color: VR.crest, mat: 'cloth' },
+    ...pair({ shape: 'lathe', bone: B, sides: 6, pos: [1.4, 2.2, 0.86], rot: [28, 0, 0], profile: [[0.02, 0], [0.09, -0.05], [0.07, -0.14], [0.13, -0.42], [0, -0.42]], ...metal(VR.crest) }),
     // back slab with thick flanks: it must read from the side
     { shape: 'loft', bone: B, path: [[0, 1.7, -1.3, 1.95, 0.42], [0, 3.6, -1.46, 1.9, 0.38], [0, 4.7, -1.6, 1.5, 0.3], [0, 5.3, -1.7, 0.8, 0.22]], sides: 14, power: 3.4, subdiv: 1, color: VR.lime, mat: 'stone' },
   ];
@@ -40,15 +51,34 @@ function throne(): P[] {
   for (let i = 0; i < 9; i++) {
     const a = ((-64 + i * 16) * Math.PI) / 180;
     const l = 3.4 - Math.abs(i - 4) * 0.16;
-    const p = (k: number): [number, number, number] => [Math.sin(a) * l * k, 2.3 + Math.cos(a) * l * k, -0.86 - 0.62 * Math.sin(k * 1.6)];
+    const p = (k: number): [number, number, number] => [Math.sin(a) * l * k, 2.3 + Math.cos(a) * l * k, -0.72 - 0.62 * Math.sin(k * 1.6)];
     out.push({ shape: 'loft', bone: B, path: [[...p(0.06), 0.07, 0.1], [...p(0.5), 0.2, 0.16], [...p(0.88), 0.3, 0.16], [...p(1.0), 0.24, 0.12]], side: [Math.cos(a), -Math.sin(a), 0], sides: 6, subdiv: 1, color: i % 2 === 0 ? VR.limeLight : VR.verdiLight, shade: 0.96, mat: i % 2 === 0 ? 'stone' : 'metal' });
     if (i % 2 === 0) out.push({ shape: 'crystal', bone: B, r: 0.13, h: 0.62, sides: 5, pos: [...p(1.1)], rot: [0, 0, (-a * 180) / Math.PI], ...metal(VR.bronzeLight) });
   }
-  // arms: waves that curl under the hand of a giant
-  out.push(...pair({ shape: 'loft', bone: B, path: [[1.62, 1.9, -1.0, 0.26, 0.3], [1.68, 2.9, -0.7, 0.24, 0.26], [1.7, 3.05, 0.2, 0.24, 0.22], [1.7, 2.9, 0.9, 0.26, 0.24], [1.7, 2.5, 1.02, 0.22, 0.2], [1.7, 2.36, 0.72, 0.12, 0.12]], sides: 8, subdiv: 1, ...metal(VR.verdi) }));
-  out.push(...pair({ shape: 'torus', bone: B, r: 0.3, tube: 0.06, segs: 14, sides: 5, pos: [1.94, 2.7, 0.7], rot: [0, 0, 90], ...metal(VR.bronzeLight) }));
-  out.push(coping(3.7, 0.98, 0.98, 0.1, 0.1, VR.crest, 'metal'));
-  out.push(badge(0, 1.2, 1.0, 1.1, 0.55));
+  // arms: a stone cheek, on it a breaking wave of bronze that rolls up under the hand of a giant
+  out.push(...pair(stone([0.42, 0.62, 1.7], [1.62, 2.38, -0.3], 11, { color: VR.lime, round: 0.22, taper: [0.9, 0.94] })));
+  const roll: [number, number, number, number, number][] = [[1.62, 2.72, -1.15, 0.24, 0.12], [1.62, 2.86, -0.5, 0.25, 0.13], [1.62, 3.0, 0.2, 0.27, 0.13]];
+  for (let i = 0; i <= 8; i++) {
+    const t = (90 - i * 52) * (Math.PI / 180);
+    const r = 0.44 - i * 0.043;
+    roll.push([1.62, 2.58 + Math.sin(t) * r, 0.62 + Math.cos(t) * r, 0.28 - i * 0.008, 0.1 - i * 0.006]);
+  }
+  out.push(...pair({ shape: 'loft', bone: B, path: roll, side: [1, 0, 0], sides: 6, power: 3, subdiv: 0, ...metal(VR.verdi) }));
+  // two chased lines follow the wave, as foam does
+  for (const dx of [-0.13, 0.13]) out.push(...pair({ shape: 'loft', bone: B, path: roll.slice(0, 7).map(([x, y, z, , d], i): [number, number, number, number, number] => {
+    const a = (90 - Math.max(0, i - 3) * 52) * (Math.PI / 180);
+    return [x + dx, y + Math.sin(a) * d, z + Math.cos(a) * d, 0.03, 0.03];
+  }), side: [1, 0, 0], sides: 4, subdiv: 0, ...metal(VR.verdiDark) }));
+  out.push(...pair({ shape: 'sphere', bone: B, r: 0.1, detail: 1, pos: [1.93, 2.58, 0.62], ...metal(VR.bronzeLight) }));
+  // the field under the seat: crown of the house over three running waves
+  out.push(badge(0, 1.36, 0.84, 1.0, 0.42));
+  for (let r = 0; r < 2; r++) {
+    const y = 0.98 + r * 0.2;
+    const path: [number, number, number, number, number][] = [];
+    for (let i = 0; i <= 10; i++) path.push([-1.3 + i * 0.26, y + (((i + r) % 2) - 0.5) * 0.13, 0.84, 0.05, 0.05]);
+    out.push({ shape: 'loft', bone: B, path, sides: 5, subdiv: 1, ...metal(r ? VR.crest : VR.verdiLight) });
+  }
+  out.push(...pair(shell(0.2, [1.6, 1.36, 1.06], [0, 0, 0], VR.verdiLight, 3, 7, false)));
   // what a hundred years under water did to it
   out.push(...coral(-1.9, 0.5, 1.1, 1.6, 3, { arms: 6, r: 0.1, fork: 2 }), ...coral(1.7, 3.4, -1.2, 1.1, 5, { arms: 4, r: 0.08 }), ...coral(2.1, 0.4, -0.6, 1.0, 9, { arms: 5, r: 0.09, color: VR.coralLight }));
   out.push(weed(1.2, 0.5, 1.4, 7, 1.3, 4, { spread: 0.5, w: 0.08 }), weed(-1.0, 4.6, -1.0, 7, 1.7, 6, { spread: 0.5, hang: true, w: 0.09 }), ...barnacles([0.8, 0.9, 1.2], [2, 0.8, 0.1], 10, 5, 0.1));

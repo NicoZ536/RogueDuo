@@ -7,16 +7,16 @@ import type { ModelRecipe, PartDef, Vec3Tuple } from '../../types';
 import { barnacles, eye, VM, VR_PALETTE } from './shared';
 
 const Y = 0.24;
-const REACH = 0.24;
+const REACH = 0.19;
 const W = 0.27;
 /** Short crab leg, one loft over both segments. */
 const crab = (i: number, dz: number, k = 1, shift = 0): PartDef => ({
   shape: 'loft', bone: `leg_L${i}_0`,
-  path: [[-0.06, 0.0, shift, 0.055], [REACH * 0.55, 0.13 * k, shift + dz * 0.5, 0.045], [REACH, 0.15 * k, shift + dz, 0.04], [REACH + 0.09, -0.06, shift + dz * 1.3, 0.028], [REACH + 0.13, -Y + 0.02, shift + dz * 1.5, 0.008]],
+  path: [[-0.06, 0.0, shift, 0.07], [REACH * 0.55, 0.09 * k, shift + dz * 0.5, 0.062], [REACH, 0.1 * k, shift + dz, 0.054], [REACH + 0.06, -0.06, shift + dz * 1.3, 0.036], [REACH + 0.08, -Y + 0.02, shift + dz * 1.5, 0.008]],
   bones: [`leg_L${i}_0`, `leg_L${i}_0`, `leg_L${i}_1`, `leg_L${i}_1`, `leg_L${i}_1`], sides: 5, subdiv: 0, color: VM.silt, mat: 'bone', gloss: 0.5, mirror: true,
 });
 /** Broken piece of plate or relief, standing on the back. */
-const shard = (o: [number, number][], pos: Vec3Tuple, rot: Vec3Tuple, color: number, bone = 'body', depth = 0.045): PartDef => ({ shape: 'extrude', bone, outline: o, depth, bevel: 0.012, pos, rot, color, mat: 'metal', smooth: 0 });
+const shard = (o: [number, number][], pos: Vec3Tuple, rot: Vec3Tuple, color: number, bone = 'body', depth = 0.045): PartDef => ({ shape: 'extrude', bone, outline: o.map(([x, y]) => [x * 1.28, y * 1.34]), depth, bevel: 0.012, pos, rot, color, mat: 'metal', smooth: 0 });
 
 export const schlickkriecher: ModelRecipe = {
   archetype: 'insectoid',
