@@ -21,11 +21,11 @@ const facing = (dx: number, dy: number): number => Math.atan2(dy, dx);
 /** `rot` that lays the long axis (+X) of a piece along a direction. */
 const along = (dx: number, dy: number): number => Math.atan2(dy, dx) + Math.PI / 2;
 
-const WALLS: Partial<Record<AlTheme, { wall: string; curb: string; piece: number; iso: number }>> = {
-  al_lavastrom: { wall: 'al_basalt_wall', curb: 'al_basalt_curb', piece: 2.05, iso: 0.64 },
-  al_glutwerke: { wall: 'al_hall_wall', curb: 'al_hall_curb', piece: 2, iso: 0.68 },
-  al_kettenschmiede: { wall: 'al_hall_wall', curb: 'al_hall_curb', piece: 2, iso: 0.68 },
-  al_scheiterfeste: { wall: 'al_fort_wall', curb: 'al_fort_curb', piece: 2, iso: 0.68 },
+const WALLS: Partial<Record<AlTheme, { wall: string; curb: string; block: string; piece: number; iso: number }>> = {
+  al_lavastrom: { wall: 'al_basalt_wall', curb: 'al_basalt_curb', block: 'al_basalt_block', piece: 2.05, iso: 0.64 },
+  al_glutwerke: { wall: 'al_hall_wall', curb: 'al_hall_curb', block: 'al_hall_block', piece: 2, iso: 0.68 },
+  al_kettenschmiede: { wall: 'al_hall_wall', curb: 'al_hall_curb', block: 'al_hall_block', piece: 2, iso: 0.68 },
+  al_scheiterfeste: { wall: 'al_fort_wall', curb: 'al_fort_curb', block: 'al_fort_block', piece: 2, iso: 0.68 },
 };
 
 export function stageLayout(src: RoomLayout): RoomLayout {
@@ -37,13 +37,18 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   const bank = new Bank(src);
   // built walls take the edge: what the generator scattered there steps back into the depth or vanishes
   const props: PropInst[] = src.props.filter((p) => p.ent !== 0 || !flat || wall.at(p.x, p.y) < 0.5 || p.def === 'al_chain_mold' || p.def === 'al_forge_furnace' || (deep.at(p.x, p.y) > 0.93 && !TALL.test(p.def)));
+  // single blades have no collision and the size of an ashling: they stand along the edge, never where people fight
+  for (let i = props.length - 1; i >= 0; i--) {
+    const p = props[i] as PropInst;
+    if (p.def === 'al_sword_hilt' && p.ent === 0 && deep.at(p.x, p.y) < 0.3) props.splice(i, 1);
+  }
   // drifts lie singly, never in heaps
   const kept: XY[] = [];
   for (let i = props.length - 1; i >= 0; i--) {
     const p = props[i] as PropInst;
     if (p.def !== 'al_ash_dune') continue;
-    // where people fight the ash is only painted: a drift keeps to the foot of the bank
-    if (flat || wall.at(p.x, p.y) < 0.3 || kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < 3.4)) props.splice(i, 1);
+    // where people fight the ash is only painted: a drift keeps to the closed ground of the field (elsewhere the bank swallows half of it)
+    if (theme !== 'al_aschefeld' || wall.at(p.x, p.y) < 0.7 || kept.some((k) => Math.hypot(k.x - p.x, k.y - p.y) < 3.4)) props.splice(i, 1);
     else kept.push(p);
   }
   if (src.tags.mold_n) for (let i = 0; i < props.length; i++) {
@@ -64,6 +69,7 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   vents(f);
   if (yard) gates(f);
   walls(f);
+  blocks(f);
   pits(f);
   if (theme === 'al_glutwerke') tracks(f);
   if (isHall(theme)) darkness(f);
@@ -186,12 +192,31 @@ function lowAt(f: Fields, x: number, y: number, s: WallSpot): boolean {
   return false;
 }
 
+/** What the smooth outline swallowed (bars and stubs one tile thick) still blocks the way: it gets a low wall, tile by tile. */
+function blocks(f: Fields): void {
+  const spec = WALLS[f.theme];
+  if (!spec) return;
+  const { w, h } = f.src;
+  const built = f.l.props.filter((p) => /_wall|_curb|_pillar|column|gate_house|furnace$|chain_mold/.test(p.def));
+  const gates = f.src.tags.pyre ? GATES.map((k) => f.src.tags[k]).filter((g): g is XY => g !== undefined) : [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!isMass(f.at(x, y))) continue;
+    const X = x + 0.5;
+    const Y = y + 0.5;
+    if (!isFloor(f.at(x, y - 1)) && !isFloor(f.at(x, y + 1)) && !isFloor(f.at(x - 1, y)) && !isFloor(f.at(x + 1, y))) continue;
+    if (gates.some((g) => Math.hypot(g.x - X, g.y - Y) < 3.1) || f.exits.some((e) => Math.hypot(e.x - X, e.y - Y) < 2)) continue;
+    if (built.some((p) => Math.hypot(p.x - X, p.y - Y) < (/furnace|mold/.test(p.def) ? 1.6 : /_wall|_curb/.test(p.def) ? 1.08 : 0.8) * p.scale)) continue;
+    f.add(spec.block, X, Y, FRONT, 1);
+  }
+}
+
 /** Dressed edge stones around every open pit. */
 function pits(f: Fields): void {
   const { w, h } = f.src;
   const solid = (x: number, y: number): boolean => isFloor(f.at(x, y));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (f.at(x, y) !== Tile.Pit) continue;
+    f.add('al_pit_bed', x + 0.5, y + 0.5, FRONT, 1);
     if (solid(x, y - 1)) f.add('al_pit_rim', x + 0.5, y, facing(0, 1));
     if (solid(x, y + 1)) f.add('al_pit_rim', x + 0.5, y + 1, facing(0, -1));
     if (solid(x - 1, y)) f.add('al_pit_rim', x, y + 0.5, facing(1, 0));
@@ -253,7 +278,7 @@ function army(f: Fields, yard: boolean): void {
     placed.push({ x, y });
     const low = f.bank.lowness(x, y) > 0.2;
     const r = f.rng.n();
-    f.add(!low && r < (yard ? 0.75 : 0.5) ? 'al_hollow_far' : r < 0.85 ? 'al_graves_far' : 'al_ash_dune', x, y, FRONT, f.rng.r(0.95, 1.15));
+    f.add(!low && r < (yard ? 0.75 : 0.5) ? 'al_hollow_far' : r < 0.85 ? 'al_graves_far' : 'al_stones', x, y, FRONT, f.rng.r(0.95, 1.15));
   });
 }
 function scatter(f: Fields, n: number, min: number, fn: (x: number, y: number) => void): void {

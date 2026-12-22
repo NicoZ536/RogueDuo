@@ -6,6 +6,8 @@
 import type { Steps } from '../../core/steps';
 import type { GroundStyle } from '../inkGround';
 import { layHexSteps } from './basalt';
+import { outlines } from './contour';
+import { kerbSteps, layDiagonalSteps, laySettsSteps, rimPath, shadeRim } from './masonry';
 import { layAshlarSteps, layFlagstonesSteps, slab } from './paving';
 import { Rand, blob, cut, stroke, wander } from './strokes';
 import type { Ctx } from './strokes';
@@ -13,8 +15,9 @@ import type { Ctx } from './strokes';
 export interface FloorPattern {
   /** ashlar / crazy = laid stone, cobble = fan-laid setts, plates = riveted metal, grate = bars over a dark duct,
    *  marble = polished diamonds in two tones, inlay = dark marble with a gold band, lawn = combed blades,
-   *  hex = heads of basalt columns (basalt.ts). */
-  kind: 'ashlar' | 'crazy' | 'cobble' | 'plates' | 'grate' | 'marble' | 'inlay' | 'lawn' | 'hex';
+   *  hex = heads of basalt columns (basalt.ts); the calm ones (masonry.ts): setts = rows of worn street stones,
+   *  diagonal = large polished slabs set on the corner. */
+  kind: 'ashlar' | 'crazy' | 'cobble' | 'plates' | 'grate' | 'marble' | 'inlay' | 'lawn' | 'hex' | 'setts' | 'diagonal';
   stone: string;
   stoneLight: string;
   stoneDark: string;
@@ -26,6 +29,10 @@ export interface FloorPattern {
   level: number;
   /** Width of the edging in metres (default 0.3; 0 = none). */
   edging?: number;
+  /** Colour of seams and cuts (default: the ink of the style); a softer one keeps a floor behind the figures. */
+  ink?: string;
+  /** With `smooth`: lies flush with the lower floor around it, so its outline throws no shade. */
+  flush?: boolean;
 }
 
 export interface GroundPlan {
@@ -36,12 +43,25 @@ export interface GroundPlan {
   seals: readonly { x: number; y: number; r: number; floor: number; metal: string }[];
   /** Loose sand, ash or soot that drifted over the paving: closed in the middle, ragged at the rim. */
   spills?: readonly { x: number; y: number; r: number; color: string; dark: string }[];
+  /** Built outlines (contour.ts): slanted, chamfered edges with a kerb instead of the staircase of tiles. */
+  smooth?: boolean;
+  /** With `smooth`: 1 = a hole or deep water next to the floor; it gets the same outline and a kerb. */
+  open?: Uint8Array;
+  /** With `smooth`: holes keep the edges of their tiles (the kit lines them tile by tile). */
+  squareHoles?: boolean;
+  /** With `smooth`: the edges below masonry are slanted too (the kit builds its walls on the same outline). */
+  wallEdges?: boolean;
 }
 
 const NONE = -1;
 
 export function* layPlanSteps(ctx: Ctx, seed: number, st: GroundStyle, plan: GroundPlan, S: number, W: number, H: number, light: [number, number]): Steps {
   const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= W || y >= H ? NONE : (plan.cells[y * W + x] as number) - 1);
+  if (plan.smooth) {
+    yield* laySmooth(ctx, seed, st, plan, at, S, W, H, light);
+    yield* finish(ctx, seed, st, plan, S, light);
+    return;
+  }
   for (let k = 0; k < plan.floors.length; k++) {
     const f = plan.floors[k] as FloorPattern;
     const rng = new Rand(seed * 31 + k * 977 + 5);
@@ -64,9 +84,6 @@ export function* layPlanSteps(ctx: Ctx, seed: number, st: GroundStyle, plan: Gro
       continue;
     }
     ctx.clip();
-    ctx.fillStyle = f.bed;
-    ctx.fillRect(0, 0, W * S, H * S);
-    const own: GroundStyle = { ...st, stone: f.stone, stoneLight: f.stoneLight, stoneDark: f.stoneDark, moss: f.stain, mossDark: f.stain };
     const near = (x: number, y: number): number => {
       const tx = Math.floor(x);
       const ty = Math.floor(y);
@@ -74,27 +91,76 @@ export function* layPlanSteps(ctx: Ctx, seed: number, st: GroundStyle, plan: Gro
       for (const [dx, dy] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]] as const) if (at(Math.floor(x + dx), Math.floor(y + dy)) === k) return 1;
       return 0;
     };
-    if (f.kind === 'ashlar') yield* layAshlarSteps(ctx, rng, own, S, W, H, near, light);
-    else if (f.kind === 'crazy') yield* layFlagstonesSteps(ctx, rng, own, S, W, H, near, light);
-    else if (f.kind === 'hex') yield* layHexSteps(ctx, own, f, S, W, H, near, light);
-    else if (f.kind === 'cobble') yield* cobbles(ctx, rng, own, f, S, W, H, near, light);
-    else if (f.kind === 'plates') yield* plates(ctx, rng, own, f, S, W, H, near);
-    else if (f.kind === 'grate') yield* grate(ctx, rng, own, f, S, W, H, near);
-    else if (f.kind === 'lawn') yield* lawn(ctx, rng, own, f, S, W, H, near);
-    else yield* marble(ctx, rng, own, f, S, W, H, near, f.kind === 'inlay');
-    // broad tides of damp: the floor of a flooded place is never one colour
-    for (let i = 0; i < W * H * 0.22; i++) {
-      const x = rng.r(0, W);
-      const y = rng.r(0, H);
-      if (near(x, y) > 0) blob(ctx, x * S, y * S, rng.r(0.8, 2.6) * S, rng.n() < 0.62 ? f.stain : f.stoneLight, rng.r(0.1, 0.26));
-      if (i % 24 === 23) yield;
-    }
+    yield* fillFloor(ctx, rng, st, f, S, W, H, near, light);
     ctx.restore();
     yield;
   }
   yield* edges(ctx, new Rand(seed * 57 + 11), st, plan, at, S, W, H, light);
+  yield* finish(ctx, seed, st, plan, S, light);
+}
+
+/** What lies on top of the laid floors. */
+function* finish(ctx: Ctx, seed: number, st: GroundStyle, plan: GroundPlan, S: number, light: [number, number]): Steps {
   for (const s of plan.spills ?? []) yield* spill(ctx, new Rand(seed * 19 + Math.round(s.x * 31 + s.y * 7)), s, S);
   for (const s of plan.seals) yield* seal(ctx, new Rand(seed * 13 + 3), st, plan.floors[s.floor] as FloorPattern, s, S, light);
+}
+
+/** Floors with built outlines: from the lowest to the highest, each one laid over the edge of the one below. */
+function* laySmooth(ctx: Ctx, seed: number, st: GroundStyle, plan: GroundPlan, at: (x: number, y: number) => number, S: number, W: number, H: number, light: [number, number]): Steps {
+  const floorOf = (i: number): FloorPattern | undefined => plan.floors[(plan.cells[i] as number) - 1];
+  const order = plan.floors.map((_, k) => k).filter((k) => plan.cells.includes(k + 1)).sort((a, b) => (plan.floors[a] as FloorPattern).level - (plan.floors[b] as FloorPattern).level || a - b);
+  let below = -99;
+  for (const k of order) {
+    const f = plan.floors[k] as FloorPattern;
+    const rng = new Rand(seed * 31 + k * 977 + 5);
+    // a second floor of the same level is let into the first one along its tiles
+    const inlaid = f.level === below;
+    const rims = outlines(W, H, inlaid ? (i) => plan.cells[i] === k + 1 : (i) => (floorOf(i)?.level ?? -99) >= f.level, (_, o) => !inlaid && o >= 0 && ((plan.cells[o] as number) > 0 || plan.open?.[o] === 1));
+    if (!inlaid && !f.flush && below > -99) shadeRim(ctx, rims, st.ink, S, light);
+    ctx.save();
+    rimPath(ctx, rims, S);
+    ctx.clip('evenodd');
+    const near = (x: number, y: number): number => {
+      for (const [dx, dy] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7], [0.5, 0.5], [-0.5, 0.5], [0.5, -0.5], [-0.5, -0.5]] as const) if (at(Math.floor(x + dx), Math.floor(y + dy)) === k) return 1;
+      return 0;
+    };
+    yield* fillFloor(ctx, rng, st, f, S, W, H, near, light);
+    ctx.restore();
+    const cell = (x: number, y: number): 'lower' | 'open' | 'none' => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return 'none';
+      const i = Math.floor(y) * W + Math.floor(x);
+      if (plan.open?.[i]) return 'open';
+      const o = floorOf(i);
+      return o && o.level < f.level ? 'lower' : 'none';
+    };
+    if (!inlaid) yield* kerbSteps(ctx, new Rand(seed * 57 + k), st, f, plan.floors[0] as FloorPattern, rims, cell, S, light);
+    below = f.level;
+    yield;
+  }
+}
+
+/** One floor inside the current clip: bed, pattern, damp. */
+function* fillFloor(ctx: Ctx, rng: Rand, st: GroundStyle, f: FloorPattern, S: number, W: number, H: number, near: (x: number, y: number) => number, light: [number, number]): Steps {
+  ctx.fillStyle = f.bed;
+  ctx.fillRect(0, 0, W * S, H * S);
+  const own: GroundStyle = { ...st, stone: f.stone, stoneLight: f.stoneLight, stoneDark: f.stoneDark, moss: f.stain, mossDark: f.stain, ink: f.ink ?? st.ink };
+  if (f.kind === 'setts') yield* laySettsSteps(ctx, rng, own, S, W, H, near, light);
+  else if (f.kind === 'diagonal') yield* layDiagonalSteps(ctx, rng, own, S, W, H, near, light);
+  else if (f.kind === 'ashlar') yield* layAshlarSteps(ctx, rng, own, S, W, H, near, light);
+  else if (f.kind === 'crazy') yield* layFlagstonesSteps(ctx, rng, own, S, W, H, near, light);
+  else if (f.kind === 'hex') yield* layHexSteps(ctx, own, f, S, W, H, near, light);
+  else if (f.kind === 'cobble') yield* cobbles(ctx, rng, own, f, S, W, H, near, light);
+  else if (f.kind === 'plates') yield* plates(ctx, rng, own, f, S, W, H, near);
+  else if (f.kind === 'grate') yield* grate(ctx, rng, own, f, S, W, H, near);
+  else if (f.kind === 'lawn') yield* lawn(ctx, rng, own, f, S, W, H, near);
+  else yield* marble(ctx, rng, own, f, S, W, H, near, f.kind === 'inlay');
+  // broad tides of damp: the floor of a flooded place is never one colour
+  for (let i = 0; i < W * H * 0.22; i++) {
+    const x = rng.r(0, W);
+    const y = rng.r(0, H);
+    if (near(x, y) > 0) blob(ctx, x * S, y * S, rng.r(0.8, 2.6) * S, rng.n() < 0.62 ? f.stain : f.stoneLight, rng.r(0.1, 0.26));
+    if (i % 24 === 23) yield;
+  }
 }
 
 function* spill(ctx: Ctx, rng: Rand, s: { x: number; y: number; r: number; color: string; dark: string }, S: number): Steps {

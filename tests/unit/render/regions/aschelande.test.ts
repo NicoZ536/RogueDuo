@@ -11,10 +11,16 @@ import { generateRoom } from '../../../../src/sim/world/roomgen';
 import { QUALITY_PRESETS } from '../../../../src/render/quality';
 import { hasOwnClip } from '../../../../src/render/anim';
 import { getModel, getModelRecipe, listModelIds } from '../../../../src/render/models';
+import { armForms, FORMS } from '../../../../src/render/models/recipes/aschelande/forms';
+import { getCompiledClip } from '../../../../src/render/anim/clipsets';
+import { ANIM_IDS } from '../../../../src/data/types';
+import { POSE_STRIDE, resetPose } from '../../../../src/render/models/rig';
+import { sampleClip } from '../../../../src/render/anim/clip';
 import { crust } from '../../../../src/render/models/recipes/aschelande/crust';
 import type { EnvContext } from '../../../../src/render/env/environment';
 import { hasEnvironmentKit } from '../../../../src/render/env/environment';
 import { interactableVisuals, propVisuals } from '../../../../src/render/env/props';
+import { TileField, isMass } from '../../../../src/render/env/ground/field';
 import { hasLightProfile } from '../../../../src/render/lighting/profile';
 import '../../../../src/render/env/kits/aschelande';
 import { outlines } from '../../../../src/render/env/kits/aschelande/contour';
@@ -63,6 +69,14 @@ describe('Aschelande creatures', () => {
     expect(height('al_aschling')).toBeLessThan(PLAYER * 0.75);
   });
 
+  it('does not hang the head of the slag beast over the hero in front of it', () => {
+    const { rig } = getModel('al_mb_schlackenbestie');
+    const def = DB.enemies.get('al_mb_schlackenbestie');
+    const scale = (getModelRecipe('al_mb_schlackenbestie')?.scale ?? 1) * def.scale;
+    const head = (rig.index.get('head') as number) * 3;
+    expect((rig.restWorld[head + 2] as number) * scale).toBeLessThan(def.radius + 0.5);
+  });
+
   it('breaks a crust into the same outward facing floes every time and only burns where it is hot', () => {
     const make = (hot: boolean) => crust('body', [0, 0, 0], [0.5, 0.4, 0.6], { n: 30, seed: 5, colors: ['base', 'dark'], hollow: true, floor: -1, ...(hot ? { hot: [{ d: [0, 1, 0] as [number, number, number], a: 50 }] } : {}) });
     expect(JSON.stringify(make(true))).toBe(JSON.stringify(make(true)));
@@ -79,6 +93,29 @@ describe('Aschelande creatures', () => {
     }
     expect(all).toBeGreaterThan(200);
     expect(out / all).toBeGreaterThan(0.95);
+  });
+
+  it('shows the phase of a fight on the figure: parts let out or shed by the clip set of the phase', () => {
+    for (const id of [...WARDENS, BOSS]) {
+      const phases = getModelRecipe(id)?.anim?.phases as string[];
+      expect(phases, id).toHaveLength((DB.enemies.get(id) as BossDef).phases.length);
+      const { rig } = getModel(id);
+      const pose = new Float32Array(rig.count * POSE_STRIDE);
+      const scaleOf = (set: string, bone: string): number => {
+        resetPose(pose, rig.count);
+        const clip = getCompiledClip(set, ANIM_IDS.indexOf('idle'), rig);
+        sampleClip(clip, 0.4, pose, 1);
+        return pose[(rig.index.get(bone) as number) * POSE_STRIDE + 7] as number;
+      };
+      armForms(id);
+      armForms(id);
+      for (const f of FORMS[id] ?? []) for (const [bone, k] of Object.entries(f.bones)) {
+        expect(phases.indexOf(f.set), f.set).toBeGreaterThan(0);
+        expect(rig.index.get(bone), bone).toBeGreaterThanOrEqual(rig.baseCount);
+        expect(scaleOf(phases[0] as string, bone), bone).toBeCloseTo(1, 5);
+        expect(scaleOf(f.set, bone), bone).toBeCloseTo(k, 3);
+      }
+    }
   });
 
   it('gives every creature its own clip set and every boss own special moves', () => {
@@ -174,6 +211,51 @@ describe('Aschelande staging', () => {
         }
       }
       expect(full, t).toBeGreaterThan(4);
+    }
+  });
+
+  it('shows every blocked tile next to open floor as a piece of masonry or rock', () => {
+    const open = [Tile.Floor, Tile.FloorAlt, Tile.Bridge, Tile.Cracked] as number[];
+    for (const t of ['al_glutwerke', 'al_kettenschmiede', 'al_scheiterfeste']) for (const seed of [11, 13, 14, 15]) {
+      const l = room(t, seed);
+      const pieces = stageLayout(l).props;
+      const exits = Object.keys(l.tags).filter((k) => /^exit\d/.test(k)).map((k) => l.tags[k] as { x: number; y: number });
+      for (let y = 1; y < l.h - 1; y++) for (let x = 1; x < l.w - 1; x++) {
+        const i = y * l.w + x;
+        if (l.tiles[i] !== Tile.Wall || ![i - 1, i + 1, i - l.w, i + l.w].some((j) => open.includes(l.tiles[j] as number))) continue;
+        if (exits.some((e) => Math.hypot(e.x - x - 0.5, e.y - y - 0.5) < 3)) continue;
+        expect(pieces.some((p) => Math.hypot(p.x - x - 0.5, p.y - y - 0.5) < 1.7 * p.scale), `${t}/${seed} ${x},${y}`).toBe(true);
+      }
+    }
+  });
+
+  it('keeps ash drifts off the ground where people fight', () => {
+    for (const seed of [11, 12]) {
+      const l = room('al_aschefeld', seed);
+      for (const p of stageLayout(l).props) if (p.def === 'al_ash_dune') expect([Tile.Floor, Tile.FloorAlt].includes(l.tiles[Math.floor(p.y) * l.w + Math.floor(p.x)] as never)).toBe(false);
+    }
+  });
+
+  it('keeps single blades (no collision, size of an enemy) at the edge of the field', () => {
+    for (const seed of [11, 31, 61]) {
+      const l = room('al_aschefeld', seed);
+      const deep = new TileField(l.tiles, l.w, l.h, isMass, 3);
+      for (const p of stageLayout(l).props) if (p.def === 'al_sword_hilt' && p.ent === 0) expect(deep.at(p.x, p.y)).toBeGreaterThanOrEqual(0.3);
+    }
+  });
+
+  it('draws the floor of a fight lighter and with softer seams than the closed ground', () => {
+    const lum = (c: string): number => [1, 3, 5].reduce((s, i, k) => s + parseInt(c.slice(i, i + 2), 16) * ([0.2126, 0.7152, 0.0722][k] as number), 0);
+    for (const t of AL_THEMES) if (t !== 'al_aschefeld') {
+      const plan = floorPlan(room(t, 11), t);
+      expect(plan?.smooth, t).toBe(true);
+      const [hall, second, , closed] = plan?.floors ?? [];
+      if (!hall || !second || !closed) throw new Error(t);
+      for (const f of [hall, second]) {
+        expect(lum(f.stone) - lum(closed.stone), t).toBeGreaterThan(25);
+        expect(lum(f.stone) - lum(f.ink as string), t).toBeLessThan(70);
+        expect(lum(f.ink as string) - lum(closed.ink as string), t).toBeGreaterThan(15);
+      }
     }
   });
 

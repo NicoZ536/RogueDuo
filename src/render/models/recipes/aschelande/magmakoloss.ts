@@ -34,7 +34,7 @@ export const magmakoloss: ModelRecipe = {
     slab('spine', [[-0.2, -0.12], [0.02, -0.17], [0.2, -0.1], [0.24, 0.1], [0.06, 0.17], [-0.23, 0.12]], 0.12, [0.01, 0.06, 0.21], [6, 0, 4], OBS),
     slab('hips', [[-0.2, -0.14], [0, -0.24], [0.2, -0.13], [0.19, 0.08], [-0.2, 0.09]], 0.11, [0, -0.02, 0.18], [8, 0, 0], AL.slagDark, { gloss: 0.15 }),
     // back: one great arched mass of floes, split along the spine
-    ...crust('chest', [0, 0.11, -0.05], [0.56, 0.42, 0.4], { n: 38, seed: 6, colors: TONES, gap: 0.028, lift: 0.045, floor: -0.6, gloss: 0.4, keep: (d) => d[2] < 0.78, hot: [{ d: [0.05, 0.95, 0.15], a: 62 }] }),
+    ...crust('chest', [0, 0.11, -0.05], [0.56, 0.42, 0.4], { cuts: 3, n: 34, seed: 6, colors: TONES, gap: 0.028, lift: 0.045, floor: -0.6, gloss: 0.4, keep: (d) => d[2] < 0.78, hot: [{ d: [0.05, 0.95, 0.15], a: 62 }] }),
     chunk('hips', [0, 0.0, -0.12], [0.23, 0.2, 0.17], [0, 0, 0], 17, AL.slagDark),
     spike('chest', [0.2, 0.36, -0.2], [0.34, 0.82, -0.42], 0.1),
     spike('chest', [-0.06, 0.4, -0.22], [-0.08, 0.98, -0.44], 0.11),
@@ -50,8 +50,8 @@ export const magmakoloss: ModelRecipe = {
       shard('head', [[-0.12, 0.14, 0.0], [-0.22, 0.2, 0.0], [-0.25, 0.28, 0.05]], 0.05),
     ]),
     // shoulders: boulders of glass
-    ...crust('upperarm_L', [0.03, 0.02, 0], [0.27, 0.25, 0.28], { n: 15, hollow: true, seed: 12, colors: TONES, gap: 0.024, lift: 0.04, floor: -0.7, gloss: 0.45, hot: [{ d: [0.4, 0.8, 0.5], a: 50 }] }),
-    ...crust('upperarm_R', [-0.03, 0.05, 0], [0.32, 0.28, 0.31], { n: 16, hollow: true, seed: 21, colors: TONES, gap: 0.024, lift: 0.045, floor: -0.7, gloss: 0.45, hot: [{ d: [-0.3, 0.7, 0.7], a: 50 }] }),
+    ...crust('upperarm_L', [0.03, 0.02, 0], [0.27, 0.25, 0.28], { cuts: 1, n: 15, hollow: true, seed: 12, colors: TONES, gap: 0.024, lift: 0.04, floor: -0.7, gloss: 0.45, hot: [{ d: [0.4, 0.8, 0.5], a: 50 }] }),
+    ...crust('upperarm_R', [-0.03, 0.05, 0], [0.32, 0.28, 0.31], { cuts: 1, n: 16, hollow: true, seed: 21, colors: TONES, gap: 0.024, lift: 0.045, floor: -0.7, gloss: 0.45, hot: [{ d: [-0.3, 0.7, 0.7], a: 50 }] }),
     spike('upperarm_R', [-0.1, 0.18, 0], [-0.3, 0.52, -0.08], 0.09),
     spike('upperarm_L', [0.12, 0.16, -0.05], [0.3, 0.38, -0.14], 0.075),
     { ...arm(0.56, 0.4, [0.13, 0.12, 0.09, 0.12, 0.1], { color: 'accent', sides: 6 }), emissive: 0.85 } as PartDef,

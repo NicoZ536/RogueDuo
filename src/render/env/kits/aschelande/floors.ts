@@ -5,30 +5,38 @@ import type { FloorPattern, GroundPlan } from '../../ground/plan';
 import type { GroundStyle } from '../../inkGround';
 import type { AlTheme } from './palette';
 
-const f = (kind: FloorPattern['kind'], stone: string, stoneLight: string, stoneDark: string, bed: string, stain: string, edging = 0): FloorPattern => ({ kind, level: 1, stone, stoneLight, stoneDark, bed, stain, edging });
+/**
+ * `ink` is the seam: where people fight it is only a shade darker than the stone, so that the black line belongs to
+ * the figures and the kerbs. Level 0 is the closed ground, 1 the hall, 2 a second paving let into it.
+ */
+const f = (kind: FloorPattern['kind'], level: number, stone: string, stoneLight: string, stoneDark: string, bed: string, stain: string, ink: string): FloorPattern => ({ kind, level, stone, stoneLight, stoneDark, bed, stain, ink, edging: 0, flush: true });
 
-/** [floor, accent (FloorAlt), grate over a channel] */
-const GRATE = f('grate', '#6a615c', '#877e78', '#544b48', '#33231f', '#5a504c');
-const FLOORS: Partial<Record<AlTheme, readonly [FloorPattern, FloorPattern, FloorPattern]>> = {
+/** [floor, accent (FloorAlt), grate over a channel, rough dark masonry on the closed ground behind walls and kerbs] */
+const GRATE = f('grate', 2, '#756b65', '#8b817b', '#625854', '#443531', '#665b56', '#3a302e');
+const FLOORS: Partial<Record<AlTheme, readonly [FloorPattern, FloorPattern, FloorPattern, FloorPattern?]>> = {
   al_lavastrom: [
-    f('hex', '#837d83', '#97918f', '#736d73', '#4a4247', '#716a6b'),
-    f('hex', '#7d7476', '#91888a', '#6d6466', '#5e3a30', '#6b6060'),
+    f('hex', 1, '#837d83', '#938d8c', '#79737a', '#5f585d', '#767071', '#4c454c'),
+    f('hex', 1, '#7f7677', '#8f8687', '#746b6c', '#6b4c42', '#70655f', '#4f4243'),
     GRATE,
+    f('hex', 0, '#565056', '#5f595e', '#4d474d', '#3f3a40', '#4d474c', '#2c272f'),
   ],
   al_glutwerke: [
-    f('ashlar', '#90867f', '#a3998f', '#7f7570', '#544946', '#766a65'),
-    f('plates', '#827670', '#978a81', '#71665f', '#4a403d', '#7c6457'),
+    f('ashlar', 1, '#90867f', '#9f958c', '#857b75', '#685d58', '#7b706a', '#50463f'),
+    f('plates', 2, '#857a73', '#968a82', '#796e67', '#5e534e', '#7c6a5f', '#50463f'),
     GRATE,
+    f('crazy', 0, '#5a504c', '#635954', '#524946', '#453d3b', '#4f4643', '#352d2c'),
   ],
   al_kettenschmiede: [
-    f('ashlar', '#968b7c', '#aba08c', '#847a6d', '#594e42', '#7a6e5e'),
-    f('crazy', '#86796a', '#9b8e7a', '#756a5d', '#52473b', '#6d6153'),
+    f('ashlar', 1, '#968b7c', '#a69b89', '#8a8072', '#6d6254', '#807565', '#554a3d'),
+    f('crazy', 2, '#8c8071', '#9c907e', '#807566', '#665b4d', '#75695b', '#544939'),
     GRATE,
+    f('crazy', 0, '#5d5347', '#665c4f', '#554b41', '#484037', '#52493e', '#362e28'),
   ],
   al_scheiterfeste: [
-    f('ashlar', '#948b85', '#a9a097', '#837a76', '#574c4b', '#786e6b'),
-    f('crazy', '#7f7673', '#938a84', '#6f6664', '#4c4343', '#685e5c'),
+    f('ashlar', 1, '#948b85', '#a49b93', '#89807b', '#6b605e', '#7e7571', '#534947'),
+    f('crazy', 2, '#8a817c', '#99908a', '#7e7572', '#645a58', '#736967', '#514745'),
     GRATE,
+    f('crazy', 0, '#5e5654', '#67605d', '#554d4d', '#49413f', '#544c4b', '#352e2f'),
   ],
 };
 
@@ -75,7 +83,7 @@ function settle(cells: Uint8Array, w: number, h: number): void {
 function heat(l: RoomLayout, cells: Uint8Array): void {
   for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
     const i = y * l.w + x;
-    if (cells[i] === 0 || cells[i] === 3) continue;
+    if (cells[i] !== 1 && cells[i] !== 2) continue;
     let hot = false;
     for (let q = -2; q <= 2 && !hot; q++) for (let k = -2; k <= 2; k++) if (Math.hypot(k, q) < 2.6 && l.tiles[(y + q) * l.w + x + k] === Tile.Lava) hot = true;
     cells[i] = hot ? 2 : 1;
@@ -92,7 +100,11 @@ export function floorPlan(l: RoomLayout, theme: AlTheme): GroundPlan | undefined
   for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
     const i = y * l.w + x;
     const t = l.tiles[i];
-    if (t === Tile.Wall || t === Tile.Void || t === Tile.Pit) continue;
+    if (t === Tile.Pit) continue;
+    if (t === Tile.Wall || t === Tile.Void) {
+      cells[i] = 4;
+      continue;
+    }
     cells[i] = channel[i] ? 3 : t === Tile.FloorAlt || t === Tile.Cracked ? 2 : 1;
   }
   const spills: NonNullable<GroundPlan['spills']>[number][] = [];
@@ -100,7 +112,7 @@ export function floorPlan(l: RoomLayout, theme: AlTheme): GroundPlan | undefined
   for (const p of l.props) if (p.def === 'al_forge_furnace') spills.push({ x: p.x, y: p.y + 1.6, r: 2.1, color: '#5d524e', dark: '#372d2c' });
   if (theme === 'al_lavastrom') heat(l, cells);
   else settle(cells, l.w, l.h);
-  return { cells, floors, seals: [], spills };
+  return { cells, floors: floors as readonly FloorPattern[], seals: [], spills, smooth: true, squareHoles: true };
 }
 
 const BRIDGE = ['#6d625c', '#574d49', '#1c1413'] as const;

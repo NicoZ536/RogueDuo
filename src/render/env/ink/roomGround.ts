@@ -11,6 +11,7 @@ import type { GroundProp, GroundStyle, PaintOptions } from '../inkGround';
 import { requestGround } from './groundWorker';
 import type { GroundTicket, PaintedGround } from './groundWorker';
 import { buildGroundPlate, buildPits } from './terrain';
+import type { PitLook } from './terrain';
 
 /** A repainted spot is solid up to PATCH_IN metres around a changed tile centre and faded out at PATCH_OUT. */
 const PATCH_IN = 1.3;
@@ -26,6 +27,8 @@ function sampling(t: DataTexture, name: string): DataTexture {
   return t;
 }
 
+const builtEdges = (style: GroundStyle): boolean | 'walls' => (style.plan?.smooth !== true || style.plan.squareHoles ? false : style.plan.wallEdges ? 'walls' : true);
+
 export class RoomGround {
   readonly group = new Group();
   private meshes: { dispose(): void }[] = [];
@@ -36,6 +39,9 @@ export class RoomGround {
     readonly lightTex: DataTexture | null,
     private readonly opts: PaintOptions,
     private readonly island: boolean,
+    /** Slanted edges at holes; the kit builds the masonry below them. */
+    private readonly built: boolean | 'walls',
+    private readonly pit?: PitLook,
   ) {}
 
   static *create(layout: RoomLayout, style: GroundStyle, opts: PaintOptions, ticket: GroundTicket, low: boolean, gpu: EnvContext['gpu']): Steps<RoomGround> {
@@ -50,7 +56,7 @@ export class RoomGround {
       const lt = sampling(new DataTexture(art.light, art.lightW, art.lightH, RGBAFormat, UnsignedByteType), 'rde.env.cookie');
       lt.minFilter = LinearFilter;
       lt.needsUpdate = true;
-      out = new RoomGround(art, ct, lt, opts, style.island === true);
+      out = new RoomGround(art, ct, lt, opts, style.island === true, builtEdges(style), style.pit);
       let done = false;
       try {
         if (gpu) {
@@ -69,7 +75,7 @@ export class RoomGround {
       dt.colorSpace = SRGBColorSpace;
       dt.needsUpdate = true;
       dt.name = 'rde.env.ground';
-      out = new RoomGround(null, dt, null, opts, style.island === true);
+      out = new RoomGround(null, dt, null, opts, style.island === true, builtEdges(style), style.pit);
     }
     out.rebuildMeshes(layout);
     return out;
@@ -79,10 +85,10 @@ export class RoomGround {
   rebuildMeshes(layout: RoomLayout): void {
     for (const d of this.meshes) d.dispose();
     this.group.clear();
-    const plate = buildGroundPlate(layout, this.colorTex, this.island);
+    const plate = buildGroundPlate(layout, this.colorTex, this.island, this.built);
     this.group.add(plate.mesh);
     this.meshes = [...plate.disposables];
-    const pits = buildPits(layout, this.island);
+    const pits = this.built ? null : buildPits(layout, this.island, this.pit);
     if (pits) {
       this.group.add(pits.mesh);
       this.meshes.push(...pits.disposables);

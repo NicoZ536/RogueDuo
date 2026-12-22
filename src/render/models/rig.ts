@@ -222,6 +222,9 @@ const BUILDERS: Record<Archetype, (p: Proportions | undefined) => BoneSpec[]> = 
     out.push(['tail_0', 'hips', 0, h + 0.02, -half - 0.12]);
     out.push(['tail_1', 'tail_0', 0, h - 0.02, -half - 0.12 - tailSeg]);
     out.push(['tail_2', 'tail_1', 0, h - 0.08, -half - 0.12 - tailSeg * 2]);
+    // a long beast stands behind the point its enemies walk up to: its head must not hang over them
+    const z = num(p, 'bodyZ', 0);
+    if (z !== 0) for (const b of out) if (b[1] !== null) b[4] += z;
     return out;
   },
 
@@ -229,7 +232,7 @@ const BUILDERS: Record<Archetype, (p: Proportions | undefined) => BoneSpec[]> = 
     const seg = num(p, 'seg', 0.36);
     const rise = num(p, 'rise', 0.95);
     const y = num(p, 'bodyY', 0.24);
-    return [
+    const out: BoneSpec[] = [
       ['root', null, 0, 0, 0],
       ['body', 'root', 0, y, 0],
       ['spine_0', 'body', 0, y + 0.04, seg * 0.6],
@@ -242,6 +245,10 @@ const BUILDERS: Record<Archetype, (p: Proportions | undefined) => BoneSpec[]> = 
       ['tail_2', 'tail_1', 0, y - 0.03, -seg * 2.5],
       ['tail_3', 'tail_2', 0, y - 0.06, -seg * 3.3],
     ];
+    // bodyZ: a long worm trails behind the point its enemies walk up to, so that its head stands on that point
+    const z = num(p, 'bodyZ', 0);
+    if (z !== 0) for (const b of out) if (b[1] !== null) b[4] += z;
+    return out;
   },
 
   insectoid: (p) => {

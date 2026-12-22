@@ -2,7 +2,7 @@
  * Ground plate, pits and the bank: where the tile grid says "wall", the ground rises in a rocky, overgrown ledge. The bank follows a blurred field of the grid on a half-metre lattice, so the outline of a room is an
  * irregular curve instead of a staircase of squares. South of walkable ground it stays below knee height.
  */
-import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Mesh, ShapeUtils, Vector2 } from 'three';
 import type { Texture } from 'three';
 import { drainSteps } from '../../core/steps';
 import type { Steps } from '../../core/steps';
@@ -10,6 +10,8 @@ import { Tile } from '../../../sim/api';
 import type { RoomLayout } from '../../../sim/api';
 import { InkMat } from '../../ink/glsl';
 import { createGroundMaterial, getPropMaterial } from '../../models/material';
+import { contains, outlines, windingOf } from '../ground/contour';
+import type { Outline } from '../ground/contour';
 import { TileField, isFloor, isMass } from '../ground/field';
 import type { ChunkedMesh } from './chunks';
 
@@ -49,14 +51,46 @@ export function lowTiles(layout: RoomLayout, reach = 4): Uint8Array {
   return out;
 }
 
-/** `island`: the plate ends with the tile grid (no margin) — the kit draws what lies beyond. */
-export function buildGroundPlate(layout: RoomLayout, map: Texture, island = false): Built {
+/**
+ * Outlines of everything that is not a hole: the plate of a floor with built edges (ground/contour.ts). `walls`: the
+ * edges below masonry are slanted as well (for kits whose walls stand on the same outline).
+ */
+export function plateOutlines(layout: RoomLayout, walls = false): Outline[] {
+  const { w, h, tiles } = layout;
+  return outlines(w, h, (i) => tiles[i] !== Tile.Pit, (inner, outer) => outer >= 0 && (walls || isFloor(tiles[inner] as number)));
+}
+
+/** Corners (x, y) of the triangles that fill outlines, three by three, looking up. */
+export function* triangles(rims: readonly Outline[]): Generator<[number, number]> {
+  const pts = (p: Outline): Vector2[] => Array.from({ length: p.length / 2 }, (_, i) => new Vector2(p[i * 2], p[i * 2 + 1]));
+  const outer = rims.filter((p) => windingOf(p) > 0).sort((a, b) => windingOf(a) - windingOf(b));
+  const holes = outer.map((): Outline[] => []);
+  for (const p of rims) if (windingOf(p) < 0) {
+    // the smallest piece of ground around it
+    const k = outer.findIndex((o) => contains(o, ((p[0] as number) + (p[2] as number)) / 2, ((p[1] as number) + (p[3] as number)) / 2));
+    if (k >= 0) (holes[k] as Outline[]).push(p);
+  }
+  for (const [k, o] of outer.entries()) {
+    const own = (holes[k] as Outline[]).map(pts);
+    const all = [pts(o), ...own].flat();
+    for (const t of ShapeUtils.triangulateShape(pts(o), own)) {
+      const [a, b, c] = t.map((i) => all[i] as Vector2) as [Vector2, Vector2, Vector2];
+      // every triangle looks up
+      const up = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0;
+      for (const v of up ? [a, b, c] : [a, c, b]) yield [v.x, v.y];
+    }
+  }
+}
+
+/** `island`: the plate ends with the tile grid (no margin) — the kit draws what lies beyond. `built`: slanted edges at holes ('walls': also below masonry). */
+export function buildGroundPlate(layout: RoomLayout, map: Texture, island = false, built: boolean | 'walls' = false): Built {
   const { w: W, h: H, tiles } = layout;
   const pos: number[] = [];
   const quad = (x0: number, z0: number, x1: number, z1: number): void => {
     pos.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0);
   };
-  for (let ty = 0; ty < H; ty++) {
+  if (built) for (const [x, z] of triangles(plateOutlines(layout, built === 'walls'))) pos.push(x, 0, z);
+  else for (let ty = 0; ty < H; ty++) {
     // run-length merge along x (holes only at pits)
     let start = -1;
     for (let tx = 0; tx <= W; tx++) {
@@ -98,32 +132,50 @@ export function buildGroundPlate(layout: RoomLayout, map: Texture, island = fals
   return { mesh, disposables: [g, mat] };
 }
 
-/** `island`: pits at the border of the grid are open towards the outside. */
-export function buildPits(layout: RoomLayout, island = false): Built | null {
+/** Colours (CSS) and depth (m) of a shaft whose bottom one can see. */
+export interface PitLook {
+  lip: string;
+  floor: string;
+  depth: number;
+}
+
+/** `island`: pits at the border of the grid are open towards the outside. `look`: a shaft with a visible bottom instead of a black hole. */
+export function buildPits(layout: RoomLayout, island = false, look?: PitLook): Built | null {
   const { w: W, h: H, tiles } = layout;
   const pit = (x: number, y: number): boolean => (x >= 0 && y >= 0 && x < W && y < H ? tiles[y * W + x] === Tile.Pit : island);
   const pos: number[] = [];
   const nrm: number[] = [];
   const col: number[] = [];
   const fx: number[] = [];
-  const dark = [0.012, 0.01, 0.02];
-  const lip = [0.16, 0.15, 0.14];
+  const linear = (hex: string): number[] => new Color(hex).toArray();
+  const dark = look ? linear(look.floor) : [0.012, 0.01, 0.02];
+  const lip = look ? linear(look.lip) : [0.16, 0.15, 0.14];
+  const deep = look?.depth ?? PIT_DEPTH;
   const tri = (p: number[], n: number[], cs: number[][]): void => {
     pos.push(...p);
     for (const c of cs) {
       nrm.push(...n);
       col.push(...c);
-      fx.push(0, 0, InkMat.Stone, 0.5);
+      fx.push(0, 0, InkMat.Stone, look ? 0.95 : 0.5);
     }
   };
   const side = (ax: number, az: number, bx: number, bz: number, n: number[]): void => {
-    tri([ax, -PIT_DEPTH, az, bx, 0, bz, bx, -PIT_DEPTH, bz], n, [dark, lip, dark]);
-    tri([ax, -PIT_DEPTH, az, ax, 0, az, bx, 0, bz], n, [dark, lip, lip]);
+    // courses of masonry: every one steps a tone down and stands a hand's breadth further out than the one above
+    const rows = look ? 3 : 1;
+    for (let r = 0; r < rows; r++) {
+      const [y1, y0] = [(-deep * r) / rows, (-deep * (r + 1)) / rows];
+      const mix = (k: number): number[] => lip.map((v, i) => v + ((dark[i] as number) - v) * k);
+      const top = rows === 1 ? lip : mix(r / rows + (r > 0 ? 0.1 : 0));
+      const foot = rows === 1 ? dark : mix((r + 0.55) / rows);
+      const [ox, oz] = [(n[0] as number) * 0.05 * r, (n[2] as number) * 0.05 * r];
+      tri([ax + ox, y0, az + oz, bx + ox, y1, bz + oz, bx + ox, y0, bz + oz], n, [foot, top, foot]);
+      tri([ax + ox, y0, az + oz, ax + ox, y1, az + oz, bx + ox, y1, bz + oz], n, [foot, top, top]);
+    }
   };
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
     if (!pit(tx, ty)) continue;
-    tri([tx, -PIT_DEPTH, ty, tx, -PIT_DEPTH, ty + 1, tx + 1, -PIT_DEPTH, ty + 1], [0, 1, 0], [dark, dark, dark]);
-    tri([tx, -PIT_DEPTH, ty, tx + 1, -PIT_DEPTH, ty + 1, tx + 1, -PIT_DEPTH, ty], [0, 1, 0], [dark, dark, dark]);
+    tri([tx, -deep, ty, tx, -deep, ty + 1, tx + 1, -deep, ty + 1], [0, 1, 0], [dark, dark, dark]);
+    tri([tx, -deep, ty, tx + 1, -deep, ty + 1, tx + 1, -deep, ty], [0, 1, 0], [dark, dark, dark]);
     if (!pit(tx, ty - 1)) side(tx + 1, ty, tx, ty, [0, 0, 1]);
     if (!pit(tx, ty + 1)) side(tx, ty + 1, tx + 1, ty + 1, [0, 0, -1]);
     if (!pit(tx - 1, ty)) side(tx, ty, tx, ty + 1, [1, 0, 0]);

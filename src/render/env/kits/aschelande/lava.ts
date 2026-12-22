@@ -54,9 +54,9 @@ vec3 fieldAt( vec2 uv ) {
 float edgeLine( float v, float at, float px ) { float w = fwidth( v ) * px + 0.002; return 1.0 - smoothstep( w * 0.45, w * 1.35, abs( v - at ) ); }
 const vec3 CRUST = vec3( 0.022, 0.013, 0.016 );
 // amber and brown, never the pure red of a warning area
-const vec3 DEEP = vec3( 0.16, 0.026, 0.012 );
-const vec3 BODY = vec3( 0.46, 0.1, 0.022 );
-const vec3 HOT = vec3( 0.98, 0.36, 0.06 );
+const vec3 DEEP = vec3( 0.2, 0.046, 0.014 );
+const vec3 BODY = vec3( 0.42, 0.115, 0.022 );
+const vec3 HOT = vec3( 0.95, 0.36, 0.06 );
 void main() {
   vec2 p = vWorld.xz;
   vec3 f = fieldAt( p * uRoom.xy );
@@ -99,19 +99,19 @@ void main() {
     float inner = smoothstep( 0.55, 0.85, w );
     float heat = flow * 0.62 + vein * 0.38 + ( 1.0 - inner ) * 0.1;
     // three flat tones with a drawn border
-    vec3 melt = mix( DEEP, BODY, smoothstep( 0.4, 0.43, heat ) );
-    melt = mix( melt, HOT, smoothstep( 0.665, 0.685, heat ) );
-    melt = mix( melt, DEEP * 0.5, 0.75 * edgeLine( heat, 0.415, 1.0 ) );
+    vec3 melt = mix( BODY * 0.78, BODY, smoothstep( 0.4, 0.43, heat ) );
+    melt = mix( melt, mix( BODY, HOT, 0.2 ), smoothstep( 0.7, 0.72, heat ) );
+    melt = mix( melt, DEEP, 0.6 * edgeLine( heat, 0.415, 0.7 ) );
     // floes: black plates that ride the stream, broken by glowing seams
     vec2 q = p * 0.085 + wob * 0.8 + vec2( uTime * 0.0045, uTime * 0.002 );
     float fl = texture2D( tInkNoise, q ).r + ( texture2D( tInkNoise, q * 2.3 ).b - 0.5 ) * 0.22;
     float seams = smoothstep( 0.02, 0.035, abs( texture2D( tInkNoise, q * 1.9 + 0.3 ).b - texture2D( tInkNoise, q.yx * 1.7 ).b ) );
-    float plate = smoothstep( 0.47, 0.49, fl ) * seams * smoothstep( 0.56, 0.6, w );
+    float plate = smoothstep( 0.36, 0.38, fl ) * seams * smoothstep( 0.56, 0.6, w );
     float line = abs( fract( ( p.y + ( vein - 0.5 ) * 0.7 ) * 5.0 ) - 0.5 ) * 2.0;
     float burin = ( 1.0 - smoothstep( 0.12, 0.12 + fwidth( p.y * 5.0 ) * 2.2, line ) ) * smoothstep( 0.45, 0.6, fine );
-    vec3 rock = vec3( 0.05, 0.038, 0.042 ) * ( 1.0 + 0.7 * smoothstep( 0.52, 0.7, fl ) ) + vec3( 0.05, 0.036, 0.036 ) * burin;
+    vec3 rock = vec3( 0.04, 0.03, 0.034 ) * ( 1.0 + 0.7 * smoothstep( 0.52, 0.7, fl ) ) + vec3( 0.05, 0.036, 0.036 ) * burin;
     melt = mix( melt, rock, plate );
-    melt = mix( melt, HOT, edgeLine( fl, 0.465, 1.3 ) * smoothstep( 0.56, 0.62, w ) * 0.8 );
+    melt = mix( melt, HOT, edgeLine( fl, 0.355, 0.8 ) * smoothstep( 0.56, 0.62, w ) * 0.6 );
     // the black sun stands in it
     vec3 V = normalize( cameraPosition - vWorld );
     vec2 rip = ( texture2D( tInkNoise, p * 0.11 + uTime * 0.01 ).rb - 0.5 ) * 0.035;

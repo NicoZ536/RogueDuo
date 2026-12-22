@@ -79,7 +79,7 @@ uniform vec2 uRoomSize;
 void main() {
   vUv = position.xz;
   float run = mod( uTime, 38.0 ) / 20.0;
-  vec3 p = vec3( mix( uRoomSize.x + 9.0, - 9.0, run ) + position.x * 6.5, 1.1 + position.y, uRoomSize.y * 0.5 + position.z * ( uRoomSize.y * 0.5 + 6.0 ) );
+  vec3 p = vec3( mix( uRoomSize.x + 9.0, - 9.0, run ) + position.x * 6.5, 0.35 + position.y, uRoomSize.y * 0.5 + position.z * ( uRoomSize.y * 0.5 + 6.0 ) );
   vec4 wp = modelMatrix * vec4( p, 1.0 );
   vWorld = wp.xyz;
   vec4 mvPosition = viewMatrix * wp;
@@ -92,6 +92,7 @@ const SMOKE_FRAG = /* glsl */ `
 uniform sampler2D tInkNoise;
 uniform vec3 uInk;
 uniform float uTime;
+uniform vec2 uFocus;
 varying vec3 vWorld;
 varying vec2 vUv;
 void main() {
@@ -105,7 +106,9 @@ void main() {
   float rim = 1.0 - smoothstep( 0.0, 0.02 + fwidth( body ) * 1.5, abs( body - 0.02 ) );
   vec3 c = mix( vec3( 0.16, 0.125, 0.12 ), vec3( 0.075, 0.058, 0.06 ), tone );
   c = mix( c, uInk, max( l * 0.4, rim * 0.8 ) );
-  gl_FragColor = vec4( c, a * mix( 0.34, 0.52, tone ) );
+  // the wall is seen, the fight in it as well: thin in the middle of the picture, thicker towards its edges
+  float open = smoothstep( 3.0, 12.0, length( p - uFocus ) );
+  gl_FragColor = vec4( c, a * mix( 0.13, 0.2, tone ) * mix( 0.55, 1.9, open ) );
   #include <fog_fragment>
 }`;
 
@@ -159,6 +162,7 @@ export class AshWeather {
       g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
       const u = UniformsUtils.merge([UniformsLib.fog]) as Record<string, IUniform>;
       for (const k of ['uInk', 'uTime', 'tInkNoise'] as const) u[k] = inkShared[k] as IUniform;
+      u.uFocus = { value: this.focus };
       u.uRoomSize = { value: new Vector2(w, h) };
       this.add(g, new ShaderMaterial({ vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, uniforms: u, fog: true, transparent: true, depthWrite: false }), 5);
     }

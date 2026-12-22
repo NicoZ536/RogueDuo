@@ -32,8 +32,8 @@ const mood = (name: string, from: string, patch: LightProfilePatch): LightProfil
 const THEMES: Record<VrTheme, LightProfile> = {
   schleusen: BASE,
   gassen: mood(SCENE + '/gassen', SCENE, {
-    key: { color: 0xdfe6f0, intensity: 3.4 } as LightProfile['key'],
-    ambient: { sky: 0x6f88ac, ground: 0x43536e, intensity: 1.75 },
+    key: { color: 0xe6e8ea, intensity: 3.7 } as LightProfile['key'],
+    ambient: { sky: 0x7d92ac, ground: 0x505f74, intensity: 1.85 },
     fog: { color: 0x101f36, density: 0.016 },
     background: 0x0a1322,
     grading: { exposure: 1.18, lift: [0.006, 0.01, 0.026], gamma: [1, 1, 1], gain: [0.98, 0.99, 1.03], tint: 0xffffff, saturation: 0.92, contrast: 1.06 },
@@ -50,13 +50,13 @@ const THEMES: Record<VrTheme, LightProfile> = {
   }),
   kanal: mood(SCENE + '/kanal', SCENE, {
     key: { color: 0xc8d6d4, intensity: 3.1 } as LightProfile['key'],
-    ambient: { sky: 0x5c7c88, ground: 0x3c4c50, intensity: 1.75 },
+    ambient: { sky: 0x6c8c98, ground: 0x4a5c62, intensity: 1.9 },
     rim: { color: 0x74b8cc, intensity: 1.15, azimuth: 58, elevation: 28 },
-    fog: { color: 0x0a1c22, density: 0.018 },
-    background: 0x060f13,
+    fog: { color: 0x12303a, density: 0.018 },
+    background: 0x0a1a20,
     grading: { exposure: 1.16, lift: [0.006, 0.012, 0.018], gamma: [1, 1, 1], gain: [1.0, 1.0, 1.0], tint: 0xffffff, saturation: 0.9, contrast: 1.08 },
     bloom: { threshold: 1.0, knee: 0.5, intensity: 1.0 },
-    vignette: { intensity: 0.64, color: 0x02070a },
+    vignette: { intensity: 0.54, color: 0x061218 },
     ink: { ...INK, color: 0x0a1118, glowA: 0x74cfe8, glowB: 0xffa040 },
   }),
   thron: mood(SCENE + '/thron', SCENE, {

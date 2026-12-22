@@ -142,6 +142,37 @@ export function coping(w: number, y: number, z: number, h: number, d: number, co
   return { shape: 'tris', bone: B, tris: t, color, mat, smooth: 0 };
 }
 
+/** Row of single capstones along X, each with its own tone, height and a worn joint to the next. */
+export function capstones(w: number, y: number, z: number, h: number, d: number, seed: number, color: ColorRef = VR.limeCap, len = 0.72, mat: SurfaceKind = 'stone'): P {
+  const t: Tri = [];
+  const tint: number[] = [];
+  const n = Math.max(1, Math.round(w / len));
+  const k = Math.min(h, d) * 0.3;
+  for (let i = 0; i < n; i++) {
+    const a = -w / 2 + (i / n) * w + 0.014;
+    const b = -w / 2 + ((i + 1) / n) * w - 0.014;
+    const top = y + h + (hash(seed * 3 + i) - 0.5) * 0.05;
+    const zf = z + d / 2 + (hash(seed * 5 + i) - 0.5) * 0.04;
+    const zb = z - d / 2;
+    const from = t.length / 9;
+    quad(t, [a, y, zf], [b, y, zf], [b, top - k, zf], [a, top - k, zf]);
+    quad(t, [a, top - k, zf], [b, top - k, zf], [b - k, top, zf - k], [a + k, top, zf - k]);
+    quad(t, [a + k, top, zf - k], [b - k, top, zf - k], [b - k, top, zb + k], [a + k, top, zb + k]);
+    quad(t, [b - k, top, zb + k], [b, top - k, zb], [a, top - k, zb], [a + k, top, zb + k]);
+    quad(t, [b, y, zb], [a, y, zb], [a, top - k, zb], [b, top - k, zb]);
+    quad(t, [b, top - k, zf], [b, top - k, zb], [b - k, top, zb + k], [b - k, top, zf - k]);
+    quad(t, [a, top - k, zb], [a, top - k, zf], [a + k, top, zf - k], [a + k, top, zb + k]);
+    const tone = 0.84 + hash(seed * 7 + i * 3) * 0.28;
+    for (let q = from; q < t.length / 9; q++) tint.push(tone);
+  }
+  return { shape: 'tris', bone: B, tris: t, tint, color, mat, smooth: 0 };
+}
+
+/** Hipped cap of a pier: a plinth and a flat pyramid, so that from above it is a cut stone and not an empty square. */
+export function hipCap(s: number, y: number, h: number, seed: number, color: ColorRef = VR.limeCap, mat: SurfaceKind = 'stone'): P[] {
+  return [stone([s, h * 0.4, s], [0, y + h * 0.2, 0], seed, { color, round: 0.2, mat }), stone([s * 0.9, h * 0.7, s * 0.9], [0, y + h * 0.7, 0], seed + 1, { color, round: 0.1, taper: 0.28, mat })];
+}
+
 /** Voussoirs of a round arch in the XY plane: thin cut wedges standing out of the wall. */
 export function archRing(cx: number, y: number, z: number, r: number, t: number, depth: number, n: number, seed: number, color: ColorRef = VR.limeLight, a0 = 0, a1 = 180, mat: SurfaceKind = 'stone'): P {
   const out: Tri = [];

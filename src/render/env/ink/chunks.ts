@@ -166,10 +166,12 @@ export class ChunkedMesh {
   private readonly s = new Vector3();
   private readonly v = new Vector3();
 
-  constructor(private readonly size: number) {}
+  /** `flat`: cell size of the low pieces (default the same); wider cells save draw calls in rooms with many of them. */
+  constructor(private readonly size: number, private readonly flat = size) {}
 
   private sink(x: number, z: number, tall: boolean): Sink {
-    const key = Math.floor(x / this.size) + ',' + Math.floor(z / this.size) + (tall ? 't' : 'p');
+    const s = tall ? this.size : this.flat;
+    const key = Math.floor(x / s) + ',' + Math.floor(z / s) + (tall ? 't' : 'p');
     let c = this.cells.get(key);
     if (!c) {
       c = new Sink(tall);

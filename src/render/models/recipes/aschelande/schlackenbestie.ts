@@ -2,6 +2,7 @@
 import { tine } from '../../anatomy';
 import type { ModelRecipe, PartDef, Vec3Tuple } from '../../types';
 import { crust, grow } from './crust';
+import { still } from './seed';
 import { AL, AL_PALETTE, chunk, ring, shard, slab } from './shared';
 
 const OBS = AL.obsidian;
@@ -28,25 +29,38 @@ const leg = (k: 'F' | 'B'): PartDef[] => {
 };
 const ridge = (bone: string, p: Vec3Tuple, tip: Vec3Tuple, r: number): PartDef => shard(bone, [p, [p[0] * 0.5 + tip[0] * 0.5, p[1] * 0.45 + tip[1] * 0.55, p[2] * 0.62 + tip[2] * 0.38], tip], r, { sides: 5 });
 
+/** Cast plates over a mass: few, thick, cold. */
+const plates = (bone: string, r: Vec3Tuple, n: number, seed: number): PartDef[] =>
+  crust(bone, [0, 0, 0], [r[0] * 1.1, r[1] * 1.12, r[2] * 1.1], { n, seed, colors: [0x5d575b, SLAG, 0x6a6366], gap: 0.05, lift: 0.07, floor: -0.05, hollow: true, cuts: 4, gloss: 0.2, rough: 0.05 });
+
 export const schlackenbestie: ModelRecipe = {
   archetype: 'quadruped',
-  proportions: { bodyY: 1.02, bodyLen: 1.2, legW: 0.37, upperLeg: 0.44, lowerLeg: 0.4, neckLen: 0.3, headRise: -0.08, tailSeg: 0.3 },
+  proportions: { bodyY: 1.02, bodyLen: 1.2, legW: 0.37, upperLeg: 0.44, lowerLeg: 0.4, neckLen: 0.3, headRise: -0.08, tailSeg: 0.3, bodyZ: -0.42 },
   palette: { ...AL_PALETTE, base: SLAG, dark: OBS },
   scale: 1.18,
   glow: 1.35,
   height: 2.2,
   shadowRadius: 1.15,
-  anim: { set: 'al_bestie', walkSpeed: 1.1, runSpeed: 4.2, lean: 4, tempo: 0.75 },
+  anim: { set: 'al_bestie', phases: ['al_bestie', 'al_bestie_offen'], walkSpeed: 1.1, runSpeed: 4.2, lean: 4, tempo: 0.75 },
   chains: [
     { name: 'whip', bone: 'chest', pos: [0.12, 0.66, -0.12], dir: [0.4, 0.1, -1], segments: 5, segLen: 0.36, stiffness: 9, damping: 3.2, drag: 1.3, sway: 5, hang: 0.55 },
     { name: 'drag_l', bone: 'hips', pos: [0.46, 0.0, -0.1], dir: [0.4, -0.6, -1], segments: 4, segLen: 0.32, stiffness: 9, damping: 3, drag: 1.3, sway: 3, hang: 0.8 },
     { name: 'drag_r', bone: 'chest', pos: [-0.5, -0.05, 0.0], dir: [-0.5, -0.9, -0.5], segments: 3, segLen: 0.32, stiffness: 10, damping: 3, drag: 1.3, sway: 3, hang: 0.85 },
   ],
+  // the cold plates of the first phase: bones that stand still and fold away (forms.ts)
+  spinners: [
+    { name: 'panzer_brust', bone: 'chest', pos: HUMP.c, spin: 0 },
+    { name: 'panzer_ruecken', bone: 'body', pos: SADDLE.c, spin: 0 },
+    { name: 'panzer_huefte', bone: 'hips', pos: HAUNCH.c, spin: 0 },
+  ],
   parts: [
+    ...still(0, plates('panzer_brust', HUMP.r, 11, 71)),
+    ...still(1, plates('panzer_ruecken', SADDLE.r, 8, 77)),
+    ...still(2, plates('panzer_huefte', HAUNCH.r, 7, 83)),
     // three masses that cooled over each other: a hump over the shoulders, a saddle, the haunches
-    ...crust('chest', HUMP.c, HUMP.r, { n: 36, seed: 4, colors: TONES, gap: 0.03, lift: 0.045, floor: -0.5, hot: [{ d: [0.1, 0.75, 0.75], a: 52 }, { d: [-1, 0.3, -0.2], a: 40 }], hidden: [{ c: [0, -0.1, -0.45], r: SADDLE.r }] }),
-    ...crust('body', SADDLE.c, SADDLE.r, { n: 28, seed: 9, colors: TONES, gap: 0.03, lift: 0.04, floor: -0.35, hot: [{ d: [0.3, 1, 0], a: 60 }], hidden: [{ c: [0, 0.24, 0.43], r: HUMP.r }, { c: [0, 0.06, -0.62], r: HAUNCH.r }] }),
-    ...crust('hips', HAUNCH.c, HAUNCH.r, { n: 29, seed: 15, colors: TONES, gap: 0.03, lift: 0.045, floor: -0.45, hot: [{ d: [0.6, 0.5, -0.7], a: 55 }], hidden: [{ c: [0, 0.12, 0.6], r: SADDLE.r }] }),
+    ...crust('chest', HUMP.c, HUMP.r, { cuts: 2, n: 24, seed: 4, colors: TONES, gap: 0.045, lift: 0.045, floor: -0.5, hot: [{ d: [0.1, 0.75, 0.6], a: 78 }], hidden: [{ c: [0, -0.1, -0.45], r: SADDLE.r }] }),
+    ...crust('body', SADDLE.c, SADDLE.r, { cuts: 2, n: 19, seed: 9, colors: TONES, gap: 0.045, lift: 0.04, floor: -0.35, hot: [{ d: [0.2, 1, 0], a: 75 }], hidden: [{ c: [0, 0.24, 0.43], r: HUMP.r }, { c: [0, 0.06, -0.62], r: HAUNCH.r }] }),
+    ...crust('hips', HAUNCH.c, HAUNCH.r, { cuts: 2, n: 19, seed: 15, colors: TONES, gap: 0.045, lift: 0.045, floor: -0.45, hot: [{ d: [0.1, 0.9, -0.4], a: 70 }], hidden: [{ c: [0, 0.12, 0.6], r: SADDLE.r }] }),
     ridge('chest', [0.02, 0.62, 0.12], [0.06, 1.0, -0.06], 0.11),
     ridge('chest', [-0.18, 0.54, -0.16], [-0.3, 0.98, -0.42], 0.12),
     ridge('body', [0.06, 0.36, -0.06], [0.1, 0.72, -0.34], 0.1),

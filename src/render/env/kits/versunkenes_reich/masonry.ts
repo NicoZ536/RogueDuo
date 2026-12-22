@@ -1,40 +1,30 @@
 /** Builds the standing part of a room from its Site: wall mass, bays, piers, bridge decks, the town in the lake. */
 import { Color } from 'three';
+import { Tile } from '../../../../sim/api';
 import type { RoomLayout } from '../../../../sim/api';
 import type { Steps } from '../../../core/steps';
 import { InkMat } from '../../../ink/glsl';
 import type { ChunkedMesh } from '../../ink/chunks';
+import { plateOutlines } from '../../ink/terrain';
 import { propVisuals, registerPropVisual } from '../../props';
 import { hash } from '../fluesterwald/growth';
 import { VR } from './palette';
 import type { VrArena, VrTheme } from './palette';
-import { bridges, corners, shade, wallRuns } from './site';
-import type { Site } from './site';
+import { STUMP, bayRuns, ramparts } from './ramparts';
+import { bridges, corners, plateTiles, shade, wallRuns } from './site';
+import type { Edge, Site } from './site';
 import { B, stone } from './stone';
 import type { P } from './stone';
 import { LAKE } from './town';
-import { HEDGE_TOP, WALL_HEIGHT, WALL_VARIANTS, wallId } from './walls';
+import { FILL, HEDGE_TOP, WALL_HEIGHT, WALL_VARIANTS, wallId } from './walls';
 import type { WallClass } from './walls';
 
 const CLS: readonly WallClass[] = ['low', 'low', 'mid', 'full'];
 const YAW = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
-/** Colour of the wall crown and of the bare mass, per theme. */
-const MASS: Record<VrTheme, readonly [number, number, number]> = {
-  schleusen: [0xa6a294, 0x66706e, 1],
-  gassen: [0x51606c, 0x626a68, 1],
-  gaerten: [0xa8a18c, 0x5a665a, 0],
-  kanal: [0x59665f, 0x3f4844, 2],
-  thron: [0x7f8c90, 0x5a6870, 1],
-};
-export const MASS_FOOT = -0.9;
-
 function place(out: ChunkedMesh, id: string, variant: number, x: number, y: number, z: number, yaw: number, scale: number, tint = 1, tall = false, stump?: number): void {
   const geo = propVisuals.geometry(id, propVisuals.variantOf(propVisuals.resolve(id), variant));
   if (geo) out.add(geo, x, y, z, yaw, scale, scale, tint, tall, stump);
 }
-
-/** What stays of high walls and of what stands on them where they would hide the fight (ink/glsl.ts, INK_CUT). */
-const STUMP = 0.6;
 
 /** Wall height above a cell (0 = no mass, terraces are filled up to their neighbours). */
 export function massHeight(l: RoomLayout, s: Site, theme: VrTheme): Float32Array {
@@ -47,106 +37,110 @@ export function massHeight(l: RoomLayout, s: Site, theme: VrTheme): Float32Array
   return out;
 }
 
-function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme): Steps {
-  const [topC, sideC, kind] = MASS[theme];
-  const H = massHeight(l, s, theme);
-  const top = new Color(topC);
-  const side = new Color(sideC);
-  const matTop = kind === 2 ? InkMat.Metal : InkMat.Stone;
-  const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= s.w || y >= s.h ? 0 : (H[y * s.w + x] as number));
-  const col = [0, 0, 0, 0, 0, 0, 0, 0, 0];
-  const put = (a: number[], b: number[], c: number[], d: number[], n: number[], base: Color, k0: number, k1: number, mat: number, stump?: number): void => {
-    const nn = [...n, ...n, ...n];
-    const set = (i: number, k: number): void => {
-      col[i * 3] = base.r * k;
-      col[i * 3 + 1] = base.g * k;
-      col[i * 3 + 2] = base.b * k;
-    };
-    set(0, k0);
-    set(1, k0);
-    set(2, k1);
-    out.tri([...a, ...b, ...c], nn, col, mat, 1, stump);
-    set(0, k0);
-    set(1, k1);
-    set(2, k1);
-    out.tri([...a, ...c, ...d], nn, col, mat, 1, stump);
-  };
+/** What grows on the crowns: hedge on the garden walls, a tuft of weed or a shell on the low ones. */
+function* growth(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme, H: Float32Array): Steps {
   for (let y = 0; y < s.h; y++) {
     for (let x = 0; x < s.w; x++) {
-      const h = at(x, y);
+      const h = H[y * s.w + x] as number;
       if (h === 0) continue;
       const seed = x * 71 + y * 37 + l.seed;
       const t = 0.86 + hash(seed) * 0.22;
-      const y0 = h - 0.04;
-      const cut = h > 1 ? STUMP : undefined;
-      // slabs of the crown: two per cell, drawn apart by a dark joint
-      const g = 0.025;
-      const m = 0.35 + hash(seed + 1) * 0.3;
-      const tiled = theme === 'gassen' && h > 1;
-      // (deep enough that it stays below the slabs when a high wall is pressed down to its stump)
-      const bed = y0 - (cut === undefined ? 0.05 : 0.4);
-      put([x, bed, y + 1], [x + 1, bed, y + 1], [x + 1, bed, y], [x, bed, y], [0, 1, 0], side, 0.5, 0.5, InkMat.Stone, cut);
-      if (theme === 'gaerten' && h > 1) {
-        place(out, HEDGE_TOP, Math.floor(hash(seed + 5) * 4), x + 0.5, h - 0.06, y + 0.5, hash(seed + 7) * 6.28, 1.05, t, true, STUMP);
-      } else if (tiled) {
-        // flat roofs of the town: rows of slates, each lifted a little over the next
-        for (let r = 0; r < 3; r++) {
-          const z0 = y + r / 3;
-          const sx = r % 2 === 0 ? 0 : 0.25;
-          for (const [a, b] of [[sx, sx + 0.48], [sx + 0.5, sx + 0.98]] as const) {
-            const k = 0.74 + hash(seed + r * 5 + a * 33) * 0.44;
-            put([x + a, y0 + 0.02, z0 + 0.35], [x + b, y0 + 0.02, z0 + 0.35], [x + b, y0 - 0.04, z0], [x + a, y0 - 0.04, z0], [0, 0.98, 0.17], top, k, k * 0.72, InkMat.Stone, cut);
-          }
-        }
-      } else for (const [a, b] of [[g, m - g], [m + g, 1 - g]] as const) {
-        const dy = (hash(seed + a * 40) - 0.5) * 0.05;
-        put([x + a, y0 + dy, y + 1 - g], [x + b, y0 + dy, y + 1 - g], [x + b, y0 + dy, y + g], [x + a, y0 + dy, y + g], [0, 1, 0], top, t * (0.92 + hash(seed + a * 9) * 0.16), t * 0.94, matTop, cut);
-      }
-      // bare flanks wherever the neighbour is lower
-      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]] as const) {
-        const o = at(x + dx, y + dy);
-        if (o >= h - 0.01) continue;
-        const foot = o > 0 ? o - 0.05 : MASS_FOOT;
-        const ax = dx === 0 ? (dy > 0 ? x : x + 1) : dx > 0 ? x + 1 : x;
-        const az = dx === 0 ? (dy > 0 ? y + 1 : y) : dx > 0 ? y + 1 : y;
-        const bx = dx === 0 ? (dy > 0 ? x + 1 : x) : ax;
-        const bz = dx === 0 ? az : dx > 0 ? y : y + 1;
-        put([ax, foot, az], [bx, foot, bz], [bx, h, bz], [ax, h, az], [dx, 0, dy], side, 0.62, 1, kind === 2 ? InkMat.Metal : InkMat.Stone, cut);
-      }
+      if (theme === 'gaerten' && h > 1) place(out, HEDGE_TOP, Math.floor(hash(seed + 5) * 4), x + 0.5, h - 0.06, y + 0.5, hash(seed + 7) * 6.28, 1.05, t, true, STUMP);
+      else if (h <= 1 && hash(seed + 11) < 0.16) place(out, FILL, Math.floor(hash(seed + 13) * 3), x + 0.5, h - 0.04, y + 0.5, hash(seed + 17) * 6.28, 0.9, t);
     }
     yield;
   }
 }
 
-function* bays(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme): Steps {
+function* bays(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme, runs: readonly [Edge, number, number][]): Steps {
   let n = l.seed % 97;
-  for (const r of wallRuns(l, s)) {
-    // the far side of tall walls is never seen
-    if (r.face === 'n' && r.cls > 1) continue;
+  for (const [r, from, len] of runs) {
     const cls = CLS[r.cls] as WallClass;
-    let k = 0;
-    let first = true;
-    while (k < r.len) {
-      const left = r.len - k;
+    let k = from;
+    while (k < from + len) {
+      const left = from + len - k;
       let w = left >= 3 ? (left === 4 ? 2 : 3) : left;
-      if (first && r.len > 6 && hash(n + 3) < 0.4) w = 2;
-      first = false;
+      if (k === from && len > 6 && hash(n + 3) < 0.4) w = 2;
       const v = Math.floor(hash(n * 7 + r.x * 3 + r.y * 5) * WALL_VARIANTS);
       const c = k + w / 2;
       const id = wallId(theme, cls, w);
       const tone = 0.94 + hash(n * 3) * 0.12;
-      if (r.face === 's') place(out, id, v, r.x + c, 0, r.y + 1, YAW.s, 1, tone, r.cls > 1, STUMP);
-      else if (r.face === 'n') place(out, id, v, r.x + c, 0, r.y, YAW.n, 1, tone);
-      else if (r.face === 'e') place(out, id, v, r.x + 1, 0, r.y + c, YAW.e, 1, tone, r.cls > 1, STUMP);
-      else place(out, id, v, r.x, 0, r.y + c, YAW.w, 1, tone, r.cls > 1, STUMP);
+      if (r.face === 's') place(out, id, v, r.x + c, 0, r.y + 1, YAW.s, 1, tone, true, STUMP);
+      else if (r.face === 'e') place(out, id, v, r.x + 1, 0, r.y + c, YAW.e, 1, tone, true, STUMP);
+      else place(out, id, v, r.x, 0, r.y + c, YAW.w, 1, tone, true, STUMP);
       n++;
       k += w;
     }
     yield;
   }
+  // a pier with its ornament stands where two long fronts of a tall wall meet, never on the steps of a slant
+  const kept: number[] = [];
+  const solid = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < s.w && y < s.h && ((s.wall[y * s.w + x] as number) > 0 || s.terrace[y * s.w + x] === 1);
   for (const [x, y, c] of corners(l, s)) {
+    if (c < 2) continue;
     n++;
-    place(out, wallId(theme, CLS[c] as WallClass, 0), n, x, 0, y, Math.floor(hash(n) * 4) * (Math.PI / 2), 1, 1, c > 1, STUMP);
+    // the cell of the mass at this corner; both fronts have to run on from it
+    const dx = solid(x - 1, y - 1) || solid(x - 1, y) ? -1 : 1;
+    const dy = solid(x - 1, y - 1) || solid(x, y - 1) ? -1 : 1;
+    let long = true;
+    for (let k = 0; k < 3 && long; k++) {
+      const cx = dx < 0 ? x - 1 - k : x + k;
+      const cy = dy < 0 ? y - 1 - k : y + k;
+      long = solid(cx, dy < 0 ? y - 1 : y) && !solid(cx, dy < 0 ? y : y - 1) && solid(dx < 0 ? x - 1 : x, cy) && !solid(dx < 0 ? x : x - 1, cy);
+    }
+    if (!long) continue;
+    for (let i = 0; i < kept.length && long; i += 2) long = Math.hypot(x - (kept[i] as number), y - (kept[i + 1] as number)) >= 3.2;
+    if (!long) continue;
+    kept.push(x, y);
+    place(out, wallId(theme, CLS[c] as WallClass, 0), n % 2, x + dx * 0.24, 0, y + dy * 0.24, Math.floor(hash(n) * 4) * (Math.PI / 2), 1, 1, true, STUMP);
+  }
+}
+
+/**
+ * Quay walls: wherever the floor ends at deep water, two courses of stone go down along the built outline of the
+ * plate (ground/contour.ts), dry and pale above, dark with weed where the water stands.
+ */
+function* quays(out: ChunkedMesh, l: RoomLayout, s: Site): Steps {
+  const dry = new Color(VR.limeLight);
+  const wet = new Color(VR.limeWet);
+  const sea = (x: number, y: number): boolean => {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (cx < 0 || cy < 0 || cx >= s.w || cy >= s.h) return false;
+    const i = cy * s.w + cx;
+    return s.raft[i] === 1 || l.tiles[i] === Tile.Pit;
+  };
+  let n = l.seed % 89;
+  for (const p of plateOutlines({ ...l, tiles: plateTiles(l, s) }, true)) {
+    for (let i = 0; i < p.length; i += 2) {
+      const ax = p[i] as number;
+      const ay = p[i + 1] as number;
+      const bx = p[(i + 2) % p.length] as number;
+      const by = p[(i + 3) % p.length] as number;
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 0.02) continue;
+      const nx = (by - ay) / len;
+      const ny = -(bx - ax) / len;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      if (!sea(mx + nx * 0.2, my + ny * 0.2) && !sea(mx + nx * 0.6, my + ny * 0.6)) continue;
+      const m = Math.max(1, Math.round(len / 0.8));
+      for (let k = 0; k < m; k++) for (const [y1, y0, c, lip] of [[0, -0.2, dry, 0.02], [-0.2, -0.9, wet, 0.07]] as const) {
+        const t0 = k / m;
+        const t1 = (k + 1) / m;
+        const x0 = ax + (bx - ax) * t0 + nx * lip;
+        const z0 = ay + (by - ay) * t0 + ny * lip;
+        const x1 = ax + (bx - ax) * t1 + nx * lip;
+        const z1 = ay + (by - ay) * t1 + ny * lip;
+        const q = 0.88 + hash(n++) * 0.2;
+        const col = [0, 1, 2].flatMap(() => [c.r * q, c.g * q, c.b * q]);
+        const nn = [nx, 0, ny, nx, 0, ny, nx, 0, ny];
+        // seen from the water the outline runs from right to left
+        out.tri([x1, y0, z1, x0, y0, z0, x0, y1, z0], nn, col, InkMat.Stone, 1);
+        out.tri([x1, y0, z1, x0, y1, z0, x1, y1, z1], nn, col, InkMat.Stone, 1);
+      }
+    }
+    yield;
   }
 }
 
@@ -366,8 +360,12 @@ function* town(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme, arena: 
 }
 
 export function* buildMasonry(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena, detail: number): Steps {
-  yield* mass(out, l, s, theme);
-  yield* bays(out, l, s, theme);
+  const H = massHeight(l, s, theme);
+  const runs = bayRuns(wallRuns(l, s));
+  yield* ramparts(out, l, s, theme, H, runs);
+  yield* bays(out, l, s, theme, runs);
+  yield* growth(out, l, s, theme, H);
+  yield* quays(out, l, s);
   decks(out, l, s);
   rails(out, l, s);
   yield* town(out, l, s, theme, arena, detail);

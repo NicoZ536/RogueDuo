@@ -23,6 +23,7 @@ import type { GroundPlan } from './ground/plan';
 import { drawSpecialTilesSteps } from './ground/special';
 import { Rand, blob, createCanvas, cut, leaf, stroke, wander } from './ground/strokes';
 import type { Canvas2D, Ctx } from './ground/strokes';
+import type { PitLook } from './ink/terrain';
 
 export { createCanvas } from './ground/strokes';
 export type { Canvas2D } from './ground/strokes';
@@ -70,6 +71,8 @@ export interface GroundStyle {
   island?: boolean;
   /** Bridge planks: two tones and the dark between them (omitted = brown timber). */
   bridge?: readonly [string, string, string];
+  /** Holes in the floor as shafts with masonry and a visible bottom (omitted = black). */
+  pit?: PitLook;
 }
 
 /** What the kit tells the painter about a placed prop (positions in metres, sim coordinates). */
@@ -313,7 +316,8 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
   });
 
   // ── pits: black, with an inked lip ────────────────────────────────────────────────────────────────────────
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  // (floors with built outlines have no pits in the drawing: the plate ends at the outline)
+  if (!st.plan?.smooth) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (tiles[y * W + x] !== Tile.Pit) continue;
     ctx.fillStyle = '#07050b';
     ctx.fillRect(x * S - 1, y * S - 1, S + 2, S + 2);

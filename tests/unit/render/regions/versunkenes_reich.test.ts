@@ -14,6 +14,7 @@ import { hasOwnClip } from '../../../../src/render/anim';
 import { getModel, getModelRecipe, listModelIds } from '../../../../src/render/models';
 import type { EnvContext } from '../../../../src/render/env/environment';
 import { hasEnvironmentKit } from '../../../../src/render/env/environment';
+import { contains, outlines } from '../../../../src/render/env/ground/contour';
 import { propVisuals } from '../../../../src/render/env/props';
 import { hasLightProfile } from '../../../../src/render/lighting/profile';
 import '../../../../src/render/env/kits/versunkenes_reich';
@@ -155,6 +156,34 @@ describe('Versunkenes Königreich site', () => {
     };
     expect(read()).toBe(read());
     expect(JSON.stringify([l.props, Array.from(l.tiles), l.lights, l.hazards])).toBe(before);
+  });
+
+  it('builds slanted quays: no stair steps, and the painted edge stays with the tiles one can walk on', () => {
+    for (const t of KEYS) {
+      const l = room(THEMES[t], 11);
+      const s = readSite(l);
+      const tiles = plateTiles(l, s);
+      const solid = (i: number): boolean => tiles[i] === Tile.Floor;
+      const rims = outlines(l.w, l.h, solid);
+      expect(rims.length, t).toBeGreaterThan(0);
+      let slanted = 0;
+      for (const p of rims) for (let i = 0; i < p.length; i += 2) {
+        const dx = (p[(i + 2) % p.length] as number) - (p[i] as number);
+        const dy = (p[(i + 3) % p.length] as number) - (p[i + 1] as number);
+        if (Math.abs(dx) > 0.05 && Math.abs(dy) > 0.05) slanted++;
+      }
+      expect(slanted, t).toBeGreaterThan(3);
+      let wrong = 0;
+      let all = 0;
+      for (let y = 0; y < l.h; y++) for (let x = 0; x < l.w; x++) {
+        let n = 0;
+        for (const p of rims) if (contains(p, x + 0.5, y + 0.5)) n++;
+        all++;
+        if ((n % 2 === 1) !== solid(y * l.w + x)) wrong++;
+      }
+      // the middle of a tile lies on the side the simulation says; a slant may only touch single corner tiles
+      expect(wrong / all, t).toBeLessThan(0.01);
+    }
   });
 
   it('never puts a full wall between the camera and the floor behind it', () => {

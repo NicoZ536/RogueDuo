@@ -26,6 +26,7 @@ import '../env/kits/versunkenes_reich';
 import '../env/kits/frostkrone';
 import '../env/kits/vergessene_wueste';
 import '../env/kits/abgrund';
+import '../env/kits/finsternis';
 import { resolveEnvironmentKit } from '../env/environment';
 import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { MoodDirector } from '../lighting/moods';

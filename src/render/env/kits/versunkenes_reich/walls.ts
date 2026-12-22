@@ -14,7 +14,7 @@ import type { PartDef } from '../../../models/types';
 import { pair } from '../shared/build';
 import { VR } from './palette';
 import type { VrTheme } from './palette';
-import { B, archRing, barnacles, coping, coral, hash, lunette, panel, pilaster, pipe, plane, shell, stone, weed } from './stone';
+import { B, archRing, barnacles, capstones, coping, coral, hash, hipCap, lunette, panel, pilaster, pipe, plane, shell, stone, weed } from './stone';
 import type { P } from './stone';
 
 export type WallClass = 'low' | 'mid' | 'full';
@@ -49,7 +49,7 @@ function lock(w: number, cls: WallClass, h: number, v: number): P[] {
   const out: P[] = [];
   const gate = cls === 'full' && w === 3 && v < 2;
   if (cls === 'low') {
-    out.push(panel({ w, y1: h - 0.16, seed, course: 0.34, tide: 0.3 }), coping(w, h - 0.18, -0.12, 0.2, 0.62));
+    out.push(panel({ w, y1: h - 0.16, seed, course: 0.34, tide: 0.3 }), capstones(w, h - 0.18, 0, 0.2, 0.36, seed));
     if (v === 1) out.push(weed(0.2, 0.04, 0.2, 5, 0.5, seed, { spread: 0.3 }));
     return out;
   }
@@ -77,7 +77,7 @@ function lock(w: number, cls: WallClass, h: number, v: number): P[] {
     } else if (v === 1) out.push(weed(0, h - 0.7, 0.16, 6, 1.0, seed, { spread: 0.36, hang: true }));
   }
   // string course with the crown's wave, coping
-  out.push(coping(w, h - 0.52, 0.04, 0.16, 0.34, VR.limeDark), panel({ w, y0: h - 0.36, y1: h - 0.18, seed: seed + 5, course: 0.2, bond: 0.42, z: 0.12 }), coping(w, h - 0.2, -0.1, 0.24, 0.66));
+  out.push(coping(w, h - 0.52, 0.04, 0.16, 0.34, VR.limeDark), panel({ w, y0: h - 0.36, y1: h - 0.18, seed: seed + 5, course: 0.2, bond: 0.42, z: 0.12 }), capstones(w, h - 0.2, -0.1, 0.24, 0.62, seed));
   out.push(...barnacles([w * 0.1, 0.5, 0.16], [w * 0.8, 0.7, 0.05], 3 + w * 2, seed, 0.055));
   if (v !== 3) out.push(weed(w * 0.3 - v * 0.2, 0, 0.32, 4, 0.7, seed + 2, { spread: 0.26 }));
   return out;
@@ -123,7 +123,7 @@ function eaves(w: number, y: number, color: number, seed: number): P[] {
 function house(w: number, cls: WallClass, h: number, v: number): P[] {
   const seed = w * 41 + v * 13 + (cls === 'full' ? 7 : 2);
   const wallColor = PLASTER[(v + w) % 4] as number;
-  if (cls === 'low') return [panel({ w, y1: h - 0.14, seed, course: 0.3, bond: 0.6, color: VR.limeDark }), coping(w, h - 0.16, -0.14, 0.17, 0.62, VR.lime), ...(v === 2 ? [weed(0, 0, 0.24, 5, 0.6, seed, { spread: 0.3 })] : [])];
+  if (cls === 'low') return [panel({ w, y1: h - 0.14, seed, course: 0.3, bond: 0.6, color: VR.limeDark }), capstones(w, h - 0.16, -0.02, 0.17, 0.36, seed), ...(v === 2 ? [weed(0, 0, 0.24, 5, 0.6, seed, { spread: 0.3 })] : [])];
   const out: P[] = [];
   const holes: [number, number, number, number][] = [];
   const add = (parts: P[], hole: [number, number, number, number]): void => {
@@ -174,13 +174,13 @@ function garden(w: number, cls: WallClass, h: number, v: number): P[] {
   const seed = w * 43 + v * 17 + (cls === 'full' ? 5 : 1);
   if (cls === 'low') {
     // open balustrade towards the camera
-    const out: P[] = [coping(w, 0, -0.1, 0.16, 0.5, VR.limeDark), coping(w, h - 0.12, -0.1, 0.13, 0.36, VR.limeLight)];
+    const out: P[] = [coping(w, 0, -0.1, 0.16, 0.5, VR.limeDark), capstones(w, h - 0.12, -0.1, 0.13, 0.32, seed)];
     const n = Math.round(w / 0.3);
     for (let i = 0; i < n; i++) if (!(v === 2 && i === 1)) out.push({ shape: 'lathe', bone: B, profile: [[0.06, 0.15], [0.04, 0.22], [0.08, 0.36], [0.04, 0.5], [0.06, h - 0.1]], sides: 7, pos: [-w / 2 + ((i + 0.5) * w) / n, 0, -0.1], color: VR.lime, shade: 0.9 + hash(seed + i) * 0.16, mat: 'stone' });
     if (v === 1) out.push(...coral(w * 0.2, 0.1, 0.12, 0.7, seed, { arms: 4 }));
     return out;
   }
-  const out: P[] = [panel({ w, y1: 0.62, seed, course: 0.3, z: 0.26, tide: 0.3 }), coping(w, 0.6, 0.14, 0.14, 0.46, VR.limeLight), plane(w, 0, h - 0.3, 0.0, VR.petrolDark)];
+  const out: P[] = [panel({ w, y1: 0.62, seed, course: 0.3, z: 0.26, tide: 0.3 }), capstones(w, 0.6, 0.14, 0.14, 0.46, seed), plane(w, 0, h - 0.3, 0.0, VR.petrolDark)];
   out.push(...hedge(w, 0.66, h, 0.78, seed, v % 2 === 0 ? VR.kelp : 0x5b6a58));
   if (cls === 'full' && w === 3 && v < 2) {
     // a niche with a shell basin in the middle of the hedge
@@ -196,7 +196,7 @@ function works(w: number, cls: WallClass, h: number, v: number): P[] {
   const seed = w * 47 + v * 19 + (cls === 'full' ? 9 : 4);
   const plate = (y0: number, y1: number, z: number, color: number, s: number): P => panel({ w, y0, y1, seed: s, course: 0.9, bond: 1.1, z, relief: 0.03, bevel: 0.03, color, mat: 'metal', joint: 0.02 });
   const rivets = (y: number, z: number): P[] => Array.from({ length: Math.round(w / 0.3) }, (_, i): P => ({ shape: 'sphere', bone: B, r: 0.03, detail: 0, pos: [-w / 2 + 0.15 + i * 0.3, y, z], color: VR.bronzeLight, mat: 'metal' }));
-  if (cls === 'low') return [plate(0, h - 0.14, 0.08, VR.bronzeDark, seed), coping(w, h - 0.16, -0.12, 0.18, 0.6, VR.verdiDark, 'metal'), ...rivets(h - 0.26, 0.14), ...pipe([[-w / 2, 0.22, 0.22], [w / 2, 0.22, 0.22]], 0.09, { color: VR.verdi })];
+  if (cls === 'low') return [plate(0, h - 0.14, 0.08, VR.bronzeDark, seed), capstones(w, h - 0.16, 0, 0.18, 0.34, seed, VR.verdiDark, 1.0, 'metal'), ...rivets(h - 0.26, 0.14), ...pipe([[-w / 2, 0.22, 0.22], [w / 2, 0.22, 0.22]], 0.09, { color: VR.verdi })];
   const out: P[] = [plate(0, h - 0.3, 0.07, v % 2 === 0 ? VR.bronzeDark : 0x4a544e, seed), ...rivets(0.12, 0.13), ...rivets(h - 0.42, 0.13)];
   out.push(...pilaster(-w / 2 + 0.02, 0.1, 0, h - 0.1, 0.13, VR.verdiDark, VR.bronze));
   // horizontal mains run through every bay, so the lines join up along the wall
@@ -227,9 +227,11 @@ function works(w: number, cls: WallClass, h: number, v: number): P[] {
 // ── throne hall ────────────────────────────────────────────────────────────────────────────────────────────
 
 const HALL = 0x8f9694;
+/** Crowns of the hall walls: clearly darker than its pale floor, or a jagged wall reads as more floor. */
+const HALL_CAP = 0x717c80;
 function hall(w: number, cls: WallClass, h: number, v: number): P[] {
   const seed = w * 53 + v * 23 + (cls === 'full' ? 11 : 6);
-  if (cls === 'low') return [panel({ w, y1: h - 0.2, seed, course: 0.55, bond: 1.0, color: HALL, z: 0.08 }), coping(w, h - 0.22, -0.12, 0.23, 0.62, VR.limeLight), { shape: 'box', bone: B, size: [w, 0.035, 0.03], pos: [0, h - 0.27, 0.15], color: VR.crest, mat: 'metal' }];
+  if (cls === 'low') return [panel({ w, y1: h - 0.2, seed, course: 0.55, bond: 1.0, color: HALL, z: 0.08 }), capstones(w, h - 0.22, 0, 0.23, 0.38, seed, HALL_CAP, 1.0), { shape: 'box', bone: B, size: [w, 0.035, 0.03], pos: [0, h - 0.27, 0.15], color: VR.crest, mat: 'metal' }];
   const out: P[] = [];
   const spring = cls === 'full' ? 2.3 : 1.25;
   const n = w === 1 ? 1 : w === 2 ? 1 : 2;
@@ -240,8 +242,9 @@ function hall(w: number, cls: WallClass, h: number, v: number): P[] {
     const x = -w / 2 + (i + 0.5) * bay;
     holes.push([x - r, 0.55, x + r, spring + r * 0.8]);
     out.push(lunette(x, 0.5, spring, r, 0.02, v === 1 ? 0x3e5268 : VR.petrol));
-    out.push(archRing(x, spring, 0.06, r, 0.22, 0.14, 9, seed + i));
-    out.push(...pilaster(x - r - 0.06, 0.12, 0.5, spring - 0.5, 0.075), ...pilaster(x + r + 0.06, 0.12, 0.5, spring - 0.5, 0.075));
+    out.push(archRing(x, spring, 0.06, r, 0.22, 0.14, w > 1 ? 9 : 7, seed + i));
+    // (single metres stand in jagged walls: a plain blind arch keeps them calm)
+    if (w > 1) out.push(...pilaster(x - r - 0.06, 0.12, 0.5, spring - 0.5, 0.075), ...pilaster(x + r + 0.06, 0.12, 0.5, spring - 0.5, 0.075));
     if (v === 0 && cls === 'full') out.push(...shift([shell(0.4, [0, 0, 0], [-6, 0, 0], VR.limeLight, seed)], x, spring - 0.02, 0.05));
     if (v === 2 && cls === 'full') {
       // niche figure: a vase with coral
@@ -251,7 +254,7 @@ function hall(w: number, cls: WallClass, h: number, v: number): P[] {
   out.unshift(panel({ w, y0: 0.5, y1: h - 0.62, seed, course: 0.52, bond: 0.9, color: HALL, z: 0.06, relief: 0.02, holes, tide: 1.0, tideTone: 0.76 }));
   out.push(panel({ w, y1: 0.42, seed: seed + 2, course: 0.42, bond: 1.0, z: 0.16, color: VR.limeDark }), coping(w, 0.4, 0.08, 0.12, 0.34, VR.limeLight));
   // frieze: blue ground, gold wave, cornice
-  out.push(plane(w, h - 0.62, h - 0.3, 0.09, VR.cloth), coping(w, h - 0.68, 0.08, 0.1, 0.24, VR.limeLight), coping(w, h - 0.3, -0.02, 0.32, 0.76, VR.limeLight));
+  out.push(plane(w, h - 0.62, h - 0.3, 0.09, VR.cloth), coping(w, h - 0.68, 0.08, 0.1, 0.24, VR.limeLight), capstones(w, h - 0.3, -0.02, 0.32, 0.72, seed, HALL_CAP, 1.0));
   const pts: [number, number, number, number][] = [];
   const m = w * 5 + (w % 2);
   for (let i = 0; i <= m; i++) pts.push([-w / 2 + (i / m) * w, h - 0.46 + (i % 2 === 0 ? 0.06 : -0.06), 0.11, 0.022]);
@@ -267,11 +270,19 @@ function corner(theme: VrTheme, cls: WallClass, v: number): P[] {
   const h = WALL_HEIGHT[theme][cls] + (cls === 'low' ? 0.12 : 0.22);
   const seed = v * 7 + (cls === 'full' ? 3 : cls === 'mid' ? 2 : 1);
   const s = cls === 'low' ? 0.52 : 0.7;
+  // 2 and 3: plain corner stones without cap and ornament, for the steps of a jagged wall
+  if (v > 1 && (cls === 'low' || theme !== 'gassen')) {
+    const tone = theme === 'kanal' ? VR.verdiDark : theme === 'thron' ? HALL_CAP : VR.limeCap;
+    const top = WALL_HEIGHT[theme][cls];
+    if (cls === 'low') return [stone([0.42, top, 0.42], [0, top / 2 + 0.01, 0], seed, { color: tone, round: 0.16 })];
+    const m = Math.round(top / 0.8);
+    return Array.from({ length: m }, (_, i): P => stone([0.46, top / m - 0.015, 0.46], [0, ((i + 0.5) * top) / m, 0], seed + i * 3, { color: i === 0 ? VR.limeWet : tone, round: 0.14 }));
+  }
   if (theme === 'thron') {
-    if (cls === 'low') return [stone([s, h, s], [0, h / 2, 0], seed, { color: VR.lime, round: 0.12 }), stone([s + 0.14, 0.14, s + 0.14], [0, h, 0], seed + 1, { color: VR.limeLight, round: 0.3 })];
+    if (cls === 'low') return [stone([s, h, s], [0, h / 2, 0], seed, { color: VR.lime, round: 0.12 }), ...hipCap(s + 0.12, h - 0.02, 0.26, seed + 1, HALL_CAP)];
     return [
       ...pilaster(0, 0, 0, h, 0.34),
-      stone([1.1, 0.2, 1.1], [0, h + 0.08, 0], seed, { color: VR.limeLight, round: 0.25 }),
+      ...hipCap(0.94, h, 0.34, seed, HALL_CAP),
       { shape: 'lathe', bone: B, profile: [[0.2, 0], [0.14, 0.06], [0.26, 0.26], [0.2, 0.44], [0.06, 0.52], [0.05, 0.7], [0, 0.74]], sides: 12, subdiv: 1, pos: [0, h + 0.17, 0], color: VR.verdi, mat: 'metal' },
     ];
   }
@@ -293,10 +304,18 @@ function corner(theme: VrTheme, cls: WallClass, v: number): P[] {
   const out: P[] = [];
   const n = Math.max(2, Math.round(h / 0.52));
   for (let i = 0; i < n; i++) out.push(stone([s * (i % 2 === 0 ? 1.06 : 0.92), h / n - 0.015, s * (i % 2 === 0 ? 0.92 : 1.06)], [0, ((i + 0.5) * h) / n, 0], seed + i * 3, { color: i === 0 && cls !== 'low' ? VR.limeWet : i % 2 === 0 ? VR.lime : VR.limeDark, round: 0.12, taper: 0.98 }));
-  out.push(stone([s * 1.36, 0.16, s * 1.36], [0, h + 0.06, 0], seed + 31, { color: VR.limeLight, round: 0.3 }));
+  out.push(...hipCap(s * 1.24, h - 0.02, cls === 'low' ? 0.26 : 0.34, seed + 31));
   if (theme === 'gaerten') out.push({ shape: 'lathe', bone: B, profile: [[0.12, 0], [0.08, 0.08], [0.24, 0.26], [0.27, 0.36], [0.2, 0.36]], sides: 12, pos: [0, h + 0.13, 0], color: VR.verdi, mat: 'metal' }, ...coral(0, h + 0.4, 0, 0.7, seed, { arms: 5, r: 0.045 }));
   else if (theme === 'schleusen' && cls !== 'low') out.push({ shape: 'lathe', bone: B, profile: [[0.2, 0], [0.22, 0.08], [0.13, 0.16], [0.13, 0.36], [0.24, 0.44], [0.22, 0.52], [0, 0.56]], sides: 12, pos: [0, h + 0.13, 0], color: VR.bronze, mat: 'metal' });
   return out;
+}
+
+/** What fills a low wall between its capstones: silt with a tuft of weed, a shell, a loose stone. */
+export const FILL = 'vrw_fill';
+function fill(v: number): P[] {
+  if (v === 0) return [weed(0, 0, 0, 5, 0.42, 3, { spread: 0.24 })];
+  if (v === 1) return [stone([0.34, 0.2, 0.26], [0.1, 0.05, 0.02], 5, { color: VR.limeDark, rot: [8, 30, 6] }), weed(-0.2, 0, 0.02, 3, 0.36, 5, { spread: 0.14, color: VR.kelpLight })];
+  return [shell(0.17, [0.05, 0.02, 0], [-50, 40, 0], VR.limeDark, 3, 8, false), weed(-0.16, 0, 0, 3, 0.4, 9, { spread: 0.14 })];
 }
 
 /** A metre of hedge seen from above: two or three grown cushions, now and then a branch of coral. */
@@ -314,11 +333,12 @@ let done = false;
 export function registerWalls(): void {
   if (done) return;
   done = true;
+  registerPropVisual(FILL, { variants: 3, castShadow: false, height: 0.3, parts: (v) => leanParts(fill(v)) });
   registerPropVisual(HEDGE_TOP, { variants: 4, castShadow: false, height: 0.3, parts: hedgeTop });
   const make: Record<VrTheme, (w: number, cls: WallClass, h: number, v: number) => PartDef[]> = { schleusen: lock, gassen: house, gaerten: garden, kanal: works, thron: hall };
   for (const theme of Object.keys(make) as VrTheme[]) for (const cls of ['low', 'mid', 'full'] as const) {
     const h = WALL_HEIGHT[theme][cls];
     for (const w of [1, 2, 3]) registerPropVisual(wallId(theme, cls, w), { variants: WALL_VARIANTS, castShadow: false, height: h, parts: (v) => leanParts(make[theme](w, cls, h, v)) });
-    registerPropVisual(wallId(theme, cls, 0), { variants: 2, castShadow: false, height: h, parts: (v) => leanParts(corner(theme, cls, v)) });
+    registerPropVisual(wallId(theme, cls, 0), { variants: 4, castShadow: false, height: h, parts: (v) => leanParts(corner(theme, cls, v)) });
   }
 }

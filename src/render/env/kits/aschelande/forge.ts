@@ -90,7 +90,8 @@ export const chainMold = (v: number): P[] => {
     link2(1.12, 0.36, 3.68, AK.black, 0.12, { mat: 'cloth' }),
     link2(1.56, 0.11, 3.7, AK.sandstone, 1),
     link2(0.68, 0.11, 3.7, AK.sandstone, 1),
-    link2(1.12, 0.07, 3.75, 0xe8481c, 0.4, { mat: undefined, gloss: undefined, emissive: 0.6 }),
+    // the last warmth in the groove: amber and thin, a red ring on the ground is a warning of the fight
+    link2(1.12, 0.04, 3.74, 0xc98a3e, 0.4, { mat: undefined, gloss: undefined, emissive: 0.22 }),
     // the parting line and the sprue where the iron was poured
     box([1.0, 0.06, 0.09], [-3.2, 3.76, 0.2], AK.black, { mat: 'cloth' }),
     box([1.0, 0.06, 0.09], [3.2, 3.76, 0.2], AK.black, { mat: 'cloth' }),
@@ -177,6 +178,13 @@ export const coolingTrough = (v: number): P[] => [
 export const pitRim = (v: number): P[] => [
   cut([0.98, 0.16, 0.34], [0, -0.03, -0.15], v + 1, { tones: SAND }),
   box([1.0, 0.09, 0.07], [0, 0.09, 0.03], AK.iron),
+  // the shaft: courses that sink into the dark, so the hole has a wall and a depth
+  ...[0, 1, 2, 3].map((r): P => box([1.02, 0.4, 0.1], [0, -0.24 - r * 0.42, -0.04 - (r % 2) * 0.03], AK.sandstoneDark, { mat: 'stone', shade: 1.05 - r * 0.2 })),
+];
+/** Bottom of a casting pit, one tile: raked slag far down. */
+export const pitBed = (v: number): P[] => [
+  box([1.02, 0.1, 1.02], [0, -1.72, 0], 0x4a3e3c, { mat: 'stone', shade: 0.9 + hash(v) * 0.16 }),
+  ...[0, 1].map((i): P => lump([(hash(v + i * 3) - 0.5) * 0.7, -1.64, (hash(v + i * 5) - 0.5) * 0.7], [0.22, 0.12, 0.18], v * 3 + i, AK.slag, { detail: 0 })),
 ];
 
 /** Narrow-gauge track, 2 m along X. */
@@ -237,7 +245,9 @@ export const hallWall = (v: number): P[] => {
     }
     y += h;
   });
-  out.push(cut([2.08, 0.3, 0.9], [0, y, 0.04], v + 30, { color: AK.brickDark }), box([2.06, 0.16, 0.8], [0, 1.68, 0.0], AK.iron), ...[-0.75, 0, 0.75].map((x): P => ({ shape: 'sphere', bone: B, r: 0.055, detail: 0, pos: [x, 1.68, 0.41], color: AK.ironLight, mat: 'metal' })));
+  // coping: single stones, so that the crown reads as masonry from above and not as a flat board
+  for (let i = 0; i < 4; i++) out.push(cut([0.5, 0.24 + hash(v * 7 + i) * 0.12, 0.84 + hash(v * 3 + i) * 0.12], [-0.78 + i * 0.52, y, 0.04], v * 5 + 30 + i, { tones: BRICK, round: 0.12 }));
+  out.push(box([2.06, 0.16, 0.8], [0, 1.68, 0.0], AK.iron), ...[-0.75, 0, 0.75].map((x): P => ({ shape: 'sphere', bone: B, r: 0.055, detail: 0, pos: [x, 1.68, 0.41], color: AK.ironLight, mat: 'metal' })));
   if (v % 4 === 1) out.push(...[-0.35, 0.1].map((x, i): P => ({ shape: 'loft', bone: B, path: [[x, -0.05, 0.56, 0.13 - i * 0.03], [x, 2.3, 0.56, 0.13 - i * 0.03], [x, 2.65, 0.4, 0.13 - i * 0.03], [x, 2.7, -0.1, 0.13 - i * 0.03]], sides: 7, subdiv: 0, color: i ? AK.leather : AK.iron, mat: 'metal' })), ...[0.6, 1.9].map((h): P => box([0.95, 0.1, 0.34], [-0.12, h, 0.5], AK.iron)));
   if (v % 4 === 2) out.push(
     box([1.5, 0.66, 0.1], [0, 1.38, -0.06], 0xd8481c, { emissive: 0.5 }),
@@ -249,7 +259,14 @@ export const hallWall = (v: number): P[] => {
 };
 export const hallCurb = (v: number): P[] => [
   ...[0, 1].map((i): P => cut([1.02, 0.42, 0.62], [-0.51 + i * 1.02, -0.05, 0], v * 7 + i, { tones: BRICK })),
-  cut([2.06, 0.11, 0.72], [0, 0.36, 0], v + 9, { color: AK.brickLight }),
+  // coping stone by stone: one long lid reads as a wooden beam from above
+  ...[0, 1, 2].map((i): P => cut([0.69, 0.1 + hash(v * 5 + i) * 0.05, 0.7 + hash(v * 3 + i) * 0.06], [-0.69 + i * 0.69, 0.36, 0], v * 3 + 9 + i, { tones: BRICK, round: 0.1 })),
+];
+/** One tile of a free-standing brick wall (see fortBlock). */
+export const hallBlock = (v: number): P[] => [
+  ...(v % 2 ? [cut([1.02, 0.42, 0.9], [0, -0.05, 0], v * 7 + 1, { tones: BRICK })] : [cut([0.52, 0.42, 0.9], [-0.25, -0.05, 0], v * 7 + 1, { tones: BRICK }), cut([0.5, 0.42, 0.9], [0.26, -0.05, 0], v * 7 + 2, { tones: BRICK })]),
+  cut([0.98, 0.4, 0.84], [0, 0.36, 0], v * 7 + 3, { tones: BRICK }),
+  cut([1.03, 0.13, 0.98], [0, 0.75, 0], v * 7 + 4, { color: AK.brickLight }),
 ];
 /** Pier with iron corners that carries a roof nobody can see; warm lamp towards the hall. */
 export const hallPillar = (v: number): P[] => [
@@ -262,9 +279,13 @@ export const hallPillar = (v: number): P[] => [
   ...(v % 2 ? [bar([0, 2.6, 0.5], [0, 2.7, 0.95], 0.04, AK.iron), { shape: 'lathe', bone: B, profile: [[0.03, 2.02], [0.15, 2.1], [0.17, 2.42], [0.1, 2.56], [0.02, 2.66]], sides: 6, pos: [0, 0, 0.95], color: AK.ember, emissive: 1 } as P, ...[0, 60, 120, 180, 240, 300].map((a): P => bar([Math.sin(a / 57.3) * 0.17, 2.08, 0.95 + Math.cos(a / 57.3) * 0.17], [Math.sin(a / 57.3) * 0.17, 2.46, 0.95 + Math.cos(a / 57.3) * 0.17], 0.018, AK.ironDark, { sides: 3 }))] : [link([0, 2.62, 0.56], [90, 0, 0], 0.2, 0.05, AK.ironLight, { long: 1 })]),
 ];
 /** Single furnace light far away in the dark of the hall. */
+const DUSK = [AK.basaltDark, 0x4b4346, AK.brickDark] as const;
 export const furnaceFar = (v: number): P[] => [
-  cut([2.4, 2.6 + (v % 3) * 0.5, 1.6], [0, 0, 0], v + 1, { color: AK.basaltDark }),
+  // two storeys of masonry: seen from above a plain box would be nothing but a dark sheet
+  cut([2.4, 1.7, 1.6], [0, 0, 0], v + 1, { color: AK.basaltDark }),
+  ...[0, 1, 2].map((i): P => cut([0.82, 0.3 + hash(v + i) * 0.1, 0.8], [-0.8 + i * 0.8, 1.68, 0.4], v * 3 + i + 5, { tones: DUSK })),
+  ...[0, 1, 2].map((i): P => cut([0.8, 0.95 + (v % 3) * 0.3, 0.78], [-0.76 + i * 0.76, 1.68, -0.4], v * 3 + i + 9, { tones: DUSK, taper: 0.9 })),
   box([0.7, 0.5, 0.1], [(hash(v) - 0.5) * 0.8, 1.0, 0.82], 0xd8481c, { emissive: 0.6 }),
   ...[-0.16, 0.16].map((x): P => box([0.07, 0.56, 0.06], [(hash(v) - 0.5) * 0.8 + x, 1.0, 0.9], AK.black)),
-  { shape: 'cyl', bone: B, r: 0.32, r2: 0.26, h: 2.4, sides: 7, pos: [0.6, 3.4, -0.2], color: AK.brickDark, mat: 'stone' },
+  { shape: 'cyl', bone: B, r: 0.32, r2: 0.26, h: 1.5, sides: 7, pos: [0.6, 3.1, -0.4], color: AK.brickDark, mat: 'stone' },
 ];

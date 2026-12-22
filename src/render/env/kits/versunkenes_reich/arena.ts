@@ -410,6 +410,9 @@ class ThroneHall extends Dressing {
         kingStance.seat(false);
         break;
       case 'lk_abgelassen':
+        // the hall is only ever drained after the gates have burst: whoever joins now never saw the flood
+        this.broken = true;
+        kingStance.seat(false);
         this.pourTo = 0.12;
         break;
       case 'lk_vater':

@@ -7,10 +7,10 @@ import { EntFlag } from '../../../../sim/api';
 import { registerInteractableVisual, registerPropVisual } from '../../props';
 import type { StaticVisualDef } from '../../props';
 import { gravesFar, hollowFar, hollowRank, powderKeg, siegeWreck, swordHilt, swordRow, tallyStone, warBanner } from './field';
-import { anvil, brazier, chainLink, chainMold, chainPile, coolingTrough, crane, furnace, furnaceFar, hallCurb, hallPillar, hallWall, linkBuried, pitRim, pyre, rails, tub } from './forge';
-import { bell, fresco, gateHouse, lectern, parapet, rampart, winch, winchChain } from './fortress';
+import { anvil, brazier, chainLink, chainMold, chainPile, coolingTrough, crane, furnace, furnaceFar, hallBlock, hallCurb, hallPillar, hallWall, linkBuried, pitBed, pitRim, pyre, rails, tub } from './forge';
+import { bell, fortBlock, fresco, gateHouse, lectern, parapet, rampart, winch, winchChain } from './fortress';
 import { AK } from './palette';
-import { ashGrass, basaltBroken, basaltColumn, basaltCurb, basaltWall, charredTree, cliff, dune, emberNest, lavaCrust, slagHeap, soot, spire, stones, vent } from './rocks';
+import { ashGrass, basaltBlock, basaltBroken, basaltColumn, basaltCurb, basaltWall, charredTree, cliff, dune, emberNest, lavaCrust, slagHeap, soot, spire, stones, vent } from './rocks';
 
 const FIRE = (intensity: number, radius: number, z: number, flicker = 0.25): StaticVisualDef['light'] => ({ color: 0xffa26a, intensity: intensity * 0.85, radius, z, flicker });
 
@@ -65,6 +65,7 @@ export function registerAschelandeProps(): void {
   // ── the kit's own dressing ─────────────────────────────────────────────────────────────────────────────
   prop('al_soot_drift', soot, 0.2, 4);
   prop('al_pit_rim', pitRim, 0.15, 5);
+  prop('al_pit_bed', pitBed, 0.1, 5);
   prop('al_vent', vent, 0.2, 3);
   prop('al_ember_nest', emberNest, 0.5, 4);
   prop('al_link_buried', linkBuried, 1.7, 2);
@@ -88,6 +89,9 @@ export function registerAschelandeProps(): void {
   prop('al_basalt_curb', basaltCurb, 0.5, 5);
   prop('al_hall_wall', hallWall, 3.2, 8);
   prop('al_hall_curb', hallCurb, 0.45, 4);
+  prop('al_basalt_block', basaltBlock, 1, 6);
+  prop('al_hall_block', hallBlock, 0.9, 6);
+  prop('al_fort_block', fortBlock, 0.9, 6);
   prop('al_hall_pillar', hallPillar, 4, 4);
   prop('al_fort_wall', rampart, 3.4, 8);
   prop('al_fort_curb', parapet, 0.45, 6);

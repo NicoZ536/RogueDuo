@@ -121,8 +121,6 @@ function bell(v: number): P[] {
     ...post(-1),
     { shape: 'loft', bone: B, path: [[-1.62, 2.68, 0, 0.14, 0.14], [-0.8, 2.79, 0, 0.17, 0.17], [0, 2.86, 0, 0.2, 0.2], [0.8, 2.79, 0, 0.17, 0.17], [1.62, 2.68, 0, 0.14, 0.14]], sides: 6, power: 3, color: VR.woodDark, mat: 'wood' },
     ...pair({ shape: 'torus', bone: B, r: 0.17, tube: 0.035, segs: 8, sides: 3, pos: [1.46, 2.7, 0], rot: [0, 0, 90], color: VR.verdi, mat: 'metal' }),
-    // the sill under the bell, hollowed by the drip
-    { shape: 'lathe', bone: B, profile: [[0.66, -0.04], [0.64, 0.1], [0.56, 0.15], [0.42, 0.13], [0.36, 0.07], [0, 0.05]], sides: 9, color: VR.limeDark, mat: 'stone', smooth: 20 },
     ...at([
       { shape: 'lathe', bone: B, profile: [[0.74, 0], [0.82, 0.04], [0.76, 0.16], [0.58, 0.5], [0.5, 0.86], [0.42, 1.08], [0.2, 1.2], [0.0, 1.22]], sides: 20, subdiv: 1, color: VR.verdi, mat: 'metal' },
       { shape: 'lathe', bone: B, profile: [[0.72, 0.0], [0.5, 0.3], [0.3, 0.8]], sides: 16, color: VR.black, mat: 'metal' },
@@ -252,7 +250,7 @@ function shells(n: number, spread: number, seed: number): P[] {
 }
 const shellHeap = (v: number): P[] => [
   { shape: 'sphere', bone: B, r: 0.44, detail: 1, squash: [1, 0.22, 0.8], noise: [0.08, 4, v + 1], color: VR.limeDark, mat: 'stone', smooth: 20 },
-  ...shells(7, 0.52, v + 2),
+  ...shells(4, 0.5, v + 2),
   ...(v === 2 ? [{ shape: 'extrude', bone: B, outline: [[-0.02, 0], [0.02, 0], [0.02, 0.3], [0.09, 0.34], [0, 0.42], [-0.09, 0.34], [-0.02, 0.3]] as [number, number][], depth: 0.03, pos: [0.2, 0.1, 0.2] as [number, number, number], rot: [-40, 60, 20] as [number, number, number], color: VR.verdi, mat: 'metal' as const } as P] : []),
 ];
 

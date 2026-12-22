@@ -12,6 +12,7 @@ import './recipes/versunkenes_reich';
 import './recipes/frostkrone';
 import './recipes/vergessene_wueste';
 import './recipes/abgrund';
+import './recipes/finsternis';
 
 export * from './types';
 export { buildTemplate, buildStaticGeometry, resolveColor } from './builder';

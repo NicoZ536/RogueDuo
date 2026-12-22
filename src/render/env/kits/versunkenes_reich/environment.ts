@@ -13,7 +13,7 @@ import type { QualitySettings } from '../../../api';
 import { StepsCancelled, drainSteps } from '../../../core/steps';
 import type { Steps } from '../../../core/steps';
 import type { LightProfile } from '../../../lighting/profile';
-import type { EnvContext, EnvironmentInstance } from '../../environment';
+import type { EnvContext, EnvironmentInstance, EnvOwned } from '../../environment';
 import { ChunkedMesh } from '../../ink/chunks';
 import { InkEnvironment } from '../../ink/inkEnvironment';
 import type { RegionLook } from '../../ink/inkEnvironment';
@@ -29,14 +29,18 @@ import { plateTiles, readSite } from './site';
 import type { Site } from './site';
 import { RAIN, Rain } from './weather';
 
-/** Water colours: [deep, shallow, mirror, caustics]. */
+/** Water colours: [deep, shallow, mirror, caustics]. Deep water is a clear step darker and bluer than anything one can wade through. */
 const WATER: Record<VrTheme, readonly [number, number, number, number]> = {
-  schleusen: [0x1c4450, 0x3d6a70, 0.8, 0.2],
-  gassen: [0x1a3654, 0x3a5a78, 1.0, 0.1],
-  gaerten: [0x1e4a44, 0x44786a, 0.7, 0.5],
-  kanal: [0x133038, 0x2f5660, 0.4, 0.2],
-  thron: [0x173a4e, 0x365f74, 1.0, 0.7],
+  schleusen: [0x4a7a84, 0x8fb8b8, 0.7, 0.2],
+  gassen: [0x58798a, 0xa6c2d0, 0.8, 0.1],
+  gaerten: [0x4a8076, 0x94bca6, 0.6, 0.4],
+  kanal: [0x457683, 0x86b0b4, 0.35, 0.2],
+  thron: [0x4d8090, 0x8cb4c6, 0.8, 0.5],
 };
+/** Tone of the walkable ground in the shade: always the lightest calm area of the picture (LOOK.md, groundShade). */
+const SHADE: Record<VrTheme, number> = { schleusen: 0.8, gassen: 0.86, gaerten: 0.82, kanal: 0.9, thron: 0.82 };
+/** The coral lamps of the gardens: on light stone their red reads as a fading warning area, so they burn pale gold. */
+const CORAL_LIGHT = 0xff9d8a;
 /** Height of the film in metres by water level. */
 export const LEVEL = { drained: 0.03, ankle: 0.085, knee: 0.2, high: 0.3 } as const;
 
@@ -68,9 +72,11 @@ function regionLook(l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena): Reg
     bank: { top: 0x6d7a74, topDark: 0x4a5a58, rock: 0x7c7f78, rockDark: 0x565e5e, soft: false, flat: true },
     species: [],
     groundInfo: GROUND_INFO,
+    groundShade: SHADE[theme],
     // a higher amount means barer stone (glsl.ts)
     growth: { color: theme === 'thron' ? 0x5c7672 : theme === 'gaerten' ? 0x71805a : 0x5f7364, amount: theme === 'gaerten' ? 1.12 : theme === 'kanal' ? 1.45 : 1.3 },
-    pools: arena ? { radius: 5.4, strength: 0.95, per100: 0.5, small: 0.8 } : { radius: 4.6, strength: 0.95, per100: theme === 'kanal' ? 0.7 : 1.05, small: 0.85, onPath: 0.4 },
+    // few, wide pools: on a light floor many small ones read as stains
+    pools: arena ? { radius: 6.4, strength: 0.95, per100: 0.2, small: 0.7 } : { radius: 6, strength: 0.95, per100: 0.36, small: 0.75, onPath: 0.8 },
     atmosphere: {
       mist: l.weather === 'mist_lake' ? 0.95 : hall ? 0.4 : 0.6,
       mistColor: theme === 'gaerten' ? 0x7f9f94 : theme === 'gassen' ? 0x6d86a4 : 0x6f939c,
@@ -89,6 +95,8 @@ function regionLook(l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena): Reg
 export class VrEnvironment implements EnvironmentInstance {
   readonly group = new Group();
   readonly lightProfile: LightProfile;
+  /** Currents, basins and rafts are drawn here; where a tide will rise is marked by the shared layer. */
+  readonly owns: EnvOwned = { hazards: (id) => id !== 'hz_flood' };
   private readonly ink: InkEnvironment;
   private readonly light: WaterLight = { uAmb: { value: new Color() }, uKey: { value: new Color() } };
   private readonly liquid: Liquid;
@@ -113,7 +121,7 @@ export class VrEnvironment implements EnvironmentInstance {
     const look = regionLook(layout, site, theme, kind);
     this.lightProfile = look.profile;
     this.readLight(look.profile);
-    this.ink = new InkEnvironment({ ...layout, tiles: plateTiles(layout, site) }, ctx, look);
+    this.ink = new InkEnvironment({ ...layout, tiles: plateTiles(layout, site), lights: layout.lights.map((k) => (k.color === CORAL_LIGHT ? { ...k, color: 0xf2d8ae } : k)) }, ctx, look);
     this.group.add(this.ink.group);
 
     const n = layout.tiles.length;

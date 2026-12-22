@@ -41,8 +41,9 @@ export interface EnvOwned {
   /** Matter that a storm carries through the air. The arrows and strokes on the ground stay with the shared layer. */
   wind?: boolean;
   /**
-   * Share (0..1, default 1) of the room's own darkness (RoomLayout.darkness at the start) that the shared limited sight
-   * still adds. For kits whose mood already draws the night in colour. Darkness that comes later counts in full.
+   * Share (0..1, default 1) of the room's own darkness (RoomLayout.darkness) that the shared limited sight still adds.
+   * For kits whose mood already draws the night in colour. Sight limited as a rule (RoomLayout.limitedSight, env
+   * 'darkness_<n>') counts in full.
    */
   sight?: number;
 }

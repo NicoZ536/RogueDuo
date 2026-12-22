@@ -72,7 +72,7 @@ describe('ModelKit builder', () => {
 
   it('builds valid geometry for every registered recipe', () => {
     for (const id of listModelIds()) checkTemplate(getModel(id));
-  });
+  }, 180_000); // grows with every region; slow on a busy machine
 
   it('builds every weapon variant of the class recipes as a distinct template', () => {
     for (const cls of ['vernichter', 'arkanistin'] as const) {

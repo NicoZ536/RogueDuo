@@ -33,6 +33,8 @@ export interface CrustOpts {
   hollow?: boolean;
   mirror?: boolean;
   rot?: Vec3Tuple;
+  /** Strokes of the burin across every larger floe (one tapered triangle each): lit faces of big bodies keep their engraving. */
+  cuts?: number;
 }
 
 const dot = (a: readonly number[], b: readonly number[]): number => (a[0] as number) * (b[0] as number) + (a[1] as number) * (b[1] as number) + (a[2] as number) * (b[2] as number);
@@ -82,6 +84,7 @@ export function crust(bone: string, pos: Vec3Tuple, r: Vec3Tuple, o: CrustOpts):
     return k;
   };
   const fire: number[] = [];
+  const cuts: number[] = [];
   const soups: { tris: number[]; tint: number[] }[] = o.colors.map(() => ({ tris: [], tint: [] }));
   seeds.forEach((s, si) => {
     const tone = rnd() < 0.5 ? 0 : Math.floor(rnd() * o.colors.length);
@@ -186,10 +189,33 @@ export function crust(bone: string, pos: Vec3Tuple, r: Vec3Tuple, o: CrustOpts):
       tri(a, c, d, shade * 0.72);
       tri(d, c, mid, shade);
     }
+    if (o.cuts && long * mean > 0.13) for (let q = 0; q < o.cuts; q++) {
+      // parallel lines, slanted the same way on every floe: where does this one enter and leave the plate?
+      const off = (q - (o.cuts - 1) / 2) * (0.055 / mean) + 0.02;
+      const ux = 0.77;
+      const uy = 0.64;
+      let from = 0;
+      let to = 0;
+      for (let i = 0; i < rim.length; i++) {
+        const a = rim[i] as [number, number];
+        const b = rim[(i + 1) % rim.length] as [number, number];
+        const da = (a[1] - cy) * ux - (a[0] - cx) * uy - off;
+        const db = (b[1] - cy) * ux - (b[0] - cx) * uy - off;
+        if (da >= 0 === db >= 0) continue;
+        const f = da / (da - db);
+        const l = (a[0] + (b[0] - a[0]) * f - cx) * ux + (a[1] + (b[1] - a[1]) * f - cy) * uy;
+        from = Math.min(from, l);
+        to = Math.max(to, l);
+      }
+      const spot = (l: number, side: number): Vec3Tuple => at(dir(cx + ux * l - uy * (off + side), cy + uy * l + ux * (off + side)), 1, height + 0.02);
+      const w = 0.0075 / mean;
+      cuts.push(...spot(from * 0.72, -w), ...spot(to * (0.3 + 0.12 * q), 0), ...spot(from * 0.72, w));
+    }
   });
   const plates = soups.flatMap((q, i): PartDef[] => (q.tris.length === 0 ? [] : [{ shape: 'tris', bone, tris: q.tris, tint: q.tint, pos, rot: o.rot, color: o.colors[i], mat: o.mat ?? 'stone', gloss: o.gloss ?? 0.16, smooth: 22, mirror: o.mirror }]));
   // soot black kernel: closes the view between cold floes
   if (!o.hollow) plates.push({ shape: 'sphere', bone, r: 1, detail: 1, squash: [r[0] * 0.9, r[1] * 0.9, r[2] * 0.9], pos, rot: o.rot, color: AL.black, mat: 'stone', mirror: o.mirror });
+  if (cuts.length > 0) plates.push({ shape: 'tris', bone, tris: cuts, pos, rot: o.rot, color: AL.black, mat: 'cloth', smooth: 0, mirror: o.mirror });
   if (fire.length > 0) plates.push({ shape: 'tris', bone, tris: fire, pos, rot: o.rot, color: o.fire?.color ?? 'accent', emissive: o.fire?.emissive ?? 0.85, smooth: 0, mirror: o.mirror });
   return plates;
 }

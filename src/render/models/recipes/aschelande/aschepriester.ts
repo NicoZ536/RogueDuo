@@ -1,6 +1,8 @@
 /** al_mb_aschepriester — warden: a column of ash strips under a soot mitre, the book burning in one hand, a censer in the other. */
 import { arm, tine, torso, tufts } from '../../anatomy';
 import type { ModelRecipe, PartDef } from '../../types';
+import { grow } from './crust';
+import { SEED, still } from './seed';
 import { AL, AL_PALETTE, band, flames, lame, ring, slab } from './shared';
 
 /** Open book on the left palm, pages on fire at the fore-edge. Authored upright in hand space. */
@@ -31,7 +33,7 @@ export const aschepriester: ModelRecipe = {
   glow: 1.5,
   height: 2.45,
   shadowRadius: 0.62,
-  anim: { set: 'al_priester', walkSpeed: 0.9, runSpeed: 2.2, lean: 3, tempo: 0.85, idleScale: 1.1 },
+  anim: { set: 'al_priester', phases: ['al_priester', 'al_priester_oelung'], walkSpeed: 0.9, runSpeed: 2.2, lean: 3, tempo: 0.85, idleScale: 1.1 },
   chains: [
     { name: 'censer', bone: 'hand_R', pos: [0, -0.08, 0.05], dir: [0, -1, 0.1], segments: 5, segLen: 0.15, stiffness: 10, damping: 2.4, drag: 1.5, sway: 3, hang: 0.9 },
     { name: 'stole_l', bone: 'chest', pos: [0.1, 0.14, 0.15], dir: [0.03, -1, 0.1], segments: 5, segLen: 0.24, stiffness: 34, damping: 6, drag: 1.2, sway: 3 },
@@ -40,7 +42,10 @@ export const aschepriester: ModelRecipe = {
     { name: 'lappet_l', bone: 'head', pos: [0.08, 0.06, -0.12], dir: [0.2, -1, -0.4], segments: 3, segLen: 0.2, stiffness: 24, damping: 5, drag: 1.4, sway: 6 },
     { name: 'lappet_r', bone: 'head', pos: [-0.08, 0.06, -0.12], dir: [-0.2, -1, -0.4], segments: 3, segLen: 0.2, stiffness: 24, damping: 5, drag: 1.4, sway: 6 },
   ],
+  // last rites: from the second phase on his mitre burns like the chimney it looks like (forms.ts)
+  spinners: [{ name: 'mitra', bone: 'head', pos: [0, 0.3, 0], spin: 0 }],
   parts: [
+    ...still(0, grow(SEED, [...flames('mitra', [0, 0.22, 0], 0.13, 0.6, 3, 2), ...flames('mitra', [0.03, -0.02, -0.1], 0.13, 0.5, 2, 5)])),
     torso([[0, -0.1, 0, 0.12, 0.11], [0, 0.06, 0, 0.13, 0.11], [0, 0.3, 0.0, 0.15, 0.12], [0, 0.5, 0, 0.19, 0.13], [0, 0.68, 0.01, 0.07, 0.07]], ['hips', 'hips', 'spine', 'chest', 'chest'], { color: AL.ashDark, mat: 'cloth', sides: 9 }),
     // robe down to the floor, then strips over strips
     { shape: 'lathe', bone: 'hips', profile: [[0.4, -1.0], [0.31, -0.7], [0.22, -0.3], [0.155, 0.0], [0.14, 0.1]], sides: 27, subdiv: 1, lobes: 9, lobeDepth: 0.13, lobeTwist: 14, lobeFade: 0.5, legs: 0.25, color: AL.ashDark, mat: 'cloth' },

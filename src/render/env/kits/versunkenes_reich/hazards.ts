@@ -23,7 +23,8 @@ const LIVE = 1;
 /** The strip mesh is its own small vertex shader: local coordinates in metres travel along with the corner. */
 const SHEET_VERT_HEAD = /* glsl */ `
 attribute vec4 aLocal; // u, v in metres from the centre, half length, half width
-attribute float aSlot;
+attribute float aSlot; // slot, plus 0.25 over ground that never is wet
+varying float vDry;
 varying vec4 vLocal;
 varying vec4 vState;
 varying float vHead;
@@ -32,6 +33,7 @@ uniform vec4 uSlots[ ${MAX} ];
 const FRAG = /* glsl */ `
 ${WATER_COMMON}
 varying vec4 vLocal;
+varying float vDry;
 varying float vHead;
 varying vec4 vState; // active, announced, scroll, kind (0 current, 1 basin)
 /** Jagged branch of light: distance to a noisy line. */
@@ -111,8 +113,10 @@ void main() {
     col = mix( col, mix( blue * 0.9, vec3( 1.0 ), live * 0.5 ), step( a, f ) );
     a = max( a, f );
     // the contacts lie on top: a basin is known before it wakes, and they glow when it does
-    float metalInk = max( studInk, claspInk ) * 0.85;
-    float metal = max( stud, clasp );
+    // they belong to the pool: none on the quay beside it (the current itself still shows its whole reach)
+    float laid = step( vDry, 0.5 );
+    float metalInk = max( studInk, claspInk ) * 0.85 * laid;
+    float metal = max( stud, clasp ) * laid;
     vec3 bronze = mix( light * vec3( 0.95, 0.72, 0.46 ), blue * 1.5, max( warn * beat, live ) );
     col = mix( col, uInk, step( a, metalInk ) );
     a = max( a, metalInk );
@@ -154,6 +158,14 @@ interface RaftView {
   jolt: number;
 }
 
+/** Offsets from the middle `c` where a strip of half length `r` crosses the tile lines. */
+function cuts(c: number, r: number): number[] {
+  const out = [-r];
+  for (let k = Math.ceil(c - r + 0.01); k < c + r - 0.01; k++) out.push(k - c);
+  out.push(r);
+  return out;
+}
+
 export class Hazards implements HazardLayer {
   readonly group = new Group();
   private readonly strips = new Map<number, Strip>();
@@ -173,7 +185,9 @@ export class Hazards implements HazardLayer {
     const loc: number[] = [];
     const slot: number[] = [];
     for (const hz of l.hazards) {
-      if (hz.def === 'hz_moving_platform') this.addRaft(hz.id, hz.x, hz.y, hz.r, hz.h ?? 4, hz.dir ?? 0, false, 0);
+      // in the throne hall only slabs that broke loose are rafts: whoever joins later finds them in the layout
+      const slab = arena === 'koenig';
+      if (hz.def === 'hz_moving_platform') this.addRaft(hz.id, hz.x, hz.y, hz.r, hz.h ?? 4, hz.dir ?? 0, slab, slab ? 3 : 0);
       const kind = hz.def === 'hz_current' ? CURRENT : hz.def === 'hz_electrified_water' ? LIVE : -1;
       if (kind < 0 || this.list.length >= MAX) continue;
       const st: Strip = { inst: hz, slot: this.list.length, kind, on: 0, warn: 0, dir0: hz.dir ?? 0, onTo: kind === CURRENT && (hz.phase ?? 0) >= 0 ? 1 : 0, warnTo: 0, sign: 1, signTo: 1 };
@@ -185,10 +199,21 @@ export class Hazards implements HazardLayer {
       const h = hz.h ?? hz.r;
       const c = Math.cos(kind === CURRENT ? (hz.dir ?? 0) : (hz.rot ?? 0));
       const s = Math.sin(kind === CURRENT ? (hz.dir ?? 0) : (hz.rot ?? 0));
-      for (const [u, v] of [[-1, -1], [-1, 1], [1, 1], [-1, -1], [1, 1], [1, -1]] as const) {
-        pos.push(hz.x + c * u * r - s * v * h, 0, hz.y + s * u * r + c * v * h);
-        loc.push(u * r, v * h, r, h);
-        slot.push(st.slot);
+      // a basin is cut along the tiles, so that every piece knows whether it lies in the pool
+      const us = kind === LIVE ? cuts(hz.x, r) : [-r, r];
+      const vs = kind === LIVE ? cuts(hz.y, h) : [-h, h];
+      for (let i = 0; i + 1 < us.length; i++) for (let k = 0; k + 1 < vs.length; k++) {
+        const u0 = us[i] as number;
+        const u1 = us[i + 1] as number;
+        const v0 = vs[k] as number;
+        const v1 = vs[k + 1] as number;
+        const t = l.tiles[Math.floor(hz.y + (v0 + v1) / 2) * l.w + Math.floor(hz.x + (u0 + u1) / 2)];
+        const dry = kind === LIVE && t !== Tile.Water && t !== Tile.Bridge ? 0.25 : 0;
+        for (const [u, v] of [[u0, v0], [u0, v1], [u1, v1], [u0, v0], [u1, v1], [u1, v0]] as const) {
+          pos.push(hz.x + c * u - s * v, 0, hz.y + s * u + c * v);
+          loc.push(u, v, r, h);
+          slot.push(st.slot + dry);
+        }
       }
     }
     if (pos.length > 0) {
@@ -197,7 +222,7 @@ export class Hazards implements HazardLayer {
       g.setAttribute('aLocal', new BufferAttribute(new Float32Array(loc), 4));
       g.setAttribute('aSlot', new BufferAttribute(new Float32Array(slot), 1));
       const m = liquidMaterial(FRAG, light, { uSlots: { value: this.slots } }, true);
-      m.vertexShader = SHEET_VERT_HEAD + m.vertexShader.replace('void main() {', 'void main() {\n  vLocal = aLocal;\n  vState = uSlots[ int( aSlot + 0.5 ) ];\n  vHead = vState.w < 0.0 ? - 1.0 : 1.0;');
+      m.vertexShader = SHEET_VERT_HEAD + m.vertexShader.replace('void main() {', 'void main() {\n  vLocal = aLocal;\n  vState = uSlots[ int( aSlot + 0.5 ) ];\n  vDry = step( 0.1, fract( aSlot ) );\n  vHead = vState.w < 0.0 ? - 1.0 : 1.0;');
       this.sheet = new Mesh(g, m);
       this.sheet.frustumCulled = false;
       this.sheet.renderOrder = 0.5;
@@ -208,7 +233,7 @@ export class Hazards implements HazardLayer {
     // two slabs of the throne hall break loose in the third phase; the layout does not announce them
     if (arena === 'koenig') for (const k of ['plat3', 'plat4']) {
       const p = l.tags[k];
-      if (p) this.spare.push(p);
+      if (p && !this.rafts.some((r) => Math.abs(r.x + 3 - p.x) < 0.5 && Math.abs(r.y - p.y) < 0.5)) this.spare.push(p);
     }
     this.syncRafts();
   }
@@ -275,7 +300,10 @@ export class Hazards implements HazardLayer {
     if (!r) return;
     this.syncRafts();
     if (state === 'warn') r.jolt = Math.max(0.3, dur);
-    else if (state === 'on') r.speed = (dur > 0 ? r.len / dur : 2) * r.head;
+    else if (state === 'on') {
+      if (dir !== undefined) r.head = Math.cos(dir) * r.cx + Math.sin(dir) * r.cy < 0 ? -1 : 1;
+      r.speed = (dur > 0 ? r.len / dur : 2) * r.head;
+    }
     else {
       r.speed = 0;
       r.jolt = 0;

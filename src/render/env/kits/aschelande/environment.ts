@@ -11,6 +11,7 @@ import type { LightProfile } from '../../../lighting/profile';
 import { getTallPropMaterial } from '../../../models/material';
 import type { EnvContext, EnvironmentInstance } from '../../environment';
 import { InkEnvironment } from '../../ink/inkEnvironment';
+import { armForms } from '../../../models/recipes/aschelande/forms';
 import { propVisuals } from '../../props';
 import { CRACK, LAVA, LavaLayer, NEST } from './lava';
 import { aschelandeLook } from './look';
@@ -40,6 +41,9 @@ export class AschelandeEnvironment implements EnvironmentInstance {
   private bellV = 0;
   /** 0 hangs in view … 1 drawn out of the picture. */
   private bellAway = 0;
+  private armed = false;
+  /** Segments per bridge that have been announced and not fallen yet. */
+  private readonly due = new Map<number, number>();
 
   constructor(private readonly layout: RoomLayout, private readonly ctx: EnvContext) {
     registerAschelandeProps();
@@ -88,6 +92,13 @@ export class AschelandeEnvironment implements EnvironmentInstance {
   }
 
   update(dt: number, time: number, focusX: number, focusY: number): void {
+    if (!this.armed) {
+      // the figures of the fights are built by now: teach them their later phases
+      this.armed = true;
+      if (this.layout.tags.mold_n) armForms('al_mb_aschepriester');
+      if (this.layout.tags.geyser1) armForms('al_mb_schlackenbestie');
+      if (this.layout.tags.pyre && this.layout.tags.channel1) armForms('boss_malgrath');
+    }
     this.base.update(dt, time);
     this.lava.update(dt);
     this.weather?.update(focusX, focusY);
@@ -139,10 +150,13 @@ export class AschelandeEnvironment implements EnvironmentInstance {
     if (!h) return;
     if (h.def === 'hz_geyser') this.lava.disc(h.x, h.y, h.r, CRACK, state === 'warn' ? 0.7 : state === 'on' ? 1 : 0);
     else if (h.def === 'hz_fire_field') this.lava.disc(h.x, h.y, h.r + 0.9, NEST, state === 'on' ? 1 : 0.75);
-    else if (h.def === 'hz_collapsing_bridge' && state === 'warn') {
+    else if (h.def === 'hz_collapsing_bridge') {
       const { w } = this.layout;
       const hh = h.shape === 'rect' ? (h.h ?? h.r) : h.r;
-      for (let y = Math.floor(h.y - hh); y < h.y + hh; y++) for (let x = Math.floor(h.x - h.r); x < h.x + h.r; x++) if (this.tiles[y * w + x] === Tile.Bridge) this.lava.set(y * w + x, CRACK, 0.9);
+      // one bridge, several segments: it cracks as long as one of them is still about to go
+      const due = Math.max(0, (this.due.get(id) ?? 0) + (state === 'warn' ? 1 : state === 'on' ? -1 : 0));
+      this.due.set(id, due);
+      for (let y = Math.floor(h.y - hh); y < h.y + hh; y++) for (let x = Math.floor(h.x - h.r); x < h.x + h.r; x++) if (this.tiles[y * w + x] === Tile.Bridge) this.lava.set(y * w + x, CRACK, due > 0 ? 0.9 : 0); // what did not fall holds again
     }
   }
 

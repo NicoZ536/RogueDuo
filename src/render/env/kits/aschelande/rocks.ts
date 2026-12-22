@@ -5,6 +5,9 @@ import { AK } from './palette';
 import { B, CLEAN, coals, ember, fire, hash, hex, hexBundle, lump, shard } from './shapes';
 import type { P, V3 } from './shapes';
 
+/** Ash at the foot of the rocks: as dark as the closed ground it lies on, so that no pale sliver of it sticks out there. */
+const FOOT = 0x504a50;
+
 /** Needle of obsidian with two or three daughters: sharp, leaning, never symmetrical. */
 export const spire = (v: number): P[] => {
   const h = 4 + (v % 4) * 0.6;
@@ -15,20 +18,20 @@ export const spire = (v: number): P[] => {
     shard([-0.42 * s, -0.2, 0.18], [-0.86 * s, h * 0.42, 0.42], 0.34, AK.obsidian, 5),
     ...(v % 3 !== 1 ? [shard([-0.12, -0.2, -0.46], [-0.42 * s, h * 0.7, -0.92], 0.32, AK.obsidianLight, 5)] : []),
     shard([0.18 * s, -0.1, 0.52], [0.3 * s, 0.86, 0.9], 0.2, AK.obsidian, 5),
-    lump([0.1, 0.02, 0], [0.92, 0.2, 0.78], v + 3, AK.ashDark, { detail: 1, smooth: 40 }),
+    lump([0.1, 0.02, 0], [0.92, 0.2, 0.78], v + 3, FOOT, { detail: 1, smooth: 40 }),
     ...[0, 1, 2].map((i): P => ({ shape: 'crystal', bone: B, r: 0.1 + hash(v + i) * 0.07, h: 0.34, sides: 4, pos: [Math.cos(i * 2.3 + v) * 1.05, 0.08, Math.sin(i * 2.3 + v) * 0.95], rot: [60 + i * 20, i * 80, 20], color: AK.obsidian, mat: 'stone', gloss: 0.5 })),
   ];
 };
 
 export const basaltColumn = (v: number): P[] => [
   ...hexBundle(0.82, 0.72, 0.27, v * 13 + 5, (d, i) => 3.5 * (1 - d * 0.32) * (0.72 + hash(v * 7 + i) * 0.34)),
-  lump([0, -0.02, 0.1], [1.05, 0.22, 0.9], v + 9, AK.ashDark, { smooth: 40 }),
+  lump([0, -0.02, 0.1], [1.05, 0.22, 0.9], v + 9, FOOT, { smooth: 40 }),
 ];
 export const basaltBroken = (v: number): P[] => [
   ...hexBundle(0.8, 0.7, 0.27, v * 17 + 2, (d, i) => (0.5 + hash(v * 5 + i) * 0.75) * (1.1 - d * 0.5)),
   // drums that rolled away
   ...[0, 1, 2].map((i): P => ({ ...hex(0, 0, 0.25, 0.62 + hash(v + i) * 0.3, v + i * 9), pos: [(i - 1) * 0.72 + 0.1, 0.16 + (i === 1 ? 0.1 : 0), 0.82 + hash(v + i * 3) * 0.24], rot: [90 + i * 7, 40 + i * 63 + v * 20, 0] }) as P),
-  lump([0, -0.02, 0.2], [1.1, 0.2, 1.0], v + 4, AK.ashDark, { smooth: 40 }),
+  lump([0, -0.02, 0.2], [1.1, 0.2, 1.0], v + 4, FOOT, { smooth: 40 }),
 ];
 /** Wall of columns for the lava gorge: 2 m wide, face towards +Z, uneven like organ pipes. */
 export const basaltWall = (v: number): P[] => {
@@ -45,6 +48,9 @@ export const basaltWall = (v: number): P[] => {
 };
 export const basaltCurb = (v: number): P[] => [0, 1, 2, 3, 4].map((k): P => hex(-0.86 + k * 0.43, (hash(v + k) - 0.5) * 0.26, 0.24, 0.24 + hash(v * 9 + k) * 0.34, v * 23 + k * 5));
 
+/** One tile of a free-standing row of broken columns (see fortBlock). */
+export const basaltBlock = (v: number): P[] => [[-0.26, -0.25], [0.26, -0.28], [0.0, 0.06], [-0.34, 0.3], [0.34, 0.27]].map(([x, z], k): P => hex(x as number, z as number, 0.3, 0.55 + hash(v * 9 + k) * 0.5, v * 23 + k * 5));
+
 /** Low cliff of cracked basalt plates with ash lying on every step. */
 export const cliff = (v: number): P[] => [
   lump([0, 0.25, 0], [1.25, 0.66, 0.82], v + 1, AK.basalt, { smooth: 14, amp: 0.5 }),
@@ -52,7 +58,7 @@ export const cliff = (v: number): P[] => [
   lump([-0.7, 0.34, -0.12], [0.66, 0.72, 0.58], v + 8, AK.basaltDark, { smooth: 14, amp: 0.5 }),
   hex(-0.2, 0.42, 0.26, 0.5 + hash(v) * 0.3, v + 11),
   hex(0.26, 0.5, 0.24, 0.34, v + 12),
-  { shape: 'shell', bone: B, r: [1.02, 0.34, 0.66], az: [0, 360], pol: [0, 74], thickness: 0, segs: [9, 2], pos: [0, 0.62, -0.05], noise: [0.07, 2, v], color: AK.ash, mat: 'stone' },
+  { shape: 'shell', bone: B, r: [1.02, 0.34, 0.66], az: [0, 360], pol: [0, 74], thickness: 0, segs: [9, 2], pos: [0, 0.62, -0.05], noise: [0.07, 2, v], color: FOOT, mat: 'stone' },
 ];
 export const stones = (v: number): P[] => [0, 1, 2, 3].map((i): P => lump([(hash(v + i * 3) - 0.5) * 1.1, 0.04, (hash(v + i * 7) - 0.5) * 0.8], [0.12 + hash(v + i) * 0.2, 0.1 + hash(v + i * 5) * 0.12, 0.12 + hash(v + i * 2) * 0.15], v * 3 + i, i % 2 ? AK.basaltDark : AK.basalt, { detail: 0 }));
 
@@ -117,13 +123,13 @@ export const slagHeap = (v: number): P[] => {
     const k = 0.1 + hash(v + i) * 0.1;
     out.push(lump([Math.cos(a) * 1.08, 0.05, Math.sin(a) * 1.0], [k * 1.3, k * 0.8, k], v * 5 + i, i % 2 ? AK.slagDark : AK.basaltDark, { detail: 0, gloss: 0.12 }));
   }
-  out.push(lump([-0.3 * s, -0.02, -0.1], [1.25, 0.14, 1.12], v + 6, AK.ashDark, { smooth: 40 }));
+  out.push(lump([-0.3 * s, -0.02, -0.1], [1.25, 0.14, 1.12], v + 6, FOOT, { smooth: 40 }));
   return out;
 };
 
 /** Crust of a cooled lava eye: broken plates on a last patch of glow. */
 export const lavaCrust = (v: number): P[] => [
-  { shape: 'sphere', bone: B, r: 0.62, detail: 1, squash: [1, 0.06, 1], noise: [0.12, 1.6, v], pos: [0, 0, 0], color: AK.ember, emissive: 0.6 },
+  { shape: 'sphere', bone: B, r: 0.52, detail: 1, squash: [1, 0.06, 1], noise: [0.12, 1.6, v], pos: [0, 0, 0], color: 0x7a3318, emissive: 0.4 },
   ...Array.from({ length: 8 }, (_, i): P => {
     const a = i * 2.4 + v;
     const d = i < 3 ? 0.3 : 0.74 + (i % 3) * 0.14;

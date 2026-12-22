@@ -15,7 +15,8 @@ export const rampart = (v: number): P[] => {
     for (let i = 0; i < n; i++) out.push(cut([w, 0.72, 0.95], [-1.02 + (i + 0.5) * w, y, (hash(v * 9 + r * 5 + i) - 0.5) * 0.06], v * 17 + r * 5 + i));
     y += 0.71;
   }
-  out.push(cut([2.1, 0.22, 1.3], [0, y, 0.06], v + 40, { color: AK.fortDark }));
+  // wall walk: single slabs in two rows, not one dark board
+  for (let i = 0; i < 6; i++) out.push(cut([0.7, 0.16 + hash(v * 7 + i) * 0.08, 0.66], [-0.7 + (i % 3) * 0.7, y, i < 3 ? -0.26 : 0.38], v * 5 + 40 + i));
   y += 0.2;
   for (const x of [-0.62, 0.42]) out.push(cut([0.66, 0.62, 0.5], [x, y, 0.42], v * 3 + Math.round(x * 10) + 50, { taper: 0.94 }));
   if (v % 4 === 0) out.push(box([0.12, 0.8, 0.1], [0, 1.6, 0.47], AK.black, { mat: 'cloth' }), box([0.4, 0.1, 0.1], [0, 1.6, 0.47], AK.black, { mat: 'cloth' }));
@@ -27,6 +28,12 @@ export const rampart = (v: number): P[] => {
 export const parapet = (v: number): P[] => [
   ...[0, 1, 2].map((i): P => cut([0.68, 0.34 + (i === 1 ? 0.0 : 0.14 * hash(v + i)), 0.62], [-0.68 + i * 0.68, -0.05, (hash(v * 5 + i) - 0.5) * 0.1], v * 7 + i)),
   ...(v % 3 === 0 ? [lump([0.3, 0.02, 0.5], [0.4, 0.14, 0.26], v, AK.ash, { smooth: 40 })] : []),
+];
+
+/** One tile of a free-standing low wall: exactly as wide as the ground it blocks, chest high, so nobody is lost behind it. */
+export const fortBlock = (v: number): P[] => [
+  cut([1.02, 0.5, 0.98], [0, -0.05, 0], v * 7 + 1, { color: AK.fortDark, taper: [1, 0.94] }),
+  ...(v % 2 ? [cut([0.98, 0.4, 0.86], [0, 0.43, 0], v * 7 + 2)] : [cut([0.54, 0.4, 0.86], [-0.24, 0.43, 0], v * 7 + 2), cut([0.44, 0.34, 0.84], [0.27, 0.43, 0], v * 7 + 3)]),
 ];
 
 /** Gate of the parade ground: two towers, raised portcullis, the crest above. Opening along X, 3 m clear. */
@@ -70,8 +77,8 @@ export const winch = (v: number): P[] => [
   // the one cyan mark: this needs two
   { shape: 'extrude', bone: B, outline: [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]], depth: 0.05, pos: [0, 1.36, 0.0], rot: [0, 45, 45], color: v % 2 ? AK.cyan : AK.ironLight, emissive: v % 2 ? 1 : undefined, mat: v % 2 ? undefined : 'metal', smooth: 0 },
 ];
-/** The chain between winch and gallows, 12.7 m along +X from the origin, rising to the bell. */
-export const winchChain = (_v: number): P[] => chainRun([0, 1.0, 0], [12.7, 9.0, 0], 1.4, 0.12, AK.iron);
+/** The chain between winch and fire, along +X from the origin: off the drum and over the paving, so that it never hangs in front of the fight. */
+export const winchChain = (_v: number): P[] => [...chainRun([0, 1.0, 0], [1.5, 0.12, 0], 0.1, 0.11, AK.iron), ...chainRun([1.6, 0.1, 0], [10.4, 0.1, 0], 0, 0.11, AK.iron)];
 
 /** Panel of the nave: chain links in soot on sandstone, one of them burning. */
 export const fresco = (v: number): P[] => [

@@ -119,17 +119,20 @@ void main() {
   // three flat depths instead of a gradient: shelf, slope, abyss
   float shelf = smoothstep( 0.4, 0.43, near + ( n - 0.5 ) * 0.22 );
   float slope = smoothstep( 0.16, 0.19, near + ( n - 0.5 ) * 0.26 );
-  vec3 deep = uTint.rgb * ( 0.42 + 0.3 * n );
-  vec3 col = mix( deep, uTint.rgb * 1.05, slope * 0.75 );
-  col = mix( col, uTint.rgb * 1.9, shelf * 0.7 );
-  col *= uAmb * 2.6;
-  float lines = ripples( p, 2.3, uTime, 0.28 + 0.4 * slope );
-  col += ( uAmb * 0.36 + uKey * 0.05 ) * lines * ( 0.55 + 0.45 * slope );
-  float ln2 = edgeLine( near + ( n - 0.5 ) * 0.22, 0.415, 1.1 ) + 0.5 * edgeLine( near + ( n - 0.5 ) * 0.26, 0.175, 1.0 );
+  vec3 deep = uTint.rgb * ( 0.86 + 0.2 * n );
+  vec3 col = mix( deep, uTint.rgb * 1.2, slope );
+  col = mix( col, uTint.rgb * 1.6, shelf * 0.8 );
+  // the water has a colour of its own already: half of the coloured sky light is enough, or it turns to dark enamel
+  vec3 sky = mix( uAmb, vec3( dot( uAmb, vec3( 0.3, 0.5, 0.2 ) ) ), 0.55 );
+  col *= sky * 2.9;
+  // the surface: open burin lines everywhere, denser towards the shore, so that it never reads as a hole
+  float lines = ripples( p, 1.9, uTime, 0.5 + 0.3 * slope );
+  col += ( uAmb * 0.42 + uKey * 0.04 ) * lines * ( 0.5 + 0.5 * slope );
+  float ln2 = 0.8 * edgeLine( near + ( n - 0.5 ) * 0.22, 0.415, 1.1 ) + 0.5 * edgeLine( near + ( n - 0.5 ) * 0.26, 0.175, 1.0 );
   col += uAmb * 0.42 * ln2 * smoothstep( 0.05, 0.12, near );
   if ( uTint.a > 0.0 ) {
     vec2 m = eclipseMirror( vWorld, 0.026 );
-    col = mix( col, uInk * 0.4, m.x );
+    col = mix( col, uTint.rgb * sky * 1.5, m.x * 0.8 );
     col += uCorona.rgb * m.y * uTint.a;
   }
   if ( uWeather.x > 0.0 ) col += uAmb * 0.5 * rainRings( p, uTime ) * uWeather.x;
@@ -181,9 +184,9 @@ void main() {
   vec4 lm = texture2D( tLightMap, uv );
   float lit = smoothstep( 0.41, 0.53, lm.r );
   float inner = smoothstep( 0.5, 0.95, w );
-  vec3 wash = uTint.rgb * uAmb * mix( 1.75, 1.15, inner );
-  float a = body * mix( 0.42, 0.62, inner );
-  a = mix( a, body * 0.86, uDepth * 0.8 );
+  vec3 wash = uTint.rgb * ( uAmb * 1.5 + uKey * 0.08 ) * mix( 1.1, 0.82, inner );
+  float a = body * mix( 0.34, 0.46, inner );
+  a = mix( a, body * 0.72, uDepth * 0.8 );
   // light on the water: net and ripples, both drawn
   float net = uDetail.x > 0.5 ? caustic( p, uTime ) : 0.0;
   float ln = ripples( p, 2.7, uTime, 0.36 + 0.3 * uDepth );
@@ -206,8 +209,9 @@ void main() {
   vec3 col = wash;
   vec2 m = eclipseMirror( vWorld, 0.022 );
   m *= inner * uTint.a;
-  col = mix( col, uInk * 0.7, m.x * 0.6 );
-  a = mix( a, 0.92, max( m.x * 0.6, min( 1.0, m.y ) * 0.8 ) );
+  // (one fights in this water: the disc is a tone of the wash, never a hole)
+  col = mix( col, wash * 0.42, m.x * 0.7 );
+  a = mix( a, 0.9, max( m.x * 0.5, min( 1.0, m.y ) * 0.7 ) );
   col += uCorona.rgb * m.y;
   col = mix( col, light, draw );
   a = max( a, draw * 0.9 * step( 0.42, w ) );

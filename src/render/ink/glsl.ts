@@ -24,6 +24,9 @@ export const INK_VERTEX = /* glsl */ `
 #include <shadowmap_pars_vertex>
 attribute vec4 aFx;
 uniform float uTime;
+#ifdef INK_CHARACTER
+varying float vBulk;
+#endif
 #ifdef INK_PROP
 attribute float aLift;
 uniform vec4 uDetail;
@@ -71,6 +74,9 @@ void main() {
 		vInkColor *= instanceColor.rgb;
 	#endif
 	worldPosition = modelMatrix * worldPosition;
+	#ifdef INK_CHARACTER
+		vBulk = length( modelMatrix[ 1 ].xyz ); // size of the figure: bosses are built at more than twice the common one
+	#endif
 	#ifdef INK_PROP
 		// leaves, ferns and grass breathe in the wind (roots of the plants stay put)
 		if ( aFx.z > 6.5 && aFx.z < 7.5 ) {
@@ -179,6 +185,9 @@ varying vec3 vWorldPos;
 varying vec3 vObjPos;
 varying vec3 vInkColor;
 varying vec4 vFx;
+#ifdef INK_CHARACTER
+varying float vBulk;
+#endif
 #ifdef INK_PROP
 varying float vCoarse;
 #endif
@@ -262,6 +271,17 @@ void main() {
 			// afterimage: straight engraver's lines in the picture plane, they dry out with the dissolve value
 			if ( abs( fract( ( vViewPosition.x * 0.8 + vViewPosition.y ) * 6.5 ) - 0.5 ) * 2.0 < uFxB.y ) discard;
 		} else if ( uFxB.y > 0.0 && dissolveN < uFxB.y ) discard;
+		// A boss between the lens and a hero opens like a cut sheet of paper: a window with one torn edge, never a raster.
+		// Common enemies and the heroes stay whole. Only for the steep view of the fight, not for close-ups.
+		if ( vBulk > 1.9 && viewMatrix[ 1 ].z > 0.55 ) for ( int i = 0; i < 2; i ++ ) {
+			if ( uHero[ i ].w <= 0.4 ) continue;
+			vec3 hv = ( viewMatrix * vec4( uHero[ i ].x, 0.95, uHero[ i ].y, 1.0 ) ).xyz;
+			if ( vViewPosition.z + hv.z > - 0.7 ) continue;
+			// metres at the depth of the hero
+			vec2 off = vViewPosition.xy * ( hv.z / vViewPosition.z ) - hv.xy;
+			float torn = texture2D( tInkNoise, off * 0.11 + 0.37 ).b * 0.3;
+			if ( length( off * vec2( 1.0, 0.9 ) ) < 1.15 + torn ) discard;
+		}
 		{
 			float lum0 = dot( albedo, vec3( 0.3333 ) );
 			albedo = mix( albedo, uFxC.rgb * ( 0.18 + lum0 * 1.9 ), uFxC.a * 0.7 );

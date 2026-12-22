@@ -61,8 +61,8 @@ export interface RegionLook {
   tall: RegExp;
   /** Swap a prop visual for this mood (e.g. the dark variant of a tree). */
   remap?: (visual: string) => string;
-  /** Brightness of a layout prop (default 1): plants that would shout louder than the figures. */
-  propTint?: (visual: string) => number;
+  /** Brightness of a layout prop (default 1): what would shout louder than the figures. `at` = where it stands. */
+  propTint?: (visual: string, at: { x: number; y: number }) => number;
   /** Stand-in for tall layout props on the wall mass between the camera and the open ground (null = leave out). */
   lowStandIn?: (visual: string) => string | null;
 }
@@ -347,7 +347,7 @@ export class InkEnvironment implements EnvironmentInstance {
       const sv = propVisuals.resolve(id);
       if (sv.hidden) continue;
       const geo = propVisuals.geometry(id, propVisuals.variantOf(sv, pr.variant));
-      if (geo) out.chunks.add(geo, pr.x, Math.max(0, bank.height(pr.x, pr.y) - 0.2), pr.y, Math.PI / 2 - pr.rot, s, s, this.look.propTint ? this.look.propTint(id) : 1, this.look.tall.test(id));
+      if (geo) out.chunks.add(geo, pr.x, Math.max(0, bank.height(pr.x, pr.y) - 0.2), pr.y, Math.PI / 2 - pr.rot, s, s, this.look.propTint ? this.look.propTint(id, pr) : 1, this.look.tall.test(id));
       if (sv.light && (sv.light.flicker ?? 0) > 0) {
         out.lights.push({ x: pr.x, y: pr.y, z: sv.light.z * s, color: sv.light.color, intensity: sv.light.intensity, radius: sv.light.radius, flicker: sv.light.flicker ?? 0, priority: 0.8 });
       }

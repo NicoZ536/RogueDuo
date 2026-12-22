@@ -5,8 +5,9 @@
 import { arm, boot, leg, tine, torso, tufts } from '../../anatomy';
 import type { ModelRecipe, PartDef, Vec3Tuple } from '../../types';
 import { inHand } from '../../weapons';
-import { crust } from './crust';
-import { AL, AL_PALETTE, band, lame, ring, seam, shard, slab, tag } from './shared';
+import { crust, grow } from './crust';
+import { SEED, still } from './seed';
+import { AL, AL_PALETTE, band, flames, lame, ring, seam, shard, slab, tag } from './shared';
 
 const OBS = AL.obsidian;
 const HI = AL.obsidianLight;
@@ -32,6 +33,21 @@ const staff: PartDef[] = [
 ];
 const spike = (bone: string, p: Vec3Tuple, tip: Vec3Tuple, r: number, mirror = false): PartDef => shard(bone, [p, [(p[0] + tip[0]) / 2, p[1] * 0.4 + tip[1] * 0.6, (p[2] + tip[2]) / 2], tip], r, { sides: 5, mirror });
 
+/** Phase II: cracks that run through breastplate, collar and flanks. */
+const seams: PartDef[] = [
+  seam('naehte', [[0.06, 0.16, 0.31], [0.14, 0.04, 0.33], [0.1, -0.1, 0.32], [0.18, -0.24, 0.28]], 0.026),
+  seam('naehte', [[-0.06, 0.18, 0.31], [-0.17, 0.08, 0.32], [-0.12, -0.04, 0.33], [-0.2, -0.18, 0.28]], 0.026),
+  seam('naehte', [[0.17, 0.05, 0.32], [0.28, 0.1, 0.24]], 0.02),
+  seam('naehte', [[-0.17, 0.08, 0.32], [-0.29, 0.02, 0.22]], 0.02),
+  seam('naehte', [[-0.22, 0.31, 0.12], [-0.1, 0.33, 0.18], [0.02, 0.31, 0.19], [0.12, 0.34, 0.17], [0.22, 0.31, 0.12]], 0.02),
+];
+/** Phase III: tongues out of the collar and from the back, above the shoulders where the camera looks. */
+const blaze: PartDef[] = [
+  ...flames('brand', [0.25, 0.2, -0.27], 0.12, 0.66, 3, 1),
+  ...flames('brand', [-0.25, 0.2, -0.27], 0.12, 0.62, 3, 4),
+  ...flames('brand', [0, 0.24, -0.34], 0.16, 0.86, 3, 7),
+];
+
 export const malgrath: ModelRecipe = {
   archetype: 'heavy',
   proportions: { hipY: 1.0, hipW: 0.18, spineY: 1.16, chestY: 1.44, chestZ: 0.02, neckY: 1.78, headY: 1.84, headZ: 0.05, shoulderW: 0.42, shoulderY: 1.7, upperArm: 0.44, foreArm: 0.44, thigh: 0.48, shin: 0.45 },
@@ -40,13 +56,24 @@ export const malgrath: ModelRecipe = {
   glow: 1.4,
   height: 2.36,
   shadowRadius: 0.86,
-  anim: { set: 'al_marschall', walkSpeed: 0.75, runSpeed: 1.8, lean: 1, tempo: 0.72, idleScale: 0.7 },
+  anim: { set: 'al_marschall', phases: ['al_marschall', 'al_marschall_glut', 'al_marschall_brand'], walkSpeed: 0.75, runSpeed: 1.8, lean: 1, tempo: 0.72, idleScale: 0.7 },
   chains: [
     ...([[-0.34, 0.1], [-0.17, 0.02], [0, 0], [0.17, 0.02], [0.34, 0.1]] as const).map(([x, z], i) => ({ name: 'ash_' + i, bone: 'chest', pos: [x, 0.26, -0.27 + z] as Vec3Tuple, dir: [x * 0.5, -1, -0.34] as Vec3Tuple, segments: 5, segLen: [0.29, 0.35, 0.32, 0.36, 0.27][i] as number, stiffness: 22, damping: 5.5, drag: 1.4, sway: 6 })),
     { name: 'chain', bone: 'forearm_R', pos: [-0.13, -0.12, 0], dir: [-0.2, -1, -0.1], segments: 4, segLen: 0.15, stiffness: 14, damping: 3, drag: 1.4, sway: 2, hang: 0.9 },
     { name: 'sash', bone: 'hips', pos: [0, 0.0, 0.2], dir: [0, -1, 0.08], segments: 4, segLen: 0.2, stiffness: 44, damping: 8, sway: 2 },
   ],
+  // fire that waits inside the body until a later phase lets it out (forms.ts)
+  spinners: [
+    { name: 'naehte', bone: 'chest', pos: [0, 0, 0], spin: 0 },
+    { name: 'brand', bone: 'chest', pos: [0, 0.1, 0], spin: 0 },
+    { name: 'brand_l', bone: 'upperarm_L', pos: [0, 0, 0], spin: 0 },
+    { name: 'brand_r', bone: 'upperarm_R', pos: [0, 0, 0], spin: 0 },
+  ],
   parts: [
+    ...still(0, grow(SEED, seams)),
+    ...still(1, grow(SEED, blaze)),
+    ...still(2, grow(SEED, flames('brand_l', [0.06, 0.14, -0.04], 0.13, 0.5, 3, 2))),
+    ...still(3, grow(SEED, flames('brand_r', [-0.06, 0.14, -0.04], 0.13, 0.5, 3, 5))),
     torso([[0, -0.14, 0, 0.19, 0.17], [0, 0.04, 0, 0.21, 0.18], [0, 0.26, 0.0, 0.2, 0.17], [0, 0.54, 0.02, 0.33, 0.22], [0, 0.78, 0.02, 0.16, 0.15]], ['hips', 'hips', 'spine', 'chest', 'chest'], { color: AL.soot, mat: 'leather', sides: 9 }),
     // breastplate: a wedge of polished glass in iron, order chain across it
     { shape: 'loft', bone: 'chest', path: [[0, -0.34, 0.0, 0.215, 0.185], [0, -0.16, 0.02, 0.29, 0.235], [0, 0.08, 0.02, 0.38, 0.26], [0, 0.25, -0.01, 0.31, 0.2], [0, 0.33, -0.01, 0.17, 0.15]], sides: 10, subdiv: 0, power: 2.5, capStart: 'none', color: OBS, mat: 'stone', gloss: 0.5, smooth: 30 },
@@ -54,6 +81,8 @@ export const malgrath: ModelRecipe = {
     slab('chest', [[-0.025, -0.36], [0.025, -0.36], [0.045, 0.0], [0.02, 0.2], [-0.02, 0.2], [-0.045, 0]], 0.05, [0, 0.0, 0.29], [-4, 0, 0], TRIM, { mat: 'metal' }),
     slab('chest', [[-0.03, -0.1], [0.03, -0.1], [0.025, 0.0], [0.1, 0.01], [0.1, 0.09], [-0.1, 0.09], [-0.1, 0.01], [-0.025, 0]], 0.03, [0, 0.05, 0.325], [-4, 0, 0], AL.ironLight, { mat: 'metal' }),
     ...[-0.28, -0.14, 0.14, 0.28].map((x, i): PartDef => ring('chest', [x, 0.2 - Math.abs(x) * -0.1, 0.25 - Math.abs(x) * 0.22], [-20, x * 60, i % 2 ? 70 : 110], 0.05, { color: TRIM, segs: 8 })),
+    // strokes of the burin on the big faces of the breastplate: they lie in full light and would stay empty
+    ...[0, 1, 2, 3, 4].map((i): PartDef => slab('chest', [[0, 0], [0.004, 0.012], [0.12 - i * 0.012, 0.07], [0.118 - i * 0.012, 0.064]], 0.012, [0.075 + i * 0.014, 0.075 - i * 0.045, 0.298 - i * 0.002], [-4, 17, 0], AL.black, { mirror: true, mat: 'cloth' })),
     // faulds: five hanging plates
     ...[-68, -34, 0, 34, 68].map((a, i): PartDef => {
       const s = Math.sin(a / 57.3);
@@ -79,7 +108,7 @@ export const malgrath: ModelRecipe = {
       const b = 'upperarm_' + k;
       return [
         // drilled glass: big floes on an iron cop, a brass rim that holds them in line
-        ...crust(b, [0.03 * s, 0.03, 0], [0.25, 0.2, 0.255], { n: 15, seed: k === 'L' ? 5 : 14, colors: [OBS, HI, 0x332e3c], gap: 0.016, lift: 0.03, floor: 0.0, gloss: 0.6, rough: 0.03, hollow: true, rot: [0, 0, -14 * s], hot: [{ d: [0.2 * s, 0.7, 0.8], a: 40 }] }),
+        ...crust(b, [0.03 * s, 0.03, 0], [0.25, 0.2, 0.255], { cuts: 3, n: 15, seed: k === 'L' ? 5 : 14, colors: [OBS, HI, 0x332e3c], gap: 0.016, lift: 0.03, floor: 0.0, gloss: 0.6, rough: 0.03, hollow: true, rot: [0, 0, -14 * s], hot: [{ d: [0.2 * s, 0.7, 0.8], a: 40 }] }),
         { shape: 'sphere', bone: b, r: 1, detail: 1, squash: [0.235, 0.175, 0.24], pos: [0.03 * s, 0.02, 0], rot: [0, 0, -14 * s], color: AL.black, mat: 'metal' },
         { shape: 'torus', bone: b, r: 1, tube: 0.075, segs: 16, sides: 4, scale: [0.262, 0.3, 0.268], pos: [0.03 * s, 0.015, 0], rot: [0, 0, -14 * s], color: TRIM, mat: 'metal' },
         lame(b, [0.0, 0.0, 0], [0.25, 0.17, 0.25], [0, k === 'L' ? 0 : 180, -16], AL.iron, { mirror: false, pol: [60, 100], az: [-30, 210], segs: [9, 1] }),

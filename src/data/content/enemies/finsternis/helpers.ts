@@ -18,7 +18,7 @@ export const FI_KOLOSS_HALF: EnemyDef = {
   category: 'brute',
   desc: K.desc,
   weakness: K.weakness,
-  model: K.model,
+  model: 'fi_koloss_haelfte',
   scale: K.scale * 0.62,
   radius: 1.4,
   hp: K.hp / 4,
