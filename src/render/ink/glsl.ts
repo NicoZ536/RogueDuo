@@ -88,8 +88,10 @@ void main() {
 			vec2 focus = cameraPosition.xz + fwd.xz * ( ( cameraPosition.y - 0.7 ) / max( 0.2, - fwd.y ) );
 			// the lower third belongs to the fight and the thumbs: over its whole width
 			float gone = smoothstep( 1.4, 3.2, dot( aBase.xy - focus, south ) );
-			gone = max( gone, uHero[ 0 ].w * inkStepAside( uHero[ 0 ].xy, south, 0.5, 1.7 ) );
-			gone = max( gone, uHero[ 1 ].w * inkStepAside( uHero[ 1 ].xy, south, 0.5, 1.7 ) );
+			// an arch (29.5, see chunks.ts) is walked through: it opens while the hero comes up to it
+			vec2 span = aBase.z > 29.2 ? vec2( - 1.1, 0.1 ) : vec2( 0.5, 1.7 );
+			gone = max( gone, uHero[ 0 ].w * inkStepAside( uHero[ 0 ].xy, south, span.x, span.y ) );
+			gone = max( gone, uHero[ 1 ].w * inkStepAside( uHero[ 1 ].xy, south, span.x, span.y ) );
 			if ( aBase.z < 0.0 ) {
 				// walls and columns are as wide below as above: they only sink (a rest of height keeps their layers apart)
 				float above = worldPosition.y - aBase.w;

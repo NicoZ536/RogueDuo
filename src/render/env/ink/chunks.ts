@@ -207,7 +207,8 @@ export class ChunkedMesh {
     const wide = shape.over * scale;
     // how it draws back, see INK_CUT: > 0 into its foot, 0 .. -30 a column, below -30 a wall that only sinks;
     // the rest of a division by 30 is the reach sideways in metres
-    const side = wide > 1.1 && !shape.column ? 29 : Math.min(28, wide + 1.2);
+    // 29.5 marks an arch: one walks under it, so it is out of the way before the hero is
+    const side = wide > 1.1 && !shape.column ? (feet ? 29.5 : 29) : Math.min(28, wide + 1.2);
     const reach = DataUtils.toHalfFloat(shape.column ? -side : shape.straight ? -30 - side : side);
     const cs = Math.cos(yaw);
     const sn = Math.sin(yaw);

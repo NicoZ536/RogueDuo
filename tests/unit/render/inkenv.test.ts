@@ -132,7 +132,9 @@ describe('ink environment', () => {
       expect(reach(propVisuals.geometry(id, 1)!, scale), id).toBeGreaterThan(-30);
     }
     for (const scale of [1, 3]) expect(reach(propVisuals.geometry('fw_ruin_wall', 1)!, scale)).toBeLessThan(-30);
-    expect(reach(propVisuals.geometry('fw_tree', 1)!, 1)).toBeGreaterThan(20);
+    expect(reach(propVisuals.geometry('fw_tree', 1)!, 1)).toBeCloseTo(29, 1);
+    // arches are walked through: they carry their own mark and open early
+    for (const id of ['fw_root_arch', 'fw_ruin_arch']) expect(reach(propVisuals.geometry(id, 1)!, 1), id).toBeCloseTo(29.5, 1);
   });
 
   it('draws stepping stones through the dark grove without touching the room of the simulation', () => {
