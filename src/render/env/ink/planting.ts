@@ -39,6 +39,8 @@ export interface Species {
   reach?: number;
   /** Counts as overhead (crowns): ignores the spacing to trunks. */
   overhead?: boolean;
+  /** Only in the foreground (between the southern end of the open ground and the camera): the dark lower rim of the picture. */
+  front?: boolean;
   /** Flattened on the camera side. */
   squash?: number;
   /** Tall pieces: metres of closed wall that must lie north of it, so its crown never leans over walkable ground. */
@@ -46,14 +48,14 @@ export interface Species {
 }
 
 /** Plant the wall mass of a room with the look's species. */
-export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number): void {
-  drainSteps(plantWallSteps(chunks, layout, list, detail));
+export function plantWall(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number, rise = 1): void {
+  drainSteps(plantWallSteps(chunks, layout, list, detail, rise));
 }
 
 /** The same in resumable pieces (one plant at a time). */
-export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number): Steps {
+export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: readonly Species[], detail: number, rise = 1): Steps {
   const rng = new Rand(layout.seed * 131 + 9);
-  const bank = new Bank(layout);
+  const bank = new Bank(layout, false, rise);
   const W = layout.w;
   const H = layout.h;
   // what the layout already placed: planting fills in between, it never doubles or crowds
@@ -79,6 +81,7 @@ export function* plantWallSteps(chunks: ChunkedMesh, layout: RoomLayout, list: r
       const yaw = rng.r(0, 6.283);
       const e = bank.inside(x, y);
       if (e < sp.from || e > sp.to) continue;
+      if (sp.front && bank.foreground(x, y) < 0.5) continue;
       const low = bank.lowness(x, y);
       if (low > 0.25 && !sp.low) continue;
       if (!sp.detail && doors.some((d) => (d.x - x) ** 2 + (d.y - y) ** 2 < (sp.tall ? 12 + (sp.clear ?? 0) * 12 : 4.5))) continue;

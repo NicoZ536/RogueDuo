@@ -83,8 +83,8 @@ export const winch = (v: number): P[] => [
   // the one cyan mark: this needs two
   { shape: 'extrude', bone: B, outline: [[-0.1, -0.1], [0.1, -0.1], [0.1, 0.1], [-0.1, 0.1]], depth: 0.05, pos: [0, 1.36, 0.0], rot: [0, 45, 45], color: v % 2 ? AK.cyan : AK.ironLight, emissive: v % 2 ? 1 : undefined, mat: v % 2 ? undefined : 'metal', smooth: 0 },
 ];
-/** The chain between winch and gallows, 6 m along +X from the origin, rising. */
-export const winchChain = (_v: number): P[] => chainRun([0, 1.0, 0], [6.2, 5.6, 0], 0.5, 0.13, AK.iron);
+/** The chain between winch and gallows, 12.7 m along +X from the origin, rising to the bell. */
+export const winchChain = (_v: number): P[] => chainRun([0, 1.0, 0], [12.7, 9.0, 0], 1.4, 0.12, AK.iron);
 
 /** Panel of the nave: chain links in soot on sandstone, one of them burning. */
 export const fresco = (v: number): P[] => [

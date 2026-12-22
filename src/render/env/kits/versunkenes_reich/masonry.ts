@@ -13,7 +13,7 @@ import type { Site } from './site';
 import { B, stone } from './stone';
 import type { P } from './stone';
 import { LAKE } from './town';
-import { WALL_HEIGHT, WALL_VARIANTS, wallId } from './walls';
+import { HEDGE_TOP, WALL_HEIGHT, WALL_VARIANTS, wallId } from './walls';
 import type { WallClass } from './walls';
 
 const CLS: readonly WallClass[] = ['low', 'low', 'mid', 'full'];
@@ -22,7 +22,7 @@ const YAW = { s: 0, e: Math.PI / 2, w: -Math.PI / 2, n: Math.PI } as const;
 const MASS: Record<VrTheme, readonly [number, number, number]> = {
   schleusen: [0xa6a294, 0x66706e, 1],
   gassen: [0x51606c, 0x626a68, 1],
-  gaerten: [0x5d6f58, 0x4e5e52, 0],
+  gaerten: [0xa8a18c, 0x5a665a, 0],
   kanal: [0x59665f, 0x3f4844, 2],
   thron: [0x7f8c90, 0x5a6870, 1],
 };
@@ -49,7 +49,7 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme): Steps 
   const H = massHeight(l, s, theme);
   const top = new Color(topC);
   const side = new Color(sideC);
-  const matTop = kind === 0 ? InkMat.Foliage : kind === 2 ? InkMat.Metal : InkMat.Stone;
+  const matTop = kind === 2 ? InkMat.Metal : InkMat.Stone;
   const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= s.w || y >= s.h ? 0 : (H[y * s.w + x] as number));
   const col = [0, 0, 0, 0, 0, 0, 0, 0, 0];
   const put = (a: number[], b: number[], c: number[], d: number[], n: number[], base: Color, k0: number, k1: number, mat: number): void => {
@@ -78,8 +78,21 @@ function* mass(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme): Steps 
       // slabs of the crown: two per cell, drawn apart by a dark joint
       const g = 0.025;
       const m = 0.35 + hash(seed + 1) * 0.3;
+      const tiled = theme === 'gassen' && h > 1;
       put([x, y0 - 0.05, y + 1], [x + 1, y0 - 0.05, y + 1], [x + 1, y0 - 0.05, y], [x, y0 - 0.05, y], [0, 1, 0], side, 0.5, 0.5, InkMat.Stone);
-      for (const [a, b] of [[g, m - g], [m + g, 1 - g]] as const) {
+      if (theme === 'gaerten' && h > 1) {
+        place(out, HEDGE_TOP, Math.floor(hash(seed + 5) * 4), x + 0.5, h - 0.06, y + 0.5, hash(seed + 7) * 6.28, 1.05, t);
+      } else if (tiled) {
+        // flat roofs of the town: rows of slates, each lifted a little over the next
+        for (let r = 0; r < 3; r++) {
+          const z0 = y + r / 3;
+          const sx = r % 2 === 0 ? 0 : 0.25;
+          for (const [a, b] of [[sx, sx + 0.48], [sx + 0.5, sx + 0.98]] as const) {
+            const k = 0.74 + hash(seed + r * 5 + a * 33) * 0.44;
+            put([x + a, y0 + 0.02, z0 + 0.35], [x + b, y0 + 0.02, z0 + 0.35], [x + b, y0 - 0.04, z0], [x + a, y0 - 0.04, z0], [0, 0.98, 0.17], top, k, k * 0.72, InkMat.Stone);
+          }
+        }
+      } else for (const [a, b] of [[g, m - g], [m + g, 1 - g]] as const) {
         const dy = (hash(seed + a * 40) - 0.5) * 0.05;
         put([x + a, y0 + dy, y + 1 - g], [x + b, y0 + dy, y + 1 - g], [x + b, y0 + dy, y + g], [x + a, y0 + dy, y + g], [0, 1, 0], top, t * (0.92 + hash(seed + a * 9) * 0.16), t * 0.94, matTop);
       }
@@ -136,6 +149,7 @@ function* bays(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme): Steps 
 export const DECK = 'vrw_deck';
 export const RAFT = 'vrw_raft';
 export const RAIL = 'vrw_rail';
+export const SLAB = 'vrw_slab';
 
 /** One metre of plank way, walked along z. */
 function deck(v: number): P[] {
@@ -178,6 +192,14 @@ function raft(): P[] {
   return out;
 }
 
+/** Broken-off island of the throne hall, five metres square. */
+function slab(): P[] {
+  const out: P[] = [stone([4.86, 0.5, 4.86], [0, -0.21, 0], 3, { color: VR.limeDark, round: 0.08 })];
+  for (let i = 0; i < 5; i++) for (let k = 0; k < 5; k++) if (!(i === 4 && k === 0)) out.push(stone([0.92, 0.09, 0.92], [(i - 2) * 0.95, 0.045, (k - 2) * 0.95], i * 7 + k, { color: (i + k) % 2 === 0 ? VR.lime : VR.slate, round: 0.18 }));
+  for (const s of [-1, 1]) out.push({ shape: 'rbox', bone: B, segs: 0, size: [4.96, 0.14, 0.12], pos: [0, 0.01, s * 2.44], round: 0.3, color: VR.crest, mat: 'metal' }, { shape: 'rbox', bone: B, segs: 0, size: [0.12, 0.14, 4.96], pos: [s * 2.44, 0.01, 0], round: 0.3, color: VR.crest, mat: 'metal' });
+  return out;
+}
+
 function decks(out: ChunkedMesh, l: RoomLayout, s: Site): void {
   for (const b of bridges(l)) {
     const inside = new Set(b.cells);
@@ -194,6 +216,21 @@ function decks(out: ChunkedMesh, l: RoomLayout, s: Site): void {
         if (inside.has(i + o)) continue;
         place(out, DECK, 4 + ((i % s.w) + Math.floor(i / s.w)) % 2, x + (b.alongX ? 0 : k * 0.5), 0, y + (b.alongX ? k * 0.5 : 0), b.alongX ? Math.PI / 2 : 0, 1);
       }
+    }
+  }
+}
+
+/** Bronze rails the rafts hang on, just under the surface, with a buffer at each end. */
+function rails(out: ChunkedMesh, l: RoomLayout, s: Site): void {
+  for (const hz of l.hazards) {
+    if (hz.def !== 'hz_moving_platform') continue;
+    const c = Math.round(Math.cos(hz.dir ?? 0));
+    const d = Math.round(Math.sin(hz.dir ?? 0));
+    const len = hz.h ?? 0;
+    for (let k = -hz.r + 0.5; k < len + hz.r; k++) for (const v of [-0.7, 0.7]) {
+      const x = hz.x + c * k - d * v * hz.r;
+      const y = hz.y + d * k + c * v * hz.r;
+      if (s.raft[Math.floor(y) * s.w + Math.floor(x)]) place(out, RAIL, 0, x, -0.31, y, c !== 0 ? Math.PI / 2 : 0, 1);
     }
   }
 }
@@ -311,10 +348,10 @@ function* town(out: ChunkedMesh, l: RoomLayout, s: Site, theme: VrTheme, arena: 
     const py = y + 0.5;
     if (!ok || !clear(px, py, 1.9)) continue;
     const base = WALL_HEIGHT[theme][CLS[Math.min(3, shade(l, x, y))] as WallClass];
-    const gap = gapNorth(px, py, 1);
+    const gap = gapNorth(px, py, 2);
     if (gap < base * 0.7 + 1.8) continue;
     placed.push([px, py, 1.9]);
-    if (theme === 'gassen') place(out, LAKE.house, x + y, px, base - 0.45, py, 0, 0.82);
+    if (theme === 'gassen') place(out, LAKE.house, x + y, px, base - 0.45, py, 0, 0.82, 1, true);
     else if (theme === 'gaerten') place(out, LAKE.reef, x + y, px, base - 0.2, py, x, 0.8);
     else if (theme === 'kanal') place(out, LAKE.boilers, x + y, px, base - 0.3, py, 0, 0.62);
     else place(out, theme === 'thron' ? 'vr_statue_coral' : 'vr_bronze_statue', x + y, px, base - 0.06, py, 0, 1.05);
@@ -326,6 +363,7 @@ export function* buildMasonry(out: ChunkedMesh, l: RoomLayout, s: Site, theme: V
   yield* mass(out, l, s, theme);
   yield* bays(out, l, s, theme);
   decks(out, l, s);
+  rails(out, l, s);
   yield* town(out, l, s, theme, arena, detail);
 }
 
@@ -335,5 +373,6 @@ export function registerMasonry(): void {
   done = true;
   registerPropVisual(DECK, { variants: 6, castShadow: false, height: 0.4, parts: (v) => (v < 4 ? deck(v) : deckSide(v - 4)) });
   registerPropVisual(RAFT, { castShadow: false, height: 1.2, parts: raft });
+  registerPropVisual(SLAB, { castShadow: false, height: 0.2, parts: slab });
   registerPropVisual(RAIL, { castShadow: false, height: 0.1, parts: () => [{ shape: 'rbox', bone: B, segs: 0, size: [0.1, 0.12, 1.02], pos: [0, 0, 0], round: 0.3, color: VR.bronzeLight, mat: 'metal' }, stone([0.3, 0.1, 0.2], [0, -0.08, 0.2], 3, { color: VR.bronzeDark, mat: 'metal' })] });
 }

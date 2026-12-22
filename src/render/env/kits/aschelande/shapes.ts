@@ -106,26 +106,35 @@ export function fire(c: V3, r: number, h: number, n: number, seed = 1): P[] {
     const z = c[2] + Math.sin(a) * d;
     const w = r * (i === 0 ? 0.5 : 0.34);
     const s = i % 2 ? 1 : -1;
-    out.push({ shape: 'loft', bone: B, path: [[x, c[1], z, w * 0.7], [x + s * w * 0.3, c[1] + h * k * 0.3, z, w], [x - s * w * 0.4, c[1] + h * k * 0.64, z + w * 0.2, w * 0.5], [x + s * w * 0.25, c[1] + h * k, z, 0.005]], sides: 5, subdiv: 1, color: i % 3 === 0 ? AK.emberHot : AK.ember, emissive: 1 });
+    out.push({ shape: 'loft', bone: B, path: [[x, c[1], z, w * 0.7], [x + s * w * 0.3, c[1] + h * k * 0.3, z, w], [x - s * w * 0.4, c[1] + h * k * 0.64, z + w * 0.2, w * 0.5], [x + s * w * 0.25, c[1] + h * k, z, 0.005]], sides: 5, subdiv: 1, color: i === 0 ? 0xff7a24 : 0xe8481c, emissive: i === 0 ? 0.55 : 0.5 });
   }
   return out;
 }
-/** Bed of coals: glowing mass with dark lumps on it. */
+/** Bed of coals: a heap of black lumps, the fire shows only in the gaps between them. */
 export function coals(c: V3, r: number, seed = 1, n = 6): P[] {
-  return [
-    { shape: 'sphere', bone: B, r, detail: 1, squash: [1, 0.3, 1], noise: [r * 0.16, 5 / Math.max(0.3, r) * 0.4, seed], smooth: 12, pos: c, color: AK.ember, emissive: 1 },
-    ...Array.from({ length: n }, (_, i): P => ({ shape: 'sphere', bone: B, r: r * (0.2 + hash(seed + i) * 0.12), detail: 0, pos: [c[0] + Math.cos(i * 2.4 + seed) * r * 0.62, c[1] + r * 0.18, c[2] + Math.sin(i * 2.4 + seed) * r * 0.62], rot: [i * 50, i * 31, 0], color: AK.black, mat: 'stone', gloss: CLEAN })),
-  ];
+  const out: P[] = [{ shape: 'sphere', bone: B, r: r * 0.96, detail: 1, squash: [1, 0.22, 1], noise: [r * 0.1, 2, seed], smooth: 12, pos: [c[0], c[1] - r * 0.12, c[2]], color: 0xc83c18, emissive: 0.4 }];
+  const m = n * 2 + 1;
+  for (let i = 0; i < m; i++) {
+    const d = r * 0.82 * Math.sqrt((i + 0.4) / m);
+    const k = r * (0.2 + hash(seed + i * 3) * 0.1);
+    out.push({ shape: 'sphere', bone: B, r: 1, detail: 0, squash: [k * 1.2, k * 0.8, k], pos: [c[0] + Math.cos(i * 2.4 + seed) * d, c[1] + r * 0.1 * (1 - d / r) + k * 0.2, c[2] + Math.sin(i * 2.4 + seed) * d], rot: [i * 50, i * 71, i * 13], color: i % 4 === 0 ? AK.slagDark : AK.black, mat: 'stone', gloss: CLEAN });
+  }
+  return out;
 }
 /** Crooked glowing seam. */
 export const ember = (pts: readonly V3[], r: number, color: number = AK.ember): P => ({ shape: 'loft', bone: B, path: pts.map((p, i): [number, number, number, number] => [p[0], p[1], p[2], i === 0 || i === pts.length - 1 ? r * 0.2 : r]), sides: 4, subdiv: 0, color, emissive: 1 });
 
-/** Hammer over a flame: the marshal's crest in the XY plane. */
+/** Hammer standing in two tongues of fire: the marshal's crest in the XY plane. */
 export function crest(pos: V3, rot: V3, s: number, color: number, depth = 0.03): P[] {
   const e = (outline: [number, number][]): P => ({ shape: 'extrude', bone: B, outline: outline.map(([x, y]): [number, number] => [x * s, y * s]), depth, pos, rot, color, mat: 'metal', smooth: 0 });
+  const tongue = (k: number): [number, number][] => {
+    const o: [number, number][] = [[0.1, -0.56], [0.4, -0.42], [0.52, -0.14], [0.42, 0.18], [0.36, -0.08], [0.26, 0.04], [0.26, -0.22], [0.12, -0.3]];
+    return (k > 0 ? o : o.reverse()).map(([x, y]): [number, number] => [x * k, y]);
+  };
   return [
-    e([[-0.05, -0.1], [0.05, -0.1], [0.05, 0.32], [0.24, 0.32], [0.28, 0.5], [-0.28, 0.5], [-0.24, 0.32], [-0.05, 0.32]]),
-    e([[0, -0.62], [0.17, -0.48], [0.2, -0.28], [0.08, -0.34], [0.09, -0.18], [0, -0.08], [-0.05, -0.24], [-0.14, -0.14], [-0.2, -0.36], [-0.14, -0.52]]),
+    e([[-0.055, -0.62], [0.055, -0.62], [0.055, 0.24], [0.3, 0.24], [0.36, 0.3], [0.36, 0.5], [0.3, 0.56], [-0.3, 0.56], [-0.36, 0.5], [-0.36, 0.3], [-0.3, 0.24], [-0.055, 0.24]]),
+    e(tongue(1)),
+    e(tongue(-1)),
   ];
 }
 /** Tally marks: groups of four strokes with a slash. */

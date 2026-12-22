@@ -25,9 +25,9 @@ const FLOORS: Record<VrTheme, readonly [FloorPattern, FloorPattern, FloorPattern
   ],
   gaerten: [
     f('crazy', 2, '#ada793', '#cbc4ae', '#928f80', '#46504a', '#7b8867', 0.3),
-    f('lawn', 1, '#5d7a5f', '#93a878', '#42604f', '#2c4238', '#3f6650', 0),
+    f('lawn', 1, '#8a9a72', '#c0c491', '#6a8468', '#54705c', '#6d8f74', 0),
     f('crazy', 0, '#5a7069', '#748a7e', '#495f5a', '#1b2927', '#3b5a4b', 0),
-    f('lawn', 1, '#5d7a5f', '#93a878', '#42604f', '#2c4238', '#3f6650', 0),
+    f('lawn', 1, '#8a9a72', '#c0c491', '#6a8468', '#54705c', '#6d8f74', 0),
   ],
   kanal: [
     f('plates', 2, '#7d786a', '#a59d87', '#686556', '#262a2a', '#56796c', 0.26),
@@ -37,9 +37,9 @@ const FLOORS: Record<VrTheme, readonly [FloorPattern, FloorPattern, FloorPattern
   ],
   thron: [
     f('marble', 2, '#a7aaa2', '#c6c7ba', '#77868c', '#39444c', '#6d8081', 0.34),
-    f('inlay', 1, '#5f7080', '#8291a0', '#47596b', '#212c38', '#3f5560', 0),
+    f('inlay', 1, '#788894', '#9aa6ac', '#5f7080', '#3a4854', '#5c7478', 0),
     f('inlay', 0, '#56686f', '#73878b', '#45585f', '#18242b', '#38525a', 0),
-    f('inlay', 1, '#5f7080', '#8291a0', '#47596b', '#212c38', '#3f5560', 0),
+    f('inlay', 1, '#788894', '#9aa6ac', '#5f7080', '#3a4854', '#5c7478', 0),
   ],
 };
 

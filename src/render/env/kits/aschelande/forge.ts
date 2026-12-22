@@ -1,7 +1,7 @@
 /** The works of the marshal: furnaces, moulds, chain, anvils, fire basins, rails and the crane that lifts it all. */
 import { place } from '../../../models/compose';
 import { AK } from './palette';
-import { B, bar, box, chainRun, CLEAN, coals, crest, cut, ember, fire, hash, link, lump } from './shapes';
+import { B, bar, box, chainRun, CLEAN, coals, crest, cut, ember, fire, hash, link, lump, tally, shard } from './shapes';
 import type { P } from './shapes';
 
 const BRICK = [AK.brickDark, AK.brick, AK.brickLight] as const;
@@ -23,10 +23,13 @@ export const furnace = (v: number): P[] => {
   const s = v % 2 ? 1 : -1;
   const out: P[] = [
     cut([3.1, 0.4, 2.9], [0, 0, 0], v + 1, { color: AK.basaltDark, taper: 0.96 }),
+    // closed footing: what stays of the furnace when it steps aside for the view
+    cut([2.76, 0.44, 2.56], [0, 0.38, 0], v + 2, { tones: BRICK }),
     { shape: 'loft', bone: B, path: [[0, 0.36, 0, 1.36, 1.26], [0, 1.6, 0, 1.18, 1.08], [0, 2.5, 0, 1.0, 0.92], [0, 2.75, 0, 0.7, 0.66]], sides: 8, subdiv: 0, power: 4, capEnd: 'flat', noise: [0.03, 2, v], color: AK.brick, mat: 'stone', smooth: 20 },
     ...[0.9, 1.75, 2.45].map((y, i): P => ({ shape: 'loft', bone: B, path: [[0, y - 0.07, 0, 1.31 - i * 0.13, 1.21 - i * 0.13], [0, y + 0.07, 0, 1.29 - i * 0.13, 1.19 - i * 0.13]], sides: 8, power: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: AK.iron, mat: 'metal', smooth: 20 })),
     // hatch: iron frame, door hanging open, the fire behind bars
-    box([1.3, 1.12, 0.1], [0, 0.98, 1.2], AK.ember, { rot: [-7, 0, 0], emissive: 1 }),
+    box([1.3, 1.12, 0.1], [0, 0.98, 1.2], 0xc83c18, { rot: [-7, 0, 0], emissive: 0.42 }),
+    { shape: 'loft', bone: B, path: [[-0.1, 0.5, 1.24, 0.42, 0.05], [0.06, 0.95, 1.22, 0.3, 0.05], [-0.04, 1.42, 1.2, 0.04, 0.03]], sides: 6, subdiv: 1, color: 0xff7a24, emissive: 0.55 },
     ...coals([0, 0.62, 1.22], 0.5, v, 5),
     cut([0.26, 1.34, 0.34], [-0.76, 0.36, 1.18], v + 3, { color: AK.ironDark, mat: 'metal' }),
     cut([0.26, 1.34, 0.34], [0.76, 0.36, 1.18], v + 4, { color: AK.ironDark, mat: 'metal' }),
@@ -37,7 +40,7 @@ export const furnace = (v: number): P[] => {
     ember([[-0.2, 0.27, 1.5], [0.02, 0.28, 1.72], [-0.06, 0.02, 1.88]], 0.06, AK.emberHot),
     // chimney with its own glow at the top
     { shape: 'loft', bone: B, path: [[0.5 * s, 2.5, -0.3, 0.46, 0.44], [0.54 * s, 3.3, -0.34, 0.38, 0.37], [0.55 * s, 3.6, -0.35, 0.46, 0.45], [0.55 * s, 3.74, -0.35, 0.45, 0.44]], sides: 8, power: 3, subdiv: 0, capEnd: 'flat', color: AK.brickDark, mat: 'stone', smooth: 20 },
-    { shape: 'cyl', bone: B, r: 0.32, h: 0.05, sides: 9, pos: [0.55 * s, 3.76, -0.35], color: AK.ember, emissive: 1 },
+    { shape: 'cyl', bone: B, r: 0.32, h: 0.05, sides: 9, pos: [0.55 * s, 3.755, -0.35], color: 0xb0402a, emissive: 0.45 },
     // bellows pipe
     { shape: 'loft', bone: B, path: [[-1.2 * s, 0.9, 0.2, 0.17], [-1.75 * s, 0.9, 0.3, 0.17], [-1.85 * s, 0.4, 0.34, 0.2], [-1.85 * s, -0.05, 0.34, 0.22]], sides: 7, subdiv: 1, color: AK.brass, mat: 'metal' },
   ];
@@ -45,28 +48,55 @@ export const furnace = (v: number): P[] => {
   return out;
 };
 
-/** Half of a mould for the great chain: ring of cut sandstone, the negative of a link sunk into its top. */
+/**
+ * Mould for one link of the great chain: a chamfered block of sandstone in two halves, clamped with iron, the negative
+ * of the link sunk into its top and still warm at the bottom.
+ */
 export const chainMold = (v: number): P[] => {
   const out: P[] = [];
-  const n = 14;
-  for (let k = 0; k < 2; k++) for (let i = 0; i < n; i++) {
-    const a = ((i + k * 0.5) / n) * 6.283;
-    const r = 3.35 - k * 0.12;
-    out.push(cut([1.5, 1.55, 1.15], [Math.cos(a) * r, k * 1.55, Math.sin(a) * r], v * 7 + i + k * 20, { rot: [0, 90 - (a * 180) / Math.PI, 0], tones: SAND, taper: [0.97, 0.94] }));
+  // eight faces, three courses of long stones; the halves part along X
+  for (let q = 0; q < 8; q++) {
+    const a = q * 45;
+    const c = Math.cos(a / 57.2958);
+    const n = Math.sin(a / 57.2958);
+    const wide = q % 2 === 0;
+    const w = wide ? 4.3 : 2.35;
+    const d = wide ? 3.45 : 3.6;
+    let y = 0.78;
+    [0.86, 0.8, 0.74].forEach((h, r) => {
+      const m = wide ? (r % 2 ? 3 : 2) : r % 2 ? 1 : 2;
+      for (let i = 0; i < m; i++) {
+        const o = (i - (m - 1) / 2) * (w / m);
+        const e = d - r * 0.1;
+        out.push(cut([w / m, h, 1.0], [c * e - n * o, y, n * e + c * o], v * 7 + q * 13 + r * 5 + i, { rot: [0, 90 - a, 0], tones: SAND, round: 0.1 }));
+      }
+      y += h;
+    });
   }
-  // top plate with the channel of a link: two walls, black between them
+  const foot: [number, number][] = [];
+  for (let i = 0; i < 8; i++) foot.push([Math.cos((i + 0.5) * 0.7854) * 4.42, Math.sin((i + 0.5) * 0.7854) * 4.42]);
+  const top: [number, number][] = [];
+  for (let i = 0; i < 8; i++) top.push([Math.cos((i + 0.5) * 0.7854) * 3.72, Math.sin((i + 0.5) * 0.7854) * 3.72]);
+  const link2 = (r: number, tube: number, y: number, color: number, sy: number, o: Partial<P> = {}): P => ({ shape: 'torus', bone: B, r, tube, segs: 26, sides: 5, scale: [1.95, sy, 1], pos: [0, y, 0.2], color, mat: 'stone', gloss: CLEAN, ...o }) as P;
   out.push(
-    { shape: 'cyl', bone: B, r: 2.95, h: 0.3, sides: 20, pos: [0, 3.0, 0], color: AK.sandstone, mat: 'stone', smooth: 20 },
-    { shape: 'torus', bone: B, r: 1.5, tube: 0.42, segs: 24, sides: 4, scale: [1.4, 0.3, 1], pos: [0, 3.16, 0], rot: [0, 24, 0], color: AK.black, mat: 'cloth' },
-    { shape: 'torus', bone: B, r: 1.98, tube: 0.13, segs: 26, sides: 4, scale: [1.36, 1, 1], pos: [0, 3.2, 0], rot: [0, 24, 0], color: AK.sandstoneLight, mat: 'stone' },
-    { shape: 'torus', bone: B, r: 1.05, tube: 0.13, segs: 20, sides: 4, scale: [1.5, 1, 1], pos: [0, 3.2, 0], rot: [0, 24, 0], color: AK.sandstoneLight, mat: 'stone' },
-    { shape: 'torus', bone: B, r: 1.5, tube: 0.035, segs: 24, sides: 3, scale: [1.4, 0.5, 1], pos: [0, 3.24, 0], rot: [0, 24, 0], color: AK.ember, emissive: 1 },
+    { shape: 'extrude', bone: B, outline: foot, depth: 0.8, pos: [0, 0.4, 0], rot: [-90, 0, 0], color: AK.sandstone, mat: 'stone', gloss: CLEAN, smooth: 0 },
+    { shape: 'extrude', bone: B, outline: top, depth: 0.5, pos: [0, 3.2, 0], rot: [-90, 0, 0], color: AK.sandstoneLight, mat: 'stone', gloss: CLEAN, smooth: 0 },
+    link2(1.12, 0.36, 3.46, AK.black, 0.2, { mat: 'cloth' }),
+    link2(1.56, 0.11, 3.48, AK.sandstone, 1),
+    link2(0.68, 0.11, 3.48, AK.sandstone, 1),
+    link2(1.12, 0.07, 3.54, AK.ember, 0.4, { mat: undefined, gloss: undefined, emissive: 0.9 }),
+    // the parting line and the sprue where the iron was poured
+    box([1.0, 0.06, 0.09], [-3.2, 3.47, 0.2], AK.black, { mat: 'cloth' }),
+    box([1.0, 0.06, 0.09], [3.2, 3.47, 0.2], AK.black, { mat: 'cloth' }),
+    { shape: 'lathe', bone: B, profile: [[0.42, 3.4], [0.5, 3.75], [0.36, 3.78], [0.24, 3.5]], sides: 10, pos: [0, 0, -2.5], color: AK.iron, mat: 'metal' },
   );
-  // iron girdles, lifting eyes, the pouring gate
-  for (const y of [0.55, 2.35]) out.push({ shape: 'lathe', bone: B, profile: [[4.0, y - 0.13], [4.04, y], [4.0, y + 0.13]], sides: 20, color: AK.iron, mat: 'metal' });
-  for (let i = 0; i < 6; i++) out.push(box([0.3, 0.44, 0.3], [Math.cos(i * 1.047 + 0.3) * 4.02, 0.55, Math.sin(i * 1.047 + 0.3) * 4.02], AK.ironDark, { rot: [0, 90 - (i * 60 + 17), 0] }));
-  for (const a of [0.6, 2.7, 4.4]) out.push(link([Math.cos(a) * 3.2, 3.5, Math.sin(a) * 3.2], [90, -(a * 180) / Math.PI, 0], 0.3, 0.08, AK.iron, { long: 1.1 }));
-  out.push(...crest([0, 1.75, 4.02], [0, 0, 0], 1.3, AK.sandstoneLight, 0.12));
+  // clamps over the parting line, lifting eyes
+  for (const x of [-1, 1]) {
+    out.push(box([0.2, 2.5, 0.3], [x * 3.98, 1.7, 0.42], AK.iron), box([0.2, 2.5, 0.3], [x * 3.98, 1.7, -0.42], AK.iron));
+    for (const y of [0.9, 2.5]) out.push(box([0.34, 0.26, 1.5], [x * 4.0, y, 0], AK.ironLight));
+    for (const z of [-1, 1]) out.push(link([x * 1.9, 3.72, z * 2.45], [90, 45 * x * z, 0], 0.3, 0.085, AK.iron, { long: 1.1 }));
+  }
+  out.push(...crest([0, 1.75, 4.0], [0, 0, 0], 1.3, AK.sandstoneLight, 0.14), ...tally(15, -1.6, 0.8, 4.0, 0.34, AK.sandstoneDark, { per: 5 }).slice(0, 5));
   return out;
 };
 
@@ -98,7 +128,14 @@ export const brazier = (lit: boolean): P[] => [
 export const pyre = (v: number): P[] => {
   const out: P[] = [
     { shape: 'lathe', bone: B, profile: [[1.5, 0], [1.42, 0.2], [1.2, 0.24], [1.16, 0.34]], sides: 16, noise: [0.03, 2, 4], color: AK.basalt, mat: 'stone', gloss: CLEAN, smooth: 20 },
-    { shape: 'sphere', bone: B, r: 0.98, detail: 1, squash: [1, 0.6, 1], noise: [0.12, 2.4, 3], smooth: 12, pos: [0, 0.4, 0], color: AK.ember, emissive: 1 },
+    { shape: 'sphere', bone: B, r: 0.98, detail: 1, squash: [1, 0.6, 1], noise: [0.12, 2.4, 3], smooth: 12, pos: [0, 0.34, 0], color: 0xb83212, emissive: 0.4 },
+    ...Array.from({ length: 34 }, (_, i): P => {
+      const d = 1.02 * Math.sqrt((i + 0.6) / 34);
+      const k = 0.62 + hash(i * 7) * 0.7;
+      const at = [Math.cos(i * 2.4) * d, 0.36 + 0.46 * (1 - d * d), Math.sin(i * 2.4) * d] as const;
+      const a = hash(i + 5) * 6.28;
+      return shard([at[0] - Math.cos(a) * 0.14, at[1], at[2] - Math.sin(a) * 0.14], [at[0] + Math.cos(a) * 0.22 * k, at[1] + 0.16 * k, at[2] + Math.sin(a) * 0.22 * k], 0.13 * k, i % 4 === 0 ? AK.slag : i % 4 === 1 ? AK.char : AK.slagDark);
+    }),
   ];
   for (let k = 0; k < 2; k++) {
     const n = 9 - k * 2;
@@ -111,7 +148,8 @@ export const pyre = (v: number): P[] => {
       out.push(bar([Math.cos(a) * r0, y0, Math.sin(a) * r0], [Math.cos(a + 0.5) * r1, y1, Math.sin(a + 0.5) * r1], 0.095 - k * 0.012, i % 2 ? AK.char : AK.charLight, { mat: 'wood', sides: 6, r1: 0.06 }));
     }
   }
-  out.push(...fire([0, 0.6, 0], 0.72, 2.3, 9, 5));
+  out.push(...fire([0, 0.6, 0], 0.62, 2.2, 13, 5));
+  for (let i = 0; i < 5; i++) out.push(...fire([Math.cos(i * 1.257 + 0.4) * 0.74, 0.5, Math.sin(i * 1.257 + 0.4) * 0.74], 0.17, 0.62 + (i % 2) * 0.3, 3, i + 2));
   // iron tags of the counted hang from the ring
   for (let i = 0; i < 8; i++) out.push(box([0.13, 0.17, 0.025], [Math.cos(i * 0.785 + v) * 1.46, 0.17, Math.sin(i * 0.785 + v) * 1.46], AK.brass, { rot: [0, 90 - (i * 45 + v * 57.3), 0] }));
   return out;
@@ -127,6 +165,12 @@ export const coolingTrough = (v: number): P[] => [
   link([0.3, 0.62, 0.05], [80, 20, 0], 0.17, 0.045, AK.ironLight),
   bar([-0.5, 0.52, 0.1], [-0.9, 1.1, 0.34], 0.024, AK.iron),
   bar([-0.44, 0.52, 0.04], [-0.78, 1.14, 0.3], 0.024, AK.iron),
+];
+
+/** Edge of a casting pit: dressed stones with an iron rail, 1 m along X, the drop towards +Z. */
+export const pitRim = (v: number): P[] => [
+  cut([0.98, 0.16, 0.34], [0, -0.03, -0.15], v + 1, { tones: SAND }),
+  box([1.0, 0.09, 0.07], [0, 0.09, 0.03], AK.iron),
 ];
 
 /** Narrow-gauge track, 2 m along X. */
@@ -188,9 +232,9 @@ export const hallWall = (v: number): P[] => {
     y += h;
   });
   out.push(cut([2.08, 0.3, 0.9], [0, y, 0.04], v + 30, { color: AK.brickDark }), box([2.06, 0.16, 0.8], [0, 1.68, 0.0], AK.iron), ...[-0.75, 0, 0.75].map((x): P => ({ shape: 'sphere', bone: B, r: 0.055, detail: 0, pos: [x, 1.68, 0.41], color: AK.ironLight, mat: 'metal' })));
-  if (v % 4 === 1) out.push(...[-0.35, 0.1].map((x, i): P => ({ shape: 'loft', bone: B, path: [[x, -0.05, 0.56, 0.13 - i * 0.03], [x, 2.3, 0.56, 0.13 - i * 0.03], [x, 2.65, 0.4, 0.13 - i * 0.03], [x, 2.7, -0.1, 0.13 - i * 0.03]], sides: 7, subdiv: 0, color: i ? AK.brass : AK.ironLight, mat: 'metal' })), ...[0.6, 1.9].map((h): P => box([0.95, 0.1, 0.34], [-0.12, h, 0.5], AK.iron)));
+  if (v % 4 === 1) out.push(...[-0.35, 0.1].map((x, i): P => ({ shape: 'loft', bone: B, path: [[x, -0.05, 0.56, 0.13 - i * 0.03], [x, 2.3, 0.56, 0.13 - i * 0.03], [x, 2.65, 0.4, 0.13 - i * 0.03], [x, 2.7, -0.1, 0.13 - i * 0.03]], sides: 7, subdiv: 0, color: i ? AK.leather : AK.iron, mat: 'metal' })), ...[0.6, 1.9].map((h): P => box([0.95, 0.1, 0.34], [-0.12, h, 0.5], AK.iron)));
   if (v % 4 === 2) out.push(
-    box([1.5, 0.66, 0.1], [0, 1.38, -0.06], AK.ember, { emissive: 1 }),
+    box([1.5, 0.66, 0.1], [0, 1.38, -0.06], 0xd8481c, { emissive: 0.5 }),
     ...[-0.5, -0.17, 0.17, 0.5].map((x): P => box([0.09, 0.7, 0.12], [x, 1.38, 0.2], AK.ironDark)),
     cut([0.3, 0.68, 0.72], [-0.88, 1.05, 0], v + 41, { tones: BRICK }), cut([0.3, 0.68, 0.72], [0.88, 1.05, 0], v + 42, { tones: BRICK }),
   );
@@ -199,7 +243,7 @@ export const hallWall = (v: number): P[] => {
 };
 export const hallCurb = (v: number): P[] => [
   ...[0, 1].map((i): P => cut([1.02, 0.42, 0.62], [-0.51 + i * 1.02, -0.05, 0], v * 7 + i, { tones: BRICK })),
-  box([2.06, 0.09, 0.7], [0, 0.4, 0], AK.iron),
+  cut([2.06, 0.11, 0.72], [0, 0.36, 0], v + 9, { color: AK.brickLight }),
 ];
 /** Pier with iron corners that carries a roof nobody can see; warm lamp towards the hall. */
 export const hallPillar = (v: number): P[] => [
@@ -214,7 +258,7 @@ export const hallPillar = (v: number): P[] => [
 /** Single furnace light far away in the dark of the hall. */
 export const furnaceFar = (v: number): P[] => [
   cut([2.4, 2.6 + (v % 3) * 0.5, 1.6], [0, 0, 0], v + 1, { color: AK.basaltDark }),
-  box([0.7, 0.5, 0.1], [(hash(v) - 0.5) * 0.8, 1.0, 0.82], AK.ember, { emissive: 0.9 }),
+  box([0.7, 0.5, 0.1], [(hash(v) - 0.5) * 0.8, 1.0, 0.82], 0xd8481c, { emissive: 0.6 }),
   ...[-0.16, 0.16].map((x): P => box([0.07, 0.56, 0.06], [(hash(v) - 0.5) * 0.8 + x, 1.0, 0.9], AK.black)),
   { shape: 'cyl', bone: B, r: 0.32, r2: 0.26, h: 2.4, sides: 7, pos: [0.6, 3.4, -0.2], color: AK.brickDark, mat: 'stone' },
 ];

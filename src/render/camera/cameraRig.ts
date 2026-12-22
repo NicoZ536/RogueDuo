@@ -13,9 +13,12 @@ export const CAMERA_PITCH_DEG = 55;
 /** Distance from the focus at zoom 1 (metres). */
 export const CAMERA_DISTANCE = 15.5;
 const FOCUS_HEIGHT = 0.7;
-/** Share of the half picture height: where a boss' head may reach and how low the hero may stand (above the thumbs). */
-const HEAD_LINE = 0.84;
-const HERO_LINE = 0.56;
+/**
+ * Share of the half picture height: where a boss' head may reach (just under the boss bar with its subtitle) and how
+ * low the hero may stand (between the thumbs, above the lower rim).
+ */
+const HEAD_LINE = 0.78;
+const HERO_LINE = 0.62;
 const FEET_LINE = 0.78;
 const BOSS_ZOOM_MAX = 1.45;
 const DEG = Math.PI / 180;

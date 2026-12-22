@@ -12,7 +12,7 @@ import type { VrArena, VrTheme } from './palette';
 
 const SCENE = 'versunkenes_reich';
 const SUN = { azimuth: -112, elevation: 50 };
-const INK = { color: 0x0c1420, corona: 0xf6dca4, coronaStrength: 1.3, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.65, outline: 0.94, crease: 0.45, glowA: 0x62b4cc, glowB: 0xffb45c };
+const INK = { color: 0x0c1420, corona: 0xf6dca4, coronaStrength: 1.3, hatch: 0.62, hatchPeriod: 3.4, stipple: 0.65, outline: 0.94, crease: 0.45, glowA: 0x62b4cc, glowB: 0xffb45c };
 
 const BASE: LightProfile = deriveLightProfile(SCENE, null, {
   key: { color: 0xf0efe0, intensity: 3.9, ...SUN },

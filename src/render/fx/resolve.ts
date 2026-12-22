@@ -39,7 +39,7 @@ const RECIPE_WORDS = new Map<string, FxRecipe>([
   ...W('break crack split collapse shatter prison caught verdict drop thaw', 'shatter'),
   ...W('blast blizzard flare flash ignite spread quell corona', 'nova'),
   ...W('wave song still-wave', 'wave'),
-  ...W('mark target seal rune circle resonance mural stone script channel decree fail throne thronsiegel anchor', 'sign'),
+  ...W('mark sign target seal rune circle resonance mural stone script channel decree fail throne thronsiegel anchor', 'sign'),
   ...W('open reveal gain restore return ally guard revive heimruf licht steigt wingwall bell toll warp stop merge ghost echo', 'pillar'),
   ...W('spark sparks fuse dust brazier lantern torch torfeuer censer snuff lit out douse', 'burst'),
   ...W('storm field pool cloud wall band row ring', 'aura'),

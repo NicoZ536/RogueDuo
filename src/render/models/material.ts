@@ -156,6 +156,17 @@ export function getTallPropMaterial(): ShaderMaterial {
   return tallMaterial;
 }
 
+let cutMaterial: ShaderMaterial | null = null;
+/**
+ * Prop material for the tall pieces of a room (trees, columns, arches; geometry with the `aBase` attribute of
+ * env/ink/chunks.ts): a piece in the foreground draws back into a stump instead of standing in front of the fight.
+ * Works in the vertex shader: no `discard`, no raster.
+ */
+export function getCutPropMaterial(): ShaderMaterial {
+  if (!cutMaterial) cutMaterial = inkMaterial('INK_PROP', {}, { INK_CUT: '' });
+  return cutMaterial;
+}
+
 export interface GroundMaterialOptions {
   /** Baked ground drawing: rgb = colour (sRGB), a = wetness (puddles / ponds). */
   map: Texture;

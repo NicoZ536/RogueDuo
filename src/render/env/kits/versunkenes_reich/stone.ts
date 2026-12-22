@@ -208,7 +208,7 @@ export function barnacles(c: Vec3Tuple, spread: Vec3Tuple, n: number, seed: numb
   const r = seq(seed);
   return Array.from({ length: n }, (): P => {
     const s = size * (0.6 + r() * 0.9);
-    return { shape: 'cyl', bone: B, r: s, r2: s * 0.45, h: s * 0.9, sides: 6, pos: [c[0] + (r() - 0.5) * spread[0], c[1] + (r() - 0.5) * spread[1], c[2] + (r() - 0.5) * spread[2]], rot: [normal[0] + (r() - 0.5) * 30, normal[1], normal[2] + (r() - 0.5) * 30], color: r() < 0.3 ? VR.coralLight : VR.limeLight, shade: 0.8 + r() * 0.3, mat: 'bone', smooth: 20 };
+    return { shape: 'cone', bone: B, r: s, h: s * 1.1, sides: 5, pos: [c[0] + (r() - 0.5) * spread[0], c[1] + (r() - 0.5) * spread[1], c[2] + (r() - 0.5) * spread[2]], rot: [normal[0] + (r() - 0.5) * 30, normal[1], normal[2] + (r() - 0.5) * 30], color: r() < 0.3 ? VR.coralLight : VR.limeLight, shade: 0.8 + r() * 0.3, mat: 'bone', smooth: 20 };
   });
 }
 
@@ -260,16 +260,17 @@ export function coral(x: number, y: number, z: number, h: number, seed: number, 
     const a = (i / arms) * 6.283 + r() * 0.8;
     const l = h * (0.7 + r() * 0.5);
     const out0 = (o.spread ?? 0.5) * l * (0.35 + r() * 0.5);
-    const mid: V = [x + Math.sin(a) * out0 * 0.55, y + l * 0.5, z + Math.cos(a) * out0 * 0.55];
-    const end: V = [x + Math.sin(a + 0.4) * out0, y + l, z + Math.cos(a + 0.4) * out0];
-    const r0 = (o.r ?? 0.07) * (0.8 + r() * 0.4) * (h / 0.9) ** 0.5;
-    out.push(tine(B, [[x + Math.sin(a) * 0.05, y - 0.04, z + Math.cos(a) * 0.05], mid, end], r0, { color: col, mat: 'bone', sides: o.sides ?? 5, subdiv: 1, tip: r0 * 0.55, shade: 0.86 + r() * 0.3 }));
+    const bend = (r() - 0.5) * 1.6;
+    const at = (t: number): V => [x + Math.sin(a + bend * t) * (0.05 + out0 * t), y - 0.05 + (l + 0.05) * t * (1.12 - 0.12 * t), z + Math.cos(a + bend * t) * (0.05 + out0 * t)];
+    const r0 = (o.r ?? 0.07) * (0.85 + r() * 0.4) * (h / 0.9) ** 0.5;
+    const tone = 0.84 + r() * 0.3;
+    // thick rounded arms that swell at the tip, like the antlers of staghorn coral
+    out.push({ shape: 'loft', bone: B, path: [[...at(0), r0 * 1.25], [...at(0.35), r0 * 0.95], [...at(0.72), r0 * 0.82], [...at(1), r0 * 0.7]], sides: o.sides ?? 5, subdiv: 0, capStart: 'none', capEnd: 'round', color: col, shade: tone, mat: 'bone' });
     for (let k = 0; k < (o.fork ?? 2); k++) {
-      const b = a + (k === 0 ? 1 : -1) * (0.7 + r() * 0.6);
-      const f = 0.3 + r() * 0.35;
-      const s: V = [x + (mid[0] - x) * f * 1.8, y + l * f, z + (mid[2] - z) * f * 1.8];
-      const e: V = [s[0] + Math.sin(b) * l * 0.32, s[1] + l * (0.26 + r() * 0.2), s[2] + Math.cos(b) * l * 0.32];
-      out.push(tine(B, [s, e], r0 * 0.7, { color: r() < 0.35 ? VR.coralLight : col, mat: 'bone', sides: 4, subdiv: 0, tip: r0 * 0.42 }));
+      const b = a + (k % 2 === 0 ? 1 : -1) * (0.8 + r() * 0.7);
+      const s = at(0.3 + r() * 0.4);
+      const q = l * (0.2 + r() * 0.16);
+      out.push({ shape: 'loft', bone: B, path: [[...s, r0 * 0.7], [s[0] + Math.sin(b) * q * 0.8, s[1] + q * 0.35, s[2] + Math.cos(b) * q * 0.8, r0 * 0.6], [s[0] + Math.sin(b) * q, s[1] + q * 1.2, s[2] + Math.cos(b) * q, r0 * 0.52]], sides: 4, subdiv: 0, capStart: 'none', capEnd: 'round', color: r() < 0.35 ? VR.coralLight : col, shade: tone, mat: 'bone' });
     }
   }
   return out;

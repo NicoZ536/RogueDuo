@@ -1,3 +1,4 @@
+import { DataUtils, Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Tile } from '../../../src/sim/api';
 import { TileField, isFloor, isMass } from '../../../src/render/env/ground/field';
@@ -7,7 +8,9 @@ import { registerFluesterwaldProps } from '../../../src/render/env/kits/fluester
 import { crownParts, ivyParts } from '../../../src/render/env/kits/fw/growth';
 import { fluesterwaldLook } from '../../../src/render/env/kits/fw/look';
 import { genericLook } from '../../../src/render/env/kits/generic';
+import { ChunkedMesh, measureShape } from '../../../src/render/env/ink/chunks';
 import { Bank, lowTiles } from '../../../src/render/env/ink/terrain';
+import { stageLayout } from '../../../src/render/env/kits/fluesterwald/stage';
 import { propVisuals } from '../../../src/render/env/props';
 import { buildShowcaseLayout } from '../../../src/render/harness/showcaseLayout';
 import { tufts } from '../../../src/render/models/anatomy';
@@ -55,6 +58,72 @@ describe('ink environment', () => {
       if (low[y * layout.w + x] && bank.lowness(x + 0.5, y + 0.5) >= 1) expect(bank.height(x + 0.5, y + 0.5)).toBeLessThan(0.45);
     }
     expect(checked).toBeGreaterThan(200);
+  });
+
+  it('keeps the foreground flat: nothing rises between the last walkable row and the camera', () => {
+    const bank = new Bank(layout);
+    const { w, h, tiles } = layout;
+    let checked = 0;
+    for (let x = 4; x < w - 4; x++) {
+      let end = -1;
+      for (let y = 0; y < h; y++) for (const o of [-1, 0, 1]) if (isFloor(tiles[y * w + x + o] as number)) end = y + 1;
+      if (end < 0) continue;
+      for (let d = 3; d < 9; d++) {
+        expect(bank.foreground(x + 0.5, end + d)).toBeGreaterThan(0.5);
+        expect(bank.height(x + 0.5, end + d)).toBeLessThan(1.3);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+  });
+
+  it('knows how a tall piece may draw back: one foot, two feet or none', () => {
+    registerFluesterwaldProps();
+    const tree = measureShape(propVisuals.geometry('fw_tree', 1)!);
+    expect(tree.feet).toBeNull();
+    expect(tree.over).toBeGreaterThan(1.1);
+    expect(tree.fine).toBe(0);
+    const arch = measureShape(propVisuals.geometry('fw_root_arch', 1)!);
+    expect(arch.feet![0]).toBeLessThan(-2);
+    expect(arch.feet![2]).toBeGreaterThan(2);
+    expect(measureShape(propVisuals.geometry('fw_fern', 1)!).fine).toBeGreaterThan(0.8);
+    expect(measureShape(propVisuals.geometry('crate', 1) ?? propVisuals.geometry('fw_rock_mossy', 1)!).fine).toBeLessThan(0.3);
+  });
+
+  it('gives only tall pieces a foot and only fine plants a lift', () => {
+    registerFluesterwaldProps();
+    const chunks = new ChunkedMesh(8);
+    const parent = new Group();
+    chunks.add(propVisuals.geometry('fw_tree', 1)!, 10, 0.4, 12, 0.7, 1.2, 1.2, 1, true);
+    chunks.add(propVisuals.geometry('fw_fern', 1)!, 10, 0.4, 12, 0.7, 1.2);
+    chunks.build(parent);
+    const [tall, low] = [chunks.meshes.find((m) => m.geometry.getAttribute('aBase'))!, chunks.meshes.find((m) => !m.geometry.getAttribute('aBase'))!];
+    const b = tall.geometry.getAttribute('aBase');
+    expect(DataUtils.fromHalfFloat(b.array[0] as number)).toBeCloseTo(10, 1);
+    expect(DataUtils.fromHalfFloat(b.array[1] as number)).toBeCloseTo(12, 1);
+    expect(DataUtils.fromHalfFloat(b.array[3] as number)).toBeCloseTo(1.25, 1);
+    const lift = low.geometry.getAttribute('aLift');
+    let top = 0;
+    for (let i = 0; i < lift.count; i++) top = Math.max(top, lift.getX(i));
+    expect(top).toBeGreaterThan(0.02);
+    expect(top).toBeLessThan(0.2);
+    chunks.dispose();
+  });
+
+  it('draws stepping stones through the dark grove without touching the room of the simulation', () => {
+    const src = { ...layout, theme: 'dunkelhain', tiles: new Uint8Array(layout.tiles) };
+    for (let i = 0; i < src.tiles.length; i++) if (src.tiles[i] === Tile.FloorAlt) src.tiles[i] = Tile.Floor;
+    const before = src.tiles.slice();
+    const out = stageLayout(src);
+    expect(src.tiles).toEqual(before);
+    let stones = 0;
+    for (let i = 0; i < out.tiles.length; i++) {
+      if (out.tiles[i] === before[i]) continue;
+      expect(before[i]).toBe(Tile.Floor);
+      expect(out.tiles[i]).toBe(Tile.FloorAlt);
+      stones++;
+    }
+    expect(stones).toBeGreaterThan(8);
   });
 
   it('only lays the medallion where it fits and degrades without a canvas', () => {

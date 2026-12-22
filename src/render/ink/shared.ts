@@ -87,7 +87,8 @@ export interface InkSharedUniforms {
   uCorona: { value: Vector4 };
   /** x = hatch period in device pixels, y = hatch strength 0..1, z = ground hatch angle (rad), w = stipple strength. */
   uHatch: { value: Vector4 };
-  /** x = brightness floor of the shade wash (0..1 of the lit tone), y = extra hatch depth far from any light pool. */
+  /** x = brightness floor of the shade wash (0..1 of the lit tone), y = extra hatch depth far from any light pool,
+   *  z = brightness floor of the open ground (0 = as x; set by the environment kit). */
   uTone: { value: Vector4 };
   /** World → light-cookie uv: uv = world.xz * xy + zw. */
   uLightMapXf: { value: Vector4 };
@@ -101,7 +102,7 @@ export interface InkSharedUniforms {
   uHero: { value: [Vector4, Vector4] };
   /** Moss that settles on old stone and bark: rgb, a = amount 0..1 (0 = none; set by the environment kit). */
   uMoss: { value: Vector4 };
-  /** Shading detail from the quality settings: x = liquids (1 full, 0 simple). */
+  /** Shading detail: x = liquids (1 full, 0 simple), y = height of the scene picture in pixels. */
   uDetail: { value: Vector4 };
   tInkNoise: { value: Texture };
   tLightMap: { value: Texture };

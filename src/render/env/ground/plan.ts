@@ -5,14 +5,16 @@
  */
 import type { Steps } from '../../core/steps';
 import type { GroundStyle } from '../inkGround';
+import { layHexSteps } from './basalt';
 import { layAshlarSteps, layFlagstonesSteps, slab } from './paving';
 import { Rand, blob, cut, stroke, wander } from './strokes';
 import type { Ctx } from './strokes';
 
 export interface FloorPattern {
   /** ashlar / crazy = laid stone, cobble = fan-laid setts, plates = riveted metal, grate = bars over a dark duct,
-   *  marble = polished diamonds in two tones, inlay = dark marble with a gold band, lawn = combed blades. */
-  kind: 'ashlar' | 'crazy' | 'cobble' | 'plates' | 'grate' | 'marble' | 'inlay' | 'lawn';
+   *  marble = polished diamonds in two tones, inlay = dark marble with a gold band, lawn = combed blades,
+   *  hex = heads of basalt columns (basalt.ts). */
+  kind: 'ashlar' | 'crazy' | 'cobble' | 'plates' | 'grate' | 'marble' | 'inlay' | 'lawn' | 'hex';
   stone: string;
   stoneLight: string;
   stoneDark: string;
@@ -32,6 +34,8 @@ export interface GroundPlan {
   floors: readonly FloorPattern[];
   /** Round inlaid seals: rings of cut stone with waves and a crown of rays. */
   seals: readonly { x: number; y: number; r: number; floor: number; metal: string }[];
+  /** Loose sand, ash or soot that drifted over the paving: closed in the middle, ragged at the rim. */
+  spills?: readonly { x: number; y: number; r: number; color: string; dark: string }[];
 }
 
 const NONE = -1;
@@ -72,6 +76,7 @@ export function* layPlanSteps(ctx: Ctx, seed: number, st: GroundStyle, plan: Gro
     };
     if (f.kind === 'ashlar') yield* layAshlarSteps(ctx, rng, own, S, W, H, near, light);
     else if (f.kind === 'crazy') yield* layFlagstonesSteps(ctx, rng, own, S, W, H, near, light);
+    else if (f.kind === 'hex') yield* layHexSteps(ctx, own, f, S, W, H, near, light);
     else if (f.kind === 'cobble') yield* cobbles(ctx, rng, own, f, S, W, H, near, light);
     else if (f.kind === 'plates') yield* plates(ctx, rng, own, f, S, W, H, near);
     else if (f.kind === 'grate') yield* grate(ctx, rng, own, f, S, W, H, near);
@@ -88,7 +93,27 @@ export function* layPlanSteps(ctx: Ctx, seed: number, st: GroundStyle, plan: Gro
     yield;
   }
   yield* edges(ctx, new Rand(seed * 57 + 11), st, plan, at, S, W, H, light);
+  for (const s of plan.spills ?? []) yield* spill(ctx, new Rand(seed * 19 + Math.round(s.x * 31 + s.y * 7)), s, S);
   for (const s of plan.seals) yield* seal(ctx, new Rand(seed * 13 + 3), st, plan.floors[s.floor] as FloorPattern, s, S, light);
+}
+
+function* spill(ctx: Ctx, rng: Rand, s: { x: number; y: number; r: number; color: string; dark: string }, S: number): Steps {
+  for (let i = 0; i < 90; i++) {
+    const a = i * 2.4;
+    const d = s.r * 0.86 * Math.sqrt((i + 0.5) / 90);
+    blob(ctx, (s.x + Math.cos(a) * d) * S, (s.y + Math.sin(a) * d) * S, s.r * rng.r(0.16, 0.34) * S, s.color, rng.r(0.6, 0.95));
+    if (i % 24 === 23) yield;
+  }
+  // raked and trodden: short dark cuts, single grains beyond the rim
+  for (let i = 0; i < s.r * 26; i++) {
+    const a = rng.r(0, 6.283);
+    const d = s.r * Math.sqrt(rng.n()) * 1.12;
+    const x = s.x + Math.cos(a) * d;
+    const y = s.y + Math.sin(a) * d;
+    const l = i % 3 === 0 ? rng.r(0.12, 0.34) : 0.03;
+    cut(ctx, (x - l) * S, y * S, (x + l) * S, (y + rng.r(-0.05, 0.05)) * S, rng.r(-0.03, 0.03) * S, S * 0.022, s.dark, 0.55);
+    if (i % 40 === 39) yield;
+  }
 }
 
 /** Setts in overlapping fans, each one a little cushion with its own light. */

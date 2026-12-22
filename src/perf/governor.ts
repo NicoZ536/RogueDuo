@@ -33,9 +33,10 @@ export type LadderStep = 'scale' | 'particles' | 'shadows' | 'bloom' | 'envDetai
 /** Order in which quality is given up (first = least visible). Stepping back up runs in reverse. */
 export const LADDER_ORDER: readonly LadderStep[] = ['scale', 'particles', 'shadows', 'bloom', 'envDetail', 'fog'];
 /**
- * Steps an environment kit without `setQuality` can only apply by rebuilding the room (Renderer.setQuality falls
- * back to setLayout, which drops the floor, all entity visuals and active telegraphs for a moment). They are the tail of
- * LADDER_ORDER, so a controller can hold them back until the next room change.
+ * Steps that change the set dressing. The ink environment applies them to the living room (setQuality: only the
+ * affected parts are rebuilt, in the background), but plants that come and go in the middle of a fight are noticed,
+ * and a kit without setQuality needs a new room. They are the tail of LADDER_ORDER, so a controller can hold them
+ * back until the next room change (default) or apply them at once (`roomSteps: 'live'`).
  */
 export const ROOM_STEPS: readonly LadderStep[] = ['envDetail', 'fog'];
 /** German short names for the overlay. */

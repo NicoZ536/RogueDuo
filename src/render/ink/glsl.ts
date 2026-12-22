@@ -5,6 +5,7 @@
  *   INK_CHARACTER  skinned figures: per-instance fx uniforms (flash, dissolve, stealth dither, status tint, elite)
  *   INK_PROP       static props / kit pieces: emissive colour = vertex colour
  *   INK_GROUND     ground plane: albedo + wetness from the room's baked canvas drawing, eclipse in the puddles
+ * Options of INK_PROP: INK_TALL (see-through window, for buildings), INK_CUT (foreground pieces draw back into a stump)
  *
  * Shading: three flat light bands (light / half tone / shade) per light family instead of smooth diffuse;
  * darkness is drawn as engraved hatching (scale-invariant, anchored in object / world space, so it never swims),
@@ -23,6 +24,20 @@ export const INK_VERTEX = /* glsl */ `
 #include <shadowmap_pars_vertex>
 attribute vec4 aFx;
 uniform float uTime;
+#ifdef INK_PROP
+attribute float aLift;
+uniform vec4 uDetail;
+#endif
+#ifdef INK_CUT
+attribute vec4 aBase;
+uniform vec4 uHero[ 2 ];
+/** 0..1: how far a piece with its foot at aBase.xy has to make room for a point of interest north of it. */
+float inkStepAside( vec2 at, vec2 south, float from, float to ) {
+	vec2 d = aBase.xy - at;
+	float side = abs( d.x * south.y - d.y * south.x );
+	return smoothstep( from, to, dot( d, south ) ) * ( 1.0 - smoothstep( aBase.z, aBase.z + 1.0, side ) );
+}
+#endif
 varying vec3 vViewPosition;
 varying vec3 vNormalV;
 varying vec3 vWorldPos;
@@ -61,9 +76,37 @@ void main() {
 			worldPosition.xz += vec2( 0.03, 0.014 ) * sway * clamp( worldPosition.y, 0.0, 2.5 );
 		}
 	#endif
+	#ifdef INK_CUT
+		// The room is a stage with an open front: a tree, column or arch between the camera and a hero (or the middle of
+		// the picture) draws back into its foot and leaves a stump. The whole piece moves, so there is no raster and no
+		// half a crown, and the contour stays clean.
+		if ( aBase.z > 0.0 && worldPosition.y > aBase.w ) {
+			vec3 fwd = - vec3( viewMatrix[ 0 ].z, viewMatrix[ 1 ].z, viewMatrix[ 2 ].z );
+			vec2 south = - normalize( fwd.xz + vec2( 0.0, - 1e-4 ) );
+			vec2 focus = cameraPosition.xz + fwd.xz * ( ( cameraPosition.y - 0.7 ) / max( 0.2, - fwd.y ) );
+			float gone = inkStepAside( focus, south, 1.2, 2.8 );
+			gone = max( gone, uHero[ 0 ].w * inkStepAside( uHero[ 0 ].xy, south, 0.5, 1.7 ) );
+			gone = max( gone, uHero[ 1 ].w * inkStepAside( uHero[ 1 ].xy, south, 0.5, 1.7 ) );
+			vec3 foot = vec3( aBase.x, aBase.w, aBase.y );
+			worldPosition.xyz = foot + ( worldPosition.xyz - foot ) * ( 1.0 - gone );
+			// what is left closes into a low mound: it looks at the sky, so moss and light settle on it
+			objectNormal = mix( objectNormal, vec3( 0.0, 1.0, 0.0 ), smoothstep( 0.5, 1.0, gone ) );
+			vFx.x *= 1.0 - gone;
+		}
+	#endif
 	vWorldPos = worldPosition.xyz;
 	vec4 mvPosition = viewMatrix * worldPosition;
 	gl_Position = projectionMatrix * mvPosition;
+	#ifdef INK_PROP
+		// The contour is drawn from depth steps (core/postShaders.ts). Little plants are all edges: when a pixel covers
+		// more than a leaf they would turn into black scribbles. Their depth sinks towards the ground they grow on as the
+		// picture gets coarser, and the line gets thinner with it.
+		if ( aLift > 0.0 ) {
+			float metresPerPixel = - 2.0 * mvPosition.z / ( projectionMatrix[ 1 ].y * max( uDetail.y, 1.0 ) );
+			float d = - mvPosition.z + aLift * 8.0 * 0.95 * smoothstep( 0.006, 0.028, metresPerPixel );
+			gl_Position.z = ( projectionMatrix[ 3 ].z - projectionMatrix[ 2 ].z * d ) / d * gl_Position.w;
+		}
+	#endif
 	vViewPosition = - mvPosition.xyz;
 	vec3 transformedNormal = normalize( normalMatrix * objectNormal );
 	vNormalV = transformedNormal;
@@ -332,7 +375,11 @@ void main() {
 	#ifdef INK_CHARACTER
 		floorTone = max( floorTone, 0.66 );
 	#endif
-	float lift = min( mix( floorTone, 1.0, tone ) / max( tone, 0.06 ), 4.0 );
+	#ifdef INK_GROUND
+		floorTone = max( floorTone, uTone.z );
+	#endif
+	// (uTone.z: rooms that ask for a comfortably light floor in the shade; the calm ground carries the figures)
+	float lift = min( mix( floorTone, 1.0, tone ) / max( tone, 0.06 ), 4.0 + 6.0 * max( 0.0, floorTone - 0.66 ) );
 	float depth = ( 1.0 - smoothstep( 0.04, 0.42, lm.r ) ) * ( 1.0 - smoothstep( 1.6, 3.2, vWorldPos.y ) ) * ( 1.0 - nearHero );
 	float dark = saturate( ( 1.0 - tone ) * ( 0.72 + 0.28 * depth ) + depth * ( 1.0 - keyVis ) * uTone.y );
 	dark = saturate( dark + ( 1.0 - cavity ) * 0.6 );
@@ -407,7 +454,7 @@ void main() {
 		float loose = shade > 0.0 && rimw < 1.0 ? smoothstep( 0.5, 0.72, texture2D( tInkNoise, vWorldPos.xz * 0.034 ).a ) : 0.0;
 		float w1 = shade * ( 1.0 - 0.6 * smoothstep( 0.66, 0.95, dark ) ) * mix( 0.62 * loose, 1.0, rimw ) * 0.4 * hatchAmt;
 		float w2 = 0.0;
-		col *= 1.0 - 0.28 * smoothstep( 0.6, 1.0, dark ) * ( 1.0 - wet );
+		col *= 1.0 - 0.28 * smoothstep( 0.6, 1.0, dark ) * ( 1.0 - wet ) * ( uTone.z > 0.0 ? 1.0 - smoothstep( 0.06, 0.24, lm.r ) : 1.0 );
 	#else
 		float w1 = smoothstep( 0.3, 1.0, dark ) * 0.55 * hatchAmt;
 		float w2 = smoothstep( 0.82, 1.0, dark ) * 0.3 * hatchAmt;

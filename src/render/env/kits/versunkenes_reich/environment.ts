@@ -56,7 +56,7 @@ export interface HazardLayer {
   dispose(): void;
 }
 export interface Extras {
-  hazards(layout: RoomLayout, site: Site, light: WaterLight): HazardLayer | null;
+  hazards(layout: RoomLayout, light: WaterLight, arena: VrArena): HazardLayer | null;
   arena(kind: VrArena, layout: RoomLayout, ctx: EnvContext, light: WaterLight): ArenaDressing | null;
 }
 
@@ -68,7 +68,8 @@ function regionLook(l: RoomLayout, s: Site, theme: VrTheme, arena: VrArena): Reg
     bank: { top: 0x6d7a74, topDark: 0x4a5a58, rock: 0x7c7f78, rockDark: 0x565e5e, soft: false, flat: true },
     species: [],
     groundInfo: GROUND_INFO,
-    growth: { color: theme === 'thron' ? 0x5f8478 : 0x6d8a62, amount: theme === 'gaerten' ? 0.34 : theme === 'kanal' ? 0.12 : 0.2 },
+    // a higher amount means barer stone (glsl.ts)
+    growth: { color: theme === 'thron' ? 0x5c7672 : theme === 'gaerten' ? 0x71805a : 0x5f7364, amount: theme === 'gaerten' ? 1.12 : theme === 'kanal' ? 1.45 : 1.3 },
     pools: arena ? { radius: 5.4, strength: 0.95, per100: 0.5, small: 0.8 } : { radius: 4.6, strength: 0.95, per100: theme === 'kanal' ? 0.7 : 1.05, small: 0.85, onPath: 0.4 },
     atmosphere: {
       mist: l.weather === 'mist_lake' ? 0.95 : hall ? 0.4 : 0.6,
@@ -131,7 +132,7 @@ export class VrEnvironment implements EnvironmentInstance {
     const w = WATER[theme];
     const rainy = RAIN[layout.weather ?? ''];
     const liquidLook: LiquidLook = { deep: w[0], shallow: w[1], mirror: w[2], caustics: layout.weather === 'caustics' ? 1 : w[3], rain: rainy ? 0.8 : 0 };
-    this.baseLevel = kind === 'gezeiten' ? LEVEL.ankle : LEVEL.ankle;
+    this.baseLevel = LEVEL.ankle;
     this.level = this.baseLevel;
     this.liquid = new Liquid({ w: layout.w, h: layout.h, wet, can, deep }, this.light, liquidLook, this.baseLevel);
     this.liquid.setWalls(walls);
@@ -142,7 +143,7 @@ export class VrEnvironment implements EnvironmentInstance {
       this.rain = new Rain(rainy, drops, this.light);
       this.group.add(this.rain.mesh);
     }
-    this.hazards = extras.hazards(layout, site, this.light);
+    this.hazards = extras.hazards(layout, this.light, kind);
     if (this.hazards) this.group.add(this.hazards.group);
     this.arena = extras.arena(kind, layout, ctx, this.light);
     if (this.arena) this.group.add(this.arena.group);
@@ -150,7 +151,7 @@ export class VrEnvironment implements EnvironmentInstance {
   }
 
   private *stand(): Steps {
-    const out = new ChunkedMesh(12);
+    const out = new ChunkedMesh(8);
     const group = new Group();
     let ok = false;
     try {
@@ -221,6 +222,11 @@ export class VrEnvironment implements EnvironmentInstance {
       case 'lk_flut':
         this.level = LEVEL.high;
         break;
+      case 'lk_blitz_warn':
+      case 'lk_blitz_an':
+      case 'lk_blitz_aus':
+        this.liquid.setCharge(change === 'lk_blitz_warn' ? 1 : 0, change === 'lk_blitz_an' ? 1 : 0);
+        break;
       case 'gw_abgelassen':
       case 'lk_abgelassen':
         this.level = LEVEL.drained;
@@ -232,6 +238,7 @@ export class VrEnvironment implements EnvironmentInstance {
       case 'lk_vater':
       case 'reset':
         this.level = this.baseLevel;
+        this.liquid.setCharge(0, 0);
         break;
       default:
         break;

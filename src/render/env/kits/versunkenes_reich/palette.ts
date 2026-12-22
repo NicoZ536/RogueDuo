@@ -1,9 +1,9 @@
 /** Colours of the drowned kingdom: shell lime, verdigris bronze, petrol shade; sunglass gold and pale sea light glow. */
 export const VR = {
-  lime: 0xb9b3a2,
-  limeLight: 0xd2ccba,
-  limeDark: 0x8b8779,
-  limeWet: 0x5e6a68,
+  lime: 0xa39e8f,
+  limeLight: 0xbbb6a5,
+  limeDark: 0x7d7a6e,
+  limeWet: 0x56625f,
   petrol: 0x37494f,
   petrolDark: 0x26343b,
   verdi: 0x7f9f92,

@@ -25,7 +25,7 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   };
   // the sim's lamps are gameplay colours; here they only tint: half as strong, closer to the mood of the room
   const lights = src.lights.map((li) => ({ ...li, color: calm(li.color), intensity: li.intensity * 0.6 }));
-  const l: RoomLayout = { ...src, props, lights };
+  const l: RoomLayout = { ...src, props, lights, tiles: theme === 'grove' ? wayThrough(src) : src.tiles };
   const f: Fields = { l, theme, rng, add, wall: new TileField(src.tiles, src.w, src.h, isMass, 1), at: (x, y) => (x < 0 || y < 0 || x >= src.w || y >= src.h ? Tile.Void : (src.tiles[Math.floor(y) * src.w + Math.floor(x)] as number)), exits: exitsOf(src) };
   // old trees never stand in the light of a door
   for (let i = 0; i < props.length; i++) {
@@ -45,6 +45,72 @@ export function stageLayout(src: RoomLayout): RoomLayout {
   finds(f);
   return l;
 }
+
+/**
+ * The dark grove has no paved trail of its own: old stepping stones lead from the entrance through the middle of the
+ * room to every way out (drawing only: a copy of the tiles in which plain floor became paving).
+ */
+function wayThrough(src: RoomLayout): Uint8Array {
+  const { w, h } = src;
+  const tiles = new Uint8Array(src.tiles);
+  const wall = new TileField(src.tiles, w, h, (t) => !isFloor(t), 2);
+  const start = src.spawns[0] ?? { x: w / 2, y: h - 4 };
+  const centre = src.tags.center ?? { x: w / 2, y: h / 2 };
+  const cell = (p: XY): number => Math.max(0, Math.min(h - 1, Math.floor(p.y))) * w + Math.max(0, Math.min(w - 1, Math.floor(p.x)));
+  // cost of the ground: the way keeps clear of walls and water
+  const cost = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = src.tiles[y * w + x] as number;
+    cost[y * w + x] = !isFloor(t) ? -1 : 1 + wall.at(x + 0.5, y + 0.5) * 14 + (t === Tile.Water ? 6 : 0);
+  }
+  const distances = (goal: XY): Float32Array => {
+    const d = new Float32Array(w * h).fill(1e9);
+    d[cell(goal)] = 0;
+    // a few sweeps settle a room of this size
+    for (let pass = 0, again = true; again && pass < 60; pass++) {
+      again = false;
+      for (let k = 0; k < w * h; k++) {
+        const i = pass % 2 === 0 ? k : w * h - 1 - k;
+        const c = cost[i] as number;
+        if (c < 0) continue;
+        const x = i % w;
+        let best = d[i] as number;
+        for (const [ox, oy, l] of STEPS) {
+          if (x + ox < 0 || x + ox >= w) continue;
+          const v = d[i + oy * w + ox];
+          if (v !== undefined && v + c * l < best) best = v + c * l;
+        }
+        if (best < (d[i] as number) - 1e-3) {
+          d[i] = best;
+          again = true;
+        }
+      }
+    }
+    return d;
+  };
+  const exits = exitsOf(src);
+  const field = distances(centre);
+  for (const a of [start, ...exits.map((e) => ({ x: e.x, y: e.y + 1 }))]) {
+    let i = cell(a);
+    for (let n = 0; n < w * h && (field[i] as number) > 0 && (field[i] as number) < 1e8; n++) {
+      const x = i % w;
+      const y = Math.floor(i / w);
+      const wide = 1.35 + 0.45 * Math.sin(n * 0.7 + src.seed);
+      for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+        const tx = x + ox;
+        const ty = y + oy;
+        if (tx < 1 || ty < 1 || tx >= w - 1 || ty >= h - 1 || ox * ox + oy * oy > wide * wide) continue;
+        if (tiles[ty * w + tx] === Tile.Floor) tiles[ty * w + tx] = Tile.FloorAlt;
+      }
+      let next = i;
+      for (const [ox, oy] of STEPS) if (x + ox >= 0 && x + ox < w && (field[i + oy * w + ox] ?? 1e9) < (field[next] as number)) next = i + oy * w + ox;
+      if (next === i) break;
+      i = next;
+    }
+  }
+  return tiles;
+}
+const STEPS: readonly (readonly [number, number, number])[] = [[-1, 0, 1], [1, 0, 1], [0, -1, 1], [0, 1, 1], [-1, -1, 1.4], [1, -1, 1.4], [-1, 1, 1.4], [1, 1, 1.4]];
 
 /** A colour pulled a third of the way towards its own grey. */
 function calm(c: number): number {

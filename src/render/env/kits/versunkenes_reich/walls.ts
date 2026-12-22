@@ -158,13 +158,13 @@ function house(w: number, cls: WallClass, h: number, v: number): P[] {
 /** Rounded body of a hedge that grew into coral: knobs of three sizes, branches breaking the outline. */
 function hedge(w: number, y0: number, y1: number, d: number, seed: number, tone: number): P[] {
   const out: P[] = [];
-  const n = Math.max(1, Math.round(w / 0.72));
+  const n = w;
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + ((i + 0.5) * w) / n;
     const hh = y1 - y0;
-    out.push({ shape: 'sphere', bone: B, r: 1, detail: 2, squash: [w / n / 1.62, hh * 0.58, d * 0.66], pos: [x, y0 + hh * 0.5, 0.1 + (hash(seed + i) - 0.5) * 0.12], noise: [0.16, 3.4, seed % 40 + i], color: tone, shade: 0.82 + hash(seed + i * 3) * 0.26, mat: 'foliage', smooth: 28 });
-    out.push(...coral(x + (hash(seed + i * 5) - 0.5) * 0.3, y1 - 0.36, 0.14, 0.62, seed + i * 7, { arms: 4, fork: 2, r: 0.05, spread: 0.8, color: hash(seed + i) < 0.4 ? VR.coralLight : VR.coral, sides: 4 }));
-    out.push(...coral(x + (hash(seed + i * 9) - 0.5) * 0.4, y0 + hh * 0.3, 0.42, 0.44, seed + i * 11, { arms: 3, fork: 1, r: 0.04, spread: 1.2, color: VR.coral, sides: 4 }));
+    out.push({ shape: 'sphere', bone: B, r: 1, detail: 2, squash: [w / n / 1.7, hh * 0.56, d * 0.66], pos: [x, y0 + hh * 0.5, 0.1 + (hash(seed + i) - 0.5) * 0.12], noise: [0.2, 3.2, seed % 40 + i], color: tone, shade: 0.82 + hash(seed + i * 3) * 0.26, mat: 'foliage', smooth: 26 });
+    out.push(...coral(x + (hash(seed + i * 5) - 0.5) * 0.3, y1 - 0.3, 0.14, 0.62, seed + i * 7, { arms: 4, fork: 1, r: 0.055, spread: 0.8, color: hash(seed + i) < 0.4 ? VR.coralLight : VR.coral, sides: 4 }));
+    if (i % 2 === 0) out.push(...coral(x + 0.3, y0 + hh * 0.3, 0.46, 0.44, seed + i * 11, { arms: 3, fork: 0, r: 0.05, spread: 1.2, color: VR.coral, sides: 4 }));
   }
   return out;
 }
@@ -281,13 +281,29 @@ function corner(theme: VrTheme, cls: WallClass, v: number): P[] {
       ...barnacles([0, 0.3, s * 0.5], [0.3, 0.3, 0.05], 4, seed, 0.05),
     ];
   }
+  if (theme === 'gassen' && cls !== 'low') {
+    // quoins that end under the eaves, a finial or a chimney pot above
+    const top = WALL_HEIGHT.gassen[cls] - 0.3;
+    const m = Math.round(top / 0.4);
+    const q: P[] = Array.from({ length: m }, (_, i): P => stone([i % 2 === 0 ? 0.52 : 0.4, top / m - 0.02, i % 2 === 0 ? 0.4 : 0.52], [0, ((i + 0.5) * top) / m, 0], seed + i * 3, { color: i < 2 ? VR.limeWet : VR.lime, round: 0.14 }));
+    if (cls === 'full') q.push({ shape: 'lathe', bone: B, profile: [[0.34, top + 0.1], [0.36, top + 0.36], [0.3, top + 0.42], [0.05, top + 1.1], [0.03, top + 1.4], [0, top + 1.42]], sides: 8, color: v === 0 ? VR.roofBlue : VR.verdi, mat: v === 0 ? 'stone' : 'metal', smooth: 20 }, { shape: 'sphere', bone: B, r: 0.07, detail: 1, pos: [0, top + 1.24, 0], color: VR.bronzeLight, mat: 'metal' });
+    return q;
+  }
   const out: P[] = [];
   const n = Math.max(2, Math.round(h / 0.52));
   for (let i = 0; i < n; i++) out.push(stone([s * (i % 2 === 0 ? 1.06 : 0.92), h / n - 0.015, s * (i % 2 === 0 ? 0.92 : 1.06)], [0, ((i + 0.5) * h) / n, 0], seed + i * 3, { color: i === 0 && cls !== 'low' ? VR.limeWet : i % 2 === 0 ? VR.lime : VR.limeDark, round: 0.12, taper: 0.98 }));
   out.push(stone([s * 1.36, 0.16, s * 1.36], [0, h + 0.06, 0], seed + 31, { color: VR.limeLight, round: 0.3 }));
   if (theme === 'gaerten') out.push({ shape: 'lathe', bone: B, profile: [[0.12, 0], [0.08, 0.08], [0.24, 0.26], [0.27, 0.36], [0.2, 0.36]], sides: 12, pos: [0, h + 0.13, 0], color: VR.verdi, mat: 'metal' }, ...coral(0, h + 0.4, 0, 0.7, seed, { arms: 5, r: 0.045 }));
   else if (theme === 'schleusen' && cls !== 'low') out.push({ shape: 'lathe', bone: B, profile: [[0.2, 0], [0.22, 0.08], [0.13, 0.16], [0.13, 0.36], [0.24, 0.44], [0.22, 0.52], [0, 0.56]], sides: 12, pos: [0, h + 0.13, 0], color: VR.bronze, mat: 'metal' });
-  else if (theme === 'gassen' && cls === 'full' && v % 2 === 0) out.push({ shape: 'lathe', bone: B, profile: [[0.42, 0], [0.4, 0.06], [0.05, 0.72], [0.03, 0.9]], sides: 8, pos: [0, h + 0.12, 0], color: VR.roofBlue, mat: 'stone', smooth: 20 }, { shape: 'sphere', bone: B, r: 0.07, detail: 1, pos: [0, h + 1.0, 0], color: VR.bronzeLight, mat: 'metal' });
+  return out;
+}
+
+/** A metre of hedge seen from above: two or three grown cushions, now and then a branch of coral. */
+export const HEDGE_TOP = 'vrw_hedgetop';
+function hedgeTop(v: number): P[] {
+  const out: P[] = [];
+  for (let i = 0; i < 2; i++) out.push({ shape: 'sphere', bone: B, r: 1, detail: 1, squash: [0.42 + hash(v + i) * 0.14, 0.3, 0.42 + hash(v * 3 + i) * 0.14], pos: [(i - 0.5) * 0.44, -0.12 + hash(v * 5 + i) * 0.08, (hash(v * 7 + i) - 0.5) * 0.4], rot: [0, v * 50 + i * 80, 0], noise: [0.24, 2.6, v * 3 + i], color: v % 2 === 0 ? VR.kelp : 0x5b6a58, shade: 0.9 + hash(v + i * 3) * 0.3, mat: 'foliage', smooth: 20 });
+  if (v === 2) out.push(...coral(0.1, 0.0, 0.1, 0.5, 31, { arms: 4, fork: 1, r: 0.05, sides: 4, spread: 0.8 }));
   return out;
 }
 
@@ -295,6 +311,7 @@ let done = false;
 export function registerWalls(): void {
   if (done) return;
   done = true;
+  registerPropVisual(HEDGE_TOP, { variants: 4, castShadow: false, height: 0.3, parts: hedgeTop });
   const make: Record<VrTheme, (w: number, cls: WallClass, h: number, v: number) => PartDef[]> = { schleusen: lock, gassen: house, gaerten: garden, kanal: works, thron: hall };
   for (const theme of Object.keys(make) as VrTheme[]) for (const cls of ['low', 'mid', 'full'] as const) {
     const h = WALL_HEIGHT[theme][cls];

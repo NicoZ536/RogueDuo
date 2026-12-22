@@ -451,6 +451,11 @@ export async function boot(): Promise<void> {
   app.director.setScene('main_menu');
   app.loop.start();
   app.ui.show('title');
+  // heroes, models of the hub and shaders are prepared in small steps while the title is on screen: the first room
+  // change then only has to build the room itself
+  setTimeout(() => {
+    if (!app.game) void renderer.preload('hub').catch((err) => console.warn('[app] preload failed', err));
+  }, 600);
 
   // handle for automated end-to-end checks and debugging in the console
   (window as unknown as { __rde: unknown }).__rde = { app, ctx, panels: Object.keys(panelModules) };

@@ -68,6 +68,8 @@ export interface GroundStyle {
   plan?: GroundPlan;
   /** The plate ends with the tile grid and pits run on at its border: the kit draws what lies beyond the room. */
   island?: boolean;
+  /** Bridge planks: two tones and the dark between them (omitted = brown timber). */
+  bridge?: readonly [string, string, string];
 }
 
 /** What the kit tells the painter about a placed prop (positions in metres, sim coordinates). */

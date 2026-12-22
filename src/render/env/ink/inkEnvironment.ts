@@ -46,6 +46,8 @@ export interface RegionLook {
   bank: BankStyle;
   species: readonly Species[];
   groundInfo: readonly GroundInfo[];
+  /** Brightness of the open ground in the shade, 0..1 of the lit tone (default: the common shade tone 0.6). */
+  groundShade?: number;
   /** Moss / snow / ash that settles on old stone and bark: colour and amount 0..1. */
   growth: { color: number; amount: number };
   /** Main light pool at the room centre and the smaller ones (count per 100 m², strength). */
@@ -57,6 +59,8 @@ export interface RegionLook {
   tall: RegExp;
   /** Swap a prop visual for this mood (e.g. the dark variant of a tree). */
   remap?: (visual: string) => string;
+  /** Brightness of a layout prop (default 1): plants that would shout louder than the figures. */
+  propTint?: (visual: string) => number;
   /** Stand-in for tall layout props on the wall mass between the camera and the open ground (null = leave out). */
   lowStandIn?: (visual: string) => string | null;
 }
@@ -194,6 +198,7 @@ export class InkEnvironment implements EnvironmentInstance {
     const { growth } = this.look;
     const moss = new Color(growth.color);
     inkShared.uMoss.value.set(moss.r, moss.g, moss.b, growth.amount);
+    inkShared.uTone.value.z = this.look.groundShade ?? 0;
   }
 
   // ── geometry ────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,7 +211,7 @@ export class InkEnvironment implements EnvironmentInstance {
     try {
       yield* buildBankSteps(out.chunks, layout, look.bank);
       yield* this.placeProps(out, layout, detail);
-      yield* plantWallSteps(out.chunks, layout, look.species, detail);
+      yield* plantWallSteps(out.chunks, layout, look.species, detail, look.bank.rise);
       yield* out.chunks.buildSteps(out.group);
       if (ctx.gpu) for (const m of out.chunks.meshes) {
         ctx.gpu.uploadGeometry(m.geometry);
@@ -321,7 +326,7 @@ export class InkEnvironment implements EnvironmentInstance {
 
   private *placeProps(out: Growth, layout: RoomLayout, detail: number): Steps {
     const props = layout.props;
-    const bank = new Bank(layout, this.look.bank.flat);
+    const bank = new Bank(layout, this.look.bank.flat, this.look.bank.rise);
     for (let i = 0; i < props.length; i++) {
       const pr = props[i]!;
       if (pr.ent !== 0) continue;
@@ -338,7 +343,7 @@ export class InkEnvironment implements EnvironmentInstance {
       const sv = propVisuals.resolve(id);
       if (sv.hidden) continue;
       const geo = propVisuals.geometry(id, propVisuals.variantOf(sv, pr.variant));
-      if (geo) out.chunks.add(geo, pr.x, Math.max(0, bank.height(pr.x, pr.y) - 0.2), pr.y, Math.PI / 2 - pr.rot, s, s, 1, this.look.tall.test(id));
+      if (geo) out.chunks.add(geo, pr.x, Math.max(0, bank.height(pr.x, pr.y) - 0.2), pr.y, Math.PI / 2 - pr.rot, s, s, this.look.propTint ? this.look.propTint(id) : 1, this.look.tall.test(id));
       if (sv.light && (sv.light.flicker ?? 0) > 0) {
         out.lights.push({ x: pr.x, y: pr.y, z: sv.light.z * s, color: sv.light.color, intensity: sv.light.intensity, radius: sv.light.radius, flicker: sv.light.flicker ?? 0, priority: 0.8 });
       }
@@ -447,5 +452,6 @@ export class InkEnvironment implements EnvironmentInstance {
     this.group.clear();
     setInkLightMap(null);
     inkShared.uMoss.value.w = 0;
+    inkShared.uTone.value.z = 0;
   }
 }

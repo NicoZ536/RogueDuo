@@ -142,14 +142,31 @@ export function buildPits(layout: RoomLayout, island = false): Built | null {
   return { mesh, disposables: [g] };
 }
 
+/** Southernmost walkable row of every column and its two neighbours, as a position in metres (-99 = no floor). */
+function southEnds(layout: RoomLayout): Float32Array {
+  const { w, h, tiles } = layout;
+  const raw = new Float32Array(w).fill(-99);
+  for (let x = 0; x < w; x++) for (let y = h - 1; y >= 0; y--) if (isFloor(tiles[y * w + x] as number)) {
+    raw[x] = y + 1;
+    break;
+  }
+  return raw.map((v, x) => Math.max(v, raw[Math.max(0, x - 1)] as number, raw[Math.min(w - 1, x + 1)] as number));
+}
+
 /** Height of the bank at a world point (0 on walkable ground). Shared with the planting. */
 export class Bank {
   private readonly wall: TileField;
   private readonly deep: TileField;
   private readonly low: TileField;
+  /** South end of the walkable ground per column (metres, -99 = none): what lies beyond is the foreground of the picture. */
+  private readonly south: Float32Array;
 
-  /** `flat`: architecture stands on the wall mass instead of a natural ledge — the ground stays level. */
-  constructor(layout: RoomLayout, private readonly flat = false) {
+  /**
+   * `flat`: architecture stands on the wall mass instead of a natural ledge — the ground stays level.
+   * `rise`: how far the mass climbs behind its edge (1 = up to three metres).
+   */
+  constructor(layout: RoomLayout, private readonly flat = false, private readonly rise = 1) {
+    this.south = southEnds(layout);
     this.wall = new TileField(layout.tiles, layout.w, layout.h, isMass, 1);
     this.deep = new TileField(layout.tiles, layout.w, layout.h, isMass, 5);
     this.low = new TileField(lowTiles(layout), layout.w, layout.h, (t) => t === 1, 2, 0);
@@ -158,8 +175,27 @@ export class Bank {
   inside(x: number, y: number): number {
     return this.wall.at(x, y);
   }
+  /** 0 at the edge of the open ground … 1 a few metres into the mass. */
+  depth(x: number, y: number): number {
+    return Math.max(0, Math.min(1, (this.deep.at(x, y) - 0.45) * 2.2));
+  }
+  /** 1 where nothing may rise: close behind walkable ground, seen from the camera, and in the whole foreground. */
   lowness(x: number, y: number): number {
-    return Math.min(1, this.low.at(x, y) * 1.6);
+    return Math.max(Math.min(1, this.low.at(x, y) * 1.6), this.foreground(x, y));
+  }
+  /**
+   * 1 on the mass between the southern end of the open ground and the camera, as far as the picture reaches: a hero can
+   * never stand behind (south of) it, so whatever rose there would only stand in front of the lens.
+   */
+  foreground(x: number, y: number): number {
+    const n = this.south.length;
+    const at = (i: number): number => {
+      const d = y - (this.south[Math.max(0, Math.min(n - 1, i))] as number);
+      return Math.max(0, Math.min(1, d * 0.5)) * Math.max(0, Math.min(1, (13 - d) * 0.5));
+    };
+    const f = x - 0.5;
+    const i = Math.floor(f);
+    return at(i) + (at(i + 1) - at(i)) * (f - i);
   }
   height(x: number, y: number): number {
     if (this.flat) return 0;
@@ -170,7 +206,7 @@ export class Bank {
     const step = Math.min(1, (e - 0.44) / 0.16);
     const s = step * step * (3 - 2 * step);
     const deep = Math.max(0, this.deep.at(x, y) - 0.5) * 2;
-    const high = (0.5 + n * 0.55) * s + deep * (1.1 + n * 1.2) + (noise(x * 1.7, y * 1.7) - 0.5) * 0.3 * s;
+    const high = (0.5 + n * 0.55) * s + deep * (1.1 + n * 1.2) * this.rise + (noise(x * 1.7, y * 1.7) - 0.5) * 0.3 * s;
     const flat = (0.1 + n * 0.2) * s;
     const k = this.lowness(x, y);
     return Math.max(0, high + (flat - high) * k);
@@ -186,6 +222,8 @@ export interface BankStyle {
   soft: boolean;
   /** No ledge at all: the kit builds walls on the wall mass itself. */
   flat?: boolean;
+  /** How far the mass climbs behind its edge (default 1 = up to three metres; low = more of the wood stays in the picture). */
+  rise?: number;
 }
 
 export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): void {
@@ -196,7 +234,7 @@ export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankSt
 export function* buildBankSteps(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): Steps {
   if (style.flat) return;
   const { w: W, h: H } = layout;
-  const bank = new Bank(layout);
+  const bank = new Bank(layout, false, style.rise);
   const S = 0.5;
   const nx = Math.round((W + MARGIN * 2) / S) + 1;
   const ny = Math.round((H + MARGIN * 2) / S) + 1;
@@ -213,6 +251,8 @@ export function* buildBankSteps(chunks: ChunkedMesh, layout: RoomLayout, style: 
     const l = Math.hypot(dx, 1, dz);
     return [-dx / l, 1 / l, -dz / l];
   };
+  // a low bank has no height to tell its depth, so its colour does
+  const calmTop = style.rise === undefined ? 0 : Math.max(0, 1 - style.rise);
   const moss = new Color(style.top);
   const mossDark = new Color(style.topDark);
   const rock = new Color(style.rock);
@@ -238,8 +278,11 @@ export function* buildBankSteps(chunks: ChunkedMesh, layout: RoomLayout, style: 
         const n = noise((v.p[0] as number) * 1.3 + 5, (v.p[2] as number) * 1.3);
         const a = steep ? rock : moss;
         const b = steep ? rockDark : mossDark;
-        const k = Math.min(1, n * 0.7 + Math.min(0.6, (v.p[1] as number) * 0.22));
-        c.push(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
+        // the wood gets darker with every step away from the open ground
+        const away = calmTop * Math.max(0, bank.depth(v.p[0] as number, v.p[2] as number));
+        const k = Math.min(1, n * 0.7 * (1 - away) + Math.min(0.6, (v.p[1] as number) * 0.22) + away);
+        const dim = 1 - 0.3 * away;
+        c.push((a.r + (b.r - a.r) * k) * dim, (a.g + (b.g - a.g) * k) * dim, (a.b + (b.b - a.b) * k) * dim);
       }
       chunks.tri([...(t[0] as typeof A).p, ...(t[1] as typeof A).p, ...(t[2] as typeof A).p], [...(t[0] as typeof A).n, ...(t[1] as typeof A).n, ...(t[2] as typeof A).n], c, steep || !style.soft ? InkMat.Stone : InkMat.Foliage, steep ? 0.85 : 1);
     }

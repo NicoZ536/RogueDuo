@@ -65,10 +65,10 @@ export function* drawSpecialTilesSteps(ctx: Ctx, rng: Rand, tiles: Uint8Array, W
   yield* each(Tile.Bridge, (x, y) => {
     const isB = (tx: number, ty: number): boolean => tx >= 0 && ty >= 0 && tx < W && ty < H && tiles[ty * W + tx] === Tile.Bridge;
     const alongX = isB(x - 1, y) || isB(x + 1, y);
-    ctx.fillStyle = '#241a18';
+    ctx.fillStyle = st.bridge?.[2] ?? '#241a18';
     ctx.fillRect(x * S, y * S, S, S);
     for (let k = 0; k < 4; k++) {
-      ctx.fillStyle = rng.n() < 0.5 ? '#8a6c4c' : '#765a40';
+      ctx.fillStyle = rng.n() < 0.5 ? (st.bridge?.[0] ?? '#8a6c4c') : (st.bridge?.[1] ?? '#765a40');
       const o = (k + 0.08) * 0.25 * S;
       if (alongX) ctx.fillRect(x * S + o, y * S, S * 0.21, S);
       else ctx.fillRect(x * S, y * S + o, S, S * 0.21);

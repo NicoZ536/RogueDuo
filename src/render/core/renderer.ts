@@ -18,6 +18,7 @@ import type { PlayerAppearance } from '../entities/layer';
 import '../env/defaultKit';
 import '../env/kits/fluesterwald';
 import '../env/kits/generic';
+import '../env/kits/aschelande';
 import '../env/kits/shared';
 import '../env/kits/hub';
 import '../env/kits/training';
@@ -27,7 +28,7 @@ import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import '../models';
-import { getCharacterDepthMaterial, getInstancedPropMaterial, getPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
+import { getCharacterDepthMaterial, getInstancedPropMaterial, getPropMaterial, getCutPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
 import { PortraitStudio } from '../portrait/studio';
 import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange, sanitizeQuality } from '../quality';
 import { VfxSystem } from '../vfx/system';
@@ -175,6 +176,7 @@ export class Renderer implements GameRendererInternals {
       getPropMaterial().needsUpdate = true;
       getInstancedPropMaterial().needsUpdate = true;
       getTallPropMaterial().needsUpdate = true;
+      getCutPropMaterial().needsUpdate = true;
       getCharacterDepthMaterial().needsUpdate = true;
     }
     return variantChanged || postChanged;
@@ -544,6 +546,7 @@ export class Renderer implements GameRendererInternals {
     sharedCharacterUniforms.uTime.value = this.time % 1000;
     this.lightHeroes(local, partner, step);
     this.lights.applyInk(sharedCharacterUniforms, Math.min(this.dpr, this.quality.maxDpr) * this.post.currentScale);
+    sharedCharacterUniforms.uDetail.value.y = this.post.sceneHeight;
     this.post.near = rig.camera.near;
     this.post.far = rig.camera.far;
 

@@ -8,7 +8,7 @@
  * read with a cubic filter, so floods creep in soft curves. Everything drawn on the water is engraving: double
  * shore rings, caustic net, open ripple lines, rain rings, the eclipse with its corona, rings around the heroes.
  */
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, Group, LinearFilter, Mesh, RGBAFormat, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector2, Vector4 } from 'three';
 import type { IUniform } from 'three';
 import { inkShared } from '../../../ink/shared';
 
@@ -57,11 +57,13 @@ float ripples( vec2 p, float dens, float t, float amount ) {
 }
 /** Net of light: thin bright seams between slowly moving cells. */
 float caustic( vec2 p, float t ) {
-  float a = texture2D( tInkNoise, p * 0.083 + vec2( t * 0.011, - t * 0.007 ) ).b;
-  float b = texture2D( tInkNoise, p.yx * 0.071 + vec2( - t * 0.008, t * 0.012 ) ).b;
-  float c = abs( a - b );
-  float w = 0.018 + 0.02 * texture2D( tInkNoise, p * 0.021 ).a;
-  return 1.0 - smoothstep( w * 0.4, w * 1.4, c );
+  vec2 q = p + ( texture2D( tInkNoise, p * 0.11 + t * 0.004 ).rb - 0.5 ) * 0.7;
+  float a = texture2D( tInkNoise, q * 0.27 + vec2( t * 0.013, - t * 0.009 ) ).b;
+  float b = texture2D( tInkNoise, q.yx * 0.23 + vec2( - t * 0.01, t * 0.014 ) ).b;
+  float c = a - b;
+  float br = texture2D( tInkNoise, p * 0.05 ).r;
+  float w = fwidth( c ) * ( 0.7 + 0.8 * br ) + 0.002;
+  return ( 1.0 - smoothstep( w * 0.5, w * 1.5, abs( c ) ) ) * smoothstep( 0.36, 0.5, br );
 }
 /** The eclipse in the mirror: x = black disc, y = drawn corona. */
 vec2 eclipseMirror( vec3 w, float rough ) {
@@ -120,13 +122,13 @@ void main() {
   vec3 deep = uTint.rgb * ( 0.42 + 0.3 * n );
   vec3 col = mix( deep, uTint.rgb * 1.05, slope * 0.75 );
   col = mix( col, uTint.rgb * 1.9, shelf * 0.7 );
-  col *= uAmb * 1.7;
+  col *= uAmb * 2.6;
   float lines = ripples( p, 2.3, uTime, 0.28 + 0.4 * slope );
   col += ( uAmb * 0.36 + uKey * 0.05 ) * lines * ( 0.55 + 0.45 * slope );
   float ln2 = edgeLine( near + ( n - 0.5 ) * 0.22, 0.415, 1.1 ) + 0.5 * edgeLine( near + ( n - 0.5 ) * 0.26, 0.175, 1.0 );
   col += uAmb * 0.42 * ln2 * smoothstep( 0.05, 0.12, near );
   if ( uTint.a > 0.0 ) {
-    vec2 m = eclipseMirror( vWorld, 0.05 );
+    vec2 m = eclipseMirror( vWorld, 0.026 );
     col = mix( col, uInk * 0.4, m.x );
     col += uCorona.rgb * m.y * uTint.a;
   }
@@ -143,6 +145,7 @@ uniform vec4 uRoom;
 uniform vec4 uTint;     // rgb, a = mirror strength
 uniform vec4 uWeather;  // x rain, y caustics
 uniform float uDepth;   // 0 ankle .. 1 high
+uniform vec2 uCharge;   // current in the whole surface: x announced, y live
 vec4 cubic( float v ) {
   vec4 n = vec4( 1.0, 2.0, 3.0, 4.0 ) - v;
   vec4 s = n * n * n;
@@ -185,7 +188,7 @@ void main() {
   float net = uDetail.x > 0.5 ? caustic( p, uTime ) : 0.0;
   float ln = ripples( p, 2.7, uTime, 0.36 + 0.3 * uDepth );
   vec3 light = uAmb * 0.62 + uKey * 0.22 * lit;
-  float draw = clamp( net * ( 0.12 + 0.36 * lit + uWeather.y * 0.3 ) * inner + ln * 0.62 * inner, 0.0, 1.0 );
+  float draw = clamp( net * ( 0.06 + 0.26 * lit + uWeather.y * 0.14 ) * inner + ln * 0.62 * inner, 0.0, 1.0 );
   // the double ring of the shore: ink, a wet light line, and its echo further in that breathes
   float ink = edgeLine( w, 0.43, 1.7 );
   float r1 = edgeLine( w, 0.5, 1.5 );
@@ -201,15 +204,32 @@ void main() {
   }
   if ( uWeather.x > 0.0 ) draw = max( draw, rainRings( p, uTime ) * uWeather.x * 0.8 );
   vec3 col = wash;
-  vec2 m = eclipseMirror( vWorld, 0.045 );
+  vec2 m = eclipseMirror( vWorld, 0.022 );
   m *= inner * uTint.a;
-  col = mix( col, uInk * 0.5, m.x );
-  a = mix( a, 0.92, max( m.x, min( 1.0, m.y ) * 0.8 ) );
+  col = mix( col, uInk * 0.7, m.x * 0.6 );
+  a = mix( a, 0.92, max( m.x * 0.6, min( 1.0, m.y ) * 0.8 ) );
   col += uCorona.rgb * m.y;
   col = mix( col, light, draw );
   a = max( a, draw * 0.9 * step( 0.42, w ) );
   vec3 glow = ( uGlowA * lm.g * lm.g + uGlowB * lm.b * lm.b );
   col += glow * ( 0.16 + draw * 0.8 );
+  if ( uCharge.x + uCharge.y > 0.01 ) {
+    // the whole hall under current: branches of light in every direction, only where water stands
+    float t = floor( uTime * 14.0 ) * 0.137;
+    float k1 = texture2D( tInkNoise, p * 0.047 + vec2( t, 0.3 ) ).b;
+    float k2 = texture2D( tInkNoise, p.yx * 0.061 + vec2( 0.7, t * 1.3 ) ).b;
+    float k3 = texture2D( tInkNoise, p * 0.21 + t ).r;
+    float d = min( abs( k1 - 0.5 + ( k3 - 0.5 ) * 0.09 ), abs( k2 - 0.5 - ( k3 - 0.5 ) * 0.09 ) );
+    float web = 1.0 - smoothstep( 0.008, 0.024, d );
+    float halo = 1.0 - smoothstep( 0.0, 0.12, d );
+    float beat = 0.5 + 0.5 * sin( uTime * 14.0 );
+    float on = uCharge.y + uCharge.x * step( 0.55, fract( t * 3.1 ) ) * 0.8;
+    vec3 blue = uGlowA * 1.3 + vec3( 0.05, 0.12, 0.16 );
+    float fill = ( uCharge.y * 0.62 + uCharge.x * ( 0.12 + 0.2 * beat ) ) * body;
+    col = mix( col, blue * ( 0.6 + halo ), fill );
+    col = mix( col, vec3( 1.3, 1.5, 1.6 ), web * on * body );
+    a = max( a, max( fill, web * on * body ) );
+  }
   col = mix( col, uInk, ink * 0.9 );
   a = max( a, ink * 0.8 );
   gl_FragColor = vec4( col, a );
@@ -268,6 +288,8 @@ export class Liquid {
   private readonly weather: Vector4;
   private readonly weatherDeep: Vector4;
   private readonly parts: { dispose(): void }[] = [];
+  private readonly charge = new Vector2();
+  private readonly chargeTo = new Vector2();
   private moving = false;
   private levelTo = 0;
   private mirrorTo: number;
@@ -325,9 +347,10 @@ export class Liquid {
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
       g.computeBoundingSphere();
-      const m = liquidMaterial(SHALLOW_FRAG, light, { tField: field, uRoom: room, uTint: { value: this.tint }, uWeather: { value: this.weather }, uDepth: this.depth }, true);
+      const m = liquidMaterial(SHALLOW_FRAG, light, { tField: field, uRoom: room, uTint: { value: this.tint }, uWeather: { value: this.weather }, uDepth: this.depth, uCharge: { value: this.charge } }, true);
       this.shallow = new Mesh(g, m);
-      this.shallow.renderOrder = 1;
+      // under contact shadows, telegraphs and everything the effects draw
+      this.shallow.renderOrder = 0;
       this.shallow.name = 'vr.water.shallow';
       this.group.add(this.shallow);
       this.parts.push(g, m);
@@ -413,6 +436,10 @@ export class Liquid {
   setMirror(k: number): void {
     this.mirrorTo = k;
   }
+  /** Current through all shallow water (0 / 1 each). */
+  setCharge(warn: number, live: number): void {
+    this.chargeTo.set(warn, live);
+  }
   setRain(k: number): void {
     this.weather.x = k;
     this.weatherDeep.x = k;
@@ -436,6 +463,7 @@ export class Liquid {
     const e = 1 - Math.exp(-step * 1.3);
     this.level.value += (this.levelTo - this.level.value) * e;
     this.tint.w += (this.mirrorTo - this.tint.w) * e;
+    this.charge.lerp(this.chargeTo, 1 - Math.exp(-step * 12));
     this.depth.value = Math.max(0, Math.min(1, (this.level.value - 0.12) / 0.5));
     if (this.shallow) this.shallow.position.y = this.level.value;
   }

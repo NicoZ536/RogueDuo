@@ -11,7 +11,7 @@ import type { Material } from 'three';
 import { DB } from '../../data/registry';
 import { Atmosphere } from '../env/atmosphere';
 import { ModelInstance } from '../models/instance';
-import { createGroundMaterial, getInstancedPropMaterial, getPropMaterial, getTallPropMaterial } from '../models/material';
+import { createGroundMaterial, getCutPropMaterial, getInstancedPropMaterial, getPropMaterial, getTallPropMaterial } from '../models/material';
 import { getModel } from '../models/registry';
 
 /** One triangle without area, with the attributes of the static kit geometry. */
@@ -44,6 +44,7 @@ export class Warmup {
     };
     add(this.ground);
     add(getTallPropMaterial());
+    add(getCutPropMaterial());
     const prop = new Mesh(this.geometry, getPropMaterial());
     prop.receiveShadow = true;
     prop.castShadow = true; // static depth program

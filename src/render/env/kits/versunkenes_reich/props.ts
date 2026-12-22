@@ -31,13 +31,13 @@ export function plinth(w: number, h: number, seed: number): P[] {
 function fluted(h: number, r: number, seed: number): P[] {
   return [
     stone([r * 3.1, 0.22, r * 3.1], [0, 0.11, 0], seed, { color: VR.limeDark, round: 0.25 }),
-    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.5, 0.3], [r * 1.28, 0.38], [r * 1.34, 0.46], [r * 1.04, 0.56]], sides: 18, subdiv: 1, color: VR.limeLight, mat: 'stone' },
+    { shape: 'lathe', bone: B, profile: [[r * 1.42, 0.2], [r * 1.5, 0.3], [r * 1.28, 0.38], [r * 1.34, 0.46], [r * 1.04, 0.56]], sides: 16, color: VR.limeLight, mat: 'stone' },
     { shape: 'lathe', bone: B, profile: [[r, 0.54], [r * 1.02, h * 0.35], [r * 0.95, h * 0.7], [r * 0.86, h]], sides: 28, lobes: 14, lobeDepth: -0.09, color: VR.limeLight, shade: 0.94, mat: 'stone', smooth: 34 },
   ];
 }
 /** Bronze capital: a basket of curled kelp leaves under a plate. */
 function capital(y: number, r: number, seed: number): P[] {
-  const leaf: P = { shape: 'loft', bone: B, path: [[0, 0, 0, r * 0.3, 0.03], [0, 0.22, 0.05, r * 0.36, 0.03], [0, 0.4, 0.16, r * 0.24, 0.028], [0, 0.42, 0.26, r * 0.1, 0.02]], side: [1, 0, 0], sides: 5, subdiv: 1, color: VR.verdi, mat: 'metal' };
+  const leaf: P = { shape: 'loft', bone: B, path: [[0, 0, 0, r * 0.3, 0.03], [0, 0.22, 0.05, r * 0.36, 0.03], [0, 0.4, 0.16, r * 0.24, 0.028], [0, 0.42, 0.26, r * 0.1, 0.02]], side: [1, 0, 0], sides: 4, subdiv: 0, capStart: 'none', capEnd: 'none', color: VR.verdi, mat: 'metal' };
   return [
     { shape: 'lathe', bone: B, profile: [[r * 0.86, y], [r * 1.02, y + 0.05], [r * 0.84, y + 0.1], [r * 0.95, y + 0.4], [r * 1.36, y + 0.5]], sides: 14, color: VR.verdiDark, mat: 'metal' },
     ...radial(leaf, 8, r * 0.82, { y: y + 0.08 }),

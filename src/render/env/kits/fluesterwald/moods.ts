@@ -3,7 +3,7 @@
  *
  *   clearing  lichtung     noon under a black sun: broad gold pools, olive shade, flowers
  *   temple    tempelruine  pale stone in violet daylight, amber lanterns, silver leaves
- *   grove     dunkelhain   closed canopy: teal shade, light only from mushrooms and fireflies
+ *   grove     dunkelhain   moonlit teal night: a pale, calm floor between dark trunks, silver pools along the way
  *   roots     wurzelpfad   copper autumn: red earth, honey light, leaves always falling
  *   marsh     sumpf        sallow haze over jade water, a low washed-out sun
  *   roses     dornenhof    the queen's court: dusk rose, wine-dark shade
@@ -28,9 +28,9 @@ export const CLEARING: LightProfile = deriveLightProfile('fluesterwald', null, {
   fog: { color: 0x15142a, density: 0.013 },
   background: 0x0a0912,
   shadowStrength: 1,
-  grading: { exposure: 1.2, lift: [0.012, 0.01, 0.02], gamma: [1, 1, 1], gain: [1.02, 1.0, 0.97], tint: 0xffffff, saturation: 0.92, contrast: 1.04 },
+  grading: { exposure: 1.34, lift: [0.012, 0.01, 0.02], gamma: [1, 1, 1], gain: [1.02, 1.0, 0.97], tint: 0xffffff, saturation: 0.92, contrast: 1.04 },
   bloom: { threshold: 1.05, knee: 0.5, intensity: 0.8 },
-  vignette: { intensity: 0.55, color: 0x07050d },
+  vignette: { intensity: 0.4, color: 0x07050d },
   ink: { color: 0x160f24, corona: 0xffd58a, coronaStrength: 1.4, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.7, outline: 0.94, crease: 0.45, glowA: 0x35c8b8, glowB: 0xff9a4a },
 });
 
@@ -42,7 +42,7 @@ export const TEMPLE = profile('temple', {
   ambient: { sky: 0x8c90b2, ground: 0x544e64, intensity: 1.7 },
   rim: { color: 0x9698c0, intensity: 1.05, azimuth: 58, elevation: 28 },
   fog: { color: 0x171430, density: 0.013 },
-  grading: { exposure: 1.18, lift: [0.012, 0.01, 0.026], gamma: [1, 1, 1], gain: [1.0, 1.0, 1.02], tint: 0xffffff, saturation: 0.94, contrast: 1.06 },
+  grading: { exposure: 1.36, lift: [0.012, 0.01, 0.026], gamma: [1, 1, 1], gain: [1.0, 1.0, 1.02], tint: 0xffffff, saturation: 0.94, contrast: 1.06 },
 });
 export const GROVE = profile('grove', {
   key: { color: 0xdce6f0, intensity: 3.6 },
@@ -50,9 +50,9 @@ export const GROVE = profile('grove', {
   rim: { color: 0x6aa2ac, intensity: 1.0, azimuth: 58, elevation: 28 },
   fog: { color: 0x08151e, density: 0.022 },
   background: 0x04090e,
-  grading: { exposure: 1.18, lift: [0.006, 0.014, 0.024], gamma: [1, 1, 1], gain: [0.95, 1.0, 1.02], tint: 0xffffff, saturation: 0.86, contrast: 1.07 },
+  grading: { exposure: 1.4, lift: [0.006, 0.014, 0.024], gamma: [1, 1, 1], gain: [0.95, 1.0, 1.02], tint: 0xffffff, saturation: 0.86, contrast: 1.07 },
   bloom: { threshold: 1.0, knee: 0.5, intensity: 0.95 },
-  vignette: { intensity: 0.6, color: 0x03060a },
+  vignette: { intensity: 0.42, color: 0x03060a },
   ink: { color: 0x0b1020, corona: 0xfff0c8, coronaStrength: 1.2, hatch: 0.92, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: FW.cyan, glowB: 0xff8644 },
 });
 export const ROOTS = profile('roots', {
@@ -61,7 +61,7 @@ export const ROOTS = profile('roots', {
   rim: { color: 0x9c8c90, intensity: 0.95, azimuth: 58, elevation: 28 },
   fog: { color: 0x1c1220, density: 0.014 },
   background: 0x0e080c,
-  grading: { exposure: 1.18, lift: [0.018, 0.01, 0.014], gamma: [1, 1, 1], gain: [1.04, 0.99, 0.94], tint: 0xffffff, saturation: 0.88, contrast: 1.05 },
+  grading: { exposure: 1.36, lift: [0.018, 0.01, 0.014], gamma: [1, 1, 1], gain: [1.04, 0.99, 0.94], tint: 0xffffff, saturation: 0.88, contrast: 1.05 },
   ink: { color: 0x1c0f1a, corona: 0xffcf80, coronaStrength: 1.4, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.7, outline: 0.94, crease: 0.45, glowA: 0x35c8b8, glowB: 0xff9440 },
 });
 export const MARSH = profile('marsh', {
@@ -70,7 +70,7 @@ export const MARSH = profile('marsh', {
   rim: { color: 0x90a69a, intensity: 0.9, azimuth: 58, elevation: 28 },
   fog: { color: 0x141c1a, density: 0.02 },
   background: 0x080d0b,
-  grading: { exposure: 1.18, lift: [0.014, 0.018, 0.014], gamma: [1, 1, 1], gain: [1.0, 1.02, 0.93], tint: 0xffffff, saturation: 0.86, contrast: 1.03 },
+  grading: { exposure: 1.36, lift: [0.014, 0.018, 0.014], gamma: [1, 1, 1], gain: [1.0, 1.02, 0.93], tint: 0xffffff, saturation: 0.86, contrast: 1.03 },
   ink: { color: 0x101a1c, corona: 0xf2e8a0, coronaStrength: 1.3, hatch: 0.88, hatchPeriod: 3.0, stipple: 0.8, outline: 0.94, crease: 0.45, glowA: 0x3fd8b0, glowB: 0xffa850 },
 });
 export const ROSES = profile('roses', {
@@ -79,7 +79,7 @@ export const ROSES = profile('roses', {
   rim: { color: 0x9a86a0, intensity: 1.0, azimuth: 58, elevation: 28 },
   fog: { color: 0x1c0f22, density: 0.014 },
   background: 0x0e070f,
-  grading: { exposure: 1.18, lift: [0.018, 0.008, 0.018], gamma: [1, 1, 1], gain: [1.03, 0.98, 0.98], tint: 0xffffff, saturation: 0.86, contrast: 1.06 },
+  grading: { exposure: 1.36, lift: [0.018, 0.008, 0.018], gamma: [1, 1, 1], gain: [1.03, 0.98, 0.98], tint: 0xffffff, saturation: 0.86, contrast: 1.06 },
   ink: { color: 0x1c0c20, corona: 0xffc896, coronaStrength: 1.4, hatch: 0.9, hatchPeriod: 3.0, stipple: 0.7, outline: 0.94, crease: 0.45, glowA: 0xa886b0, glowB: 0xff9a5a },
 });
 export const HEART = profile('heart', {
@@ -88,7 +88,7 @@ export const HEART = profile('heart', {
   rim: { color: 0x86a09c, intensity: 1.0, azimuth: 58, elevation: 28 },
   fog: { color: 0x0e1820, density: 0.014 },
   background: 0x070b0f,
-  grading: { exposure: 1.2, lift: [0.01, 0.014, 0.018], gamma: [1, 1, 1], gain: [1.02, 1.0, 0.95], tint: 0xffffff, saturation: 0.88, contrast: 1.07 },
+  grading: { exposure: 1.4, lift: [0.01, 0.014, 0.018], gamma: [1, 1, 1], gain: [1.02, 1.0, 0.95], tint: 0xffffff, saturation: 0.88, contrast: 1.07 },
   bloom: { threshold: 1.0, knee: 0.5, intensity: 0.95 },
   ink: { color: 0x0f1420, corona: 0xffcf80, coronaStrength: 1.5, hatch: 0.92, hatchPeriod: 3.0, stipple: 0.75, outline: 0.94, crease: 0.45, glowA: 0x3fd0a8, glowB: 0xffa040 },
 });
@@ -151,18 +151,18 @@ export const TEMPLE_GROUND: GroundStyle = {
 };
 export const GROVE_GROUND: GroundStyle = {
   ...CLEARING_GROUND,
-  earth: '#62706f',
-  earthDark: '#485558',
-  earthLight: '#76897f',
+  earth: '#7c8b8c',
+  earthDark: '#647476',
+  earthLight: '#93a39c',
   moss: '#50745e',
   mossDark: '#33504a',
-  stone: '#7f8a88',
-  stoneLight: '#a1aaa0',
-  stoneDark: '#586064',
+  stone: '#98a4a4',
+  stoneLight: '#bcc6be',
+  stoneDark: '#727e84',
   leaf: ['#6f7a52', '#4f6652', '#8a7a52', '#3f5a58'],
   waterBed: '#1c2a36',
   ink: '#0f1422',
-  baseLight: 0.16,
+  baseLight: 0.27,
   tufts: 3.2,
   leaves: 0.9,
   puddles: 0.004,

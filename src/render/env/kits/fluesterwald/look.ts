@@ -92,10 +92,41 @@ const EDGE: Record<FwTheme, EdgeSpec> = {
   },
 };
 
+/**
+ * The lower rim of the picture: undergrowth between the open ground and the camera. Low and dark, so it frames the
+ * fight and carries the buttons without hiding anything.
+ */
+function foreground(theme: FwTheme, s: string): Species[] {
+  const base = { from: 0.86, to: 1.01, low: true, front: true, reach: 7 } as const;
+  const own: Partial<Record<FwTheme, Species[]>> = {
+    temple: [
+      { ...base, id: 'fw_ruin_wall', spacing: 5.0, density: 0.1, scale: [1.0, 1.3], tint: 0.62, sink: 0.55, faces: true, squash: 0.5 },
+      { ...base, id: 'fw_ruin_pillar_broken', spacing: 5.5, density: 0.07, scale: [1.0, 1.3], tint: 0.62, sink: 0.5, squash: 0.5 },
+    ],
+    grove: [
+      { ...base, id: 'fw_bramble', spacing: 3.0, density: 0.16, scale: [1.2, 1.9], tint: 0.7, sink: 0.05, squash: 0.55 },
+      { ...base, id: 'fw_glowshroom', spacing: 5.5, density: 0.06, scale: [1.2, 1.8], tint: 0.9 },
+    ],
+    roots: [{ ...base, id: 'fw_root_bow', spacing: 4.0, density: 0.12, scale: [1.0, 1.6], tint: 0.66, sink: 0.2, squash: 0.35 }],
+    marsh: [{ ...base, id: 'fw_reeds', spacing: 1.2, density: 0.55, scale: [0.9, 1.3], tint: 0.7, detail: true, squash: 0.6 }],
+    roses: [{ ...base, id: 'fw_thorn_wall', spacing: 3.2, density: 0.14, scale: [1.0, 1.5], tint: 0.62, sink: 0.1, faces: true, squash: 0.4 }],
+    heart: [{ ...base, id: 'fw_root_bow', spacing: 4.0, density: 0.12, scale: [1.0, 1.7], tint: 0.66, sink: 0.2, squash: 0.35 }],
+  };
+  return [
+    ...(own[theme] ?? []),
+    { ...base, id: 'fw_rock_mossy', spacing: 4.4, density: 0.09, scale: [1.2, 2.0], tint: 0.58, sink: 0.15, squash: 0.6 },
+    { ...base, id: 'fw_stump', spacing: 6.0, density: 0.05, scale: [1.1, 1.7], tint: 0.6, sink: 0.1, squash: 0.7 },
+    { ...base, id: 'fw_bush' + s, spacing: 2.1, density: 0.3, scale: [1.2, 2.0], tint: theme === 'grove' ? 0.74 : 0.62, sink: 0.08, squash: 0.66 },
+    { ...base, id: 'fw_fern', spacing: 1.7, density: 0.4, scale: [1.3, 2.0], tint: 0.54, detail: true, squash: 0.8 },
+    { ...base, id: 'fw_grass', spacing: 0.9, density: 0.5, scale: [1.0, 1.5], tint: 0.64, detail: true },
+  ];
+}
+
 function forest(theme: FwTheme): Species[] {
   const s = WOOD[theme].suffix;
   const e = EDGE[theme];
   const list: Species[] = [
+    ...foreground(theme, s),
     { id: 'fw_tree_giant' + s, from: 0.66, to: 1.01, spacing: 7.5, density: e.giants, scale: [0.8, 1.15], tint: 0.88, tall: true, sink: 0.35, clear: 1.7, faces: true, veil: 5 },
     ...(e.extra ?? []),
     { id: 'fw_tree' + s, from: 0.62, to: 1.01, spacing: 2.7, density: e.trees, scale: [1.0, 1.45], tint: 0.9, tall: true, sink: 0.25, veil: 6.5 },
@@ -115,6 +146,8 @@ function forest(theme: FwTheme): Species[] {
 
 interface ThemeLook {
   profile: LightProfile;
+  /** Brightness of the open ground in the shade (0..1 of the lit tone). */
+  shade: number;
   ground: GroundStyle;
   bank: BankStyle;
   pools: RegionLook['pools'];
@@ -123,50 +156,57 @@ interface ThemeLook {
 const LOOKS: Record<FwTheme, ThemeLook> = {
   clearing: {
     profile: CLEARING,
+    shade: 0.8,
     ground: CLEARING_GROUND,
-    bank: { top: 0x74824c, topDark: 0x46573f, rock: 0x857c6c, rockDark: 0x5c5552, soft: true },
+    bank: { top: 0x74824c, topDark: 0x46573f, rock: 0x857c6c, rockDark: 0x5c5552, soft: true, rise: 0.45 },
     pools: { radius: 6.6, strength: 0.76, per100: 1.5, small: 0.68, onPath: 0.9 },
     atmosphere: { mist: 0.5, mistColor: 0xb9b8b8, shafts: 5, shaftStrength: 0.17, motes: 110, moteColor: 0xffd58a, blink: 0.25, leaves: 30, leafColor: 0x9a8a48 },
   },
   temple: {
     profile: TEMPLE,
+    shade: 0.8,
     ground: TEMPLE_GROUND,
-    bank: { top: 0x6c7566, topDark: 0x474f56, rock: 0x9a948c, rockDark: 0x68626c, soft: true },
+    bank: { top: 0x6c7566, topDark: 0x474f56, rock: 0x9a948c, rockDark: 0x68626c, soft: true, rise: 0.45 },
     pools: { radius: 5.6, strength: 0.74, per100: 1.2, small: 0.66, onPath: 0.9 },
     atmosphere: { mist: 0.5, mistColor: 0xb4b2d2, shafts: 6, shaftStrength: 0.2, motes: 120, moteColor: 0xffe2b0, blink: 0.1, leaves: 18, leafColor: 0x9aa08c },
   },
   grove: {
     profile: GROVE,
+    shade: 0.86,
     ground: GROVE_GROUND,
-    bank: { top: 0x3f6056, topDark: 0x263c42, rock: 0x5a686e, rockDark: 0x38444e, soft: true },
-    pools: { radius: 2.8, strength: 0.5, per100: 0.35, small: 0.5, onPath: 0.9 },
-    atmosphere: { mist: 0.95, mistColor: 0x7fa6b4, shafts: 3, shaftStrength: 0.09, motes: 160, moteColor: FW.cyan, blink: 1, leaves: 20, leafColor: 0x4a6a58 },
+    bank: { top: 0x3f6056, topDark: 0x263c42, rock: 0x5a686e, rockDark: 0x38444e, soft: true, rise: 0.45 },
+    pools: { radius: 5.4, strength: 0.72, per100: 1.3, small: 0.66, onPath: 0.9 },
+    atmosphere: { mist: 0.7, mistColor: 0x8fb4c0, shafts: 4, shaftStrength: 0.07, motes: 160, moteColor: FW.cyan, blink: 1, leaves: 20, leafColor: 0x4a6a58 },
   },
   roots: {
     profile: ROOTS,
+    shade: 0.86,
     ground: ROOTS_GROUND,
-    bank: { top: 0x80684c, topDark: 0x574742, rock: 0x86766a, rockDark: 0x5a4c49, soft: true },
+    bank: { top: 0x80684c, topDark: 0x574742, rock: 0x86766a, rockDark: 0x5a4c49, soft: true, rise: 0.45 },
     pools: { radius: 5.4, strength: 0.74, per100: 1.4, small: 0.66, onPath: 0.9 },
     atmosphere: { mist: 0.45, mistColor: 0xc8a898, shafts: 6, shaftStrength: 0.2, motes: 80, moteColor: 0xffc070, blink: 0.1, leaves: 95, leafColor: 0xb8662e },
   },
   marsh: {
     profile: MARSH,
+    shade: 0.86,
     ground: MARSH_GROUND,
-    bank: { top: 0x7c8450, topDark: 0x4e5a42, rock: 0x6c6a58, rockDark: 0x484a42, soft: true },
+    bank: { top: 0x7c8450, topDark: 0x4e5a42, rock: 0x6c6a58, rockDark: 0x484a42, soft: true, rise: 0.45 },
     pools: { radius: 5.0, strength: 0.7, per100: 1.1, small: 0.62, onPath: 0.9 },
     atmosphere: { mist: 1.35, mistColor: 0xb4c49a, shafts: 3, shaftStrength: 0.12, motes: 150, moteColor: 0xc8f08a, blink: 0.8, leaves: 6, leafColor: 0x8a8648 },
   },
   roses: {
     profile: ROSES,
+    shade: 0.84,
     ground: ROSES_GROUND,
-    bank: { top: 0x666450, topDark: 0x454346, rock: 0x86807c, rockDark: 0x584c58, soft: true },
+    bank: { top: 0x666450, topDark: 0x454346, rock: 0x86807c, rockDark: 0x584c58, soft: true, rise: 0.45 },
     pools: { radius: 8, strength: 0.78, per100: 0.9, small: 0.62, onPath: 0.9 },
     atmosphere: { mist: 0.45, mistColor: 0xb4a4b4, shafts: 4, shaftStrength: 0.16, motes: 90, moteColor: 0xffc0a0, blink: 0.2, leaves: 80, leafColor: 0xa03a48 },
   },
   heart: {
     profile: HEART,
+    shade: 0.84,
     ground: HEART_GROUND,
-    bank: { top: 0x64704f, topDark: 0x3f4c42, rock: 0x74705e, rockDark: 0x4a4a48, soft: true },
+    bank: { top: 0x64704f, topDark: 0x3f4c42, rock: 0x74705e, rockDark: 0x4a4a48, soft: true, rise: 0.45 },
     // a stage: one great pool of light around the ritual circle
     pools: { radius: 8, strength: 0.76, per100: 0.8, small: 0.6, onPath: 0.6 },
     atmosphere: { mist: 0.7, mistColor: 0x9ab8a8, shafts: 5, shaftStrength: 0.11, motes: 150, moteColor: 0xffc860, blink: 0.6, leaves: 45, leafColor: 0xb8883e },
@@ -186,10 +226,12 @@ export function fluesterwaldLook(layout: RoomLayout): RegionLook {
     bank: t.bank,
     species: forest(theme),
     groundInfo: GROUND_INFO,
+    groundShade: t.shade,
     growth: { color: TONES[tones].moss, amount: theme === 'temple' ? 0.8 : 1 },
     pools: t.pools,
     atmosphere: t.atmosphere,
     tall: /tree|arch|gate_living|giant_shroom|pillar(?!_broken)|statue|banner|canopy/,
+    propTint: theme === 'grove' ? (v) => (/fern|bush|grass/.test(v) ? 0.78 : 1) : undefined,
     lowStandIn: (v) => (/tree|shroom/.test(v) ? 'fw_bush' + suffix : v),
     remap: (v) => (suffix && /^fw_(tree|bush|tree_giant|root_arch|gate_living)$/.test(v) ? v + suffix : theme === 'marsh' && v === 'fw_tree_dead' ? 'fw_tree_dead_marsh' : theme === 'roses' && v === 'fw_bramble' ? 'fw_rose_bramble' : v),
   };
