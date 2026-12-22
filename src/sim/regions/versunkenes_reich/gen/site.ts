@@ -55,6 +55,8 @@ export interface Composition {
   scenes: { x: number; y: number; r: number }[];
   /** Small islands that only a raft reaches: they keep their coffer and are never filled up. */
   islands: { x: number; y: number; r: number }[];
+  /** Stations and camera marks of calm rooms by tag ('chest', 'altar', 'npc' …). */
+  spots: Record<string, Point>;
 }
 
 export class Site {
@@ -73,7 +75,7 @@ export class Site {
     this.w = l.w;
     this.h = l.h;
     this.noise = new Noise(l.seed | 0);
-    this.c = { id, spawn: { x: l.w / 2, y: l.h - 4.5 }, exits: [], areas: [], lanes: [], basins: [], rafts: [], sluices: [], landmark: null, columns: [], fixtures: [], scenes: [], islands: [] };
+    this.c = { id, spawn: { x: l.w / 2, y: l.h - 4.5 }, exits: [], areas: [], lanes: [], basins: [], rafts: [], sluices: [], landmark: null, columns: [], fixtures: [], scenes: [], islands: [], spots: {} };
     l.tiles.fill(Tile.Wall);
   }
 
@@ -186,6 +188,9 @@ export class Site {
     this.c.areas.push({ role, x, y, rx, ry });
     return { x, y };
   }
+  spot(tag: string, x: number, y: number): Point {
+    return (this.c.spots[tag] = { x, y });
+  }
   nook(x: number, y: number, r = 2.6): void {
     this.area('nook', x, y, r, r);
   }
@@ -242,6 +247,7 @@ export function mirror(l: RoomLayout, c: Composition): void {
   c.columns.forEach(mx);
   c.scenes.forEach(mx);
   c.islands.forEach(mx);
+  Object.values(c.spots).forEach(mx);
   if (c.landmark) mx(c.landmark);
   for (const f of c.fixtures) {
     mx(f);

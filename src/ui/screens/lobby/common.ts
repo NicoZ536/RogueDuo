@@ -1,6 +1,6 @@
 /** Lobby building blocks shared by the host / join / room screens. */
 import type { AppContext } from '@/app/api';
-import { LOBBY_ERROR_TEXT, type LobbyError, type NetMessage, type NetSession } from '@/net/api';
+import { LOBBY_ERROR_TEXT, type LobbyError, type ManualHandshake, type NetMessage, type NetSession } from '@/net/api';
 import { qrSvg } from '@/net/qr';
 import type { ClassId } from '@/shared/ids';
 import { button, panelFrame } from '../../core/components';
@@ -67,6 +67,18 @@ export function setLobbyStartHooks(partial: Partial<LobbyStartHooks>): void {
 
 export function lobbyStartHooks(): LobbyStartHooks {
   return hooks;
+}
+
+// Sessions that were connected by the serverless QR exchange can only be reconnected by repeating it.
+const handshakes = new WeakMap<NetSession, ManualHandshake>();
+
+export function rememberHandshake(session: NetSession, handshake: ManualHandshake): void {
+  handshakes.set(session, handshake);
+}
+
+/** The QR exchange driver of a session, null when a signaling service reconnects it. */
+export function handshakeOf(session: NetSession | null): ManualHandshake | null {
+  return session ? (handshakes.get(session) ?? null) : null;
 }
 
 // The lobby session survives screen changes inside the lobby flow (host/join → room).

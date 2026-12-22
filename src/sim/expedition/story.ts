@@ -9,7 +9,7 @@
  *   - a line advances when every connected player sent `dialogNext`, 4 s after the first confirmation, or after
  *     the line's timeout (a missing client never blocks the run)
  *   - after the last line the available choices (requiresFlag / notFlag) are voted on with `vote`; RunState.votes
- *     mirrors the votes. When all connected players voted (or 40 s passed) the choice is resolved: different
+ *     mirrors the votes. When all connected players voted (or, with a partner, 40 s passed) the choice is resolved: different
  *     votes → the host's soul die picks one of them at random (RunState.voteResult.tie, 'announce' event)
  *   - setFlags of the dialog and of the chosen option are applied through the host, rewards granted, `next`
  *     continues with another dialog
@@ -341,7 +341,9 @@ export class StoryRunner {
     }
     let all = true;
     for (let i = 0; i < 2; i++) if (this.connected(i) && w.run.votes[i] < 0) all = false;
-    if (all || this.t >= VOTE_TIMEOUT) this.resolveVote();
+    // the limit only protects a partner who is waiting: alone, a decision takes as long as it takes
+    const waiting = this.connected(0) && this.connected(1);
+    if (all || (waiting && this.t >= VOTE_TIMEOUT)) this.resolveVote();
   }
 
   /** Returns true when the command was consumed. */

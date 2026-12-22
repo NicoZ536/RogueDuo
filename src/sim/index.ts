@@ -18,6 +18,7 @@ import './scenes/arena';
 import './world';
 import './expedition';
 import './scripts';
+import './regions/aschelande';
 import './regions/versunkenes_reich';
 
 export { createGameSim, GameSimImpl } from './sim';

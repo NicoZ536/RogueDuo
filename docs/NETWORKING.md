@@ -131,6 +131,10 @@ Nach einem Verbindungsabbruch können dieselben Sitzungen den Austausch wiederho
 die Sitzung wird dann fortgesetzt, nicht neu begonnen. Der Austausch muss innerhalb von `reconnectWindowMs` begonnen
 werden; solange er läuft, bleibt das Fenster bis zu 3 min offen (`manualAnswerWaitMs`).
 
+**Neu verbinden im Spiel:** Reißt eine Offline-Sitzung ab, kann kein Vermittlungsdienst helfen. Das Abbruch-Fenster zeigt dann
+„Per QR neu verbinden“ (`src/ui/game/reconnectQr.ts`): beide wiederholen den Code-Tausch, die laufende Sitzung geht weiter. Geprüft mit
+`tests/e2e/app/offline-rejoin.cjs` (zwei Seiten, echte `RTCPeerConnection`, Codes per Kopieren/Einfügen).
+
 ### 2.3 Lokal
 
 `BroadcastChannel('rde1-local-<Code>')`, unverschlüsselt (verlässt den Browser nicht). Dient `net-harness.html`

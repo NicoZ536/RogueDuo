@@ -9,7 +9,7 @@ import type { BossDef, EffectOp, EnemyAttackDef, EnemyDef, ModBundle } from '../
 import { DAMAGE_TYPES, STATUS_IDS } from '../../../../src/shared/ids';
 import { ICON_GLYPHS, ICON_TINTS } from '../../../../src/shared/icons';
 import { AL_BOSSES, AL_ENEMIES, AL_PROJECTILES, AL_ZONES, BOSS_MALGRATH } from '../../../../src/data/content/enemies/aschelande';
-import { AL_BOONS, AL_HAZARDS, AL_MODIFIERS, AL_PROPS, AL_REGION, AL_WORLD_ZONES } from '../../../../src/data/content/world/aschelande';
+import { AL_BOONS, AL_HAZARDS, AL_INTERACTABLES, AL_MODIFIERS, AL_PROPS, AL_REGION, AL_WORLD_ZONES } from '../../../../src/data/content/world/aschelande';
 
 const EXPECTED_ENEMIES = [
   'al_aschling',
@@ -89,12 +89,16 @@ const LIBRARY_PATTERNS = new Set([
 ]);
 const LIBRARY_MECHANICS = new Set(['rune_channel', 'soul_tether', 'split_soak', 'add_waves', 'arena_hazard_cycle', 'weak_point']);
 /** Custom attack patterns / mechanics documented in docs/regions/aschelande.md. */
-const CUSTOM_PATTERNS = new Set(['al_asche_wecken', 'al_sprengfass', 'al_salve', 'al_brandmal', 'al_scheiterhaufen', 'al_becken_loeschen', 'al_appell_scheiterhaufen']);
-const CUSTOM_MECHANICS = new Set(['al_geysir_panzerbruch', 'al_loeschketten', 'al_glutbecken', 'al_schrumpfender_hof']);
+const CUSTOM_PATTERNS = new Set([
+  'al_asche_wecken', 'al_sprengfass', 'al_feuersaeule', 'al_streuwurf', 'al_letzte_oelung', 'al_marschallsturm', 'al_kettenzug', 'al_salve', 'al_brandmal',
+  'al_appell', 'al_appell_scheiterhaufen', 'al_scheiterhaufen', 'al_becken_loeschen', 'al_zehntausend',
+]);
+const CUSTOM_MECHANICS = new Set(['al_geysir_zyklus', 'al_geysir_panzerbruch', 'al_mal_anker', 'al_kasernenhof', 'al_loeschketten', 'al_glutbecken', 'al_schrumpfender_hof']);
 const LIBRARY_HAZARD_SCRIPTS = new Set([
   'periodic_zone', 'eruption', 'current', 'quicksand', 'snare', 'darkness', 'cloud', 'tile_toggle', 'collapse', 'teleporter',
   'gravity_well', 'electrified_water', 'random_strike', 'slippery', 'freezing',
 ]);
+const CUSTOM_HAZARD_SCRIPTS = new Set(['al_lava', 'al_geysir', 'al_brechende_bruecke', 'al_fire_spread']);
 
 const ALL: (EnemyDef | BossDef)[] = [...AL_ENEMIES, ...AL_BOSSES];
 const ID_RE = /^[a-z0-9_]+$/;
@@ -405,10 +409,14 @@ describe('aschelande: bosses', () => {
     expect(ketten?.params.window).toBe(3);
     expect(ketten?.params.echoHold).toBe(20);
     expect(b.attacks.find((a) => a.pattern === 'enrage')?.id).toBe('boss_malgrath_letzter_befehl');
-    // chain follow-ups are indices into the attack list
+    // the chain throw is followed by a hew, from Veteran on also by a volley; follow-ups are never picked on their own
     const wurf = b.attacks.find((a) => a.id === 'boss_malgrath_kettenwurf');
-    expect(b.attacks[wurf?.params.chainAttack ?? -1]?.id).toBe('boss_malgrath_hieb');
-    expect(b.attacks[wurf?.params.chainAttack2 ?? -1]?.id).toBe('boss_malgrath_befehl_feuer');
+    const hieb = b.attacks.find((a) => a.id === wurf?.chain);
+    const salve = b.attacks.find((a) => a.id === hieb?.chain);
+    expect(hieb?.id).toBe('boss_malgrath_kettenhieb');
+    expect(salve?.id).toBe('boss_malgrath_kettensalve');
+    expect([hieb?.weight, salve?.weight]).toEqual([0, 0]);
+    expect(salve?.minDifficulty).toBe(1);
     expect(b.attacks.find((a) => a.id === 'boss_malgrath_die_zehntausend')?.ngPlus).toBe(true);
     expect(b.attacks.find((a) => a.id === 'boss_malgrath_appell')?.summon).toBe('al_glutsoldat');
   });
@@ -417,7 +425,9 @@ describe('aschelande: bosses', () => {
     const p = DB.enemies.get('al_mb_aschepriester');
     const mark = p.attacks.find((a) => a.pattern === 'split_soak');
     expect(mark?.params.sharedMul).toBe(0.5);
-    expect(mark?.params.soloAnchors).toBe(4);
+    expect(p.attacks.find((a) => a.pattern === 'al_mal_anker')?.params.anchors).toBe(4);
+    // the companion decides the solo share before the library mechanic resolves the mark
+    expect(isBossDef(p) && p.phases[1].mechanics).toEqual(['al_mal_anker', 'split_soak']);
     expect(mark?.windup).toBe(4);
   });
 });
@@ -483,7 +493,7 @@ describe('aschelande: hazards, props, boons, modifiers', () => {
     expect(AL_HAZARDS.map((h) => h.id)).toEqual(EXPECTED_HAZARDS);
     expect(AL_REGION.hazards).toEqual(EXPECTED_HAZARDS);
     for (const h of AL_HAZARDS) {
-      expect(LIBRARY_HAZARD_SCRIPTS.has(h.script) || h.script === 'al_fire_spread', `${h.id}: script ${h.script}`).toBe(true);
+      expect(LIBRARY_HAZARD_SCRIPTS.has(h.script) || CUSTOM_HAZARD_SCRIPTS.has(h.script), `${h.id}: script ${h.script}`).toBe(true);
       expect(germanText(h.name) && germanText(h.desc, 30), h.id).toBe(true);
       expect(Object.keys(h.params).length, h.id).toBeGreaterThanOrEqual(4);
       for (const v of Object.values(h.params)) expect(Number.isFinite(v), h.id).toBe(true);
@@ -562,6 +572,15 @@ describe('aschelande: hazards, props, boons, modifiers', () => {
       expect(m.risk, m.id).toBeLessThanOrEqual(0.5);
       expect(germanText(m.script), m.id).toBe(true);
     }
+  });
+
+  it('registers the interactables of the boss yard', () => {
+    for (const it of AL_INTERACTABLES) {
+      expect(DB.interactables.get(it.id)).toBe(it);
+      expect(germanText(it.name) && germanText(it.prompt), it.id).toBe(true);
+    }
+    expect(DB.interactables.get('al_glutbecken').holdTime).toBe(2);
+    expect(DB.interactables.get('al_winde').holdTime).toBe(1);
   });
 
   it('uses only valid icons in effect payloads of bosses', () => {

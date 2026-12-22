@@ -6,6 +6,7 @@
  */
 import type { AppContext } from '@/app/api';
 import type { Settings } from '@/save/schema';
+import { HUD_USER_MAX, HUD_USER_MIN } from '@/input/scale';
 import { field, segmented, slider, textInput, toggle } from '../../core/components';
 import { fmtPercent } from '../../core/format';
 
@@ -16,6 +17,7 @@ export const SETTING_RANGES = {
   /** Fraction of the joystick radius. */
   joystickDeadzone: { min: 0, max: 0.4, step: 0.01 },
   sensitivity: { min: 0.5, max: 1.5, step: 0.05 },
+  hudScale: { min: HUD_USER_MIN, max: HUD_USER_MAX, step: 0.05 },
   buttonScale: { min: 0.7, max: 1.4, step: 0.05 },
   buttonOpacity: { min: 0.3, max: 1, step: 0.05 },
   screenShake: { min: 0, max: 1, step: 0.05 },

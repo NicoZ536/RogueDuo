@@ -20,6 +20,7 @@ import type { PlayerCommand, PlayerInput, RunState, SimEvent } from '@/sim/api';
 import { button } from '../core/components';
 import { h } from '../core/dom';
 import { hasPanel } from '../core/registry';
+import { handshakeOf } from '../screens/lobby/common';
 import { Screen } from '../core/view';
 import { Hud } from '../hud/hud';
 import { findEntity } from '../hud/world';
@@ -28,6 +29,7 @@ import { CutscenePlayer } from './cutsceneView';
 import { DialogBox, DialogController, openChoices } from './dialog';
 import { HintMachine, Hints, type HintId, type HintSituation } from './hints';
 import { BoonChoice, EventRoom, ResultsOverlay } from './overlays';
+import { ReconnectQr } from './reconnectQr';
 
 /** Interactable kinds that open the merchant panel when used. */
 const SHOP_KINDS = new Set(['merchant', 'shop']);
@@ -35,6 +37,8 @@ const SHOP_KINDS = new Set(['merchant', 'shop']);
 const HUB_TOASTS = ['portal-proposal', 'portal-ready'] as const;
 /** Seconds after a hit during which coach marks and ability names stay away. */
 const PRESSURE_SECONDS = 3;
+/** Seconds the net layer keeps a session open while the players exchange codes (tuning.manualAnswerWaitMs). */
+const CODE_EXCHANGE_SECONDS = 180;
 /** Moments after a viewport change at which it is measured again: iOS reports the final size late. */
 const SETTLE_MS = [80, 250, 600] as const;
 
@@ -73,6 +77,7 @@ export class GameScreen extends Screen {
   private readonly canvasHost = h('div.rdg-canvas');
   private shopBtn!: HTMLButtonElement;
   private client: GameClient | null = null;
+  private codeView: ReconnectQr | null = null;
   private unbind: (() => void) | null = null;
   private runRef: RunState | null = null;
   private rev = -1;
@@ -129,6 +134,8 @@ export class GameScreen extends Screen {
       onPause: () => this.openPause(),
       onOpenPanel: (id) => void this.ui.openPanel(id),
       onLeave: () => this.leave(),
+      canRejoinByCode: () => handshakeOf(this.client?.session ?? null) !== null,
+      onRejoinByCode: () => this.rejoinByCode(),
       reconnectWindow: this.param<number>('reconnectWindow', 60),
     });
 
@@ -144,6 +151,7 @@ export class GameScreen extends Screen {
         textSpeed: () => profile.profile.settings.gameplay.textSpeed,
         autoAdvance: () => profile.profile.settings.gameplay.autoAdvanceDialog,
         flags: () => profile.profile.campaign.flags,
+        timed: () => this.client?.run.players.every((p) => p?.connected === true) ?? false,
       }),
     );
     const camera = ctx.renderer.camera;
@@ -219,6 +227,7 @@ export class GameScreen extends Screen {
 
   override unmount(): void {
     this.mounted = false;
+    this.codeView?.close();
     for (const t of this.settle) clearTimeout(t);
     this.unbind?.();
     this.unbind = null;
@@ -418,6 +427,17 @@ export class GameScreen extends Screen {
   private openPause(): void {
     if (this.ui.topPanel !== null || this.hud.blocking) return;
     if (hasPanel('pause')) this.ui.openPanel('pause');
+  }
+
+  /** Sessions without a signaling service: the players show each other two codes again. */
+  private rejoinByCode(): void {
+    const client = this.client;
+    const session = client?.session ?? null;
+    const handshake = handshakeOf(session);
+    if (!client || !session || !handshake || client.role === 'solo' || this.codeView) return;
+    this.hud.reconnect.extend(CODE_EXCHANGE_SECONDS);
+    this.codeView = new ReconnectQr(this.ctx, session, handshake, client.role, () => (this.codeView = null));
+    this.stage.append(this.codeView.el);
   }
 
   private leave(): void {

@@ -6,6 +6,7 @@ import { clear, h, type Child } from '../../core/dom';
 import { fmtInt, fmtNum, fmtPercent } from '../../core/format';
 import type { Scope } from '../../core/lifecycle';
 import type { UiRoot } from '../../core/types';
+import { userHudScale } from '@/input/scale';
 import { SETTING_RANGES as R, SettingsBinder } from './bindings';
 
 export interface TabContext {
@@ -38,7 +39,8 @@ export function controlsTab(t: TabContext): Child[] {
     bind.slider('Joystick-Größe', undefined, R.joystickSize, (s) => s.controls.joystickSize, (s, v) => (s.controls.joystickSize = v)),
     bind.slider('Totzone', 'Bereich in der Mitte, in dem der Joystick nicht reagiert.', R.joystickDeadzone, (s) => s.controls.joystickDeadzone, (s, v) => (s.controls.joystickDeadzone = v)),
     bind.slider('Empfindlichkeit', undefined, R.sensitivity, (s) => s.controls.sensitivity, (s, v) => (s.controls.sensitivity = v)),
-    sectionTitle('Aktionstasten'),
+    sectionTitle('Anzeigen und Tasten'),
+    bind.slider('HUD-Größe', 'Anzeigen und Tasten gemeinsam.', R.hudScale, (s) => userHudScale(s.controls), (s, v) => (s.controls.hudScale = v)),
     bind.slider('Tastengröße', undefined, R.buttonScale, (s) => s.controls.buttonScale, (s, v) => (s.controls.buttonScale = v)),
     bind.slider('Deckkraft', undefined, R.buttonOpacity, (s) => s.controls.buttonOpacity, (s, v) => (s.controls.buttonOpacity = v)),
     bind.toggle('Linkshänder-Layout', 'Tauscht Joystick und Aktionstasten.', (s) => s.controls.leftHanded, (s, v) => (s.controls.leftHanded = v)),
@@ -67,7 +69,6 @@ export function controlsTab(t: TabContext): Child[] {
   }
   out.push(
     sectionTitle('Kampf'),
-    bind.toggle('Dauerangriff', 'Angriffstaste halten greift ununterbrochen an.', (s) => s.controls.autoAttack, (s, v) => (s.controls.autoAttack = v)),
     bind.toggle('Manuelles Zielen', 'Fähigkeitstaste ziehen, um die Richtung selbst zu bestimmen.', (s) => s.controls.manualAim, (s, v) => (s.controls.manualAim = v)),
     bind.toggle('Vibration', 'Haptisches Feedback bei Treffern und Tasten (sofern das Gerät es unterstützt).', (s) => s.controls.haptics, (s, v) => (s.controls.haptics = v)),
   );
@@ -194,6 +195,7 @@ export function gameTab(t: TabContext): Child[] {
     bind.slider('Textgeschwindigkeit', undefined, R.textSpeed, (s) => s.gameplay.textSpeed, (s, v) => (s.gameplay.textSpeed = v), { format: (v) => `${fmtNum(v, 1)}×` }),
     bind.toggle('Dialoge automatisch fortsetzen', 'Blättert nach dem Ende einer Zeile selbst weiter.', (s) => s.gameplay.autoAdvanceDialog, (s, v) => (s.gameplay.autoAdvanceDialog = v)),
     sectionTitle('Hilfen'),
+    bind.toggle('Tipps anzeigen', 'Kurze Hinweise direkt an den Bedienelementen.', (s) => s.gameplay.hintsOff !== true, (s, v) => (s.gameplay.hintsOff = !v)),
     field(
       { label: 'Tutorial-Hinweise', hint: 'Zeigt alle Einführungs- und Hilfetexte erneut an.' },
       button({

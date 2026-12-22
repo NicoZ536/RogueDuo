@@ -31,6 +31,9 @@ export interface HudOptions {
   onPause(): void;
   onOpenPanel(id: string): void;
   onLeave(): void;
+  /** Session without a signaling service: the players can repeat the QR exchange. */
+  canRejoinByCode?(): boolean;
+  onRejoinByCode?(): void;
   /** Seconds a dropped partner may reconnect (NetConfig.reconnectWindowMs / 1000; default 60). */
   reconnectWindow?: number;
   /** Remembers introduced ability names; missing = names are never shown. */
@@ -103,6 +106,8 @@ export class Hud {
         this.client?.setPaused(false);
       },
       leave: () => o.onLeave(),
+      canRejoinByCode: () => o.canRejoinByCode?.() === true,
+      rejoinByCode: () => o.onRejoinByCode?.(),
     });
     this.actions = new ActionBar(o.input, o.tips ?? null);
 

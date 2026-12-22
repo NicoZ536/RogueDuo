@@ -170,8 +170,11 @@ interface FloodData {
   warn: number;
   told: boolean;
 }
-/** Fords: bridge cells that touch low ground or shallow water but no deep water. */
-export function fordCells(tiles: Uint8Array, lw: number, lh: number): Uint8Array {
+/**
+ * Fords: planks laid over low ground (no water beside them), and every plank way marked with a layout tag 'ford*'.
+ * All other bridges are high enough to stay dry.
+ */
+export function fordCells(tiles: Uint8Array, lw: number, lh: number, tags?: Record<string, { x: number; y: number }>): Uint8Array {
   const out = new Uint8Array(tiles.length);
   const seen = new Uint8Array(tiles.length);
   const q: number[] = [];
@@ -180,23 +183,25 @@ export function fordCells(tiles: Uint8Array, lw: number, lh: number): Uint8Array
     q.length = 0;
     q.push(i);
     seen[i] = 1;
-    let deep = false;
+    let high = false;
     let low = false;
+    let marked = false;
     for (let k = 0; k < q.length; k++) {
       const c = q[k];
       for (const o of [-1, 1, -lw, lw]) {
         const n = c + o;
         if (n < 0 || n >= lw * lh) continue;
         const t = tiles[n];
-        if (t === Tile.Pit) deep = true;
-        else if (t === Tile.FloorAlt || t === Tile.Water) low = true;
+        if (t === Tile.Pit || t === Tile.Water) high = true;
+        else if (t === Tile.FloorAlt) low = true;
         else if (t === Tile.Bridge && !seen[n]) {
           seen[n] = 1;
           q.push(n);
         }
       }
     }
-    if (low && !deep) for (const c of q) out[c] = 1;
+    for (const k in tags) if (k.startsWith('ford') && q.includes(Math.floor(tags[k].y) * lw + Math.floor(tags[k].x))) marked = true;
+    if (marked || (low && !high)) for (const c of q) out[c] = 1;
   }
   return out;
 }
@@ -212,7 +217,7 @@ registerHazardScript('vr_flood', {
     const p = h.def.params;
     const inst = h.inst;
     const whole = inst.r <= 0;
-    const ford = fordCells(l.tiles, l.w, l.h);
+    const ford = fordCells(l.tiles, l.w, l.h, l.tags);
     const cells: number[] = [];
     for (let y = 1; y < l.h - 1; y++) {
       for (let x = 1; x < l.w - 1; x++) {

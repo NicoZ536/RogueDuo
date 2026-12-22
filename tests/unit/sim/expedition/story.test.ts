@@ -135,6 +135,17 @@ describe('dialogs', () => {
     stepSec(sim, 2 + lineTimeout('Ihr geht nach links.') + 0.2);
     expect(done).toBe(true);
     expect(sim.run.dialog).toBeNull();
+    // alone there is no time limit for a decision
+    const solo = ready();
+    solo.sim.setConnected(1, false);
+    solo.s.story.play([{ k: 'dialog', id: 'tk_dlg' }]);
+    for (let i = 0; i < 4 && !solo.sim.run.dialog!.choosing; i++) {
+      solo.sim.command(0, { c: 'dialogNext' });
+      stepN(solo.sim, 2);
+    }
+    stepSec(solo.sim, VOTE_TIMEOUT * 2);
+    expect(solo.sim.run.dialog!.choosing).toBe(true);
+    expect(solo.sim.run.voteResult ?? null).toBeNull();
     // a disconnected partner is not waited for
     const t = ready();
     t.sim.setConnected(1, false);

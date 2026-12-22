@@ -21,6 +21,32 @@ function put(b: RoomBuilder, def: string, x: number, y: number, r: number, o: { 
   b.keepOut.push({ x, y, r: r + 1 });
   return true;
 }
+/**
+ * The piece a staging is about: takes the free spot nearest to the wanted one. It may lean against rock (the calm
+ * rooms are small), but never stands on a station, an entrance or a door.
+ */
+function centrepiece(b: RoomBuilder, def: string, x: number, y: number, r: number, o: { rot?: number; scale?: number } = {}): { x: number; y: number } | null {
+  const l = b.l;
+  for (const lean of [0.9, 0.55]) {
+    for (let ring = 0; ring <= 12; ring++) {
+      const d = ring * 0.6;
+      const n = ring === 0 ? 1 : 6 + ring * 3;
+      for (let k = 0; k < n; k++) {
+        const a = -F + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * ((Math.PI * 2) / n);
+        const px = x + Math.cos(a) * d;
+        const py = y + Math.sin(a) * d;
+        if (hitsAny(b.keepOut, px, py, r * 0.75) || hitsAny(b.fair, px, py, r + 0.5)) continue;
+        let ok = true;
+        for (let q = 0; ok && q < 8; q++) ok = isWalkable(l, Math.floor(px + Math.cos(q * 0.785) * r * lean), Math.floor(py + Math.sin(q * 0.785) * r * lean));
+        if (!ok || l.tiles[Math.floor(py) * l.w + Math.floor(px)] === Tile.Lava) continue;
+        addProp(l, def, px, py, { rot: o.rot ?? F, scale: o.scale, variant: b.rng.int(0, 255) });
+        b.keepOut.push({ x: px, y: py, r: r + 0.8 });
+        return { x: px, y: py };
+      }
+    }
+  }
+  return null;
+}
 function soft(b: RoomBuilder, def: string, x: number, y: number, rot?: number): void {
   if (isWalkable(b.l, Math.floor(x), Math.floor(y)) && b.l.tiles[Math.floor(y) * b.l.w + Math.floor(x)] !== Tile.Lava) addProp(b.l, def, x, y, { rot: rot ?? b.rng.range(0, 6.28), variant: b.rng.int(0, 255) });
 }
@@ -65,25 +91,28 @@ function forgeHall(b: RoomBuilder, p: { x: number; y: number }): void {
 
 function paradeGround(b: RoomBuilder, p: { x: number; y: number }): void {
   // hollow men in rank and file, one lane left open to the door
+  let ranks = 0;
   for (let row = 0; row < 4; row++) {
     for (const side of [-1, 1]) {
-      for (let k = 0; k < 2; k++) put(b, 'al_hollow_rank', p.x + side * (4.4 + k * 3.6), p.y - 4 + row * 3.7, 1.5, { rot: F });
+      for (let k = 0; k < 2; k++) ranks += put(b, 'al_hollow_rank', p.x + side * (3.9 + k * 3.4), p.y - 3.6 + row * 3.5, 1.4, { rot: F }) ? 1 : 0;
     }
   }
+  for (let i = ranks; i < 5; i++) centrepiece(b, 'al_hollow_rank', p.x + (i % 2 === 0 ? 5 : -5), p.y + 1 - (i % 3) * 2, 1.4);
 }
 
 function stageStory(b: RoomBuilder, hint: string, p: { x: number; y: number }): boolean {
   switch (hint) {
     case 'battlefield_ash': {
       for (const s of [-1, 1]) for (let k = 0; k < 3; k++) rank(b, p.x + s * 8.4, p.y - 2.5 + k * 3.8, 0, 3.6, []);
-      put(b, 'al_tally_stone', p.x - 2.6, p.y - 2.2, 0.5, { rot: F, scale: 1.5 });
+      for (const s of [-1, 1]) for (let k = 0; k < 2; k++) for (let i = 0; i < 2; i++) centrepiece(b, 'al_sword_row', p.x + s * (6 + i * 1.8), p.y - 1.8 + k * 4, 0.9);
+      centrepiece(b, 'al_tally_stone', p.x - 2.8, p.y - 2.2, 0.75, { scale: 1.5 });
       addLight(b.l, p.x - 2.6, p.y - 2, 0xffb070, 0.9, 6, 1.4);
       hiltRing(b, p.x, p.y, 11, 4.2);
       return true;
     }
     case 'camp_merchant': {
       const s = b.rng.chance(0.5) ? 1 : -1;
-      put(b, 'al_siege_wreck', p.x + s * 5, p.y - 2.2, 2, { rot: F });
+      centrepiece(b, 'al_siege_wreck', p.x + s * 5, p.y - 2.2, 2);
       placeCluster(b, ASH_CAMP, p.x - s * 5.2, p.y + 1.6);
       return true;
     }
@@ -106,24 +135,24 @@ function stageStory(b: RoomBuilder, hint: string, p: { x: number; y: number }): 
       paradeGround(b, p);
       return true;
     case 'pyre_court': {
-      put(b, 'al_pyre', p.x, p.y - 4, 1.9, { scale: 1.35 });
-      addLight(b.l, p.x, p.y - 4, EMBER, 1.6, 11, 1.8, 0.3);
+      const at = centrepiece(b, 'al_pyre', p.x, p.y - 4.4, 1.6, { scale: 1.15 }) ?? p;
+      addLight(b.l, at.x, at.y, EMBER, 1.6, 11, 1.8, 0.3);
       for (const s of [-1, 1]) for (const k of [-1, 1]) put(b, 'al_ember_brazier', p.x + s * 5, p.y - 1 + k * 3.4, 0.6);
       return true;
     }
     case 'queue_pyre': {
       // the queue: rank behind rank towards the pyre
       const s = b.rng.chance(0.5) ? 1 : -1;
-      put(b, 'al_pyre', p.x + s * 5.4, p.y - 2.4, 1.4);
-      addLight(b.l, p.x + s * 5.4, p.y - 2.4, EMBER, 1.5, 9, 1.6, 0.3);
-      for (let k = 0; k < 4; k++) put(b, 'al_hollow_rank', p.x + s * (5.4 - 0.4 * k), p.y + 1.6 + k * 3.4, 1.5, { rot: -F });
+      const at = centrepiece(b, 'al_pyre', p.x + s * 4.6, p.y - 3, 1.4) ?? p;
+      addLight(b.l, at.x, at.y, EMBER, 1.5, 9, 1.6, 0.3);
+      for (let k = 0; k < 3; k++) centrepiece(b, 'al_hollow_rank', at.x - s * 0.4 * k, at.y + 3.8 + k * 3.2, 1.4, { rot: -F });
       return true;
     }
     case 'tally_stone':
     case 'tally_stone_lantern': {
       for (let i = 0; i < 5; i++) {
         const a = Math.PI * (1.12 + (0.76 * i) / 4);
-        put(b, 'al_tally_stone', p.x + Math.cos(a) * 3.4, p.y + Math.sin(a) * 2.9, 0.5, { rot: F, scale: i === 2 ? 1.6 : 1.1 });
+        put(b, 'al_tally_stone', p.x + Math.cos(a) * 3.6, p.y + Math.sin(a) * 3.1, 0.4, { rot: F, scale: i === 2 ? 1.6 : 1.1 });
       }
       if (hint === 'tally_stone_lantern') {
         put(b, 'al_ember_brazier', p.x + 2.8, p.y + 0.8, 0.6);
@@ -132,11 +161,11 @@ function stageStory(b: RoomBuilder, hint: string, p: { x: number; y: number }): 
       return true;
     }
     case 'forge_altar': {
-      put(b, 'al_forge_furnace', p.x, p.y - 4.4, 1.6, { rot: F });
-      addLight(b.l, p.x, p.y - 3.4, EMBER, 1.5, 9, 1.5, 0.3);
+      const at = centrepiece(b, 'al_forge_furnace', p.x, p.y - 4.6, 1.6) ?? p;
+      addLight(b.l, at.x, at.y + 1, EMBER, 1.5, 9, 1.5, 0.3);
       put(b, 'al_anvil', p.x - 3.2, p.y - 0.6, 0.6);
       put(b, 'al_anvil', p.x + 3.2, p.y - 0.6, 0.6);
-      put(b, 'al_cooling_trough', p.x + 4.4, p.y - 2.8, 1);
+      centrepiece(b, 'al_cooling_trough', p.x + 4.2, p.y - 2.4, 1);
       return true;
     }
     case 'mail_sack': {
@@ -167,7 +196,7 @@ export function dressCalm(b: RoomBuilder): void {
       put(b, 'al_anvil', p.x + 2.7, p.y + 0.2, 0.6, { rot: F });
       gutter(b, p.x - 7, p.x + 7, p.y + 4.2, p.x + b.rng.range(-3, 3), 3.4);
       put(b, 'al_powder_keg', p.x + (b.rng.chance(0.5) ? 5 : -5), p.y + 0.8, 0.5);
-      put(b, 'al_forge_furnace', p.x, p.y - 4.2, 1.6, { rot: F });
+      centrepiece(b, 'al_forge_furnace', p.x, p.y - 4.6, 1.6);
       break;
     }
     case 'shrine': {
@@ -188,7 +217,19 @@ export function dressCalm(b: RoomBuilder): void {
         const a = Math.PI * (1.02 + (0.96 * i) / (n - 1));
         soft(b, 'al_ash_dune', p.x + Math.cos(a) * 6.4, p.y + Math.sin(a) * 4.4);
       }
-      put(b, b.rng.chance(0.5) ? 'al_siege_wreck' : 'al_charred_tree', p.x + (b.rng.chance(0.5) ? 6.4 : -6.4), p.y - 1.5, 2);
+      centrepiece(b, b.rng.chance(0.6) ? 'al_siege_wreck' : 'al_charred_tree', p.x + (b.rng.chance(0.5) ? 5.6 : -5.6), p.y - 1.5, 2);
+      break;
+    }
+    case 'puzzle': {
+      // a forge vestibule: the riddle stands between working furnaces, moulds lean in the corners
+      const c = b.l.tags.center;
+      const s = b.rng.chance(0.5) ? 1 : -1;
+      const at = centrepiece(b, 'al_forge_furnace', c.x + s * 6.5, c.y - 3.5, 1.6);
+      if (at) addLight(b.l, at.x, at.y + 1, EMBER, 1.3, 8, 1.5, 0.3);
+      centrepiece(b, 'al_cooling_trough', c.x + s * 6.5, c.y + 2.6, 1);
+      centrepiece(b, 'al_chain_mold', c.x - s * 9.5, c.y - 4, 1.7, { scale: 0.42 });
+      for (const k of [-1, 1]) centrepiece(b, 'al_anvil', c.x + k * 4.6, c.y + 3.6, 0.6);
+      centrepiece(b, 'al_hollow_rank', c.x - s * 10, c.y + 2.5, 1.4);
       break;
     }
     case 'event':

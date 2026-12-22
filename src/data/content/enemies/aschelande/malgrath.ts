@@ -173,6 +173,8 @@ const ATTACKS: EnemyAttackDef[] = [
     telegraph: 'ring',
   }),
   mechanic(BOSS, 'arena_hazard_cycle', 'Der Scheiterhaufen bricht aus', { interval: 14, firstDelay: 5, count: 5, countCoop: 7, minRadius: 5, maxRadius: 13, nearRadius: 3, radius: 1.2, warn: 1.1 }, {
+    windup: 1.1,
+    telegraph: 'circle',
     dmg: 0.45,
     status: { id: 'burn', chance: 0.3, duration: 2 },
     vfx: 'hz_ember_rain',

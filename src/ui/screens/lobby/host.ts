@@ -7,7 +7,7 @@ import { icon } from '../../core/icon';
 import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
-import { errorPanel, qrCard, retryButton, setLobbySession, stepper } from './common';
+import { errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
 import { ScannerView } from './scanner';
 
 
@@ -256,6 +256,7 @@ export class LobbyHostScreen extends Screen {
       const { session, handshake } = this.ctx.net.manual({ name: localName(this.ctx), role: 'host' });
       this.adopt(session);
       this.handshake = handshake;
+      rememberHandshake(session, handshake);
       const offer = await handshake.createOffer();
       if (this.scope.disposed || attempt !== this.attempt) return;
       this.offer = offer;

@@ -32,6 +32,8 @@ export interface DialogDeps {
   autoAdvance(): boolean;
   /** Campaign flags (for choices with `requiresFlag`). */
   flags(): readonly string[];
+  /** False while nobody waits for the answer (solo): the host then sets no time limit. Default true. */
+  timed?(): boolean;
 }
 
 export type DialogMode = 'hidden' | 'line' | 'choice';
@@ -228,7 +230,7 @@ export class DialogController {
       return;
     }
     const left = Math.ceil(VOTE_SECONDS - Math.max(this.voteAge, this.choiceT));
-    const hurry = left <= VOTE_WARNING ? Math.max(0, left) : -1;
+    const hurry = left <= VOTE_WARNING && this.d.timed?.() !== false ? Math.max(0, left) : -1;
     if (hurry !== this.hurry) {
       this.hurry = hurry;
       this.rev++;

@@ -119,7 +119,8 @@ je Spieler, zuletzt `slowmo`. Ein Hieb durch acht Gegner ist also **ein** `impac
 **Client:** Die Ereignisse kommen gebündelt über den zuverlässigen Kanal (≤ 1 Sendeintervall später) und beziehen sich auf den Host-Tick. Der
 Client spielt sie bei Ankunft; Treffer am eigenen Spieler und eigene Hiebe sind an `player === 1` erkennbar. Laufen sagt der Client mit
 demselben `stepMovement` voraus (bewiesen in `feel/agreement.test.ts`: Abweichung < 2 cm bei 0, 4 und 8 Ticks Laufzeit). Den **Dash** sagt
-`clientGame.ts` noch nicht voraus; `MovePredictor.forceMove` ist dafür fertig und getestet (Abweichung unter einem Tick Flugweg).
+`src/app/session/dashPrediction.ts` über `MovePredictor.forceMove` voraus (nur die Bewegung; Schaden, i-Frames und Abklingzeit bleiben beim Host).
+Das kurze Heranziehen beim Angriff und die Tempobremse während eines Angriffs kommen beim Client als Korrektur an.
 
 ### 7.4 Gemessen (Vernichter, Großschwert, Stufe 10; Ticks der Simulation)
 

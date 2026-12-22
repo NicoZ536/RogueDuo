@@ -170,6 +170,9 @@ export interface ReconnectActions {
   /** Host only: continue without the partner. */
   continueAlone(): void;
   leave(): void;
+  /** Sessions without a signaling service: repeat the QR exchange. */
+  rejoinByCode?(): void;
+  canRejoinByCode?(): boolean;
 }
 
 /** 'Verbindung verloren – warte auf Partner …' with the remaining reconnect window. Blocks the HUD underneath. */
@@ -180,15 +183,18 @@ export class ReconnectOverlay {
   private readonly countEl = h('span.rd-num');
   private readonly countRow = h('div.rdh-reconnect__count', 'Noch ', this.countEl);
   private readonly aloneBtn: HTMLButtonElement;
+  private readonly codeBtn: HTMLButtonElement;
   private readonly cShow: ShowCell;
   private readonly cCount: IntCell;
   private readonly cCountShow: ShowCell;
   private readonly cTitle: TextCell;
   private readonly cText: TextCell;
   private readonly cAlone: ShowCell;
+  private readonly cCode: ShowCell;
   private remaining = 0;
 
-  constructor(actions: ReconnectActions) {
+  constructor(private readonly actions: ReconnectActions) {
+    this.codeBtn = button({ label: 'Per QR neu verbinden', icon: 'qr', variant: 'primary', onClick: () => actions.rejoinByCode?.() });
     this.aloneBtn = button({ label: 'Allein fortsetzen', variant: 'primary', onClick: () => actions.continueAlone() });
     this.el = h(
       'div.rdh-reconnect',
@@ -198,7 +204,7 @@ export class ReconnectOverlay {
         h('div.rdh-reconnect__head', spinner(true), this.titleEl),
         this.textEl,
         this.countRow,
-        h('div.rdh-reconnect__actions', button({ label: 'Sitzung verlassen', variant: 'ghost', onClick: () => actions.leave() }), this.aloneBtn),
+        h('div.rdh-reconnect__actions', button({ label: 'Sitzung verlassen', variant: 'ghost', onClick: () => actions.leave() }), this.aloneBtn, this.codeBtn),
       ),
     );
     this.cShow = new ShowCell(this.el);
@@ -207,6 +213,7 @@ export class ReconnectOverlay {
     this.cTitle = new TextCell(this.titleEl);
     this.cText = new TextCell(this.textEl);
     this.cAlone = new ShowCell(this.aloneBtn);
+    this.cCode = new ShowCell(this.codeBtn);
   }
 
   get visible(): boolean {
@@ -222,7 +229,15 @@ export class ReconnectOverlay {
     this.cCountShow.set(windowSeconds > 0);
     this.cAlone.set(role === 'host');
     this.cTitle.set('Verbindung verloren');
-    this.cText.set(role === 'host' ? 'Warte auf Partner … Das Spiel ist pausiert, bis dein Partner zurück ist.' : 'Die Verbindung zum Host ist abgerissen. Wiederverbindung läuft …');
+    const byCode = this.actions.canRejoinByCode?.() === true;
+    this.cCode.set(byCode);
+    if (byCode) this.cText.set('Ihr seid ohne Internetdienst verbunden. Bleibt die Verbindung weg, zeigt euch noch einmal zwei Codes.');
+    else this.cText.set(role === 'host' ? 'Warte auf Partner … Das Spiel ist pausiert, bis dein Partner zurück ist.' : 'Die Verbindung zum Host ist abgerissen. Wiederverbindung läuft …');
+  }
+
+  /** The players are exchanging codes: the net layer keeps the session open meanwhile. */
+  extend(windowSeconds: number): void {
+    this.remaining = Math.max(this.remaining, windowSeconds);
   }
 
   update(dt: number): void {

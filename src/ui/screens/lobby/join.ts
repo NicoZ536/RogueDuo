@@ -6,7 +6,7 @@ import { fmtLobbyCode } from '../../core/format';
 import { Scope } from '../../core/lifecycle';
 import { Screen } from '../../core/view';
 import { SIGNALING_TEXT, copyText, linkText, localName, pasteText, toLobbyError } from '../shared';
-import { errorPanel, qrCard, retryButton, setLobbySession, stepper } from './common';
+import { errorPanel, qrCard, retryButton, setLobbySession, stepper, rememberHandshake } from './common';
 import { ScannerView } from './scanner';
 
 type Mode = 'scan' | 'connecting' | 'error' | 'offline_scan' | 'offline_answer';
@@ -322,6 +322,7 @@ export class LobbyJoinScreen extends Screen {
       const { session, handshake } = this.ctx.net.manual({ name: localName(this.ctx), role: 'client' });
       this.session = session;
       this.handshake = handshake;
+      rememberHandshake(session, handshake);
       const answer = await handshake.acceptOffer(text);
       if (this.scope.disposed || attempt !== this.attempt) return;
       scanner.stop();
