@@ -6,7 +6,7 @@ import { statusInfo } from './combat/status';
 import { CC } from './core/entities';
 import { S } from './core/stats';
 import type { World } from './core/world';
-import { REVIVE_RANGE, lastStandActive } from './coop/revive';
+import { REVIVE_RANGE, REVIVE_TIME, lastStandActive } from './coop/revive';
 import { soulActUsable } from './coop/soul';
 import { playerMoveSpeed } from './players/control';
 import type { PlayerState } from './players/player';
@@ -153,7 +153,7 @@ export function updateHud(w: World, p: PlayerState): PlayerHud {
         const it = cache.interact;
         it.ent = partner.actor.id;
         it.prompt = 'Wiederbeleben';
-        it.hold = 3;
+        it.hold = REVIVE_TIME / (1 + a.stats[S.reviveSpeed]);
         it.progress = p.reviveProgress;
         it.blocked = w.reviveTokens > 0 ? undefined : 'Keine Seelenfunken';
         hud.interact = it;

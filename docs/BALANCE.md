@@ -132,8 +132,14 @@ zusätzlich. Standard-Kontrollresistenz: Boss 60 %, Siegelwächter 40 %, Elite 2
 | brute | 150–200 | 18–24 | 2,6–3 | 20 |
 | summoner / support | 60–70 | 6–8 | 3 | 0 |
 | bomber | 35–45 | 20–26 (Explosion) | 4,5 | 0 |
-| miniboss (Siegelwächter) | 2800–3500 | 16–28 | 3–4 | 20–40 |
-| boss | 8000–10000 | 20–40 | 2,5–4 | 20–50 |
+| miniboss (Siegelwächter) | 2000–2800 | 16–28 | 3–4 | 20–40 |
+| boss | 6500–8000 | 20–40 | 2,5–4 | 20–50 |
+
+Die Werte für Siegelwächter und Boss sind an der Flüsterwald-Kampagne gemessen (Abschnitt 7: Dornenkönigin 2000, Hohler Ritter 2300,
+Waldhüter 6800). Die späteren Gebiete stehen noch auf den alten Richtwerten (2800–4500 / 8000–12000) und sind nicht nachgemessen.
+
+Prozent-Heilung durch Gegner (`heal_allies`): normale Gegner voller Anteil, Elite 15 % davon, Siegelwächter und Boss 10 % davon — sonst
+heilt ein einziges Irrlicht einen Elite-Gegner schneller, als ein Spieler auf Stufe 1 Schaden macht.
 
 Referenzgegner im Kern: `core_husk` (70 LP, 11 Schaden, Hieb mit 0,5 s Ansage), `core_spitter` (50 LP, 9 Schaden,
 Schuss mit 0,6 s Ansage, Projektil 11 m/s).
@@ -208,3 +214,45 @@ Synergien verursachen 1,2–3,5 × Angriffskraft Flächenschaden bei 1,5–8 s i
 Seelenenergie; Solo-Reaktionen wirken mit 50–60 %. Seelenakte: Seelenstoß 2,5 × (Resonanz: beide, doppelt,
 1,5 s Betäubung), Synchronschlag 4 × je Spieler, Doppelte Explosion 3 × je Position, Seelenbarriere 30 % LP-Schild,
 Vereinte Macht +30 % Schaden für 10 s, Seelenübertragung 30 % eigene LP für eine Wiederbelebung ohne Funken.
+
+## 7. Expeditionen: Raumbudget und gemessene Kampagne
+
+Wellen (`src/sim/expedition/encounter.ts`, `rooms.ts`): Grundbudget je Welle `min(64, 25 + 3 × Ebene)`; Kampfräume 3 Wellen, ab Ebene 4
+vier; Elite-Räume 3; Hinterhalt an der Schatztruhe 2. `StoryExpeditionDef.layers` zählt die Ebenen **zwischen** Start und Finale, eine
+Expedition hat also `layers + 2` Räume. Die Gegnerstufe steigt innerhalb einer Expedition in drei Schritten um höchstens 2
+(`RUN_LEVEL_STEPS`), unabhängig von der Länge der Karte.
+
+Messung: `tests/integration/sim-campaign.test.ts` (Bots aus `campaign-kit.ts`), Schwierigkeit „Wanderer", Start auf Stufe 1, nur Ausrüstung und
+Punkte, die die Kampagne selbst hergibt, 0,28 s Reaktionszeit, Dialoge werden gelesen. Vier Seeds (101, 202, 303, 404) je Gruppe;
+Dauer und Finale nur aus gewonnenen Versuchen. „LP-Balken" = erlittener Schaden im Finalraum in vollen Lebensbalken, bei zwei Spielern zusammen.
+
+| Gruppe | Expedition | beim 1. Versuch | höchstens Versuche | Dauer | Kampf im Finale | LP-Balken im Finale |
+|---|---|---|---|---|---|---|
+| Vernichter | 1 | 2 von 4 | 2 | 7,6–8,6 min | 63–113 s | 0,9–2,6 |
+| Vernichter | 2 | 4 von 4 | 1 | 8,3–10,7 min | 83–135 s | 0,4–1,3 |
+| Vernichter | 3 | 2 von 4 | 3 | 12,0–18,1 min | 231–333 s | 2,6–4,4 |
+| Arkanistin | 1 | 4 von 4 | 1 | 6,9–8,3 min | 54–62 s | 1,5–2,0 |
+| Arkanistin | 2 | 4 von 4 | 1 | 8,1–10,3 min | 67–73 s | 0,4–0,7 |
+| Arkanistin | 3 | 2 von 4 | 4 | 13,0–16,7 min | 154–216 s | 1,6–3,6 |
+| beide | 1 | 4 von 4 | 1 | 6,8–9,0 min | 54–78 s | 1,6–2,6 |
+| beide | 2 | 4 von 4 | 1 | 8,2–9,9 min | 65–77 s | 0,4–0,8 |
+| beide | 3 | 1 von 4 | 2 | 11,0–14,2 min | 134–222 s | 2,2–4,9 |
+
+| Raumtyp (Mittel) | Vernichter: Zeit / LP-Balken | Arkanistin | beide (je Spieler) |
+|---|---|---|---|
+| combat | 63 s / 0,22 | 62 s / 0,17 | 63 s / 0,16 |
+| elite | 90 s / 0,29 | 91 s / 0,26 | 68 s / 0,10 |
+| challenge | 53 s / 0,12 | 57 s / 0,55 | 47 s / 0,06 |
+| treasure | 9 s / 0,03 | 10 s / 0,01 | 9 s / 0,01 |
+| miniboss (mit Zwischensequenzen) | 154 s / 1,67 | 121 s / 1,17 | 124 s / 0,68 |
+| boss (mit Zwischensequenzen) | 414 s / 3,92 | 313 s / 3,16 | 337 s / 2,54 |
+| story | 58 s | 58 s | 53 s |
+| start | 32 s | 32 s | 32 s |
+| shrine, merchant, rest, event | 4–7 s | 5–7 s | 5–7 s |
+
+Was daraus folgt:
+
+- **Die Expeditionen 1 und 2 sind für Bots kürzer als der Zielwert** (7–11 statt 15–30 min), nur Expedition 3 liegt nahe daran. Die Bots verbringen
+  in Schreinen, bei Händlern und an Rastplätzen nur Sekunden und laufen immer den kürzesten Weg. Wie lange echte Spieler brauchen, ist
+  **nicht gemessen**. Reicht es ihnen nicht, sind mehr Ebenen (`layers`) der richtige Hebel, nicht zähere Gegner.
+- Der Waldhüter ist mit dem Vernichter allein am längsten (bis 333 s statt höchstens 240 s) und zu zweit die größte Hürde (1 von 4 beim ersten Versuch).

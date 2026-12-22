@@ -23,7 +23,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
   model: 'fk_mb_frostwyrm',
   scale: 2.4,
   radius: 1.5,
-  hp: 3000,
+  hp: 3900,
   damage: 26,
   speed: 4.2,
   armor: 40,
@@ -72,7 +72,7 @@ export const FK_MB_FROSTWYRM: BossDef = {
       dmg: 0.5,
       dtype: 'frost',
       // Sweeps 40° towards the target's side; every 2.5 m along the cone a fk_zone_glatteis stays behind.
-      params: { length: 9, arc: 50, duration: 1.6, tickInterval: 0.4, sweepDeg: 40, zoneSpacing: 2.5 },
+      params: { length: 9, arc: 50, duration: 1.6, tickInterval: 0.4, sweepDeg: 40, zoneSpacing: 2.5, zoneDmg: -1 }, // −1: black ice is slippery, it never hurts
       status: { id: 'chill', chance: 1 },
       anim: 'special1',
       zone: 'fk_zone_glatteis',

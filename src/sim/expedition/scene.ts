@@ -83,6 +83,8 @@ export class ExpeditionScene implements Scene, StoryHost {
   private t = 0;
   private doorT = 0;
   private baseLevel = 1;
+  /** Who was in the run at the last tick. */
+  private readonly crew: (PlayerState | null)[] = [null, null];
   private readonly castSeen: [number, number] = [CAST_IDLE, CAST_IDLE];
   finaleCleared = false;
 
@@ -464,6 +466,7 @@ export class ExpeditionScene implements Scene, StoryHost {
   // ── tick ───────────────────────────────────────────────────────────────────
   step(dt: number): void {
     const w = this.w;
+    if (this.partnerLeft()) return;
     const ex = w.run.expedition;
     if (!ex || this.done) return;
     ex.time += dt;
@@ -627,10 +630,7 @@ export class ExpeditionScene implements Scene, StoryHost {
       const ab = w.run.abandon ?? (w.run.abandon = [false, false]);
       ab[player] = true;
       w.touchRun();
-      if (this.allConnected((i) => ab[i])) {
-        if (!this.done) this.finish(false);
-        this.toHub();
-      }
+      this.tryAbandon(ab);
       return true;
     }
     if (this.done) return false;
@@ -653,6 +653,39 @@ export class ExpeditionScene implements Scene, StoryHost {
       default:
         return false;
     }
+  }
+
+  private tryAbandon(ab: boolean[]): boolean {
+    if (!this.allConnected((i) => ab[i])) return false;
+    if (!this.done) this.finish(false);
+    this.toHub();
+    return true;
+  }
+
+  /**
+   * A player was taken out of the run: their consent is void (a later partner has to give their own), and what the
+   * other one already agreed to no longer waits for it. True = the scene is over.
+   */
+  private partnerLeft(): boolean {
+    const w = this.w;
+    const ab = w.run.abandon ?? (w.run.abandon = [false, false]);
+    const ready = w.run.ready;
+    let left = false;
+    for (let i = 0; i < 2; i++) {
+      const p = w.players[i] ?? null;
+      if (p === this.crew[i]) continue;
+      if (this.crew[i]) {
+        left = true;
+        ab[i] = ready[i] = false;
+      }
+      this.crew[i] = p;
+    }
+    if (!left) return false;
+    w.touchRun();
+    if (this.tryAbandon(ab)) return true;
+    if (!this.done || !this.allConnected((i) => ready[i])) return false;
+    this.toHub();
+    return true;
   }
 
   private allConnected(test: (i: number) => boolean): boolean {

@@ -138,7 +138,7 @@ registerEnemyScript('vw_mb_skarabaeenmutter', {
 // ── Sandverschlinger ─────────────────────────────────────────────────────────
 
 /** Seconds he stays up after an attack in the phase he spends below ground (on top of the attack's own recovery). */
-const LINGER = 0.9;
+const LINGER = 1.8;
 const notMaw = (atk: EnemyAttackDef): boolean => atk.pattern !== 'vw_maw';
 const isStorm = (atk: EnemyAttackDef): boolean => atk.pattern === 'vw_sandstorm_waves';
 const WORM: AiArchetypeImpl = {

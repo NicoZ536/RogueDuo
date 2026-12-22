@@ -88,6 +88,8 @@ const arkanistin: ModelRecipe = {
     arm(0.27, 0.26, [0.058, 0.054, 0.044, 0.048, 0.036], { color: 'base', sides: 6 }),
     { shape: 'lathe', bone: 'forearm_L', profile: [[0.15, -0.31], [0.11, -0.2], [0.056, -0.05]], sides: 14, subdiv: 0, lobes: 7, lobeDepth: 0.12, lobeFade: 1, color: 'base', shade: 1.12, mirror: true },
     { shape: 'lathe', bone: 'forearm_L', profile: [[0.156, -0.325], [0.152, -0.285]], sides: 14, lobes: 7, lobeDepth: 0.12, color: 'metal', mirror: true },
+    // dark mouth of the sleeve: no golden plate when the arm goes up
+    { shape: 'cyl', bone: 'forearm_L', r: 0.142, h: 0.012, sides: 14, pos: [0, -0.328, 0], color: 'dark', mirror: true },
     fist(0.04, { color: 'skin', mat: 'skin' }),
     // ── legs (mostly hidden) and pointed boots ────────────────────────────────────────────────────────────
     leg(0.46, 0.43, [0.072, 0.072, 0.054, 0.058, 0.044], { color: 'dark', mat: 'leather', sides: 5 }),

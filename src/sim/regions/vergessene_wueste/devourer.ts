@@ -284,6 +284,8 @@ interface Vortex {
   /** State of the six anchors: 0 sunk, 1 standing, 2 crumbling, 3 rising. */
   up: number[];
   tele: number[];
+  /** Permanent mark of the grinding core. */
+  core: number;
 }
 const vortices = new WeakMap<World, Vortex>();
 /** Safe ground of the vortex (standing or crumbling island). */
@@ -307,7 +309,7 @@ registerBossMechanic(VORTEX, {
   onEnter(c) {
     const { w, boss } = c;
     const s = mechState(boss, VORTEX);
-    const v: Vortex = { room: w.layout.roomId, up: [0, 0, 0, 0, 0, 0], tele: [0, 0, 0, 0, 0, 0] };
+    const v: Vortex = { room: w.layout.roomId, up: [0, 0, 0, 0, 0, 0], tele: [0, 0, 0, 0, 0, 0], core: 0 };
     vortices.set(w, v);
     s.t = mp(c, VORTEX, 'swapInterval', 20);
     s.t2 = 0;
@@ -318,6 +320,7 @@ registerBossMechanic(VORTEX, {
       v.up[i] = 1;
       mark(w, v, i, mp(c, VORTEX, 'islandRadius', 3.5), s.t + 5);
     }
+    v.core = w.telegraph({ k: 'circle', r: mp(c, VORTEX, 'coreRadius', 4.5) }, boss.x, boss.y, 0, 3600, true, undefined, 'hazard');
     w.vfx('aura_sand_maelstrom', boss.x, boss.y, 0, 16, boss.id);
     w.emit({ t: 'announce', text: 'Der Strudel öffnet sich', sub: 'Die türkisen Inseln tragen euch', style: 'warning' });
   },
@@ -380,7 +383,10 @@ registerBossMechanic(VORTEX, {
   },
   onLeave(c) {
     const v = vortices.get(c.w);
-    if (v) for (const id of v.tele) if (id) c.w.telegraphEnd(id);
+    if (v) {
+      for (const id of v.tele) if (id) c.w.telegraphEnd(id);
+      c.w.telegraphEnd(v.core);
+    }
     vortices.delete(c.w);
   },
 });

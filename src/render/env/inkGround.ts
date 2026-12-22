@@ -18,6 +18,8 @@ import { Tile } from '../../sim/api';
 import type { RoomLayout } from '../../sim/api';
 import { TileField, isFloor, isMass } from './ground/field';
 import { MEDALLION_RADIUS, layAshlarSteps, layFlagstonesSteps, layMedallionSteps } from './ground/paving';
+import { layPlanSteps } from './ground/plan';
+import type { GroundPlan } from './ground/plan';
 import { drawSpecialTilesSteps } from './ground/special';
 import { Rand, blob, createCanvas, cut, leaf, stroke, wander } from './ground/strokes';
 import type { Canvas2D, Ctx } from './ground/strokes';
@@ -62,6 +64,10 @@ export interface GroundStyle {
   softEarth?: number;
   /** Deliberate standing water (metres): shallow mirrors placed by the kit in addition to the random `puddles`. */
   wet?: readonly { x: number; y: number; r: number }[];
+  /** Architecture instead of wild ground: laid floors per tile (replaces paving and roots), see ground/plan.ts. */
+  plan?: GroundPlan;
+  /** The plate ends with the tile grid and pits run on at its border: the kit draws what lies beyond the room. */
+  island?: boolean;
 }
 
 /** What the kit tells the painter about a placed prop (positions in metres, sim coordinates). */
@@ -207,13 +213,14 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
     }
     return Math.min(c, 1 - wall.at(x, y) * 1.4 - water.at(x, y) * 1.6);
   };
-  for (let y = 0; y < H; y += 0.5) for (let x = 0; x < W; x += 0.5) {
+  if (st.plan) yield* forward(layPlanSteps(ctx, layout.seed, st, st.plan, S, W, H, light), 6);
+  else for (let y = 0; y < H; y += 0.5) for (let x = 0; x < W; x += 0.5) {
     const c = cover(x, y);
     if (c > 0.35) blob(ctx, x * S, y * S, 0.8 * S, st.earthDark, 0.34 * Math.min(1, c));
     yield* pause(48);
   }
   // the open earth is engraved too: short burin strokes that follow a slow flow, dark and light
-  yield* scatter(1.5, 40, (x, y) => {
+  if (!st.plan) yield* scatter(1.5, 40, (x, y) => {
     if (cover(x, y) > 0.35 || !isFloor(tileAt(x, y))) return;
     const a = 0.25 + Math.sin(x * 0.31 + layout.seed) * 0.5 + Math.cos(y * 0.37) * 0.45;
     const len = rng.r(0.18, 0.55) * S;
@@ -224,7 +231,7 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
       cut(ctx, ox, oy, ox + Math.cos(a) * len, oy + Math.sin(a) * len, len * 0.06, S * 0.011, dark ? st.ink : st.earthLight, dark ? 0.24 : 0.42);
     }
   });
-  yield* forward((st.paving === 'ashlar' ? layAshlarSteps : layFlagstonesSteps)(ctx, rng, st, S, W, H, cover, light, onSigil), 5);
+  if (!st.plan) yield* forward((st.paving === 'ashlar' ? layAshlarSteps : layFlagstonesSteps)(ctx, rng, st, S, W, H, cover, light, onSigil), 5);
   if (sigil) yield* forward(layMedallionSteps(ctx, rng, st, S, centre.x, centre.y, light), 2);
 
   yield* forward(drawSpecialTilesSteps(ctx, rng, tiles, W, H, S, st), 1);
@@ -242,7 +249,7 @@ export function* paintGroundSteps(layout: RoomLayout, st: GroundStyle, props: re
     drawRoot(p.x + Math.cos(a) * p.radius * 0.6, p.y + Math.sin(a) * p.radius * 0.6, a, rng.r(0.9, 1.8) * (0.6 + p.radius), rng.r(0.07, 0.12));
     yield* pause(4);
   }
-  yield* scatter(0.12, 16, (x, y) => {
+  if (!st.plan) yield* scatter(0.12, 16, (x, y) => {
     const e = wall.at(x, y);
     if (e < 0.3 || e > 0.6 || cover(x, y) > 0.3) return;
     const g = wall.grad(x, y);

@@ -307,6 +307,10 @@ ausgelassenen Sequenznummern.
 - **`MovePredictor`** — die eigene Figur reagiert sofort (`stepMovement` wie auf dem Host, mit den quantisierten
   Eingaben). Bei jedem Snapshot Abgleich über `ackSeq`: unter 2 cm nichts, bis 25 cm sanftes Nachziehen, darüber
   Zurückspulen und erneutes Anwenden der offenen Eingaben, Darstellung über ~100 ms überblendet, ab 3 m Sprung.
+- **Ausweichen des Gasts:** Der Tastendruck kommt als Befehl (`cast`, Slot `Dash`). `ClientGame.command` sagt ihn mit dem
+  nächsten Tick voraus (`DashPrediction`) und schickt den Befehl zusammen mit der Eingabe dieses Ticks.
+- **Objekte im Raum:** `src/app/session/roomProps.ts` führt zerstörte und mitten im Raum aufgestellte Objekte nach, damit
+  die Vorhersage gegen dieselben Hindernisse rechnet wie der Host.
 
 ### 5.5 Einbindung (Skizze)
 
@@ -537,7 +541,7 @@ letzten Zeilen des Verbindungsprotokolls in der Lobby.
 | 1 | A erstellt eine Lobby, B scannt den QR-Code | beide „verbunden“ in < 5 s, Weg „direkt im lokalen Netz“, 4 Balken, Verbindungstest 5/5 + 5/5 |
 | 2 | B verlässt die Lobby, tippt den 6-stelligen Code | A sieht „… möchte beitreten“, nach Bestätigen verbunden; Ablehnen → B: „Der Host hat den Beitritt abgelehnt.“ |
 | 3 | A erstellt eine Lobby, wechselt 20 s in eine andere App (Link verschicken) und kommt zurück; erst dann tritt B bei | B findet die Lobby (kein „Code ungültig“), Verbindung steht |
-| 4 | Im Spiel: B legt die App 5 s in den Hintergrund | A zeigt kurz „Partner im Hintergrund“/Wiederverbindung; nach der Rückkehr läuft es in < 3 s weiter, kein Fortschritt verloren |
+| 4 | Im Spiel: B legt die App 5 s in den Hintergrund | A zeigt „Pausiert – Dein Partner hat die App verlassen“ mit „Allein fortsetzen“; nach der Rückkehr läuft es in < 3 s weiter, kein Fortschritt verloren |
 | 5 | Wie 4, aber 30 s und Bildschirm sperren | Wiederaufnahme nach der Rückkehr (bis ~10 s); länger als 60 s weg → Sitzung beendet, mit Meldung |
 | 6 | Im Spiel: WLAN an B für 5 s aus, dann an | „Verbindung unterbrochen – Wiederverbindung …“, danach weiter; keine doppelten Belohnungen |
 | 7 | B lädt die Seite neu und tritt mit demselben Link wieder bei | B übernimmt wieder Platz 2 (neue Sitzung) |
@@ -561,3 +565,35 @@ getroffen wird, hält der Host die Simulation so lange an (`src/app/session/room
 
 Antworten für ältere Räume werden ignoriert. Bricht die Verbindung ab, wartet der Host nicht mehr auf den Gast; nach
 höchstens 12 s geht es in jedem Fall weiter.
+
+Dasselbe gilt, wenn der Gast mitten in einem Raum dazukommt oder zurückkehrt: Der Host schickt den Raum mit neuer Nummer
+und wartet auf `roomShown`. Zeigt der Gast genau diesen Raum schon, baut er nichts neu auf und antwortet sofort. `dead`
+in `layout` nennt die bereits zerstörten Objekte, damit sie in der Bewegungsvorhersage nicht mehr im Weg stehen.
+
+## Spielsitzung: Pause, Abbruch, Rückkehr
+
+**Reihenfolge.** Nachrichten, die einen Zustand beschreiben (`campaignMerged`, `run`, `layout`, `scene`, `proposal`),
+überholen nie die Ereignisse davor: `src/app/session/partnerStream.ts` schickt offene `events` immer zuerst. Sonst würde
+der Gast ein Ereignis auf eine Kampagne buchen, die es schon enthält. Bricht die Verbindung ab, wandern die noch offenen
+Ereignisse in die Warteschlange der Sitzung und kommen nach der Rückkehr an.
+
+**Pause.** Jeder Grund hat ein eigenes Flag (`src/app/session/pause.ts`): Menü und Hintergrund je Spieler, dazu die
+abgerissene Verbindung. Das Spiel läuft, wenn keines gesetzt ist. Der Gast erfährt den Grund aus `run.pauseReason`:
+
+| `pauseReason` | Bedeutung | Anzeige |
+|---|---|---|
+| `menu` | mindestens einer hat das Pausemenü offen | Hinweis „Pausiert“ |
+| `partner_disconnected` | Gast ohne Verbindung oder seine App im Hintergrund | beim Host: Warten auf den Partner, „Allein fortsetzen“ |
+| `background` | App des Hosts im Hintergrund (geht sofort raus, die Bildschleife steht ja) | beim Gast: „Pausiert“ |
+
+**„Allein fortsetzen“** (`GameClient.continueSolo`) nimmt den Gast aus dem Spiel. Die Sitzung wartet weiter auf ihn. Kehrt
+er zurück, schickt der Host `scene` mit `needHello`; der Gast stellt sich wie beim ersten Beitritt vor (`campaign`,
+`loadout`) und ist wieder dabei.
+
+**Expedition.** `scene` trägt bei einer laufenden Expedition `setup` und ihre Nummer `run`. Der Gast bezahlt Elixiere und
+Trankvorrat einmal je Nummer, auch bei späterem Beitritt. Sein `loadout` schickt er neu, wenn er ins Lager zurückkehrt, eine
+Expedition vorschlägt oder zustimmt. Ein Vorschlag wartet bei einem kurzen Abbruch auf den Partner; erst wenn dieser
+endgültig weg ist, wird er verworfen. Hat ein Spieler dem Aufgeben zugestimmt und der andere verlässt das Spiel, endet die
+Expedition.
+
+Getestet mit echten `HostGame`/`ClientGame` über eine Verbindung im Speicher: `tests/unit/app/helpers/duo.ts`.

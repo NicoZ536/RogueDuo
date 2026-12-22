@@ -321,7 +321,7 @@ export class InkEnvironment implements EnvironmentInstance {
 
   private *placeProps(out: Growth, layout: RoomLayout, detail: number): Steps {
     const props = layout.props;
-    const bank = new Bank(layout);
+    const bank = new Bank(layout, this.look.bank.flat);
     for (let i = 0; i < props.length; i++) {
       const pr = props[i]!;
       if (pr.ent !== 0) continue;

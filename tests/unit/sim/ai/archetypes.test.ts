@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyStatusId } from '../../../../src/sim/combat/status';
 import { dealDamage } from '../../../../src/sim/combat/damage';
 import { HF } from '../../../../src/sim/combat/flags';
+import { hasLos } from '../../../../src/sim/core/collision';
 import { brainOf } from '../../../../src/sim/ai/brain';
 import { navField } from '../../../../src/sim/ai/nav';
 import { isBurrowed } from '../../../../src/sim/ai/archetypes/special';
@@ -264,21 +265,21 @@ describe('shared brain', () => {
     expect(rec.damage.some((d) => d.target === p.id)).toBe(true);
   });
 
-  it('leaper: finds a player standing still behind a short wall instead of circling out of sight', () => {
+  it('leaper: while the leap recharges it walks round a wall instead of circling out of sight', () => {
     const l = openRoom();
-    // the wall is long enough to hide the player from the whole near half of the orbit
-    for (let y = 11; y <= 19; y++) l.tiles[y * l.w + 13] = Tile.Wall;
+    // long enough to cut the whole near half of the orbit: a circling leaper only bounces off its ends
+    for (let y = 6; y <= 24; y++) l.tiles[y * l.w + 13] = Tile.Wall;
     const sim = mkRoom([loadout('vernichter')], l);
     const w = sim.world;
-    const p = sturdy(sim, 0);
+    sturdy(sim, 0);
     put(sim, 0, 11.5, 15);
-    for (const y of [13, 15, 17]) {
-      const e = spawn(w, DEFS.leaper, 16.8, y);
-      const rec = new Recorder(sim);
-      rec.run(8);
-      expect(rec.damage.some((d) => d.target === p.id), `from y ${y}`).toBe(true);
-      e.hp = 0;
-      e.alive = false;
+    const e = spawn(w, DEFS.leaper, 16.5, 15);
+    let seen = false;
+    for (let k = 0; k < 60 * 12 && !seen; k++) {
+      e.ai!.cds[0] = 1; // almost ready, never quite
+      sim.step();
+      seen = hasLos(w, e.x, e.y, 11.5, 15);
     }
+    expect(seen).toBe(true);
   });
 });

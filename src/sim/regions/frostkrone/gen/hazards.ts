@@ -33,6 +33,14 @@ export function thinIce(b: RoomBuilder, s: FkSite, icicles: boolean): void {
     const r = fit(b.l, c, 1.2, 0.8);
     if (r > 0 && holds(b.l, { ...c, r }, [Tile.Cracked, Tile.Bridge])) addHazard(b.l, 'hz_collapsing_ice', 'circle', c.x, c.y, r);
   }
+  // a plate outside every circle would never break: it is ground
+  const { l } = b;
+  for (let i = 0; i < l.tiles.length; i++) {
+    if (l.tiles[i] !== Tile.Cracked && l.tiles[i] !== Tile.Bridge) continue;
+    const x = (i % l.w) + 0.5;
+    const y = Math.floor(i / l.w) + 0.5;
+    if (!l.hazards.some((h) => h.def === 'hz_collapsing_ice' && Math.hypot(h.x - x, h.y - y) <= h.r)) l.tiles[i] = Tile.Floor;
+  }
   if (icicles) addHazard(b.l, 'hz_collapsing_ice', 'circle', b.l.w / 2, b.l.h / 2, 0, { dir: 1 });
 }
 /** Freezing fields of the drawing, never within reach of spawns, doors or stations. */

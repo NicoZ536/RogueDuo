@@ -22,6 +22,7 @@ import { ModelInstance } from '../models/instance';
 import { getModel } from '../models/registry';
 import type { ModelHint } from '../models/registry';
 import { ART } from '../visualIds';
+import { castRecover } from './impact';
 import { ActorVisual } from './actors';
 import type { ActorFrameInfo } from './actors';
 import { DecalBatch, GlowBatch, ShapeBatch } from './batches';
@@ -270,8 +271,8 @@ export class EntityLayer {
     this.actorById.get(ent)?.markDying(dir, force);
   }
   /** An action started ('cast' event): its wind-up tells the animation when the contact is due. */
-  onCast(ent: number, windup: number): void {
-    this.actorById.get(ent)?.castStarted(windup);
+  onCast(ent: number, windup: number, ability: string): void {
+    this.actorById.get(ent)?.castStarted(windup, castRecover(ability, windup));
   }
   /** The local player was hurt: the figure blinks. */
   onHurt(ent: number): void {

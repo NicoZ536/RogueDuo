@@ -1,5 +1,6 @@
 /** Regression tests of the hardening review: lost loot, stale revive / dash state, leaving and joining partners. */
 import { describe, expect, it } from 'vitest';
+import { DB } from '../../../../src/data/registry';
 import { PickupKind, Tile } from '../../../../src/sim/api';
 import { circleBlocked } from '../../../../src/sim/movement';
 import { dropPickup } from '../../../../src/sim/interact';
@@ -156,5 +157,44 @@ describe('finale', () => {
     expect(end(['ending_siegel'])).toEqual(['cs_fw_exp1_outro', 'cs_ending_siegel', 'cs_epilog']);
     expect(end([])).toEqual(['cs_fw_exp1_outro', 'cs_epilog']);
     expect(end(['ending_siegel', 'exp_fw_exp1_done'])).toEqual([]);
+  });
+});
+
+describe('scene changes', () => {
+  it('the clock restarts: cooldown stamps of the last scene do not block the next one', () => {
+    const sim = duo();
+    begin(sim, {});
+    const w = sim.world;
+    const a = w.players[0]!.actor;
+    stepSec(sim, 30);
+    a.ixReady = new Float32Array(16).fill(w.time + 5);
+    a.syncReadyAt = a.tetherRootAt = w.time + 5;
+    a.zoneHealAt0 = a.zoneHealAt1 = a.lastDamagedT = a.syncT = w.time;
+    sim.enterHub();
+    expect(w.time).toBeLessThan(1);
+    expect(Math.max(...a.ixReady)).toBe(0);
+    for (const t of [a.syncReadyAt, a.tetherRootAt, a.zoneHealAt0, a.zoneHealAt1, a.lastDamagedT, a.syncT]) expect(t).toBeLessThanOrEqual(0);
+  });
+
+  it('the benchmark starts with upright players without boons', () => {
+    const sim = duo();
+    begin(sim, {});
+    const p = sim.world.players[0]!;
+    p.boons = { [DB.boons.all()[0].id]: 1 };
+    playerDowned(sim.world, p);
+    sim.enterBenchmark(1);
+    expect(p.up).toBe(true);
+    expect(p.actor.downed).toBe(false);
+    expect(p.boons).toEqual({});
+  });
+
+  it('an interact tap behind the pause menu does nothing after resuming', () => {
+    const sim = mkSim();
+    sim.setPaused(true, 'menu');
+    sim.command(0, { c: 'interact' });
+    expect(sim.world.players[0]!.interactPressed).toBe(false);
+    sim.setPaused(false, '');
+    sim.command(0, { c: 'interact' });
+    expect(sim.world.players[0]!.interactPressed).toBe(true);
   });
 });

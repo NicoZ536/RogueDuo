@@ -8,7 +8,7 @@ import { getModel, getModelRecipe } from '../../../src/render/models';
 import type { ModelTemplate } from '../../../src/render/models';
 import { Animator, createAnimInput, getCompiledClip, hasOwnClip } from '../../../src/render/anim';
 import { WORLD_STRIDE } from '../../../src/render/models/rig';
-import { ImpactClock, impactTime } from '../../../src/render/entities/impact';
+import { ImpactClock, castRecover, impactTime } from '../../../src/render/entities/impact';
 import { EntKind } from '../../../src/sim/api';
 
 const HEROES = Object.entries(CLASS_WEAPONS).flatMap(([cls, list]) => list.map((w): [string, WeaponFamilyId] => [cls, w as WeaponFamilyId]));
@@ -161,6 +161,18 @@ describe('contact clock', () => {
     c.cast(0.3);
     c.step(DT, EntKind.Player, 0, 0, 1, 0);
     expect(c.step(DT, EntKind.Player, 0, A1, 2, 0.62)).toBeCloseTo(0.3, 6);
+  });
+
+  it('follows a finisher whose wind-up is lengthened after the event, but not a channel', () => {
+    const c = new ImpactClock();
+    c.reset();
+    c.step(DT, EntKind.Player, 0, A1, 1, 0.58);
+    c.cast(0.26, 0.28);
+    expect(c.impact).toBeCloseTo(0.3, 6);
+    c.step(DT, EntKind.Player, 0, A1, 2, 2.5);
+    c.cast(0.26, 0.28);
+    expect(c.impact).toBeCloseTo(0.26, 6);
+    expect(castRecover('no_such_ability', 0.2)).toBe(-1);
   });
 
   it('knows the recovery of summons', () => {

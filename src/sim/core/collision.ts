@@ -67,6 +67,16 @@ export function pullTowards(w: World, a: Actor, x: number, y: number, dist: numb
   moveActor(w, a, (dx / d) * step, (dy / d) * step);
 }
 
+/**
+ * A running push was stopped by a wall, a rim or a prop (`vx`, `vy` = its speed at that moment). Region rules may
+ * react (void edges carry the victim over). Called right before the push is cleared; must not allocate.
+ */
+export type PushStopHook = (w: World, a: Actor, vx: number, vy: number) => void;
+const pushStop: PushStopHook[] = [];
+export function registerPushStopHook(fn: PushStopHook): void {
+  pushStop.push(fn);
+}
+
 /** Integrate and decay the knockback velocity. */
 export function stepKnockback(w: World, a: Actor, dt: number): void {
   if (a.kx === 0 && a.ky === 0) return;
@@ -79,6 +89,7 @@ export function stepKnockback(w: World, a: Actor, dt: number): void {
   a.ky *= k;
   // ran into a wall, a pit edge or a prop: the push ends there instead of grinding along
   const moved = Math.sqrt((a.x - x0) * (a.x - x0) + (a.y - y0) * (a.y - y0));
+  if (moved < want * 0.3) for (let i = 0; i < pushStop.length; i++) pushStop[i](w, a, a.kx, a.ky);
   if (a.kx * a.kx + a.ky * a.ky < KB_REST * KB_REST || moved < want * 0.3) {
     a.kx = 0;
     a.ky = 0;

@@ -166,7 +166,7 @@ describe('Flüsterwald enemy content', () => {
       assassin: [55, 65, 14, 18],
       brute: [150, 200, 18, 24],
       summoner: [60, 70, 6, 8],
-      miniboss: [2200, 2800, 16, 28],
+      miniboss: [2000, 2800, 16, 28],
       boss: [6500, 8000, 20, 40],
     };
     for (const def of ALL) {

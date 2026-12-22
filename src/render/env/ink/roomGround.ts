@@ -35,6 +35,7 @@ export class RoomGround {
     private readonly colorTex: DataTexture,
     readonly lightTex: DataTexture | null,
     private readonly opts: PaintOptions,
+    private readonly island: boolean,
   ) {}
 
   static *create(layout: RoomLayout, style: GroundStyle, opts: PaintOptions, ticket: GroundTicket, low: boolean, gpu: EnvContext['gpu']): Steps<RoomGround> {
@@ -49,7 +50,7 @@ export class RoomGround {
       const lt = sampling(new DataTexture(art.light, art.lightW, art.lightH, RGBAFormat, UnsignedByteType), 'rde.env.cookie');
       lt.minFilter = LinearFilter;
       lt.needsUpdate = true;
-      out = new RoomGround(art, ct, lt, opts);
+      out = new RoomGround(art, ct, lt, opts, style.island === true);
       let done = false;
       try {
         if (gpu) {
@@ -68,7 +69,7 @@ export class RoomGround {
       dt.colorSpace = SRGBColorSpace;
       dt.needsUpdate = true;
       dt.name = 'rde.env.ground';
-      out = new RoomGround(null, dt, null, opts);
+      out = new RoomGround(null, dt, null, opts, style.island === true);
     }
     out.rebuildMeshes(layout);
     return out;
@@ -78,10 +79,10 @@ export class RoomGround {
   rebuildMeshes(layout: RoomLayout): void {
     for (const d of this.meshes) d.dispose();
     this.group.clear();
-    const plate = buildGroundPlate(layout, this.colorTex);
+    const plate = buildGroundPlate(layout, this.colorTex, this.island);
     this.group.add(plate.mesh);
     this.meshes = [...plate.disposables];
-    const pits = buildPits(layout);
+    const pits = buildPits(layout, this.island);
     if (pits) {
       this.group.add(pits.mesh);
       this.meshes.push(...pits.disposables);

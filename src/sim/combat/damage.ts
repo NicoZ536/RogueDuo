@@ -734,7 +734,12 @@ export function killActor(w: World, a: Actor, killer: Actor | null): void {
 
 /** Damage a destructible prop. Returns true if it was destroyed. */
 export function damageProp(w: World, prop: PropEnt, amount: number, src: Actor | null, dtype?: DamageType): boolean {
-  if (!prop.active || prop.passive || amount <= 0) return false;
+  if (!prop.active || amount <= 0) return false;
+  if (prop.passive) {
+    // hits pass over it, but its script may notice them (people standing in a queue)
+    if (prop.onDamage) prop.onDamage(w, prop, amount, src, dtype);
+    return false;
+  }
   if (prop.onDamage) amount = prop.onDamage(w, prop, amount, src, dtype);
   if (amount <= 0) return false;
   prop.hp -= amount;

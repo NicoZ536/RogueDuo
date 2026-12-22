@@ -28,7 +28,7 @@ export const FW_MB_DORNENKOENIGIN: BossDef = {
   model: KOENIGIN,
   scale: 1.5,
   radius: 0.9,
-  hp: 2500,
+  hp: 2000,
   damage: 17,
   speed: 3,
   armor: 20,

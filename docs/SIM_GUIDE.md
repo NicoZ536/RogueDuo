@@ -345,13 +345,9 @@ Daten-Selbsttest (Referenzen, Skripte vorhanden) und mindestens einem Verhaltens
 
 ## 13. Bekannte Lücken (Stand dieses Dokuments)
 
-- KI: nur `chaser`/`kiter`, Muster `melee_arc`/`shot`; Archetyp `boss` und Elite-Affix-Inhalte fehlen.
-- Expedition: `BasicArenaScene` (ein Raum, drei Wellen) statt Karte/Raumtypen; Abstimmungen, Dialoge, Cutscenes,
-  Händler, Segen-Wahl sind Sache der Expeditions-Szene. Der `LootService` wird noch nicht aufgerufen.
-- Geteilte Flags: Kern-Regeln sind umgesetzt; die Aufrufe der Expeditions-Laufzeit (Händler, Schrein, Rast,
-  Karte, Abrechnung, Loot) stehen noch aus — Liste in §15.3. Die `BasicArenaScene` rechnet am Ende noch mit
-  `expedition.shards` (inkl. Startkapital) und vergibt XP als gemeinsamen Grant ohne `xpGain`.
-- Die Fähigkeiten der Klassen Schatten, Druidin, Paladin, Nekromant sind noch nicht verdrahtet.
+- Ausbalanciert und mit Bots durchgespielt ist nur der Flüsterwald auf „Wanderer" (`docs/BALANCE.md` §7). LP von Wächtern und Bossen der
+  Gebiete 2–7, die höheren Schwierigkeiten und New Game Plus sind nicht nachgemessen.
+- `BasicArenaScene` (`scenes/arena.ts`) ist nur noch der einfache Ein-Raum-Aufbau für Tests; Expeditionen laufen über `expedition/scene.ts`.
 
 ## 14. Verbindliche Semantik
 
@@ -556,3 +552,25 @@ geplante Einschläge (`slamBlast`) fallen trotzdem und zwar dort, wo der Spieler
 
 **Zustand:** `Actor.flinchT / stagger / staggerT`, `stepReaction` läuft in `stepEnemy` vor der KI; solange es `true` liefert, denkt der Gegner
 nicht. `World.feel` sammelt je Tick, `flushFeel` (letzter Schritt von `GameSimImpl.step`) macht daraus Ereignisse.
+
+## 17. Regeln aus der Härtungsprüfung
+
+**Uhr:** `beginScene` setzt `w.time` auf 0, die Spieler-Actors bleiben bestehen. Jeder Zeitstempel an Actor, PlayerState oder in Klassen-Zuständen muss
+deshalb in `resetPlayerForRun` zurückgesetzt werden, sonst liegt er in der Zukunft und sperrt, was er steuert. Jede Szene ruft
+`resetPlayersForRun` auf, auch der Benchmark.
+
+**Beute:** Nur Kugeln (Leben, Seelen) verfallen. `collectRemaining(w)` (`interact.ts`) sammelt alles Übrige beim Raumwechsel und vor der Abrechnung ein.
+
+**Partner weg:** Verlässt der Partner das Spiel oder verliert die Verbindung, gelten am Boden, im Rätsel und bei der Seelenfessel die Solo-Regeln
+(`coop/revive.ts` `downedAlone`, `expedition/puzzle.ts` `activePlayers`, `bosses/mechanics.ts`). Neue Mechaniken für zwei Spieler brauchen denselben Rückfall.
+
+**Karte:** `StoryExpeditionDef.layers` = Ebenen zwischen Start und Finale. Abschluss: Outro → Outro-Variante → Epilog-Zwischensequenz (nur beim ersten Mal).
+
+**Räume:** `sealedPockets(layout)` (`world/validate.ts`) findet Bodenflächen, die nur durch Zierwerk abgeschnitten sind; die Reparatur des `RoomBuilder`
+öffnet sie. `tests/unit/sim/world/pockets.test.ts` prüft alle Gebiete.
+
+**KI:** Ohne Sichtlinie wird nicht umkreist, sondern zum Ziel gelaufen (`steerOrbit`). Unterstützer ohne Kämpfer in der Nähe greifen selbst an; andere
+Unterstützer zählen nicht als Kämpfer. `getBossPhaseScript(id)` liefert das registrierte Phasenskript (für die Datenprüfung).
+
+**Tests:** `tests/unit/data/validation.test.ts` (alle Register, tote Verweise), `tests/integration/sim-campaign.test.ts` (Kampagne mit ehrlicher
+Ausrüstung), `tests/integration/sim-soak.test.ts` (20 Minuten Zufallseingaben über alle Szenen).

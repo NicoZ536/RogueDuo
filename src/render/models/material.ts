@@ -136,6 +136,16 @@ export function getPropMaterial(): ShaderMaterial {
   return propMaterial;
 }
 
+let instancedMaterial: ShaderMaterial | null = null;
+/**
+ * The same look for InstancedMesh. A material object that serves instanced and plain meshes in one frame makes three
+ * look up its program anew at every change (strings, garbage), so each kind has its own object.
+ */
+export function getInstancedPropMaterial(): ShaderMaterial {
+  if (!instancedMaterial) instancedMaterial = inkMaterial('INK_PROP', {});
+  return instancedMaterial;
+}
+
 let tallMaterial: ShaderMaterial | null = null;
 /**
  * Prop material for tall set pieces (trees, columns, arches): the same look plus a dithered window wherever the

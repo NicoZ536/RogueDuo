@@ -28,6 +28,11 @@ for attempt in $(seq 1 "$TRIES"); do
       rm -rf "${SNAP:?}/$p"
       if [ -e "$ROOT/$p" ]; then mkdir -p "$SNAP/$(dirname "$p")"; cp -r "$ROOT/$p" "$SNAP/$p"; fi
     done
+    # PUBLISH_SKIP: parts of those paths that are still being worked on stay as in the last commit
+    for p in ${PUBLISH_SKIP:-}; do
+      rm -rf "${SNAP:?}/$p"
+      if git -C "$ROOT" cat-file -e "HEAD:$p" 2>/dev/null; then git -C "$ROOT" archive HEAD "$p" | tar -C "$SNAP" -xf -; fi
+    done
     rm -rf "$SNAP/tests/e2e/artifacts"
     # prepared versions of single files (a finished part of a file that is still being worked on)
     if [ -n "${PUBLISH_OVERLAY:-}" ]; then cp -r "$PUBLISH_OVERLAY/." "$SNAP/"; fi

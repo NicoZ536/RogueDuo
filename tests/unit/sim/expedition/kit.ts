@@ -226,7 +226,10 @@ class Field {
   /** Goal in a one-cell niche between props: head for the reachable cell next to it (pickups fly the last bit). */
   connect(w: World, gx: number, gy: number, ax: number, ay: number): void {
     const l = w.layout;
-    if (this.dist[Math.floor(ay) * l.w + Math.floor(ax)] !== -1) return;
+    const cx = Math.floor(ax);
+    const cy = Math.floor(ay);
+    // next to a prop the own cell may be off the mask: any connected neighbour will do
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if ((this.dist[(cy + oy) * l.w + cx + ox] ?? -1) >= 0) return;
     this.build(w, ax, ay);
     let best = -1;
     let bd = 9;
@@ -514,7 +517,11 @@ export class Bots {
     let pd = Infinity;
     for (const k of w.pickups) {
       if (!k.active || this.given.has(k.id)) continue;
-      if (k.kind === 2 && a.hp >= a.maxHp) continue; // health orbs are only useful when hurt
+      // health orbs are only useful when hurt; one that lost its use is dropped for good (no turning back and forth)
+      if (k.kind === 2 && a.hp >= a.maxHp * 0.95) {
+        if (k.id === this.goal[i].id) this.given.add(k.id);
+        continue;
+      }
       if (k.id === this.goal[i].id) {
         pk = k; // finish what was started (no dithering between two that are equally far away)
         break;

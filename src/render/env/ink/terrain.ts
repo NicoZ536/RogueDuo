@@ -49,7 +49,8 @@ export function lowTiles(layout: RoomLayout, reach = 4): Uint8Array {
   return out;
 }
 
-export function buildGroundPlate(layout: RoomLayout, map: Texture): Built {
+/** `island`: the plate ends with the tile grid (no margin) — the kit draws what lies beyond. */
+export function buildGroundPlate(layout: RoomLayout, map: Texture, island = false): Built {
   const { w: W, h: H, tiles } = layout;
   const pos: number[] = [];
   const quad = (x0: number, z0: number, x1: number, z1: number): void => {
@@ -67,10 +68,12 @@ export function buildGroundPlate(layout: RoomLayout, map: Texture): Built {
       }
     }
   }
-  quad(-MARGIN, -MARGIN, W + MARGIN, 0);
-  quad(-MARGIN, H, W + MARGIN, H + MARGIN);
-  quad(-MARGIN, 0, 0, H);
-  quad(W, 0, W + MARGIN, H);
+  if (!island) {
+    quad(-MARGIN, -MARGIN, W + MARGIN, 0);
+    quad(-MARGIN, H, W + MARGIN, H + MARGIN);
+    quad(-MARGIN, 0, 0, H);
+    quad(W, 0, W + MARGIN, H);
+  }
   const n = pos.length / 3;
   const g = new BufferGeometry();
   const nrm = new Float32Array(n * 3);
@@ -95,9 +98,10 @@ export function buildGroundPlate(layout: RoomLayout, map: Texture): Built {
   return { mesh, disposables: [g, mat] };
 }
 
-export function buildPits(layout: RoomLayout): Built | null {
+/** `island`: pits at the border of the grid are open towards the outside. */
+export function buildPits(layout: RoomLayout, island = false): Built | null {
   const { w: W, h: H, tiles } = layout;
-  const pit = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < W && y < H && tiles[y * W + x] === Tile.Pit;
+  const pit = (x: number, y: number): boolean => (x >= 0 && y >= 0 && x < W && y < H ? tiles[y * W + x] === Tile.Pit : island);
   const pos: number[] = [];
   const nrm: number[] = [];
   const col: number[] = [];
@@ -144,7 +148,8 @@ export class Bank {
   private readonly deep: TileField;
   private readonly low: TileField;
 
-  constructor(layout: RoomLayout) {
+  /** `flat`: architecture stands on the wall mass instead of a natural ledge — the ground stays level. */
+  constructor(layout: RoomLayout, private readonly flat = false) {
     this.wall = new TileField(layout.tiles, layout.w, layout.h, isMass, 1);
     this.deep = new TileField(layout.tiles, layout.w, layout.h, isMass, 5);
     this.low = new TileField(lowTiles(layout), layout.w, layout.h, (t) => t === 1, 2, 0);
@@ -157,6 +162,7 @@ export class Bank {
     return Math.min(1, this.low.at(x, y) * 1.6);
   }
   height(x: number, y: number): number {
+    if (this.flat) return 0;
     const e = this.wall.at(x, y) + (noise(x * 0.9 + 7, y * 0.9 + 3) - 0.5) * 0.22;
     if (e <= 0.44) return 0;
     const n = noise(x * 0.55 + 31, y * 0.55 + 17);
@@ -178,6 +184,8 @@ export interface BankStyle {
   rock: number;
   rockDark: number;
   soft: boolean;
+  /** No ledge at all: the kit builds walls on the wall mass itself. */
+  flat?: boolean;
 }
 
 export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): void {
@@ -186,6 +194,7 @@ export function buildBank(chunks: ChunkedMesh, layout: RoomLayout, style: BankSt
 
 /** The same in resumable pieces (part of a lattice row at a time). */
 export function* buildBankSteps(chunks: ChunkedMesh, layout: RoomLayout, style: BankStyle): Steps {
+  if (style.flat) return;
   const { w: W, h: H } = layout;
   const bank = new Bank(layout);
   const S = 0.5;

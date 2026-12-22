@@ -277,6 +277,12 @@ describe('attack patterns: specific behaviour', () => {
     const heals = rec.events.filter((ev) => ev.t === 'heal').length;
     rec.run(3);
     expect(rec.events.filter((ev) => ev.t === 'heal').length).toBe(heals);
+    // an elite has nine times the hp and gets a much smaller share, or nobody could wear it down alone
+    const elite = spawn(sim.world, 't_sup_add', 13, 15, { noAi: true, elite: true, hpMul: 100 });
+    elite.hp = elite.maxHp * 0.5;
+    rec.run(1.5);
+    expect(elite.hp).toBeGreaterThan(elite.maxHp * 0.5);
+    expect(elite.hp).toBeLessThan(elite.maxHp * 0.54);
 
     // enrage
     const rager = `t_pat_${serial++}`;

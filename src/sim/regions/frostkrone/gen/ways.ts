@@ -65,17 +65,20 @@ export function secureWays(b: RoomBuilder, extra: readonly Point[]): number {
   return n;
 }
 
-/** Are all doors and stations within reach on foot (whatever can be smashed or opened counts as open)? */
-export function waysOpen(b: RoomBuilder): boolean {
+/** Doors and stations out of reach on foot, without smashing anything; what lies behind a gate or a slab counts as open. */
+export function blockedWays(b: RoomBuilder): number {
   const { l, meta } = b;
   const open = meta.gates.flatMap((g) => g.cells).concat(meta.secretWalls.flatMap((s) => s.cells));
-  const seen = reach(l, walkMask(l, open, true), l.spawns[0]);
+  const early = reach(l, walkMask(l, open), l.spawns[0]);
+  const full = reach(l, walkMask(l, open, true), l.spawns[0]);
+  let n = 0;
   for (const g of [...meta.exits, ...meta.interactables]) {
+    const seen = 'early' in g && g.early === false ? full : early;
     let ok = false;
     for (let y = Math.floor(g.y) - 2; y <= g.y + 2 && !ok; y++) for (let x = Math.floor(g.x) - 2; x <= g.x + 2 && !ok; x++) {
       if (x >= 0 && y >= 0 && x < l.w && y < l.h && seen[y * l.w + x] && Math.hypot(x + 0.5 - g.x, y + 0.5 - g.y) < 1.8) ok = true;
     }
-    if (!ok) return false;
+    if (!ok) n++;
   }
-  return true;
+  return n;
 }

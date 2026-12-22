@@ -103,9 +103,11 @@ function mostHurt(w: World, e: Actor, radius: number, includeSelf: boolean, belo
 }
 registerPatternCondition('heal_allies', (c, atk) => mostHurt(c.w, c.e, atk.params.radius ?? atk.params.range ?? 8, (atk.params.includeSelf ?? 0) > 0, atk.params.threshold ?? 0.9) !== null);
 
+/** An elite has nine times the hp: a full percentage heal on it would outpace what one player deals. */
+const ELITE_HEAL = 0.15;
 function healOne(c: AttackCtx, a: Actor): void {
   // fraction of the ally's max hp; wardens and bosses only get a tenth
-  const pct = pp(c, 'heal', 'healPct', 0.08) * (a.boss || a.miniboss ? 0.1 : 1);
+  const pct = pp(c, 'heal', 'healPct', 0.08) * (a.boss || a.miniboss ? 0.1 : a.elite ? ELITE_HEAL : 1);
   healActor(c.w, c.e, a, a.maxHp * pct, true);
   c.w.vfx(c.atk.vfx ?? 'heal_beam', c.e.x, c.e.y, Math.atan2(a.y - c.e.y, a.x - c.e.x), 1, a.id);
 }

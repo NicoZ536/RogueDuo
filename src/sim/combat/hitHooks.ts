@@ -24,7 +24,7 @@ export interface HitMods {
 }
 
 export interface HitHook {
-  /** Only asked for builds that carry this bundle flag. */
+  /** Only asked for builds that carry this bundle flag ('' = every build: rules of single enemies). */
   flag: string;
   before?(w: World, p: PlayerState, tgt: Actor, hf: number, abilityId: string | null, m: HitMods): void;
   after?(w: World, p: PlayerState, tgt: Actor, hf: number, abilityId: string | null): void;
@@ -50,14 +50,14 @@ export function hitHooksBefore(w: World, p: PlayerState, tgt: Actor, hf: number,
   hitMods.tags = tags;
   for (let i = 0; i < hooks.length; i++) {
     const h = hooks[i];
-    if (h.before && p.build.hasFlag(h.flag)) h.before(w, p, tgt, hf, abilityId, hitMods);
+    if (h.before && (h.flag === '' || p.build.hasFlag(h.flag))) h.before(w, p, tgt, hf, abilityId, hitMods);
   }
 }
 
 export function hitHooksAfter(w: World, p: PlayerState, tgt: Actor, hf: number, abilityId: string | null): void {
   for (let i = 0; i < hooks.length; i++) {
     const h = hooks[i];
-    if (h.after && p.build.hasFlag(h.flag)) h.after(w, p, tgt, hf, abilityId);
+    if (h.after && (h.flag === '' || p.build.hasFlag(h.flag))) h.after(w, p, tgt, hf, abilityId);
   }
 }
 

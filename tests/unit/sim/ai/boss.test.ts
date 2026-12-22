@@ -1,3 +1,4 @@
+import { playerDowned } from '../../../../src/sim/coop/revive';
 import { describe, expect, it } from 'vitest';
 import type { BossDef } from '../../../../src/data/types';
 import { EntFlag } from '../../../../src/sim/api';
@@ -282,6 +283,21 @@ describe('boss mechanics', () => {
     expect(solo.lost).toBeGreaterThan(3000);
     expect(solo.rec.events.some((e) => e.t === 'announce' && e.sub === 'Bleibt beim Seelenanker!')).toBe(true);
     expect(run('t_fw_tether_apart', 1, 9).lost).toBe(0);
+
+    // the partner falls while the tether is up: nobody is left to keep a distance to
+    for (const id of ['t_fw_tether', 't_fw_tether_apart']) {
+      const sim = mkRoom([loadout('vernichter'), loadout('arkanistin')], openRoom());
+      const a = sturdy(sim, 0, 10000);
+      sturdy(sim, 1, 10000);
+      put(sim, 0, 10, 10);
+      put(sim, 1, id === 't_fw_tether' ? 13 : 19, 10);
+      spawn(sim.world, id, 30, 20);
+      const rec = new Recorder(sim);
+      rec.run(2);
+      playerDowned(sim.world, sim.world.players[1]!);
+      rec.run(3.5);
+      expect(a.maxHp - a.hp, id).toBe(0);
+    }
   });
 
   it('split_soak: the damage is divided among the players in the circle; alone it hits in full; solo the echo carries half', () => {

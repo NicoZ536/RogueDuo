@@ -41,6 +41,9 @@ heroWeapon('schwert_schild', 'shield', () => {
   // three flat facets make the bow of the shield: a keel down the middle
   const shield: P[] = [
     { shape: 'extrude', bone: '', outline: kite(1.08), depth: 0.05, bevel: 0.02, pos: [0, 0, -0.015], color: GILT, mat: 'metal', gloss: 0.7 },
+    // inside: padded leather with the arm strap
+    { shape: 'extrude', bone: '', outline: kite(0.97), depth: 0.03, pos: [0, 0, -0.042], color: 0x54402e, mat: 'leather' },
+    { shape: 'extrude', bone: '', outline: [[-0.27, -0.02], [0.27, -0.02], [0.27, 0.03], [-0.27, 0.03]], depth: 0.03, pos: [0, 0.1, -0.055], color: 'dark', mat: 'leather' },
     { shape: 'extrude', bone: '', outline: kite(0.96), depth: 0.075, bevel: 0.03, color: IVORY, mat: 'metal', gloss: 0.5 },
     { shape: 'extrude', bone: '', outline: [[0, -0.46], [0.028, 0], [0, 0.32], [-0.028, 0]], depth: 0.1, bevel: 0.012, color: GILT, mat: 'metal', gloss: 0.7 },
     { shape: 'extrude', bone: '', outline: [[-0.26, 0.05], [0, 0.022], [0.26, 0.05], [0.26, 0.075], [0, 0.078], [-0.26, 0.075]], depth: 0.098, color: GILT, mat: 'metal', gloss: 0.7 },

@@ -42,6 +42,7 @@ import { createPlayer, recompilePlayer, resetPlayerForRun, type PlayerState } fr
 import { getSceneFactory, NULL_SCENE, type Scene, type SceneHost } from './scenes/scene';
 import { writeSnapshot } from './snapshot';
 import { stepHazards } from './world/hazards';
+import { stepWorldSteps } from './world/steps';
 import { stepTiles } from './world/tiles';
 
 /** Display info of a player for RunState.players (shared with both devices). */
@@ -136,6 +137,7 @@ export class GameSimImpl implements GameSim, SceneHost {
     w.stepDelayed(dt);
     if (w.hazards.length > 0) stepHazards(w, dt);
     stepTiles(w, dt);
+    stepWorldSteps(w, dt);
     stepPickups(w, dt);
     stepSynergies(w, dt);
     if (w.team.tether) stepTether(w, dt);

@@ -102,7 +102,9 @@ export function adoptZones(w: World): void {
       const l = leases.get(w.hazards[k]);
       known = l !== undefined && l.zone === z && l.zoneId === z.id;
     }
-    if (!known) leaseHazard(w, rule, z.x, z.y, z.radius, z.life, z);
+    if (known) continue;
+    z.amount = -1; // the ground follows its hazard's rules, not the implicit damage tick of attack zones
+    leaseHazard(w, rule, z.x, z.y, z.radius, z.life, z);
   }
 }
 

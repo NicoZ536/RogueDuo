@@ -26,7 +26,7 @@ import type { EnvContext, EnvironmentInstance } from '../env/environment';
 import { getLightProfile, hasLightProfile } from '../lighting/profile';
 import { LightRig } from '../lighting/rig';
 import '../models';
-import { getCharacterDepthMaterial, getPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
+import { getCharacterDepthMaterial, getInstancedPropMaterial, getPropMaterial, getTallPropMaterial, sharedCharacterUniforms } from '../models/material';
 import { PortraitStudio } from '../portrait/studio';
 import { QUALITY_PRESETS, cloneQuality, dynamicScaleRange, sanitizeQuality } from '../quality';
 import { VfxSystem } from '../vfx/system';
@@ -172,6 +172,7 @@ export class Renderer implements GameRendererInternals {
     if (variantChanged) {
       // light counts / shadow toggles select other variants of the lit programs
       getPropMaterial().needsUpdate = true;
+      getInstancedPropMaterial().needsUpdate = true;
       getTallPropMaterial().needsUpdate = true;
       getCharacterDepthMaterial().needsUpdate = true;
     }
@@ -435,7 +436,7 @@ export class Renderer implements GameRendererInternals {
         this.feelShake(e);
         break;
       case 'cast':
-        this.entities.onCast(e.ent, e.windup);
+        this.entities.onCast(e.ent, e.windup, e.ability);
         // the camera leans in when somebody unleashes an ultimate
         if (DB.abilities.find(e.ability)?.slot === 'ultimate') this.rig.punch(e.ent === this.lastFrame?.localEnt ? 0.06 : 0.03, 0.45);
         break;

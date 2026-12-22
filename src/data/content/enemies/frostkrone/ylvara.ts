@@ -25,7 +25,7 @@ const ATTACKS: EnemyAttackDef[] = [
     recover: 0.4,
     dmg: 1.3,
     dtype: 'frost',
-    params: { count: 1, lockTime: 0.3 },
+    params: { count: 1, lockTime: 0.4 },
     status: { id: 'chill', chance: 1 },
     anim: 'cast1',
     proj: 'fk_proj_eislanze',
@@ -39,11 +39,11 @@ const ATTACKS: EnemyAttackDef[] = [
     pattern: 'spread',
     cooldown: 6,
     range: [0, 14],
-    windup: 0.8,
+    windup: 0.95,
     recover: 0.5,
     dmg: 0.6,
     dtype: 'frost',
-    params: { count: 7, spreadDeg: 84, lockTime: 0.25 },
+    params: { count: 7, spreadDeg: 84, lockTime: 0.5 },
     status: { id: 'chill', chance: 0.5 },
     anim: 'cast2',
     proj: 'fk_proj_kronensplitter',
@@ -84,7 +84,7 @@ const ATTACKS: EnemyAttackDef[] = [
     range: [0, 26],
     windup: 1.2,
     recover: 0.8,
-    dmg: 0.25, // per tick
+    dmg: 0.17, // per tick; frozen victims take a third (frozenMul)
     dtype: 'frost',
     params: {
       length: 26,
@@ -96,6 +96,7 @@ const ATTACKS: EnemyAttackDef[] = [
       freezeAfter: 2, // seconds of accumulated exposure until 'freeze'
       freezeDuration: 2,
       exposureDecay: 1, // exposure seconds lost per second outside the beam
+      frozenMul: 0.3, // whoever it froze has paid: the rest of the gaze only grazes
       coldPerSec: 8, // cold meter added per second inside the beam
       blockedByTall: 1, // pillars, ice walls and tall props cut the beam
     },
@@ -367,7 +368,7 @@ const ATTACKS: EnemyAttackDef[] = [
     range: [0, 26],
     windup: 1.2,
     recover: 0.8,
-    dmg: 0.25,
+    dmg: 0.17,
     dtype: 'frost',
     params: {
       length: 26,
@@ -472,8 +473,8 @@ export const BOSS_YLVARA: BossDef = {
   model: 'boss_ylvara',
   scale: 3.5,
   radius: 1.2,
-  hp: 8600,
-  damage: 30,
+  hp: 7400,
+  damage: 17,
   speed: 3.4,
   armor: 30,
   resist: { frost: 0.25, shadow: 0.1, physical: 0.1 },
@@ -486,7 +487,7 @@ export const BOSS_YLVARA: BossDef = {
   ai: {
     archetype: 'boss',
     params: {
-      min: 7,
+      min: 4.5, // she gives ground, but never runs from a blade
       max: 12,
       comboGap: 1.3, // sparse, exact: long pauses between attacks in phase I
       comboGapP3: 0.8, // phase III: the pauses collapse
@@ -500,7 +501,7 @@ export const BOSS_YLVARA: BossDef = {
   introCutscene: 'cs_boss_ylvara_intro',
   deathCutscene: 'cs_boss_ylvara_death',
   trophy: 'trophy_ylvara',
-  enrageAfter: 420,
+  enrageAfter: 480,
   attacks: ATTACKS,
   phases: [
     {

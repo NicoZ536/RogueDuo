@@ -9,7 +9,7 @@ import type { BufferGeometry, Object3D } from 'three';
 import { tine } from '../models/anatomy';
 import { buildStaticGeometry } from '../models/builder';
 import { radial } from '../models/compose';
-import { getPropMaterial } from '../models/material';
+import { getInstancedPropMaterial } from '../models/material';
 import type { Palette, PartDef } from '../models/types';
 
 export const Relic = { Coin: 0, Shards: 1, Heart: 2, Soul: 3, Relic: 4, Bundle: 5, Flask: 6, Key: 7 } as const;
@@ -94,7 +94,7 @@ export class RelicBatch {
     let m = this.meshes[kind];
     if (!m) {
       const geo: BufferGeometry = buildStaticGeometry(MODELS[kind] as PartDef[], PAL);
-      m = new InstancedMesh(geo, getPropMaterial(), CAP);
+      m = new InstancedMesh(geo, getInstancedPropMaterial(), CAP);
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.instanceColor = new InstancedBufferAttribute(new Float32Array(CAP * 3).fill(1), 3);
       m.instanceColor.setUsage(DynamicDrawUsage);

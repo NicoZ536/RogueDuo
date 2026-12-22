@@ -163,7 +163,8 @@ export function aiTryAttack(c: AiCtx): boolean {
   const t = c.target;
   if (!t || ai.gcd > 0 || ai.state !== AI_IDLE) return false;
   const attacks = c.def.attacks;
-  const gap = c.dist - c.e.radius - t.radius;
+  // overlapping bodies: a negative gap would count as "too close" for attacks that start at 0
+  const gap = Math.max(0, c.dist - c.e.radius - t.radius);
   let total = 0;
   for (let i = 0; i < attacks.length && i < ai.cds.length; i++) {
     const atk = attacks[i];

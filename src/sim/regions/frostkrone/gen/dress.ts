@@ -3,7 +3,7 @@ import { Tile } from '../../../api';
 import { addLight, addProp } from '../../../world/grid';
 import type { RoomBuilder } from '../../../world/roomgen';
 import { hitsAny, isWalkable, type Circle } from '../../../world/toolkit';
-import { cellOf, propRadius } from '../../../world/validate';
+import { cellOf, propRadius, reach, walkMask } from '../../../world/validate';
 import type { FkSite } from './site';
 
 const HALF = Math.PI / 2;
@@ -16,7 +16,7 @@ function nearUse(b: RoomBuilder, x: number, y: number, r: number): boolean {
   return false;
 }
 /** What may stand in a wall or over a drop because it belongs there. */
-const BUILT_IN = new Set(['fk_steel_gate', 'fk_banner_hochfirn', 'fk_statue_king', 'fk_sarcophagus', 'fk_ice_pillar', 'fk_ice_coffin', 'fk_ice_bridge']);
+const BUILT_IN = new Set(['fk_steel_gate', 'fk_banner_hochfirn', 'fk_statue_king', 'fk_sarcophagus', 'fk_ice_pillar', 'fk_ice_coffin', 'fk_ice_bridge', 'fk_ice_wall']);
 
 /** Props that belong to the drawing: placed where it says, dropped if they would block something people use. */
 export function placeFixtures(b: RoomBuilder, s: FkSite): void {
@@ -44,6 +44,8 @@ export function placeFixtures(b: RoomBuilder, s: FkSite): void {
  */
 export function placeFires(b: RoomBuilder, s: FkSite, live: boolean, max: number): void {
   const { l, rng } = b;
+  // never in an alcove nobody knows about yet
+  const seen = reach(l, walkMask(l, b.meta.gates.flatMap((g) => g.cells), true), l.spawns[0]);
   let n = 0;
   for (const f of s.fires) {
     if (n >= max) break;
@@ -54,7 +56,7 @@ export function placeFires(b: RoomBuilder, s: FkSite, live: boolean, max: number
         const x = f.x + Math.cos((k / 10) * 6.283) * r;
         const y = f.y + Math.sin((k / 10) * 6.283) * r;
         const t = l.tiles[cellOf(l, { x, y })];
-        if ((t !== Tile.Floor && t !== Tile.FloorAlt) || !b.mask[cellOf(l, { x, y })] || nearUse(b, x, y, 1) || hitsAny(b.keepOut, x, y, 0.3)) continue;
+        if ((t !== Tile.Floor && t !== Tile.FloorAlt) || !b.mask[cellOf(l, { x, y })] || !seen[cellOf(l, { x, y })] || nearUse(b, x, y, 1) || hitsAny(b.keepOut, x, y, 0.3)) continue;
         p = { x, y };
       }
     }

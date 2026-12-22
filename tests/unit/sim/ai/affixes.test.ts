@@ -35,6 +35,13 @@ describe('elite affix data', () => {
     expect(DB.eliteAffixes.get('beschwoerend').name).toBe('Beschwörend');
   });
 
+  it('onSpawn reaches the right affix when another one in the list has no script', () => {
+    const w = lab().world;
+    const plain = spawn(w, 't_elite', 10, 10, { elite: true });
+    const armored = spawn(w, 't_elite', 12, 10, { affixes: ['gibt_es_nicht', 'gepanzert'] });
+    expect(armored.kbFactor).toBeCloseTo(plain.kbFactor * 0.3);
+  });
+
   it('rollEliteAffixes respects difficulty, New Game Plus and excludes', () => {
     const out: string[] = [];
     const base = lab(1);

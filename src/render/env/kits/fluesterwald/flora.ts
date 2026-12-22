@@ -38,11 +38,11 @@ export const giantShroom = (v: number): PartDef[] => {
     const lean = (hash(v * 5 + i) - 0.5) * 0.7;
     const tx = x + lean * 0.5;
     const tilt: [number, number, number] = [10 + hash(v + i) * 8, 0, -lean * 24];
-    out.push({ shape: 'loft', bone: B, path: [[x, -0.1, z, 0.2 * k], [x + lean * 0.05, h * 0.3, z, 0.12 * k], [x + lean * 0.3, h * 0.75, z, 0.1 * k], [tx, h, z + 0.02, 0.12 * k]], sides: 8, subdiv: 1, capStart: 'none', capEnd: 'none', color: 0xb9b8a6, shade: 0.8, mat: 'skin' });
+    out.push({ shape: 'loft', bone: B, path: [[x, -0.1, z, 0.2 * k], [x + lean * 0.05, h * 0.3, z, 0.12 * k], [x + lean * 0.3, h * 0.75, z, 0.1 * k], [tx, h, z + 0.02, 0.12 * k]], sides: 7, subdiv: 1, capStart: 'none', capEnd: 'none', color: 0xb9b8a6, shade: 0.8, mat: 'skin' });
     // ragged ring around the stem
     out.push({ shape: 'lathe', bone: B, profile: [[0.12, 0.07], [0.2, 0.0], [0.27, -0.12]], sides: 14, lobes: 7, lobeDepth: 0.18, pos: [x + lean * 0.28, h * 0.7, z], scale: k, color: 0xb9b8a6, shade: 0.92, mat: 'skin' });
-    out.push({ shape: 'lathe', bone: B, profile: [[0.1, 0.06], [0.46, -0.02], [0.72, -0.2], [0.74, -0.15], [0.6, 0.1], [0.34, 0.29], [0.1, 0.38], [0, 0.4]], sides: 20, subdiv: 1, lobes: 5, lobeDepth: 0.05, pos: [tx, h, z], rot: tilt, scale: k, color: i % 2 === 0 ? 0x3c5a68 : 0x47506e, mat: 'skin' });
-    out.push({ shape: 'torus', bone: B, r: 0.725 * k, tube: 0.022 * k, segs: 22, sides: 4, pos: [tx, h - 0.17 * k, z], rot: tilt, color: FW.cyan, emissive: 1 });
+    out.push({ shape: 'lathe', bone: B, profile: [[0.1, 0.06], [0.46, -0.02], [0.72, -0.2], [0.74, -0.15], [0.6, 0.1], [0.34, 0.29], [0.1, 0.38], [0, 0.4]], sides: 20, subdiv: 0, lobes: 5, lobeDepth: 0.05, pos: [tx, h, z], rot: tilt, scale: k, color: i % 2 === 0 ? 0x3c5a68 : 0x47506e, mat: 'skin' });
+    out.push({ shape: 'torus', bone: B, r: 0.725 * k, tube: 0.022 * k, segs: 20, sides: 3, pos: [tx, h - 0.17 * k, z], rot: tilt, color: FW.cyan, emissive: 1 });
     for (let f = 0; f < 6; f++) {
       const a = f * 1.9 + v;
       const d = 0.16 + (f % 3) * 0.17;

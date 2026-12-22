@@ -91,7 +91,7 @@ registerBossMechanic(NAME, {
       if (s.t > 0 && gale(w).done === s.pts[0]) return;
       s.pts[0] = gale(w).done;
       s.step = 1;
-      s.t = mp(c, NAME, 'glow', 14);
+      s.t = ablePlayers(w) > 1 ? mp(c, NAME, 'glow', 14) : mp(c, NAME, 'soloGlow', 22); // alone both plates have to be walked
       s.n[0] = s.n[1] = s.n[2] = s.n[3] = s.n[4] = s.n[6] = s.n[7] = 0;
       w.emit({ t: 'announce', text: s.n[5] < 1 ? 'Sein Name: ME – REK' : 'Sein Name: THO – LEN', sub: ablePlayers(w) > 1 ? 'Jeder auf eine Silbe, zugleich' : 'Dein Seelenecho hält die erste Silbe', style: 'objective' });
     }
@@ -118,7 +118,7 @@ registerBossMechanic(NAME, {
       s.n[4] = s.n[0] = s.n[1] = s.n[2] = s.n[3] = 0;
       s.n[5] = s.n[5] < 1 ? 1 : 0;
       if (s.n[5] < 1) return dark(w, s, mp(c, NAME, 'interval', 40));
-      s.t = Math.max(s.t, stun + 4); // the second half is asked for in the same glow
+      s.t = Math.max(s.t, stun + (ablePlayers(w) > 1 ? 4 : 12)); // the second half is asked for in the same glow
       return;
     }
     // wrong syllables

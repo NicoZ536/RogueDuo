@@ -125,6 +125,10 @@ export function useSoulAct(w: World, p: PlayerState): boolean {
   p.soulActCd = def.cooldown;
   if (resonance && partner) partner.lastSoulActT = -100; // a resonance consumes the partner's window
   p.lastSoulActT = resonance ? -100 : w.time;
+  if (resonance) {
+    p.lastResonanceT = w.time;
+    if (partner) partner.lastResonanceT = w.time;
+  }
   const a = p.actor;
   w.emit({ t: 'soulAct', id: def.id, player: p.index, resonance, x: a.x, y: a.y });
   w.emit({ t: 'progress', ev: { p: 'soulAct', id: def.id, resonance } });

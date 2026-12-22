@@ -114,7 +114,7 @@ const skelettmagier: ModelRecipe = {
 const golem: ModelRecipe = {
   archetype: 'heavy',
   proportions: { hipY: 0.66, spineY: 0.82, chestY: 1.08, chestZ: 0.06, neckY: 1.32, headY: 1.34, headZ: 0.26, shoulderW: 0.46, shoulderY: 1.3, upperArm: 0.44, foreArm: 0.46, thigh: 0.3, shin: 0.28, hipW: 0.2 },
-  palette: { ...PAL, bone: 0xc9bb98, base: 0xc9bb98, dark: 0x2c2630 },
+  palette: { ...PAL, bone: 0xb0a07c, base: 0xb0a07c, dark: 0x2c2630 },
   glow: 1.9,
   height: 1.75,
   shadowRadius: 0.72,
@@ -133,6 +133,13 @@ const golem: ModelRecipe = {
     tine('chest', [[0.56, 0.4, -0.06], [0.72, 0.5, -0.08], [0.78, 0.7, 0.0], [0.7, 0.86, 0.1]], 0.075, { mirror: true, sides: 5, subdiv: 0 }),
     tine('chest', [[0.46, 0.46, -0.12], [0.52, 0.64, -0.2], [0.48, 0.8, -0.3]], 0.05, { mirror: true, sides: 5, subdiv: 0 }),
     ...skull('head', 1.7, [0, -0.02, -0.02]),
+    // sutures and a crest break up the bare dome; seams between the grown-together skulls of the shoulders
+    { shape: 'loft', bone: 'head', path: [[-0.02, 0.27, 0.13, 0.008], [0.03, 0.335, 0.03, 0.014, 0.012], [-0.03, 0.34, -0.09, 0.014, 0.012], [0.02, 0.27, -0.2, 0.006]], sides: 4, color: 'dark' },
+    { shape: 'loft', bone: 'head', path: [[0.02, 0.33, 0.0, 0.006], [0.1, 0.29, 0.03, 0.012], [0.16, 0.19, 0.0, 0.006]], sides: 4, color: 'dark' },
+    ...[[-0.06, 0.3, -0.06, 0.13], [0.05, 0.3, -0.11, 0.18], [-0.02, 0.26, -0.17, 0.14]].map(([x, y, z, l]): PartDef => tine('head', [[x as number, y as number, z as number], [(x as number) * 1.4, (y as number) + (l as number) * 0.8, (z as number) - (l as number) * 0.7]], 0.042, { sides: 4, subdiv: 0 })),
+    { shape: 'loft', bone: 'chest', path: [[0.3, 0.36, 0.12, 0.008], [0.4, 0.452, 0.04, 0.016, 0.014], [0.5, 0.478, -0.06, 0.016, 0.014], [0.58, 0.41, -0.14, 0.006]], sides: 4, color: 'dark', mirror: true },
+    { shape: 'loft', bone: 'chest', path: [[0.47, 0.475, -0.02, 0.006], [0.56, 0.42, 0.04, 0.013], [0.6, 0.31, 0.07, 0.006]], sides: 4, color: 'dark', mirror: true },
+    tine('chest', [[0.36, 0.4, 0.04], [0.37, 0.54, 0.02], [0.34, 0.66, 0.06]], 0.05, { mirror: true, sides: 4, subdiv: 0 }),
     tine('head', [[0.13, 0.22, -0.04], [0.26, 0.3, -0.02], [0.3, 0.42, 0.12]], 0.05, { mirror: true, sides: 5, subdiv: 0 }),
     // arms: bundles of long bones, fists like boulders
     { shape: 'loft', bone: 'upperarm_L', path: [[0, 0.04, 0, 0.13], [0, -0.14, 0, 0.1], [0, -0.38, 0, 0.09], [0, -0.44, 0, 0.13], [0, -0.52, 0, 0.1], [0, -0.7, 0, 0.13], [0, -0.88, 0, 0.12]], bones: ['upperarm_L', 'upperarm_L', 'upperarm_L', 'forearm_L', 'forearm_L', 'forearm_L', 'forearm_L'], sides: 7, power: 2.6, color: 'bone', shade: 0.78, mirror: true },

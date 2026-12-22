@@ -73,6 +73,8 @@ export class PlayerState {
   struckUntil = 0;
   /** Sim time of the last soul act activation (resonance window). */
   lastSoulActT = -100;
+  /** Time of the last soul resonance this player took part in (boss mechanics that are answered by one). */
+  lastResonanceT = -100;
 
   /** >= 0 while downed: seconds until death. */
   downedT = -1;
@@ -335,6 +337,7 @@ export function resetPlayerForRun(w: World, p: PlayerState): void {
   p.lockUntil.fill(0);
   if (p.struckBoon !== '') p.struckUntil = 0; // stepPlayer hands it back
   p.lastSoulActT = -100;
+  p.lastResonanceT = -100;
   stopDash(p);
   p.comboStep = 0;
   p.comboT = 0;

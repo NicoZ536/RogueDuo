@@ -57,6 +57,8 @@ export function hoehenweg(s: FkSite): void {
     s.disc(b.x, b.y, rng.range(3.6, 4.6), 3.2, F, { rough: 1.2 });
     s.stroke([{ x: b.x, y: b.y }, { x: b.x, y: b.y + 4 }], 4.4, F, { wobble: 0.8 });
   }
+  // a ledge above the road links two bays: the way past the bier
+  s.stroke([{ x: bays[1].x, y: bays[1].y }, { x: (bays[1].x + bays[2].x) / 2, y: Math.min(bays[1].y, bays[2].y) + 0.6 }, { x: bays[2].x, y: bays[2].y }], 3.4, F, { over: [WALL], wobble: 0.7 });
   const spurs = [0.34, 0.62].map((u) => ({ x: w * (u + rng.range(-0.03, 0.03)), y: 0 }));
   for (const p of spurs) {
     p.y = Math.min(h - 4.5, yAt(p.x) + 5.4);

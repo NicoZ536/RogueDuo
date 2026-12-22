@@ -17,6 +17,7 @@ import { ActorClock, throwArc } from '../fx/feel';
 import type { MotionSample } from '../fx/trails';
 import { ART } from '../visualIds';
 import { DecalShape } from './batches';
+import { drawAura } from './aura';
 import { ImpactClock } from './impact';
 import type { ActorLods } from './lod';
 import type { HealthBarBatch } from './overlays';
@@ -222,8 +223,8 @@ export class ActorVisual {
   }
 
   /** The sim announced an action of this actor with its wind-up in seconds. */
-  castStarted(windup: number): void {
-    this.contact.cast(windup);
+  castStarted(windup: number, recover = -1): void {
+    this.contact.cast(windup, recover);
   }
 
   /** Hurt feedback of the local hero: the figure blinks three times. */
@@ -517,6 +518,7 @@ export class ActorVisual {
       ctx.decals.push(DecalShape.Corona, this.x, this.y, r, r, Math.PI / 2 - this.yaw, own ? 0xffc65c : 0x5fe6e0, 0.95, presence, 1, 0, 0.03, 0.03, 0.8, own ? 1 : 2);
     }
 
+    if (this.isPlayer && this.auraColor >= 0 && !dead && presence > 0.05) drawAura(ctx, this.x, this.y, this.z, tpl.shadowRadius * rel, this.auraColor, presence, this.entId);
     if (this.isPlayer && flags & EntFlag.Downed && presence > 0.05) downedSign(ctx, this.x, this.y, 1.15, this.entId);
 
     // ── health bar ────────────────────────────────────────────────────────────────────────────────────

@@ -707,7 +707,6 @@ geht den Zeitmarken des Entwurfs unten vor.
 8. **`blind` auf Spielern** (Aschewand, Weihrauch, Rußwolke): erwartet wird ein verkleinerter Sichtradius /
    Vignette und kein automatisches Zielen über 4 m; `StatusDef` beschreibt bisher nur die Wirkung auf Gegner. **Offen:** Auf Spielern wirkt `blind` in der Sim
    derzeit nur als 50 % Fehlschläge; Vignette und kürzeres Zielen fehlen.
-
 9. **Neutrale Besitzer:** Explodierende Props (`explodes: true`) und Prop-Zonen müssen `aoeSelf`, `enemyTick` und
    `allyTick` auf **alle** Akteure im Radius anwenden (Spieler und Gegner). **Geklärt:** `damageProp` löst sie ohne Besitzer aus;
    für das Pulverfass getestet (`roster.test.ts`).
@@ -716,13 +715,11 @@ geht den Zeitmarken des Entwurfs unten vor.
 11. **Interaktionsobjekt `lever`** wird für die Winden mit eigener Aufforderung („Kette ziehen“) gebraucht; falls
     `InteractableDef` keinen Text je Instanz erlaubt, wäre ein eigenes Objekt `al_winch` nötig. **Geklärt:** eigenes Objekt `al_winde`
     („Kette ziehen“), dazu `al_glutbecken`.
-
 12. **Generische Props** (`urn`, `crate`, `banner`, `bones`, `tent`, `campfire`) werden vom Generator benutzt, aber
     nicht hier registriert.
 13. **Prop-Lebenspunkte** (`destructible.hp`: Fass 12, Trog 40, Haufen 60) sind Werte auf Stufe 1 und sollten wie
     Gegner-LP mit der Gegnerstufe der Expedition skalieren (Fass: ein Treffer, Haufen: drei bis vier). **Offen:** Die gemeinsame
     Engine skaliert Prop-LP nicht; auf Stufe 10–18 zerbricht alles nach einem Treffer oder wenigen.
-
 14. **Loot/XP beschworener Gegner:** `al_asche_wecken`, `summon` und `al_appell_scheiterhaufen` erwarten, dass
     beschworene Gegner weder Loot noch XP geben (sonst lassen sich Rufer und Appell ausnutzen). **Geklärt:** `noSpoils` in
     `enemies.ts`, `xp = 0` beim Beschwören.

@@ -316,7 +316,7 @@ export const FK_ZAPFENSCHUETZE: EnemyDef = {
       recover: 0.6,
       dmg: 1.1,
       dtype: 'frost',
-      params: { count: 1, radius: 2, delay: 1.1, scatter: 0 },
+      params: { count: 1, radius: 2, delay: 1.1, scatter: 0, zoneDmg: -1 }, // −1: the ice left behind is slippery, it never hurts
       status: { id: 'chill', chance: 1, stacks: 2 },
       anim: 'shoot',
       proj: 'fk_proj_zapfen_lob',

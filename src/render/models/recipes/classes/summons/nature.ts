@@ -157,7 +157,7 @@ const rabe: ModelRecipe = {
 // ── Naturgeist: healer, a seed lantern carried by a leaf spirit ───────────────────────────────────────────
 const naturgeist: ModelRecipe = {
   archetype: 'floater',
-  palette: { ...PAL, base: 0x6f8a4a, secondary: LEAF, skin: 0x94a565, accent: 0xb8ff7a },
+  palette: { ...PAL, base: 0x6f8a4a, secondary: LEAF, skin: 0x63783c, accent: 0xb8ff7a },
   glow: 1.8,
   height: 1.6,
   shadowRadius: 0.34,
@@ -167,9 +167,9 @@ const naturgeist: ModelRecipe = {
   parts: [
     // head: a bud with a calm face, four big petals as a hood
     { shape: 'loft', bone: 'head', path: [[0, -0.09, 0.01, 0.06, 0.06], [0, 0.0, 0.02, 0.11, 0.11], [0, 0.1, 0.01, 0.115, 0.115], [0, 0.2, -0.02, 0.05, 0.05]], sides: 9, subdiv: 1, color: 'skin', mat: 'foliage' },
-    tufts('head', [0, 0.1, -0.02], 0.085, 0.085, [{ y: 0.06, n: 7, len: 0.3, droop: -34, w: 0.36 }, { y: 0.02, k: 1.2, n: 8, len: 0.26, droop: 20, w: 0.38 }], { color: LEAF, mat: 'foliage', seed: 3, arc: [50, 310] }),
-    { shape: 'loft', bone: 'head', path: [[0.012, 0.04, 0.126, 0.012], [0.044, 0.05, 0.122, 0.032, 0.018], [0.082, 0.07, 0.1, 0.008]], sides: 5, color: 'accent', emissive: 1, mirror: true },
-    { shape: 'loft', bone: 'head', path: [[0, -0.045, 0.1, 0.05, 0.03], [0, 0.05, 0.108, 0.09, 0.03], [0, 0.12, 0.09, 0.05, 0.03]], side: [1, 0, 0], sides: 8, color: 'dark' },
+    tufts('head', [0, 0.1, -0.02], 0.085, 0.085, [{ y: 0.06, n: 7, len: 0.3, droop: -34, w: 0.36 }, { y: 0.02, k: 1.2, n: 8, len: 0.26, droop: 20, w: 0.38 }], { color: LEAF, mat: 'foliage', seed: 3, arc: [68, 292] }),
+    { shape: 'loft', bone: 'head', path: [[0.014, 0.1, 0.162, 0.01], [0.044, 0.122, 0.152, 0.026, 0.022], [0.08, 0.155, 0.118, 0.007]], sides: 5, color: 'accent', emissive: 1, mirror: true },
+    { shape: 'loft', bone: 'head', path: [[0, -0.02, 0.112, 0.05, 0.03], [0, 0.08, 0.124, 0.096, 0.036], [0, 0.175, 0.08, 0.06, 0.036]], side: [1, 0, 0], sides: 8, color: 'dark' },
     { shape: 'ribbon', bone: '', chain: 'vine', width: 0.09, width2: 0.03, thickness: 0.02, cols: 3, folds: 1, foldDepth: 0.01, color: 'secondary', mat: 'foliage' },
     // body: thin stalk in a skirt of leaves
     { shape: 'loft', bone: 'hips', path: [[0, -0.1, 0, 0.06], [0, 0.1, 0, 0.055], [0, 0.32, 0, 0.09, 0.075], [0, 0.44, 0, 0.05]], bones: ['hips', 'hips', 'chest', 'chest'], sides: 7, color: 'skin', mat: 'foliage' },

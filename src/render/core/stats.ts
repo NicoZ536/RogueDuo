@@ -43,6 +43,7 @@ export class FrameStats {
   private ext: TimerExt | null | undefined;
   private query: WebGLQuery | null = null;
   private pending: WebGLQuery | null = null;
+  private idle: WebGLQuery | null = null;
   private gpuEma = -1;
 
   reset(): void {
@@ -65,13 +66,14 @@ export class FrameStats {
           const ms = (gl.getQueryParameter(this.pending, gl.QUERY_RESULT) as number) / 1e6;
           this.gpuEma = this.gpuEma < 0 ? ms : this.gpuEma + (ms - this.gpuEma) * 0.1;
         }
-        gl.deleteQuery(this.pending);
+        this.idle = this.pending; // one query object is reused for the whole session
         this.pending = null;
       } else {
         return; // still waiting: do not stack queries
       }
     }
-    this.query = gl.createQuery();
+    this.query = this.idle ?? gl.createQuery();
+    this.idle = null;
     if (this.query) gl.beginQuery(ext.TIME_ELAPSED_EXT, this.query);
   }
 
@@ -123,6 +125,8 @@ export class FrameStats {
     if (typeof gl.deleteQuery !== 'function') return;
     if (this.pending) gl.deleteQuery(this.pending);
     if (this.query) gl.deleteQuery(this.query);
+    if (this.idle) gl.deleteQuery(this.idle);
+    this.idle = null;
     this.pending = null;
     this.query = null;
   }

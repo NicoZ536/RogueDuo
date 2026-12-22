@@ -104,6 +104,7 @@ export const VW_BOSS_MECHANICS: VwMechanicSpec[] = [
       interval: 40,
       firstDelay: 15,
       glow: 14,
+      soloGlow: 22,
       hold: 1,
       stun: 6,
       damageTaken: 0.5,

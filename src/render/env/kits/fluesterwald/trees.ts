@@ -172,7 +172,7 @@ export const stump = (v: number): PartDef[] => {
     tint.push(0.62, 0.6);
   }
   return [
-    ...trunkParts(t, FW.bark).map((p): PartDef => ({ ...p, mat: 'wood' })),
+    ...trunkParts(t, FW.bark, 0.68).map((p): PartDef => ({ ...p, mat: 'wood' })),
     { shape: 'tris', bone: B, tris, tint, color: 0xa88e68, mat: 'wood', smooth: 24 },
     ...shelves(0.47, 2.2 + v, 0.16, 3).map((p): PartDef => ({ ...p, scale: 0.6 })),
     ...grassParts(12 + v, [FW.leaf], 8, 0.7, 0.3),

@@ -301,7 +301,7 @@ registerHazardScript('teleporter', {
     const n = w.queryTargets(h.inst.x, h.inst.y, r, (p.enemiesUse ?? 0) > 0 ? -1 : TEAM_PLAYER, inside);
     for (let i = 0; i < n; i++) {
       const a = inside[i];
-      if (a.boss || a.kbFactor <= 0) continue;
+      if (a.boss || (a.kbFactor <= 0 && !a.player)) continue; // builds that nothing can push still use the fields
       const until = d.lock.get(a.id) ?? 0;
       if (w.time < until) continue;
       if (a.team === TEAM_ENEMY && w.rng.world.next() > (p.enemyUseChance ?? 0.5)) {

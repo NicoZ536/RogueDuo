@@ -40,7 +40,8 @@ export function attackUsable(c: AiCtx, idx: number, filter?: AttackFilter): bool
   const t = c.target;
   const atk = c.def.attacks[idx];
   if (!atk || !t || idx >= ai.cds.length || ai.cds[idx] > 0) return false;
-  const gap = c.dist - c.e.radius - t.radius;
+  // overlapping bodies: a negative gap would count as "too close" for attacks that start at 0
+  const gap = Math.max(0, c.dist - c.e.radius - t.radius);
   if (gap < atk.range[0] || gap > atk.range[1]) return false;
   const p = atk.params;
   const needsLos = p.needsLos !== undefined ? p.needsLos > 0 : atk.range[1] > 4;

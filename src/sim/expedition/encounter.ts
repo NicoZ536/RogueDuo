@@ -100,6 +100,8 @@ export interface SpawnRule {
   allowed?(w: World): boolean;
   /** Only bought when the wave already holds this many other enemies. */
   minOthers?: number;
+  /** Never more than this many of the kind in one wave (default: no limit). */
+  maxPerWave?: number | ((w: World) => number);
   /** Move the entry point; must stay ≥ MIN_SPAWN_DIST from the players. `points` = prepared points of the room. */
   place?(w: World, at: Point, points: readonly Point[]): Point;
 }
@@ -148,6 +150,8 @@ export class Encounter {
   private readonly far: Point[] = [];
   /** Enemies already bought for the running wave (SpawnRule.minOthers). */
   private placed = 0;
+  /** … and how many of each kind (SpawnRule.maxPerWave). */
+  private readonly bought = new Map<string, number>();
   /** Survivors of the current wave at which the next one starts. */
   private overlap = 0;
   /** Directions the packs of the current wave come from. */
@@ -277,7 +281,10 @@ export class Encounter {
   }
 
   private affordable(e: PoolEntry, maxCost: number): boolean {
-    return Math.max(0.5, e.def.threat) <= maxCost && (spawnRules.get(e.def.id)?.minOthers ?? 0) <= this.placed;
+    const rule = spawnRules.get(e.def.id);
+    if (Math.max(0.5, e.def.threat) > maxCost || (rule?.minOthers ?? 0) > this.placed) return false;
+    const max = rule?.maxPerWave;
+    return max === undefined || (this.bought.get(e.def.id) ?? 0) < (typeof max === 'number' ? max : max(this.w));
   }
   private pick(maxCost: number): EnemyDef | null {
     let total = 0;
@@ -304,6 +311,7 @@ export class Encounter {
     let budget = this.budget * share;
     let count = 0;
     this.placed = 0;
+    this.bought.clear();
     this.pickFronts(budget > 7 ? 3 : 2);
     // elite pack: in the last wave
     if (this.elites > 0 && this.wave === this.waves) {
@@ -342,6 +350,7 @@ export class Encounter {
       packed++;
       count++;
       this.placed++;
+      this.bought.set(def.id, (this.bought.get(def.id) ?? 0) + 1);
     }
     this.overlap = this.wave < this.waves ? Math.min(3, Math.floor(count * 0.25)) : 0;
   }

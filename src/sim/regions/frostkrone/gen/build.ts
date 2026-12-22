@@ -11,14 +11,14 @@ import { addLight, addProp, setTag, type Point } from '../../../world/grid';
 import { RoomBuilder, getArena, registerRoomGen, type RoomRequest } from '../../../world/roomgen';
 import { pickVariant, preStage, stageRoom } from '../../../world/staging';
 import { hitsAny, isWalkable } from '../../../world/toolkit';
-import { cellOf, propRadius, walkMask } from '../../../world/validate';
+import { cellOf, propRadius, reach, sealedPockets, walkMask } from '../../../world/validate';
 import { eisgruft, eisring, huette, kammer, lager, rast, schachbrett, vorsprung, zweifeuer } from './calm';
 import { banners, people, placeFires, placeFixtures, smashables } from './dress';
 import { cold, freezeFields, gusts, iceFloor, thinIce } from './hazards';
 import { FkSite } from './site';
 import { bote, camp, galerie, gruft, kapelle, schale, senke, spiegel, zug } from './story';
 import { themeMix, themeOf, type FkTheme, type SizeRange } from './themes';
-import { secureWays, waysOpen } from './ways';
+import { blockedWays, secureWays } from './ways';
 
 interface Drawing {
   id: string;
@@ -125,8 +125,13 @@ export function buildFk(req: RoomRequest): RoomLayout {
   if (n > 0) {
     b.enemySpawns(n);
     // nobody starts on something that breaks or inside a rock (the repair would take the rock away)
-    const free = walkMask(l);
+    const near = reach(l, walkMask(l), l.spawns[0]);
+    const all = reach(l, walkMask(l, undefined, true), l.spawns[0]);
+    const size = (m: Uint8Array): number => m.reduce((v, c) => v + c, 0);
+    // something still bars the way (the repair will open it): then everything behind it counts too
+    const free = size(near) > size(all) * 0.7 ? near : walkMask(l).map((v, i) => v & all[i]);
     b.meta.enemySpawns = b.meta.enemySpawns.filter((p) => free[cellOf(l, p)] === 1 && l.tiles[cellOf(l, p)] !== Tile.Bridge);
+    if (fight && b.meta.enemySpawns.length < 12) moreEntries(b, free, 12);
   }
   soft(b, s, t, edge, !open);
   secureWays(b, [...s.fires, ...s.c.areas.filter((a) => a.role === 'nook')]);
@@ -260,14 +265,16 @@ function landmark(b: RoomBuilder, s: FkSite, t: FkTheme): void {
   }
   const k = pickCluster(b, t.landmarks) as Cluster;
   const marks = [l.props.length, l.lights.length, b.keepOut.length];
-  const before = waysOpen(b);
+  const pockets = (): number => sealedPockets(l, []).length;
+  const before = blockedWays(b);
+  const sealed = pockets();
   // the drawing names a place; if the piece would block a way there it stands a step beside it
   for (const [ox, oy] of [[0, 0], [2, 0], [-2, 0], [0, -2], [0, 2], [3, -2], [-3, -2], [3, 2], [-3, 2], [0, 0]]) {
     const x = at.x + ox;
     const y = at.y + oy;
     placeCluster(b, k, x, y, { loose: true, fixed: true });
-    const stands = l.props.slice(marks[0]).some((p) => propRadius(p.def) > 0.6 && Math.hypot(p.x - x, p.y - y) < 1) || t.id === 'fk_gefrorener_zug';
-    if (stands && (!before || waysOpen(b))) {
+    const stands = l.props.slice(marks[0]).some((p) => propRadius(p.def) > 0.6 && Math.hypot(p.x - x, p.y - y) < 1.2) || t.id === 'fk_gefrorener_zug';
+    if (stands && blockedWays(b) <= before && pockets() <= sealed) {
       b.keepOut.push({ x, y, r: k.r });
       setTag(l, 'landmark', x, y);
       return;
@@ -286,6 +293,19 @@ function scenes(b: RoomBuilder, s: FkSite, t: FkTheme): void {
     if (!k) return;
     used.add(k);
     placeCluster(b, k, p.x, p.y, { loose: true });
+  }
+}
+
+/** Crowded rooms: further entry points on whatever firm ground is left. */
+function moreEntries(b: RoomBuilder, free: Uint8Array, want: number): void {
+  const { l, rng, meta } = b;
+  for (let t = 0; t < 900 && meta.enemySpawns.length < want; t++) {
+    const i = rng.int(0, free.length - 1);
+    const x = (i % l.w) + 0.5;
+    const y = Math.floor(i / l.w) + 0.5;
+    if (!free[i] || !b.mask[i] || (l.tiles[i] !== Tile.Floor && l.tiles[i] !== Tile.FloorAlt)) continue;
+    if (Math.hypot(x - l.spawns[0].x, y - l.spawns[0].y) < 8 || meta.enemySpawns.some((e) => Math.hypot(e.x - x, e.y - y) < 2)) continue;
+    meta.enemySpawns.push({ x, y });
   }
 }
 
@@ -345,6 +365,7 @@ function marks(b: RoomBuilder, s: FkSite): void {
 /** Lanterns the players can light during the funeral procession (E-R6). */
 function lanterns(b: RoomBuilder, s: FkSite): void {
   const { l } = b;
+  const before = blockedWays(b);
   for (const k of ['lantern1', 'lantern2', 'lantern3']) {
     const p = s.c.spots[k];
     if (!p) continue;
@@ -354,7 +375,7 @@ function lanterns(b: RoomBuilder, s: FkSite): void {
       const y = p.y + oy;
       if (!isWalkable(l, Math.floor(x), Math.floor(y)) || hitsAny(b.keepOut, x, y, 0.2)) continue;
       addProp(l, 'fk_lantern_procession', x, y, { rot: 0 });
-      if (waysOpen(b)) {
+      if (blockedWays(b) <= before) {
         addLight(l, x, y, FIRE, 0.7, 5, 1.2, 0.1);
         l.tags[k] = { x, y };
         b.keepOut.push({ x, y, r: 1.2 });

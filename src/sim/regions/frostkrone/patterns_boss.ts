@@ -15,7 +15,7 @@ import { spawnZone } from '../../abilities/zones';
 import { dealDamage } from '../../combat/damage';
 import { HF } from '../../combat/flags';
 import { applyHitStatuses } from '../../combat/hits';
-import { applyStatusId } from '../../combat/status';
+import { applyStatusId, hasStatus } from '../../combat/status';
 import { findFreeSpot, knockback, moveActor } from '../../core/collision';
 import { TEAM_PLAYER, type Actor, type Delayed } from '../../core/entities';
 import { DTYPE_INDEX } from '../../core/stats';
@@ -603,7 +603,8 @@ registerAttackPattern('fk_gefrierblick', {
         const t = players[i];
         const along = (t.x - e.x) * cx + (t.y - e.y) * cy;
         if (along < 0 || along > len + t.radius || Math.abs(-(t.x - e.x) * cy + (t.y - e.y) * cx) > width / 2 + t.radius) continue;
-        if (enemyStrike(c, t, 1, HF.Spell | HF.NoCrit) <= 0 || !t.player || !t.alive) continue;
+        // whoever is frozen already has paid: the rest of the gaze only grazes him
+        if (enemyStrike(c, t, hasStatus(t, 'freeze') ? P(c, 'frozenMul', 0.3) : 1, HF.Spell | HF.NoCrit) <= 0 || !t.player || !t.alive) continue;
         const k = t.player.index;
         inside |= 1 << k;
         ai.n[6 + k] += every;

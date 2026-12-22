@@ -30,6 +30,10 @@ const MAX_IMAGES = 6;
 const IMAGE_LIFE = 0.3;
 /** An afterimage never covers the hero who leaves it. */
 const IMAGE_LAG = 0.05;
+/** After the terrain (renderOrder 10, see env/ink/terrain.ts). */
+const IMAGE_ORDER = 11;
+/** Luminance of an afterimage. */
+const IMAGE_TONE = 0.4;
 
 interface Blade {
   bone: number;
@@ -258,6 +262,9 @@ export class MotionTrails {
     let inst = list && list.length > 0 ? list.pop() : undefined;
     if (!inst) {
       inst = new ModelInstance(tpl);
+      // drawn after the ground and without depth: the contour pass would ink every single hatching line
+      inst.material.depthWrite = false;
+      inst.mesh.renderOrder = IMAGE_ORDER;
       this.root.add(inst.mesh);
     }
     inst.resetFx();
@@ -328,8 +335,10 @@ export class MotionTrails {
       const b = (g.color & 255) / 255;
       inst.fx.uFxA.value.set(r, gg, b, 1.4);
       // a hatched silhouette: its lines get thinner until nothing is left
-      inst.fx.uFxB.value.set(0, 0.32 + 0.64 * u, 1, 0);
-      inst.fx.uFxC.value.set(r * r, gg * gg, b * b, 2);
+      inst.fx.uFxB.value.set(0, 0.22 + 0.76 * u, 1, 0);
+      // equal weight for both player colours: turquoise would shout on pale stone
+      const k = IMAGE_TONE / Math.max(0.05, r * r * 0.3 + gg * gg * 0.6 + b * b * 0.1);
+      inst.fx.uFxC.value.set(r * r * k, gg * gg * k, b * b * k, 2);
       inst.fx.uFxD.value.set(r, gg, b, 0);
     }
   }

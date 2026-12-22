@@ -189,8 +189,8 @@ void main() {
 		if ( uFxB.z < 0.995 && inkIgn( gl_FragCoord.xy ) > uFxB.z ) discard;
 		float dissolveN = inkHash3( floor( vObjPos * 11.0 ) ) * 0.75 + inkHash3( floor( vObjPos * 23.0 ) ) * 0.25;
 		if ( uFxC.a > 1.5 ) {
-			// afterimage: a hatched silhouette whose lines dry out with the dissolve value
-			if ( abs( fract( ( vObjPos.y + vObjPos.x * 0.35 ) * 9.0 ) - 0.5 ) * 2.0 < uFxB.y ) discard;
+			// afterimage: straight engraver's lines in the picture plane, they dry out with the dissolve value
+			if ( abs( fract( ( vViewPosition.x * 0.8 + vViewPosition.y ) * 6.5 ) - 0.5 ) * 2.0 < uFxB.y ) discard;
 		} else if ( uFxB.y > 0.0 && dissolveN < uFxB.y ) discard;
 		{
 			float lum0 = dot( albedo, vec3( 0.3333 ) );
@@ -431,7 +431,7 @@ void main() {
 		// ── puddles and ponds mirror the eclipse: black disc, pale-gold corona ──────────────────────────────
 		if ( wet > 0.001 ) {
 			vec3 Vw = normalize( cameraPosition - vWorldPos );
-			vec2 rip = ( texture2D( tInkNoise, vWorldPos.xz * 0.11 + vec2( uTime * 0.013, - uTime * 0.009 ) ).rb - 0.5 ) * uWater.w;
+			vec2 rip = ( texture2D( tInkNoise, vWorldPos.xz * 0.11 + vec2( uTime * 0.013, - uTime * 0.009 ) ).rb - 0.5 ) * uWater.w * ( 0.4 + 0.6 * uDetail.x );
 			vec3 R = normalize( vec3( - Vw.x + rip.x, Vw.y, - Vw.z + rip.y ) );
 			float ca = dot( R, uEclipseDirW );
 			// angular distance from the disc centre and direction around it: drawn corona streamers

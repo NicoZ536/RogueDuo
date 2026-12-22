@@ -168,11 +168,11 @@ export function gruft(s: FkSite): void {
   s.sheets.push({ x: cx, y: cy, r: r * 0.7 });
   s.disc(cx, cy, 3.2, 2.8, PATH, { over: [ICE, F] });
   s.stroke([{ x: cx, y: h - 5 }, { x: cx, y: cy }], 3, PATH, { over: [ICE, F, WALL] });
-  // the window: a chamber behind pillars, seen but not entered
-  s.disc(cx, 6.8, 5.4, 3.4, F);
-  s.put('fk_ice_coffin', cx, 6.4, 0);
+  // the window: a chamber between two pillars, the coffin at its far wall
+  s.disc(cx, 7.4, 6.4, 4.4, F);
+  s.put('fk_ice_coffin', cx, 5.2, 0);
   for (const k of [-1, 1]) {
-    s.put('fk_ice_pillar', cx + k * 3.8, cy - r * 0.72);
+    s.put('fk_ice_pillar', cx + k * 4.6, cy - r * 0.72);
     s.put('fk_statue_king', cx + k * (r + 0.6), cy, k > 0 ? Math.PI : 0, 0.9);
     s.figure(cx + k * 2.4, cy + r * 0.66, -HALF);
     s.figure(cx + k * 5.2, cy - 2, k > 0 ? Math.PI : 0);
@@ -183,7 +183,7 @@ export function gruft(s: FkSite): void {
   stage(s, cx, cy - 1);
   tablets(s, { x: cx - r - 0.6, y: cy + 3.6 }, { x: cx + r + 0.6, y: cy + 3.6 });
   s.spot('npc', cx + 2.6, cy + 0.6);
-  s.spot('coffin', cx, 6.4);
+  s.spot('coffin', cx, 5.2);
   c.spawn = { x: cx, y: h - 5 };
   s.stroke([{ x: cx - r, y: cy - 3 }, { x: w * 0.18, y: 5.5 }], 3.4, F);
   s.rect(w * 0.12 - 1, 5, w * 0.26 + 1, 7, F);

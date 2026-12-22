@@ -7,7 +7,7 @@ import { DB } from '../../../data/registry';
 import { EntKind, Tile, type PropInst } from '../../api';
 import { registerEffectScript } from '../../combat/effects';
 import { moveActor } from '../../core/collision';
-import type { Actor, Delayed, PropDamageFn, PropEnt } from '../../core/entities';
+import { TEAM_ENEMY, type Actor, type Delayed, type PropDamageFn, type PropEnt } from '../../core/entities';
 import type { World } from '../../core/world';
 import { enemyHpLevelMul } from '../../enemies/scaling';
 import { FK, dist2 } from './util';
@@ -17,6 +17,17 @@ export const FIGURE = 'fk_frozen_figure';
 export const PILLAR = 'fk_ice_pillar';
 export const PILLAR_CRACKED = 'fk_ice_pillar_cracked';
 export const WALL = 'fk_ice_wall';
+
+const LANCE = 'ylvara_eislanze';
+/** Cover wears off: every lance of the Queen takes a third of a cracked pillar, other enemy shots only scratch it. */
+const wearDown: PropDamageFn = (w, p, amount, src) => {
+  if (!src || src.team !== TEAM_ENEMY) return amount;
+  for (let i = 0; i < w.projectiles.length; i++) {
+    const q = w.projectiles[i];
+    if (q.active && q.abilityId === LANCE && dist2(q.x, q.y, p.x, p.y) < (p.radius + 1) * (p.radius + 1)) return p.maxHp / 3 + 0.01;
+  }
+  return Math.min(amount, p.maxHp / 30);
+};
 
 /** Figures become removable entities, breakable ice is as tough as the region's enemies (once per loaded room). */
 export function prepareProps(w: World): void {
@@ -31,6 +42,7 @@ export function prepareProps(w: World): void {
     const hp = p.def.destructible?.hp ?? 0;
     if (!p.active || p.def.region !== FK || hp <= 1 || p.maxHp !== hp) continue;
     p.hp = p.maxHp = Math.max(1, Math.round(hp * mul));
+    if (p.def.id === PILLAR_CRACKED) p.onDamage = wearDown;
   }
 }
 function figureEntity(w: World, inst: PropInst, index: number): PropEnt {
@@ -171,7 +183,8 @@ export interface WallSpec {
 }
 const segments = new WeakMap<PropEnt, { fire: number; breaks: boolean }>();
 /** Every hit counts one, fire more (or it breaks the segment at once); the damage number does not matter. */
-const countHit: PropDamageFn = (_w, p, _amount, _src, dtype) => {
+const countHit: PropDamageFn = (_w, p, _amount, src, dtype) => {
+  if (src && src.team === TEAM_ENEMY) return 0;
   if (dtype !== 'fire') return 1;
   const s = segments.get(p);
   return !s ? 1 : s.breaks ? p.hp : s.fire;
